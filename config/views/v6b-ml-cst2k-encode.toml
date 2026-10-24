@@ -141,7 +141,7 @@ p2m_families = [
   "flt:flt_regular",
 ]
 # the disclosed exception (header); `cli2 splits` refuses a fit-exposed view without this table
-tokenizer_fit_exception = { note = "maintainer 2026-10-24: cst2k_v6 kept unchanged, no refit; its fit text was S0's train side (v6a stand-in splits.json sha 23dcf7bf...) and design A evaluates 2,339 rows that were in it (V6B-HOLDOUT section 3.2); doc/v6b-holdout-2026-10-24.md section 3", evaluated_rows = 2339, tokenizer_id = "1fe53b24973496ab2a92f906ea4c4450997d3ac743e4572cc52482b3058f2303", fit_split_sha256 = "23dcf7bfd61457b249fd149be9c96d27c3839eb23b04dfdbafa9eeacf72ba1c2" }
+tokenizer_fit_exception = { note = "maintainer 2026-10-24: cst2k_v6 kept unchanged, no refit; its fit text was S0's train side (v6a stand-in splits.json sha 23dcf7bf...) and design A evaluates rows that were in it: 2,339 as V6B-HOLDOUT section 3.2 measured them on the v6a encode rows; the build's own count is re-derived into splits.json (tokenizer_fit_exposure); doc/v6b-holdout-2026-10-24.md section 3", v6b_holdout_measured_rows = 2339, tokenizer_id = "1fe53b24973496ab2a92f906ea4c4450997d3ac743e4572cc52482b3058f2303", fit_split_sha256 = "23dcf7bfd61457b249fd149be9c96d27c3839eb23b04dfdbafa9eeacf72ba1c2" }
 
 [cores]
 arms = ["none"]

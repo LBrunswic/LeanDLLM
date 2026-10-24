@@ -337,7 +337,9 @@ def test_the_committed_v6b_spec_is_design_a_on_the_v6b_release_and_the_v6a_spec_
     assert p["v5e_view_id"] == "545a1e673ea1b6fbf3cba6a522b9341627db8cf2fd2f6f44d4f4c518377b38b3"
     assert len(p["p2m_families"]) == 38 and len(set(p["p2m_families"])) == 38
     assert p["module_sizes"] == S.MODULE_SIZES_A and p["seed"] == SEED
-    assert "2,339" in b.splits["tokenizer_fit_exception"]["note"] and b.splits["tokenizer_fit_exception"]["evaluated_rows"] == 2339
+    exc = b.splits["tokenizer_fit_exception"]
+    assert "2,339" in exc["note"] and exc["v6b_holdout_measured_rows"] == 2339, "a provenance number, not the build's count"
+    assert exc["tokenizer_id"].startswith("1fe53b24") and exc["fit_split_sha256"].startswith("23dcf7bf")
     # everything but the view's name, database and [splits] is the v6a encode spec's
     ra = tomllib.loads((REPO / "config/views/v6a-ml-cst2k-encode.toml").read_text())
     rb = tomllib.loads((REPO / "config/views/v6b-ml-cst2k-encode.toml").read_text())
