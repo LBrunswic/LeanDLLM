@@ -86,6 +86,10 @@ class DrawConfig:
     #: canvas runs each batch at `steps = its canvas` (`_sampler_at`). Both recorded only when set.
     canvas_ly: int = 0
     canvas_policy: str = "fixed"
+    #: Stage B V-B1: the assembler's distractor draw for this job (`presentation.DISTRACTOR_DRAWS`:
+    #: `U`, `H_match`, `H_top`, or the eval-side `share`); None is the view's own draw (`F`), every
+    #: earlier job. The text controls are assembled the same way (`_assemble`).
+    distractor_draw: str | None = None
 
     def __post_init__(self) -> None:
         from scmd.model.syntax import MODES
@@ -98,6 +102,10 @@ class DrawConfig:
         if self.canvas_ly and self.canvas_policy != "fixed":
             raise DrawError(f"canvas_ly = {self.canvas_ly} with canvas_policy {self.canvas_policy!r}: "
                             "a policy chooses the canvas per draw, so a fixed one is refused beside it")
+        from scmd.eval.presentation import DISTRACTOR_DRAWS
+        if self.distractor_draw is not None and self.distractor_draw not in DISTRACTOR_DRAWS:
+            raise DrawError(f"distractor_draw must be one of {DISTRACTOR_DRAWS} (None = the view's own "
+                            f"draw), got {self.distractor_draw!r}")
 
     def as_dict(self) -> dict[str, Any]:
         """The manifest's `draw` block. Every knob added after [S43f] is recorded only when it is
@@ -113,7 +121,7 @@ class DrawConfig:
 
 #: `DrawConfig` fields that appear in `as_dict` only when set (their off values).
 _OFF: dict[str, Any] = {"oom_halve": False, "record_ids": False, "canvas_ly": 0,
-                        "canvas_policy": "fixed"}
+                        "canvas_policy": "fixed", "distractor_draw": None}
 
 #: G-B2's canvas policies (`DrawConfig.canvas_policy`).
 CANVAS_POLICIES = ("fixed", "oracle", "mix")
@@ -328,6 +336,16 @@ def bare_resolvers(layer: Any) -> Callable[[int], Any]:
     return of
 
 
+def _assemble(src: Any, row: int, cfg: DrawConfig) -> tuple[Any, dict[str, Any] | None]:
+    """The example a draw (or a text control) of `row` sees, and the presentation `info` its records
+    carry (None with no presentation knob set: the call every earlier draw made, unchanged)."""
+    from scmd.eval import presentation
+
+    if not presentation.is_on(cfg):
+        return src.asm.assemble(int(row), seed=cfg.load_seed, epoch=cfg.load_epoch), None
+    return presentation.assemble(src, row, cfg)
+
+
 def draw_target(model: Any, src: Any, key: str, row: int, cfg: DrawConfig, *, sampler: Any,
                 tok: Any, name_parts: Callable[[int], tuple], device: str,
                 bare_of: Callable[[int], Any] | None = None) -> list[dict[str, Any]]:
@@ -337,7 +355,7 @@ def draw_target(model: Any, src: Any, key: str, row: int, cfg: DrawConfig, *, sa
     from scmd.common.schemas import PAD_ID
     from scmd.tok.render import split_at_eos
 
-    a = src.asm.assemble(int(row), seed=cfg.load_seed, epoch=cfg.load_epoch)
+    a, pinfo = _assemble(src, row, cfg)
     bare = bare_of(a.const_id) if bare_of else None
     lay = src.layout
     extra: dict[str, Any] = {}
@@ -400,6 +418,8 @@ def draw_target(model: Any, src: Any, key: str, row: int, cfg: DrawConfig, *, sa
                 rec.update(id_fields(ids, resolved[bi], res.steps_taken, v_out=lay.v_out))
             if cfg.canvas_policy != "fixed":
                 rec["canvas"] = int(cv)
+            if pinfo is not None:
+                rec.update(pinfo)
             try:
                 d = src.decode(ids, a, tok=tok, name_parts=name_parts, bare=bare)
                 rec["text"] = d.text
@@ -680,8 +700,9 @@ def gold_text(src: Any, row: int, cfg: DrawConfig, *, tok: Any,
               name_parts: Callable[[int], tuple],
               bare_of: Callable[[int], Any] | None = None) -> str:
     """The row's GOLD proof at the eval load, decoded exactly as a draw is: the positive control
-    (a gold proof the verifier does not accept is a fault of the decode or of the verifier)."""
-    a = src.asm.assemble(int(row), seed=cfg.load_seed, epoch=cfg.load_epoch)
+    (a gold proof the verifier does not accept is a fault of the decode or of the verifier).
+    Assembled under the job's presentation knobs (`_assemble`), as its draws are."""
+    a, _ = _assemble(src, row, cfg)
     bare = bare_of(a.const_id) if bare_of else None
     return src.decode(a.proof, a, tok=tok, name_parts=name_parts, bare=bare).text
 
@@ -700,7 +721,7 @@ def corrupted_gold(src: Any, row: int, cfg: DrawConfig, k: int, *, tok: Any,
     Such a row returns `[]` — excluded from the negative control, never scored as a near miss."""
     import random
 
-    a = src.asm.assemble(int(row), seed=cfg.load_seed, epoch=cfg.load_epoch)
+    a, _ = _assemble(src, row, cfg)
     bare = bare_of(a.const_id) if bare_of else None
     lay = src.layout
     k_real = len(a.slot_consts)

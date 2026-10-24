@@ -449,6 +449,12 @@ def check_stageb_args(args: argparse.Namespace) -> None:
         if controls:
             raise SystemExit("--record-ids with --gold/--gold-corrupt: the text controls sample "
                              "nothing, so there is no canvas to record")
+    present = [f for f, on in (("--distractor-draw", str(getattr(args, "distractor_draw", "") or "")),)
+               if on]
+    if present and sampler in ("tree", "dv"):
+        raise SystemExit(f"{', '.join(present)} with --sampler {sampler}: the presentation knobs act on "
+                         "the flat view assembler (a tree job re-assembles its own example for "
+                         "naming; A6 has its own source); refused rather than ignored")
     if str(getattr(args, "eos_mode", "off") or "off") != "off" and controls:
         raise SystemExit("--eos-mode with --gold/--gold-corrupt: the text controls sample nothing; "
                          "refused rather than ignored")
@@ -645,7 +651,12 @@ def cmd_v5e_draw(args: argparse.Namespace) -> int:
                         oom_halve=bool(getattr(args, "oom_halve", False)),
                         record_ids=bool(getattr(args, "record_ids", False)),
                         canvas_ly=int(getattr(args, "canvas_ly", 0) or 0),
-                        canvas_policy=str(getattr(args, "canvas_policy", "fixed") or "fixed"))
+                        canvas_policy=str(getattr(args, "canvas_policy", "fixed") or "fixed"),
+                        distractor_draw=str(getattr(args, "distractor_draw", "") or "") or None)
+    if dcfg.distractor_draw == "share":
+        # V-B1: the eval-side share draw, installed on THIS source's assembler only when asked
+        from scmd.eval.hardneg import ensure_share_pool
+        ensure_share_pool(src.asm)
     # `run_tier` and `init_seed` say WHICH RUN drew the job — `arm` is the VIEW's D7 core arm, `none`
     # for every code-tree arm alike — so the code-tree scorer can assign it (`tt_score`). Additive:
     # `v5e-score` reads neither. `init_seed` is the --config's here (a control loads no weights) and
@@ -1462,6 +1473,12 @@ def register(sub: Any) -> None:
                         "(LEAKS length: a diagnostic upper bound); 'mix' = a fixed per-draw schedule "
                         "over v5e_draw.CANVAS_MIX. Under --max-take-per-step 1 each batch runs "
                         "steps = its canvas and --steps must be the model's Ly")
+    from scmd.eval.presentation import DISTRACTOR_DRAWS
+    p.add_argument("--distractor-draw", choices=("",) + DISTRACTOR_DRAWS, default="",
+                   help="Stage B V-B1: the assembler's distractor draw for this job and its text "
+                        "controls — U, H_match, H_top (scmd.data.view.distract) or share "
+                        "(scmd.eval.hardneg: top idf-weighted overlap of view-hole constants with the "
+                        "target's); '' is the view's own draw (F), every earlier job")
     p.add_argument("--record-ids", action="store_true",
                    help="Stage B (M4): each flat draw also records its canvas — `ids` cut after the "
                         "first <eos>, n_pad_interior, steps_taken, and first_eos / n_eos / "
