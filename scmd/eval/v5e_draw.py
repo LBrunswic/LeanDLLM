@@ -90,6 +90,11 @@ class DrawConfig:
     #: `U`, `H_match`, `H_top`, or the eval-side `share`); None is the view's own draw (`F`), every
     #: earlier job. The text controls are assembled the same way (`_assemble`).
     distractor_draw: str | None = None
+    #: Stage B V-B2: the presented slot count by plan surgery (`presentation.cap_plan` /
+    #: `fill_plan`): `k_cap` keeps all gold, then distractors, then context, up to N; `k_fill` adds
+    #: F-draws up to N. 0 is off (every earlier job); at most one of them.
+    k_cap: int = 0
+    k_fill: int = 0
 
     def __post_init__(self) -> None:
         from scmd.model.syntax import MODES
@@ -102,6 +107,10 @@ class DrawConfig:
         if self.canvas_ly and self.canvas_policy != "fixed":
             raise DrawError(f"canvas_ly = {self.canvas_ly} with canvas_policy {self.canvas_policy!r}: "
                             "a policy chooses the canvas per draw, so a fixed one is refused beside it")
+        if int(self.k_cap) < 0 or int(self.k_fill) < 0:
+            raise DrawError(f"k_cap / k_fill must be >= 0 (0 = off), got {self.k_cap} / {self.k_fill}")
+        if self.k_cap and self.k_fill:
+            raise DrawError(f"k_cap = {self.k_cap} with k_fill = {self.k_fill}: one surgery at a time")
         from scmd.eval.presentation import DISTRACTOR_DRAWS
         if self.distractor_draw is not None and self.distractor_draw not in DISTRACTOR_DRAWS:
             raise DrawError(f"distractor_draw must be one of {DISTRACTOR_DRAWS} (None = the view's own "
@@ -121,7 +130,7 @@ class DrawConfig:
 
 #: `DrawConfig` fields that appear in `as_dict` only when set (their off values).
 _OFF: dict[str, Any] = {"oom_halve": False, "record_ids": False, "canvas_ly": 0,
-                        "canvas_policy": "fixed", "distractor_draw": None}
+                        "canvas_policy": "fixed", "distractor_draw": None, "k_cap": 0, "k_fill": 0}
 
 #: G-B2's canvas policies (`DrawConfig.canvas_policy`).
 CANVAS_POLICIES = ("fixed", "oracle", "mix")

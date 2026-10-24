@@ -449,8 +449,15 @@ def check_stageb_args(args: argparse.Namespace) -> None:
         if controls:
             raise SystemExit("--record-ids with --gold/--gold-corrupt: the text controls sample "
                              "nothing, so there is no canvas to record")
+    surgery = [f for f, on in (("--k-cap", int(getattr(args, "k_cap", 0) or 0)),
+                               ("--k-fill", int(getattr(args, "k_fill", 0) or 0))) if on]
     present = [f for f, on in (("--distractor-draw", str(getattr(args, "distractor_draw", "") or "")),)
-               if on]
+               if on] + surgery
+    if len(surgery) == 2:
+        raise SystemExit("--k-cap with --k-fill: one surgery at a time (DrawConfig k_cap / k_fill)")
+    if surgery and str(getattr(args, "ablation", "") or ""):
+        raise SystemExit(f"{surgery[0]} with --ablation: deps_removed has no gold slot to keep and "
+                         "ranks its replacements nowhere; refused")
     if present and sampler in ("tree", "dv"):
         raise SystemExit(f"{', '.join(present)} with --sampler {sampler}: the presentation knobs act on "
                          "the flat view assembler (a tree job re-assembles its own example for "
@@ -487,6 +494,28 @@ def check_canvas_geometry(args: argparse.Namespace, ly: int) -> None:
         raise SystemExit(f"--canvas-policy {pol} under --max-take-per-step 1 runs each batch at "
                          f"steps = its canvas; --steps must name the model's Ly ({ly}), got "
                          f"{args.steps}")
+
+
+def check_k_surgery(src: Any, targets: Sequence[tuple[str, int]], dcfg: Any) -> None:
+    """V-B2, before any checkpoint is loaded: `--k-fill` within the model's `k_max`, and `--k-cap`
+    at or above EVERY target's gold count (each target's plan at the eval load) — a target whose
+    gold the cap would drop is refused for the whole job, never drawn short."""
+    from scmd.eval.presentation import n_gold
+
+    asm = src.asm
+    if dcfg.k_fill and int(dcfg.k_fill) > int(asm.k_max):
+        raise SystemExit(f"--k-fill {dcfg.k_fill} exceeds the model's k_max {asm.k_max}")
+    if dcfg.k_cap:
+        if int(dcfg.k_cap) > int(asm.k_max):
+            raise SystemExit(f"--k-cap {dcfg.k_cap} exceeds the model's k_max {asm.k_max}: it caps "
+                             "nothing")
+        over = [(k, g) for k, r in targets
+                if (g := n_gold(asm.plan(int(r), seed=dcfg.load_seed, epoch=dcfg.load_epoch,
+                                         draw=dcfg.distractor_draw))) > int(dcfg.k_cap)]
+        if over:
+            raise SystemExit(f"--k-cap {dcfg.k_cap} is below the gold slot count of {len(over)} "
+                             f"target(s), e.g. {over[:3]}: gold is never dropped; raise the cap or "
+                             "narrow --targets-file")
 
 
 def eos_terminator_of(resolved: Any) -> bool:
@@ -652,11 +681,15 @@ def cmd_v5e_draw(args: argparse.Namespace) -> int:
                         record_ids=bool(getattr(args, "record_ids", False)),
                         canvas_ly=int(getattr(args, "canvas_ly", 0) or 0),
                         canvas_policy=str(getattr(args, "canvas_policy", "fixed") or "fixed"),
-                        distractor_draw=str(getattr(args, "distractor_draw", "") or "") or None)
+                        distractor_draw=str(getattr(args, "distractor_draw", "") or "") or None,
+                        k_cap=int(getattr(args, "k_cap", 0) or 0),
+                        k_fill=int(getattr(args, "k_fill", 0) or 0))
     if dcfg.distractor_draw == "share":
         # V-B1: the eval-side share draw, installed on THIS source's assembler only when asked
         from scmd.eval.hardneg import ensure_share_pool
         ensure_share_pool(src.asm)
+    if dcfg.k_cap or dcfg.k_fill:
+        check_k_surgery(src, targets, dcfg)
     # `run_tier` and `init_seed` say WHICH RUN drew the job — `arm` is the VIEW's D7 core arm, `none`
     # for every code-tree arm alike — so the code-tree scorer can assign it (`tt_score`). Additive:
     # `v5e-score` reads neither. `init_seed` is the --config's here (a control loads no weights) and
@@ -1479,6 +1512,13 @@ def register(sub: Any) -> None:
                         "controls — U, H_match, H_top (scmd.data.view.distract) or share "
                         "(scmd.eval.hardneg: top idf-weighted overlap of view-hole constants with the "
                         "target's); '' is the view's own draw (F), every earlier job")
+    p.add_argument("--k-cap", type=int, default=0,
+                   help="Stage B V-B2: present at most N slots — all gold, then distractors, then "
+                        "context, each in the load's slot order (plan surgery, "
+                        "scmd.eval.presentation); refused below any target's gold count; 0 = off")
+    p.add_argument("--k-fill", type=int, default=0,
+                   help="Stage B V-B2: add F-drawn distractors (a derived RNG stream) until N slots, "
+                        "N <= k_max; 0 = off")
     p.add_argument("--record-ids", action="store_true",
                    help="Stage B (M4): each flat draw also records its canvas — `ids` cut after the "
                         "first <eos>, n_pad_interior, steps_taken, and first_eos / n_eos / "
