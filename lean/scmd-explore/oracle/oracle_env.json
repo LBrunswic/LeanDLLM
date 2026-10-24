@@ -1,0 +1,193 @@
+{
+ "format": "scmd-explore-oracle-env/1",
+ "built_at": "2026-10-24T22:41:06Z",
+ "scmd_bench": {
+  "path": "/home/maxbrain/scmd-bench-explore",
+  "commit": "af6c0340627229d60fdf41c2a738e104a8461067",
+  "spec": "/home/maxbrain/scmd-bench-explore/corpora/v6a.toml",
+  "database_release": "/data/scmd-bench/releases/v6a-59a84fd0825ec6e1"
+ },
+ "exe": "/home/maxbrain/scmd-bench-explore/lean/scmd-oracle/.lake/build/bin/scmd-oracle",
+ "exe_githash": "293d5d0c0c3f3dded4688b3ccd6a33939ac5102b",
+ "toolchain": "leanprover/lean4:v4.34.0",
+ "toolchain_dir": "/home/maxbrain/.elan/toolchains/leanprover--lean4---v4.34.0",
+ "workspace": "/data/scmd/lean/library-v4.34.0/v6",
+ "lean_path": [
+  "/home/maxbrain/nvme/library-v4.34.0/v6/.lake/packages/Cli/.lake/build/lib/lean",
+  "/home/maxbrain/nvme/library-v4.34.0/v6/.lake/packages/lean4export/.lake/build/lib/lean",
+  "/home/maxbrain/nvme/library-v4.34.0/v6/.lake/packages/batteries/.lake/build/lib/lean",
+  "/home/maxbrain/nvme/library-v4.34.0/v6/.lake/packages/Qq/.lake/build/lib/lean",
+  "/home/maxbrain/nvme/library-v4.34.0/v6/.lake/packages/aesop/.lake/build/lib/lean",
+  "/home/maxbrain/nvme/library-v4.34.0/v6/.lake/packages/proofwidgets/.lake/build/lib/lean",
+  "/home/maxbrain/nvme/library-v4.34.0/v6/.lake/packages/importGraph/.lake/build/lib/lean",
+  "/home/maxbrain/nvme/library-v4.34.0/v6/.lake/packages/LeanSearchClient/.lake/build/lib/lean",
+  "/home/maxbrain/nvme/library-v4.34.0/v6/.lake/packages/plausible/.lake/build/lib/lean",
+  "/home/maxbrain/nvme/library-v4.34.0/v6/.lake/packages/Comparator/.lake/build/lib/lean",
+  "/home/maxbrain/nvme/library-v4.34.0/v6/.lake/packages/mathlib/.lake/build/lib/lean",
+  "/home/maxbrain/nvme/library-v4.34.0/v6/.lake/packages/flt_e2e/.lake/build/lib/lean",
+  "/home/maxbrain/nvme/library-v4.34.0/v6/.lake/packages/NavierStokesAndEuler/.lake/build/lib/lean",
+  "/home/maxbrain/nvme/library-v4.34.0/v6/.lake/build/lib/lean",
+  "/home/maxbrain/.elan/toolchains/leanprover--lean4---v4.34.0/lib/lean"
+ ],
+ "packages": {
+  "LeanSearchClient": {
+   "lib": "/home/maxbrain/nvme/library-v4.34.0/v6/.lake/packages/LeanSearchClient/.lake/build/lib/lean",
+   "built_under_ci": true,
+   "evidence": {
+    "cache": 4,
+    "runner": 0,
+    "local": 0
+   },
+   "local_rebuilds": []
+  },
+  "NavierStokesAndEuler": {
+   "lib": "/home/maxbrain/nvme/library-v4.34.0/v6/.lake/packages/NavierStokesAndEuler/.lake/build/lib/lean",
+   "built_under_ci": false,
+   "evidence": {
+    "cache": 0,
+    "runner": 0,
+    "local": 2659
+   },
+   "local_rebuilds": []
+  },
+  "Qq": {
+   "lib": "/home/maxbrain/nvme/library-v4.34.0/v6/.lake/packages/Qq/.lake/build/lib/lean",
+   "built_under_ci": true,
+   "evidence": {
+    "cache": 14,
+    "runner": 0,
+    "local": 0
+   },
+   "local_rebuilds": []
+  },
+  "aesop": {
+   "lib": "/home/maxbrain/nvme/library-v4.34.0/v6/.lake/packages/aesop/.lake/build/lib/lean",
+   "built_under_ci": true,
+   "evidence": {
+    "cache": 132,
+    "runner": 0,
+    "local": 0
+   },
+   "local_rebuilds": []
+  },
+  "batteries": {
+   "lib": "/home/maxbrain/nvme/library-v4.34.0/v6/.lake/packages/batteries/.lake/build/lib/lean",
+   "built_under_ci": true,
+   "evidence": {
+    "cache": 0,
+    "runner": 193,
+    "local": 0
+   },
+   "local_rebuilds": []
+  },
+  "flt_e2e": {
+   "lib": "/home/maxbrain/nvme/library-v4.34.0/v6/.lake/packages/flt_e2e/.lake/build/lib/lean",
+   "built_under_ci": false,
+   "evidence": {
+    "cache": 0,
+    "runner": 0,
+    "local": 60475
+   },
+   "local_rebuilds": []
+  },
+  "importGraph": {
+   "lib": "/home/maxbrain/nvme/library-v4.34.0/v6/.lake/packages/importGraph/.lake/build/lib/lean",
+   "built_under_ci": true,
+   "evidence": {
+    "cache": 10,
+    "runner": 0,
+    "local": 0
+   },
+   "local_rebuilds": []
+  },
+  "mathlib": {
+   "lib": "/home/maxbrain/nvme/library-v4.34.0/v6/.lake/packages/mathlib/.lake/build/lib/lean",
+   "built_under_ci": true,
+   "evidence": {
+    "cache": 8528,
+    "runner": 0,
+    "local": 20
+   },
+   "local_rebuilds": [
+    "Cache.Cli",
+    "Cache.Env",
+    "Cache.Hashing",
+    "Cache.IO",
+    "Cache.Infra",
+    "Cache.Lean",
+    "Cache.Main",
+    "Cache.Marker",
+    "Cache.Query",
+    "Cache.Requests",
+    "Cache.Upload",
+    "Cache.Upload.Azure",
+    "Cache.Upload.Curl",
+    "Cache.Upload.Defs",
+    "Cache.Upload.Dest",
+    "Cache.Upload.Rclone",
+    "Cache.Upload.S3",
+    "Cache.Warning",
+    "Mathlib",
+    "Mathlib.Probability.Kernel.Invariance"
+   ]
+  },
+  "plausible": {
+   "lib": "/home/maxbrain/nvme/library-v4.34.0/v6/.lake/packages/plausible/.lake/build/lib/lean",
+   "built_under_ci": true,
+   "evidence": {
+    "cache": 13,
+    "runner": 0,
+    "local": 0
+   },
+   "local_rebuilds": []
+  },
+  "proofwidgets": {
+   "lib": "/home/maxbrain/nvme/library-v4.34.0/v6/.lake/packages/proofwidgets/.lake/build/lib/lean",
+   "built_under_ci": true,
+   "evidence": {
+    "cache": 13,
+    "runner": 0,
+    "local": 0
+   },
+   "local_rebuilds": []
+  }
+ },
+ "core": {
+  "package": "lean4",
+  "lib": "/home/maxbrain/.elan/toolchains/leanprover--lean4---v4.34.0/lib/lean",
+  "src_root": "/home/maxbrain/.elan/toolchains/leanprover--lean4---v4.34.0/src/lean",
+  "setup_dir": "/data/scmd/explorer/oracle/core-setup",
+  "modules": 1136,
+  "built_under_ci": true,
+  "evidence": {
+   "declared": "toolchain release (GitHub Actions)"
+  },
+  "local_rebuilds": []
+ },
+ "env": {
+  "drop_names": [
+   "CI",
+   "TZDIR",
+   "CI"
+  ],
+  "drop_prefixes": [
+   "LEAN",
+   "TRY_AT_EACH_STEP_"
+  ],
+  "set": {
+   "TZ": "UTC"
+  },
+  "lean_path": "/home/maxbrain/.elan/toolchains/leanprover--lean4---v4.34.0/lib/lean",
+  "path_prepend": "/home/maxbrain/.elan/bin",
+  "ci_var": "CI",
+  "ci_value": "true",
+  "abort_on_panic": false
+ },
+ "rules": [
+  "olean = first lean_path entry E with E/<M as path>.olean",
+  "E under toolchain_dir -> core: setup = core.setup_dir/<M>.setup.json, src = core.src_root/<M>.lean, CI = core.built_under_ci",
+  "else E = <pkg>/.lake/build/lib/lean: setup = <pkg>/.lake/build/ir/<M>.setup.json, src = <pkg>/<M>.lean, package = the packages entry whose lib is E, CI = built_under_ci and M not in local_rebuilds (and must equal the module's own trace evidence: no `inputs` = cache, a /home/runner/ log line = runner, else local)",
+  "env = caller's environment minus env.drop_names and every name starting with env.drop_prefixes, plus env.set, LEAN_PATH = env.lean_path, PATH = env.path_prepend:PATH, CI = 'true' exactly when the module's CI decision is true; no LEAN_ABORT_ON_PANIC (elab_env: the build did not abort)",
+  "argv = [exe, 'serve', setup, src]; one JSON header line, then one request per stdin line"
+ ]
+}

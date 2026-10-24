@@ -827,3 +827,57 @@ optional `verify_citations` key in the gate channel (`Gate.kvsOf`) is NOT modell
 `/home/maxbrain/LeanDLLM-v6/doc/v6-gates-draft-2026-10-19.toml`, which does not carry the key (the draft at
 `v6/wp-o-s50pkg @ 590cf20` does, `:244`), so adding it would refute the recorded gate read; `Scmd.Score.S50Thresholds`
 models it (`verifyCitations := some "on"` in `s50Draft`).
+
+## 6. A client: `scmd-explore` (round 10)
+
+`lean/scmd-explore/` is a web explorer, written in Lean (v4.34.0, `Std.Http.Server`, leansqlite, `Lean.Data.Json`).
+It depends on this surface by path and does not modify it. It reads four things:
+
+- the v6b release, through a SQLite index at `/data/scmd/explorer/v6b.sqlite`. All data-agreement checks in that
+  index are 0.
+- the gen-1 view. Its decoding is a Lean port of `cst2k_v6`, with 0 mismatches against Python over 2,002 v6 and
+  1,002 v5e examples.
+- the Python assembler, for the per-load BASE slots, π, the collated arrays and the noise masks.
+- 58 recorded draw/verdict datasets. pass@k on these is `Scmd.Score.passAtK?`. The per-target
+  `(n, accepted)` agrees with `s43f_v1/score/per_target.jsonl` on 3,000/3,000 targets.
+
+In the vocabulary of §1, the explorer is a **client**. Each live `POST /api/verify` is an **Observation of the
+`Verify` External**:
+
+1. The request is built as the verifier builds it.
+2. It is sent to a warm `scmd-oracle serve` worker. That worker's answer lines are byte-identical to batch
+   `rowcheck` on gold150: 150/150 in kernel mode and 150/150 in syntax mode.
+3. The answer is classified by the surface's own model: `textGuardU`, `searchTacticU`, `classifyBased` and
+   `citesOk`. The response reports `model.{predicted, classified, blame}` via `Core.classify` and `Core.blame`.
+4. The same answer is re-classified by Python's `classify` plus `citation_verdict`, which gives the `parity`
+   column.
+
+The status page shows the registers of §4.2 and the headline of §3 from a `ScmdReal.Pipeline` snapshot: 12 open,
+19 evidenced, 14 closed, 2 refuted, 3 premises, headline `open`.
+
+**Measured on node1, 2026-10-24**, against the user unit `scmd-explore` on 127.0.0.1:8790.
+`tools/e2e_smoke.py` passed **31/31** checks on real data:
+
+- **Rows:** a Mathlib row (726126) and an Init row (132849).
+- **Views:** view 477415, and a view looked up by row.
+- **Sampling:** assemble returns K bucket 64, 60 slots and 548 allowed names; noise also checked.
+- **Draws:** an S43f dataset target with pass@{1,32,128}, and v6 gold150 at 149/150 accepted, matching the record.
+- **Live verify:**
+
+  | case | verdict | latency |
+  |---|---|---|
+  | gold proof, cold Mathlib module | `accepted` | 1.9 s, of which module load 1.7 s |
+  | second edit, same row | `accepted` | 54–91 ms |
+  | broken proof | `rejected`, error at line 2, col 40 | — |
+  | `@Nat.succ_le_of_lt` with BASE=eval | `refused_citation`, `cites_outside=[Nat.succ_le_of_lt]` | — |
+  | `exact?` | refused | — |
+  | `sorry` | `refused_text` | — |
+
+  Python parity agreed on every case.
+
+A headless Chrome drove the SPA through **21/21** live pages with no JS exceptions. Two caveats:
+
+- **No live verification on v5e.** Its v4.33.1 oracle has no `serve` mode.
+- **The LAN exposure has not been applied.** That means binding `0.0.0.0:8790` and adding the ufw rules for
+  192.168.1.0/24 and 10.224.72.0/24. The maintainer has to take this step, and the exact commands are in
+  `lean/scmd-explore/README.md`.

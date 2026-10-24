@@ -1,0 +1,52 @@
+{
+ "c": 25,
+ "name": "ADEInequality.admissible_E'4",
+ "kind": "thm",
+ "role": "target",
+ "module": "Mathlib.NumberTheory.ADEInequality",
+ "zone": "target",
+ "statement": {
+  "text": ": ADEInequality.Admissible (ADEInequality.E' 4)",
+  "spans": [
+   {
+    "s": 2,
+    "e": 47,
+    "kind": "node",
+    "c": null,
+    "name": null
+   },
+   {
+    "s": 2,
+    "e": 26,
+    "kind": "head",
+    "c": 5,
+    "name": "ADEInequality.Admissible"
+   },
+   {
+    "s": 27,
+    "e": 47,
+    "kind": "node",
+    "c": null,
+    "name": null
+   },
+   {
+    "s": 28,
+    "e": 44,
+    "kind": "head",
+    "c": 11,
+    "name": "ADEInequality.E'"
+   },
+   {
+    "s": 45,
+    "e": 46,
+    "kind": "node",
+    "c": null,
+    "name": null
+   }
+  ],
+  "form": "stmt"
+ },
+ "row": 4,
+ "view_universe": null,
+ "segs": null
+}

@@ -1,0 +1,124 @@
+import Std.Http
+import Lean.Data.Json
+import Explore.Api.Json
+
+/-! # Explore.Server.Http — the request/response layer over `Std.Http.Server`
+
+`Req` is what a route sees (method, decoded path segments, query, body bytes); `Resp` is what it answers
+(JSON with a status, or bytes with a content type). `toResponse` builds the `Std.Http` response;
+`serveStatic` answers `GET /` and `GET /static/*` from the web directory (with a content type by extension,
+`index.html` for `/`, and `..` refused). Routes run blocking `IO` (file reads, child processes); the
+heavy ones are moved onto a dedicated thread by `blocking`, so a slow verification never starves the
+async worker pool the accept loop runs on. -/
+
+open Lean Std Http Async
+
+namespace Explore.Server
+
+structure Req where
+  method : String
+  segs : Array String
+  query : URI.Query
+  body : ByteArray
+  raw : String := ""
+
+def Req.q? (r : Req) (k : String) : Option String :=
+  match r.query.get k with
+  | some s => if s.isEmpty then none else some s
+  | none => none
+
+def Req.qD (r : Req) (k d : String) : String := (r.q? k).getD d
+
+def Req.qNat? (r : Req) (k : String) : Option Nat := (r.q? k).bind (·.trimAscii.toString.toNat?)
+
+def Req.qNatD (r : Req) (k : String) (d : Nat) : Nat := (r.qNat? k).getD d
+
+/-- The body as JSON (`{}` for an empty body). -/
+def Req.json (r : Req) : Except String Json := do
+  let s ← match String.fromUTF8? r.body with
+    | some s => pure s
+    | none => throw "body is not UTF-8"
+  if s.trimAscii.isEmpty then return Json.mkObj [] else Json.parse s
+
+inductive Resp
+  | json (status : Nat) (j : Json)
+  | bytes (status : Nat) (ctype : String) (b : ByteArray) (cache : Bool := false)
+
+def Resp.ok (j : Json) : Resp := .json 200 j
+def Resp.err (status : Nat) (msg : String) : Resp := .json status (Explore.Api.errJ msg)
+
+def Resp.status : Resp → Nat
+  | .json s _ => s
+  | .bytes s _ _ _ => s
+
+/-- A content type by file extension. -/
+def contentTypeOf (p : String) : String :=
+  let ext := ((p.splitOn ".").getLast?.getD "").toLower
+  match ext with
+  | "html" | "htm" => "text/html; charset=utf-8"
+  | "js" | "mjs" => "text/javascript; charset=utf-8"
+  | "css" => "text/css; charset=utf-8"
+  | "json" | "map" => "application/json"
+  | "svg" => "image/svg+xml"
+  | "png" => "image/png"
+  | "jpg" | "jpeg" => "image/jpeg"
+  | "gif" => "image/gif"
+  | "ico" => "image/x-icon"
+  | "woff" => "font/woff"
+  | "woff2" => "font/woff2"
+  | "ttf" => "font/ttf"
+  | "txt" | "md" | "lean" | "log" => "text/plain; charset=utf-8"
+  | "wasm" => "application/wasm"
+  | _ => "application/octet-stream"
+
+/-- Static files: `/` ↦ `index.html`, `/static/<p>` ↦ `<web>/<p>` (also `<web>/static/<p>` when it exists),
+any other non-API path ↦ `<web>/<path>` if it is a file; `..` and absolute segments refused. -/
+def serveStatic (web : System.FilePath) (segs : Array String) : IO Resp := do
+  if segs.any (fun s => s == ".." || s.startsWith "/" || s.contains '\\') then
+    return .err 400 "bad path"
+  let rel : List String :=
+    if segs.isEmpty then ["index.html"]
+    else if segs[0]! == "static" then (segs.toList.drop 1)
+    else segs.toList
+  let rel := if rel.isEmpty then ["index.html"] else rel
+  let cands : List System.FilePath :=
+    let p := rel.foldl (fun (acc : System.FilePath) (s : String) => acc / s) web
+    let p2 := rel.foldl (fun (acc : System.FilePath) (s : String) => acc / s) (web / "static")
+    [p, p2, p / "index.html"]
+  for c in cands do
+    if (← c.pathExists) && !(← c.isDir) then
+      let b ← IO.FS.readBinFile c
+      return .bytes 200 (contentTypeOf c.toString) b
+  return .err 404 s!"no such file: /{"/".intercalate segs.toList}"
+
+/-- Build the `Std.Http` response. -/
+def toResponse (r : Resp) : Async (Response Body.Any) := do
+  let st := (Status.ofCode none r.status.toUInt16).getD .internalServerError
+  let b := (Response.new.status st).header! "Access-Control-Allow-Origin" "*"
+  match r with
+  | .json _ j =>
+    let resp ← (b.header! "Cache-Control" "no-store").json j.compress
+    pure resp
+  | .bytes _ ct bs cache =>
+    let b := b.header! "Content-Type" ct
+    let b := if cache then b.header! "Cache-Control" "max-age=300" else b.header! "Cache-Control" "no-cache"
+    let resp ← b.fromBytes bs
+    pure resp
+
+/-- Run a blocking `IO` action on a dedicated thread and await it. -/
+def blocking {α : Type} (act : IO α) : Async α := do
+  let t ← IO.asTask act Task.Priority.dedicated
+  match ← Async.ofTask t with
+  | .ok a => pure a
+  | .error e => throw e
+
+/-- Read a `Std.Http` request into a `Req` (body capped at `maxBody` bytes). -/
+def readReq (request : Request Body.Stream) (maxBody : Nat := 8 * 1024 * 1024) : ContextAsync Req := do
+  let segs := request.line.uri.path.toDecodedSegments.filter (· != "")
+  let method := toString request.line.method
+  let body : ByteArray ←
+    if method == "GET" || method == "HEAD" then pure ByteArray.empty
+    else Body.Stream.readAll request.body (some maxBody.toUInt64)
+  return { method, segs, query := request.line.uri.query, body, raw := toString request.line.uri }
+
+end Explore.Server

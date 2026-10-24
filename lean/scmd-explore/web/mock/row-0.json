@@ -1,0 +1,1947 @@
+{
+ "row": 0,
+ "c": 7,
+ "name": "ADEInequality.Admissible.one_lt_sumInv",
+ "module": "Mathlib.NumberTheory.ADEInequality",
+ "status": "ok",
+ "check": "alpha",
+ "statement": {
+  "text": "{x₀ : Multiset ℕ+} :\n  ADEInequality.Admissible x₀ → 1 < ADEInequality.sumInv x₀",
+  "spans": [
+   {
+    "s": 1,
+    "e": 3,
+    "kind": "bvar",
+    "c": null,
+    "name": null
+   },
+   {
+    "s": 6,
+    "e": 17,
+    "kind": "node",
+    "c": null,
+    "name": null
+   },
+   {
+    "s": 6,
+    "e": 14,
+    "kind": "head",
+    "c": 541817,
+    "name": "Multiset"
+   },
+   {
+    "s": 15,
+    "e": 17,
+    "kind": "notation",
+    "c": 1460869,
+    "name": "PNat"
+   },
+   {
+    "s": 23,
+    "e": 80,
+    "kind": "node",
+    "c": null,
+    "name": null
+   },
+   {
+    "s": 23,
+    "e": 50,
+    "kind": "node",
+    "c": null,
+    "name": null
+   },
+   {
+    "s": 23,
+    "e": 47,
+    "kind": "head",
+    "c": 5,
+    "name": "ADEInequality.Admissible"
+   },
+   {
+    "s": 48,
+    "e": 50,
+    "kind": "bvar",
+    "c": null,
+    "name": null
+   },
+   {
+    "s": 53,
+    "e": 54,
+    "kind": "node",
+    "c": null,
+    "name": null
+   },
+   {
+    "s": 55,
+    "e": 56,
+    "kind": "notation",
+    "c": 362978,
+    "name": "LT.lt"
+   },
+   {
+    "s": 57,
+    "e": 80,
+    "kind": "node",
+    "c": null,
+    "name": null
+   },
+   {
+    "s": 57,
+    "e": 77,
+    "kind": "head",
+    "c": 37,
+    "name": "ADEInequality.sumInv"
+   },
+   {
+    "s": 78,
+    "e": 80,
+    "kind": "bvar",
+    "c": null,
+    "name": null
+   }
+  ],
+  "form": "stmt"
+ },
+ "proof": {
+  "text": ":= by\n  rw [Admissible]\n  rintro (⟨x₁, x₂, h₀⟩ | ⟨x₃, h₀⟩ | h₀ | h₀ | h₀)\n  · rw [← h₀, A', sumInv_pqr, add_assoc]\n    simp only [lt_add_iff_pos_right, PNat.one_coe, inv_one, Nat.cast_one]\n    apply add_pos <;> simp only [PNat.pos, Nat.cast_pos, inv_pos]\n  · rw [← h₀, D', sumInv_pqr]\n    norm_num\n  all_goals\n    rw [← h₀, E', sumInv_pqr]\n    norm_num"
+ },
+ "source": {
+  "module": "Mathlib.NumberTheory.ADEInequality",
+  "text": "/-\nCopyright (c) 2021 Johan Commelin. All rights reserved.\nReleased under Apache 2.0 license as described in the file LICENSE.\nAuthors: Johan Commelin\n-/\nmodule\n\npublic import Mathlib.Algebra.Order.Ring.Rat\npublic import Mathlib.Data.Multiset.Sort\npublic import Mathlib.Data.PNat.Basic\npublic import Mathlib.Data.PNat.Interval\npublic import Mathlib.Tactic.NormNum\npublic import Mathlib.Tactic.FinCases\n\n/-!\n# The inequality `p⁻¹ + q⁻¹ + r⁻¹ > 1`\n\nIn this file we classify solutions to the inequality\n`(p⁻¹ + q⁻¹ + r⁻¹ : ℚ) > 1`, for positive natural numbers `p`, `q`, and `r`.\n\nThe solutions are exactly of the form.\n* `A' q r := {1,q,r}`\n* `D' r := {2,2,r}`\n* `E6 := {2,3,3}`, or `E7 := {2,3,4}`, or `E8 := {2,3,5}`\n\nThis inequality shows up in Lie theory,\nin the classification of Dynkin diagrams, root systems, and semisimple Lie algebras.\n\n## Main declarations\n\n* `ADEInequality.A' q r`, the multiset `{1,q,r}`\n* `ADEInequality.D' r`, the multiset `{2,2,r}`\n* `ADEInequality.E6`, the multiset `{2,3,3}`\n* `ADEInequality.E7`, the multiset `{2,3,4}`\n* `ADEInequality.E8`, the multiset `{2,3,5}`\n* `ADEInequality.classification`, the classification of solutions to `p⁻¹ + q⁻¹ + r⁻¹ > 1`\n\n-/\n\n@[expose] public section\n\n\nnamespace ADEInequality\n\nopen Multiset\n\n\n/-- `A' q r := {1,q,r}` is a `Multiset ℕ+`\nthat is a solution to the inequality\n`(p⁻¹ + q⁻¹ + r⁻¹ : ℚ) > 1`. -/\ndef A' (q r : ℕ+) : Multiset ℕ+ :=\n  {1, q, r}\n\n/-- `A r := {1,1,r}` is a `Multiset ℕ+`\nthat is a solution to the inequality\n`(p⁻¹ + q⁻¹ + r⁻¹ : ℚ) > 1`.\n\nThese solutions are related to the Dynkin diagrams $A_r$. -/\ndef A (r : ℕ+) : Multiset ℕ+ :=\n  A' 1 r\n\n/-- `D' r := {2,2,r}` is a `Multiset ℕ+`\nthat is a solution to the inequality\n`(p⁻¹ + q⁻¹ + r⁻¹ : ℚ) > 1`.\n\nThese solutions are related to the Dynkin diagrams $D_{r+2}$. -/\ndef D' (r : ℕ+) : Multiset ℕ+ :=\n  {2, 2, r}\n\n/-- `E' r := {2,3,r}` is a `Multiset ℕ+`.\nFor `r ∈ {3,4,5}` is a solution to the inequality\n`(p⁻¹ + q⁻¹ + r⁻¹ : ℚ) > 1`.\n\nThese solutions are related to the Dynkin diagrams $E_{r+3}$. -/\ndef E' (r : ℕ+) : Multiset ℕ+ :=\n  {2, 3, r}\n\n/-- `E6 := {2,3,3}` is a `Multiset ℕ+`\nthat is a solution to the inequality\n`(p⁻¹ + q⁻¹ + r⁻¹ : ℚ) > 1`.\n\nThis solution is related to the Dynkin diagrams $E_6$. -/\ndef E6 : Multiset ℕ+ :=\n  E' 3\n\n/-- `E7 := {2,3,4}` is a `Multiset ℕ+`\nthat is a solution to the inequality\n`(p⁻¹ + q⁻¹ + r⁻¹ : ℚ) > 1`.\n\nThis solution is related to the Dynkin diagrams $E_7$. -/\ndef E7 : Multiset ℕ+ :=\n  E' 4\n\n/-- `E8 := {2,3,5}` is a `Multiset ℕ+`\nthat is a solution to the inequality\n`(p⁻¹ + q⁻¹ + r⁻¹ : ℚ) > 1`.\n\nThis solution is related to the Dynkin diagrams $E_8$. -/\ndef E8 : Multiset ℕ+ :=\n  E' 5\n\n/-- `sumInv pqr` for a `pqr : Multiset ℕ+` is the sum of the inverses\nof the elements of `pqr`, as rational number.\n\nThe intended argument is a multiset `{p,q,r}` of cardinality `3`. -/\ndef sumInv (pqr : Multiset ℕ+) : ℚ :=\n  Multiset.sum (pqr.map fun (x : ℕ+) => x⁻¹)\n\ntheorem sumInv_pqr (p q r : ℕ+) : sumInv {p, q, r} = (p : ℚ)⁻¹ + (q : ℚ)⁻¹ + (r : ℚ)⁻¹ := by\n  simp only [sumInv, insert_eq_cons, add_assoc, map_cons, sum_cons,\n    map_singleton, sum_singleton]\n\n/-- A multiset `pqr` of positive natural numbers is `Admissible`\nif it is equal to `A' q r`, or `D' r`, or one of `E6`, `E7`, or `E8`. -/\ndef Admissible (pqr : Multiset ℕ+) : Prop :=\n  (∃ q r, A' q r = pqr) ∨ (∃ r, D' r = pqr) ∨ E' 3 = pqr ∨ E' 4 = pqr ∨ E' 5 = pqr\n\ntheorem admissible_A' (q r : ℕ+) : Admissible (A' q r) :=\n  Or.inl ⟨q, r, rfl⟩\n\ntheorem admissible_D' (n : ℕ+) : Admissible (D' n) :=\n  Or.inr <| Or.inl ⟨n, rfl⟩\n\ntheorem admissible_E'3 : Admissible (E' 3) :=\n  Or.inr <| Or.inr <| Or.inl rfl\n\ntheorem admissible_E'4 : Admissible (E' 4) :=\n  Or.inr <| Or.inr <| Or.inr <| Or.inl rfl\n\ntheorem admissible_E'5 : Admissible (E' 5) :=\n  Or.inr <| Or.inr <| Or.inr <| Or.inr rfl\n\ntheorem admissible_E6 : Admissible E6 :=\n  admissible_E'3\n\ntheorem admissible_E7 : Admissible E7 :=\n  admissible_E'4\n\ntheorem admissible_E8 : Admissible E8 :=\n  admissible_E'5\n\ntheorem Admissible.one_lt_sumInv {pqr : Multiset ℕ+} : Admissible pqr → 1 < sumInv pqr := by\n  rw [Admissible]\n  rintro (⟨p', q', H⟩ | ⟨n, H⟩ | H | H | H)\n  · rw [← H, A', sumInv_pqr, add_assoc]\n    simp only [lt_add_iff_pos_right, PNat.one_coe, inv_one, Nat.cast_one]\n    apply add_pos <;> simp only [PNat.pos, Nat.cast_pos, inv_pos]\n  · rw [← H, D', sumInv_pqr]\n    norm_num\n  all_goals\n    rw [← H, E', sumInv_pqr]\n    norm_num\n\ntheorem lt_three {p q r : ℕ+} (hpq : p ≤ q) (hqr : q ≤ r) (H : 1 < sumInv {p, q, r}) : p < 3 := by\n  contrapose! H\n  rw [sumInv_pqr]\n  have h3q := H.trans hpq\n  have h3r := h3q.trans hqr\n  have hp : (p : ℚ)⁻¹ ≤ 3⁻¹ := inv_anti₀ (by positivity) (by exact_mod_cast H)\n  have hq : (q : ℚ)⁻¹ ≤ 3⁻¹ := inv_anti₀ (by positivity) (by exact_mod_cast h3q)\n  have hr : (r : ℚ)⁻¹ ≤ 3⁻¹ := inv_anti₀ (by positivity) (by exact_mod_cast h3r)\n  calc\n    (p : ℚ)⁻¹ + (q : ℚ)⁻¹ + (r : ℚ)⁻¹ ≤ 3⁻¹ + 3⁻¹ + 3⁻¹ := add_le_add (add_le_add hp hq) hr\n    _ = 1 := by norm_num\n\ntheorem lt_four {q r : ℕ+} (hqr : q ≤ r) (H : 1 < sumInv {2, q, r}) : q < 4 := by\n  contrapose! H\n  rw [sumInv_pqr]\n  have h4r := H.trans hqr\n  have hq : (q : ℚ)⁻¹ ≤ 4⁻¹ := inv_anti₀ (by positivity) (by exact_mod_cast H)\n  have hr : (r : ℚ)⁻¹ ≤ 4⁻¹ := inv_anti₀ (by positivity) (by exact_mod_cast h4r)\n  calc\n    (2⁻¹ + (q : ℚ)⁻¹ + (r : ℚ)⁻¹) ≤ 2⁻¹ + 4⁻¹ + 4⁻¹ := add_le_add (add_le_add le_rfl hq) hr\n    _ = 1 := by norm_num\n\ntheorem lt_six {r : ℕ+} (H : 1 < sumInv {2, 3, r}) : r < 6 := by\n  contrapose! H\n  rw [sumInv_pqr]\n  have hr : (r : ℚ)⁻¹ ≤ 6⁻¹ := inv_anti₀ (by positivity) (by exact_mod_cast H)\n  calc\n    (2⁻¹ + 3⁻¹ + (r : ℚ)⁻¹ : ℚ) ≤ 2⁻¹ + 3⁻¹ + 6⁻¹ := add_le_add (add_le_add le_rfl le_rfl) hr\n    _ = 1 := by norm_num\n\ntheorem admissible_of_one_lt_sumInv_aux' {p q r : ℕ+} (hpq : p ≤ q) (hqr : q ≤ r)\n    (H : 1 < sumInv {p, q, r}) : Admissible {p, q, r} := by\n  have hp3 : p < 3 := lt_three hpq hqr H\n  -- Porting note: `interval_cases` doesn't support `ℕ+` yet.\n  replace hp3 := Finset.mem_Iio.mpr hp3\n  conv at hp3 => change p ∈ ({1, 2} : Multiset ℕ+)\n  fin_cases hp3\n  · exact admissible_A' q r\n  have hq4 : q < 4 := lt_four hqr H\n  replace hq4 := Finset.mem_Ico.mpr ⟨hpq, hq4⟩; clear hpq\n  conv at hq4 => change q ∈ ({2, 3} : Multiset ℕ+)\n  fin_cases hq4\n  · exact admissible_D' r\n  have hr6 : r < 6 := lt_six H\n  replace hr6 := Finset.mem_Ico.mpr ⟨hqr, hr6⟩; clear hqr\n  conv at hr6 => change r ∈ ({3, 4, 5} : Multiset ℕ+)\n  fin_cases hr6\n  · exact admissible_E6\n  · exact admissible_E7\n  · exact admissible_E8\n\ntheorem admissible_of_one_lt_sumInv_aux :\n    ∀ {pqr : List ℕ+} (_ : pqr.SortedLE) (_ : pqr.length = 3) (_ : 1 < sumInv pqr),\n      Admissible pqr\n  | [p, q, r], hs, _, H => by\n    obtain ⟨⟨hpq, -⟩, hqr⟩ : (p ≤ q ∧ p ≤ r) ∧ q ≤ r := by simpa using hs.pairwise\n    exact admissible_of_one_lt_sumInv_aux' hpq hqr H\n\ntheorem admissible_of_one_lt_sumInv {p q r : ℕ+} (H : 1 < sumInv {p, q, r}) :\n    Admissible {p, q, r} := by\n  simp only [Admissible]\n  let S := sort (α := ℕ+) {p, q, r}\n  have hS : S.SortedLE := (pairwise_sort _ _).sortedLE\n  have hpqr : ({p, q, r} : Multiset ℕ+) = S := (sort_eq {p, q, r} LE.le).symm\n  rw [hpqr]\n  rw [hpqr] at H\n  apply admissible_of_one_lt_sumInv_aux hS _ H\n  simp only [S, insert_eq_cons, length_sort, card_cons, card_singleton]\n\n/-- A multiset `{p,q,r}` of positive natural numbers\nis a solution to `(p⁻¹ + q⁻¹ + r⁻¹ : ℚ) > 1` if and only if\nit is `Admissible` which means it is one of:\n\n* `A' q r := {1,q,r}`\n* `D' r := {2,2,r}`\n* `E6 := {2,3,3}`, or `E7 := {2,3,4}`, or `E8 := {2,3,5}`\n-/\ntheorem classification (p q r : ℕ+) : 1 < sumInv {p, q, r} ↔ Admissible {p, q, r} :=\n  ⟨admissible_of_one_lt_sumInv, Admissible.one_lt_sumInv⟩\n\nend ADEInequality\n",
+  "decl": {
+   "s": 4004,
+   "e": 4434,
+   "regions": {
+    "declId": [
+     4012,
+     4036
+    ],
+    "declSig": [
+     4037,
+     4090
+    ],
+    "value": [
+     4091,
+     4434
+    ]
+   }
+  }
+ },
+ "premises": [
+  {
+   "c": 4,
+   "name": "ADEInequality.A'.eq_1",
+   "role": "premise",
+   "kind": "thm"
+  },
+  {
+   "c": 6,
+   "name": "ADEInequality.Admissible.eq_1",
+   "role": "premise",
+   "kind": "thm"
+  },
+  {
+   "c": 10,
+   "name": "ADEInequality.D'.eq_1",
+   "role": "premise",
+   "kind": "thm"
+  },
+  {
+   "c": 13,
+   "name": "ADEInequality.E'.eq_1",
+   "role": "premise",
+   "kind": "thm"
+  },
+  {
+   "c": 39,
+   "name": "ADEInequality.sumInv_pqr",
+   "role": "premise",
+   "kind": "thm"
+  },
+  {
+   "c": 230475,
+   "name": "Eq.symm",
+   "role": "premise",
+   "kind": "thm"
+  },
+  {
+   "c": 230477,
+   "name": "Eq.trans",
+   "role": "premise",
+   "kind": "thm"
+  },
+  {
+   "c": 272105,
+   "name": "Exists.casesOn",
+   "role": "premise",
+   "kind": "def"
+  },
+  {
+   "c": 469225,
+   "name": "Mathlib.Meta.NormNum.IsNNRat.to_eq",
+   "role": "premise",
+   "kind": "thm"
+  },
+  {
+   "c": 469246,
+   "name": "Mathlib.Meta.NormNum.IsNat.to_isNNRat",
+   "role": "premise",
+   "kind": "thm"
+  },
+  {
+   "c": 469888,
+   "name": "Mathlib.Meta.NormNum.isNNRat_add",
+   "role": "premise",
+   "kind": "thm"
+  },
+  {
+   "c": 469889,
+   "name": "Mathlib.Meta.NormNum.isNNRat_div",
+   "role": "premise",
+   "kind": "thm"
+  },
+  {
+   "c": 469893,
+   "name": "Mathlib.Meta.NormNum.isNNRat_inv_pos",
+   "role": "premise",
+   "kind": "thm"
+  },
+  {
+   "c": 469897,
+   "name": "Mathlib.Meta.NormNum.isNNRat_lt_true",
+   "role": "premise",
+   "kind": "thm"
+  },
+  {
+   "c": 469898,
+   "name": "Mathlib.Meta.NormNum.isNNRat_mul",
+   "role": "premise",
+   "kind": "thm"
+  },
+  {
+   "c": 469948,
+   "name": "Mathlib.Meta.NormNum.isNat_ofNat",
+   "role": "premise",
+   "kind": "thm"
+  },
+  {
+   "c": 553252,
+   "name": "Nat.cast_one",
+   "role": "premise",
+   "kind": "thm"
+  },
+  {
+   "c": 553254,
+   "name": "Nat.cast_pos",
+   "role": "premise",
+   "kind": "thm"
+  },
+  {
+   "c": 637635,
+   "name": "Or.casesOn",
+   "role": "premise",
+   "kind": "def"
+  },
+  {
+   "c": 1461288,
+   "name": "PNat.pos",
+   "role": "premise",
+   "kind": "thm"
+  },
+  {
+   "c": 2147771,
+   "name": "add_assoc",
+   "role": "premise",
+   "kind": "thm"
+  },
+  {
+   "c": 2147812,
+   "name": "add_halves",
+   "role": "premise",
+   "kind": "thm"
+  },
+  {
+   "c": 2147972,
+   "name": "add_pos",
+   "role": "premise",
+   "kind": "thm"
+  },
+  {
+   "c": 2152296,
+   "name": "congr",
+   "role": "premise",
+   "kind": "thm"
+  },
+  {
+   "c": 2152297,
+   "name": "congrArg",
+   "role": "premise",
+   "kind": "thm"
+  },
+  {
+   "c": 2152300,
+   "name": "congrFun'",
+   "role": "premise",
+   "kind": "thm"
+  },
+  {
+   "c": 2156864,
+   "name": "eq_true",
+   "role": "premise",
+   "kind": "thm"
+  },
+  {
+   "c": 2172484,
+   "name": "inv_one",
+   "role": "premise",
+   "kind": "thm"
+  },
+  {
+   "c": 2172485,
+   "name": "inv_pos",
+   "role": "premise",
+   "kind": "thm"
+  },
+  {
+   "c": 2178108,
+   "name": "lt_add_iff_pos_right",
+   "role": "premise",
+   "kind": "thm"
+  },
+  {
+   "c": 2184399,
+   "name": "of_eq_true",
+   "role": "premise",
+   "kind": "thm"
+  }
+ ],
+ "references": [
+  {
+   "c": 2,
+   "name": "ADEInequality.A'",
+   "role": "definition",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 4,
+   "name": "ADEInequality.A'.eq_1",
+   "role": "premise",
+   "side": 2,
+   "kind": "thm"
+  },
+  {
+   "c": 5,
+   "name": "ADEInequality.Admissible",
+   "role": "definition",
+   "side": 3,
+   "kind": "def"
+  },
+  {
+   "c": 6,
+   "name": "ADEInequality.Admissible.eq_1",
+   "role": "premise",
+   "side": 2,
+   "kind": "thm"
+  },
+  {
+   "c": 8,
+   "name": "ADEInequality.D'",
+   "role": "definition",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 10,
+   "name": "ADEInequality.D'.eq_1",
+   "role": "premise",
+   "side": 2,
+   "kind": "thm"
+  },
+  {
+   "c": 11,
+   "name": "ADEInequality.E'",
+   "role": "definition",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 13,
+   "name": "ADEInequality.E'.eq_1",
+   "role": "premise",
+   "side": 2,
+   "kind": "thm"
+  },
+  {
+   "c": 37,
+   "name": "ADEInequality.sumInv",
+   "role": "definition",
+   "side": 3,
+   "kind": "def"
+  },
+  {
+   "c": 39,
+   "name": "ADEInequality.sumInv_pqr",
+   "role": "premise",
+   "side": 2,
+   "kind": "thm"
+  },
+  {
+   "c": 4409,
+   "name": "AddCommMonoidWithOne.toAddMonoidWithOne",
+   "role": "instance",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 6022,
+   "name": "AddGroup.addLeftReflectLE_of_addLeftMono",
+   "role": "instance",
+   "side": 2,
+   "kind": "thm"
+  },
+  {
+   "c": 6809,
+   "name": "AddGroupWithOne.toAddMonoidWithOne",
+   "role": "instance",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 7460,
+   "name": "AddLeftReflectLT",
+   "role": "definition",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 7462,
+   "name": "AddLeftStrictMono",
+   "role": "definition",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 8462,
+   "name": "AddMonoid.toAddZeroClass",
+   "role": "instance",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 10555,
+   "name": "AddMonoidWithOne.toNatCast",
+   "role": "instance",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 10556,
+   "name": "AddMonoidWithOne.toOne",
+   "role": "instance",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 11378,
+   "name": "AddSemigroup.toAdd",
+   "role": "instance",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 15531,
+   "name": "AddZero.toAdd",
+   "role": "instance",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 15532,
+   "name": "AddZero.toZero",
+   "role": "instance",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 15533,
+   "name": "AddZeroClass",
+   "role": "class",
+   "side": 2,
+   "kind": "induct"
+  },
+  {
+   "c": 15549,
+   "name": "AddZeroClass.toAddZero",
+   "role": "instance",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 75422,
+   "name": "Bool",
+   "role": "inductive",
+   "side": 2,
+   "kind": "induct"
+  },
+  {
+   "c": 76018,
+   "name": "Bool.true",
+   "role": "constructor",
+   "side": 2,
+   "kind": "ctor"
+  },
+  {
+   "c": 188447,
+   "name": "CommGroupWithZero.toDivisionCommMonoid",
+   "role": "instance",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 223240,
+   "name": "Distrib.toAdd",
+   "role": "instance",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 223241,
+   "name": "Distrib.toMul",
+   "role": "instance",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 223647,
+   "name": "DivInvMonoid.toDiv",
+   "role": "instance",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 223674,
+   "name": "DivInvOneMonoid.toInvOneClass",
+   "role": "instance",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 224238,
+   "name": "DivisionCommMonoid.toDivisionMonoid",
+   "role": "instance",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 224258,
+   "name": "DivisionMonoid.toDivInvOneMonoid",
+   "role": "instance",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 224316,
+   "name": "DivisionRing.toRing",
+   "role": "instance",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 224349,
+   "name": "DivisionSemiring.toGroupWithZero",
+   "role": "instance",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 224354,
+   "name": "DivisionSemiring.toSemiring",
+   "role": "instance",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 230432,
+   "name": "Eq",
+   "role": "inductive",
+   "side": 2,
+   "kind": "induct"
+  },
+  {
+   "c": 230452,
+   "name": "Eq.mpr",
+   "role": "definition",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 230468,
+   "name": "Eq.refl",
+   "role": "premise",
+   "side": 2,
+   "kind": "ctor"
+  },
+  {
+   "c": 230475,
+   "name": "Eq.symm",
+   "role": "premise",
+   "side": 2,
+   "kind": "thm"
+  },
+  {
+   "c": 230477,
+   "name": "Eq.trans",
+   "role": "premise",
+   "side": 2,
+   "kind": "thm"
+  },
+  {
+   "c": 272104,
+   "name": "Exists",
+   "role": "inductive",
+   "side": 2,
+   "kind": "induct"
+  },
+  {
+   "c": 272105,
+   "name": "Exists.casesOn",
+   "role": "premise",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 275029,
+   "name": "Field.toSemifield",
+   "role": "instance",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 314604,
+   "name": "GroupWithZero",
+   "role": "class",
+   "side": 2,
+   "kind": "induct"
+  },
+  {
+   "c": 314632,
+   "name": "GroupWithZero.toDivInvMonoid",
+   "role": "instance",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 314633,
+   "name": "GroupWithZero.toDivisionMonoid",
+   "role": "instance",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 314638,
+   "name": "GroupWithZero.toMonoidWithZero",
+   "role": "instance",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 315097,
+   "name": "HAdd.hAdd",
+   "role": "projection",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 315149,
+   "name": "HDiv.hDiv",
+   "role": "projection",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 315210,
+   "name": "HMul.hMul",
+   "role": "projection",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 337179,
+   "name": "Insert.insert",
+   "role": "projection",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 345665,
+   "name": "Inv.inv",
+   "role": "projection",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 345720,
+   "name": "InvOneClass.toInv",
+   "role": "instance",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 345721,
+   "name": "InvOneClass.toOne",
+   "role": "instance",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 352947,
+   "name": "IsLeftCancelAdd.addLeftStrictMono_of_addLeftMono",
+   "role": "instance",
+   "side": 2,
+   "kind": "thm"
+  },
+  {
+   "c": 356817,
+   "name": "IsOrderedRing",
+   "role": "class",
+   "side": 2,
+   "kind": "induct"
+  },
+  {
+   "c": 359174,
+   "name": "IsStrictOrderedRing.toIsOrderedRing",
+   "role": "instance",
+   "side": 2,
+   "kind": "thm"
+  },
+  {
+   "c": 359180,
+   "name": "IsStrictOrderedRing.toPosMulStrictMono",
+   "role": "instance",
+   "side": 2,
+   "kind": "thm"
+  },
+  {
+   "c": 362321,
+   "name": "LT",
+   "role": "class",
+   "side": 2,
+   "kind": "induct"
+  },
+  {
+   "c": 362978,
+   "name": "LT.lt",
+   "role": "projection",
+   "side": 3,
+   "kind": "def"
+  },
+  {
+   "c": 469225,
+   "name": "Mathlib.Meta.NormNum.IsNNRat.to_eq",
+   "role": "premise",
+   "side": 2,
+   "kind": "thm"
+  },
+  {
+   "c": 469246,
+   "name": "Mathlib.Meta.NormNum.IsNat.to_isNNRat",
+   "role": "premise",
+   "side": 2,
+   "kind": "thm"
+  },
+  {
+   "c": 469888,
+   "name": "Mathlib.Meta.NormNum.isNNRat_add",
+   "role": "premise",
+   "side": 2,
+   "kind": "thm"
+  },
+  {
+   "c": 469889,
+   "name": "Mathlib.Meta.NormNum.isNNRat_div",
+   "role": "premise",
+   "side": 2,
+   "kind": "thm"
+  },
+  {
+   "c": 469893,
+   "name": "Mathlib.Meta.NormNum.isNNRat_inv_pos",
+   "role": "premise",
+   "side": 2,
+   "kind": "thm"
+  },
+  {
+   "c": 469897,
+   "name": "Mathlib.Meta.NormNum.isNNRat_lt_true",
+   "role": "premise",
+   "side": 2,
+   "kind": "thm"
+  },
+  {
+   "c": 469898,
+   "name": "Mathlib.Meta.NormNum.isNNRat_mul",
+   "role": "premise",
+   "side": 2,
+   "kind": "thm"
+  },
+  {
+   "c": 469948,
+   "name": "Mathlib.Meta.NormNum.isNat_ofNat",
+   "role": "premise",
+   "side": 2,
+   "kind": "thm"
+  },
+  {
+   "c": 535950,
+   "name": "MonoidWithZero.toMulZeroOneClass",
+   "role": "instance",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 540945,
+   "name": "MulZeroClass.toMul",
+   "role": "instance",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 540949,
+   "name": "MulZeroClass.toZero",
+   "role": "instance",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 540968,
+   "name": "MulZeroOneClass.toMulZeroClass",
+   "role": "instance",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 541817,
+   "name": "Multiset",
+   "role": "definition",
+   "side": 3,
+   "kind": "def"
+  },
+  {
+   "c": 542766,
+   "name": "Multiset.instInsert",
+   "role": "instance",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 542791,
+   "name": "Multiset.instSingleton",
+   "role": "instance",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 551092,
+   "name": "Nat",
+   "role": "inductive",
+   "side": 2,
+   "kind": "induct"
+  },
+  {
+   "c": 553123,
+   "name": "Nat.cast",
+   "role": "definition",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 553252,
+   "name": "Nat.cast_one",
+   "role": "premise",
+   "side": 2,
+   "kind": "thm"
+  },
+  {
+   "c": 553254,
+   "name": "Nat.cast_pos",
+   "role": "premise",
+   "side": 2,
+   "kind": "thm"
+  },
+  {
+   "c": 555261,
+   "name": "Nat.instAtLeastTwoHAddOfNat",
+   "role": "instance",
+   "side": 2,
+   "kind": "thm"
+  },
+  {
+   "c": 555403,
+   "name": "Nat.instNeZeroSucc",
+   "role": "instance",
+   "side": 2,
+   "kind": "thm"
+  },
+  {
+   "c": 556426,
+   "name": "Nat.mul",
+   "role": "definition",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 623162,
+   "name": "NeZero",
+   "role": "class",
+   "side": 2,
+   "kind": "induct"
+  },
+  {
+   "c": 623166,
+   "name": "NeZero.charZero_one",
+   "role": "instance",
+   "side": 2,
+   "kind": "thm"
+  },
+  {
+   "c": 623874,
+   "name": "NonAssocSemiring.toAddCommMonoidWithOne",
+   "role": "instance",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 627614,
+   "name": "Nontrivial",
+   "role": "class",
+   "side": 2,
+   "kind": "induct"
+  },
+  {
+   "c": 634702,
+   "name": "OfNat.ofNat",
+   "role": "projection",
+   "side": 3,
+   "kind": "def"
+  },
+  {
+   "c": 634991,
+   "name": "One.toOfNat1",
+   "role": "instance",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 637629,
+   "name": "Or",
+   "role": "inductive",
+   "side": 2,
+   "kind": "induct"
+  },
+  {
+   "c": 637635,
+   "name": "Or.casesOn",
+   "role": "premise",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 1460869,
+   "name": "PNat",
+   "role": "definition",
+   "side": 3,
+   "kind": "def"
+  },
+  {
+   "c": 1461288,
+   "name": "PNat.pos",
+   "role": "premise",
+   "side": 2,
+   "kind": "thm"
+  },
+  {
+   "c": 1461317,
+   "name": "PNat.val",
+   "role": "definition",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 1464202,
+   "name": "PartialOrder",
+   "role": "class",
+   "side": 2,
+   "kind": "induct"
+  },
+  {
+   "c": 1464318,
+   "name": "PartialOrder.toPreorder",
+   "role": "instance",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 1475644,
+   "name": "PosMulReflectLE.toPosMulReflectLT",
+   "role": "instance",
+   "side": 2,
+   "kind": "thm"
+  },
+  {
+   "c": 1475647,
+   "name": "PosMulReflectLT",
+   "role": "class",
+   "side": 2,
+   "kind": "induct"
+  },
+  {
+   "c": 1475669,
+   "name": "PosMulStrictMono.toPosMulReflectLE",
+   "role": "instance",
+   "side": 2,
+   "kind": "thm"
+  },
+  {
+   "c": 1478518,
+   "name": "Preorder.toLE",
+   "role": "instance",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 1478522,
+   "name": "Preorder.toLT",
+   "role": "instance",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 1497443,
+   "name": "Rat",
+   "role": "inductive",
+   "side": 3,
+   "kind": "induct"
+  },
+  {
+   "c": 1497566,
+   "name": "Rat.addGroup",
+   "role": "instance",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 1497568,
+   "name": "Rat.addMonoid",
+   "role": "instance",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 1497570,
+   "name": null,
+   "role": "instance",
+   "side": 2,
+   "kind": null
+  },
+  {
+   "c": 1497740,
+   "name": "Rat.commGroupWithZero",
+   "role": "instance",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 1497892,
+   "name": "Rat.instAdd",
+   "role": "instance",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 1497893,
+   "name": "Rat.instAddLeftMono",
+   "role": "instance",
+   "side": 2,
+   "kind": "thm"
+  },
+  {
+   "c": 1497895,
+   "name": "Rat.instCharZero",
+   "role": "instance",
+   "side": 2,
+   "kind": "thm"
+  },
+  {
+   "c": 1497913,
+   "name": "Rat.instDivisionRing",
+   "role": "instance",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 1497922,
+   "name": "Rat.instField",
+   "role": "instance",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 1497932,
+   "name": "Rat.instInv",
+   "role": "instance",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 1497935,
+   "name": "Rat.instIsStrictOrderedRing",
+   "role": "instance",
+   "side": 2,
+   "kind": "thm"
+  },
+  {
+   "c": 1497941,
+   "name": "Rat.instLT",
+   "role": "instance",
+   "side": 3,
+   "kind": "def"
+  },
+  {
+   "c": 1497963,
+   "name": "Rat.instNatCast",
+   "role": "instance",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 1497970,
+   "name": "Rat.instOfNat",
+   "role": "instance",
+   "side": 3,
+   "kind": "def"
+  },
+  {
+   "c": 1497973,
+   "name": "Rat.instPartialOrder",
+   "role": "instance",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 1497977,
+   "name": "Rat.instPreorder",
+   "role": "instance",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 1497991,
+   "name": "Rat.instZeroLEOneClass",
+   "role": "instance",
+   "side": 2,
+   "kind": "thm"
+  },
+  {
+   "c": 1498117,
+   "name": "Rat.linearOrder",
+   "role": "instance",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 1498310,
+   "name": "Rat.nontrivial",
+   "role": "instance",
+   "side": 2,
+   "kind": "thm"
+  },
+  {
+   "c": 1498482,
+   "name": "Rat.semiring",
+   "role": "instance",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 1509165,
+   "name": "Ring.toAddGroupWithOne",
+   "role": "instance",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 1521679,
+   "name": "Semifield.toDivisionSemiring",
+   "role": "instance",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 1523086,
+   "name": "Semiring",
+   "role": "class",
+   "side": 2,
+   "kind": "induct"
+  },
+  {
+   "c": 1523145,
+   "name": "Semiring.toNonAssocSemiring",
+   "role": "instance",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 1542182,
+   "name": "Singleton.singleton",
+   "role": "projection",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 1630851,
+   "name": "True",
+   "role": "inductive",
+   "side": 2,
+   "kind": "induct"
+  },
+  {
+   "c": 1630853,
+   "name": "True.intro",
+   "role": "premise",
+   "side": 2,
+   "kind": "ctor"
+  },
+  {
+   "c": 1663833,
+   "name": "Zero.ofOfNat0",
+   "role": "instance",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 1663836,
+   "name": "Zero.toOfNat0",
+   "role": "instance",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 1664395,
+   "name": null,
+   "role": "instance",
+   "side": 2,
+   "kind": null
+  },
+  {
+   "c": 2147771,
+   "name": "add_assoc",
+   "role": "premise",
+   "side": 2,
+   "kind": "thm"
+  },
+  {
+   "c": 2147812,
+   "name": "add_halves",
+   "role": "premise",
+   "side": 2,
+   "kind": "thm"
+  },
+  {
+   "c": 2147972,
+   "name": "add_pos",
+   "role": "premise",
+   "side": 2,
+   "kind": "thm"
+  },
+  {
+   "c": 2152296,
+   "name": "congr",
+   "role": "premise",
+   "side": 2,
+   "kind": "thm"
+  },
+  {
+   "c": 2152297,
+   "name": "congrArg",
+   "role": "premise",
+   "side": 2,
+   "kind": "thm"
+  },
+  {
+   "c": 2152300,
+   "name": "congrFun'",
+   "role": "premise",
+   "side": 2,
+   "kind": "thm"
+  },
+  {
+   "c": 2153634,
+   "name": "contravariant_lt_of_covariant_le",
+   "role": "instance",
+   "side": 2,
+   "kind": "thm"
+  },
+  {
+   "c": 2156864,
+   "name": "eq_true",
+   "role": "premise",
+   "side": 2,
+   "kind": "thm"
+  },
+  {
+   "c": 2164419,
+   "name": "id",
+   "role": "definition",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 2165490,
+   "name": "instAddNat",
+   "role": "instance",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 2167484,
+   "name": "instDistribOfSemiring",
+   "role": "instance",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 2167928,
+   "name": "instHAdd",
+   "role": "instance",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 2167932,
+   "name": "instHDiv",
+   "role": "instance",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 2167939,
+   "name": "instHMul",
+   "role": "instance",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 2168493,
+   "name": "instIsLeftCancelAddOfAddLeftReflectLE",
+   "role": "instance",
+   "side": 2,
+   "kind": "thm"
+  },
+  {
+   "c": 2168843,
+   "name": "instLTNat",
+   "role": "instance",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 2169686,
+   "name": "instMulZeroClassOfSemiring",
+   "role": "instance",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 2169976,
+   "name": "instOfNatAtLeastTwo",
+   "role": "instance",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 2169979,
+   "name": "instOfNatNat",
+   "role": "instance",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 2169980,
+   "name": "instOfNatPNatOfNeZeroNat",
+   "role": "instance",
+   "side": 2,
+   "kind": "def"
+  },
+  {
+   "c": 2172484,
+   "name": "inv_one",
+   "role": "premise",
+   "side": 2,
+   "kind": "thm"
+  },
+  {
+   "c": 2172485,
+   "name": "inv_pos",
+   "role": "premise",
+   "side": 2,
+   "kind": "thm"
+  },
+  {
+   "c": 2178108,
+   "name": "lt_add_iff_pos_right",
+   "role": "premise",
+   "side": 2,
+   "kind": "thm"
+  },
+  {
+   "c": 2184399,
+   "name": "of_eq_true",
+   "role": "premise",
+   "side": 2,
+   "kind": "thm"
+  },
+  {
+   "c": 2186342,
+   "name": "propext",
+   "role": "premise",
+   "side": 2,
+   "kind": "axiom"
+  }
+ ],
+ "vocabulary": [
+  {
+   "c": 2,
+   "name": "ADEInequality.A'",
+   "kind": "def"
+  },
+  {
+   "c": 5,
+   "name": "ADEInequality.Admissible",
+   "kind": "def"
+  },
+  {
+   "c": 8,
+   "name": "ADEInequality.D'",
+   "kind": "def"
+  },
+  {
+   "c": 11,
+   "name": "ADEInequality.E'",
+   "kind": "def"
+  },
+  {
+   "c": 37,
+   "name": "ADEInequality.sumInv",
+   "kind": "def"
+  },
+  {
+   "c": 4409,
+   "name": "AddCommMonoidWithOne.toAddMonoidWithOne",
+   "kind": "def"
+  },
+  {
+   "c": 6022,
+   "name": "AddGroup.addLeftReflectLE_of_addLeftMono",
+   "kind": "thm"
+  },
+  {
+   "c": 6809,
+   "name": "AddGroupWithOne.toAddMonoidWithOne",
+   "kind": "def"
+  },
+  {
+   "c": 7460,
+   "name": "AddLeftReflectLT",
+   "kind": "def"
+  },
+  {
+   "c": 7462,
+   "name": "AddLeftStrictMono",
+   "kind": "def"
+  },
+  {
+   "c": 8462,
+   "name": "AddMonoid.toAddZeroClass",
+   "kind": "def"
+  },
+  {
+   "c": 10555,
+   "name": "AddMonoidWithOne.toNatCast",
+   "kind": "def"
+  },
+  {
+   "c": 10556,
+   "name": "AddMonoidWithOne.toOne",
+   "kind": "def"
+  },
+  {
+   "c": 11378,
+   "name": "AddSemigroup.toAdd",
+   "kind": "def"
+  },
+  {
+   "c": 15531,
+   "name": "AddZero.toAdd",
+   "kind": "def"
+  },
+  {
+   "c": 15532,
+   "name": "AddZero.toZero",
+   "kind": "def"
+  },
+  {
+   "c": 15533,
+   "name": "AddZeroClass",
+   "kind": "induct"
+  },
+  {
+   "c": 15549,
+   "name": "AddZeroClass.toAddZero",
+   "kind": "def"
+  },
+  {
+   "c": 188447,
+   "name": "CommGroupWithZero.toDivisionCommMonoid",
+   "kind": "def"
+  },
+  {
+   "c": 223240,
+   "name": "Distrib.toAdd",
+   "kind": "def"
+  },
+  {
+   "c": 223241,
+   "name": "Distrib.toMul",
+   "kind": "def"
+  },
+  {
+   "c": 223647,
+   "name": "DivInvMonoid.toDiv",
+   "kind": "def"
+  },
+  {
+   "c": 223674,
+   "name": "DivInvOneMonoid.toInvOneClass",
+   "kind": "def"
+  },
+  {
+   "c": 224238,
+   "name": "DivisionCommMonoid.toDivisionMonoid",
+   "kind": "def"
+  },
+  {
+   "c": 224258,
+   "name": "DivisionMonoid.toDivInvOneMonoid",
+   "kind": "def"
+  },
+  {
+   "c": 224316,
+   "name": "DivisionRing.toRing",
+   "kind": "def"
+  },
+  {
+   "c": 224349,
+   "name": "DivisionSemiring.toGroupWithZero",
+   "kind": "def"
+  },
+  {
+   "c": 224354,
+   "name": "DivisionSemiring.toSemiring",
+   "kind": "def"
+  },
+  {
+   "c": 230452,
+   "name": "Eq.mpr",
+   "kind": "def"
+  },
+  {
+   "c": 275029,
+   "name": "Field.toSemifield",
+   "kind": "def"
+  },
+  {
+   "c": 314604,
+   "name": "GroupWithZero",
+   "kind": "induct"
+  },
+  {
+   "c": 314632,
+   "name": "GroupWithZero.toDivInvMonoid",
+   "kind": "def"
+  },
+  {
+   "c": 314633,
+   "name": "GroupWithZero.toDivisionMonoid",
+   "kind": "def"
+  },
+  {
+   "c": 314638,
+   "name": "GroupWithZero.toMonoidWithZero",
+   "kind": "def"
+  },
+  {
+   "c": 345720,
+   "name": "InvOneClass.toInv",
+   "kind": "def"
+  },
+  {
+   "c": 345721,
+   "name": "InvOneClass.toOne",
+   "kind": "def"
+  },
+  {
+   "c": 352947,
+   "name": "IsLeftCancelAdd.addLeftStrictMono_of_addLeftMono",
+   "kind": "thm"
+  },
+  {
+   "c": 356817,
+   "name": "IsOrderedRing",
+   "kind": "induct"
+  },
+  {
+   "c": 359174,
+   "name": "IsStrictOrderedRing.toIsOrderedRing",
+   "kind": "thm"
+  },
+  {
+   "c": 359180,
+   "name": "IsStrictOrderedRing.toPosMulStrictMono",
+   "kind": "thm"
+  },
+  {
+   "c": 535950,
+   "name": "MonoidWithZero.toMulZeroOneClass",
+   "kind": "def"
+  },
+  {
+   "c": 540945,
+   "name": "MulZeroClass.toMul",
+   "kind": "def"
+  },
+  {
+   "c": 540949,
+   "name": "MulZeroClass.toZero",
+   "kind": "def"
+  },
+  {
+   "c": 540968,
+   "name": "MulZeroOneClass.toMulZeroClass",
+   "kind": "def"
+  },
+  {
+   "c": 541817,
+   "name": "Multiset",
+   "kind": "def"
+  },
+  {
+   "c": 542766,
+   "name": "Multiset.instInsert",
+   "kind": "def"
+  },
+  {
+   "c": 542791,
+   "name": "Multiset.instSingleton",
+   "kind": "def"
+  },
+  {
+   "c": 555261,
+   "name": "Nat.instAtLeastTwoHAddOfNat",
+   "kind": "thm"
+  },
+  {
+   "c": 555403,
+   "name": "Nat.instNeZeroSucc",
+   "kind": "thm"
+  },
+  {
+   "c": 623166,
+   "name": "NeZero.charZero_one",
+   "kind": "thm"
+  },
+  {
+   "c": 623874,
+   "name": "NonAssocSemiring.toAddCommMonoidWithOne",
+   "kind": "def"
+  },
+  {
+   "c": 627614,
+   "name": "Nontrivial",
+   "kind": "induct"
+  },
+  {
+   "c": 1460869,
+   "name": "PNat",
+   "kind": "def"
+  },
+  {
+   "c": 1461317,
+   "name": "PNat.val",
+   "kind": "def"
+  },
+  {
+   "c": 1464202,
+   "name": "PartialOrder",
+   "kind": "induct"
+  },
+  {
+   "c": 1464318,
+   "name": "PartialOrder.toPreorder",
+   "kind": "def"
+  },
+  {
+   "c": 1475644,
+   "name": "PosMulReflectLE.toPosMulReflectLT",
+   "kind": "thm"
+  },
+  {
+   "c": 1475647,
+   "name": "PosMulReflectLT",
+   "kind": "induct"
+  },
+  {
+   "c": 1475669,
+   "name": "PosMulStrictMono.toPosMulReflectLE",
+   "kind": "thm"
+  },
+  {
+   "c": 1478518,
+   "name": "Preorder.toLE",
+   "kind": "def"
+  },
+  {
+   "c": 1478522,
+   "name": "Preorder.toLT",
+   "kind": "def"
+  },
+  {
+   "c": 1497443,
+   "name": "Rat",
+   "kind": "induct"
+  },
+  {
+   "c": 1497566,
+   "name": "Rat.addGroup",
+   "kind": "def"
+  },
+  {
+   "c": 1497568,
+   "name": "Rat.addMonoid",
+   "kind": "def"
+  },
+  {
+   "c": 1497570,
+   "name": null,
+   "kind": null
+  },
+  {
+   "c": 1497740,
+   "name": "Rat.commGroupWithZero",
+   "kind": "def"
+  },
+  {
+   "c": 1497892,
+   "name": "Rat.instAdd",
+   "kind": "def"
+  },
+  {
+   "c": 1497893,
+   "name": "Rat.instAddLeftMono",
+   "kind": "thm"
+  },
+  {
+   "c": 1497895,
+   "name": "Rat.instCharZero",
+   "kind": "thm"
+  },
+  {
+   "c": 1497913,
+   "name": "Rat.instDivisionRing",
+   "kind": "def"
+  },
+  {
+   "c": 1497922,
+   "name": "Rat.instField",
+   "kind": "def"
+  },
+  {
+   "c": 1497932,
+   "name": "Rat.instInv",
+   "kind": "def"
+  },
+  {
+   "c": 1497935,
+   "name": "Rat.instIsStrictOrderedRing",
+   "kind": "thm"
+  },
+  {
+   "c": 1497941,
+   "name": "Rat.instLT",
+   "kind": "def"
+  },
+  {
+   "c": 1497963,
+   "name": "Rat.instNatCast",
+   "kind": "def"
+  },
+  {
+   "c": 1497970,
+   "name": "Rat.instOfNat",
+   "kind": "def"
+  },
+  {
+   "c": 1497973,
+   "name": "Rat.instPartialOrder",
+   "kind": "def"
+  },
+  {
+   "c": 1497977,
+   "name": "Rat.instPreorder",
+   "kind": "def"
+  },
+  {
+   "c": 1497991,
+   "name": "Rat.instZeroLEOneClass",
+   "kind": "thm"
+  },
+  {
+   "c": 1498117,
+   "name": "Rat.linearOrder",
+   "kind": "def"
+  },
+  {
+   "c": 1498310,
+   "name": "Rat.nontrivial",
+   "kind": "thm"
+  },
+  {
+   "c": 1498482,
+   "name": "Rat.semiring",
+   "kind": "def"
+  },
+  {
+   "c": 1509165,
+   "name": "Ring.toAddGroupWithOne",
+   "kind": "def"
+  },
+  {
+   "c": 1521679,
+   "name": "Semifield.toDivisionSemiring",
+   "kind": "def"
+  },
+  {
+   "c": 1523086,
+   "name": "Semiring",
+   "kind": "induct"
+  },
+  {
+   "c": 1523145,
+   "name": "Semiring.toNonAssocSemiring",
+   "kind": "def"
+  },
+  {
+   "c": 1664395,
+   "name": null,
+   "kind": null
+  },
+  {
+   "c": 2153634,
+   "name": "contravariant_lt_of_covariant_le",
+   "kind": "thm"
+  },
+  {
+   "c": 2167484,
+   "name": "instDistribOfSemiring",
+   "kind": "def"
+  },
+  {
+   "c": 2168493,
+   "name": "instIsLeftCancelAddOfAddLeftReflectLE",
+   "kind": "thm"
+  },
+  {
+   "c": 2169686,
+   "name": "instMulZeroClassOfSemiring",
+   "kind": "def"
+  },
+  {
+   "c": 2169976,
+   "name": "instOfNatAtLeastTwo",
+   "kind": "def"
+  },
+  {
+   "c": 2169980,
+   "name": "instOfNatPNatOfNeZeroNat",
+   "kind": "def"
+  }
+ ],
+ "ambient_count": 32,
+ "equations": [
+  [
+   4,
+   2
+  ],
+  [
+   6,
+   2
+  ],
+  [
+   10,
+   2
+  ],
+  [
+   13,
+   2
+  ]
+ ],
+ "axioms": [
+  "Classical.choice",
+  "Quot.sound",
+  "propext"
+ ],
+ "sufficiency": {
+  "error": "",
+  "n_axiomatised": 27,
+  "n_premises": 31,
+  "ok": true,
+  "target": "ADEInequality.Admissible.one_lt_sumInv"
+ },
+ "exclusion": null,
+ "view": 0,
+ "flags": {
+  "instance": false,
+  "native": false,
+  "private": false,
+  "shares_range": false
+ },
+ "sizes": {
+  "n_expanded": 13,
+  "n_premises": 31,
+  "premise_occ": 270,
+  "proof_depth": 57,
+  "proof_nodes": 1769,
+  "proof_tree": 30167,
+  "statement_depth": 8,
+  "statement_nodes": 25,
+  "statement_tree": 27
+ },
+ "renamed": [
+  [
+   "p'",
+   "x₁"
+  ],
+  [
+   "q'",
+   "x₂"
+  ],
+  [
+   "H",
+   "h₀"
+  ],
+  [
+   "n",
+   "x₃"
+  ]
+ ]
+}

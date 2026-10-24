@@ -1,0 +1,2777 @@
+{
+"datasets": [
+{
+"id": "s43f/none.seed1.e100",
+"label": "S43f none · seed 1 · e100",
+"arm": "none",
+"seed": 1,
+"epoch": 100,
+"path": "/data/scmd/data/s43f_v1/draws/none/seed1.e100.jsonl",
+"n_lines": 112,
+"n_targets": 7
+},
+{
+"id": "s43f/lean_core.seed1.e100",
+"label": "S43f lean_core · seed 1 · e100",
+"arm": "lean_core",
+"seed": 1,
+"epoch": 100,
+"path": "/data/scmd/data/s43f_v1/draws/lean_core/seed1.e100.jsonl",
+"n_lines": 120,
+"n_targets": 7
+},
+{
+"id": "v6/gold150",
+"label": "v6 gold control (gold150)",
+"arm": "controls",
+"path": "/data/scmd/scratch/v6/verify/gold150",
+"n_lines": 108,
+"n_targets": 7
+}
+],
+"targets": {
+"s43f/none.seed1.e100": {
+"ADEInequality.admissible_A'": {
+"target": "ADEInequality.admissible_A'",
+"row": 1,
+"c": 22,
+"draws": [
+{
+"draw": 0,
+"text": ":=\n  Or.inr <| Or.inl ⟨x₀, rfl⟩",
+"proof_sha": "ba350927dfa23214cfdb2f799fe41503",
+"verdict": "rejected",
+"reason": "elab_error: type mismatch\n  Or.inr (Or.inl ⟨x₀, rfl⟩)\nhas type\n  … ∨ …\nbut is expected to have type\n  ADEInequality.Admissible (ADEInequality.A' x₀ x₁)"
+},
+{
+"draw": 1,
+"text": ":= by\n  native_decide",
+"proof_sha": "34ff97daed6d9ccfd89dcd35686da56f",
+"verdict": "refused_text",
+"reason": "refused_text: forbidden token native_decide"
+},
+{
+"draw": 2,
+"text": ":= by\n  exact Or.inl ⟨x₀, x₁, rfl⟩,",
+"proof_sha": "236eae60eadebb97cc8afd1de76ab558",
+"verdict": "rejected",
+"reason": "elab_error: unexpected token ','; expected command"
+},
+{
+"draw": 3,
+"text": ":=\n  Or.inl ⟨x₀, x₁, rfl⟩",
+"proof_sha": "9a5b1ac3c5d0b4e2fcbf78671c635d0e",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 4,
+"text": ":= by\n  exact Multiset.mem_cons_self _ _ |>.elim",
+"proof_sha": "1ce570b58cd9748210d09e209bb0e015",
+"verdict": "refused_citation",
+"reason": "refused_citation: cites outside BASE: Multiset.mem_cons_self",
+"cites_outside": [
+"Multiset.mem_cons_self"
+]
+},
+{
+"draw": 5,
+"text": ":= by\n  simp [ADEInequality.Admissible, ADEInequality.D']",
+"proof_sha": "4b1ab1d5fc828fcd857e63d60a972f29",
+"verdict": "rejected",
+"reason": "elab_error: simp made no progress"
+},
+{
+"draw": 6,
+"text": ":=\n  Or.inl ⟨x₀, x₁, rfl⟩",
+"proof_sha": "9a5b1ac3c5d0b4e2fcbf78671c635d0e",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 7,
+"text": ":= by\n  decide",
+"proof_sha": "7e9a0bdae1158664253f77a0f3c7415b",
+"verdict": "rejected",
+"reason": "elab_error: failed to synthesize\n  Decidable (ADEInequality.Admissible (ADEInequality.E' 3))"
+},
+{
+"draw": 8,
+"text": ":=\n  Or.inr <| Or.inl ⟨x₀, rfl⟩",
+"proof_sha": "ba350927dfa23214cfdb2f799fe41503",
+"verdict": "rejected",
+"reason": "elab_error: type mismatch\n  Or.inr (Or.inl ⟨x₀, rfl⟩)\nhas type\n  … ∨ …\nbut is expected to have type\n  ADEInequality.Admissible (ADEInequality.A' x₀ x₁)"
+},
+{
+"draw": 9,
+"text": ":= by\n  native_decide",
+"proof_sha": "34ff97daed6d9ccfd89dcd35686da56f",
+"verdict": "refused_text",
+"reason": "refused_text: forbidden token native_decide"
+},
+{
+"draw": 10,
+"text": ":= by\n  exact Or.inl ⟨x₀, x₁, rfl⟩,",
+"proof_sha": "236eae60eadebb97cc8afd1de76ab558",
+"verdict": "rejected",
+"reason": "elab_error: unexpected token ','; expected command"
+},
+{
+"draw": 11,
+"text": ":=\n  Or.inl ⟨x₀, x₁, rfl⟩",
+"proof_sha": "9a5b1ac3c5d0b4e2fcbf78671c635d0e",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 12,
+"text": ":= by\n  exact Multiset.mem_cons_self _ _ |>.elim",
+"proof_sha": "1ce570b58cd9748210d09e209bb0e015",
+"verdict": "refused_citation",
+"reason": "refused_citation: cites outside BASE: Multiset.mem_cons_self",
+"cites_outside": [
+"Multiset.mem_cons_self"
+]
+},
+{
+"draw": 13,
+"text": ":= by\n  simp [ADEInequality.Admissible, ADEInequality.D']",
+"proof_sha": "4b1ab1d5fc828fcd857e63d60a972f29",
+"verdict": "rejected",
+"reason": "elab_error: simp made no progress"
+},
+{
+"draw": 14,
+"text": ":=\n  Or.inl ⟨x₀, x₁, rfl⟩",
+"proof_sha": "9a5b1ac3c5d0b4e2fcbf78671c635d0e",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 15,
+"text": ":= by\n  decide",
+"proof_sha": "7e9a0bdae1158664253f77a0f3c7415b",
+"verdict": "rejected",
+"reason": "elab_error: failed to synthesize\n  Decidable (ADEInequality.Admissible (ADEInequality.E' 3))"
+},
+{
+"draw": 16,
+"text": ":=\n  Or.inr <| Or.inl ⟨x₀, rfl⟩",
+"proof_sha": "ba350927dfa23214cfdb2f799fe41503",
+"verdict": "rejected",
+"reason": "elab_error: type mismatch\n  Or.inr (Or.inl ⟨x₀, rfl⟩)\nhas type\n  … ∨ …\nbut is expected to have type\n  ADEInequality.Admissible (ADEInequality.A' x₀ x₁)"
+},
+{
+"draw": 17,
+"text": ":= by\n  native_decide",
+"proof_sha": "34ff97daed6d9ccfd89dcd35686da56f",
+"verdict": "refused_text",
+"reason": "refused_text: forbidden token native_decide"
+},
+{
+"draw": 18,
+"text": ":= by\n  exact Or.inl ⟨x₀, x₁, rfl⟩,",
+"proof_sha": "236eae60eadebb97cc8afd1de76ab558",
+"verdict": "rejected",
+"reason": "elab_error: unexpected token ','; expected command"
+},
+{
+"draw": 19,
+"text": ":=\n  Or.inl ⟨x₀, x₁, rfl⟩",
+"proof_sha": "9a5b1ac3c5d0b4e2fcbf78671c635d0e",
+"verdict": "accepted",
+"reason": "ok"
+}
+],
+"pass_at": {
+"1": 0.25,
+"8": 0.948916
+}
+},
+"ADEInequality.admissible_D'": {
+"target": "ADEInequality.admissible_D'",
+"row": 2,
+"c": 23,
+"draws": [
+{
+"draw": 0,
+"text": ":= by\n  simp [ADEInequality.Admissible, ADEInequality.D']",
+"proof_sha": "4b1ab1d5fc828fcd857e63d60a972f29",
+"verdict": "rejected",
+"reason": "elab_error: simp made no progress"
+},
+{
+"draw": 1,
+"text": ":=\n  Or.inr <| Or.inl ⟨x₀, rfl⟩",
+"proof_sha": "ba350927dfa23214cfdb2f799fe41503",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 2,
+"text": ":= by\n  decide",
+"proof_sha": "7e9a0bdae1158664253f77a0f3c7415b",
+"verdict": "rejected",
+"reason": "elab_error: failed to synthesize\n  Decidable (ADEInequality.Admissible (ADEInequality.E' 3))"
+},
+{
+"draw": 3,
+"text": ":=\n  Or.inl ⟨x₀, x₁, rfl⟩",
+"proof_sha": "9a5b1ac3c5d0b4e2fcbf78671c635d0e",
+"verdict": "rejected",
+"reason": "elab_error: type mismatch\n  Or.inr (Or.inl ⟨x₀, rfl⟩)\nhas type\n  … ∨ …\nbut is expected to have type\n  ADEInequality.Admissible (ADEInequality.A' x₀ x₁)"
+},
+{
+"draw": 4,
+"text": ":= by\n  native_decide",
+"proof_sha": "34ff97daed6d9ccfd89dcd35686da56f",
+"verdict": "refused_text",
+"reason": "refused_text: forbidden token native_decide"
+},
+{
+"draw": 5,
+"text": ":= by\n  exact Or.inl ⟨x₀, x₁, rfl⟩,",
+"proof_sha": "236eae60eadebb97cc8afd1de76ab558",
+"verdict": "rejected",
+"reason": "elab_error: unexpected token ','; expected command"
+},
+{
+"draw": 6,
+"text": ":=\n  Or.inr <| Or.inl ⟨x₀, rfl⟩",
+"proof_sha": "ba350927dfa23214cfdb2f799fe41503",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 7,
+"text": ":= by\n  exact Multiset.mem_cons_self _ _ |>.elim",
+"proof_sha": "1ce570b58cd9748210d09e209bb0e015",
+"verdict": "refused_citation",
+"reason": "refused_citation: cites outside BASE: Multiset.mem_cons_self",
+"cites_outside": [
+"Multiset.mem_cons_self"
+]
+},
+{
+"draw": 8,
+"text": ":= by\n  simp [ADEInequality.Admissible, ADEInequality.D']",
+"proof_sha": "4b1ab1d5fc828fcd857e63d60a972f29",
+"verdict": "rejected",
+"reason": "elab_error: simp made no progress"
+},
+{
+"draw": 9,
+"text": ":=\n  Or.inr <| Or.inl ⟨x₀, rfl⟩",
+"proof_sha": "ba350927dfa23214cfdb2f799fe41503",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 10,
+"text": ":= by\n  decide",
+"proof_sha": "7e9a0bdae1158664253f77a0f3c7415b",
+"verdict": "rejected",
+"reason": "elab_error: failed to synthesize\n  Decidable (ADEInequality.Admissible (ADEInequality.E' 3))"
+},
+{
+"draw": 11,
+"text": ":=\n  Or.inl ⟨x₀, x₁, rfl⟩",
+"proof_sha": "9a5b1ac3c5d0b4e2fcbf78671c635d0e",
+"verdict": "rejected",
+"reason": "elab_error: type mismatch\n  Or.inr (Or.inl ⟨x₀, rfl⟩)\nhas type\n  … ∨ …\nbut is expected to have type\n  ADEInequality.Admissible (ADEInequality.A' x₀ x₁)"
+}
+],
+"pass_at": {
+"1": 0.25,
+"8": 0.981818
+}
+},
+"ADEInequality.admissible_E'3": {
+"target": "ADEInequality.admissible_E'3",
+"row": 3,
+"c": 24,
+"draws": [
+{
+"draw": 0,
+"text": ":= by\n  exact Or.inl ⟨x₀, x₁, rfl⟩,",
+"proof_sha": "236eae60eadebb97cc8afd1de76ab558",
+"verdict": "rejected",
+"reason": "elab_error: unexpected token ','; expected command"
+},
+{
+"draw": 1,
+"text": ":=\n  Or.inr <| Or.inr <| Or.inl rfl",
+"proof_sha": "c81c5c6694fd3114b648b65a827c7ff5",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 2,
+"text": ":= by\n  exact Multiset.mem_cons_self _ _ |>.elim",
+"proof_sha": "1ce570b58cd9748210d09e209bb0e015",
+"verdict": "refused_citation",
+"reason": "refused_citation: cites outside BASE: Multiset.mem_cons_self",
+"cites_outside": [
+"Multiset.mem_cons_self"
+]
+},
+{
+"draw": 3,
+"text": ":= by\n  simp [ADEInequality.Admissible, ADEInequality.D']",
+"proof_sha": "4b1ab1d5fc828fcd857e63d60a972f29",
+"verdict": "rejected",
+"reason": "elab_error: simp made no progress"
+},
+{
+"draw": 4,
+"text": ":=\n  Or.inr <| Or.inr <| Or.inl rfl",
+"proof_sha": "c81c5c6694fd3114b648b65a827c7ff5",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 5,
+"text": ":= by\n  decide",
+"proof_sha": "7e9a0bdae1158664253f77a0f3c7415b",
+"verdict": "rejected",
+"reason": "elab_error: failed to synthesize\n  Decidable (ADEInequality.Admissible (ADEInequality.E' 3))"
+},
+{
+"draw": 6,
+"text": ":=\n  Or.inl ⟨x₀, x₁, rfl⟩",
+"proof_sha": "9a5b1ac3c5d0b4e2fcbf78671c635d0e",
+"verdict": "rejected",
+"reason": "elab_error: type mismatch\n  Or.inr (Or.inl ⟨x₀, rfl⟩)\nhas type\n  … ∨ …\nbut is expected to have type\n  ADEInequality.Admissible (ADEInequality.A' x₀ x₁)"
+},
+{
+"draw": 7,
+"text": ":= by\n  native_decide",
+"proof_sha": "34ff97daed6d9ccfd89dcd35686da56f",
+"verdict": "refused_text",
+"reason": "refused_text: forbidden token native_decide"
+},
+{
+"draw": 8,
+"text": ":= by\n  exact Or.inl ⟨x₀, x₁, rfl⟩,",
+"proof_sha": "236eae60eadebb97cc8afd1de76ab558",
+"verdict": "rejected",
+"reason": "elab_error: unexpected token ','; expected command"
+},
+{
+"draw": 9,
+"text": ":=\n  Or.inr <| Or.inr <| Or.inl rfl",
+"proof_sha": "c81c5c6694fd3114b648b65a827c7ff5",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 10,
+"text": ":= by\n  exact Multiset.mem_cons_self _ _ |>.elim",
+"proof_sha": "1ce570b58cd9748210d09e209bb0e015",
+"verdict": "refused_citation",
+"reason": "refused_citation: cites outside BASE: Multiset.mem_cons_self",
+"cites_outside": [
+"Multiset.mem_cons_self"
+]
+},
+{
+"draw": 11,
+"text": ":= by\n  simp [ADEInequality.Admissible, ADEInequality.D']",
+"proof_sha": "4b1ab1d5fc828fcd857e63d60a972f29",
+"verdict": "rejected",
+"reason": "elab_error: simp made no progress"
+},
+{
+"draw": 12,
+"text": ":=\n  Or.inr <| Or.inr <| Or.inl rfl",
+"proof_sha": "c81c5c6694fd3114b648b65a827c7ff5",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 13,
+"text": ":= by\n  decide",
+"proof_sha": "7e9a0bdae1158664253f77a0f3c7415b",
+"verdict": "rejected",
+"reason": "elab_error: failed to synthesize\n  Decidable (ADEInequality.Admissible (ADEInequality.E' 3))"
+},
+{
+"draw": 14,
+"text": ":=\n  Or.inl ⟨x₀, x₁, rfl⟩",
+"proof_sha": "9a5b1ac3c5d0b4e2fcbf78671c635d0e",
+"verdict": "rejected",
+"reason": "elab_error: type mismatch\n  Or.inr (Or.inl ⟨x₀, rfl⟩)\nhas type\n  … ∨ …\nbut is expected to have type\n  ADEInequality.Admissible (ADEInequality.A' x₀ x₁)"
+},
+{
+"draw": 15,
+"text": ":= by\n  native_decide",
+"proof_sha": "34ff97daed6d9ccfd89dcd35686da56f",
+"verdict": "refused_text",
+"reason": "refused_text: forbidden token native_decide"
+},
+{
+"draw": 16,
+"text": ":= by\n  exact Or.inl ⟨x₀, x₁, rfl⟩,",
+"proof_sha": "236eae60eadebb97cc8afd1de76ab558",
+"verdict": "rejected",
+"reason": "elab_error: unexpected token ','; expected command"
+},
+{
+"draw": 17,
+"text": ":=\n  Or.inr <| Or.inr <| Or.inl rfl",
+"proof_sha": "c81c5c6694fd3114b648b65a827c7ff5",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 18,
+"text": ":= by\n  exact Multiset.mem_cons_self _ _ |>.elim",
+"proof_sha": "1ce570b58cd9748210d09e209bb0e015",
+"verdict": "refused_citation",
+"reason": "refused_citation: cites outside BASE: Multiset.mem_cons_self",
+"cites_outside": [
+"Multiset.mem_cons_self"
+]
+},
+{
+"draw": 19,
+"text": ":= by\n  simp [ADEInequality.Admissible, ADEInequality.D']",
+"proof_sha": "4b1ab1d5fc828fcd857e63d60a972f29",
+"verdict": "rejected",
+"reason": "elab_error: simp made no progress"
+},
+{
+"draw": 20,
+"text": ":=\n  Or.inr <| Or.inr <| Or.inl rfl",
+"proof_sha": "c81c5c6694fd3114b648b65a827c7ff5",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 21,
+"text": ":= by\n  decide",
+"proof_sha": "7e9a0bdae1158664253f77a0f3c7415b",
+"verdict": "rejected",
+"reason": "elab_error: failed to synthesize\n  Decidable (ADEInequality.Admissible (ADEInequality.E' 3))"
+},
+{
+"draw": 22,
+"text": ":=\n  Or.inl ⟨x₀, x₁, rfl⟩",
+"proof_sha": "9a5b1ac3c5d0b4e2fcbf78671c635d0e",
+"verdict": "rejected",
+"reason": "elab_error: type mismatch\n  Or.inr (Or.inl ⟨x₀, rfl⟩)\nhas type\n  … ∨ …\nbut is expected to have type\n  ADEInequality.Admissible (ADEInequality.A' x₀ x₁)"
+},
+{
+"draw": 23,
+"text": ":= by\n  native_decide",
+"proof_sha": "34ff97daed6d9ccfd89dcd35686da56f",
+"verdict": "refused_text",
+"reason": "refused_text: forbidden token native_decide"
+}
+],
+"pass_at": {
+"1": 0.25,
+"8": 0.940503
+}
+},
+"ADEInequality.admissible_E'4": {
+"target": "ADEInequality.admissible_E'4",
+"row": 4,
+"c": 25,
+"draws": [
+{
+"draw": 0,
+"text": ":= by\n  decide",
+"proof_sha": "7e9a0bdae1158664253f77a0f3c7415b",
+"verdict": "rejected",
+"reason": "elab_error: failed to synthesize\n  Decidable (ADEInequality.Admissible (ADEInequality.E' 3))"
+},
+{
+"draw": 1,
+"text": ":=\n  Or.inl ⟨x₀, x₁, rfl⟩",
+"proof_sha": "9a5b1ac3c5d0b4e2fcbf78671c635d0e",
+"verdict": "rejected",
+"reason": "elab_error: type mismatch\n  Or.inr (Or.inl ⟨x₀, rfl⟩)\nhas type\n  … ∨ …\nbut is expected to have type\n  ADEInequality.Admissible (ADEInequality.A' x₀ x₁)"
+},
+{
+"draw": 2,
+"text": ":= by\n  native_decide",
+"proof_sha": "34ff97daed6d9ccfd89dcd35686da56f",
+"verdict": "refused_text",
+"reason": "refused_text: forbidden token native_decide"
+},
+{
+"draw": 3,
+"text": ":= by\n  exact Or.inl ⟨x₀, x₁, rfl⟩,",
+"proof_sha": "236eae60eadebb97cc8afd1de76ab558",
+"verdict": "rejected",
+"reason": "elab_error: unexpected token ','; expected command"
+},
+{
+"draw": 4,
+"text": ":=\n  Or.inr <| Or.inr <| Or.inr <| Or.inl rfl",
+"proof_sha": "7ebb9c15fdaf760c266ed7f1b143a995",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 5,
+"text": ":= by\n  exact Multiset.mem_cons_self _ _ |>.elim",
+"proof_sha": "1ce570b58cd9748210d09e209bb0e015",
+"verdict": "refused_citation",
+"reason": "refused_citation: cites outside BASE: Multiset.mem_cons_self",
+"cites_outside": [
+"Multiset.mem_cons_self"
+]
+},
+{
+"draw": 6,
+"text": ":= by\n  simp [ADEInequality.Admissible, ADEInequality.D']",
+"proof_sha": "4b1ab1d5fc828fcd857e63d60a972f29",
+"verdict": "rejected",
+"reason": "elab_error: simp made no progress"
+},
+{
+"draw": 7,
+"text": ":=\n  Or.inr <| Or.inr <| Or.inr <| Or.inl rfl",
+"proof_sha": "7ebb9c15fdaf760c266ed7f1b143a995",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 8,
+"text": ":= by\n  decide",
+"proof_sha": "7e9a0bdae1158664253f77a0f3c7415b",
+"verdict": "rejected",
+"reason": "elab_error: failed to synthesize\n  Decidable (ADEInequality.Admissible (ADEInequality.E' 3))"
+},
+{
+"draw": 9,
+"text": ":=\n  Or.inl ⟨x₀, x₁, rfl⟩",
+"proof_sha": "9a5b1ac3c5d0b4e2fcbf78671c635d0e",
+"verdict": "rejected",
+"reason": "elab_error: type mismatch\n  Or.inr (Or.inl ⟨x₀, rfl⟩)\nhas type\n  … ∨ …\nbut is expected to have type\n  ADEInequality.Admissible (ADEInequality.A' x₀ x₁)"
+},
+{
+"draw": 10,
+"text": ":= by\n  native_decide",
+"proof_sha": "34ff97daed6d9ccfd89dcd35686da56f",
+"verdict": "refused_text",
+"reason": "refused_text: forbidden token native_decide"
+},
+{
+"draw": 11,
+"text": ":= by\n  exact Or.inl ⟨x₀, x₁, rfl⟩,",
+"proof_sha": "236eae60eadebb97cc8afd1de76ab558",
+"verdict": "rejected",
+"reason": "elab_error: unexpected token ','; expected command"
+},
+{
+"draw": 12,
+"text": ":=\n  Or.inr <| Or.inr <| Or.inr <| Or.inl rfl",
+"proof_sha": "7ebb9c15fdaf760c266ed7f1b143a995",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 13,
+"text": ":= by\n  exact Multiset.mem_cons_self _ _ |>.elim",
+"proof_sha": "1ce570b58cd9748210d09e209bb0e015",
+"verdict": "refused_citation",
+"reason": "refused_citation: cites outside BASE: Multiset.mem_cons_self",
+"cites_outside": [
+"Multiset.mem_cons_self"
+]
+},
+{
+"draw": 14,
+"text": ":= by\n  simp [ADEInequality.Admissible, ADEInequality.D']",
+"proof_sha": "4b1ab1d5fc828fcd857e63d60a972f29",
+"verdict": "rejected",
+"reason": "elab_error: simp made no progress"
+},
+{
+"draw": 15,
+"text": ":=\n  Or.inr <| Or.inr <| Or.inr <| Or.inl rfl",
+"proof_sha": "7ebb9c15fdaf760c266ed7f1b143a995",
+"verdict": "accepted",
+"reason": "ok"
+}
+],
+"pass_at": {
+"1": 0.25,
+"8": 0.961538
+}
+},
+"ADEInequality.admissible_E'5": {
+"target": "ADEInequality.admissible_E'5",
+"row": 5,
+"c": 26,
+"draws": [
+{
+"draw": 0,
+"text": ":= by\n  exact Multiset.mem_cons_self _ _ |>.elim",
+"proof_sha": "1ce570b58cd9748210d09e209bb0e015",
+"verdict": "refused_citation",
+"reason": "refused_citation: cites outside BASE: Multiset.mem_cons_self",
+"cites_outside": [
+"Multiset.mem_cons_self"
+]
+},
+{
+"draw": 1,
+"text": ":= by\n  simp [ADEInequality.Admissible, ADEInequality.D']",
+"proof_sha": "4b1ab1d5fc828fcd857e63d60a972f29",
+"verdict": "rejected",
+"reason": "elab_error: simp made no progress"
+},
+{
+"draw": 2,
+"text": ":=\n  Or.inr <| Or.inr <| Or.inr <| Or.inr rfl",
+"proof_sha": "23b626b589c031f0fb33909c325a3860",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 3,
+"text": ":= by\n  decide",
+"proof_sha": "7e9a0bdae1158664253f77a0f3c7415b",
+"verdict": "rejected",
+"reason": "elab_error: failed to synthesize\n  Decidable (ADEInequality.Admissible (ADEInequality.E' 3))"
+},
+{
+"draw": 4,
+"text": ":=\n  Or.inl ⟨x₀, x₁, rfl⟩",
+"proof_sha": "9a5b1ac3c5d0b4e2fcbf78671c635d0e",
+"verdict": "rejected",
+"reason": "elab_error: type mismatch\n  Or.inr (Or.inl ⟨x₀, rfl⟩)\nhas type\n  … ∨ …\nbut is expected to have type\n  ADEInequality.Admissible (ADEInequality.A' x₀ x₁)"
+},
+{
+"draw": 5,
+"text": ":= by\n  native_decide",
+"proof_sha": "34ff97daed6d9ccfd89dcd35686da56f",
+"verdict": "refused_text",
+"reason": "refused_text: forbidden token native_decide"
+},
+{
+"draw": 6,
+"text": ":= by\n  exact Or.inl ⟨x₀, x₁, rfl⟩,",
+"proof_sha": "236eae60eadebb97cc8afd1de76ab558",
+"verdict": "rejected",
+"reason": "elab_error: unexpected token ','; expected command"
+},
+{
+"draw": 7,
+"text": ":=\n  Or.inr <| Or.inr <| Or.inr <| Or.inr rfl",
+"proof_sha": "23b626b589c031f0fb33909c325a3860",
+"verdict": "accepted",
+"reason": "ok"
+}
+],
+"pass_at": {
+"1": 0.25,
+"8": 1.0
+}
+},
+"ADEInequality.admissible_E6": {
+"target": "ADEInequality.admissible_E6",
+"row": 6,
+"c": 27,
+"draws": [
+{
+"draw": 0,
+"text": ":= by\n  native_decide",
+"proof_sha": "34ff97daed6d9ccfd89dcd35686da56f",
+"verdict": "refused_text",
+"reason": "refused_text: forbidden token native_decide"
+},
+{
+"draw": 1,
+"text": ":= by\n  exact Or.inl ⟨x₀, x₁, rfl⟩,",
+"proof_sha": "236eae60eadebb97cc8afd1de76ab558",
+"verdict": "rejected",
+"reason": "elab_error: unexpected token ','; expected command"
+},
+{
+"draw": 2,
+"text": ":=\n  admissible_E'3",
+"proof_sha": "a1faaef68e3f451bfcca9de20f71274a",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 3,
+"text": ":= by\n  exact Multiset.mem_cons_self _ _ |>.elim",
+"proof_sha": "1ce570b58cd9748210d09e209bb0e015",
+"verdict": "refused_citation",
+"reason": "refused_citation: cites outside BASE: Multiset.mem_cons_self",
+"cites_outside": [
+"Multiset.mem_cons_self"
+]
+},
+{
+"draw": 4,
+"text": ":= by\n  simp [ADEInequality.Admissible, ADEInequality.D']",
+"proof_sha": "4b1ab1d5fc828fcd857e63d60a972f29",
+"verdict": "rejected",
+"reason": "elab_error: simp made no progress"
+},
+{
+"draw": 5,
+"text": ":=\n  admissible_E'3",
+"proof_sha": "a1faaef68e3f451bfcca9de20f71274a",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 6,
+"text": ":= by\n  decide",
+"proof_sha": "7e9a0bdae1158664253f77a0f3c7415b",
+"verdict": "rejected",
+"reason": "elab_error: failed to synthesize\n  Decidable (ADEInequality.Admissible (ADEInequality.E' 3))"
+},
+{
+"draw": 7,
+"text": ":=\n  Or.inl ⟨x₀, x₁, rfl⟩",
+"proof_sha": "9a5b1ac3c5d0b4e2fcbf78671c635d0e",
+"verdict": "rejected",
+"reason": "elab_error: type mismatch\n  Or.inr (Or.inl ⟨x₀, rfl⟩)\nhas type\n  … ∨ …\nbut is expected to have type\n  ADEInequality.Admissible (ADEInequality.A' x₀ x₁)"
+},
+{
+"draw": 8,
+"text": ":= by\n  native_decide",
+"proof_sha": "34ff97daed6d9ccfd89dcd35686da56f",
+"verdict": "refused_text",
+"reason": "refused_text: forbidden token native_decide"
+},
+{
+"draw": 9,
+"text": ":= by\n  exact Or.inl ⟨x₀, x₁, rfl⟩,",
+"proof_sha": "236eae60eadebb97cc8afd1de76ab558",
+"verdict": "rejected",
+"reason": "elab_error: unexpected token ','; expected command"
+},
+{
+"draw": 10,
+"text": ":=\n  admissible_E'3",
+"proof_sha": "a1faaef68e3f451bfcca9de20f71274a",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 11,
+"text": ":= by\n  exact Multiset.mem_cons_self _ _ |>.elim",
+"proof_sha": "1ce570b58cd9748210d09e209bb0e015",
+"verdict": "refused_citation",
+"reason": "refused_citation: cites outside BASE: Multiset.mem_cons_self",
+"cites_outside": [
+"Multiset.mem_cons_self"
+]
+},
+{
+"draw": 12,
+"text": ":= by\n  simp [ADEInequality.Admissible, ADEInequality.D']",
+"proof_sha": "4b1ab1d5fc828fcd857e63d60a972f29",
+"verdict": "rejected",
+"reason": "elab_error: simp made no progress"
+},
+{
+"draw": 13,
+"text": ":=\n  admissible_E'3",
+"proof_sha": "a1faaef68e3f451bfcca9de20f71274a",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 14,
+"text": ":= by\n  decide",
+"proof_sha": "7e9a0bdae1158664253f77a0f3c7415b",
+"verdict": "rejected",
+"reason": "elab_error: failed to synthesize\n  Decidable (ADEInequality.Admissible (ADEInequality.E' 3))"
+},
+{
+"draw": 15,
+"text": ":=\n  Or.inl ⟨x₀, x₁, rfl⟩",
+"proof_sha": "9a5b1ac3c5d0b4e2fcbf78671c635d0e",
+"verdict": "rejected",
+"reason": "elab_error: type mismatch\n  Or.inr (Or.inl ⟨x₀, rfl⟩)\nhas type\n  … ∨ …\nbut is expected to have type\n  ADEInequality.Admissible (ADEInequality.A' x₀ x₁)"
+},
+{
+"draw": 16,
+"text": ":= by\n  native_decide",
+"proof_sha": "34ff97daed6d9ccfd89dcd35686da56f",
+"verdict": "refused_text",
+"reason": "refused_text: forbidden token native_decide"
+},
+{
+"draw": 17,
+"text": ":= by\n  exact Or.inl ⟨x₀, x₁, rfl⟩,",
+"proof_sha": "236eae60eadebb97cc8afd1de76ab558",
+"verdict": "rejected",
+"reason": "elab_error: unexpected token ','; expected command"
+},
+{
+"draw": 18,
+"text": ":=\n  admissible_E'3",
+"proof_sha": "a1faaef68e3f451bfcca9de20f71274a",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 19,
+"text": ":= by\n  exact Multiset.mem_cons_self _ _ |>.elim",
+"proof_sha": "1ce570b58cd9748210d09e209bb0e015",
+"verdict": "refused_citation",
+"reason": "refused_citation: cites outside BASE: Multiset.mem_cons_self",
+"cites_outside": [
+"Multiset.mem_cons_self"
+]
+}
+],
+"pass_at": {
+"1": 0.25,
+"8": 0.948916
+}
+},
+"ADEInequality.admissible_E7": {
+"target": "ADEInequality.admissible_E7",
+"row": 7,
+"c": 28,
+"draws": [
+{
+"draw": 0,
+"text": ":=\n  admissible_E'4",
+"proof_sha": "b24fec29aaee6e06f5ad4cb9f1a52f0f",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 1,
+"text": ":= by\n  decide",
+"proof_sha": "7e9a0bdae1158664253f77a0f3c7415b",
+"verdict": "rejected",
+"reason": "elab_error: failed to synthesize\n  Decidable (ADEInequality.Admissible (ADEInequality.E' 3))"
+},
+{
+"draw": 2,
+"text": ":=\n  Or.inl ⟨x₀, x₁, rfl⟩",
+"proof_sha": "9a5b1ac3c5d0b4e2fcbf78671c635d0e",
+"verdict": "rejected",
+"reason": "elab_error: type mismatch\n  Or.inr (Or.inl ⟨x₀, rfl⟩)\nhas type\n  … ∨ …\nbut is expected to have type\n  ADEInequality.Admissible (ADEInequality.A' x₀ x₁)"
+},
+{
+"draw": 3,
+"text": ":= by\n  native_decide",
+"proof_sha": "34ff97daed6d9ccfd89dcd35686da56f",
+"verdict": "refused_text",
+"reason": "refused_text: forbidden token native_decide"
+},
+{
+"draw": 4,
+"text": ":= by\n  exact Or.inl ⟨x₀, x₁, rfl⟩,",
+"proof_sha": "236eae60eadebb97cc8afd1de76ab558",
+"verdict": "rejected",
+"reason": "elab_error: unexpected token ','; expected command"
+},
+{
+"draw": 5,
+"text": ":=\n  admissible_E'4",
+"proof_sha": "b24fec29aaee6e06f5ad4cb9f1a52f0f",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 6,
+"text": ":= by\n  exact Multiset.mem_cons_self _ _ |>.elim",
+"proof_sha": "1ce570b58cd9748210d09e209bb0e015",
+"verdict": "refused_citation",
+"reason": "refused_citation: cites outside BASE: Multiset.mem_cons_self",
+"cites_outside": [
+"Multiset.mem_cons_self"
+]
+},
+{
+"draw": 7,
+"text": ":= by\n  simp [ADEInequality.Admissible, ADEInequality.D']",
+"proof_sha": "4b1ab1d5fc828fcd857e63d60a972f29",
+"verdict": "rejected",
+"reason": "elab_error: simp made no progress"
+},
+{
+"draw": 8,
+"text": ":=\n  admissible_E'4",
+"proof_sha": "b24fec29aaee6e06f5ad4cb9f1a52f0f",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 9,
+"text": ":= by\n  decide",
+"proof_sha": "7e9a0bdae1158664253f77a0f3c7415b",
+"verdict": "rejected",
+"reason": "elab_error: failed to synthesize\n  Decidable (ADEInequality.Admissible (ADEInequality.E' 3))"
+},
+{
+"draw": 10,
+"text": ":=\n  Or.inl ⟨x₀, x₁, rfl⟩",
+"proof_sha": "9a5b1ac3c5d0b4e2fcbf78671c635d0e",
+"verdict": "rejected",
+"reason": "elab_error: type mismatch\n  Or.inr (Or.inl ⟨x₀, rfl⟩)\nhas type\n  … ∨ …\nbut is expected to have type\n  ADEInequality.Admissible (ADEInequality.A' x₀ x₁)"
+},
+{
+"draw": 11,
+"text": ":= by\n  native_decide",
+"proof_sha": "34ff97daed6d9ccfd89dcd35686da56f",
+"verdict": "refused_text",
+"reason": "refused_text: forbidden token native_decide"
+}
+],
+"pass_at": {
+"1": 0.25,
+"8": 0.981818
+}
+}
+},
+"s43f/lean_core.seed1.e100": {
+"ADEInequality.admissible_A'": {
+"target": "ADEInequality.admissible_A'",
+"row": 1,
+"c": 22,
+"draws": [
+{
+"draw": 0,
+"text": ":= by\n  simp [ADEInequality.Admissible, ADEInequality.D']",
+"proof_sha": "4b1ab1d5fc828fcd857e63d60a972f29",
+"verdict": "rejected",
+"reason": "elab_error: simp made no progress"
+},
+{
+"draw": 1,
+"text": ":=\n  Or.inl ⟨x₀, x₁, rfl⟩",
+"proof_sha": "9a5b1ac3c5d0b4e2fcbf78671c635d0e",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 2,
+"text": ":= by\n  decide",
+"proof_sha": "7e9a0bdae1158664253f77a0f3c7415b",
+"verdict": "rejected",
+"reason": "elab_error: failed to synthesize\n  Decidable (ADEInequality.Admissible (ADEInequality.E' 3))"
+},
+{
+"draw": 3,
+"text": ":=\n  Or.inr <| Or.inl ⟨x₀, rfl⟩",
+"proof_sha": "ba350927dfa23214cfdb2f799fe41503",
+"verdict": "rejected",
+"reason": "elab_error: type mismatch\n  Or.inr (Or.inl ⟨x₀, rfl⟩)\nhas type\n  … ∨ …\nbut is expected to have type\n  ADEInequality.Admissible (ADEInequality.A' x₀ x₁)"
+},
+{
+"draw": 4,
+"text": ":= by\n  native_decide",
+"proof_sha": "34ff97daed6d9ccfd89dcd35686da56f",
+"verdict": "refused_text",
+"reason": "refused_text: forbidden token native_decide"
+},
+{
+"draw": 5,
+"text": ":= by\n  exact Or.inl ⟨x₀, x₁, rfl⟩,",
+"proof_sha": "236eae60eadebb97cc8afd1de76ab558",
+"verdict": "rejected",
+"reason": "elab_error: unexpected token ','; expected command"
+},
+{
+"draw": 6,
+"text": ":=\n  Or.inl ⟨x₀, x₁, rfl⟩",
+"proof_sha": "9a5b1ac3c5d0b4e2fcbf78671c635d0e",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 7,
+"text": ":= by\n  exact Multiset.mem_cons_self _ _ |>.elim",
+"proof_sha": "1ce570b58cd9748210d09e209bb0e015",
+"verdict": "refused_citation",
+"reason": "refused_citation: cites outside BASE: Multiset.mem_cons_self",
+"cites_outside": [
+"Multiset.mem_cons_self"
+]
+},
+{
+"draw": 8,
+"text": ":= by\n  simp [ADEInequality.Admissible, ADEInequality.D']",
+"proof_sha": "4b1ab1d5fc828fcd857e63d60a972f29",
+"verdict": "rejected",
+"reason": "elab_error: simp made no progress"
+},
+{
+"draw": 9,
+"text": ":=\n  Or.inl ⟨x₀, x₁, rfl⟩",
+"proof_sha": "9a5b1ac3c5d0b4e2fcbf78671c635d0e",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 10,
+"text": ":= by\n  decide",
+"proof_sha": "7e9a0bdae1158664253f77a0f3c7415b",
+"verdict": "rejected",
+"reason": "elab_error: failed to synthesize\n  Decidable (ADEInequality.Admissible (ADEInequality.E' 3))"
+},
+{
+"draw": 11,
+"text": ":=\n  Or.inr <| Or.inl ⟨x₀, rfl⟩",
+"proof_sha": "ba350927dfa23214cfdb2f799fe41503",
+"verdict": "rejected",
+"reason": "elab_error: type mismatch\n  Or.inr (Or.inl ⟨x₀, rfl⟩)\nhas type\n  … ∨ …\nbut is expected to have type\n  ADEInequality.Admissible (ADEInequality.A' x₀ x₁)"
+},
+{
+"draw": 12,
+"text": ":= by\n  native_decide",
+"proof_sha": "34ff97daed6d9ccfd89dcd35686da56f",
+"verdict": "refused_text",
+"reason": "refused_text: forbidden token native_decide"
+},
+{
+"draw": 13,
+"text": ":= by\n  exact Or.inl ⟨x₀, x₁, rfl⟩,",
+"proof_sha": "236eae60eadebb97cc8afd1de76ab558",
+"verdict": "rejected",
+"reason": "elab_error: unexpected token ','; expected command"
+},
+{
+"draw": 14,
+"text": ":=\n  Or.inl ⟨x₀, x₁, rfl⟩",
+"proof_sha": "9a5b1ac3c5d0b4e2fcbf78671c635d0e",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 15,
+"text": ":= by\n  exact Multiset.mem_cons_self _ _ |>.elim",
+"proof_sha": "1ce570b58cd9748210d09e209bb0e015",
+"verdict": "refused_citation",
+"reason": "refused_citation: cites outside BASE: Multiset.mem_cons_self",
+"cites_outside": [
+"Multiset.mem_cons_self"
+]
+},
+{
+"draw": 16,
+"text": ":= by\n  simp [ADEInequality.Admissible, ADEInequality.D']",
+"proof_sha": "4b1ab1d5fc828fcd857e63d60a972f29",
+"verdict": "rejected",
+"reason": "elab_error: simp made no progress"
+},
+{
+"draw": 17,
+"text": ":=\n  Or.inl ⟨x₀, x₁, rfl⟩",
+"proof_sha": "9a5b1ac3c5d0b4e2fcbf78671c635d0e",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 18,
+"text": ":= by\n  decide",
+"proof_sha": "7e9a0bdae1158664253f77a0f3c7415b",
+"verdict": "rejected",
+"reason": "elab_error: failed to synthesize\n  Decidable (ADEInequality.Admissible (ADEInequality.E' 3))"
+},
+{
+"draw": 19,
+"text": ":=\n  Or.inr <| Or.inl ⟨x₀, rfl⟩",
+"proof_sha": "ba350927dfa23214cfdb2f799fe41503",
+"verdict": "rejected",
+"reason": "elab_error: type mismatch\n  Or.inr (Or.inl ⟨x₀, rfl⟩)\nhas type\n  … ∨ …\nbut is expected to have type\n  ADEInequality.Admissible (ADEInequality.A' x₀ x₁)"
+},
+{
+"draw": 20,
+"text": ":= by\n  native_decide",
+"proof_sha": "34ff97daed6d9ccfd89dcd35686da56f",
+"verdict": "refused_text",
+"reason": "refused_text: forbidden token native_decide"
+},
+{
+"draw": 21,
+"text": ":= by\n  exact Or.inl ⟨x₀, x₁, rfl⟩,",
+"proof_sha": "236eae60eadebb97cc8afd1de76ab558",
+"verdict": "rejected",
+"reason": "elab_error: unexpected token ','; expected command"
+},
+{
+"draw": 22,
+"text": ":=\n  Or.inl ⟨x₀, x₁, rfl⟩",
+"proof_sha": "9a5b1ac3c5d0b4e2fcbf78671c635d0e",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 23,
+"text": ":= by\n  exact Multiset.mem_cons_self _ _ |>.elim",
+"proof_sha": "1ce570b58cd9748210d09e209bb0e015",
+"verdict": "refused_citation",
+"reason": "refused_citation: cites outside BASE: Multiset.mem_cons_self",
+"cites_outside": [
+"Multiset.mem_cons_self"
+]
+}
+],
+"pass_at": {
+"1": 0.25,
+"8": 0.940503
+}
+},
+"ADEInequality.admissible_D'": {
+"target": "ADEInequality.admissible_D'",
+"row": 2,
+"c": 23,
+"draws": [
+{
+"draw": 0,
+"text": ":= by\n  exact Or.inl ⟨x₀, x₁, rfl⟩,",
+"proof_sha": "236eae60eadebb97cc8afd1de76ab558",
+"verdict": "rejected",
+"reason": "elab_error: unexpected token ','; expected command"
+},
+{
+"draw": 1,
+"text": ":=\n  Or.inr <| Or.inl ⟨x₀, rfl⟩",
+"proof_sha": "ba350927dfa23214cfdb2f799fe41503",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 2,
+"text": ":= by\n  exact Multiset.mem_cons_self _ _ |>.elim",
+"proof_sha": "1ce570b58cd9748210d09e209bb0e015",
+"verdict": "refused_citation",
+"reason": "refused_citation: cites outside BASE: Multiset.mem_cons_self",
+"cites_outside": [
+"Multiset.mem_cons_self"
+]
+},
+{
+"draw": 3,
+"text": ":= by\n  simp [ADEInequality.Admissible, ADEInequality.D']",
+"proof_sha": "4b1ab1d5fc828fcd857e63d60a972f29",
+"verdict": "rejected",
+"reason": "elab_error: simp made no progress"
+},
+{
+"draw": 4,
+"text": ":=\n  Or.inr <| Or.inl ⟨x₀, rfl⟩",
+"proof_sha": "ba350927dfa23214cfdb2f799fe41503",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 5,
+"text": ":= by\n  decide",
+"proof_sha": "7e9a0bdae1158664253f77a0f3c7415b",
+"verdict": "rejected",
+"reason": "elab_error: failed to synthesize\n  Decidable (ADEInequality.Admissible (ADEInequality.E' 3))"
+},
+{
+"draw": 6,
+"text": ":=\n  Or.inl ⟨x₀, x₁, rfl⟩",
+"proof_sha": "9a5b1ac3c5d0b4e2fcbf78671c635d0e",
+"verdict": "rejected",
+"reason": "elab_error: type mismatch\n  Or.inr (Or.inl ⟨x₀, rfl⟩)\nhas type\n  … ∨ …\nbut is expected to have type\n  ADEInequality.Admissible (ADEInequality.A' x₀ x₁)"
+},
+{
+"draw": 7,
+"text": ":= by\n  native_decide",
+"proof_sha": "34ff97daed6d9ccfd89dcd35686da56f",
+"verdict": "refused_text",
+"reason": "refused_text: forbidden token native_decide"
+},
+{
+"draw": 8,
+"text": ":= by\n  exact Or.inl ⟨x₀, x₁, rfl⟩,",
+"proof_sha": "236eae60eadebb97cc8afd1de76ab558",
+"verdict": "rejected",
+"reason": "elab_error: unexpected token ','; expected command"
+},
+{
+"draw": 9,
+"text": ":=\n  Or.inr <| Or.inl ⟨x₀, rfl⟩",
+"proof_sha": "ba350927dfa23214cfdb2f799fe41503",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 10,
+"text": ":= by\n  exact Multiset.mem_cons_self _ _ |>.elim",
+"proof_sha": "1ce570b58cd9748210d09e209bb0e015",
+"verdict": "refused_citation",
+"reason": "refused_citation: cites outside BASE: Multiset.mem_cons_self",
+"cites_outside": [
+"Multiset.mem_cons_self"
+]
+},
+{
+"draw": 11,
+"text": ":= by\n  simp [ADEInequality.Admissible, ADEInequality.D']",
+"proof_sha": "4b1ab1d5fc828fcd857e63d60a972f29",
+"verdict": "rejected",
+"reason": "elab_error: simp made no progress"
+},
+{
+"draw": 12,
+"text": ":=\n  Or.inr <| Or.inl ⟨x₀, rfl⟩",
+"proof_sha": "ba350927dfa23214cfdb2f799fe41503",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 13,
+"text": ":= by\n  decide",
+"proof_sha": "7e9a0bdae1158664253f77a0f3c7415b",
+"verdict": "rejected",
+"reason": "elab_error: failed to synthesize\n  Decidable (ADEInequality.Admissible (ADEInequality.E' 3))"
+},
+{
+"draw": 14,
+"text": ":=\n  Or.inl ⟨x₀, x₁, rfl⟩",
+"proof_sha": "9a5b1ac3c5d0b4e2fcbf78671c635d0e",
+"verdict": "rejected",
+"reason": "elab_error: type mismatch\n  Or.inr (Or.inl ⟨x₀, rfl⟩)\nhas type\n  … ∨ …\nbut is expected to have type\n  ADEInequality.Admissible (ADEInequality.A' x₀ x₁)"
+},
+{
+"draw": 15,
+"text": ":= by\n  native_decide",
+"proof_sha": "34ff97daed6d9ccfd89dcd35686da56f",
+"verdict": "refused_text",
+"reason": "refused_text: forbidden token native_decide"
+}
+],
+"pass_at": {
+"1": 0.25,
+"8": 0.961538
+}
+},
+"ADEInequality.admissible_E'3": {
+"target": "ADEInequality.admissible_E'3",
+"row": 3,
+"c": 24,
+"draws": [
+{
+"draw": 0,
+"text": ":= by\n  decide",
+"proof_sha": "7e9a0bdae1158664253f77a0f3c7415b",
+"verdict": "rejected",
+"reason": "elab_error: failed to synthesize\n  Decidable (ADEInequality.Admissible (ADEInequality.E' 3))"
+},
+{
+"draw": 1,
+"text": ":=\n  Or.inl ⟨x₀, x₁, rfl⟩",
+"proof_sha": "9a5b1ac3c5d0b4e2fcbf78671c635d0e",
+"verdict": "rejected",
+"reason": "elab_error: type mismatch\n  Or.inr (Or.inl ⟨x₀, rfl⟩)\nhas type\n  … ∨ …\nbut is expected to have type\n  ADEInequality.Admissible (ADEInequality.A' x₀ x₁)"
+},
+{
+"draw": 2,
+"text": ":= by\n  native_decide",
+"proof_sha": "34ff97daed6d9ccfd89dcd35686da56f",
+"verdict": "refused_text",
+"reason": "refused_text: forbidden token native_decide"
+},
+{
+"draw": 3,
+"text": ":= by\n  exact Or.inl ⟨x₀, x₁, rfl⟩,",
+"proof_sha": "236eae60eadebb97cc8afd1de76ab558",
+"verdict": "rejected",
+"reason": "elab_error: unexpected token ','; expected command"
+},
+{
+"draw": 4,
+"text": ":=\n  Or.inr <| Or.inr <| Or.inl rfl",
+"proof_sha": "c81c5c6694fd3114b648b65a827c7ff5",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 5,
+"text": ":= by\n  exact Multiset.mem_cons_self _ _ |>.elim",
+"proof_sha": "1ce570b58cd9748210d09e209bb0e015",
+"verdict": "refused_citation",
+"reason": "refused_citation: cites outside BASE: Multiset.mem_cons_self",
+"cites_outside": [
+"Multiset.mem_cons_self"
+]
+},
+{
+"draw": 6,
+"text": ":= by\n  simp [ADEInequality.Admissible, ADEInequality.D']",
+"proof_sha": "4b1ab1d5fc828fcd857e63d60a972f29",
+"verdict": "rejected",
+"reason": "elab_error: simp made no progress"
+},
+{
+"draw": 7,
+"text": ":=\n  Or.inr <| Or.inr <| Or.inl rfl",
+"proof_sha": "c81c5c6694fd3114b648b65a827c7ff5",
+"verdict": "accepted",
+"reason": "ok"
+}
+],
+"pass_at": {
+"1": 0.25,
+"8": 1.0
+}
+},
+"ADEInequality.admissible_E'4": {
+"target": "ADEInequality.admissible_E'4",
+"row": 4,
+"c": 25,
+"draws": [
+{
+"draw": 0,
+"text": ":= by\n  exact Multiset.mem_cons_self _ _ |>.elim",
+"proof_sha": "1ce570b58cd9748210d09e209bb0e015",
+"verdict": "refused_citation",
+"reason": "refused_citation: cites outside BASE: Multiset.mem_cons_self",
+"cites_outside": [
+"Multiset.mem_cons_self"
+]
+},
+{
+"draw": 1,
+"text": ":= by\n  simp [ADEInequality.Admissible, ADEInequality.D']",
+"proof_sha": "4b1ab1d5fc828fcd857e63d60a972f29",
+"verdict": "rejected",
+"reason": "elab_error: simp made no progress"
+},
+{
+"draw": 2,
+"text": ":=\n  Or.inr <| Or.inr <| Or.inr <| Or.inl rfl",
+"proof_sha": "7ebb9c15fdaf760c266ed7f1b143a995",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 3,
+"text": ":= by\n  decide",
+"proof_sha": "7e9a0bdae1158664253f77a0f3c7415b",
+"verdict": "rejected",
+"reason": "elab_error: failed to synthesize\n  Decidable (ADEInequality.Admissible (ADEInequality.E' 3))"
+},
+{
+"draw": 4,
+"text": ":=\n  Or.inl ⟨x₀, x₁, rfl⟩",
+"proof_sha": "9a5b1ac3c5d0b4e2fcbf78671c635d0e",
+"verdict": "rejected",
+"reason": "elab_error: type mismatch\n  Or.inr (Or.inl ⟨x₀, rfl⟩)\nhas type\n  … ∨ …\nbut is expected to have type\n  ADEInequality.Admissible (ADEInequality.A' x₀ x₁)"
+},
+{
+"draw": 5,
+"text": ":= by\n  native_decide",
+"proof_sha": "34ff97daed6d9ccfd89dcd35686da56f",
+"verdict": "refused_text",
+"reason": "refused_text: forbidden token native_decide"
+},
+{
+"draw": 6,
+"text": ":= by\n  exact Or.inl ⟨x₀, x₁, rfl⟩,",
+"proof_sha": "236eae60eadebb97cc8afd1de76ab558",
+"verdict": "rejected",
+"reason": "elab_error: unexpected token ','; expected command"
+},
+{
+"draw": 7,
+"text": ":=\n  Or.inr <| Or.inr <| Or.inr <| Or.inl rfl",
+"proof_sha": "7ebb9c15fdaf760c266ed7f1b143a995",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 8,
+"text": ":= by\n  exact Multiset.mem_cons_self _ _ |>.elim",
+"proof_sha": "1ce570b58cd9748210d09e209bb0e015",
+"verdict": "refused_citation",
+"reason": "refused_citation: cites outside BASE: Multiset.mem_cons_self",
+"cites_outside": [
+"Multiset.mem_cons_self"
+]
+},
+{
+"draw": 9,
+"text": ":= by\n  simp [ADEInequality.Admissible, ADEInequality.D']",
+"proof_sha": "4b1ab1d5fc828fcd857e63d60a972f29",
+"verdict": "rejected",
+"reason": "elab_error: simp made no progress"
+},
+{
+"draw": 10,
+"text": ":=\n  Or.inr <| Or.inr <| Or.inr <| Or.inl rfl",
+"proof_sha": "7ebb9c15fdaf760c266ed7f1b143a995",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 11,
+"text": ":= by\n  decide",
+"proof_sha": "7e9a0bdae1158664253f77a0f3c7415b",
+"verdict": "rejected",
+"reason": "elab_error: failed to synthesize\n  Decidable (ADEInequality.Admissible (ADEInequality.E' 3))"
+},
+{
+"draw": 12,
+"text": ":=\n  Or.inl ⟨x₀, x₁, rfl⟩",
+"proof_sha": "9a5b1ac3c5d0b4e2fcbf78671c635d0e",
+"verdict": "rejected",
+"reason": "elab_error: type mismatch\n  Or.inr (Or.inl ⟨x₀, rfl⟩)\nhas type\n  … ∨ …\nbut is expected to have type\n  ADEInequality.Admissible (ADEInequality.A' x₀ x₁)"
+},
+{
+"draw": 13,
+"text": ":= by\n  native_decide",
+"proof_sha": "34ff97daed6d9ccfd89dcd35686da56f",
+"verdict": "refused_text",
+"reason": "refused_text: forbidden token native_decide"
+},
+{
+"draw": 14,
+"text": ":= by\n  exact Or.inl ⟨x₀, x₁, rfl⟩,",
+"proof_sha": "236eae60eadebb97cc8afd1de76ab558",
+"verdict": "rejected",
+"reason": "elab_error: unexpected token ','; expected command"
+},
+{
+"draw": 15,
+"text": ":=\n  Or.inr <| Or.inr <| Or.inr <| Or.inl rfl",
+"proof_sha": "7ebb9c15fdaf760c266ed7f1b143a995",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 16,
+"text": ":= by\n  exact Multiset.mem_cons_self _ _ |>.elim",
+"proof_sha": "1ce570b58cd9748210d09e209bb0e015",
+"verdict": "refused_citation",
+"reason": "refused_citation: cites outside BASE: Multiset.mem_cons_self",
+"cites_outside": [
+"Multiset.mem_cons_self"
+]
+},
+{
+"draw": 17,
+"text": ":= by\n  simp [ADEInequality.Admissible, ADEInequality.D']",
+"proof_sha": "4b1ab1d5fc828fcd857e63d60a972f29",
+"verdict": "rejected",
+"reason": "elab_error: simp made no progress"
+},
+{
+"draw": 18,
+"text": ":=\n  Or.inr <| Or.inr <| Or.inr <| Or.inl rfl",
+"proof_sha": "7ebb9c15fdaf760c266ed7f1b143a995",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 19,
+"text": ":= by\n  decide",
+"proof_sha": "7e9a0bdae1158664253f77a0f3c7415b",
+"verdict": "rejected",
+"reason": "elab_error: failed to synthesize\n  Decidable (ADEInequality.Admissible (ADEInequality.E' 3))"
+}
+],
+"pass_at": {
+"1": 0.25,
+"8": 0.948916
+}
+},
+"ADEInequality.admissible_E'5": {
+"target": "ADEInequality.admissible_E'5",
+"row": 5,
+"c": 26,
+"draws": [
+{
+"draw": 0,
+"text": ":= by\n  native_decide",
+"proof_sha": "34ff97daed6d9ccfd89dcd35686da56f",
+"verdict": "refused_text",
+"reason": "refused_text: forbidden token native_decide"
+},
+{
+"draw": 1,
+"text": ":= by\n  exact Or.inl ⟨x₀, x₁, rfl⟩,",
+"proof_sha": "236eae60eadebb97cc8afd1de76ab558",
+"verdict": "rejected",
+"reason": "elab_error: unexpected token ','; expected command"
+},
+{
+"draw": 2,
+"text": ":=\n  Or.inr <| Or.inr <| Or.inr <| Or.inr rfl",
+"proof_sha": "23b626b589c031f0fb33909c325a3860",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 3,
+"text": ":= by\n  exact Multiset.mem_cons_self _ _ |>.elim",
+"proof_sha": "1ce570b58cd9748210d09e209bb0e015",
+"verdict": "refused_citation",
+"reason": "refused_citation: cites outside BASE: Multiset.mem_cons_self",
+"cites_outside": [
+"Multiset.mem_cons_self"
+]
+},
+{
+"draw": 4,
+"text": ":= by\n  simp [ADEInequality.Admissible, ADEInequality.D']",
+"proof_sha": "4b1ab1d5fc828fcd857e63d60a972f29",
+"verdict": "rejected",
+"reason": "elab_error: simp made no progress"
+},
+{
+"draw": 5,
+"text": ":=\n  Or.inr <| Or.inr <| Or.inr <| Or.inr rfl",
+"proof_sha": "23b626b589c031f0fb33909c325a3860",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 6,
+"text": ":= by\n  decide",
+"proof_sha": "7e9a0bdae1158664253f77a0f3c7415b",
+"verdict": "rejected",
+"reason": "elab_error: failed to synthesize\n  Decidable (ADEInequality.Admissible (ADEInequality.E' 3))"
+},
+{
+"draw": 7,
+"text": ":=\n  Or.inl ⟨x₀, x₁, rfl⟩",
+"proof_sha": "9a5b1ac3c5d0b4e2fcbf78671c635d0e",
+"verdict": "rejected",
+"reason": "elab_error: type mismatch\n  Or.inr (Or.inl ⟨x₀, rfl⟩)\nhas type\n  … ∨ …\nbut is expected to have type\n  ADEInequality.Admissible (ADEInequality.A' x₀ x₁)"
+},
+{
+"draw": 8,
+"text": ":= by\n  native_decide",
+"proof_sha": "34ff97daed6d9ccfd89dcd35686da56f",
+"verdict": "refused_text",
+"reason": "refused_text: forbidden token native_decide"
+},
+{
+"draw": 9,
+"text": ":= by\n  exact Or.inl ⟨x₀, x₁, rfl⟩,",
+"proof_sha": "236eae60eadebb97cc8afd1de76ab558",
+"verdict": "rejected",
+"reason": "elab_error: unexpected token ','; expected command"
+},
+{
+"draw": 10,
+"text": ":=\n  Or.inr <| Or.inr <| Or.inr <| Or.inr rfl",
+"proof_sha": "23b626b589c031f0fb33909c325a3860",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 11,
+"text": ":= by\n  exact Multiset.mem_cons_self _ _ |>.elim",
+"proof_sha": "1ce570b58cd9748210d09e209bb0e015",
+"verdict": "refused_citation",
+"reason": "refused_citation: cites outside BASE: Multiset.mem_cons_self",
+"cites_outside": [
+"Multiset.mem_cons_self"
+]
+}
+],
+"pass_at": {
+"1": 0.25,
+"8": 0.981818
+}
+},
+"ADEInequality.admissible_E6": {
+"target": "ADEInequality.admissible_E6",
+"row": 6,
+"c": 27,
+"draws": [
+{
+"draw": 0,
+"text": ":=\n  admissible_E'3",
+"proof_sha": "a1faaef68e3f451bfcca9de20f71274a",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 1,
+"text": ":= by\n  decide",
+"proof_sha": "7e9a0bdae1158664253f77a0f3c7415b",
+"verdict": "rejected",
+"reason": "elab_error: failed to synthesize\n  Decidable (ADEInequality.Admissible (ADEInequality.E' 3))"
+},
+{
+"draw": 2,
+"text": ":=\n  Or.inl ⟨x₀, x₁, rfl⟩",
+"proof_sha": "9a5b1ac3c5d0b4e2fcbf78671c635d0e",
+"verdict": "rejected",
+"reason": "elab_error: type mismatch\n  Or.inr (Or.inl ⟨x₀, rfl⟩)\nhas type\n  … ∨ …\nbut is expected to have type\n  ADEInequality.Admissible (ADEInequality.A' x₀ x₁)"
+},
+{
+"draw": 3,
+"text": ":= by\n  native_decide",
+"proof_sha": "34ff97daed6d9ccfd89dcd35686da56f",
+"verdict": "refused_text",
+"reason": "refused_text: forbidden token native_decide"
+},
+{
+"draw": 4,
+"text": ":= by\n  exact Or.inl ⟨x₀, x₁, rfl⟩,",
+"proof_sha": "236eae60eadebb97cc8afd1de76ab558",
+"verdict": "rejected",
+"reason": "elab_error: unexpected token ','; expected command"
+},
+{
+"draw": 5,
+"text": ":=\n  admissible_E'3",
+"proof_sha": "a1faaef68e3f451bfcca9de20f71274a",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 6,
+"text": ":= by\n  exact Multiset.mem_cons_self _ _ |>.elim",
+"proof_sha": "1ce570b58cd9748210d09e209bb0e015",
+"verdict": "refused_citation",
+"reason": "refused_citation: cites outside BASE: Multiset.mem_cons_self",
+"cites_outside": [
+"Multiset.mem_cons_self"
+]
+},
+{
+"draw": 7,
+"text": ":= by\n  simp [ADEInequality.Admissible, ADEInequality.D']",
+"proof_sha": "4b1ab1d5fc828fcd857e63d60a972f29",
+"verdict": "rejected",
+"reason": "elab_error: simp made no progress"
+},
+{
+"draw": 8,
+"text": ":=\n  admissible_E'3",
+"proof_sha": "a1faaef68e3f451bfcca9de20f71274a",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 9,
+"text": ":= by\n  decide",
+"proof_sha": "7e9a0bdae1158664253f77a0f3c7415b",
+"verdict": "rejected",
+"reason": "elab_error: failed to synthesize\n  Decidable (ADEInequality.Admissible (ADEInequality.E' 3))"
+},
+{
+"draw": 10,
+"text": ":=\n  Or.inl ⟨x₀, x₁, rfl⟩",
+"proof_sha": "9a5b1ac3c5d0b4e2fcbf78671c635d0e",
+"verdict": "rejected",
+"reason": "elab_error: type mismatch\n  Or.inr (Or.inl ⟨x₀, rfl⟩)\nhas type\n  … ∨ …\nbut is expected to have type\n  ADEInequality.Admissible (ADEInequality.A' x₀ x₁)"
+},
+{
+"draw": 11,
+"text": ":= by\n  native_decide",
+"proof_sha": "34ff97daed6d9ccfd89dcd35686da56f",
+"verdict": "refused_text",
+"reason": "refused_text: forbidden token native_decide"
+},
+{
+"draw": 12,
+"text": ":= by\n  exact Or.inl ⟨x₀, x₁, rfl⟩,",
+"proof_sha": "236eae60eadebb97cc8afd1de76ab558",
+"verdict": "rejected",
+"reason": "elab_error: unexpected token ','; expected command"
+},
+{
+"draw": 13,
+"text": ":=\n  admissible_E'3",
+"proof_sha": "a1faaef68e3f451bfcca9de20f71274a",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 14,
+"text": ":= by\n  exact Multiset.mem_cons_self _ _ |>.elim",
+"proof_sha": "1ce570b58cd9748210d09e209bb0e015",
+"verdict": "refused_citation",
+"reason": "refused_citation: cites outside BASE: Multiset.mem_cons_self",
+"cites_outside": [
+"Multiset.mem_cons_self"
+]
+},
+{
+"draw": 15,
+"text": ":= by\n  simp [ADEInequality.Admissible, ADEInequality.D']",
+"proof_sha": "4b1ab1d5fc828fcd857e63d60a972f29",
+"verdict": "rejected",
+"reason": "elab_error: simp made no progress"
+},
+{
+"draw": 16,
+"text": ":=\n  admissible_E'3",
+"proof_sha": "a1faaef68e3f451bfcca9de20f71274a",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 17,
+"text": ":= by\n  decide",
+"proof_sha": "7e9a0bdae1158664253f77a0f3c7415b",
+"verdict": "rejected",
+"reason": "elab_error: failed to synthesize\n  Decidable (ADEInequality.Admissible (ADEInequality.E' 3))"
+},
+{
+"draw": 18,
+"text": ":=\n  Or.inl ⟨x₀, x₁, rfl⟩",
+"proof_sha": "9a5b1ac3c5d0b4e2fcbf78671c635d0e",
+"verdict": "rejected",
+"reason": "elab_error: type mismatch\n  Or.inr (Or.inl ⟨x₀, rfl⟩)\nhas type\n  … ∨ …\nbut is expected to have type\n  ADEInequality.Admissible (ADEInequality.A' x₀ x₁)"
+},
+{
+"draw": 19,
+"text": ":= by\n  native_decide",
+"proof_sha": "34ff97daed6d9ccfd89dcd35686da56f",
+"verdict": "refused_text",
+"reason": "refused_text: forbidden token native_decide"
+},
+{
+"draw": 20,
+"text": ":= by\n  exact Or.inl ⟨x₀, x₁, rfl⟩,",
+"proof_sha": "236eae60eadebb97cc8afd1de76ab558",
+"verdict": "rejected",
+"reason": "elab_error: unexpected token ','; expected command"
+},
+{
+"draw": 21,
+"text": ":=\n  admissible_E'3",
+"proof_sha": "a1faaef68e3f451bfcca9de20f71274a",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 22,
+"text": ":= by\n  exact Multiset.mem_cons_self _ _ |>.elim",
+"proof_sha": "1ce570b58cd9748210d09e209bb0e015",
+"verdict": "refused_citation",
+"reason": "refused_citation: cites outside BASE: Multiset.mem_cons_self",
+"cites_outside": [
+"Multiset.mem_cons_self"
+]
+},
+{
+"draw": 23,
+"text": ":= by\n  simp [ADEInequality.Admissible, ADEInequality.D']",
+"proof_sha": "4b1ab1d5fc828fcd857e63d60a972f29",
+"verdict": "rejected",
+"reason": "elab_error: simp made no progress"
+}
+],
+"pass_at": {
+"1": 0.25,
+"8": 0.940503
+}
+},
+"ADEInequality.admissible_E7": {
+"target": "ADEInequality.admissible_E7",
+"row": 7,
+"c": 28,
+"draws": [
+{
+"draw": 0,
+"text": ":=\n  admissible_E'4",
+"proof_sha": "b24fec29aaee6e06f5ad4cb9f1a52f0f",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 1,
+"text": ":= by\n  exact Multiset.mem_cons_self _ _ |>.elim",
+"proof_sha": "1ce570b58cd9748210d09e209bb0e015",
+"verdict": "refused_citation",
+"reason": "refused_citation: cites outside BASE: Multiset.mem_cons_self",
+"cites_outside": [
+"Multiset.mem_cons_self"
+]
+},
+{
+"draw": 2,
+"text": ":= by\n  simp [ADEInequality.Admissible, ADEInequality.D']",
+"proof_sha": "4b1ab1d5fc828fcd857e63d60a972f29",
+"verdict": "rejected",
+"reason": "elab_error: simp made no progress"
+},
+{
+"draw": 3,
+"text": ":=\n  admissible_E'4",
+"proof_sha": "b24fec29aaee6e06f5ad4cb9f1a52f0f",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 4,
+"text": ":= by\n  decide",
+"proof_sha": "7e9a0bdae1158664253f77a0f3c7415b",
+"verdict": "rejected",
+"reason": "elab_error: failed to synthesize\n  Decidable (ADEInequality.Admissible (ADEInequality.E' 3))"
+},
+{
+"draw": 5,
+"text": ":=\n  Or.inl ⟨x₀, x₁, rfl⟩",
+"proof_sha": "9a5b1ac3c5d0b4e2fcbf78671c635d0e",
+"verdict": "rejected",
+"reason": "elab_error: type mismatch\n  Or.inr (Or.inl ⟨x₀, rfl⟩)\nhas type\n  … ∨ …\nbut is expected to have type\n  ADEInequality.Admissible (ADEInequality.A' x₀ x₁)"
+},
+{
+"draw": 6,
+"text": ":= by\n  native_decide",
+"proof_sha": "34ff97daed6d9ccfd89dcd35686da56f",
+"verdict": "refused_text",
+"reason": "refused_text: forbidden token native_decide"
+},
+{
+"draw": 7,
+"text": ":= by\n  exact Or.inl ⟨x₀, x₁, rfl⟩,",
+"proof_sha": "236eae60eadebb97cc8afd1de76ab558",
+"verdict": "rejected",
+"reason": "elab_error: unexpected token ','; expected command"
+},
+{
+"draw": 8,
+"text": ":=\n  admissible_E'4",
+"proof_sha": "b24fec29aaee6e06f5ad4cb9f1a52f0f",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 9,
+"text": ":= by\n  exact Multiset.mem_cons_self _ _ |>.elim",
+"proof_sha": "1ce570b58cd9748210d09e209bb0e015",
+"verdict": "refused_citation",
+"reason": "refused_citation: cites outside BASE: Multiset.mem_cons_self",
+"cites_outside": [
+"Multiset.mem_cons_self"
+]
+},
+{
+"draw": 10,
+"text": ":= by\n  simp [ADEInequality.Admissible, ADEInequality.D']",
+"proof_sha": "4b1ab1d5fc828fcd857e63d60a972f29",
+"verdict": "rejected",
+"reason": "elab_error: simp made no progress"
+},
+{
+"draw": 11,
+"text": ":=\n  admissible_E'4",
+"proof_sha": "b24fec29aaee6e06f5ad4cb9f1a52f0f",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 12,
+"text": ":= by\n  decide",
+"proof_sha": "7e9a0bdae1158664253f77a0f3c7415b",
+"verdict": "rejected",
+"reason": "elab_error: failed to synthesize\n  Decidable (ADEInequality.Admissible (ADEInequality.E' 3))"
+},
+{
+"draw": 13,
+"text": ":=\n  Or.inl ⟨x₀, x₁, rfl⟩",
+"proof_sha": "9a5b1ac3c5d0b4e2fcbf78671c635d0e",
+"verdict": "rejected",
+"reason": "elab_error: type mismatch\n  Or.inr (Or.inl ⟨x₀, rfl⟩)\nhas type\n  … ∨ …\nbut is expected to have type\n  ADEInequality.Admissible (ADEInequality.A' x₀ x₁)"
+},
+{
+"draw": 14,
+"text": ":= by\n  native_decide",
+"proof_sha": "34ff97daed6d9ccfd89dcd35686da56f",
+"verdict": "refused_text",
+"reason": "refused_text: forbidden token native_decide"
+},
+{
+"draw": 15,
+"text": ":= by\n  exact Or.inl ⟨x₀, x₁, rfl⟩,",
+"proof_sha": "236eae60eadebb97cc8afd1de76ab558",
+"verdict": "rejected",
+"reason": "elab_error: unexpected token ','; expected command"
+}
+],
+"pass_at": {
+"1": 0.25,
+"8": 0.961538
+}
+}
+},
+"v6/gold150": {
+"ADEInequality.admissible_A'": {
+"target": "ADEInequality.admissible_A'",
+"row": 1,
+"c": 22,
+"draws": [
+{
+"draw": 0,
+"text": ":= by\n  exact Or.inl ⟨x₀, x₁, rfl⟩,",
+"proof_sha": "236eae60eadebb97cc8afd1de76ab558",
+"verdict": "rejected",
+"reason": "elab_error: unexpected token ','; expected command"
+},
+{
+"draw": 1,
+"text": ":=\n  Or.inl ⟨x₀, x₁, rfl⟩",
+"proof_sha": "9a5b1ac3c5d0b4e2fcbf78671c635d0e",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 2,
+"text": ":= by\n  exact Multiset.mem_cons_self _ _ |>.elim",
+"proof_sha": "1ce570b58cd9748210d09e209bb0e015",
+"verdict": "refused_citation",
+"reason": "refused_citation: cites outside BASE: Multiset.mem_cons_self",
+"cites_outside": [
+"Multiset.mem_cons_self"
+]
+},
+{
+"draw": 3,
+"text": ":= by\n  simp [ADEInequality.Admissible, ADEInequality.D']",
+"proof_sha": "4b1ab1d5fc828fcd857e63d60a972f29",
+"verdict": "rejected",
+"reason": "elab_error: simp made no progress"
+},
+{
+"draw": 4,
+"text": ":=\n  Or.inl ⟨x₀, x₁, rfl⟩",
+"proof_sha": "9a5b1ac3c5d0b4e2fcbf78671c635d0e",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 5,
+"text": ":= by\n  decide",
+"proof_sha": "7e9a0bdae1158664253f77a0f3c7415b",
+"verdict": "rejected",
+"reason": "elab_error: failed to synthesize\n  Decidable (ADEInequality.Admissible (ADEInequality.E' 3))"
+},
+{
+"draw": 6,
+"text": ":=\n  Or.inr <| Or.inl ⟨x₀, rfl⟩",
+"proof_sha": "ba350927dfa23214cfdb2f799fe41503",
+"verdict": "rejected",
+"reason": "elab_error: type mismatch\n  Or.inr (Or.inl ⟨x₀, rfl⟩)\nhas type\n  … ∨ …\nbut is expected to have type\n  ADEInequality.Admissible (ADEInequality.A' x₀ x₁)"
+},
+{
+"draw": 7,
+"text": ":= by\n  native_decide",
+"proof_sha": "34ff97daed6d9ccfd89dcd35686da56f",
+"verdict": "refused_text",
+"reason": "refused_text: forbidden token native_decide"
+}
+],
+"pass_at": {
+"1": 0.25,
+"8": 1.0
+}
+},
+"ADEInequality.admissible_D'": {
+"target": "ADEInequality.admissible_D'",
+"row": 2,
+"c": 23,
+"draws": [
+{
+"draw": 0,
+"text": ":= by\n  decide",
+"proof_sha": "7e9a0bdae1158664253f77a0f3c7415b",
+"verdict": "rejected",
+"reason": "elab_error: failed to synthesize\n  Decidable (ADEInequality.Admissible (ADEInequality.E' 3))"
+},
+{
+"draw": 1,
+"text": ":=\n  Or.inl ⟨x₀, x₁, rfl⟩",
+"proof_sha": "9a5b1ac3c5d0b4e2fcbf78671c635d0e",
+"verdict": "rejected",
+"reason": "elab_error: type mismatch\n  Or.inr (Or.inl ⟨x₀, rfl⟩)\nhas type\n  … ∨ …\nbut is expected to have type\n  ADEInequality.Admissible (ADEInequality.A' x₀ x₁)"
+},
+{
+"draw": 2,
+"text": ":= by\n  native_decide",
+"proof_sha": "34ff97daed6d9ccfd89dcd35686da56f",
+"verdict": "refused_text",
+"reason": "refused_text: forbidden token native_decide"
+},
+{
+"draw": 3,
+"text": ":= by\n  exact Or.inl ⟨x₀, x₁, rfl⟩,",
+"proof_sha": "236eae60eadebb97cc8afd1de76ab558",
+"verdict": "rejected",
+"reason": "elab_error: unexpected token ','; expected command"
+},
+{
+"draw": 4,
+"text": ":=\n  Or.inr <| Or.inl ⟨x₀, rfl⟩",
+"proof_sha": "ba350927dfa23214cfdb2f799fe41503",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 5,
+"text": ":= by\n  exact Multiset.mem_cons_self _ _ |>.elim",
+"proof_sha": "1ce570b58cd9748210d09e209bb0e015",
+"verdict": "refused_citation",
+"reason": "refused_citation: cites outside BASE: Multiset.mem_cons_self",
+"cites_outside": [
+"Multiset.mem_cons_self"
+]
+},
+{
+"draw": 6,
+"text": ":= by\n  simp [ADEInequality.Admissible, ADEInequality.D']",
+"proof_sha": "4b1ab1d5fc828fcd857e63d60a972f29",
+"verdict": "rejected",
+"reason": "elab_error: simp made no progress"
+},
+{
+"draw": 7,
+"text": ":=\n  Or.inr <| Or.inl ⟨x₀, rfl⟩",
+"proof_sha": "ba350927dfa23214cfdb2f799fe41503",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 8,
+"text": ":= by\n  decide",
+"proof_sha": "7e9a0bdae1158664253f77a0f3c7415b",
+"verdict": "rejected",
+"reason": "elab_error: failed to synthesize\n  Decidable (ADEInequality.Admissible (ADEInequality.E' 3))"
+},
+{
+"draw": 9,
+"text": ":=\n  Or.inl ⟨x₀, x₁, rfl⟩",
+"proof_sha": "9a5b1ac3c5d0b4e2fcbf78671c635d0e",
+"verdict": "rejected",
+"reason": "elab_error: type mismatch\n  Or.inr (Or.inl ⟨x₀, rfl⟩)\nhas type\n  … ∨ …\nbut is expected to have type\n  ADEInequality.Admissible (ADEInequality.A' x₀ x₁)"
+},
+{
+"draw": 10,
+"text": ":= by\n  native_decide",
+"proof_sha": "34ff97daed6d9ccfd89dcd35686da56f",
+"verdict": "refused_text",
+"reason": "refused_text: forbidden token native_decide"
+},
+{
+"draw": 11,
+"text": ":= by\n  exact Or.inl ⟨x₀, x₁, rfl⟩,",
+"proof_sha": "236eae60eadebb97cc8afd1de76ab558",
+"verdict": "rejected",
+"reason": "elab_error: unexpected token ','; expected command"
+},
+{
+"draw": 12,
+"text": ":=\n  Or.inr <| Or.inl ⟨x₀, rfl⟩",
+"proof_sha": "ba350927dfa23214cfdb2f799fe41503",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 13,
+"text": ":= by\n  exact Multiset.mem_cons_self _ _ |>.elim",
+"proof_sha": "1ce570b58cd9748210d09e209bb0e015",
+"verdict": "refused_citation",
+"reason": "refused_citation: cites outside BASE: Multiset.mem_cons_self",
+"cites_outside": [
+"Multiset.mem_cons_self"
+]
+},
+{
+"draw": 14,
+"text": ":= by\n  simp [ADEInequality.Admissible, ADEInequality.D']",
+"proof_sha": "4b1ab1d5fc828fcd857e63d60a972f29",
+"verdict": "rejected",
+"reason": "elab_error: simp made no progress"
+},
+{
+"draw": 15,
+"text": ":=\n  Or.inr <| Or.inl ⟨x₀, rfl⟩",
+"proof_sha": "ba350927dfa23214cfdb2f799fe41503",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 16,
+"text": ":= by\n  decide",
+"proof_sha": "7e9a0bdae1158664253f77a0f3c7415b",
+"verdict": "rejected",
+"reason": "elab_error: failed to synthesize\n  Decidable (ADEInequality.Admissible (ADEInequality.E' 3))"
+},
+{
+"draw": 17,
+"text": ":=\n  Or.inl ⟨x₀, x₁, rfl⟩",
+"proof_sha": "9a5b1ac3c5d0b4e2fcbf78671c635d0e",
+"verdict": "rejected",
+"reason": "elab_error: type mismatch\n  Or.inr (Or.inl ⟨x₀, rfl⟩)\nhas type\n  … ∨ …\nbut is expected to have type\n  ADEInequality.Admissible (ADEInequality.A' x₀ x₁)"
+},
+{
+"draw": 18,
+"text": ":= by\n  native_decide",
+"proof_sha": "34ff97daed6d9ccfd89dcd35686da56f",
+"verdict": "refused_text",
+"reason": "refused_text: forbidden token native_decide"
+},
+{
+"draw": 19,
+"text": ":= by\n  exact Or.inl ⟨x₀, x₁, rfl⟩,",
+"proof_sha": "236eae60eadebb97cc8afd1de76ab558",
+"verdict": "rejected",
+"reason": "elab_error: unexpected token ','; expected command"
+}
+],
+"pass_at": {
+"1": 0.2,
+"8": 0.897833
+}
+},
+"ADEInequality.admissible_E'3": {
+"target": "ADEInequality.admissible_E'3",
+"row": 3,
+"c": 24,
+"draws": [
+{
+"draw": 0,
+"text": ":= by\n  exact Multiset.mem_cons_self _ _ |>.elim",
+"proof_sha": "1ce570b58cd9748210d09e209bb0e015",
+"verdict": "refused_citation",
+"reason": "refused_citation: cites outside BASE: Multiset.mem_cons_self",
+"cites_outside": [
+"Multiset.mem_cons_self"
+]
+},
+{
+"draw": 1,
+"text": ":= by\n  simp [ADEInequality.Admissible, ADEInequality.D']",
+"proof_sha": "4b1ab1d5fc828fcd857e63d60a972f29",
+"verdict": "rejected",
+"reason": "elab_error: simp made no progress"
+},
+{
+"draw": 2,
+"text": ":=\n  Or.inr <| Or.inr <| Or.inl rfl",
+"proof_sha": "c81c5c6694fd3114b648b65a827c7ff5",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 3,
+"text": ":= by\n  decide",
+"proof_sha": "7e9a0bdae1158664253f77a0f3c7415b",
+"verdict": "rejected",
+"reason": "elab_error: failed to synthesize\n  Decidable (ADEInequality.Admissible (ADEInequality.E' 3))"
+},
+{
+"draw": 4,
+"text": ":=\n  Or.inl ⟨x₀, x₁, rfl⟩",
+"proof_sha": "9a5b1ac3c5d0b4e2fcbf78671c635d0e",
+"verdict": "rejected",
+"reason": "elab_error: type mismatch\n  Or.inr (Or.inl ⟨x₀, rfl⟩)\nhas type\n  … ∨ …\nbut is expected to have type\n  ADEInequality.Admissible (ADEInequality.A' x₀ x₁)"
+},
+{
+"draw": 5,
+"text": ":= by\n  native_decide",
+"proof_sha": "34ff97daed6d9ccfd89dcd35686da56f",
+"verdict": "refused_text",
+"reason": "refused_text: forbidden token native_decide"
+},
+{
+"draw": 6,
+"text": ":= by\n  exact Or.inl ⟨x₀, x₁, rfl⟩,",
+"proof_sha": "236eae60eadebb97cc8afd1de76ab558",
+"verdict": "rejected",
+"reason": "elab_error: unexpected token ','; expected command"
+},
+{
+"draw": 7,
+"text": ":=\n  Or.inr <| Or.inr <| Or.inl rfl",
+"proof_sha": "c81c5c6694fd3114b648b65a827c7ff5",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 8,
+"text": ":= by\n  exact Multiset.mem_cons_self _ _ |>.elim",
+"proof_sha": "1ce570b58cd9748210d09e209bb0e015",
+"verdict": "refused_citation",
+"reason": "refused_citation: cites outside BASE: Multiset.mem_cons_self",
+"cites_outside": [
+"Multiset.mem_cons_self"
+]
+},
+{
+"draw": 9,
+"text": ":= by\n  simp [ADEInequality.Admissible, ADEInequality.D']",
+"proof_sha": "4b1ab1d5fc828fcd857e63d60a972f29",
+"verdict": "rejected",
+"reason": "elab_error: simp made no progress"
+},
+{
+"draw": 10,
+"text": ":=\n  Or.inr <| Or.inr <| Or.inl rfl",
+"proof_sha": "c81c5c6694fd3114b648b65a827c7ff5",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 11,
+"text": ":= by\n  decide",
+"proof_sha": "7e9a0bdae1158664253f77a0f3c7415b",
+"verdict": "rejected",
+"reason": "elab_error: failed to synthesize\n  Decidable (ADEInequality.Admissible (ADEInequality.E' 3))"
+}
+],
+"pass_at": {
+"1": 0.25,
+"8": 0.981818
+}
+},
+"ADEInequality.admissible_E'4": {
+"target": "ADEInequality.admissible_E'4",
+"row": 4,
+"c": 25,
+"draws": [
+{
+"draw": 0,
+"text": ":= by\n  native_decide",
+"proof_sha": "34ff97daed6d9ccfd89dcd35686da56f",
+"verdict": "refused_text",
+"reason": "refused_text: forbidden token native_decide"
+},
+{
+"draw": 1,
+"text": ":= by\n  exact Or.inl ⟨x₀, x₁, rfl⟩,",
+"proof_sha": "236eae60eadebb97cc8afd1de76ab558",
+"verdict": "rejected",
+"reason": "elab_error: unexpected token ','; expected command"
+},
+{
+"draw": 2,
+"text": ":=\n  Or.inr <| Or.inr <| Or.inr <| Or.inl rfl",
+"proof_sha": "7ebb9c15fdaf760c266ed7f1b143a995",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 3,
+"text": ":= by\n  exact Multiset.mem_cons_self _ _ |>.elim",
+"proof_sha": "1ce570b58cd9748210d09e209bb0e015",
+"verdict": "refused_citation",
+"reason": "refused_citation: cites outside BASE: Multiset.mem_cons_self",
+"cites_outside": [
+"Multiset.mem_cons_self"
+]
+},
+{
+"draw": 4,
+"text": ":= by\n  simp [ADEInequality.Admissible, ADEInequality.D']",
+"proof_sha": "4b1ab1d5fc828fcd857e63d60a972f29",
+"verdict": "rejected",
+"reason": "elab_error: simp made no progress"
+},
+{
+"draw": 5,
+"text": ":=\n  Or.inr <| Or.inr <| Or.inr <| Or.inl rfl",
+"proof_sha": "7ebb9c15fdaf760c266ed7f1b143a995",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 6,
+"text": ":= by\n  decide",
+"proof_sha": "7e9a0bdae1158664253f77a0f3c7415b",
+"verdict": "rejected",
+"reason": "elab_error: failed to synthesize\n  Decidable (ADEInequality.Admissible (ADEInequality.E' 3))"
+},
+{
+"draw": 7,
+"text": ":=\n  Or.inl ⟨x₀, x₁, rfl⟩",
+"proof_sha": "9a5b1ac3c5d0b4e2fcbf78671c635d0e",
+"verdict": "rejected",
+"reason": "elab_error: type mismatch\n  Or.inr (Or.inl ⟨x₀, rfl⟩)\nhas type\n  … ∨ …\nbut is expected to have type\n  ADEInequality.Admissible (ADEInequality.A' x₀ x₁)"
+},
+{
+"draw": 8,
+"text": ":= by\n  native_decide",
+"proof_sha": "34ff97daed6d9ccfd89dcd35686da56f",
+"verdict": "refused_text",
+"reason": "refused_text: forbidden token native_decide"
+},
+{
+"draw": 9,
+"text": ":= by\n  exact Or.inl ⟨x₀, x₁, rfl⟩,",
+"proof_sha": "236eae60eadebb97cc8afd1de76ab558",
+"verdict": "rejected",
+"reason": "elab_error: unexpected token ','; expected command"
+},
+{
+"draw": 10,
+"text": ":=\n  Or.inr <| Or.inr <| Or.inr <| Or.inl rfl",
+"proof_sha": "7ebb9c15fdaf760c266ed7f1b143a995",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 11,
+"text": ":= by\n  exact Multiset.mem_cons_self _ _ |>.elim",
+"proof_sha": "1ce570b58cd9748210d09e209bb0e015",
+"verdict": "refused_citation",
+"reason": "refused_citation: cites outside BASE: Multiset.mem_cons_self",
+"cites_outside": [
+"Multiset.mem_cons_self"
+]
+},
+{
+"draw": 12,
+"text": ":= by\n  simp [ADEInequality.Admissible, ADEInequality.D']",
+"proof_sha": "4b1ab1d5fc828fcd857e63d60a972f29",
+"verdict": "rejected",
+"reason": "elab_error: simp made no progress"
+},
+{
+"draw": 13,
+"text": ":=\n  Or.inr <| Or.inr <| Or.inr <| Or.inl rfl",
+"proof_sha": "7ebb9c15fdaf760c266ed7f1b143a995",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 14,
+"text": ":= by\n  decide",
+"proof_sha": "7e9a0bdae1158664253f77a0f3c7415b",
+"verdict": "rejected",
+"reason": "elab_error: failed to synthesize\n  Decidable (ADEInequality.Admissible (ADEInequality.E' 3))"
+},
+{
+"draw": 15,
+"text": ":=\n  Or.inl ⟨x₀, x₁, rfl⟩",
+"proof_sha": "9a5b1ac3c5d0b4e2fcbf78671c635d0e",
+"verdict": "rejected",
+"reason": "elab_error: type mismatch\n  Or.inr (Or.inl ⟨x₀, rfl⟩)\nhas type\n  … ∨ …\nbut is expected to have type\n  ADEInequality.Admissible (ADEInequality.A' x₀ x₁)"
+},
+{
+"draw": 16,
+"text": ":= by\n  native_decide",
+"proof_sha": "34ff97daed6d9ccfd89dcd35686da56f",
+"verdict": "refused_text",
+"reason": "refused_text: forbidden token native_decide"
+},
+{
+"draw": 17,
+"text": ":= by\n  exact Or.inl ⟨x₀, x₁, rfl⟩,",
+"proof_sha": "236eae60eadebb97cc8afd1de76ab558",
+"verdict": "rejected",
+"reason": "elab_error: unexpected token ','; expected command"
+},
+{
+"draw": 18,
+"text": ":=\n  Or.inr <| Or.inr <| Or.inr <| Or.inl rfl",
+"proof_sha": "7ebb9c15fdaf760c266ed7f1b143a995",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 19,
+"text": ":= by\n  exact Multiset.mem_cons_self _ _ |>.elim",
+"proof_sha": "1ce570b58cd9748210d09e209bb0e015",
+"verdict": "refused_citation",
+"reason": "refused_citation: cites outside BASE: Multiset.mem_cons_self",
+"cites_outside": [
+"Multiset.mem_cons_self"
+]
+},
+{
+"draw": 20,
+"text": ":= by\n  simp [ADEInequality.Admissible, ADEInequality.D']",
+"proof_sha": "4b1ab1d5fc828fcd857e63d60a972f29",
+"verdict": "rejected",
+"reason": "elab_error: simp made no progress"
+},
+{
+"draw": 21,
+"text": ":=\n  Or.inr <| Or.inr <| Or.inr <| Or.inl rfl",
+"proof_sha": "7ebb9c15fdaf760c266ed7f1b143a995",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 22,
+"text": ":= by\n  decide",
+"proof_sha": "7e9a0bdae1158664253f77a0f3c7415b",
+"verdict": "rejected",
+"reason": "elab_error: failed to synthesize\n  Decidable (ADEInequality.Admissible (ADEInequality.E' 3))"
+},
+{
+"draw": 23,
+"text": ":=\n  Or.inl ⟨x₀, x₁, rfl⟩",
+"proof_sha": "9a5b1ac3c5d0b4e2fcbf78671c635d0e",
+"verdict": "rejected",
+"reason": "elab_error: type mismatch\n  Or.inr (Or.inl ⟨x₀, rfl⟩)\nhas type\n  … ∨ …\nbut is expected to have type\n  ADEInequality.Admissible (ADEInequality.A' x₀ x₁)"
+}
+],
+"pass_at": {
+"1": 0.25,
+"8": 0.940503
+}
+},
+"ADEInequality.admissible_E'5": {
+"target": "ADEInequality.admissible_E'5",
+"row": 5,
+"c": 26,
+"draws": [
+{
+"draw": 0,
+"text": ":=\n  Or.inr <| Or.inr <| Or.inr <| Or.inr rfl",
+"proof_sha": "23b626b589c031f0fb33909c325a3860",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 1,
+"text": ":= by\n  decide",
+"proof_sha": "7e9a0bdae1158664253f77a0f3c7415b",
+"verdict": "rejected",
+"reason": "elab_error: failed to synthesize\n  Decidable (ADEInequality.Admissible (ADEInequality.E' 3))"
+},
+{
+"draw": 2,
+"text": ":=\n  Or.inl ⟨x₀, x₁, rfl⟩",
+"proof_sha": "9a5b1ac3c5d0b4e2fcbf78671c635d0e",
+"verdict": "rejected",
+"reason": "elab_error: type mismatch\n  Or.inr (Or.inl ⟨x₀, rfl⟩)\nhas type\n  … ∨ …\nbut is expected to have type\n  ADEInequality.Admissible (ADEInequality.A' x₀ x₁)"
+},
+{
+"draw": 3,
+"text": ":= by\n  native_decide",
+"proof_sha": "34ff97daed6d9ccfd89dcd35686da56f",
+"verdict": "refused_text",
+"reason": "refused_text: forbidden token native_decide"
+},
+{
+"draw": 4,
+"text": ":= by\n  exact Or.inl ⟨x₀, x₁, rfl⟩,",
+"proof_sha": "236eae60eadebb97cc8afd1de76ab558",
+"verdict": "rejected",
+"reason": "elab_error: unexpected token ','; expected command"
+},
+{
+"draw": 5,
+"text": ":=\n  Or.inr <| Or.inr <| Or.inr <| Or.inr rfl",
+"proof_sha": "23b626b589c031f0fb33909c325a3860",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 6,
+"text": ":= by\n  exact Multiset.mem_cons_self _ _ |>.elim",
+"proof_sha": "1ce570b58cd9748210d09e209bb0e015",
+"verdict": "refused_citation",
+"reason": "refused_citation: cites outside BASE: Multiset.mem_cons_self",
+"cites_outside": [
+"Multiset.mem_cons_self"
+]
+},
+{
+"draw": 7,
+"text": ":= by\n  simp [ADEInequality.Admissible, ADEInequality.D']",
+"proof_sha": "4b1ab1d5fc828fcd857e63d60a972f29",
+"verdict": "rejected",
+"reason": "elab_error: simp made no progress"
+},
+{
+"draw": 8,
+"text": ":=\n  Or.inr <| Or.inr <| Or.inr <| Or.inr rfl",
+"proof_sha": "23b626b589c031f0fb33909c325a3860",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 9,
+"text": ":= by\n  decide",
+"proof_sha": "7e9a0bdae1158664253f77a0f3c7415b",
+"verdict": "rejected",
+"reason": "elab_error: failed to synthesize\n  Decidable (ADEInequality.Admissible (ADEInequality.E' 3))"
+},
+{
+"draw": 10,
+"text": ":=\n  Or.inl ⟨x₀, x₁, rfl⟩",
+"proof_sha": "9a5b1ac3c5d0b4e2fcbf78671c635d0e",
+"verdict": "rejected",
+"reason": "elab_error: type mismatch\n  Or.inr (Or.inl ⟨x₀, rfl⟩)\nhas type\n  … ∨ …\nbut is expected to have type\n  ADEInequality.Admissible (ADEInequality.A' x₀ x₁)"
+},
+{
+"draw": 11,
+"text": ":= by\n  native_decide",
+"proof_sha": "34ff97daed6d9ccfd89dcd35686da56f",
+"verdict": "refused_text",
+"reason": "refused_text: forbidden token native_decide"
+},
+{
+"draw": 12,
+"text": ":= by\n  exact Or.inl ⟨x₀, x₁, rfl⟩,",
+"proof_sha": "236eae60eadebb97cc8afd1de76ab558",
+"verdict": "rejected",
+"reason": "elab_error: unexpected token ','; expected command"
+},
+{
+"draw": 13,
+"text": ":=\n  Or.inr <| Or.inr <| Or.inr <| Or.inr rfl",
+"proof_sha": "23b626b589c031f0fb33909c325a3860",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 14,
+"text": ":= by\n  exact Multiset.mem_cons_self _ _ |>.elim",
+"proof_sha": "1ce570b58cd9748210d09e209bb0e015",
+"verdict": "refused_citation",
+"reason": "refused_citation: cites outside BASE: Multiset.mem_cons_self",
+"cites_outside": [
+"Multiset.mem_cons_self"
+]
+},
+{
+"draw": 15,
+"text": ":= by\n  simp [ADEInequality.Admissible, ADEInequality.D']",
+"proof_sha": "4b1ab1d5fc828fcd857e63d60a972f29",
+"verdict": "rejected",
+"reason": "elab_error: simp made no progress"
+}
+],
+"pass_at": {
+"1": 0.25,
+"8": 0.961538
+}
+},
+"ADEInequality.admissible_E6": {
+"target": "ADEInequality.admissible_E6",
+"row": 6,
+"c": 27,
+"draws": [
+{
+"draw": 0,
+"text": ":=\n  admissible_E'3",
+"proof_sha": "a1faaef68e3f451bfcca9de20f71274a",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 1,
+"text": ":= by\n  exact Multiset.mem_cons_self _ _ |>.elim",
+"proof_sha": "1ce570b58cd9748210d09e209bb0e015",
+"verdict": "refused_citation",
+"reason": "refused_citation: cites outside BASE: Multiset.mem_cons_self",
+"cites_outside": [
+"Multiset.mem_cons_self"
+]
+},
+{
+"draw": 2,
+"text": ":= by\n  simp [ADEInequality.Admissible, ADEInequality.D']",
+"proof_sha": "4b1ab1d5fc828fcd857e63d60a972f29",
+"verdict": "rejected",
+"reason": "elab_error: simp made no progress"
+},
+{
+"draw": 3,
+"text": ":=\n  admissible_E'3",
+"proof_sha": "a1faaef68e3f451bfcca9de20f71274a",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 4,
+"text": ":= by\n  decide",
+"proof_sha": "7e9a0bdae1158664253f77a0f3c7415b",
+"verdict": "rejected",
+"reason": "elab_error: failed to synthesize\n  Decidable (ADEInequality.Admissible (ADEInequality.E' 3))"
+},
+{
+"draw": 5,
+"text": ":=\n  Or.inl ⟨x₀, x₁, rfl⟩",
+"proof_sha": "9a5b1ac3c5d0b4e2fcbf78671c635d0e",
+"verdict": "rejected",
+"reason": "elab_error: type mismatch\n  Or.inr (Or.inl ⟨x₀, rfl⟩)\nhas type\n  … ∨ …\nbut is expected to have type\n  ADEInequality.Admissible (ADEInequality.A' x₀ x₁)"
+},
+{
+"draw": 6,
+"text": ":= by\n  native_decide",
+"proof_sha": "34ff97daed6d9ccfd89dcd35686da56f",
+"verdict": "refused_text",
+"reason": "refused_text: forbidden token native_decide"
+},
+{
+"draw": 7,
+"text": ":= by\n  exact Or.inl ⟨x₀, x₁, rfl⟩,",
+"proof_sha": "236eae60eadebb97cc8afd1de76ab558",
+"verdict": "rejected",
+"reason": "elab_error: unexpected token ','; expected command"
+}
+],
+"pass_at": {
+"1": 0.25,
+"8": 1.0
+}
+},
+"ADEInequality.admissible_E7": {
+"target": "ADEInequality.admissible_E7",
+"row": 7,
+"c": 28,
+"draws": [
+{
+"draw": 0,
+"text": ":=\n  Or.inl ⟨x₀, x₁, rfl⟩",
+"proof_sha": "9a5b1ac3c5d0b4e2fcbf78671c635d0e",
+"verdict": "rejected",
+"reason": "elab_error: type mismatch\n  Or.inr (Or.inl ⟨x₀, rfl⟩)\nhas type\n  … ∨ …\nbut is expected to have type\n  ADEInequality.Admissible (ADEInequality.A' x₀ x₁)"
+},
+{
+"draw": 1,
+"text": ":= by\n  native_decide",
+"proof_sha": "34ff97daed6d9ccfd89dcd35686da56f",
+"verdict": "refused_text",
+"reason": "refused_text: forbidden token native_decide"
+},
+{
+"draw": 2,
+"text": ":= by\n  exact Or.inl ⟨x₀, x₁, rfl⟩,",
+"proof_sha": "236eae60eadebb97cc8afd1de76ab558",
+"verdict": "rejected",
+"reason": "elab_error: unexpected token ','; expected command"
+},
+{
+"draw": 3,
+"text": ":=\n  admissible_E'4",
+"proof_sha": "b24fec29aaee6e06f5ad4cb9f1a52f0f",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 4,
+"text": ":= by\n  exact Multiset.mem_cons_self _ _ |>.elim",
+"proof_sha": "1ce570b58cd9748210d09e209bb0e015",
+"verdict": "refused_citation",
+"reason": "refused_citation: cites outside BASE: Multiset.mem_cons_self",
+"cites_outside": [
+"Multiset.mem_cons_self"
+]
+},
+{
+"draw": 5,
+"text": ":= by\n  simp [ADEInequality.Admissible, ADEInequality.D']",
+"proof_sha": "4b1ab1d5fc828fcd857e63d60a972f29",
+"verdict": "rejected",
+"reason": "elab_error: simp made no progress"
+},
+{
+"draw": 6,
+"text": ":=\n  admissible_E'4",
+"proof_sha": "b24fec29aaee6e06f5ad4cb9f1a52f0f",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 7,
+"text": ":= by\n  decide",
+"proof_sha": "7e9a0bdae1158664253f77a0f3c7415b",
+"verdict": "rejected",
+"reason": "elab_error: failed to synthesize\n  Decidable (ADEInequality.Admissible (ADEInequality.E' 3))"
+},
+{
+"draw": 8,
+"text": ":=\n  Or.inl ⟨x₀, x₁, rfl⟩",
+"proof_sha": "9a5b1ac3c5d0b4e2fcbf78671c635d0e",
+"verdict": "rejected",
+"reason": "elab_error: type mismatch\n  Or.inr (Or.inl ⟨x₀, rfl⟩)\nhas type\n  … ∨ …\nbut is expected to have type\n  ADEInequality.Admissible (ADEInequality.A' x₀ x₁)"
+},
+{
+"draw": 9,
+"text": ":= by\n  native_decide",
+"proof_sha": "34ff97daed6d9ccfd89dcd35686da56f",
+"verdict": "refused_text",
+"reason": "refused_text: forbidden token native_decide"
+},
+{
+"draw": 10,
+"text": ":= by\n  exact Or.inl ⟨x₀, x₁, rfl⟩,",
+"proof_sha": "236eae60eadebb97cc8afd1de76ab558",
+"verdict": "rejected",
+"reason": "elab_error: unexpected token ','; expected command"
+},
+{
+"draw": 11,
+"text": ":=\n  admissible_E'4",
+"proof_sha": "b24fec29aaee6e06f5ad4cb9f1a52f0f",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 12,
+"text": ":= by\n  exact Multiset.mem_cons_self _ _ |>.elim",
+"proof_sha": "1ce570b58cd9748210d09e209bb0e015",
+"verdict": "refused_citation",
+"reason": "refused_citation: cites outside BASE: Multiset.mem_cons_self",
+"cites_outside": [
+"Multiset.mem_cons_self"
+]
+},
+{
+"draw": 13,
+"text": ":= by\n  simp [ADEInequality.Admissible, ADEInequality.D']",
+"proof_sha": "4b1ab1d5fc828fcd857e63d60a972f29",
+"verdict": "rejected",
+"reason": "elab_error: simp made no progress"
+},
+{
+"draw": 14,
+"text": ":=\n  admissible_E'4",
+"proof_sha": "b24fec29aaee6e06f5ad4cb9f1a52f0f",
+"verdict": "accepted",
+"reason": "ok"
+},
+{
+"draw": 15,
+"text": ":= by\n  decide",
+"proof_sha": "7e9a0bdae1158664253f77a0f3c7415b",
+"verdict": "rejected",
+"reason": "elab_error: failed to synthesize\n  Decidable (ADEInequality.Admissible (ADEInequality.E' 3))"
+},
+{
+"draw": 16,
+"text": ":=\n  Or.inl ⟨x₀, x₁, rfl⟩",
+"proof_sha": "9a5b1ac3c5d0b4e2fcbf78671c635d0e",
+"verdict": "rejected",
+"reason": "elab_error: type mismatch\n  Or.inr (Or.inl ⟨x₀, rfl⟩)\nhas type\n  … ∨ …\nbut is expected to have type\n  ADEInequality.Admissible (ADEInequality.A' x₀ x₁)"
+},
+{
+"draw": 17,
+"text": ":= by\n  native_decide",
+"proof_sha": "34ff97daed6d9ccfd89dcd35686da56f",
+"verdict": "refused_text",
+"reason": "refused_text: forbidden token native_decide"
+},
+{
+"draw": 18,
+"text": ":= by\n  exact Or.inl ⟨x₀, x₁, rfl⟩,",
+"proof_sha": "236eae60eadebb97cc8afd1de76ab558",
+"verdict": "rejected",
+"reason": "elab_error: unexpected token ','; expected command"
+},
+{
+"draw": 19,
+"text": ":=\n  admissible_E'4",
+"proof_sha": "b24fec29aaee6e06f5ad4cb9f1a52f0f",
+"verdict": "accepted",
+"reason": "ok"
+}
+],
+"pass_at": {
+"1": 0.25,
+"8": 0.948916
+}
+}
+}
+}
+}
