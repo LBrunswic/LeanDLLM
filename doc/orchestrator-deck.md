@@ -24,7 +24,7 @@ first"** (2026-10-23) · **"K7/K8 tail first on ws-rtx4090; X-068 at `preorder`"
 - **K7/K8 inputs land ~Wed 28 [d], split across both 4090s as you ruled.** node1: X-066 s1 (now) → X-067 s2 → X-068 s1.
   ws-rtx4090, after X-068 s2 trains (~Sun 22:00Z): X-066 s2 → X-068 s2. X-067 s1 is already drawn.
 - **Stage B (WP-M's science-audit probes, ~100–150 card-h)** runs entirely on node1 from ~Wed 15:00Z (strict one-card
-  pairing, WP-M's choice), registered as **X-090**. Its queues are reviewed and placed. They are not armed yet: they must be regenerated at schema 2 (X-043) before they can be committed. ws-rtx4090 is
+  pairing, WP-M's choice), registered as **X-090**. Its queues are reviewed, regenerated at schema 2 and committed (`834a42a`), and its chain is armed. ws-rtx4090 is
   its overflow card only. The confirmation queue follows the screen's results.
 - **X-075 completes on top GPU1 ~Sun 18:40Z** (the 3+4 s1 rescue resumed exactly at its checkpoint). X-071 s1 → s2 → X-072 s1 on top GPU0.
 
