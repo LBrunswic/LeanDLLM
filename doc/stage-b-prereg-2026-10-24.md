@@ -67,3 +67,32 @@ At most 4 arms are promoted, ranked by primary Δ, then by the non-termination c
 - Every arm is reported, promoted or not, with every unmatched item listed. For example, `H_match` changes lexical similarity and popularity together; canvas arms change both the canvas and the step budget unless paired with `l1seq@64`.
 - The screen is exploratory: no multiplicity correction applies to it, and the confirmation is the test.
 - Seeds of `s43f-none-s1/s2` share initialisation, so `s2` is never used as a second seed.
+
+## Amendment 1 (2026-10-24, before any Stage B draw)
+
+Prompted by the implementation's acceptance probe of the `share` draw over the 881 complement targets.
+
+**The finding.** `share` meets the AUC ≤ 0.55 bar, but it does so by reversing the cue, not removing it:
+- shared-constant AUC 0.352;
+- distractors share 4.24 of the target's constants on average, against gold's 2.33;
+- gold is kept in 881/881;
+- popularity AUC 0.524.
+
+So `share` is an **adversarial** arm: a model that picks slots by shared constants is actively misled. That is not the same question as whether selection works once the cue is absent. The amendment separates the two.
+
+- **New arm `share_matched` (V-B1)**, under ref-A, and under ref-B for robustness. Distractors are drawn so that each gold slot's shared-constant count is matched in distribution by the distractors of the same (role, length) stratum.
+  - Acceptance on the same 881-target probe, before any draw: shared-constant AUC in [0.45, 0.55]; popularity AUC reported; gold kept in every load.
+  - If the bar is not met, the arm is reported as "not built" and never drawn.
+- **Reading V-B1:**
+
+  | arm | role |
+  |---|---|
+  | `share_matched` | neutral; tests selection without the cue |
+  | `share` | adversarial; tests reliance on the cue |
+  | `deps_removed` | the floor of having no gold |
+
+  - **shortcut-dependent** (unchanged definition) is evaluated on `share_matched`.
+  - **misled by the cue** is defined as `share` losing ≥ 0.5·G more than `share_matched` (CI excluding 0). Both are reported.
+- **Disclosed unmatched item:** the hard draws present fewer slots than the natural load. Over 50 R477 targets the means are F 57.3, `H_match` 47.2, `H_top` 43.3, `share` 40.4. V-B2's K curve is the reference for how much a slot-count change alone moves pass@32. The table reports every arm's mean presented slot count.
+- **Pre-flight addition:** a canvas64 cell in the P0 pilot, because a short canvas under the 4090's compile path is untested.
+- **Measurement note:** under `--compact`, positions right of a finished row's first `<eos>` are stand-in content, not model output. `content_after_eos` is therefore read only from draws without `--compact`; ref-A uses `--compact`, so for it only the fields up to the first `<eos>` (`first_eos`, `n_pad_interior`, non-termination) are read.
