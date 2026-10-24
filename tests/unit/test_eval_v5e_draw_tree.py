@@ -76,7 +76,11 @@ def test_flat_draw_records_are_bitwise_the_pre_tree_records(box):
         recs += D.draw_target(model, src, key, row, cfg,
                               sampler=ConfidenceSampler(SamplerConfig(steps=4, temperature=1.0)),
                               tok=TV._Tok(), name_parts=NAMES, device="cpu")
-    s = "\n".join(json.dumps(r, sort_keys=True, ensure_ascii=False) for r in recs)
+    # S50 #20 ADDS the record's BASE (`D.BASE_FIELDS`); with those keys removed the records are
+    # byte for byte what 01d3d35 drew, so nothing else about a flat draw moved.
+    assert all(set(D.BASE_FIELDS) <= set(r) for r in recs)
+    old = [{k: v for k, v in r.items() if k not in D.BASE_FIELDS} for r in recs]
+    s = "\n".join(json.dumps(r, sort_keys=True, ensure_ascii=False) for r in old)
     assert len(recs) == 12
     assert hashlib.sha256(s.encode("utf-8")).hexdigest() == FLAT_SHA_01D3D35
     assert all("tree" not in r and "tree_status" not in r for r in recs)
@@ -124,7 +128,7 @@ def test_tree_records_carry_the_tree_and_the_draw_index_whatever_the_batch(box, 
         d = r["draw"]
         assert set(r) == {"target", "row", "c", "draw", "n_real", "n_ptr", "n_core", "tree_status",
                           "tree_sha", "tree", "tree_steps", "text", "proof_sha", "decode_error",
-                          "slot_consts", "core_consts", "load"}
+                          "slot_consts", "core_consts", "load", "base"}
         a = src.asm.assemble(int(row), seed=cfg.load_seed, epoch=cfg.load_epoch)
         assert r["slot_consts"] == [int(x) for x in a.slot_consts] and r["core_consts"] == {}
         assert r["load"] == [cfg.load_seed, cfg.load_epoch]
@@ -294,3 +298,43 @@ def test_a_tree_record_carries_the_core_rows_it_uses():
     from scmd.data.tree.render import RenderError
     with pytest.raises(RenderError):
         names.const_of(12)
+
+
+# ── S50 round 8: a tree record carries its BASE digest, and the scorer reads it ─────────────────
+def test_a_tree_record_carries_its_base_and_the_scorer_looks_it_up_per_base(box):
+    """`tree_record` writes `base` — `v5e_verify.base_digest` of the target, the record's slots and
+    the arm's WHOLE core, the digest a flat record's `base_fields` writes — so `verdict_of` answers
+    a tree (a4) draw under its own BASE: one text verified under two BASEs is answered per BASE,
+    where a record without `base` would fall to the two-part key and be refused."""
+    from scmd.eval import v5e_score as S
+    from scmd.lean import v5e_verify as VV
+
+    src, model = box
+    key, row = _held(src)[0]
+    cfg = D.DrawConfig(n=3, batch=3, steps=4, temperature=0.7, draw_seed=5)
+    recs = D.draw_target(model, src, key, row, cfg, sampler=StubTreeSampler(src.layout),
+                         tok=TV._Tok(), name_parts=NAMES, device="cpu")
+    a = src.asm.assemble(int(row), seed=cfg.load_seed, epoch=cfg.load_epoch)
+    want = VV.base_digest(int(a.const_id), a.slot_consts, src.asm.arm.core)
+    flat = D.base_fields(a.const_id, a.slot_consts, src.asm.arm.core, layout=src.layout, used=[],
+                         load=(cfg.load_seed, cfg.load_epoch))
+    assert all(r["base"] == want == flat["base"] for r in recs)
+    # the printer copies a record through (`print_jobs` copies `dict(r)`), so a printed record keeps it
+    printed = {**recs[0], "text": "by simp", "proof_sha": "s"}
+    vm = VV.VerdictMap()
+    vm._put((printed["target"], "s", want), VV.V_ACCEPTED)
+    vm._put((printed["target"], "s", "0" * 16), VV.V_REFUSED_CITATION)
+    assert S.verdict_of(vm, printed) == VV.V_ACCEPTED
+    with pytest.raises(VV.VerifyError):
+        S.verdict_of(vm, {k: v for k, v in printed.items() if k != "base"})
+
+
+def test_a_tree_record_without_slots_carries_no_base():
+    """No `slot_consts` (a caller that did not pass the assembly) -> no naming fields and no `base`:
+    the verifier's `BaseResolver` then refuses or re-assembles, never guesses."""
+    lay = SimpleNamespace(vocab_size=10, v_out=13)
+    tree = {"cons": [5, -1], "leaf_kind": [0, 1], "leaf_val": [0, 13], "parent": [-1, 0],
+            "child": [0, 0], "slot": [1, 1], "after": [-1, -1], "auto": [False] * 2}
+    r = D.tree_record({"tree": tree, "status": "ok", "n_nodes": 2, "n_steps": 1}, key="k", row=0,
+                      c=7, draw=0, layout=lay)
+    assert "base" not in r and "slot_consts" not in r

@@ -65,6 +65,61 @@ def test_the_thresholds_are_the_decks_and_nothing_else_moved(draft):
     assert t["gold_accept_frac_min"] == 0.99 and t["corrupt_accepted_max"] == 0
 
 
+#: how the draft marks a key that names no real run tier yet (a4's, until configs/pilot40m-v6-tree.toml)
+PLACEHOLDER = "PLACEHOLDER"
+
+
+def _config_tiers() -> dict[str, str]:
+    """`run.tier` -> the config file that sets it, over every `configs/*.toml` (each file's own
+    `[run]` table; an included file's tier is that file's)."""
+    out: dict[str, str] = {}
+    for p in sorted((REPO / "configs").glob("*.toml")):
+        tier = (tomllib.loads(p.read_text(encoding="utf-8")).get("run") or {}).get("tier")
+        if tier:
+            out[str(tier)] = p.name
+    return out
+
+
+def test_arms_by_tier_keys_are_real_tiers(draft):
+    """WP-O (2026-10-24): every key of the draft's `arms_by_tier` that is not an explicit placeholder
+    is the `run.tier` some `configs/*.toml` sets — the tier `v5e-draw` writes into a job's manifest
+    and `label_jobs` keys it by — and `control_tier` is one of those keys. The draft's first keys
+    (`pilot40m-v6-a0`, `-a8`) named no config, so A0's real jobs (`pilot40m-v6-none`) would have been
+    REFUSED at scoring (the Lean model's `a0_handoff_refused`) and A8's (`pilot40m-v6-curriculum`)
+    too. a4's key stays a PLACEHOLDER until its tree config exists, and says so."""
+    t = draft[STAGE]["thresholds"]
+    tiers = _config_tiers()
+    abt = {str(k): str(v) for k, v in t["arms_by_tier"].items()}
+    real = {k: v for k, v in abt.items() if PLACEHOLDER not in k}
+    placeholders = {k: v for k, v in abt.items() if PLACEHOLDER in k}
+    missing = sorted(k for k in real if k not in tiers)
+    assert not missing, f"arms_by_tier keys no configs/*.toml run.tier sets: {missing}"
+    assert t["control_tier"] in abt and PLACEHOLDER not in t["control_tier"]
+    assert abt[t["control_tier"]] == "a0"
+    # the three real arms, each its own config (the deck's A0/A1/A8)
+    assert {real[k]: tiers[k] for k in real} == {"a0": "pilot40m-v6-none.toml", "a1": "pilot40m-v6-a1.toml",
+                                                 "a8": "pilot40m-v6-curriculum.toml"}
+    # a4: a placeholder, explicitly, and only while no v6 tree config exists
+    assert set(placeholders.values()) <= {"a4"}
+    tree_cfg = [n for n in tiers.values() if n.startswith("pilot40m-v6-tree")]
+    assert bool(placeholders) == (not tree_cfg), (
+        "a v6 tree config exists: replace the a4 PLACEHOLDER key with its run.tier" if tree_cfg else
+        "a4 has no v6 tree config, so its key must be the explicit PLACEHOLDER")
+    assert "a4" in t["tree_arms"] and set(t["tree_arms"]) <= set(t["arms"])
+
+
+def test_the_draft_states_the_accept_rule_change_and_flags_min_abs_gain():
+    """Ruling #20 (2026-10-24) changed the verifier's accept rule (the citation check:
+    `refused_citation` is a failure); an unsigned draft must say so before it is signed. And the
+    `min_abs_gain` disagreement with the implementation document is FLAGGED, not chosen."""
+    text = DRAFT.read_text(encoding="utf-8")
+    assert "refused_citation" in text and "THE ACCEPT RULE CHANGED" in text and "a FAILURE, never a pass" in text
+    assert "FLAGGED, NOT CHOSEN: `min_abs_gain`" in text and "0.012" in text
+    impl = (REPO / "doc" / "v6-gen1-implementation-2026-10-19.md").read_text(encoding="utf-8")
+    assert "`min_abs_gain = 0.012`" in impl and "`min_abs_gain = 0.02`" in impl, (
+        "the implementation doc no longer disagrees with itself: drop the flag from the draft header")
+
+
 def test_the_rulings_of_2026_10_20_are_in_the_draft(draft):
     """R8 (A2: measure, then rescale — the rule pre-registered, the ratio a required row with a real
     producer), R10 (the bridge as built: the interval decides nothing) and R11 (controls per view and
@@ -152,11 +207,44 @@ def _write_job(d, rows, man):
     (d / "manifest.json").write_text(json.dumps(man))
 
 
+def _tier_of(arm: str) -> str:
+    """The run tier a job of `arm` records: the draft's own `arms_by_tier`, inverted."""
+    t = tomllib.loads(DRAFT.read_text(encoding="utf-8"))[STAGE]["thresholds"]["arms_by_tier"]
+    return {v: k for k, v in t.items()}[arm]
+
+
+def _tree_control(names, *, accepted=None, **kw):
+    """tools/measure/tree_gold_control.py's control.json for the mathlib slice (the fields read)."""
+    n = len(names)
+    acc = n if accepted is None else accepted
+    return {"n_targets": n, "accepted": acc, "accepted_rate": round(acc / n, 6), "pass": acc / n >= 0.99,
+            "tree_print_failed": 0, "tree_print_failed_rate": 0.0, "refuse_tree_comparisons": False,
+            "no_gold_tree": 0, "render_error": 0, "printed": n, "source": "sidecar",
+            "population_key": "mathlib", "view_id": "v" * 64, "limit": None, "citations": "on", **kw}
+
+
+def _verdict_meta(path, rule):
+    """`<verdicts>.meta.json` recording the accept rule (`v5e-verify`'s `citations`); None: no meta."""
+    import json
+    if rule is not None:
+        Path(str(path) + ".meta.json").write_text(json.dumps({"citations": rule}))
+
+
 def _draft_campaign(tmp_path, *, ref_sampler="l1seq/steps=512/T=0.7", ref_a1_offset=0,
-                    with_controls=True, corrupt_accepts=0):
+                    with_controls=True, corrupt_accepts=0, tree_control="default", solved=None,
+                    rule="on", draws_base=True):
     """A synthetic one-seed v6 campaign on the mathlib slice: a0/a1/a4/a8 (40 draws each), an
-    ablated a0 job, the slice's gold/corrupt controls, a population fixture whose mathlib entry
-    carries `carry_entries`, and a reference per_target.jsonl for the bridge."""
+    ablated a0 job, the slice's gold/corrupt controls, a4's TREE gold control
+    (`controls/mathlib/tree_gold/control.json`, R11; None = absent, a dict = that doc), a
+    population fixture whose mathlib entry carries `carry_entries`, and a reference
+    per_target.jsonl for the bridge. Every job records its arm's REAL tier (`_tier_of`).
+
+    `rule` is the accept rule every verdict file's meta records (S50 #20: "on", "off", or None for
+    no meta). Under "on" every draw record and verdict line carries a BASE digest (one per job), and
+    the ablated a0 job (`deps_removed`: another slot set, so another BASE) draws the SAME texts as
+    a0's headline — answered `refused_citation` under its BASE where a0's is `accepted`, so the
+    scorer must look verdicts up base-aware (`draws_base=False` strips the digests from the draw
+    records: a two-part lookup, which two BASEs answering differently must refuse)."""
     import json
 
     from scmd.eval import v5e_population as P
@@ -184,26 +272,31 @@ def _draft_campaign(tmp_path, *, ref_sampler="l1seq/steps=512/T=0.7", ref_a1_off
                                                           "carry_entries": carry}}}))
     camp = tmp_path / "c"
     verdicts = []
-    solved_of = {"a0": 1, "a1": 1, "a4": 4, "a8": 1}
+    solved_of = {"a0": 1, "a1": 1, "a4": 4, "a8": 1, **(solved or {})}
     for arm, solved in solved_of.items():
         for abl in ((None, "deps_removed") if arm == "a0" else (None,)):
             d = camp / "draws" / arm / "seed1" / ("epoch24" if abl is None else "epoch24-deps_removed")
             rows = []
+            bdg = (f"{arm}-{abl}".ljust(16, "0")[:16]) if rule == "on" else None
             for tname in names:
                 for j in range(40):
-                    txt = f":= {arm} {abl} {tname} {j}"
+                    shared = rule == "on" and abl == "deps_removed"
+                    txt = f":= {arm} {None if shared else abl} {tname} {j}"
                     rows.append({"target": tname, "draw": j, "text": txt, "proof_sha": proof_sha(txt),
-                                 "decode_error": None})
+                                 "decode_error": None,
+                                 **({"base": bdg} if bdg is not None and draws_base else {})})
                     ok = j < (0 if abl else solved)
-                    verdicts.append({"target": tname, "proof_sha": proof_sha(txt),
-                                     "verdict": "accepted" if ok else "rejected"})
+                    v = ("accepted" if ok else "refused_citation" if (shared and j < solved) else "rejected")
+                    verdicts.append({"target": tname, "proof_sha": proof_sha(txt), "verdict": v,
+                                     **({"base": bdg} if bdg is not None else {})})
             # every job records the VIEW's arm as `none` (X-074's shape); the tier tells them apart
             _write_job(d, rows, {"arm": "none", "seed": 1, "draw_identity": "h|cuda:0|c",
-                                 "population_sha": sha, "run_tier": f"pilot40m-v6-{arm}",
+                                 "population_sha": sha, "run_tier": _tier_of(arm),
                                  "sampler": L1SEQ, "checkpoint": {"epochs_completed": 24, "run_epochs": 24},
                                  **({"ablation": abl} if abl else {})})
     (camp / "verdicts").mkdir()
     (camp / "verdicts" / "all.jsonl").write_text("".join(json.dumps(v) + "\n" for v in verdicts))
+    _verdict_meta(camp / "verdicts" / "all.jsonl", rule)
     (camp / "floor" / "mathlib").mkdir(parents=True)
     (camp / "floor" / "mathlib" / "floor.json").write_text(json.dumps(
         {"reachable": names[:4], "battery": [], "n_unverified": 0, "population_sha": sha,
@@ -217,10 +310,19 @@ def _draft_campaign(tmp_path, *, ref_sampler="l1seq/steps=512/T=0.7", ref_a1_off
                 rows.append({"target": tname, "draw": 0, "text": txt, "proof_sha": proof_sha(txt),
                              "decode_error": None})
                 acc = (kind == "gold") or (tname in names[:corrupt_accepts])
+                cb = {"base": "c" * 16} if rule == "on" else {}
+                rows[-1].update(cb)
                 vs.append({"target": tname, "proof_sha": proof_sha(txt),
-                           "verdict": "accepted" if acc else "rejected"})
+                           "verdict": "accepted" if acc else "rejected", **cb})
             _write_job(cdir / kind, rows, {"gold": kind, "population_sha": sha})
             (cdir / f"{kind}.verdicts.jsonl").write_text("".join(json.dumps(v) + "\n" for v in vs))
+            _verdict_meta(cdir / f"{kind}.verdicts.jsonl", rule)
+    if tree_control is not None:
+        tdir = camp / "controls" / "mathlib" / "tree_gold"
+        tdir.mkdir(parents=True)
+        doc = (_tree_control(names, names_sha256=sha, citations=rule) if tree_control == "default"
+               else tree_control)
+        (tdir / "control.json").write_text(json.dumps(doc))
     # the reference (v5e none, as [S43f]'s per_target.jsonl writes it): 40 draws, a1's own
     # solve count + `ref_a1_offset`, its floor t000 only
     ref = tmp_path / "ref_per_target.jsonl"
@@ -273,8 +375,22 @@ def test_the_draft_scores_a_synthetic_one_seed_campaign_through_v5e_score(draft,
     assert rows["eval.s50_bridge_pass"]["measured"] is True and rows["eval.s50_bridge_pass"]["verdict"] == "pass"
     assert rows["eval.s50_bridge_ci_inside"]["measured"] is True
     assert "l1seq/steps=512/T=0.7" in rows["eval.s50_bridge_n"]["source"]
+    # S50 round 8: the reference (a pre-S50 per_target.jsonl) was scored without the citation check
+    # and the arm with it — the row records the mix and says so; it decides nothing
+    rr = rows["eval.s50_bridge_reference_rule"]
+    assert rr["measured"]["arm"] == "on" and rr["measured"]["reference"].startswith("off ")
+    assert rr["measured"]["mixed"] is True and "MIXES ACCEPT RULES" in rr["source"]
+    assert rr["tol"] == "report-only" and rr["verdict"] == "pass"
     # WP-H: the deps_removed control on a0 is its own label, never an arm
     assert rows["eval.s50_deps_removed_ratio.a0"]["measured"] == 0.0
+    # WP-O, R11 (#33): a4's tree gold control on this slice is read and passes
+    assert rows["eval.s50_tree_gold_accept_frac.mathlib"]["measured"] == 1.0
+    assert rows["eval.s50_tree_gold_accept_frac.mathlib"]["verdict"] == "pass"
+    # WP-O, #23: every input hashed; no sidecar was written, so none is verified and none fails
+    prov = rows["eval.s50_input_sha256"]
+    assert prov["verdict"] == "pass" and prov["measured"]["absent"] == prov["measured"]["n_files"] > 0
+    assert any(p.startswith("verdicts/") for p in prov["measured"]["files"])
+    assert any(p.endswith("draws.jsonl") for p in prov["measured"]["files"])
     required = set(draft[STAGE]["required_measurements"])
     other_slices = {k for k in required if k.split(".")[-1] in ("p2m", "ns_euler", "init", "std")}
     not_here = {k for k in required if k.startswith("eval.s50_pointer_emission_ratio_epoch16.")
@@ -317,3 +433,163 @@ def test_a_slice_without_its_controls_or_with_an_accepted_near_miss_is_unread(tm
     assert rows["eval.s50_corrupt_accepted.mathlib"]["measured"] == 1
     assert rows["eval.s50_corrupt_accepted.mathlib"]["verdict"] == "fail"
     assert rows["eval.s50_single_verdict.a4"]["measured"] == "undecided" and rc == 1
+
+
+def test_a4_without_its_tree_gold_control_is_unread_and_the_text_arms_are_not(tmp_path):
+    """R11 (#33), as the scorer enforces it: A4 cannot be decided with a failing or absent TREE gold
+    control, whatever the text controls say — and the text arms are read as before. a8 is made a
+    winner here so 'the other arms are untouched' has a verdict to keep."""
+    win = {"a8": 4}
+    argv, names = _draft_campaign(tmp_path / "ok", solved=win)
+    rc, rows = _score(argv, tmp_path / "ok" / "o")
+    assert rows["eval.s50_single_verdict.a4"]["measured"] == "better"
+    assert rows["eval.s50_single_verdict.a8"]["measured"] == "better" and rc == 0
+    cases = {"absent": None,
+             "below": _tree_control(names, accepted=38),
+             "foreign": _tree_control(names, population_key="p2m"),
+             "raw": _tree_control(names, source="raw"),
+             "sample": _tree_control(names[:20], limit=20),
+             "print_refusal": _tree_control(names, refuse_tree_comparisons=True,
+                                            tree_print_failed_rate=0.05)}
+    for why, doc in cases.items():
+        d = tmp_path / why
+        argv, _ = _draft_campaign(d, tree_control=doc, solved=win)
+        rc, rows = _score(argv, d / "o")
+        tr = rows["eval.s50_tree_gold_accept_frac.mathlib"]
+        assert tr["verdict"] == "fail", why
+        v4 = rows["eval.s50_single_verdict.a4"]
+        assert v4["measured"] == "undecided" and "tree_control.mathlib" in v4["source"], why
+        assert rows["eval.s50_single_verdict.a8"]["measured"] == "better", why
+        assert rows["eval.s50_gold_accept_frac.mathlib"]["verdict"] == "pass", why
+        assert rc == 1, why
+    assert "MISSING" in _score(_draft_campaign(tmp_path / "m2", tree_control=None)[0],
+                               tmp_path / "m2" / "o")[1]["eval.s50_tree_gold_accept_frac.mathlib"]["source"]
+
+
+def test_a_draw_or_verdict_file_that_disagrees_with_its_sha256_sidecar_leaves_every_arm_unread(tmp_path):
+    """#23: a write-time `<file>.sha256` sidecar beside a draw or verdict file is checked; a match is
+    recorded as verified in measurements.json, a mismatch (the file changed after its writer hashed
+    it) fails validity and every arm is UNREAD."""
+    import hashlib
+
+    argv, _ = _draft_campaign(tmp_path / "a")
+    camp = tmp_path / "a" / "c"
+    vf = camp / "verdicts" / "all.jsonl"
+    df = camp / "draws" / "a4" / "seed1" / "epoch24" / "draws.jsonl"
+    for f in (vf, df):
+        Path(str(f) + ".sha256").write_text(hashlib.sha256(f.read_bytes()).hexdigest() + f"  {f.name}\n")
+    rc, rows = _score(argv, tmp_path / "a" / "o")
+    prov = rows["eval.s50_input_sha256"]
+    assert prov["verdict"] == "pass" and prov["measured"]["verified"] == 2 and rc == 0
+    assert prov["measured"]["files"]["verdicts/all.jsonl"]["sidecar"] == "verified"
+    assert prov["measured"]["files"]["verdicts/all.jsonl"]["sha256"] == hashlib.sha256(vf.read_bytes()).hexdigest()
+    # the draws file's sidecar records another digest: the file is not the one its writer hashed
+    Path(str(df) + ".sha256").write_text("0" * 64 + "\n")
+    rc, rows = _score(argv, tmp_path / "a" / "o2")
+    prov = rows["eval.s50_input_sha256"]
+    assert prov["verdict"] == "fail" and prov["measured"]["mismatch"] == 1
+    assert rows["eval.s50_single_verdict.a4"]["measured"] == "undecided"
+    assert "input_sha256" in rows["eval.s50_single_verdict.a4"]["source"] and rc == 1
+
+
+def test_s50_refuses_verdicts_not_produced_under_the_citation_check(tmp_path):
+    """Round-7 review, finding 2: the draft pre-registers `verify_citations = "on"`, so a campaign
+    whose verdict files were written under the old accept rule — meta `citations = "off"`, no meta
+    at all (a pre-S50 file), or an `on` meta beside a line with no BASE digest — is REFUSED:
+    `eval.s50_accept_rule` fails, every arm is UNREAD, the rows are still written, and v5e-score
+    exits 1 with a SystemExit naming the files."""
+    import json
+
+    from scmd.eval.cli import main
+
+    t = tomllib.loads(DRAFT.read_text(encoding="utf-8"))[STAGE]["thresholds"]
+    assert t["verify_citations"] == "on"
+    for why in ("off", None, "unbased"):
+        d = tmp_path / str(why)
+        argv, _ = _draft_campaign(d, rule="off" if why == "off" else (None if why is None else "on"))
+        if why == "unbased":
+            vf = d / "c" / "verdicts" / "all.jsonl"
+            lines = vf.read_text().splitlines()
+            o = json.loads(lines[-1])
+            o.pop("base")
+            vf.write_text("\n".join(lines[:-1] + [json.dumps(o)]) + "\n")
+        out = d / "o"
+        with pytest.raises(SystemExit, match="verify_citations") as ei:
+            main([*argv, "--out", str(out)])
+        assert "not all produced" in str(ei.value), why
+        rows = {r["key"]: r for r in json.loads((out / "measurements.json").read_text())}
+        ar = rows["eval.s50_accept_rule"]
+        assert ar["verdict"] == "fail" and "REFUSED" in ar["source"], why
+        assert rows["eval.s50_single_verdict.a4"]["measured"] == "undecided", why
+        assert "accept_rule" in rows["eval.s50_single_verdict.a4"]["source"], why
+    # the default (rule "on", every line based) reads: the row passes and names every file it read
+    argv, _ = _draft_campaign(tmp_path / "on")
+    rc, rows = _score(argv, tmp_path / "on" / "o")
+    ar = rows["eval.s50_accept_rule"]
+    assert ar["verdict"] == "pass" and ar["measured"]["by_rule"] == {"on": 3} and rc == 0
+    assert {f["role"] for f in ar["measured"]["files"].values()} == {"verdicts", "control:gold", "control:corrupt"}
+
+
+def test_s50_looks_each_draw_up_under_its_own_base(tmp_path):
+    """Round-7 review, finding 3: a0's headline and its `deps_removed` job draw the SAME texts under
+    two BASEs, answered `accepted` and `refused_citation` (the synthetic campaign). The scorer reads
+    each record's own `base` (`v5e_score.verdict_of` -> `VerdictMap.lookup`), so a0 keeps its solves
+    and the ablated job scores 0. Strip the digests from the DRAW records and the lookup can only be
+    two-part, which two BASEs answering differently must refuse — as a SystemExit, not a traceback."""
+    from scmd.eval.cli import main
+
+    argv, _ = _draft_campaign(tmp_path / "a")
+    rc, rows = _score(argv, tmp_path / "a" / "o")
+    assert rows["eval.s50_deps_removed_ratio.a0"]["measured"] == 0.0
+    assert rows["eval.s50_single_verdict.a4"]["measured"] == "better" and rc == 0
+    argv, _ = _draft_campaign(tmp_path / "b", draws_base=False)
+    with pytest.raises(SystemExit, match="two BASEs") as ei:
+        main([*argv, "--out", str(tmp_path / "b" / "o")])
+    assert str(ei.value).startswith("v5e-score:")
+
+
+def test_a_verdict_file_whose_bytes_moved_is_a_refusal_not_a_traceback(tmp_path):
+    """`read_verdicts` refuses a verdict file whose write-time sidecar disagrees (VerifyError);
+    `v5e-score` turns it into a SystemExit carrying the message (round-7 review, finding 3)."""
+    from scmd.common.sidecar import write_sha256_sidecar
+    from scmd.eval.cli import main
+
+    argv, _ = _draft_campaign(tmp_path)
+    vf = tmp_path / "c" / "verdicts" / "all.jsonl"
+    write_sha256_sidecar(vf)
+    vf.write_text(vf.read_text() + "\n")
+    with pytest.raises(SystemExit, match="v5e-score: .*its writer recorded"):
+        main([*argv, "--out", str(tmp_path / "o")])
+
+
+def test_the_tree_control_must_run_under_the_stanzas_rule_and_population(tmp_path):
+    """R11 under S50 #20 (round-7 review, findings 1 and 7): a tree control verified with the old
+    rule (`citations` off or absent) is refused; so is one whose `names_sha256` is another
+    population's; one that records no `names_sha256` is read, and its row SAYS the population
+    identity was checked by key and size only."""
+    import json
+
+    from scmd.eval import v5e_population as P
+
+    names = [f"t{i:03d}" for i in range(40)]
+    sha = P.names_sha(names)
+    cases = {"off": _tree_control(names, names_sha256=sha, citations="off"),
+             "absent": {k: v for k, v in _tree_control(names, names_sha256=sha).items() if k != "citations"},
+             "foreign_pop": _tree_control(names, names_sha256="f" * 64)}
+    for why, doc in cases.items():
+        d = tmp_path / why
+        argv, _ = _draft_campaign(d, tree_control=doc)
+        rc, rows = _score(argv, d / "o")
+        tr = rows["eval.s50_tree_gold_accept_frac.mathlib"]
+        assert tr["verdict"] == "fail" and "REFUSED" in tr["source"], why
+        assert rows["eval.s50_single_verdict.a4"]["measured"] == "undecided" and rc == 1, why
+    assert "verify_citations" in _score(_draft_campaign(tmp_path / "x", tree_control=cases["off"])[0],
+                                        tmp_path / "x" / "o")[1]["eval.s50_tree_gold_accept_frac.mathlib"]["source"]
+    d = tmp_path / "nosha"
+    argv, _ = _draft_campaign(d, tree_control=_tree_control(names))
+    rc, rows = _score(argv, d / "o")
+    tr = rows["eval.s50_tree_gold_accept_frac.mathlib"]
+    assert tr["verdict"] == "pass" and "NOT checked: names_sha256" in tr["source"] and rc == 0
+    d = tmp_path / "full"
+    rc, rows = _score(_draft_campaign(d)[0], d / "o")
+    assert "NOT checked" not in rows["eval.s50_tree_gold_accept_frac.mathlib"]["source"]

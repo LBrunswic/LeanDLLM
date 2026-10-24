@@ -24,15 +24,32 @@ AND THE PILOT IS UNREAD — D7 stays `none` — if any validity row fails or is 
 refuses n ≤ k, so a target short of draws is a validity failure and never a quietly dropped term.
 An UNVERIFIED candidate (a worker that died at every bisection, or a candidate never answered) and a
 candidate that did not DECODE are both failures: `c` counts `accepted` only.
+
+TWO ADDITIONS FOR THE v6 DRAFT (WP-O, 2026-10-24), neither of which changes a pre-v6 stanza's rows:
+  * R11 (#33): an arm read through the TREE view (the stanza's `tree_arms`, or any arm whose headline
+    job was drawn by a `TreeSampler`) is UNREAD on a slice unless that slice's tree gold control
+    (`tools/measure/tree_gold_control.py --source sidecar`'s control.json, `tree_control_rows`)
+    accepts at least `gold_accept_frac_min` — absent, foreign, sampled or failing, the arm is
+    `undecided` and the other arms are untouched (`arm_unread`). The text controls never stand in.
+  * provenance (#23): every input file the scorer read is hashed, and a write-time
+    `<file>.sha256` sidecar beside it, when present, must match (`provenance_of`,
+    `provenance_row`). The section "I/O helpers" below is the only code here that reads a file; it
+    is a function of the file bytes and nothing else.
 """
 from __future__ import annotations
 
+import json
 from collections import Counter
+from pathlib import Path
 from dataclasses import dataclass, field
 from typing import Any, Mapping, Sequence
 
 import numpy as np
 
+from scmd.common.sidecar import (SHA256_SIDECAR_SUFFIX, SIDECAR_ABSENT, SIDECAR_MALFORMED,
+                                 SIDECAR_MISMATCH, SIDECAR_VERIFIED, read_sha256_sidecar,
+                                 sidecar_status)
+from scmd.common.sidecar import file_sha256 as sha256_file
 from scmd.eval.passk import pass_at_k
 
 ACCEPTED = "accepted"
@@ -80,6 +97,9 @@ class Job:
     #: tier they are two arms.
     run_arm: str | None = None
     label: str = ""
+    #: the job's directory as `v5e_cli.load_job` read it (None for a synthetic job): the files under
+    #: it are hashed into the provenance row (#23); nothing else reads it
+    source_dir: str | None = None
 
     def __post_init__(self) -> None:
         if not self.label:
@@ -115,12 +135,26 @@ def require_text_layer(manifest: Mapping[str, Any] | None,
                              "text and no decode_error: it was never rendered and printed")
 
 
-def join(draws: Sequence[Mapping[str, Any]], verdicts: Mapping[tuple[str, str], str]
+def verdict_of(verdicts: Mapping[Any, str], rec: Mapping[str, Any], default: str = UNVERIFIED) -> str:
+    """One draw record's verdict, looked up BASE-AWARE (S50 #20): through
+    `v5e_verify.VerdictMap.lookup(target, proof_sha, rec["base"])` when `verdicts` is one — the
+    record's own BASE digest picks its line, so one text verified under two BASEs (an
+    `a0+deps_removed` job beside its a0 headline) is answered per BASE, never refused or guessed —
+    and by the two-part `(target, proof_sha)` key for a plain mapping (a synthetic test's). A
+    record without `base` (drawn before S50) falls back to the two-part key, which RAISES
+    (`VerifyError`) where two BASEs answered differently."""
+    lookup = getattr(verdicts, "lookup", None)
+    if lookup is not None:
+        return lookup(rec["target"], rec["proof_sha"], rec.get("base"), default)
+    return verdicts.get((rec["target"], rec["proof_sha"]), default)
+
+
+def join(draws: Sequence[Mapping[str, Any]], verdicts: Mapping[Any, str]
          ) -> tuple[dict[str, list[str]], Counter]:
-    """Draw records + `(target, proof_sha) -> verdict` -> `key -> [verdict per draw]`, and the
-    count of each verdict. A decodable draw with no verdict is UNVERIFIED (never verified is never
-    a pass); an undecodable one is `decode_error`. An unprinted code-tree draw is REFUSED
-    (`require_text_layer`), never counted as `decode_error`."""
+    """Draw records + their verdicts (`verdict_of`: base-aware on a `VerdictMap`) ->
+    `key -> [verdict per draw]`, and the count of each verdict. A decodable draw with no verdict is
+    UNVERIFIED (never verified is never a pass); an undecodable one is `decode_error`. An unprinted
+    code-tree draw is REFUSED (`require_text_layer`), never counted as `decode_error`."""
     require_text_layer(None, draws)
     by: dict[str, list[tuple[int, str]]] = {}
     cnt: Counter = Counter()
@@ -128,7 +162,7 @@ def join(draws: Sequence[Mapping[str, Any]], verdicts: Mapping[tuple[str, str], 
         if d.get("decode_error") is not None or d.get("text") is None:
             v = DECODE_ERROR
         else:
-            v = verdicts.get((d["target"], d["proof_sha"]), UNVERIFIED)
+            v = verdict_of(verdicts, d)
         by.setdefault(d["target"], []).append((int(d["draw"]), v))
         cnt[v] += 1
     out = {}
@@ -224,6 +258,13 @@ def decide(gains: Mapping[str, Mapping[int, Mapping[str, float]]], keys: Sequenc
                         "two_seed_mean_gain": mean(two), "ci": [lo, hi],
                         "positive_every_seed": positive, "ci_excludes_0": excludes,
                         "qualifies": bool(positive and excludes)}
+    q, d7 = d7_of(per_arm)
+    return {"d7": d7, "qualifying": q, "arms": per_arm}
+
+
+def d7_of(per_arm: Mapping[str, Mapping[str, Any]]) -> tuple[list[str], str]:
+    """`(qualifying arms, D7)` from `decide`'s per-arm records — the signed pick, factored out so a
+    per-arm UNREAD (R11: a tree arm without its tree control) can withdraw one arm and re-pick."""
     q = [a for a, r in per_arm.items() if r["qualifies"]]
     if not q:
         d7 = NONE_ARM
@@ -233,7 +274,7 @@ def decide(gains: Mapping[str, Mapping[int, Mapping[str, float]]], keys: Sequenc
         best = max(per_arm[a]["two_seed_mean_gain"] for a in q)
         top = [a for a in q if per_arm[a]["two_seed_mean_gain"] == best]
         d7 = top[0] if len(top) == 1 else (TIE_ARM if TIE_ARM in top else sorted(top)[0])
-    return {"d7": d7, "qualifying": q, "arms": per_arm}
+    return q, d7
 
 
 def label_jobs(jobs: Sequence[Job], gate: Mapping[str, Any]) -> str:
@@ -452,6 +493,7 @@ def bridge_check(job: Job | None, bridge: Mapping[str, Any] | None, names: Seque
     identical = bridge.get("identical")
     out["reference_source"] = bridge.get("source")
     out["reference_sampler"] = str(bridge.get("reference_sampler") or "unknown")
+    out["reference_rule"] = bridge.get("reference_rule")
     out["arm_sampler"] = sampler_signature((job.manifest if job is not None else {}).get("sampler"))
     if out["arm_sampler"] != out["reference_sampler"]:
         problems.append(f"sampler differs: arm {out['arm_sampler']!r} vs reference "
@@ -542,6 +584,230 @@ def control_rows(controls: Mapping[str, Any] | None, slice_key: str, pop_sha: st
     return rows, ok_all
 
 
+# ══ R11 (#33): the TREE view's own gold control ══════════════════════════════════════════════════
+#: The stanza key naming the arms read through the tree view (the draft: `tree_arms = ["a4"]`).
+TREE_ARMS_KEY = "tree_arms"
+#: The only source that is the control: the sidecar path renders a gold tree exactly as a model's
+#: tree is rendered (`tree_gold_control.py`'s docstring); `raw` tests tree_print + verify alone.
+TREE_CONTROL_SOURCE = "sidecar"
+
+
+def tree_arm_labels(jobs: Sequence[Job], gate: Mapping[str, Any]) -> list[str]:
+    """The arms of `gate["arms"]` that are read through the TREE view: those the stanza declares in
+    `tree_arms`, and — so a tree arm cannot escape its control by not being declared — every arm
+    whose job (headline or ablated) was drawn by a `TreeSampler`. A declared tree arm that is not
+    one of the stanza's arms is a stanza error. Call after `label_jobs`."""
+    arms = [str(a) for a in gate["arms"]]
+    declared = [str(a) for a in (gate.get(TREE_ARMS_KEY) or ())]
+    bad = [a for a in declared if a not in arms]
+    if bad:
+        raise ScoreError(f"{TREE_ARMS_KEY} {bad} are not among the stanza's arms {arms}")
+    seen = {j.label.split("+", 1)[0] for j in jobs
+            if ((j.manifest or {}).get("sampler") or {}).get("class") == TREE_SAMPLER}
+    return sorted((set(declared) | seen) & set(arms))
+
+
+def tree_control_rows(tc: Mapping[str, Any] | None, slice_key: str, names: Sequence[str],
+                      pop: Mapping[str, Any], gate: Mapping[str, Any],
+                      tree_arms: Sequence[str]) -> tuple[list[dict[str, Any]], bool]:
+    """R11: the tree view's gold positive control on ONE slice, as a row
+    `eval.s43f_tree_gold_accept_frac.<slice>` (accepted / n_targets of the control.json
+    `tools/measure/tree_gold_control.py` writes), bound `gold_accept_frac_min`. Returns
+    `(rows, valid)`; `valid` False leaves every tree arm UNREAD on the slice (the caller's
+    `arm_unread`), never the text arms. REFUSED — a validity failure, never a pass — when the
+    control is:
+      * absent, or the stanza pre-registers no `gold_accept_frac_min` to read it against;
+      * of another slice (`population_key`), or of another view than the population fixture's
+        (`view_id`), or of another population (`names_sha256` vs the slice's sha) — each compared
+        when both sides record it, and the row SAYS which could not be compared;
+      * verified under another accept rule than the stanza's `verify_citations` (S50 #20: its
+        `citations` field, absent on a control written before the check);
+      * not the sidecar path (`source`), or a `--limit` sample, or short of the population
+        (`n_targets` != the slice's targets);
+      * one whose own print-failure refusal fired (`refuse_tree_comparisons`: more than 1% of gold
+        trees could not be printed, which refuses every tree-path comparison, workload §4);
+      * below the bar.
+    """
+    key = f"eval.s43f_tree_gold_accept_frac.{slice_key}"
+    gmin = gate.get("gold_accept_frac_min")
+    arms_s = ", ".join(tree_arms)
+    if gmin is None:
+        return [_row(key, None, None, ">=",
+                     f"[m] REFUSED: tree arm(s) {arms_s} under a stanza that pre-registers no "
+                     "`gold_accept_frac_min`: R11's tree control has no bar to be read against, so "
+                     "the tree arm(s) are UNREAD.", False)], False
+    gmin = float(gmin)
+    if not tc:
+        return [_row(key, None, gmin, ">=",
+                     f"[m] MISSING: no tree gold control for slice {slice_key!r} "
+                     f"(controls/{slice_key}/tree_gold/control.json, or --tree-gold-control; "
+                     f"written by tools/measure/tree_gold_control.py --source sidecar "
+                     f"--population-key {slice_key}). R11: tree arm(s) {arms_s} are UNREAD on this "
+                     "slice; the text view's controls never stand in.", False)], False
+    problems: list[str] = []
+    if str(tc.get("population_key")) != slice_key:
+        problems.append(f"control of slice {tc.get('population_key')!r}, not {slice_key!r}")
+    if str(tc.get("source")) != TREE_CONTROL_SOURCE:
+        problems.append(f"source {tc.get('source')!r}, not {TREE_CONTROL_SOURCE!r} (the renderer is "
+                        "part of the path being controlled)")
+    if tc.get("limit"):
+        problems.append(f"a --limit {tc.get('limit')} sample, not the slice's control")
+    n = int(tc.get("n_targets") or 0)
+    if n == 0:
+        problems.append("zero targets")
+    elif names and n != len(names):
+        problems.append(f"{n} targets, not the slice's {len(names)}")
+    if tc.get("refuse_tree_comparisons"):
+        problems.append(f"its print-failure refusal fired (tree_print_failed_rate "
+                        f"{tc.get('tree_print_failed_rate')} > 0.01)")
+    # the population's identity: compared where both sides record it, and SAID where one cannot be
+    unchecked: list[str] = []
+    pv, cv = pop.get("view_id"), tc.get("view_id")
+    if pv and cv:
+        if str(pv) != str(cv):
+            problems.append(f"view {str(cv)[:12]}, not the population's {str(pv)[:12]}")
+    else:
+        unchecked.append("view_id (" + ("the control records none" if not cv else
+                                         "the population fixture entry records none") + ")")
+    ps, cs = pop.get("sha"), tc.get("names_sha256")
+    if ps and cs:
+        if str(ps) != str(cs):
+            problems.append(f"population names_sha256 {str(cs)[:12]}, not the slice's {str(ps)[:12]}")
+    else:
+        unchecked.append("names_sha256 (" + ("the control records none — written before "
+                                              "tree_gold_control.py recorded it" if not cs else
+                                              "the scorer has no population sha") + ")")
+    # S50 #20: under a stanza that pre-registers the citation check, the tree control must have run
+    # under it too (its verdicts carry the gold trees' BASE); a control without the field predates it
+    want_rule = gate.get(ACCEPT_RULE_KEY)
+    if want_rule is not None and str(tc.get("citations")) != str(want_rule):
+        problems.append(f"verified under citations={tc.get('citations')!r}, not the stanza's "
+                        f"{ACCEPT_RULE_KEY} = {want_rule!r} (re-run tree_gold_control.py --source sidecar, "
+                        "whose default runs the citation check)")
+    acc = int(tc.get("accepted") or 0)
+    v = None if n == 0 else round(acc / n, 6)
+    ok = not problems and v is not None and v >= gmin
+    src = (f"[m] R11, the TREE view's positive control on slice {slice_key!r}: {acc} of {n} gold "
+           f"trees accepted through render -> tree_print -> kernel-mode verify (source "
+           f"{tc.get('source')!r}, {tc.get('tree_print_failed', 0)} print failures, "
+           f"{tc.get('no_gold_tree', 0)} without a gold tree, view {str(cv)[:12]}; {tc.get('path')}). "
+           f"Gates tree arm(s) {arms_s} only.")
+    if unchecked:
+        src += (" Population identity checked by population_key and n_targets only; NOT checked: "
+                + "; ".join(unchecked) + ".")
+    if problems:
+        src += " REFUSED: " + "; ".join(problems) + "."
+    if not ok:
+        src += f" Tree arm(s) {arms_s} are UNREAD on this slice."
+    return [_row(key, v, gmin, ">=", src, ok)], ok
+
+
+# ══ S50 #20: the accept rule the evidence was produced under ════════════════════════════════════
+#: The stanza key that pre-registers the verifier's accept rule (the draft: `verify_citations = "on"`).
+#: Absent (every pre-S50 stanza): no row, nothing refused.
+ACCEPT_RULE_KEY = "verify_citations"
+CITATIONS_ON = "on"
+
+
+def accept_rule_row(files: Sequence[Mapping[str, Any]] | None, want: str) -> tuple[dict[str, Any], bool]:
+    """`eval.s43f_accept_rule`: which accept rule every verdict file the scorer read was written
+    under. `files` are `{"path", "role", "citations", "unbased"}` records (`v5e_cli.verdict_rule`):
+    `citations` the meta's `citations` field (None: no meta, or a meta written before S50 #20 — the
+    old rule), `unbased` the count of verdict lines without a BASE digest. Under `want == "on"` the
+    row FAILS — validity, every arm UNREAD, and `v5e-score` refuses the campaign (exit 1) — when
+    any file's meta is absent or says anything but `on`, or any line of it carries no BASE: such a
+    file was not produced under the citation check and is not this stanza's evidence. No file read
+    at all fails too (nothing shows the rule ran)."""
+    key = "eval.s43f_accept_rule"
+    files = list(files or ())
+    bad = []
+    for f in files:
+        rule = f.get("citations")
+        if want == CITATIONS_ON and (rule != CITATIONS_ON or int(f.get("unbased") or 0) > 0):
+            bad.append(f"{f['path']} ({f.get('role')}): citations={rule!r}, "
+                       f"{int(f.get('unbased') or 0)} line(s) without a BASE")
+    if want != CITATIONS_ON:
+        bad = [f"the stanza pre-registers {ACCEPT_RULE_KEY} = {want!r}; the scorer knows only "
+               f"{CITATIONS_ON!r}"]
+    if not files:
+        bad.append("no verdict file was read")
+    ok = not bad
+    cnt = Counter(str(f.get("citations")) for f in files)
+    measured = {"n_files": len(files), "by_rule": dict(sorted(cnt.items())),
+                "files": {str(f["path"]): {"role": f.get("role"), "citations": f.get("citations"),
+                                           "unbased": f.get("unbased")} for f in files}}
+    src = (f"[m] the accept rule each of the {len(files)} verdict file(s) read was written under "
+           f"(its meta's `citations`, and its lines' BASE digests): the stanza pre-registers "
+           f"{ACCEPT_RULE_KEY} = {want!r}, the S50 #20 citation check.")
+    if bad:
+        src += (f" REFUSED: {len(bad)} file(s) not produced under it ({bad[:5]}): every arm is "
+                "UNREAD, and v5e-score refuses the campaign. Re-verify with `v5e-verify --citations on` "
+                "(`--reassemble-base` for draws written before S50).")
+    return _row(key, measured, want, "== (accept rule)", src, ok), ok
+
+
+# ══ I/O helpers: the tree control doc and the write-time sha256 sidecars (#23) ═══════════════════
+#: A write-time hash beside a file: `<file>.sha256`. The contract and its ONE reader are
+#: `scmd.common.sidecar`'s (bare hex, `sha256sum` output, or a JSON object with a `sha256` field) —
+#: the verifier's `check_sha256_sidecar` reads through the same function.
+
+
+def provenance_of(paths: Sequence[str | Path], *, root: str | Path | None = None) -> list[dict[str, Any]]:
+    """One record per existing input file, in path order: its sha256 now, and what its write-time
+    sidecar says — `verified` (equal), `mismatch` (the file changed after it was written),
+    `malformed`, or `absent` (no sidecar: recorded, not a failure — sidecars postdate most files).
+    Paths are shown relative to `root` when under it."""
+    out: list[dict[str, Any]] = []
+    for p in sorted({str(Path(x)) for x in paths}):
+        fp = Path(p)
+        if not fp.is_file():
+            continue
+        actual, status, rec = sidecar_status(fp)
+        shown = p
+        if root is not None:
+            try:
+                shown = str(fp.resolve().relative_to(Path(root).resolve()))
+            except ValueError:
+                shown = p
+        out.append({"path": shown, "sha256": actual, "sidecar": status, "recorded": rec})
+    return out
+
+
+def provenance_row(prov: Sequence[Mapping[str, Any]]) -> tuple[dict[str, Any], bool]:
+    """`eval.s43f_input_sha256`: every input file's sha256 and its sidecar status. FAILS (validity:
+    every arm UNREAD) iff a sidecar disagrees with its file or is malformed — a file rewritten after
+    its writer hashed it is not the file that was measured. An absent sidecar is reported, not
+    failed."""
+    cnt = Counter(str(r["sidecar"]) for r in prov)
+    bad = [r["path"] for r in prov if r["sidecar"] in (SIDECAR_MISMATCH, SIDECAR_MALFORMED)]
+    ok = not bad
+    measured = {"n_files": len(prov), **{k: int(cnt[k]) for k in (SIDECAR_VERIFIED, SIDECAR_ABSENT,
+                                                                   SIDECAR_MISMATCH, SIDECAR_MALFORMED)},
+                "files": {str(r["path"]): {"sha256": r["sha256"], "sidecar": r["sidecar"]} for r in prov}}
+    src = (f"[m] sha256 of every input the scorer read ({len(prov)} files: draws, manifests, verdicts, "
+           f"controls, floor, tree control, pointer-emission records, bridge reference); each checked against its write-time "
+           f"`<file>{SHA256_SIDECAR_SUFFIX}` sidecar when one exists — {cnt[SIDECAR_VERIFIED]} verified, "
+           f"{cnt[SIDECAR_ABSENT]} without a sidecar (recorded, not failed).")
+    if bad:
+        src += (f" FAILED: {len(bad)} file(s) disagree with their sidecar or carry a malformed one "
+                f"({bad[:5]}): every arm is UNREAD.")
+    return _row("eval.s43f_input_sha256", measured, f"0 {SIDECAR_MISMATCH}", "== (provenance)", src, ok), ok
+
+
+def load_tree_control(path: str | Path) -> dict[str, Any] | None:
+    """`control.json` of `tools/measure/tree_gold_control.py`, reduced to what `tree_control_rows`
+    reads, plus its `path`. None when the file is absent."""
+    p = Path(path)
+    if not p.is_file():
+        return None
+    g = json.loads(p.read_text("utf-8"))
+    keep = ("n_targets", "accepted", "accepted_rate", "pass", "tree_print_failed",
+            "tree_print_failed_rate", "refuse_tree_comparisons", "no_gold_tree", "render_error",
+            "printed", "source", "population_key", "population", "view_id", "limit", "host",
+            "names_sha256", "citations")
+    return {**{k: g.get(k) for k in keep}, "path": str(p)}
+
+
 def _row(key: str, measured: Any, target: Any, tol: Any, source: str,
          ok: bool | None = None) -> dict[str, Any]:
     from scmd.report.s16 import _row as row
@@ -557,6 +823,13 @@ def s43f_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any]) -> lis
       · `ptr16`       — `{(arm, seed): pointer_emission(...)}` at the epoch-16 checkpoint
       · `r9`          — `{arm: bool}` R9 at construction, when supplied (not this module's to measure)
       · `continuity`  — the fixture's `heldout600 ∩ test` block
+      · `controls`    — the slice's text-view gold/corrupt controls (`v5e_cli.load_controls`)
+      · `bridge`      — the A1 bridge's reference campaign (`v5e_cli.load_bridge_reference`)
+      · `tree_control`— R11: the slice's TREE gold control (`load_tree_control`), read iff a tree
+                        arm exists (`tree_arm_labels`)
+      · `provenance`  — #23: `provenance_of(every input file)`; absent = no row
+      · `accept_rule` — S50 #20: `[v5e_cli.verdict_rule(file)]` over every verdict file read; read
+                        iff the stanza sets `verify_citations` (`accept_rule_row`)
     A quantity the campaign did not produce yields NO ROW (the scoreboard then names it missing)."""
     rows: list[dict[str, Any]] = []
     arms = [str(a) for a in gate["arms"]]
@@ -684,6 +957,23 @@ def s43f_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any]) -> lis
     else:
         valid["verdict_conflicts"] = False
 
+    # ── S50 #20: the accept rule the verdicts were written under ────────────────────────────────
+    # A stanza that says `verify_citations = "on"` reads only verdicts the citation check produced:
+    # every verdict file the scorer reads (headline, ablated and the slice's control verdicts) must
+    # record `citations = "on"` in its meta and carry no line without a BASE digest.
+    if gate.get(ACCEPT_RULE_KEY) is not None:
+        arow, aok = accept_rule_row(detail.get("accept_rule"), str(gate[ACCEPT_RULE_KEY]))
+        rows.append(arow)
+        valid["accept_rule"] = aok
+
+    # ── #23: the inputs' sha256, checked against their write-time sidecars when present ─────────
+    # Emitted when the caller hashed its inputs (`v5e-score` always does); a synthetic `detail`
+    # without `provenance` emits no row, as before.
+    if detail.get("provenance") is not None:
+        prow, pok = provenance_row(detail["provenance"])
+        rows.append(prow)
+        valid["input_sha256"] = pok
+
     r9 = detail.get("r9") or {}
     for a in arms:
         valid[f"r9.{a}"] = bool(r9.get(a, False))
@@ -728,6 +1018,21 @@ def s43f_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any]) -> lis
         rows.extend(crow)
         valid[f"controls.{pop_key}"] = cok
 
+    # ── R11 (#33): the TREE view's own gold control — gates the tree arm(s) only ────────────────
+    # `arm_unread[arm]` collects validity failures that leave ONE arm unread; a failure in `valid`
+    # leaves every arm unread. A tree CONTROL arm unread is every arm unread (each gain is read
+    # against it).
+    arm_unread: dict[str, list[str]] = {}
+    t_arms = tree_arm_labels(jobs, gate)
+    if t_arms:
+        trow, tok = tree_control_rows(detail.get("tree_control"), pop_key, names, pop, gate, t_arms)
+        rows.extend(trow)
+        if not tok:
+            if control in t_arms:
+                valid[f"tree_control.{pop_key}"] = False
+            for a in t_arms:
+                arm_unread.setdefault(a, []).append(f"tree_control.{pop_key}")
+
     # ── WP-H: the bridge check (X-080) — read on the bridge slice only ──────────────────────────
     bridge_slice = str(gate.get("bridge_slice") or gate.get("primary_slice") or "mathlib")
     if gate.get("bridge_tolerance") is not None and pop_key == bridge_slice:
@@ -764,6 +1069,25 @@ def s43f_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any]) -> lis
                              f"[m] whether the interval {[round(x, 6) for x in b['ci']]} lies inside "
                              f"±{b['tolerance']}. Whether the bridge must ALSO require this is a "
                              f"pre-registration choice this scorer does not make."))
+        # S50 round 8: the accept rule of each SIDE. The arm is verified under the stanza's
+        # `verify_citations` (S50 #20); the reference's rule is what `load_bridge_reference` recorded —
+        # a v5e `none` campaign was scored before the citation check existed. Reported, never
+        # decided: a bridge mixing the two rules says so here (the measured regression, 0 of 396
+        # former accepts refused, bounds what the mix can move; it is not zero by construction).
+        arm_rule = gate.get(ACCEPT_RULE_KEY)
+        ref_rule = b.get("reference_rule") or (detail.get("bridge") or {}).get("reference_rule")
+        arm_rule_s = "off (no citation check)" if arm_rule is None else str(arm_rule)
+        ref_rule_s = "unrecorded" if ref_rule is None else str(ref_rule)
+        mixed = (arm_rule_s.split(" ")[0] != ref_rule_s.split(" ")[0])
+        rows.append(_row("eval.s43f_bridge_reference_rule",
+                         {"arm": arm_rule_s, "reference": ref_rule_s, "mixed": mixed},
+                         "recorded", "report-only",
+                         f"[m] the accept rule each side of the bridge was scored under: arm {b_arm!r} "
+                         f"verify_citations={arm_rule_s!r}, reference {ref_name!r} {ref_rule_s!r}."
+                         + (" THE BRIDGE MIXES ACCEPT RULES: the arm's pass@32 counts a draw citing "
+                            "outside its BASE as a failure, the reference's does not. Disclosed, not "
+                            "corrected; the bridge's gain carries that asymmetry." if mixed else
+                            " Both sides under the same rule.")))
         passed = (not refused) and bool(b.get("bridge_pass"))
         rows.append(_row("eval.s43f_bridge_pass", passed, True, "==",
                          (f"[m] |mean gain| {abs(b['gain']):.6f} <= bridge_tolerance "
@@ -872,10 +1196,14 @@ def s43f_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any]) -> lis
                                  f"family of {r['family_size']} arm-vs-{control} tests "
                                  f"(Holm 1979); rejects at alpha = {r['alpha']:.4g}: "
                                  f"{r['rejects']}."))
-            verdict = UNDECIDED if unread else r["verdict"]
+            # R11: an arm's OWN validity (a tree arm's tree control) joins the stanza-wide list for
+            # that arm only. The unread arm stays in the Holm family (the family is the stanza's
+            # pre-registered arm-vs-control set; keeping it only raises the others' adjusted p).
+            unread_a = sorted(set(unread) | set(arm_unread.get(a, ())))
+            verdict = UNDECIDED if unread_a else r["verdict"]
             test_says = (f"Holm-adjusted p {r['p_holm']:.6f} < alpha {r['alpha']:.4g}: {r['rejects']}"
                          if holm else f"interval excludes 0: {r['ci_excludes_0']}")
-            why = (f"UNREAD — validity not met: {unread}" if unread else
+            why = (f"UNREAD — validity not met: {unread_a}" if unread_a else
                    f"{test_says}; |gain| >= {r['min_abs_gain']}: "
                    f"{r['abs_gain_ge_min']}; sign {'+' if r['mean_gain'] > 0 else '-'}")
             rule = ("Holm-adjusted bootstrap p < alpha" if holm else "CI excludes 0")
@@ -886,6 +1214,14 @@ def s43f_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any]) -> lis
     elif gains:
         dec = decide(gains, comp, seeds=seeds, resamples=int(gate["decision_resamples"]),
                      seed=int(gate["decision_seed"]), ci=float(gate["decision_ci"]))
+        # R11: an arm unread on its own validity (a tree arm without its tree control) cannot
+        # qualify; D7 is re-picked over the rest by the signed rule (`d7_of`).
+        for a in sorted(set(arm_unread) & set(dec["arms"])):
+            r = dec["arms"][a]
+            r["qualifies"] = False
+            r["reason"] = f"UNREAD — validity not met for this arm: {sorted(arm_unread[a])}"
+        if arm_unread:
+            dec["qualifying"], dec["d7"] = d7_of(dec["arms"])
         for a, r in dec["arms"].items():
             if "ci" in r:
                 rows.append(_row(f"eval.s43f_paired_gain_ci95.{a}", [round(x, 6) for x in r["ci"]],
@@ -941,9 +1277,11 @@ def s43f_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any]) -> lis
     return rows
 
 
-__all__ = ["ACCEPTED", "BETTER", "BRIDGE_TOLERANCE_DECK", "DECODE_ERROR", "Job", "K_HEADLINE",
-           "MIN_ABS_GAIN_DECK", "NONE_ARM", "REPORT_KS", "SAMPLER_PERF_KNOBS", "ScoreError",
-           "TEXT_LAYER_KEY", "TIE_ARM", "TREE_SAMPLER", "UNDECIDED", "UNVERIFIED", "WORSE",
-           "bootstrap_ci", "bridge_check", "control_rows", "decide", "decide_single", "join",
-           "label_jobs", "mean", "pass_table", "require_text_layer", "s43f_measurements",
-           "sampler_signature"]
+__all__ = ["ACCEPTED", "ACCEPT_RULE_KEY", "CITATIONS_ON", "accept_rule_row", "BETTER", "BRIDGE_TOLERANCE_DECK", "DECODE_ERROR", "Job", "K_HEADLINE",
+           "MIN_ABS_GAIN_DECK", "NONE_ARM", "REPORT_KS", "SAMPLER_PERF_KNOBS", "SHA256_SIDECAR_SUFFIX",
+           "ScoreError", "TEXT_LAYER_KEY", "TIE_ARM", "TREE_ARMS_KEY", "TREE_CONTROL_SOURCE",
+           "TREE_SAMPLER", "UNDECIDED", "UNVERIFIED", "WORSE", "bootstrap_ci", "bridge_check",
+           "control_rows", "d7_of", "decide", "decide_single", "join", "label_jobs",
+           "load_tree_control", "mean", "pass_table", "provenance_of", "provenance_row",
+           "read_sha256_sidecar", "require_text_layer", "s43f_measurements", "sampler_signature",
+           "sha256_file", "tree_arm_labels", "tree_control_rows"]

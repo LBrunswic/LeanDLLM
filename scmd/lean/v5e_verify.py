@@ -64,6 +64,34 @@ multi-package release at v4.34.0 adds, each keyed on the target's module FAMILY 
   not bind. `verify(rewrite=…)` applies a batch rewrite to every distinct candidate before the
   guard and the request (`scmd.lean.v5e_dense`: the unit's compaction map inverted); `reject`
   applies none and the candidate is checked as written.
+
+THE CITATION CHECK (S50 #20, `doc/s50-citation-check-2026-10-24.md`). The oracle's `accepted` says
+the text proves the stored type; it does not say the proof used only what the model was SHOWN. A
+candidate given a `Base` (the example's slots, the arm's core, the release's ambient constants and
+the target) is credited only when every constant its proof text DENOTES is in that set. The reading
+is the view's own: the oracle's `refs` (`R`/`U` records, UTF-8 byte offsets in `src`) inside the
+candidate's proof span (`proof_off` to the end of the text as sent, so the axiom audit's `#eval`
+never counts), each classified by `scmd.data.view.source.occurrence_kind` — the classifier that
+defines the view's write set W — and only the DENOTING kinds kept. Names are compared by parts after
+`user_parts`; an internal-detail name (`T._proof_1`, `match_1`, `S.eq_3`, a numeric component) is
+outside BASE unless it is one of the example's slots or core rows (ruling R-LP-3,
+`cites_outside_base`). A search tactic (`exact?`, `apply?`, `rw?`, `simp?`, `hint`, `says`, …) is
+refused too: by its token before Lean, and by its `T` record after. Either refusal is
+`refused_citation`, a FAILURE in scoring; `Checked.cites_outside` names the first few constants.
+Source level, never the kernel term: a gold `simp` proof reaches lemmas its text never names, and a
+kernel-term rule would refuse most gold proofs (the plan's design note). A candidate without a
+`Base` is checked exactly as before, and its verdict line keeps its old shape.
+
+THE VERDICT KEY gains the BASE digest (`base_digest`: the target, its slots, the arm's core — the
+release's ambient list is pinned by the release itself). Two arms that present one target
+differently can now answer one text differently, so `verify` dedups on (target, digest, text) — the
+LEAN request is still made once per (target, text) and fans out to every base — and
+`read_verdicts` keys on (target, proof_sha, digest). A two-part key `(target, proof_sha)` still
+resolves wherever the files agree, so a scorer that has not learnt the digest reads old campaigns
+unchanged, and is REFUSED (`VerifyError`) where two bases disagree, never answered silently.
+
+WRITE-TIME PROVENANCE. `write_verdicts` records the verdict file's sha256 in its meta and in a
+`<file>.sha256` sidecar (`sha256sum` format), so a scorer can prove which bytes it read.
 """
 from __future__ import annotations
 
@@ -114,8 +142,224 @@ V_DECODE_ERROR = "decode_error"
 #: refused BEFORE Lean, the module named, never bisected into `unverified`. A failure in scoring
 #: that says nothing about the candidate — the same row's gold proof gets the same answer.
 V_MODULE_TOO_HEAVY = "module_too_heavy"
+#: An oracle-accepted candidate whose proof text DENOTES a constant outside its `Base`, or that ran
+#: a search tactic (the citation check, S50 #20). A failure in scoring.
+V_REFUSED_CITATION = "refused_citation"
 VERDICTS = (V_ACCEPTED, V_REJECTED, V_REFUSED_TEXT, V_REFUSED_AXIOM, V_UNVERIFIED, V_DECODE_ERROR,
-            V_MODULE_TOO_HEAVY)
+            V_MODULE_TOO_HEAVY, V_REFUSED_CITATION)
+
+# ══ the citation check (S50 #20) ═════════════════════════════════════════════════════════════════
+#: Tactic syntax kinds that SEARCH for a proof (`T` records' kind), at the v5e/v6 pins: Lean's
+#: `Init/Tactics.lean` (`exact?`, `apply?`, `rewrites?` = `rw?`, the `simp?`/`simp_all?`/`dsimp?`
+#: traces, their conv forms), Mathlib's `hint` and `says`, Aesop's `aesop?`. A kind whose last
+#: component ends with `?` is refused too (`_search_kind`).
+SEARCH_TACTIC_KINDS: frozenset[str] = frozenset({
+    "Lean.Parser.Tactic.exact?", "Lean.Parser.Tactic.apply?", "Lean.Parser.Tactic.rewrites?",
+    "Lean.Parser.Tactic.simpTrace", "Lean.Parser.Tactic.simpAllTrace", "Lean.Parser.Tactic.dsimpTrace",
+    "Lean.Parser.Tactic.Conv.simpTrace", "Lean.Parser.Tactic.Conv.dsimpTrace",
+    "Lean.Parser.Syntax.exact?", "Mathlib.Tactic.Hint.hintStx", "Mathlib.Tactic.Says.says",
+    "Aesop.Frontend.Parser.aesopTactic?"})
+#: The same tactics as whole identifier tokens (`_IDENT`), refused before Lean when a candidate has a
+#: `Base`; the macro-only forms (`simpa?`, `observe?`, `rw_search`), whose `T` kind is generated, are
+#: caught here alone. A whole token, never a dotted piece: `h.hint` is a field, not the tactic.
+SEARCH_TACTIC_TOKENS: frozenset[str] = frozenset({
+    "exact?", "apply?", "rw?", "simp?", "simp?!", "simp_all?", "simp_all?!", "dsimp?", "dsimp?!",
+    "simpa?", "simpa?!", "aesop?", "hint", "says", "rw_search", "observe?", "library_search"})
+
+
+def _search_kind(kind: str) -> bool:
+    return kind in SEARCH_TACTIC_KINDS or kind.rpartition(".")[2].endswith("?")
+
+
+def search_token(proof: str) -> str | None:
+    """The first search-tactic token in `proof` (`SEARCH_TACTIC_TOKENS`), or None. A token that is a
+    piece of a dotted name (`h.hint`, `hint.foo`) is not a tactic and is skipped."""
+    for m in _IDENT.finditer(proof):
+        a, b = m.span()
+        if (a > 0 and proof[a - 1] == ".") or proof[b:b + 1] == ".":
+            continue
+        if m.group(0) in SEARCH_TACTIC_TOKENS:
+            return m.group(0)
+    return None
+
+
+def norm_parts(parts: Sequence[Sequence[Any]]) -> tuple:
+    """Name components as one hashable shape: `(("s", str), ("n", int), ...)`."""
+    return tuple((str(k), int(p) if str(k) == "n" else str(p)) for k, p in parts)
+
+
+def _num_suffix(s: str, pre: str) -> bool:
+    return s.startswith(pre) and len(s) > len(pre) and s[len(pre):].isdigit()
+
+
+def is_internal_detail(parts: Sequence[Sequence[Any]]) -> bool:
+    """Lean's `Name.isInternalDetail` on a name's USER parts: a numeric component, a component that
+    starts with `_` (`_proof_1`, `_auxLemma`, `_eq_1`), or a last component `match_N`/`proof_N`/
+    `eq_N`. Such a name is outside a BASE unless the example PRESENTED it as a slot or a core row
+    (ruling R-LP-3: the view serves equation lemmas `*.eq_N` as premises; `cites_outside_base`)."""
+    ps = norm_parts(user_parts(parts))
+    if not ps:
+        return True
+    for k, p in ps:
+        if k == "n" or str(p).startswith("_"):
+            return True
+    last = ps[-1][1]
+    return any(_num_suffix(str(last), pre) for pre in ("match_", "proof_", "eq_"))
+
+
+def _display(parts: Sequence[Sequence[Any]]) -> str:
+    from scmd.data.vendor.scmdb_reader import display_parts
+    return display_parts(norm_parts(user_parts(parts)))
+
+
+def base_digest(c: int, slot_consts: Iterable[int], core: Iterable[int | None]) -> str:
+    """The BASE a candidate was shown, as one key: the target, its slots and the arm's core, each a
+    SET of database const ids (slot ORDER is the load's, not the permission). The release's ambient
+    constants are not in it: a verdict file is already pinned to its release (`OraclePins`)."""
+    doc = {"c": int(c), "slots": sorted({int(x) for x in slot_consts}),
+           "core": sorted({int(x) for x in core if x is not None})}
+    return hashlib.sha256(json.dumps(doc, separators=(",", ":")).encode("utf-8")).hexdigest()[:16]
+
+
+@dataclass(frozen=True)
+class Base:
+    """What one candidate may cite: `allowed`, user name parts (`norm_parts(user_parts(.))`) of the
+    target, its slots, the arm's core and the release's ambient constants; `presented`, the same
+    parts of the slots and the core alone (what the example SHOWED the model: ruling R-LP-3 exempts
+    an internal-detail name in it, `proof_citations`); `digest` is `base_digest` (the verdict key's
+    third part)."""
+
+    digest: str
+    allowed: frozenset
+    n_slots: int = 0
+    n_core: int = 0
+    n_ambient: int = 0
+    presented: frozenset = frozenset()
+
+    @classmethod
+    def build(cls, c: int, slot_consts: Sequence[int], core: Sequence[int | None], *,
+              name_parts: Callable[[int], Sequence[Sequence[Any]]],
+              ambient: Iterable[int] = ()) -> "Base":
+        core_ids = [int(x) for x in core if x is not None]
+        amb = [int(x) for x in ambient]
+        shown = {*(int(x) for x in slot_consts), *core_ids}
+        parts = {i: norm_parts(user_parts(name_parts(i))) for i in {int(c), *shown, *amb}}
+        return cls(base_digest(c, slot_consts, core_ids), frozenset(parts.values()),
+                   n_slots=len(set(slot_consts)), n_core=len(set(core_ids)), n_ambient=len(set(amb)),
+                   presented=frozenset(parts[i] for i in shown))
+
+
+def _cp_map(src: str) -> dict[int, int]:
+    """UTF-8 byte offset -> code point offset, at every character boundary of `src`."""
+    m, b = {}, 0
+    for i, ch in enumerate(src):
+        m[b] = i
+        b += len(ch.encode("utf-8"))
+    m[b] = len(src)
+    return m
+
+
+@dataclass(frozen=True)
+class Citations:
+    """What the citation check read off one oracle result: every DENOTED constant (display names,
+    in text order, deduplicated), those outside BASE, and the first search tactic met."""
+
+    cites: tuple[str, ...]
+    outside: tuple[str, ...]
+    search: str | None
+    n_refs: int
+
+
+#: How many outside names a verdict line carries.
+CITES_OUTSIDE_MAX = 8
+
+
+def proof_citations(res: Mapping[str, Any], proof: str, base: Base) -> Citations | None:
+    """The DENOTING references of `proof` in one oracle result, against `base`. None when the result
+    carries no `src`/`proof_off`/`refs` (an oracle without them): the check cannot be made, and the
+    caller answers UNVERIFIED rather than accept. Only references inside the candidate's own proof
+    span count — `[proof_off, proof_off + len(proof))` in UTF-8 bytes of `src` — so the statement
+    (the injected kernel type), a `universe` line and the appended axiom audit never do."""
+    from scmd.data.view.source import DENOTING, case_label_spans, occurrence_kind
+
+    src = res.get("src")
+    if not src or res.get("proof_off") is None or res.get("refs") is None:
+        return None
+    pb = int(res["proof_off"])
+    pe = pb + len(proof.encode("utf-8"))
+    cm = _cp_map(src)
+    if pb not in cm or pe not in cm:
+        return None
+    po = cm[pb]
+    text = src[po:cm[pe]]
+    tacs = []
+    search = None
+    for t in res.get("tactics") or ():
+        if len(t) < 5 or not (pb <= int(t[2]) and int(t[3]) <= pe):
+            continue
+        tacs.append((cm[int(t[2])] - po, cm[int(t[3])] - po, str(t[4])))
+        if search is None and _search_kind(str(t[4])):
+            search = str(t[4])
+    alts = case_label_spans(text, tacs)
+    cites: list[str] = []
+    outside: list[str] = []
+    n = 0
+    for r in res.get("refs") or ():
+        if not r:
+            continue
+        if r[0] == "U":
+            _, _, s, e, tgt = r[:5]
+            prov, binder, head, kind = "syntax", False, "original", "ident"
+        elif r[0] == "R":
+            _, _, s, e, prov, tgt, binder, head, kind = r[:9]
+        else:
+            continue
+        if prov == "fvar" or isinstance(tgt, str) or not (pb <= int(s) and int(e) <= pe):
+            continue
+        a, b = cm[int(s)] - po, cm[int(e)] - po
+        parts = norm_parts(tgt)
+        o = {"const": 0, "prov": prov, "binder": binder, "original": head == "original", "kind": kind}
+        k = occurrence_kind(o, _display(parts), text[a:b], before=text[max(0, a - 2):a],
+                            after=text[b:b + 4], case_label=any(x <= a and b <= y for x, y in alts))
+        if k not in DENOTING:
+            continue
+        n += 1
+        name = _display(parts)
+        if name not in cites:
+            cites.append(name)
+        if cites_outside_base(parts, base) and name not in outside:
+            outside.append(name)
+    return Citations(tuple(cites), tuple(outside), search, n)
+
+
+def cites_outside_base(parts: Sequence[Sequence[Any]], base: Base) -> bool:
+    """Is a DENOTED constant (its name `parts`) outside `base`? Outside when its user name parts are
+    not in `base.allowed`; and, for an internal-detail name (`is_internal_detail`: `T._proof_1`,
+    `match_1`, `S.eq_3`), outside unless it is one of the constants the example PRESENTED — a slot
+    or a core row (`base.presented`). Maintainer ruling R-LP-3 (2026-10-24): the view serves
+    equation lemmas (`*.eq_N`) as premises, and a proof citing a premise it was shown is not citing
+    outside its BASE; an internal-detail name reached only through the target or the ambient list
+    stays outside."""
+    up = norm_parts(user_parts(parts))
+    if up not in base.allowed:
+        return True
+    return is_internal_detail(parts) and up not in base.presented
+
+
+def citation_verdict(res: Mapping[str, Any], proof: str, base: Base) -> tuple[str, str, Citations | None]:
+    """`(verdict, reason, citations)` for a result the oracle ACCEPTED: `accepted`, or
+    `refused_citation` (a search tactic, or a constant outside BASE), or `unverified` when the
+    result carries no references to read."""
+    ci = proof_citations(res, proof, base)
+    if ci is None:
+        return V_UNVERIFIED, "the oracle answered no src/proof_off/refs (citation check)", None
+    if ci.search is not None:
+        return V_REFUSED_CITATION, f"search tactic {ci.search}", ci
+    if ci.outside:
+        return (V_REFUSED_CITATION,
+                f"cites {len(ci.outside)} constant(s) outside BASE: {list(ci.outside[:CITES_OUTSIDE_MAX])}"[:300],
+                ci)
+    return V_ACCEPTED, str(res.get("status")), ci
 
 # ══ module families (corpus v6a) ═════════════════════════════════════════════════════════════════
 #: Module-name prefix -> family. The five v6 slices (`schemas.V6_SLICES`); FLT's three roots are one
@@ -443,6 +687,12 @@ class Checked:
     status: str | None = None
     #: what a `rewrite` (dense-name inversion) did to the text before the check: `None` when none ran
     rewrite: Mapping[str, Any] | None = None
+    #: the citation check (S50 #20): the candidate's `Base.digest` (None: no check, the old shape),
+    #: the constants its proof text denotes (None: Lean was not reached, or the oracle refused it),
+    #: and the first `CITES_OUTSIDE_MAX` of them outside BASE
+    base: str | None = None
+    cites: tuple[str, ...] | None = None
+    cites_outside: tuple[str, ...] | None = None
 
     def as_dict(self) -> dict[str, Any]:
         d = {"target": self.target, "const": self.const_id, "module": self.module,
@@ -450,7 +700,15 @@ class Checked:
              "status": self.status}
         if self.rewrite is not None:
             d["rewrite"] = dict(self.rewrite)
+        if self.base is not None:
+            d["base"] = self.base
+            d["cites"] = None if self.cites is None else list(self.cites)
+            d["cites_outside"] = None if self.cites_outside is None else list(self.cites_outside)
         return d
+
+    def key(self) -> tuple[str, str, str | None]:
+        """The verdict key: (target, proof_sha, BASE digest or None)."""
+        return (self.target, self.proof_sha, self.base)
 
 
 #: A batch rewrite of candidates before the check: `[(target, text)] -> [(text', info)]`, in order.
@@ -461,6 +719,9 @@ RewriteFn = Callable[[list[tuple["Target", str]]], list[tuple[str, dict]]]
 class VerifyResult:
     checked: list[Checked]
     n_candidates: int
+    #: distinct (target, text) pairs — what Lean was asked about, as before S50 (one request each,
+    #: unless refused before Lean); NOT the verdict rows, which are one per (target, text, BASE)
+    #: (`n_verdict_rows`)
     n_unique: int
     log: CheckLog
     wall_s: float
@@ -470,11 +731,29 @@ class VerifyResult:
     def counts(self) -> dict[str, int]:
         return dict(sorted(Counter(c.verdict for c in self.checked).items()))
 
-    def index(self) -> dict[tuple[str, str], Checked]:
-        return {(c.target, c.proof_sha): c for c in self.checked}
+    @property
+    def n_verdict_rows(self) -> int:
+        """Verdict lines: one per (target, text, BASE digest) — `n_unique` fanned out to the BASEs
+        each text was drawn under (equal to `n_unique` without the citation check)."""
+        return len(self.checked)
+
+    def index(self, *, with_base: bool = False) -> dict[tuple, Checked]:
+        """`(target, proof_sha) -> Checked`, or `(target, proof_sha, base)` with `with_base`. The
+        two-part index is REFUSED when one (target, text) was checked under two bases that answered
+        differently (it would have to pick one)."""
+        if with_base:
+            return {c.key(): c for c in self.checked}
+        out: dict[tuple, Checked] = {}
+        for c in self.checked:
+            k = (c.target, c.proof_sha)
+            if k in out and out[k].verdict != c.verdict:
+                raise VerifyError(f"{k}: checked under two BASEs with different verdicts; "
+                                  "use index(with_base=True)")
+            out.setdefault(k, c)
+        return out
 
 
-def verify(candidates: Iterable[tuple[Target, str]], *, check: CheckFn, sep: str = SEP,
+def verify(candidates: Iterable[tuple], *, check: CheckFn, sep: str = SEP,
            audit: bool = True, guard: bool = True, max_requests: int = 20000,
            max_per_module: int = 256, timeout_verdict: str = "unverified",
            progress: Callable[[str], None] | None = None, memory: MemoryPolicy | None = None,
@@ -492,17 +771,28 @@ def verify(candidates: Iterable[tuple[Target, str]], *, check: CheckFn, sep: str
     `module_too_heavy` before anything runs, and every call holds ONE family, so `bound_rowcheck`
     can give it that family's caps. `audit_mode` is `audit_mode_for`'s argument (`auto` picks per
     family). `rewrite`, when given, maps every distinct candidate's text (in a batch) before the
-    guard and the request — the dense-name inversion — and what it did is recorded per verdict."""
+    guard and the request — the dense-name inversion — and what it did is recorded per verdict.
+
+    S50 #20: a candidate is `(target, text)` or `(target, text, base)`. With a `Base` it is credited
+    only through the citation check (`citation_verdict`) and its verdict is keyed by the base's
+    digest; a search-tactic token refuses it before Lean. One (target, text) under several bases is
+    sent to Lean ONCE and judged per base."""
     if timeout_verdict not in TIMEOUT_VERDICTS:
         raise VerifyError(f"timeout_verdict {timeout_verdict!r} must be one of {TIMEOUT_VERDICTS}")
     if audit_mode not in AUDIT_MODES:
         raise VerifyError(f"audit_mode {audit_mode!r} must be one of {AUDIT_MODES}")
     t0 = time.time()
     uniq: dict[tuple[str, str], tuple[Target, str]] = {}
+    #: S50 #20: the BASEs each (target, text) was drawn under, in first-seen order; `None` is "no
+    #: citation check" (a two-element candidate), checked exactly as before
+    bases: dict[tuple[str, str], dict[str | None, Base | None]] = {}
     n = 0
-    for tgt, text in candidates:
+    for cand in candidates:
+        tgt, text = cand[0], cand[1]
+        base = cand[2] if len(cand) > 2 else None
         n += 1
         uniq.setdefault((tgt.key, text), (tgt, text))
+        bases.setdefault((tgt.key, text), {}).setdefault(None if base is None else base.digest, base)
     rewritten: dict[tuple[str, str], tuple[str, dict]] = {}
     if rewrite is not None and uniq:
         items = list(uniq.items())
@@ -512,23 +802,37 @@ def verify(candidates: Iterable[tuple[Target, str]], *, check: CheckFn, sep: str
         rewritten = {k: o for (k, _tt), o in zip(items, out)}
     checked: list[Checked] = []
     reqs: list[dict] = []
-    meta: dict[int, tuple[Target, str, str, dict | None]] = {}
+    meta: dict[int, tuple[Target, str, str, dict | None, str]] = {}
+    def every_base(tgt: Target, key: str, text: str, sha: str, verdict: str, reason: str,
+                   info: dict | None, status: str | None = None) -> None:
+        for dg in bases[(key, text)]:
+            checked.append(Checked(key, tgt.const_id, tgt.module, sha, verdict, reason, status,
+                                   rewrite=info, base=dg))
+
     for (key, text), (tgt, _t) in uniq.items():
         sha = proof_sha(text)                   # the verdict is keyed by the text AS DRAWN
         sent, info = rewritten.get((key, text), (text, None))
         heavy = memory.too_heavy(tgt.module) if memory is not None else None
         if heavy is not None:
-            checked.append(Checked(key, tgt.const_id, tgt.module, sha, V_MODULE_TOO_HEAVY, heavy,
-                                   rewrite=info))
+            every_base(tgt, key, text, sha, V_MODULE_TOO_HEAVY, heavy, info)
             continue
         bad = text_guard(sent) if guard else None
         if bad is not None:
-            checked.append(Checked(key, tgt.const_id, tgt.module, sha, V_REFUSED_TEXT,
-                                   f"forbidden token {bad!r}", rewrite=info))
+            every_base(tgt, key, text, sha, V_REFUSED_TEXT, f"forbidden token {bad!r}", info)
             continue
+        srch = search_token(sent) if any(d is not None for d in bases[(key, text)]) else None
+        if srch is not None:
+            # refused before Lean under every BASE; a base-less copy (no citation check) still goes
+            for dg in bases[(key, text)]:
+                if dg is not None:
+                    checked.append(Checked(key, tgt.const_id, tgt.module, sha, V_REFUSED_CITATION,
+                                           f"search tactic token {srch!r}", rewrite=info, base=dg))
+            if None not in bases[(key, text)]:
+                continue
+            bases[(key, text)] = {None: None}
         rid = len(meta)
         mode = audit_mode_for(family_of_module(tgt.module), audit_mode)
-        meta[rid] = (tgt, text, mode, info)
+        meta[rid] = (tgt, text, mode, info, sent)
         reqs.append(build_request(rid, tgt, sent, sep=sep, audit=audit, audit_mode=mode))
     by_mod: dict[tuple[str, str], list[dict]] = defaultdict(list)
     for r in reqs:
@@ -552,10 +856,17 @@ def verify(candidates: Iterable[tuple[Target, str]], *, check: CheckFn, sep: str
                      f"{len({r['module'] for r in call})} modules "
                      f"({family_of_module(call[0]['module'])})")
         for o in check_bisect(call, check, log=log):
-            tgt, text, mode, info = meta[int(o["id"])]
+            tgt, text, mode, info, sent = meta[int(o["id"])]
             v, why = classify(o, timeout_verdict=timeout_verdict, audit_mode=mode)
-            checked.append(Checked(tgt.key, tgt.const_id, tgt.module, proof_sha(text), v, why,
-                                   str(o.get("status")), rewrite=info))
+            for dg, base in bases[(tgt.key, text)].items():
+                vb, whyb, ci = v, why, None
+                if base is not None and v == V_ACCEPTED:
+                    vb, whyb, ci = citation_verdict(o, sent, base)
+                checked.append(Checked(tgt.key, tgt.const_id, tgt.module, proof_sha(text), vb, whyb,
+                                       str(o.get("status")), rewrite=info, base=dg,
+                                       cites=None if ci is None else ci.cites,
+                                       cites_outside=(None if ci is None
+                                                      else ci.outside[:CITES_OUTSIDE_MAX])))
     cpu1 = slice_cpu_s()
     ch1 = resource.getrusage(resource.RUSAGE_CHILDREN)
     # A slice that did not exist before the first call had used nothing; one this process cannot
@@ -702,43 +1013,174 @@ def bound_rowcheck(pins: OraclePins, *, jobs: int = 2, cap_gb: int | None = 8,
     return check
 
 
+def file_sha256(path: str | Path) -> str:
+    """`scmd.common.sidecar.file_sha256` (one definition)."""
+    from scmd.common.sidecar import file_sha256 as _f
+    return _f(path)
+
+
+def write_sha256_sidecar(path: str | Path) -> str:
+    """`<path>.sha256` beside `path`, in `sha256sum` format (`<hex>  <basename>`), written by the
+    WRITER of `path` right after it closes it: the provenance a scorer cites to prove which bytes it
+    read (`check_sha256_sidecar`). Returns the hex digest. The contract is `scmd.common.sidecar`'s."""
+    from scmd.common.sidecar import write_sha256_sidecar as _w
+    return _w(path)
+
+
+def check_sha256_sidecar(path: str | Path) -> str | None:
+    """The file's sha256 when its sidecar exists and agrees; None when there is no sidecar (a file
+    written before the sidecar existed); RAISES `VerifyError` when the bytes moved since writing or
+    the sidecar is malformed. The sidecar is read by `scmd.common.sidecar.sidecar_status` — the one
+    reader the scorer's provenance row uses too (bare hex, `sha256sum`, or JSON `{"sha256": …}`)."""
+    from scmd.common.sidecar import (SIDECAR_MALFORMED, SIDECAR_MISMATCH, read_sha256_sidecar,
+                                     sidecar_status)
+
+    if read_sha256_sidecar(path) is None:
+        return None                     # no sidecar: nothing to check (the file is not even read)
+    have, status, want = sidecar_status(path)
+    if status == SIDECAR_MALFORMED:
+        raise VerifyError(f"{path}: its .sha256 sidecar carries no well-formed sha256")
+    if status == SIDECAR_MISMATCH:
+        raise VerifyError(f"{path}: sha256 {have[:16]} is not the {str(want)[:16]} its writer recorded")
+    return have
+
+
 def write_verdicts(path: str | Path, result: VerifyResult, pins: Mapping[str, Any] | None,
                    *, extra: Mapping[str, Any] | None = None) -> Path:
-    """`<path>` (JSONL, one distinct (target, text) per line) and `<path>.meta.json` beside it."""
+    """`<path>` (JSONL, one distinct (target, text[, base]) per line), `<path>.sha256` and
+    `<path>.meta.json` (which also records the sha256 as `verdicts_sha256`) beside it."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "w", encoding="utf-8") as fh:
         for c in result.checked:
             fh.write(json.dumps(c.as_dict(), ensure_ascii=False, sort_keys=True) + "\n")
+    digest = write_sha256_sidecar(path)
+    based = [c for c in result.checked if c.base is not None]
+    cite_meta = ({} if not based else
+                 {"citation_check": {"n_based": len(based), "n_bases": len({c.base for c in based}),
+                                     "search_tactic_kinds": sorted(SEARCH_TACTIC_KINDS),
+                                     "search_tactic_tokens": sorted(SEARCH_TACTIC_TOKENS),
+                                     "rule": "source level: the oracle's R/U refs in the proof span, "
+                                             "occurrence_kind DENOTING, user name parts in "
+                                             "slots ∪ core ∪ ambient ∪ {target}; an internal-detail "
+                                             "name outside unless it is a slot or core row (R-LP-3)"}})
     meta = {"format": FORMAT, "pins": dict(pins or {}), "n_candidates": result.n_candidates,
-            "n_unique": result.n_unique, "counts": result.counts(), "wall_s": result.wall_s,
+            "verdicts_sha256": digest, **cite_meta,
+            # the accept rule this file was written under: `on` iff every line carries a BASE (the
+            # citation check ran on it); a caller's `extra` (v5e-verify's `--citations`) states it
+            "citations": ("on" if based and len(based) == len(result.checked) else
+                          "off" if not based else "mixed"),
+            "citation_lines": {"based": len(based), "unbased": len(result.checked) - len(based)},
+            "n_unique": result.n_unique, "n_verdict_rows": result.n_verdict_rows, "counts": result.counts(), "wall_s": result.wall_s,
             "rowcheck_calls": result.log.calls, "bisect_calls": result.log.bisect_calls,
             "rowcheck_raised": result.log.raised, "summaries": result.log.summaries,
             "cpu_s": result.cpu,
             "accepted_statuses": sorted(ACCEPTED), "standard_axioms": list(STANDARD_AXIOMS),
             "forbidden_tokens": sorted(FORBIDDEN_TOKENS), **dict(extra or {})}
-    Path(str(path) + ".meta.json").write_text(json.dumps(meta, indent=1, sort_keys=True) + "\n",
-                                              encoding="utf-8")
+    mp = Path(str(path) + ".meta.json")
+    mp.write_text(json.dumps(meta, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    write_sha256_sidecar(mp)
     return path
 
 
-def read_verdicts(paths: Iterable[str | Path]) -> tuple[dict[tuple[str, str], str], int, list]:
-    """`(target, proof_sha) -> verdict` over several verdict files, the number of keys two files
-    answer differently (verdict CONFLICTS: verification must be a function), and the conflicts."""
-    seen: dict[tuple[str, str], str] = {}
-    conflicts: list[tuple[str, str, str, str]] = []
+_AMBIGUOUS = object()
+
+
+class VerdictMap(dict):
+    """`(target, proof_sha, base) -> verdict` (`base` None for a line without a citation check).
+    A TWO-part key `(target, proof_sha)` — the shape every scorer written before S50 looks up —
+    resolves when every base that answered it agrees, and is REFUSED (`VerifyError`) when two
+    bases answered it differently: a scorer that cannot say which BASE its draw was shown must not
+    be handed one of them. `paths_sha256` is each file's sha256 as read (its sidecar checked)."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._two: dict[tuple[str, str], Any] = {}
+        self._has_based: set[tuple[str, str]] = set()
+        self.paths_sha256: dict[str, str] = {}
+        #: per file read: `{"based": n, "unbased": m}` verdict lines (a line with / without a `base`
+        #: digest — the citation check ran / did not run on it), counted off the bytes
+        self.paths_lines: dict[str, dict[str, int]] = {}
+
+    def _put(self, k3: tuple[str, str, str | None], v: str) -> None:
+        dict.__setitem__(self, k3, v)
+        k2 = k3[:2]
+        if k3[2] is not None:
+            self._has_based.add(k2)
+        prev = self._two.get(k2)
+        self._two[k2] = v if prev is None or prev == v else _AMBIGUOUS
+
+    def _resolve(self, key: Any) -> Any:
+        if isinstance(key, tuple) and len(key) == 2:
+            v = self._two.get(key)
+            if v is _AMBIGUOUS:
+                raise VerifyError(f"verdict {key}: two BASEs answered this (target, text) differently; "
+                                  "look it up with its BASE digest (target, proof_sha, base)")
+            return v
+        return dict.get(self, key)
+
+    def __getitem__(self, key: Any) -> str:
+        v = self._resolve(key)
+        if v is None:
+            raise KeyError(key)
+        return v
+
+    def get(self, key: Any, default: Any = None) -> Any:
+        v = self._resolve(key)
+        return default if v is None else v
+
+    def __contains__(self, key: Any) -> bool:
+        if isinstance(key, tuple) and len(key) == 2:
+            return key in self._two
+        return dict.__contains__(self, key)
+
+    def lookup(self, target: str, proof_sha: str, base: str | None, default: Any = None) -> Any:
+        """The verdict of a draw record carrying BASE digest `base` (the scorer's lookup: the
+        record's `base`, or None for a record written before S50).
+          * `base` given: the line under that digest; a line written without a citation check
+            (`base` None) answers only when NO based line exists for the (target, text) — an old
+            campaign. A based line under ANOTHER digest never answers.
+          * `base` None (the record does not say what it was shown — a pre-S50 draw verified with
+            `--reassemble-base`, or a pre-S50 verdict file): the base-less line if there is one, else
+            the two-part key, which RAISES `VerifyError` where two BASEs answered differently."""
+        v = dict.get(self, (target, proof_sha, base))
+        if v is None and base is not None and (target, proof_sha) not in self._has_based:
+            v = dict.get(self, (target, proof_sha, None))
+        if v is None and base is None:
+            v = self._resolve((target, proof_sha))
+        return default if v is None else v
+
+
+def verdict_key(rec: Mapping[str, Any]) -> tuple[str, str, str | None]:
+    """A verdict or draw record's key: (target, proof_sha, `base` or None)."""
+    return (str(rec["target"]), str(rec["proof_sha"]), rec.get("base"))
+
+
+def read_verdicts(paths: Iterable[str | Path]) -> tuple[VerdictMap, int, list]:
+    """`(target, proof_sha, base) -> verdict` over several verdict files (a `VerdictMap`, which also
+    answers the two-part key of every pre-S50 scorer), the number of keys two files answer
+    differently (verdict CONFLICTS: verification must be a function of (target, text, BASE)), and
+    the conflicts. Two BASEs answering one text differently is not a conflict. A file whose
+    `.sha256` sidecar disagrees with its bytes is refused."""
+    seen = VerdictMap()
+    conflicts: list[tuple] = []
     for p in paths:
+        d = check_sha256_sidecar(p)
+        seen.paths_sha256[str(p)] = d if d is not None else file_sha256(p)
+        lines = seen.paths_lines.setdefault(str(p), {"based": 0, "unbased": 0})
         for line in Path(p).read_text(encoding="utf-8").splitlines():
             if not line.strip():
                 continue
             o = json.loads(line)
-            k = (o["target"], o["proof_sha"])
+            k = verdict_key(o)
+            lines["unbased" if k[2] is None else "based"] += 1
             v = o["verdict"]
-            if k in seen and seen[k] != v:
-                conflicts.append((k[0], k[1], seen[k], v))
-            else:
-                seen.setdefault(k, v)
-    return seen, len({(a, b) for a, b, _, _ in conflicts}), conflicts
+            prev = dict.get(seen, k)
+            if prev is not None and prev != v:
+                conflicts.append((k[0], k[1], prev, v) if k[2] is None else (k[0], k[1], prev, v, k[2]))
+            elif prev is None:
+                seen._put(k, v)
+    return seen, len({c[:2] + c[4:] for c in conflicts}), conflicts
 
 
 __all__ = ["ACCEPTED", "AUDIT_MODES", "AUDIT_TAG", "CheckLog", "Checked", "FAMILIES", "FAMILY_CAPS",
@@ -749,4 +1191,8 @@ __all__ = ["ACCEPTED", "AUDIT_MODES", "AUDIT_TAG", "CheckLog", "Checked", "FAMIL
            "VerifyError", "VerifyResult", "audit_command", "audit_mode_for", "bound_rowcheck",
            "build_request", "check_bisect", "family_of_module",
            "MODULE_TIMEOUT_DETAIL", "TIMEOUT_VERDICTS", "check_pins", "classify", "name_literal", "proof_sha", "read_verdicts", "slice_cpu_s", "text_guard",
-           "user_parts", "verify", "write_verdicts"]
+           "user_parts", "verify", "write_verdicts",
+           "Base", "CITES_OUTSIDE_MAX", "Citations", "SEARCH_TACTIC_KINDS", "SEARCH_TACTIC_TOKENS",
+           "V_REFUSED_CITATION", "VerdictMap", "base_digest", "check_sha256_sidecar",
+           "citation_verdict", "cites_outside_base", "file_sha256", "is_internal_detail", "norm_parts", "proof_citations",
+           "search_token", "verdict_key", "write_sha256_sidecar"]

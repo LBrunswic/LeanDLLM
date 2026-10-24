@@ -602,16 +602,25 @@ def cmd_v5e_draw(args: argparse.Namespace) -> int:
                                          "text": None, "proof_sha": None, "decode_error": None,
                                          "excluded": EXCLUDED_NO_POINTER},
                                         ensure_ascii=False, sort_keys=True) + "\n")
+                # S50 #20: a flat control carries the BASE it was decoded under, as a draw does
+                bf = ({} if a is None else
+                      D.base_fields(a.const_id, a.slot_consts, src.asm.arm.core, layout=src.layout,
+                                    used=a.proof, load=(dcfg.load_seed, dcfg.load_epoch)))
                 for j, (t, err) in enumerate(zip(texts, errs)):
                     fh.write(json.dumps({"target": key, "row": int(row), "c": c_row, "draw": j,
                                          "text": t, "proof_sha": None if t is None else D.proof_sha(t),
-                                         "decode_error": err}, ensure_ascii=False, sort_keys=True) + "\n")
+                                         "decode_error": err, **bf},
+                                        ensure_ascii=False, sort_keys=True) + "\n")
         kind = "gold" if args.gold else f"corrupted_gold x{int(args.gold_corrupt)}"
         man = {"format": D.FORMAT, "gold": kind, **common, "draw": dcfg.as_dict(),
                "n_targets": len(targets), "n_excluded_no_pointer": n_excluded,
                "wall_s": round(time.time() - t0, 1),
-               "identity": {"host": socket.gethostname()}}
+               "identity": {"host": socket.gethostname()},
+               "draws_sha256": D.write_sha256_sidecar(f)}
+        if not src_dv:
+            man["core"] = D.core_list(src)
         (out / "manifest.json").write_text(json.dumps(man, indent=1, sort_keys=True) + "\n", "utf-8")
+        D.write_sha256_sidecar(out / "manifest.json")
         _log(f"{kind.upper()}: {len(targets)} targets ({n_excluded} excluded, no pointer to move) -> {f}")
         return 0
     from scmd.model.scmd import TIERS
@@ -732,6 +741,139 @@ def _targets(layer: Any, pairs: Sequence[tuple[str, int]]) -> dict[str, Any]:
     return {k: Target(k, int(c), layer.module_of(int(c)), tuple(layer.parts(int(c)))) for k, c in pairs}
 
 
+def _job_paths(p: str | Path) -> tuple[Path, Path]:
+    """`(draws.jsonl, manifest.json)` of a `--draws` argument (a job directory or its draws file)."""
+    p = Path(p)
+    f = p / "draws.jsonl" if p.is_dir() else p
+    return f, f.parent / "manifest.json"
+
+
+def release_ambient(release: str | Path) -> list[int]:
+    """The release's ambient constants (`ambient.jsonl`'s `id`s; v6a's 500, v5e's none)."""
+    f = Path(release) / "ambient.jsonl"
+    if not f.is_file():
+        return []
+    return [int(json.loads(line)["id"]) for line in f.read_text("utf-8").splitlines() if line.strip()]
+
+
+def _argv_value(argv: Sequence[str], flag: str) -> list[str]:
+    out = []
+    for i, a in enumerate(argv):
+        if a == flag and i + 1 < len(argv):
+            out.append(str(argv[i + 1]))
+        elif a.startswith(flag + "="):
+            out.append(a[len(flag) + 1:])
+    return out
+
+
+CITATION_MODES: tuple[str, ...] = ("on", "off")
+
+
+class BaseResolver:
+    """The `v5e_verify.Base` of every draw record of a job (S50 #20): the record's own
+    `slot_consts`, the job manifest's `core` (the arm's whole core), the release's ambient
+    constants and the target. A record written before the draw path recorded its BASE is
+    RE-ASSEMBLED — `assemble(row, seed=load_seed, epoch=load_epoch)` on the source the job's own
+    `argv` names (`--config`/`--set`/`--ablation`, or `--base-config`/`--base-set`) — and only under
+    `--reassemble-base`; without it such a job is refused, never checked against a guessed BASE.
+    Every re-assembly is checked: the view (`view_id`), the arm's core list (`core_sha256`) and the
+    row's constant must be the job's."""
+
+    def __init__(self, layer: Any, ambient: Sequence[int], *, reassemble: bool = False,
+                 config: str = "", sets: Sequence[str] = (), host: str = "") -> None:
+        self.layer, self.ambient = layer, list(ambient)
+        self.reassemble, self.config, self.sets, self.host = bool(reassemble), config, list(sets), host
+        self._src: dict[tuple, Any] = {}
+        self._bases: dict[tuple, Any] = {}
+        self.n_reassembled = 0
+        self.n_recorded = 0
+
+    def _source_for(self, man: Mapping[str, Any], where: str) -> Any:
+        argv = list(man.get("argv") or ())
+        config = self.config or next(iter(_argv_value(argv, "--config")), "")
+        sets = self.sets if self.config else _argv_value(argv, "--set")
+        abl = next(iter(_argv_value(argv, "--ablation")), "") or str(man.get("ablation") or "")
+        if not config:
+            raise SystemExit(f"{where}: the manifest names no --config to re-assemble from; pass --base-config")
+        if not Path(config).is_file():
+            from scmd.common.paths import repo_root
+            if (repo_root() / config).is_file():
+                config = str(repo_root() / config)
+        key = (config, tuple(sets), abl)
+        if key not in self._src:
+            ns = argparse.Namespace(host=self.host, config=config, set=list(sets), ablation=abl)
+            _cfg, _spec, src = _source(ns)
+            if getattr(src, "is_dv", False):
+                raise SystemExit(f"{where}: an A6 (DV) job has no slot BASE; verify it with --citations off")
+            self._src[key] = src
+        src = self._src[key]
+        vid = src.shard.manifest["view"]["view_id"]
+        if man.get("view_id") and vid != man["view_id"]:
+            raise SystemExit(f"{where}: drawn on view {str(man['view_id'])[:16]}, --config {config} "
+                             f"loads view {vid[:16]}: cannot re-assemble its BASE")
+        cs = src.info.get("core_sha256")
+        if man.get("core_sha256") and cs != man["core_sha256"]:
+            raise SystemExit(f"{where}: drawn with core list {str(man['core_sha256'])[:16]}, --config "
+                             f"{config} resolves {str(cs)[:16]}: another arm")
+        return src
+
+    def bases(self, man: Mapping[str, Any], recs: Sequence[Mapping[str, Any]], *, where: str) -> list[Any]:
+        """One `Base` per record (None for a record with no text: it is never sent)."""
+        from scmd.eval import v5e_draw as D
+        from scmd.lean import v5e_verify as VV
+
+        if any("n_alloc" in r for r in recs) or "DvSampler" in json.dumps(man.get("sampler") or {}):
+            raise SystemExit(f"{where}: an A6 (DV) job has no slot BASE; verify it with --citations off")
+        need = [r for r in recs if r.get("text") is not None and "slot_consts" not in r]
+        core = man.get("core")
+        src = None
+        if need or core is None:
+            if not self.reassemble:
+                raise SystemExit(f"{where}: {len(need)} record(s) carry no slot_consts"
+                                 f"{'' if core is not None else ' and the manifest no core'} (drawn before "
+                                 "S50 #20): pass --reassemble-base to re-assemble each from the job's "
+                                 "config, or --citations off for the old accept rule")
+            src = self._source_for(man, where)
+            sc = D.core_list(src)
+            if core is not None and [None if x is None else int(x) for x in core] != sc:
+                raise SystemExit(f"{where}: the manifest's core differs from the re-assembled arm's")
+            core = sc
+        d = man.get("draw") or {}
+        load = (int(d.get("load_seed", D.LOAD_SEED)), int(d.get("load_epoch", D.LOAD_EPOCH)))
+        out = []
+        asm_cache: dict[int, Any] = {}
+        for r in recs:
+            if r.get("text") is None:
+                out.append(None)
+                continue
+            if "slot_consts" in r:
+                slots = [int(x) for x in r["slot_consts"]]
+                if r.get("load") is not None and tuple(int(x) for x in r["load"]) != load:
+                    raise SystemExit(f"{where}: record {r['target']!r}#{r.get('draw')} drawn at load "
+                                     f"{r['load']}, the manifest says {list(load)}")
+                self.n_recorded += 1
+            else:
+                row = int(r["row"])
+                if row not in asm_cache:
+                    a = src.asm.assemble(row, seed=load[0], epoch=load[1])
+                    if int(a.const_id) != int(r["c"]):
+                        raise SystemExit(f"{where}: row {row} re-assembles constant {a.const_id}, the "
+                                         f"record says {r['c']}")
+                    asm_cache[row] = [int(x) for x in a.slot_consts]
+                slots = asm_cache[row]
+                self.n_reassembled += 1
+            dg = VV.base_digest(int(r["c"]), slots, core)
+            if r.get("base") is not None and r["base"] != dg:
+                raise SystemExit(f"{where}: record {r['target']!r}#{r.get('draw')} records BASE "
+                                 f"{r['base']} and re-derives {dg}")
+            k = (dg, int(r["c"]))
+            if k not in self._bases:
+                self._bases[k] = VV.Base.build(int(r["c"]), slots, core, name_parts=self.layer.parts,
+                                               ambient=self.ambient)
+            out.append(self._bases[k])
+        return out
+
+
 def cmd_v5e_verify(args: argparse.Namespace) -> int:
     from scmd.eval.v5e_draw import read_draws
     from scmd.lean import v5e_verify as VV
@@ -745,9 +887,30 @@ def cmd_v5e_verify(args: argparse.Namespace) -> int:
     pins, check = _oracle(args)
     memory = _memory(args)
     layer = _layer(args.release, pins.database_id)
-    draws = [d for p in args.draws for d in read_draws(Path(p) / "draws.jsonl" if Path(p).is_dir() else p)]
+    # the parser's default is `on`; a Namespace built without the field (a pre-S50 caller) keeps the
+    # pre-S50 rule, and the meta says which ran
+    cite = str(getattr(args, "citations", "off") or "off")
+    if cite not in CITATION_MODES:
+        raise SystemExit(f"--citations {cite}: one of {CITATION_MODES}")
+    ambient = release_ambient(args.release)
+    resolver = BaseResolver(layer, ambient, reassemble=bool(getattr(args, "reassemble_base", False)),
+                            config=str(getattr(args, "base_config", "") or ""),
+                            sets=list(getattr(args, "base_set", None) or ()),
+                            host=str(getattr(args, "host", "") or ""))
+    draws: list[dict] = []
+    jobs_read: list[dict] = []
+    for p in args.draws:
+        f, mp = _job_paths(p)
+        recs = list(read_draws(f))
+        if cite == "on":
+            man = json.loads(mp.read_text("utf-8")) if mp.is_file() else {}
+            for r, b in zip(recs, resolver.bases(man, recs, where=str(p))):
+                r["_base"] = b
+        jobs_read.append({"draws": str(f), "draws_sha256": VV.check_sha256_sidecar(f) or VV.file_sha256(f),
+                          "draws_sidecar": Path(str(f) + ".sha256").is_file()})
+        draws += recs
     tg = _targets(layer, sorted({(d["target"], int(d["c"])) for d in draws}))
-    cands = [(tg[d["target"]], d["text"]) for d in draws if d.get("text") is not None]
+    cands = [(tg[d["target"]], d["text"], d.get("_base")) for d in draws if d.get("text") is not None]
     res = VV.verify(cands, check=check, audit=not args.no_audit, guard=not args.no_guard,
                     max_requests=int(args.max_requests),
                     max_per_module=int(args.max_per_module),
@@ -769,7 +932,15 @@ def cmd_v5e_verify(args: argparse.Namespace) -> int:
                                                              for c in res.checked).items())),
                              "s_per_unique": round(res.wall_s / max(1, res.n_unique), 4),
                              "cpu_s_per_unique": (round(res.cpu["workers_s"] / max(1, res.n_unique), 4)
-                                                  if res.cpu.get("workers_s") is not None else None)})
+                                                  if res.cpu.get("workers_s") is not None else None),
+                             # S50 #20 / #23: the accept rule, and the bytes this pass read
+                             "citations": cite,
+                             "citation_base": ({"n_recorded": resolver.n_recorded,
+                                                "n_reassembled": resolver.n_reassembled,
+                                                "n_ambient": len(ambient),
+                                                "reassemble": bool(getattr(args, "reassemble_base", False))}
+                                               if cite == "on" else None),
+                             "inputs": jobs_read})
     _log(f"{res.n_candidates} candidates, {res.n_unique} distinct, {res.counts()} in {res.wall_s} s, "
          f"cpu {res.cpu} "
          f"({res.log.calls} rowcheck calls, {res.log.bisect_calls} bisect) -> {args.out}")
@@ -914,7 +1085,9 @@ def cmd_v5e_floor(args: argparse.Namespace) -> int:
     out.mkdir(parents=True, exist_ok=True)
     VV.write_verdicts(out / "verdicts.jsonl", res, pins.as_dict(),
                       extra={"battery": list(bat), "memory": memory.as_dict(),
-                             "audit_mode": str(args.audit_mode)})
+                             "audit_mode": str(args.audit_mode),
+                             # the battery has no BASE (a constant tactic word): the pre-S50 rule
+                             "citations": "off"})
     idx = res.index()
     per_tac = {t: sorted(k for k, _ in pairs if idx[(k, VV.proof_sha(f':= {t}'))].verdict == VV.V_ACCEPTED)
                for t in bat}
@@ -927,6 +1100,7 @@ def cmd_v5e_floor(args: argparse.Namespace) -> int:
            "counts": res.counts(), "wall_s": res.wall_s, "pins": pins.as_dict(),
            "s_per_check": round(res.wall_s / max(1, res.n_unique), 4), "cpu_s": res.cpu}
     (out / "floor.json").write_text(json.dumps(doc, indent=1, sort_keys=True) + "\n", "utf-8")
+    VV.write_sha256_sidecar(out / "floor.json")          # #23: the scorer's provenance row reads it
     _log(f"floor {len(reach)}/{len(pairs)} ({doc['per_tactic']}), {unver} unverified, "
          f"{res.wall_s} s -> {out / 'floor.json'}")
     return 0
@@ -960,6 +1134,8 @@ def cmd_v5e_ptr(args: argparse.Namespace) -> int:
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(rec, indent=1, sort_keys=True) + "\n", "utf-8")
+    from scmd.common.sidecar import write_sha256_sidecar
+    write_sha256_sidecar(out)                            # #23: write-time provenance
     _log(f"pointer emission ratio {rec['ratio']} (pred {rec['pred_share']}, gold {rec['gold_share']}) "
          f"-> {out}")
     return 0
@@ -1017,11 +1193,17 @@ def load_job(job_dir: Path, verdicts: dict, *, manifest: dict | None = None) -> 
                ablation=man.get("ablation"), run_tier=man.get("run_tier"),
                init_seed=None if init is None else int(init), manifest=man,
                tree_statuses=dict(st) if st else None,
-               run_arm=(str(man["run_arm"]) if man.get("run_arm") is not None else None))
+               run_arm=(str(man["run_arm"]) if man.get("run_arm") is not None else None),
+               source_dir=str(man_p.parent))
 
 
 #: The [S43f] per-target column the bridge reads by default: v5e `none`, seed 1, its last epoch.
 BRIDGE_COLUMN = "none.seed1.e100"
+
+
+#: The accept rule a bridge reference is recorded under when nothing beside it names one: every v5e
+#: campaign was scored before S50 #20, i.e. without the verifier's citation check.
+BRIDGE_RULE_PRE_S50 = "off (pre-S50: no citation check; the reference records no rule)"
 
 
 def load_bridge_reference(path: str | Path, *, column: str = BRIDGE_COLUMN,
@@ -1058,8 +1240,14 @@ def load_bridge_reference(path: str | Path, *, column: str = BRIDGE_COLUMN,
                 floor.append(str(o["target"]))
     if not ref:
         raise SystemExit(f"--bridge-reference {p}: no line carries column {column!r}")
+    # S50 round 8: the ACCEPT RULE the reference was scored under. A `per_target.jsonl` records none;
+    # its `.meta.json` may (`citations`, as a verdict meta does). Absent, it is the pre-S50 rule (no
+    # citation check) — every v5e campaign was scored under it. RECORDED, not refused: the scorer
+    # writes it in `eval.s43f_bridge_reference_rule`, so a bridge that mixes rules says so.
+    rule = meta.get("citations")
     return {"reference": ref, "reference_floor": floor, "reference_sampler": sampler,
-            "source": f"{p} [{column}]", "meta": meta}
+            "source": f"{p} [{column}]", "meta": meta,
+            "reference_rule": str(rule) if rule is not None else BRIDGE_RULE_PRE_S50}
 
 
 def identical_keys(entry: Mapping[str, Any]) -> list[str] | None:
@@ -1079,7 +1267,7 @@ def load_controls(campaign: Path, slice_key: str) -> dict[str, Any]:
     view decode a gold proof identically, so one control per (view, slice) is the control. A kind
     whose draws or verdicts are absent is absent from the result (the scorer fails it)."""
     from scmd.eval.v5e_draw import read_draws
-    from scmd.eval.v5e_score import ACCEPTED, DECODE_ERROR, UNVERIFIED
+    from scmd.eval.v5e_score import ACCEPTED, DECODE_ERROR, UNVERIFIED, verdict_of
     from scmd.lean.v5e_verify import read_verdicts
 
     base = Path(campaign) / "controls" / slice_key
@@ -1098,7 +1286,7 @@ def load_controls(campaign: Path, slice_key: str) -> dict[str, Any]:
             if r.get("decode_error") is not None or r.get("text") is None:
                 v = DECODE_ERROR
             else:
-                v = verdicts.get((r["target"], r["proof_sha"]), UNVERIFIED)
+                v = verdict_of(verdicts, r)          # base-aware (S50 #20): the record's own BASE
             cnt["n"] += 1
             cnt["accepted"] += v == ACCEPTED
             cnt["decode_errors"] += v == DECODE_ERROR
@@ -1117,7 +1305,44 @@ def _seed_of(p: Path) -> int:
     raise SystemExit(f"{p}: no seed<N> directory and no seed in the manifest")
 
 
+def verdict_rule(path: str | Path, role: str, lines: Mapping[str, int] | None = None) -> dict[str, Any]:
+    """The accept rule a verdict file was written under (S50 #20), for `v5e_score.accept_rule_row`:
+    its `<file>.meta.json`'s `citations` (None when the meta is absent or predates the field) and
+    the number of its lines that carry no BASE digest (`lines`: `VerdictMap.paths_lines[path]`, or
+    counted off the file)."""
+    p = Path(path)
+    mp = Path(str(p) + ".meta.json")
+    rule = None
+    if mp.is_file():
+        try:
+            rule = json.loads(mp.read_text("utf-8")).get("citations")
+        except ValueError:
+            rule = "unreadable meta"
+    if lines is None:
+        n_b = n_u = 0
+        for line in p.read_text("utf-8").splitlines():
+            if line.strip():
+                if json.loads(line).get("base") is None:
+                    n_u += 1
+                else:
+                    n_b += 1
+        lines = {"based": n_b, "unbased": n_u}
+    return {"path": str(p), "role": role, "citations": rule, "unbased": int(lines.get("unbased", 0)),
+            "based": int(lines.get("based", 0))}
+
+
 def cmd_v5e_score(args: argparse.Namespace) -> int:
+    """`v5e-score`; a `VerifyError` from the verdict layer (a sidecar that disagrees with its file's
+    bytes, a two-part lookup two BASEs answered differently) is a refusal with its message, never a
+    traceback."""
+    from scmd.lean.v5e_verify import VerifyError
+    try:
+        return _cmd_v5e_score(args)
+    except VerifyError as exc:
+        raise SystemExit(f"v5e-score: {exc}") from exc
+
+
+def _cmd_v5e_score(args: argparse.Namespace) -> int:
     from scmd.eval import v5e_population as P
     from scmd.eval.v5e_score import s43f_measurements
     from scmd.lean.v5e_verify import read_verdicts
@@ -1131,7 +1356,7 @@ def cmd_v5e_score(args: argparse.Namespace) -> int:
     if doc is not None:
         e = P.population_entry(doc, pkey, where=str(args.population))
         pop = {"names": e["names"], "sha": e["names_sha256"], "final": bool(doc.get("final")),
-               "key": pkey}
+               "key": pkey, "view_id": e.get("view_id")}
         jobs = load_jobs(camp, verdicts, population_sha=pop["sha"])
     else:
         jobs = load_jobs(camp, verdicts)
@@ -1167,6 +1392,33 @@ def cmd_v5e_score(args: argparse.Namespace) -> int:
                                   sampler=str(getattr(args, "bridge_reference_sampler", "") or ""))
         b["identical"] = identical_keys(e) if doc is not None else None
         detail["bridge"] = b
+    # R11 (#33): the slice's TREE gold control (tools/measure/tree_gold_control.py's control.json),
+    # read by the scorer iff the stage has a tree arm; and #23: every input file hashed and checked
+    # against its write-time `<file>.sha256` sidecar.
+    from scmd.eval.v5e_score import load_tree_control, provenance_of
+    tgc = Path(str(getattr(args, "tree_gold_control", "") or "")
+               or camp / "controls" / pkey / "tree_gold" / "control.json")
+    detail["tree_control"] = load_tree_control(tgc)
+    inputs: list[Path] = list(vfiles)
+    for j in jobs:
+        if j.source_dir:
+            inputs += [Path(j.source_dir) / "draws.jsonl", Path(j.source_dir) / "manifest.json"]
+    cbase = camp / "controls" / pkey
+    for kind in ("gold", "corrupt"):
+        inputs += [cbase / kind / "draws.jsonl", cbase / kind / "manifest.json",
+                   cbase / f"{kind}.verdicts.jsonl"]
+    inputs += [floor_p, tgc] + ([Path(bref)] if bref else [])
+    inputs += sorted((camp / "ptr").glob("*.json")) if (camp / "ptr").is_dir() else []
+    detail["provenance"] = provenance_of(inputs, root=camp)
+    # S50 #20: the accept rule of every verdict file read (the stanza's `verify_citations` reads it)
+    from scmd.eval.v5e_score import ACCEPT_RULE_KEY
+    rule_files = [verdict_rule(p, "verdicts", verdicts.paths_lines.get(str(p))) for p in vfiles]
+    if detail.get("controls") is not None:
+        for kind in ("gold", "corrupt"):
+            cvf = cbase / f"{kind}.verdicts.jsonl"
+            if cvf.is_file():
+                rule_files.append(verdict_rule(cvf, f"control:{kind}"))
+    detail["accept_rule"] = rule_files
     try:
         rows = stage_keys(s43f_measurements(detail, gate), args.stage)
     except ScoreError as exc:
@@ -1199,6 +1451,12 @@ def cmd_v5e_score(args: argparse.Namespace) -> int:
     (out / "SUMMARY.json").write_text(json.dumps(summary, indent=1, sort_keys=True, default=str) + "\n",
                                       "utf-8")
     _log(f"wrote {out / 'measurements.json'}")
+    if gate.get(ACCEPT_RULE_KEY) is not None:
+        rule_row = next((m for m in rows if str(m["key"]).endswith("_accept_rule")), None)
+        if rule_row is not None and rule_row["verdict"] == "fail":
+            raise SystemExit(f"v5e-score: [{args.stage}] pre-registers {ACCEPT_RULE_KEY} = "
+                             f"{gate[ACCEPT_RULE_KEY]!r} and this campaign's verdicts were not all produced "
+                             f"under it — {rule_row['source']} (rows written to {out}; every arm UNREAD)")
     return 1 if any(m["verdict"] == "fail" for m in rows) else 0
 
 
@@ -1426,6 +1684,18 @@ def register(sub: Any) -> None:
                         "reject otherwise; the meta records the effective policy")
     p.add_argument("--no-served-check", action="store_true",
                    help="--dense-names derive: do not read text/rows.jsonl to check each map's derivation")
+    p.add_argument("--citations", choices=CITATION_MODES, default="on",
+                   help="S50 #20: `on` (default) credits an oracle-accepted candidate only when every "
+                        "constant its proof text denotes is in its BASE (slots, the arm's core, the "
+                        "release's ambient, the target) and it runs no search tactic; `off` is the "
+                        "pre-S50 accept rule, recorded in the meta")
+    p.add_argument("--reassemble-base", action="store_true",
+                   help="a record drawn before S50 (no slot_consts) has its BASE re-assembled from the "
+                        "job's config (assemble(row, load_seed, load_epoch)); refused without this flag")
+    p.add_argument("--base-config", default="",
+                   help="--reassemble-base: this config instead of the one the job's argv names")
+    p.add_argument("--base-set", action="append", default=[], help="--base-config overrides k=v")
+    p.add_argument("--host", default="", help="host config name for --reassemble-base (default: this host's)")
     p.set_defaults(func=cmd_v5e_verify)
 
     p = sub.add_parser("v5e-floor", help="[S43f]: the 15-tactic battery on the population, kernel mode")
@@ -1471,6 +1741,11 @@ def register(sub: Any) -> None:
                         "a <file>.meta.json beside the reference overrides nothing and must agree")
     p.add_argument("--bridge-reference-column", default=BRIDGE_COLUMN,
                    help=f"the reference column (default {BRIDGE_COLUMN})")
+    p.add_argument("--tree-gold-control", default="",
+                   help="R11: the slice's TREE gold control (tools/measure/tree_gold_control.py "
+                        "--source sidecar's control.json; default "
+                        "<campaign>/controls/<slice>/tree_gold/control.json). A tree arm "
+                        "(`tree_arms`, or a TreeSampler job) is UNREAD without a passing one")
     p.add_argument("--out", default="", help="default <campaign>/score")
     p.set_defaults(func=cmd_v5e_score)
 

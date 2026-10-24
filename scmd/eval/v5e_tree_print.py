@@ -237,8 +237,9 @@ def write_printed_job(out: str | Path, job: TreeJob, records: Sequence[Mapping[s
                       printed_by: Mapping[str, Any], *, prints: Sequence[Mapping[str, Any]] = (),
                       extra: Mapping[str, Any] | None = None, replace: bool = False) -> Path:
     """`<out>/draws.jsonl`, `<out>/prints.jsonl` (the distinct prints of this job, when given) and LAST
-    `<out>/manifest.json`: the raw manifest plus `printed_by`, `printed_from` and `print_counts`.
-    Write-once unless `replace` (the smoke's re-entry)."""
+    `<out>/manifest.json`: the raw manifest plus `printed_by`, `printed_from` and `print_counts`;
+    each with its write-time `<file>.sha256` sidecar (#23). Write-once unless `replace` (the smoke's
+    re-entry)."""
     o = Path(out)
     if not replace:
         refuse_existing(o)
@@ -255,6 +256,11 @@ def write_printed_job(out: str | Path, job: TreeJob, records: Sequence[Mapping[s
                                                                   else None)},
            "print_counts": job_counts(records), **dict(extra or {})}
     (o / "manifest.json").write_text(json.dumps(man, indent=1, sort_keys=True, default=str) + "\n", encoding="utf-8")
+    # #23: write-time sha256 sidecars (`scmd.common.sidecar`), the manifest's last, as it is written last
+    from scmd.common.sidecar import write_sha256_sidecar
+    for f in ("draws.jsonl", "prints.jsonl", "manifest.json"):
+        if (o / f).is_file() and (f != "prints.jsonl" or prints):
+            write_sha256_sidecar(o / f)
     return o
 
 
