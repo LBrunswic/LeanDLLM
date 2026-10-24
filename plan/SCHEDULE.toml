@@ -142,10 +142,16 @@ start = "2026-10-25T22:00:00Z"
 end   = "2026-10-28T23:30:00Z"
 basis = "derived: ~48 h + ~25 h at the measured rates"
 
-[[gap]]
+[[block]]
 lane = "ws-rtx4090:0"
+campaign = "treetrain"
+job = "X-074 flat AR s2 (train; preemptible for Stage B overflow)"
+exp = "X-074"
+what = "2026-10-24-ws4090-x074-s2 (6c5e448), started by orch-ws-x074-chain.sh when the K7/K8 tail is terminal"
+state = "committed"
 start = "2026-10-28T23:30:00Z"
-why = "after the K7/K8 tail: Stage B's OVERFLOW card only (its confirmation block moves here if node1 slips past ~Thu 29 12:00Z); otherwise free for the next training"
+end   = "2026-10-31T00:00:00Z"
+basis = "measured 693.3 ms/step (4090 pre-flight) x 252,300 ~ 48.6 h"
 
 [[block]]
 lane = "ws-rtx5080-top:0"
@@ -191,10 +197,16 @@ start = "2026-10-24T18:40:00Z"
 end   = "2026-10-28T03:00:00Z"
 basis = "derived: 88,305 x 0.98 s + ~56 h"
 
-[[gap]]
+[[block]]
 lane = "ws-rtx5080-top:1"
+campaign = "treetrain"
+job = "X-074 flat AR s1 (smoke, then train)"
+exp = "X-074"
+what = "2026-10-24-top-gpu1-x074-s1 (6c5e448), chain-armed on X-072 s2's epoch 100"
+state = "committed"
 start = "2026-10-28T03:00:00Z"
-why = "X-069/X-070 wait for X-067 to read; X-075 6+5 does not fit 16 GB"
+end   = "2026-10-30T19:00:00Z"
+basis = "measured 693.3 ms/step on a 4090 x 1.313 (5080) x 252,300 ~ 64 h"
 
 [[gap]]
 lane = "ws-rtx5080-third:0"
