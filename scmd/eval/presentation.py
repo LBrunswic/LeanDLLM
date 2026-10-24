@@ -4,8 +4,9 @@ The view code (`scmd/data/view/*`, whose source is the view `code_sha`) is not t
 here goes through the assembler's public seams — `V5eAssembler.plan`, `assemble(..., draw=, plan=)`
 (which checks the plan is this load's) and `dataclasses.replace` on what they return.
 
-  * `distractor_draw` (V-B1): the assembler's `draw=` (`U`, `H_match`, `H_top`, or `share`, the
-    eval-side `scmd.eval.hardneg.SharePool`, installed on the assembler only when asked).
+  * `distractor_draw` (V-B1): the assembler's `draw=` (`U`, `H_match`, `H_top`, or `share` /
+    `share_matched`, the eval-side `scmd.eval.hardneg.SharePool`, installed on the assembler only
+    when asked).
   * `k_cap` / `k_fill` (V-B2), PLAN SURGERY: `plan(i, …)`, then `dataclasses.replace(plan, slots,
     tiers, k, n_distractors, n_context)` and `assemble(i, …, plan=)` — π, the handles and every
     pointer id are rebuilt from the new slot list by the assembler itself, so the id layout
@@ -36,7 +37,7 @@ from __future__ import annotations
 from typing import Any
 
 #: V-B1's draws (`DrawConfig.distractor_draw`): the view's three non-default tiers and `share`
-DISTRACTOR_DRAWS = ("U", "H_match", "H_top", "share")
+DISTRACTOR_DRAWS = ("U", "H_match", "H_top", "share", "share_matched")
 
 
 #: V-B3's modes (`DrawConfig.slot_cut`): `prefix` is `collate_v5e`'s cut, every earlier draw
@@ -172,7 +173,7 @@ def assemble(src: Any, row: int, cfg: Any) -> tuple[Any, dict[str, Any]]:
     asm = src.asm
     i, seed, epoch = int(row), cfg.load_seed, cfg.load_epoch
     how = cfg.distractor_draw
-    if how == "share":
+    if how in ("share", "share_matched"):
         from scmd.eval.hardneg import ensure_share_pool
         ensure_share_pool(asm)
     info: dict[str, Any] = {}

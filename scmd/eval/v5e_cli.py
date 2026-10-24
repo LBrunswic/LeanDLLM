@@ -687,8 +687,8 @@ def cmd_v5e_draw(args: argparse.Namespace) -> int:
                         k_cap=int(getattr(args, "k_cap", 0) or 0),
                         k_fill=int(getattr(args, "k_fill", 0) or 0),
                         slot_cut=str(getattr(args, "slot_cut", "prefix") or "prefix"))
-    if dcfg.distractor_draw == "share":
-        # V-B1: the eval-side share draw, installed on THIS source's assembler only when asked
+    if dcfg.distractor_draw in ("share", "share_matched"):
+        # V-B1: the eval-side share draws, installed on THIS source's assembler only when asked
         from scmd.eval.hardneg import ensure_share_pool
         ensure_share_pool(src.asm)
     if dcfg.k_cap or dcfg.k_fill:
@@ -1514,7 +1514,8 @@ def register(sub: Any) -> None:
                    help="Stage B V-B1: the assembler's distractor draw for this job and its text "
                         "controls — U, H_match, H_top (scmd.data.view.distract) or share "
                         "(scmd.eval.hardneg: top idf-weighted overlap of view-hole constants with the "
-                        "target's); '' is the view's own draw (F), every earlier job")
+                        "target's) or share_matched (Amendment 1: each gold slot's shared-constant "
+                        "count matched); '' is the view's own draw (F), every earlier job")
     p.add_argument("--k-cap", type=int, default=0,
                    help="Stage B V-B2: present at most N slots — all gold, then distractors, then "
                         "context, each in the load's slot order (plan surgery, "
