@@ -1,0 +1,28 @@
+schema = 2
+name = "2026-10-25-node1-v6b-view-build"
+created_at = "2026-10-24T23:00:00.000Z"
+until = "2026-11-02T12:00:00.000Z"
+host_id = "node1"
+
+note = """
+WP-O (science audit 2026-10-24): build the v6b encode view with the maintainer's held-out design A (ruled 2026-10-24),
+from the frozen checkout /home/maxbrain/LeanDLLM-wpo-769e45c (branch v6/wp-o-v6b-holdout; pre-registration
+doc/v6b-holdout-2026-10-24.md; split over the database as pre-registered, section 10). CPU only: one python process,
+systemd scope MemoryMax=40G, CPUs 12-31, nice 10, ionice idle-ish; the script waits for >= 45 GB available before the
+build starts and refuses to overwrite an existing view. Steps: build (~18 h, 19.7 GB peak, measured on v6a), splits
+(database, ~80 s / 11 GB), ambient500 core (8 s), audit (57 min), probes (39 min). Output
+/data/scmd/scratch/v6/view/v6b-ml-cst2k-encode (+ eval_populations_v6b.json, cores-v6b); NOT linked under
+/data/scmd/shards and nothing committed — the post-build re-pin is a later commit. Single-process; it does not use the
+REPL pool. Place it where it does not crowd the K7 tree draws or the WP-D P2M heavy phase (your call).
+"""
+
+[[job]]
+id = "v6b-encode-view-design-a"
+title = "WP-O: v6b encode view (design A held-out), splits, core, audit, probes — CPU ~20 h"
+needs_gpu = false
+timeout_s = 172800
+expected_minutes = 1260.0
+expected_minutes_source = "v6a encode pipeline on node1 (doc/v6-view-build-2026-10-19.md §5; logs/build-encode.time): build 18:11:11 + audit 57:26 + probes 39:14, CPU-only (cpu class: node1 i9-14900K E-cores 12-31)"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-wpo-769e45c"
+argv = ["/usr/bin/env", "SPLIT_MODE=a", "TREE=/home/maxbrain/LeanDLLM-wpo-769e45c", "/bin/bash", "/data/scmd/scratch/v6/wp-o/build_v6b.frozen.sh"]
