@@ -1,11 +1,13 @@
 """Stage B M4 instrumentation: `v5e-draw --record-ids` (STAGE-B-SCOPE §2.5), CPU.
 
   * `DrawConfig.record_ids` is recorded in the manifest's `draw` block only when set;
-  * each flat draw then carries, by `scmd.eval.smoke.structural_row`'s own definitions on the FULL
-    canvas, `n_pad_interior`, and — only when the canvas holds an `<eos>` — `first_eos`, `n_eos`,
-    `content_after_eos` and `eos_step` (the step the first `<eos>` was committed at); plus the
-    batch's `steps_taken` and `ids`, the canvas cut after its first `<eos>` (the full canvas when
-    there is none: right of the first `<eos>` an early-exit draw is pad-filled without a model call);
+  * each flat draw then carries `ids`, the canvas cut after its first `<eos>` (the full canvas when
+    there is none), and `n_pad_interior` by `scmd.eval.smoke.structural_row`'s definition ON THAT
+    CUT CANVAS — the region every consumer decodes, so the count is recomputable from `ids` and a
+    position right of the first `<eos>` (which under `compact` is committed from a constant
+    stand-in, not the model — found on the real checkpoint's smoke draw) never counts as a splice;
+    and, only when the canvas holds an `<eos>`, `first_eos`, `n_eos`, `content_after_eos` (on the
+    full canvas, by definition right of the first `<eos>`) and `eos_step`; plus `steps_taken`;
   * nothing else in a record moves;
   * the flag is refused where there is no flat canvas to record (`--sampler tree` / `dv`) and on the
     text controls.
@@ -64,7 +66,7 @@ class Canned:
                                steps_taken=self.steps, trees=None)
 
 
-def test_the_fields_are_smoke_s_structural_row_on_the_full_canvas_and_ids_are_cut_after_eos(box):
+def test_the_fields_are_smoke_s_structural_row_and_ids_are_cut_after_eos(box):
     src, model = box
     key, row = SH.held(src)[0]
     ly = int(src.cfg.ly)
@@ -79,7 +81,8 @@ def test_the_fields_are_smoke_s_structural_row_on_the_full_canvas_and_ids_are_cu
     sa = structural_row(with_eos, vocab_size=src.layout.v_out)
     assert a["ids"] == with_eos[:4] and a["first_eos"] == 3 == sa["first_eos"]
     assert a["n_eos"] == 2 == sa["n_eos"] and a["content_after_eos"] == 1 == sa["content_after_eos"]
-    assert a["n_pad_interior"] == sa["n_pad_interior"] == 2       # positions 1 and 5
+    # position 1 is a splice; position 5 lies right of the first <eos>, which nothing decodes
+    assert a["n_pad_interior"] == structural_row(a["ids"], vocab_size=1)["n_pad_interior"] == 1
     assert a["eos_step"] == res[0][3] and a["steps_taken"] == 7
     sb = structural_row(no_eos, vocab_size=src.layout.v_out)
     assert b["ids"] == no_eos and len(b["ids"]) == ly

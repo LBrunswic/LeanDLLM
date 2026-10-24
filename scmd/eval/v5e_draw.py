@@ -73,9 +73,9 @@ class DrawConfig:
     #: (K, Lp) and the batch. Off (every [S43f] draw) keeps the manifest shape and the records.
     oom_halve: bool = False
     #: Stage B (M4, STAGE-B-SCOPE §2.5): each flat draw also records its canvas's structure
-    #: (`id_fields`): `ids` (the canvas cut after its first `<eos>`), `n_pad_interior`, the batch's
-    #: `steps_taken`, and — only when an `<eos>` exists — `first_eos`, `n_eos`, `content_after_eos`
-    #: and `eos_step`. Off (every earlier draw), a record is exactly what it was.
+    #: (`id_fields`): `ids` (the canvas cut after its first `<eos>`), `n_pad_interior` (on `ids`),
+    #: the batch's `steps_taken`, and — only when an `<eos>` exists — `first_eos`, `n_eos`,
+    #: `content_after_eos` and `eos_step`. Off (every earlier draw), a record is exactly what it was.
     record_ids: bool = False
     #: Stage B G-B2 (STAGE-B-SCOPE §3): the PROOF CANVAS the sampler draws on (it reads its length
     #: off `batch["proof"]`). Every earlier draw is on the model's full `Ly`, deliberately, so the
@@ -188,26 +188,32 @@ def _sampler_at(sampler: Any, canvas: int | None, cfg: DrawConfig, cache: dict) 
 
 def id_fields(ids: Sequence[int], resolved_at: Sequence[int], steps_taken: int, *,
               v_out: int) -> dict[str, Any]:
-    """`DrawConfig.record_ids`'s fields for one canvas. The counts are
-    `scmd.eval.smoke.structural_row`'s, on the FULL canvas (one definition for the smoke dump and
-    the draw record): `n_pad_interior` (`<pad>` strictly inside the live region — what a decoder
-    deletes without trace), and, present only when the canvas holds an `<eos>`, `first_eos`,
-    `n_eos` and `content_after_eos` (live tokens past the first `<eos>`, which every consumer cuts).
-    `eos_step` is the step the first `<eos>` was committed at (`Sampled.resolved_at`), `steps_taken`
-    the batch's. `ids` is the canvas cut after its first `<eos>` (inclusive), or the whole canvas
-    when there is none: under early exit the positions right of the first `<eos>` are pad-filled
-    without a model call and carry nothing (`sample.py`, `SamplerConfig.early_exit`)."""
+    """`DrawConfig.record_ids`'s fields for one canvas, by `scmd.eval.smoke.structural_row`'s
+    definitions (one definition for the smoke dump and the draw record).
+
+    `ids` is the canvas cut after its first `<eos>` (inclusive), or the whole canvas when there is
+    none — the region every consumer decodes. `n_pad_interior` (`<pad>` strictly inside the live
+    region: what the decoder deletes without trace, a splice) is counted ON `ids`, so it is
+    recomputable from the record and a position right of the first `<eos>` never counts: no
+    consumer reads one, and under `compact` a done row's positions there are committed from a
+    constant stand-in rather than the model (and under early exit, pad-filled without a model call;
+    `SamplerConfig.early_exit` / `compact`). Present only when the canvas holds an `<eos>`:
+    `first_eos`, `n_eos` and `content_after_eos` — by definition read on the FULL canvas, right of
+    the first `<eos>`, so a MODEL quantity only for a draw run without `compact` — and `eos_step`,
+    the step the first `<eos>` was committed at (`Sampled.resolved_at`). `steps_taken` is the
+    batch's."""
     from scmd.eval.smoke import structural_row
 
     ids = [int(x) for x in ids]
     row = structural_row(ids, vocab_size=int(v_out))
-    out: dict[str, Any] = {"n_pad_interior": int(row["n_pad_interior"]),
-                           "steps_taken": int(steps_taken)}
+    out: dict[str, Any] = {"steps_taken": int(steps_taken)}
     if "first_eos" in row:
         f = int(row["first_eos"])
         out.update(first_eos=f, n_eos=int(row["n_eos"]),
                    content_after_eos=int(row["content_after_eos"]), eos_step=int(resolved_at[f]))
         ids = ids[:f + 1]
+        row = structural_row(ids, vocab_size=int(v_out))
+    out["n_pad_interior"] = int(row["n_pad_interior"])
     out["ids"] = ids
     return out
 
