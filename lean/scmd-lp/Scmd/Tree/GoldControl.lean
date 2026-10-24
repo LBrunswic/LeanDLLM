@@ -27,8 +27,8 @@ through the path every model tree takes — the renderer, Lean's `tree_print`, t
   (`GoldCmd.admits`).
 * **Link** (`GoldLink`): a premise.
 
-**The accept rule (S50 #20, on branch `v6/wp-o-s50pkg`: `tools/measure/tree_gold_control.py --citations`, default
-`auto` = on with `--source sidecar`).** Each gold print is now verified as a model's tree is: under the gold row's
+**The accept rule (S50 #20, `v6/wp-o-s50pkg @ 590cf20`: `tools/measure/tree_gold_control.py:23,486` [wp-o]
+`--citations`, default `auto` = on with `--source sidecar`).** Each gold print is now verified as a model's tree is: under the gold row's
 BASE at the eval load, through the citation check, and `control.json` records which rule ran (`citations`) and the
 population's `names_sha256`. The reduction here reads the verdicts as observed (`GoldState.verdictOf`), so it is
 unchanged; what reads the rule is the S50 scorer (`Scmd.Score.External.treeControlOk_needs_rule`). The one control
@@ -41,8 +41,8 @@ logged (`Scmd.Evidence.Tree.goldLog`, 2026-10-13) PREDATES the check and is refu
   below the bar — `tt-score` is a separate run whose rows the headline's score plan does not consult;
 * `Scmd.Score.Validity.ok`'s tree conjunct (`validity_tree_needs_control`, `validity_tree_below_bar`) — a Lean
   predicate stating what R11 asks;
-* the scorer that writes `eval.s50_single_verdict.a4` — `v5e-score`'s `s43f_measurements` on branch `v6/wp-o-s50pkg`
-  (`tree_arm_labels`, `tree_control_rows`, `arm_unread`), modelled by `Scmd.Score.External.predictScore`'s
+* the scorer that writes `eval.s50_single_verdict.a4` — `v5e-score`'s `s43f_measurements` at `v6/wp-o-s50pkg @ 590cf20`
+  (`scmd/eval/v5e_score.py:817` [wp-o]; `tree_arm_labels` :595, `tree_control_rows` :610, `arm_unread` :1022), modelled by `Scmd.Score.External.predictScore`'s
   `validity` (`treeControlOk`, `armUnread`), including the two refusals the Python round of 2026-10-24 added: a control
   of another population (`names_sha256`, `treeControlOk_needs_population`) and one produced under another accept rule
   than the stanza's `verify_citations` (`treeControlOk_needs_rule`). At `47b70ba` it had NO tree conjunct and could

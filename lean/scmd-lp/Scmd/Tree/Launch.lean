@@ -49,9 +49,9 @@ def treeRunTiers : List TreeRunTier :=
     ⟨"pilot40m-tree-pe", "pilot_tree_pe", "scmd", .frontier, "configs/pilot40m-tree-pe.toml"⟩,
     ⟨"pilot40m-tree-anc", "pilot_tree_anc", "scmd", .frontier, "configs/pilot40m-tree-anc.toml"⟩ ]
 
-/-- **The S50 draft's `a4` tier has no config.** The fixed draft (WP-O, 2026-10-24, on `v6/wp-o-s50pkg`) keys `a4` by
+/-- **The S50 draft's `a4` tier has no config.** The fixed draft (WP-O, 2026-10-24, `v6/wp-o-s50pkg @ 590cf20`) keys `a4` by
 the explicit placeholder `"PLACEHOLDER:pilot40m-v6-tree"` in `arms_by_tier` ("replace the key with that file's
-run.tier when it lands", doc/v6-gates-draft-2026-10-19.toml `[S50.thresholds]`), = `Scmd.Score.External.a4PlaceholderTier`;
+run.tier when it lands", doc/v6-gates-draft-2026-10-19.toml:198-199 [wp-o]), = `Scmd.Score.External.a4PlaceholderTier`;
 the a0/a1/a8 keys are real tiers. Every tree config in `configs/` is a v5e-era tier (`pilot_tree` = `PILOT_V5E` + the
 tree decoder, core arm `none`). The `47b70ba` draft's key was `"pilot40m-v6-a4"` (`a4DraftTier47b70ba`). -/
 def a4DraftTier : String := "PLACEHOLDER:pilot40m-v6-tree"

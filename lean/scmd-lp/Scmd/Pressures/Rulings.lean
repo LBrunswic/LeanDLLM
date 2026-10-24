@@ -158,8 +158,9 @@ def rLP2 : Ruling where
 
 /-- The sha256 of R-LP-3's section body in `lean/scmd-lp/RULINGS.md`: lines 43-48 exactly as they stand (the two
 bullets — each question the session sent, quoted, and the maintainer's answer in bold quotes — `\n`-terminated),
-627 bytes (`awk 'NR>=43 && NR<=48' RULINGS.md | wc -c`; `… | sha256sum`), recomputed 2026-10-24. R-LP-3 is NOT yet
-in a commit of the file (fbf053c holds R-LP-0…R-LP-2), so its provenance is this digest. -/
+627 bytes (`awk 'NR>=43 && NR<=48' RULINGS.md | wc -c`; `… | sha256sum`), recomputed 2026-10-24 (round 9) from the
+working tree and from `git show f1ad999:lean/scmd-lp/RULINGS.md`, which agree. R-LP-3 is in the file as committed at
+`f1ad999` (`fbf053c` holds R-LP-0…R-LP-2 only); its provenance is that commit, and this digest pins the bytes. -/
 def rLP3BlockSha : String := "4338b9e82ec840180030a12687bdbcb23ec42904891a265530f39c2b5d32d4d3"
 
 /-- **R-LP-3, first confirmation** (maintainer, 2026-10-24): R-LP-2 extends to the tree decoder's GPU link. The
@@ -170,7 +171,8 @@ premise BY RULING (this observation), not by the session's reading of R-LP-2. sr
 def rLP3Tree : Ruling where
   id := "human:11 R-LP-3 tree-GPU-same-ruling (maintainer, 2026-10-24)"
   date := "2026-10-24"
-  ref := "lean/scmd-lp/RULINGS.md:43-45 (R-LP-3, first bullet; section body sha256 " ++ rLP3BlockSha ++ ")"
+  ref := "lean/scmd-lp/RULINGS.md:43-45 (R-LP-3, first bullet; section body sha256 " ++ rLP3BlockSha ++
+    "; committed at f1ad999)"
   words := "Yes, same ruling [answer to: \"R-LP-2 says the GPU stays perfect arithmetic. I extended that to the " ++
     "tree decoder's GPU link (TreeGpuIdeal) … Confirm?\"; RULINGS.md:44-45: R-LP-2 covers every GPU computation, " ++
     "the tree decoder included]"
@@ -182,7 +184,8 @@ internal-detail name is outside BASE unless it is itself a slot or core constant
 def rLP3Cite : Ruling where
   id := "human:12 R-LP-3 exempt-shown-slots (maintainer, 2026-10-24)"
   date := "2026-10-24"
-  ref := "lean/scmd-lp/RULINGS.md:46-48 (R-LP-3, second bullet; section body sha256 " ++ rLP3BlockSha ++ ")"
+  ref := "lean/scmd-lp/RULINGS.md:46-48 (R-LP-3, second bullet; section body sha256 " ++ rLP3BlockSha ++
+    "; committed at f1ad999)"
   words := "Exempt shown slots [answer to: \"Keep the rule or exempt internal names that are themselves slots?\"; " ++
     "RULINGS.md:47-48: an internal-detail name (e.g. S.eq_3) is outside BASE unless it is itself a slot or core " ++
     "constant of the candidate's BASE]"
@@ -191,9 +194,10 @@ theorem rLP2_cites_block :
     rLP2.ref = "lean/scmd-lp/RULINGS.md:35 (R-LP-2, the quoted block; sha256 " ++ rLP2BlockSha ++
       "; committed at fbf053c)" := rfl
 theorem rLP3_cites_block :
-    rLP3Tree.ref = "lean/scmd-lp/RULINGS.md:43-45 (R-LP-3, first bullet; section body sha256 " ++ rLP3BlockSha ++ ")" ∧
+    rLP3Tree.ref = "lean/scmd-lp/RULINGS.md:43-45 (R-LP-3, first bullet; section body sha256 " ++ rLP3BlockSha ++
+    "; committed at f1ad999)" ∧
     rLP3Cite.ref = "lean/scmd-lp/RULINGS.md:46-48 (R-LP-3, second bullet; section body sha256 " ++ rLP3BlockSha ++
-      ")" := ⟨rfl, rfl⟩
+    "; committed at f1ad999)" := ⟨rfl, rfl⟩
 
 /-- **The human log**: each ruling's id and its observation, in log order. Observation 5 is D-B5
 (`Scmd.Corpus.Parity.dB5Ruling`), recorded where it was made; 10-12 are R-LP-2 and R-LP-3's two confirmations. -/
@@ -363,15 +367,18 @@ theorem pending_untested (sha : String → String) (id : String) (h : id ∈ pen
 
 /-! ## What each permanent premise rests on
 
-The premises register (`ScmdReal.Pipeline.premises`) holds statements no log is ever replayed against. Each cites
-exactly what it rests on — and only a maintainer's words are a ruling:
+The premises register (`ScmdReal.Pipeline.premises`) holds THREE statements no log is ever replayed against. Each
+cites exactly what it rests on — and only a maintainer's words are a ruling:
 
 * `ScmdReal.Gpu.GpuLinkIdeal` — rulings R-LP-1 (`rGpuEps`) and R-LP-2 (`rLP2`);
 * `ScmdReal.Tree.TreeGpuIdeal` — R-LP-2 (`rLP2`) as extended to the tree decoder by R-LP-3's first confirmation
   (`rLP3Tree`);
-* `Scmd.Pressures.FloatIeeePremise` — not a ruling: the IEEE 754-2008 semantics of Lean's `Float`;
 * `Scmd.Score.External.Sha256CollisionResistant` (from which `DrawDigestFaithful` / `VerdictDigestFaithful` are
   DERIVED) — not a ruling: the standard cryptographic assumption, sha256 collision resistance.
+
+Round 7's fourth, `Scmd.Pressures.FloatIeeePremise`, is no longer a premise: it is the THEOREM
+`Scmd.Pressures.floatIeee` (Lean v4.34.0's logical `Float` model), so it cites no basis and its round-7 basis
+(`floatIeeeBasis`) is removed.
 
 Both GPU premises equate the card's output with the `ScmdReal` model's. The rulings make the ARITHMETIC exact; the
 premise also carries the fidelity of `ScmdReal`'s transcription of the PyTorch code, which is reviewed against
@@ -405,15 +412,6 @@ def treeGpuIdealBasis : PremiseBasis where
     "R-LP-3 (" ++ rLP3Tree.ref ++ ", \"Yes, same ruling\"); the premise also carries the fidelity of " ++
     "ScmdReal.Tree's transcription of decode_tree (reviewed against file:line, not ruled)"
 
-/-- `FloatIeeePremise`: IEEE 754 binary64 comparison, as Lean's `Float` documents it. -/
-def floatIeeeBasis : PremiseBasis where
-  kind := .standard "IEEE 754 binary64 comparison"
-    ("Lean's `Float` is \"64-bit floating-point numbers\" with IEEE 754 semantics (Init/Data/Float.lean, toolchain " ++
-     "v4.34.0: `Float.beq`/`Float.lt` are `@[extern \"lean_float_beq\"]`/`\"lean_float_decLt\"`, the C `==`/`<` on " ++
-     "`double`); IEEE 754-2008 §5.11: comparisons are exact, `x == y` with `0 < x` gives `0 < y`")
-  text := "NOT a ruling: the IEEE 754-2008 semantics of Lean's Float comparison (Init/Data/Float.lean @ v4.34.0, the " ++
-    "@[extern] C double ==/< the kernel cannot reduce; IEEE 754-2008 §5.11, comparison is exact)"
-
 /-- `Sha256CollisionResistant`: the standard cryptographic assumption. -/
 def sha256Basis : PremiseBasis where
   kind := .standard "sha256 collision resistance"
@@ -436,9 +434,8 @@ theorem gpuBases_corroborated (sha : String → String) :
 theorem rLP3Cite_corroborated (sha : String → String) : sourceStatus sha rLP3Cite.id = .corroborated :=
   ruling_sources_corroborated sha _ (by decide)
 
-/-- Neither standard premise cites a ruling. -/
-theorem standard_bases_not_rulings :
-    (∃ n s, floatIeeeBasis.kind = .standard n s) ∧ (∃ n s, sha256Basis.kind = .standard n s) :=
-  ⟨⟨_, _, rfl⟩, ⟨_, _, rfl⟩⟩
+/-- The standard premise cites no ruling. -/
+theorem standard_bases_not_rulings : ∃ n s, sha256Basis.kind = .standard n s :=
+  ⟨_, _, rfl⟩
 
 end Scmd.Pressures

@@ -53,9 +53,17 @@ The premises and their exact sources (`ruling` is the basis's `text`; the human 
 
 | premise | basis | source |
 |---|---|---|
-| `ScmdReal.Gpu.GpuLinkIdeal` | `gpuIdealBasis` (`Rulings.lean:395`), a RULING | `RULINGS.md` R-LP-1 ("neglecting the float point arithmetic error") and R-LP-2 ("Keep gpu approximation as perfect arithmetic from now. …", block sha256 `5ec0cd07…21bc`); also carries the transcription's fidelity, reviewed against `file:line`, not ruled |
-| `ScmdReal.Tree.TreeGpuIdeal` | `treeGpuIdealBasis` (`Rulings.lean:402`), a RULING | R-LP-2 plus R-LP-3's confirmation "Yes, same ruling" (block sha256 `4338b9e8…d4d3`); also carries `decode_tree`'s transcription fidelity |
-| `Scmd.Score.External.Sha256CollisionResistant` | `sha256Basis` (`Rulings.lean:418`), a STANDARD, not a ruling | FIPS 180-4; `DrawDigestFaithful`/`VerdictDigestFaithful` are DERIVED from it (`drawDigestFaithful_of_cr`, `verdictDigestFaithful_of_cr`); used only under the open #23 |
+| `ScmdReal.Gpu.GpuLinkIdeal` | `gpuIdealBasis` (`Rulings.lean:402`), a RULING | `RULINGS.md` R-LP-1 ("neglecting the float point arithmetic error") and R-LP-2 ("Keep gpu approximation as perfect arithmetic from now. …", block sha256 `5ec0cd07…21bc`); also carries the transcription's fidelity, reviewed against `file:line`, not ruled |
+| `ScmdReal.Tree.TreeGpuIdeal` | `treeGpuIdealBasis` (`Rulings.lean:409`), a RULING | R-LP-2 plus R-LP-3's confirmation "Yes, same ruling" (block sha256 `4338b9e8…d4d3`); also carries `decode_tree`'s transcription fidelity |
+| `Scmd.Score.External.Sha256CollisionResistant` | `sha256Basis` (`Rulings.lean:416`), a STANDARD, not a ruling | FIPS 180-4; `DrawDigestFaithful`/`VerdictDigestFaithful` are DERIVED from it (`drawDigestFaithful_of_cr`, `verdictDigestFaithful_of_cr`); used only under the open #23 |
+
+**Round 9 (2026-10-24)** moved no register (12 open, 19 evidenced, 14 closed, 2 refuted, 3 premises). It pinned
+the #20 model's Python to a commit (`v6/wp-o-s50pkg @ 590cf20`, checked by `tools/check-pins.sh`). It made the
+scorer's draw lookup base-aware, as `verdict_of` is (`Scmd.Score.External.lookup3`, `drawRefused`, `twoBase_lookup`):
+flat and code-tree records both carry `base`, and only a base-less record is refused where two BASEs disagree. It
+replayed the guard the verifier model reads, `textGuardU`, two-sided at Python's own classes on #22's log
+(`Scmd.Evidence.DiffTextGuardU`, `Smoke/DiffTextGuardU.lean`; reported beside #22, folded into no register). The
+bridge's report-only `eval.s50_bridge_reference_rule` row is not modelled (the model predicts no row for it).
 
 Round 7's `FloatIeeePremise` is now a **theorem** (`Scmd.Pressures.floatIeee`, from Lean v4.34.0's logical `Float`
 model), so #37 is closed with no premise (`ptrNotBlind_tolerant_holds`). Round 6's 40 =
@@ -100,14 +108,22 @@ No evidence status refutes today (`Evidence.evidenceStatuses_now`).
 - Lean `v4.34.0`
 - Mathlib `5ed2965` (the v4.34.0 tag; the same pin as v6b and the v6a corpus)
 - scmd-bench `ed45d7f`
-- source of the Python being formalised: this worktree, `v6/gen1` @ `47b70ba`
+- source of the Python being formalised: this worktree, `v6/gen1` @ `47b70ba` (unmarked `src:` lines), and for every
+  line marked **[wp-o]** — the S50 citation check (#20, R-LP-3), the BASE digest and the base-aware verdict lookup, the
+  accept-rule and tree-control refusals, the sidecars, the fixed S50 draft — **`v6/wp-o-s50pkg @ 590cf20`**
+  (`Scmd.Verify.wpoCommit`, in `~/LeanDLLM-s50pkg`; `54135c7` above it is doc-only), file:line AT that commit
 
 `tools/check-pins.sh` checks:
 - Core byte identity;
 - the toolchain;
 - every dependency revision;
 - a sample of the `@mirror` constants against the Python: 9 `Geometry` numbers and 3 identity strings (tokenizer
-  id, view id, trainable count). The other `@mirror` tags are transcriptions checked by review, not by script.
+  id, view id, trainable count). The other `@mirror` tags are transcriptions checked by review, not by script;
+- the [wp-o] pin: `git -C ~/LeanDLLM-s50pkg cat-file -e 590cf20` (override the checkout with `SCMD_S50PKG`), the
+  sha256 AT that commit of `scmd/lean/v5e_verify.py`, `scmd/eval/v5e_score.py` and the S50 draft
+  (`Scmd.Verify.wpoVerifySha256`, `wpoScoreSha256`, `wpoDraftSha256`), and that each Python name the [wp-o] notes cite
+  (`citation_verdict`, `cites_outside_base`, `verdict_of`, `VerdictMap.lookup`, `base_fields`, `tree_record`,
+  `verdict_rule`, `load_bridge_reference`, … 66 anchors) is defined at the cited line AT that commit.
 
 ## Build and check
 
@@ -115,7 +131,7 @@ On node1 (shared with live jobs) run everything at `nice -n 10`, with at most 4 
 
 ```
 lake exe cache get                       # Mathlib oleans
-nice -n 10 lake build                    # Core, Scmd, ScmdReal (+ the v6b packages): 9,074 jobs
+nice -n 10 lake build                    # Core, Scmd, ScmdReal (+ the v6b packages): 9,075 jobs
 lake env lean Check.lean                 # #print axioms of every theorem, then the register check
 tools/check-pins.sh
 ```
@@ -134,6 +150,7 @@ tools/check-pins.sh
 | `Readbacks.lean` | every recorded read-back behind a corroborated registry status (36 checks) |
 | `Evidence.lean [harness…]` | the Lean-literal evidence logs, from the bytes: `trainRows` (#7), `stepTokens` (#11: corroborated from the drained canvases; the dense model refuted), `hashes` (#2/#3, scripts re-run), `universeRule` (#6), `slotLayout` (#5), `sidecar` (#30), `gold` (#31), `grammar` (#26); the default run re-runs `grammar_table.py`, `train_rows.py`, `universe_rule.py`, `slot_layout.py` (`SCMD_EVIDENCE_FULL=1` adds the stride-5 grammar check) |
 | `DiffTextGuard.lean [LOG]` | #22 over `textguard/obs.tsv` (2,694,712 texts, ~30 min); given `dense/names.tsv`, #21's name scan |
+| `DiffTextGuardU.lean [LOG] [TABLE]` | #22's uclass instance, two-sided, over the same log at Python's classes (`textguard/uclass.tsv`, from `tools/evidence/uclass_table.py`; ~40 min) |
 | `DiffDense.lean [LOG]` | #21 over `dense/inversion.tsv` (30,000 candidates) |
 | `DiffBuckets.lean [DIR]` | #9 over `buckets/` (1,104,438 keys, 2 epochs) |
 | `DiffAssembly.lean [DUMP] [SHARD]` | #12, #17, #19 over `assembly/dump.tsv`, inputs re-decoded from the shard |
@@ -151,9 +168,9 @@ Rules:
 - a claim not yet proved or replayed is a named `…Claim : Prop` on an open register; a premise (never replayed, by
   ruling) is on the premises register, never on a claim list;
 - every theorem depends on at most the standard three (`propext`, `Classical.choice`, `Quot.sound`); `Core`'s on
-  `propext` at most. `Check.lean` is generated from the environment and lists every source theorem (**1,352** on
-  2026-10-24 after round 8: 116 on no axiom, 179 on `propext`, 5 on `Quot.sound`, 154 on `propext, Quot.sound`,
-  898 on all three; then `claims: 12 open, 19 evidenced, 14 closed, 2 refuted; premises: 3`; `ObservableHeavy`'s 3,
+  `propext` at most. `Check.lean` is generated from the environment and lists every source theorem (**1,364** on
+  2026-10-24 after round 9: 119 on no axiom, 181 on `propext`, 5 on `Quot.sound`, 154 on `propext, Quot.sound`,
+  905 on all three; then `claims: 12 open, 19 evidenced, 14 closed, 2 refuted; premises: 3`; `ObservableHeavy`'s 3,
   outside the roots, are on all three as well).
   `Classical.choice` enters the pure `Scmd` lemmas through `simp`/`omega`/`decide`, so "propext only" is not claimed
   of them);

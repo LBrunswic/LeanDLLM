@@ -42,8 +42,9 @@ predicts the reachable set from the verifier's verdict on every (target, battery
 carries every flag argparse requires (`--release`, `--scmd-bench`, `--spec`, `--out`), and its actuator admits only a
 complete one whose pins pass.
 
-**WP-O (2026-10-24, `v6/wp-o-s50pkg`).** Lines marked [wp-o] are that branch's working tree in `~/LeanDLLM-s50pkg` at
-the end of the 2026-10-24 Python round (see commit on v6/wp-o-s50pkg); unmarked lines are `47b70ba`. Four changes,
+**WP-O (2026-10-24, `v6/wp-o-s50pkg @ 590cf20`).** Lines marked [wp-o] are file:line AT commit `590cf20` of branch
+`v6/wp-o-s50pkg` in `~/LeanDLLM-s50pkg` (`Scmd.Verify.wpoCommit`; `tools/check-pins.sh` checks the commit and the
+named functions' lines); unmarked lines are `47b70ba`. Four changes,
 modelled here (the fourth: **the accept rule** — `verify_citations = "on"` makes every verdict file read, and the tree
 gold control, carry the citation check's rule, `acceptRuleOk`, `validity_accept_rule`, `treeControlOk_needs_rule`):
 * **R11 at the scorer (#33).** A stanza's `tree_arms` (and any arm drawn by a `TreeSampler`) are read through the
@@ -51,8 +52,18 @@ gold control, carry the citation check's rule, `acceptRuleOk`, `validity_accept_
   fails the tree arms — only they — are `undecided` (`ValidityOut.armUnread`, `unreadOf`). Proved:
   `tree_arm_decided_needs_control`, `declared_tree_arm_decided_needs_control`, and for what the scorer actually writes
   under `ScoreLink`, `observed_tree_arm_needs_control`; `Scmd.Tree.GoldControl.r11Scorer` closes `R11ScorerClaim`.
-* **The verdict key carries the BASE digest (#20).** `readVerdicts3` keys `(target, proof_sha, base)`; the scorer's
-  two-part lookup is refused where two BASEs disagree (`ambiguous`).
+* **The verdict key carries the BASE digest (#20), and the lookup is BASE-AWARE (round 8).** `readVerdicts3` keys
+  `(target, proof_sha, base)`; every draw record — flat (`base_fields`, `v5e_draw.py:483`) and code-tree
+  (`tree_record`, `:508`) — carries its `base`, and `drawVerdict` reads `lookup3` of the record's own `base`
+  (`verdict_of`, `v5e_score.py:138`; `VerdictMap.lookup`, `v5e_verify.py:1137`), so one text verified under two BASEs
+  is answered per BASE (`twoBase_lookup`). Only a record WITHOUT a `base` falls back to the two-part key, refused
+  where two BASEs disagree (`lookupRefused`, `drawRefused`; `VerifyError` → exit 1).
+* **The bridge's accept rule is report-only and NOT modelled.** `eval.s50_bridge_reference_rule`
+  (`v5e_score.py:1082`, emitted as `eval.s43f_bridge_reference_rule` and renamed under the draft) carries
+  `{arm, reference, mixed}` from `load_bridge_reference`'s `reference_rule` (`v5e_cli.py:1209`; `BRIDGE_RULE_PRE_S50`
+  :1206 when the reference's meta records none). It is in no `required_measurements`, the model predicts no row for
+  it, so it is never compared; the bridge reference stays model state (`bridgeGain`). A bridge that mixes accept
+  rules is therefore disclosed by the Python and invisible here — recorded, not closed.
 * **Provenance (#23).** Every input is hashed (`InputFile`, the `input_sha256` row: a sidecar mismatch leaves every
   arm unread) and a verdict file whose sidecar disagrees is refused. `CampaignIsObservedClaim` then splits into
   computed hash checks, ONE premise — sha256 collision resistance, the standard cryptographic assumption
@@ -198,7 +209,7 @@ def FloorLink (E : Core.External floorSurface) (R : E.State → FloorState → P
 `UNVERIFIED`), here `rejected`. -/
 def verdictOfName (s : String) : Verdict := (Verdict.ofName? s).getD .rejected
 
-/-- A verdict line's key (`verdict_key`, WP-O): `((target, proof_sha), base digest)` — `none` for a line without a
+/-- A verdict line's key (`verdict_key`, `scmd/lean/v5e_verify.py:1154` [wp-o]): `((target, proof_sha), base digest)` — `none` for a line without a
 citation check. -/
 abbrev VKey := (String × String) × Option String
 
@@ -206,8 +217,8 @@ def VerdictRecord.vkey (r : Scmd.Store.VerdictRecord) : VKey := ((r.target, r.pr
 
 /-- `read_verdicts` (WP-O): `(target, proof_sha, base) ↦ verdict` over several files, the FIRST answer kept, and the
 number of keys two answers disagree on (verdict CONFLICTS: verification must be a function of (target, text,
-BASE); two BASEs answering one text differently is not a conflict). src: scmd/lean/v5e_verify.py (`read_verdicts`,
-`VerdictMap`) -/
+BASE); two BASEs answering one text differently is not a conflict). src: scmd/lean/v5e_verify.py:1159 [wp-o]
+(`read_verdicts`; `VerdictMap` :1089, `_put` :1105) -/
 def readVerdicts3 (files : List (List Scmd.Store.VerdictRecord)) : List (VKey × String) × Nat :=
   let step := fun (acc : List (VKey × String) × List VKey) (r : Scmd.Store.VerdictRecord) =>
     let k := VerdictRecord.vkey r
@@ -227,20 +238,52 @@ def readVerdicts (files : List (List Scmd.Store.VerdictRecord)) : List ((String 
 def ambiguous (m : List (VKey × String)) (k : String × String) : Bool :=
   ((m.filter (fun e => e.1.1 == k)).map (·.2)).eraseDups.length > 1
 
-/-- A draw's verdict: `decode_error` when the draw carries a decode error or no text; else the verdict of
-`(target, proof_sha)`, and `unverified` when no file answers it (never verified is never a pass) or the line carries
-no sha (Python looks up `(target, None)`, which no verdict file holds). src: scmd/eval/v5e_score.py:127-131 -/
-def drawVerdict (verdicts : List ((String × String) × String)) (d : Scmd.Store.DrawRecord) : Verdict :=
+/-- `VerdictMap.lookup(target, proof_sha, base)` — the scorer's BASE-AWARE lookup (S50 #20, round 8).
+src: scmd/lean/v5e_verify.py:1137 [wp-o] (`VerdictMap.lookup`), scmd/eval/v5e_score.py:138 [wp-o] (`verdict_of`).
+* `base = some b` (a record carrying its BASE — a flat record's `base_fields`, a code-tree record's `tree_record`,
+  `v5e_draw.py:483,508`): the line under `b`; a line written WITHOUT a citation check (`base` none) answers only when
+  NO based line exists for the `(target, proof_sha)` (an old campaign). A based line under ANOTHER digest never
+  answers.
+* `base = none` (a record drawn before S50): the base-less line if there is one, else the two-part key — the first
+  based answer, which is THE answer when every BASE agrees; where two BASEs disagree Python RAISES, and the scorer's
+  refusal (`prep`, `lookupRefused`) fires before this value is ever read. -/
+def lookup3 (m : List (VKey × String)) (t sha : String) : Option String → Option String
+  | some b => match m.lookup ((t, sha), some b) with
+    | some v => some v
+    | none => if m.any (fun e => e.1.1 == (t, sha) && e.1.2.isSome) then none else m.lookup ((t, sha), none)
+  | none => match m.lookup ((t, sha), none) with
+    | some v => some v
+    | none => ((m.find? (fun e => e.1.1 == (t, sha))).map (·.2))
+
+/-- The lookup `VerdictMap` REFUSES (`VerifyError`, exit 1; `cmd_v5e_score` turns it into `SystemExit`): a record
+WITHOUT a BASE, no base-less line for its `(target, proof_sha)`, and two BASEs that answered it differently. A record
+carrying its BASE is never refused — one text verified under two BASEs (an `a0+deps_removed` job beside its `a0`
+headline) is answered per BASE. src: scmd/lean/v5e_verify.py:1113,1137 [wp-o] (`_resolve`, `lookup`) -/
+def lookupRefused (m : List (VKey × String)) (t sha : String) : Option String → Bool
+  | some _ => false
+  | none => (m.lookup ((t, sha), none)).isNone && ambiguous m (t, sha)
+
+/-- A draw's verdict: `decode_error` when the draw carries a decode error or no text; else `lookup3` of
+`(target, proof_sha, base)`, and `unverified` when no line answers it (never verified is never a pass) or the line
+carries no sha (Python looks up `(target, None)`, which no verdict file holds). src: scmd/eval/v5e_score.py:152-175
+[wp-o] (`join`, through `verdict_of` :138) -/
+def drawVerdict (verdicts : List (VKey × String)) (d : Scmd.Store.DrawRecord) : Verdict :=
   match d.decodeError, d.text, d.proofSha with
-  | none, some _, some sha => match verdicts.lookup (d.target, sha) with
+  | none, some _, some sha => match lookup3 verdicts d.target sha d.base with
     | some v => verdictOfName v
     | none => .unverified
   | none, some _, none => .unverified
   | _, _, _ => .decodeError
 
+/-- A draw the scorer's lookup refuses (`lookupRefused` of its key): only a decoded draw is looked up. -/
+def drawRefused (verdicts : List (VKey × String)) (d : Scmd.Store.DrawRecord) : Bool :=
+  match d.decodeError, d.text, d.proofSha with
+  | none, some _, some sha => lookupRefused verdicts d.target sha d.base
+  | _, _, _ => false
+
 /-- `join`: per target, in draw order, each draw's `drawVerdict`. `none` when a draw index repeats for a target
-(`ScoreError`: two jobs were concatenated). src: scmd/eval/v5e_score.py:118-140 -/
-def join (draws : List Scmd.Store.DrawRecord) (verdicts : List ((String × String) × String)) :
+(`ScoreError`: two jobs were concatenated). src: scmd/eval/v5e_score.py:118-140; `:152` [wp-o] -/
+def join (draws : List Scmd.Store.DrawRecord) (verdicts : List (VKey × String)) :
     Option (List (String × List Verdict)) :=
   let keys := (draws.map (·.target)).eraseDups
   keys.mapM fun k =>
@@ -250,8 +293,9 @@ def join (draws : List Scmd.Store.DrawRecord) (verdicts : List ((String × Strin
     else some (k, (xs.mergeSort (fun a b => decide (a.1 ≤ b.1))).map Prod.snd)
 
 /-- `load_controls`' counts of one control job: draws marked `excluded` are skipped (never scored); each other draw
-scores its `drawVerdict` against that control's verdict file; `(n, accepted)`. src: scmd/eval/v5e_cli.py:1083-1110 -/
-def controlCounts (draws : List Scmd.Store.DrawRecord) (verdicts : List ((String × String) × String)) : Nat × Nat :=
+scores its `drawVerdict` (base-aware, `verdict_of`) against that control's verdict file; `(n, accepted)`.
+src: scmd/eval/v5e_cli.py:1083-1110, and at `v6/wp-o-s50pkg @ 590cf20` `load_controls` :1263 (`verdict_of` :1289) [wp-o] -/
+def controlCounts (draws : List Scmd.Store.DrawRecord) (verdicts : List (VKey × String)) : Nat × Nat :=
   let scored := draws.filter (fun d => d.excluded.isNone)
   (scored.length, scored.countP (fun d => drawVerdict verdicts d == .accepted))
 
@@ -320,10 +364,60 @@ theorem readVerdicts_mem {files : List (List Scmd.Store.VerdictRecord)} {k : Str
   rw [← he.1, ← h1]
   rfl
 
-/-- An `accepted` draw verdict is a verdict line `accepted` for the draw's `(target, proof_sha)`. -/
-theorem drawVerdict_accepted {m : List ((String × String) × String)} {d : Scmd.Store.DrawRecord}
+/-- A `lookup` hit is an entry of the map (three-part keys). -/
+theorem mem_of_lookupV {k : VKey} {v : String} :
+    ∀ {m : List (VKey × String)}, m.lookup k = some v → (k, v) ∈ m
+  | [], h => by cases h
+  | (k', v') :: m, h => by
+    simp only [List.lookup] at h
+    by_cases hk : k = k'
+    · subst hk
+      simp only [beq_self_eq_true] at h
+      cases h
+      exact List.mem_cons_self ..
+    · have : (k == k') = false := by simpa using hk
+      simp only [this] at h
+      exact List.mem_cons_of_mem _ (mem_of_lookupV h)
+
+/-- `lookup3` answers with some entry of the map for the key's `(target, proof_sha)`. -/
+theorem lookup3_mem {m : List (VKey × String)} {t sha : String} {b : Option String} {v : String}
+    (h : lookup3 m t sha b = some v) : ∃ b', (((t, sha), b'), v) ∈ m := by
+  have hl : ∀ {k : VKey} {w : String}, m.lookup k = some w → (k, w) ∈ m := fun hk => mem_of_lookupV hk
+  cases b with
+  | some b =>
+    unfold lookup3 at h
+    simp only at h
+    cases h1 : m.lookup ((t, sha), some b) with
+    | some w => rw [h1] at h; cases h; exact ⟨_, hl h1⟩
+    | none =>
+      rw [h1] at h
+      simp only at h
+      by_cases h2 : m.any (fun e => e.1.1 == (t, sha) && e.1.2.isSome) = true
+      · rw [if_pos h2] at h; cases h
+      · rw [if_neg h2] at h; exact ⟨_, hl h⟩
+  | none =>
+    unfold lookup3 at h
+    simp only at h
+    cases h1 : m.lookup ((t, sha), none) with
+    | some w => rw [h1] at h; cases h; exact ⟨_, hl h1⟩
+    | none =>
+      rw [h1] at h
+      simp only at h
+      cases hf : m.find? (fun e => e.1.1 == (t, sha)) with
+      | none => rw [hf] at h; cases h
+      | some e =>
+        rw [hf] at h
+        simp only [Option.map_some, Option.some.injEq] at h
+        have he := List.mem_of_find?_eq_some hf
+        have hk : e.1.1 = (t, sha) := by simpa using List.find?_some hf
+        refine ⟨e.1.2, ?_⟩
+        rw [← h, ← hk]
+        exact he
+
+/-- An `accepted` draw verdict is a verdict line `accepted` for the draw's `(target, proof_sha)`, under some BASE. -/
+theorem drawVerdict_accepted {m : List (VKey × String)} {d : Scmd.Store.DrawRecord}
     (h : drawVerdict m d = .accepted) :
-    ∃ sha v, d.proofSha = some sha ∧ ((d.target, sha), v) ∈ m ∧ verdictOfName v = .accepted := by
+    ∃ sha b v, d.proofSha = some sha ∧ (((d.target, sha), b), v) ∈ m ∧ verdictOfName v = .accepted := by
   cases he : d.decodeError with
   | some _ => simp [drawVerdict, he] at h
   | none =>
@@ -334,9 +428,40 @@ theorem drawVerdict_accepted {m : List ((String × String) × String)} {d : Scmd
       | none => simp [drawVerdict, he, ht, hs] at h
       | some sha =>
         simp only [drawVerdict, he, ht, hs] at h
-        cases hl : m.lookup (d.target, sha) with
+        cases hl : lookup3 m d.target sha d.base with
         | none => simp [hl] at h
-        | some v => simp only [hl] at h; exact ⟨sha, v, rfl, mem_of_lookup hl, h⟩
+        | some v =>
+          simp only [hl] at h
+          obtain ⟨b, hb⟩ := lookup3_mem hl
+          exact ⟨sha, b, v, rfl, hb, h⟩
+
+/-- **A draw carrying its BASE reads its own BASE's line** (`verdict_of`, round 8): with a line under `b`, that line
+answers, whatever another BASE answered for the same text — the `a0` / `a0+deps_removed` case. -/
+theorem lookup3_own_base {m : List (VKey × String)} {t sha b v : String}
+    (h : m.lookup ((t, sha), some b) = some v) : lookup3 m t sha (some b) = some v := by
+  simp [lookup3, h]
+
+/-- **A based line under another digest never answers a based draw.** -/
+theorem lookup3_other_base_none {m : List (VKey × String)} {t sha b : String}
+    (hown : m.lookup ((t, sha), some b) = none) (hbased : m.any (fun e => e.1.1 == (t, sha) && e.1.2.isSome) = true) :
+    lookup3 m t sha (some b) = none := by
+  simp [lookup3, hown, hbased]
+
+/-- **A based draw is never refused** by the lookup. -/
+theorem lookupRefused_based (m : List (VKey × String)) (t sha b : String) : lookupRefused m t sha (some b) = false :=
+  rfl
+
+/-- One text verified under two BASEs (the draft campaign's `a0` / `a0+deps_removed` pair, round 8's
+`test_s50_looks_each_draw_up_under_its_own_base`): accepted under one, `refused_citation` under the other. -/
+def twoBaseMap : List (VKey × String) :=
+  [((("T", "s"), some "b0"), "accepted"), ((("T", "s"), some "b1"), "refused_citation")]
+
+/-- **Each draw is answered under its own BASE; a base-less draw is refused; a third BASE is unverified** —
+`VerdictMap.lookup`'s three cases, computed. -/
+theorem twoBase_lookup :
+    lookup3 twoBaseMap "T" "s" (some "b0") = some "accepted" ∧
+      lookup3 twoBaseMap "T" "s" (some "b1") = some "refused_citation" ∧
+      lookupRefused twoBaseMap "T" "s" none = true ∧ lookup3 twoBaseMap "T" "s" (some "b2") = none := by decide
 
 /-! ## The model state -/
 
@@ -352,7 +477,7 @@ def Boot.Lawful (B : Boot) : Prop :=
 
 /-- The fields of the slice's TREE gold control (`tools/measure/tree_gold_control.py`'s `control.json`) the scorer
 reads (`load_tree_control`, `tree_control_rows`): `limit` is `0` when the run was not a `--limit` sample.
-src: scmd/eval/v5e_score.py:796, :609 [wp-o] (`load_tree_control`, `tree_control_rows`; on branch `v6/wp-o-s50pkg`) -/
+src: scmd/eval/v5e_score.py:797, :610 [wp-o] (`load_tree_control`, `tree_control_rows`) -/
 structure TreeDoc where
   nTargets : Nat
   accepted : Nat
@@ -371,19 +496,19 @@ structure TreeDoc where
 
 /-- The accept rule one verdict file the scorer read was written under (`v5e_cli.verdict_rule`): its meta's
 `citations` (`none` when the meta is absent or predates the field) and how many of its lines carry no BASE digest.
-src: scmd/eval/v5e_cli.py:1297 [wp-o] (`verdict_rule`; on branch `v6/wp-o-s50pkg`, see commit on v6/wp-o-s50pkg) -/
+src: scmd/eval/v5e_cli.py:1308 [wp-o] (`verdict_rule`) -/
 structure VerdictRule where
   citations : Option String
   unbased : Nat := 0
   deriving DecidableEq, Repr, Inhabited
 
-/-- @mirror scmd.eval.v5e_score.CITATIONS_ON -/
+/-- @mirror scmd.eval.v5e_score.CITATIONS_ON (`v5e_score.py:709` [wp-o]) -/
 def citationsOn : String := "on"
 
 /-- `accept_rule_row`'s verdict (S50 #20): under `verify_citations = "on"`, every verdict file read — the headline's,
 the ablated jobs' and the slice's control verdicts — records `citations = "on"` and carries no line without a BASE,
 and at least one was read; any other pre-registered rule is unknown to the scorer and fails.
-src: scmd/eval/v5e_score.py:711 [wp-o] (`accept_rule_row`; on branch `v6/wp-o-s50pkg`) -/
+src: scmd/eval/v5e_score.py:712 [wp-o] (`accept_rule_row`) -/
 def acceptRuleOk (want : String) (rs : List VerdictRule) : Bool :=
   want == citationsOn && !rs.isEmpty && rs.all (fun r => r.citations == some citationsOn && r.unbased == 0)
 
@@ -417,7 +542,8 @@ inductive SidecarStatus
 /-- One input file the scorer read (#23, `provenance_of`): its path, the sha256 of its bytes as the scorer reads them
 (the External's own hash, as `Campaign.sha256` is), and its `<file>.sha256` sidecar's digest — `none` when there is
 no sidecar, the first whitespace-separated token lowercased (or a JSON object's `sha256`) otherwise.
-src: scmd/common/sidecar.py:72 [wp-o] (`read_sha256_sidecar`), scmd/eval/v5e_score.py:754 [wp-o] (`provenance_of`); on branch `v6/wp-o-s50pkg` -/
+src: scmd/common/sidecar.py:72 [wp-o] (`read_sha256_sidecar`; `parse_sha256_sidecar` :55), scmd/eval/v5e_score.py:755
+[wp-o] (`provenance_of`) -/
 structure InputFile where
   path : String
   sha256 : String
@@ -791,12 +917,12 @@ theorem ValidityOut.rows_null (v : ValidityOut) {r : Row} (h : r ∈ v.rows) : r
   obtain ⟨⟨k, ok⟩, _, rfl⟩ := List.mem_map.1 h
   rfl
 
-/-- @mirror scmd.eval.v5e_score.TREE_CONTROL_SOURCE — the only source that is the control. -/
+/-- @mirror scmd.eval.v5e_score.TREE_CONTROL_SOURCE (`v5e_score.py:592` [wp-o]) — the only source that is the control. -/
 def treeControlSource : String := "sidecar"
 
 /-- R11's tree arms (`tree_arm_labels`): the stage's arms it DECLARES in `tree_arms`, and every arm one of whose jobs
 (headline or ablated) was drawn by a `TreeSampler` — so a tree arm cannot escape its control by not being
-declared. (Python sorts them; only membership is read.) src: scmd/eval/v5e_score.py:594 [wp-o] (`tree_arm_labels`) -/
+declared. (Python sorts them; only membership is read.) src: scmd/eval/v5e_score.py:595 [wp-o] (`tree_arm_labels`) -/
 def treeArmLabels (st : Stanza) (joined : List Joined) : List String :=
   let seen := (joined.filter (fun j => j.job.samplerClass == some treeSampler)).map
     (fun j => (j.label.splitOn "+").headD "")
@@ -805,7 +931,7 @@ def treeArmLabels (st : Stanza) (joined : List Joined) : List String :=
 /-- `tree_control_rows`' verdict (R11): the slice's tree gold control is present, of THIS slice, the sidecar path,
 not a `--limit` sample, non-empty and the slice's size, its print-failure refusal not fired, of the population's
 view (when both record one), and its six-decimal accepted fraction at least `gold_accept_frac_min`.
-src: scmd/eval/v5e_score.py:609 [wp-o] (`tree_control_rows`: `names_sha256` and `citations` refusals included) -/
+src: scmd/eval/v5e_score.py:610 [wp-o] (`tree_control_rows`: `names_sha256` and `citations` refusals included) -/
 def treeControlOk (θ : S50Thresholds) (tc : Option TreeDoc) (pop : Pop) : Bool :=
   match tc with
   | none => false
@@ -979,7 +1105,7 @@ def decisionRows (c : Campaign) (st : Stanza) (stage : String) (unread : String 
 
 /-- Label and join every job read: `none` when the stage's arm table cannot name one (`label_jobs`, `ScoreError`)
 or a draw index repeats (`join`). -/
-def labelJoin (st : Stanza) (vmap : List ((String × String) × String)) (jobs : List Job) : Option (List Joined) :=
+def labelJoin (st : Stanza) (vmap : List (VKey × String)) (jobs : List Job) : Option (List Joined) :=
   jobs.mapM (fun j => do
     let l ← labelOf st j
     let per ← join j.draws vmap
@@ -1005,15 +1131,14 @@ def prep (c : Campaign) (i : ScoreCmd) (st : Stanza) : Option Prep := do
   -- a code-tree job must be read through its printed layer (`load_job` → `require_text_layer`)
   if !jobs.all Job.textLayerOk then none
   let pop := popI c i
-  let (vmap, _) := readVerdicts c.verdictFiles
+  let vmap := (readVerdicts3 c.verdictFiles).1
   let joined ← labelJoin st vmap jobs
   -- #23: `read_verdicts` refuses a verdict file its write-time sidecar disagrees with
   if !c.verdictInputs.all (fun f => f.recorded.all (· == f.sha256)) then none
-  -- ruling #20: a draw whose (target, proof_sha) two BASEs answered differently is refused (`VerdictMap`'s two-part
-  -- lookup raises `VerifyError`)
-  if jobs.any (fun j => j.draws.any (fun d => match d.decodeError, d.text, d.proofSha with
-      | none, some _, some sha => ambiguous (readVerdicts3 c.verdictFiles).1 (d.target, sha)
-      | _, _, _ => false)) then none
+  -- ruling #20 (round 8, `verdict_of`): a draw WITHOUT a BASE whose (target, proof_sha) two BASEs answered
+  -- differently, with no base-less line, is refused (`VerdictMap.lookup` raises `VerifyError`); a draw carrying its
+  -- BASE reads its own line and is never refused
+  if jobs.any (fun j => j.draws.any (drawRefused vmap)) then none
   -- R11 (#33): a declared tree arm that is not one of the stage's arms is a stanza error (`tree_arm_labels`)
   if !st.treeArms.all st.arms.contains then none
   -- a floor over another population is refused
@@ -1417,7 +1542,7 @@ theorem observed_tree_arm_needs_control {E : Core.External surface} {R : E.State
 /-! ## The S50 draft stanza and the A0 hand-off at `run_tier`
 
 Two versions of the UNSIGNED draft `doc/v6-gates-draft-2026-10-19.toml` matter. The FIXED draft (`s50DraftStanza`,
-WP-O, 2026-10-24, on `v6/wp-o-s50pkg`) keys `arms_by_tier` by the configs' real `run.tier`s — a0
+WP-O, 2026-10-24, `v6/wp-o-s50pkg @ 590cf20`) keys `arms_by_tier` by the configs' real `run.tier`s — a0
 `pilot40m-v6-none`, a1 `pilot40m-v6-a1`, a8 `pilot40m-v6-curriculum`, a4 an explicit `PLACEHOLDER:` key — names
 A0's tier as `control_tier`, and declares `tree_arms = ["a4"]`; under it the A0 hand-off HOLDS (`a0_handoff_label`,
 `a0_handoff_control`). The `47b70ba` draft (`s50DraftStanza47b70ba`) keyed every arm by a placeholder tier, so a job of
@@ -1425,9 +1550,9 @@ the pinned A0 launch was refused at `label_jobs` (`a0_handoff_refused_47b70ba`):
 round-6 hand-off finding was a fact about that file. -/
 
 /-- The fields both drafts share (the deck's thresholds, the seeds, the epochs, the hosts, the population digests,
-the bridge slice). src: doc/v6-gates-draft-2026-10-19.toml @ 47b70ba:121-171, and on `v6/wp-o-s50pkg` (sha256
-`a83714bb…52ea` at the end of the 2026-10-24 round; see commit on v6/wp-o-s50pkg) `[S50.thresholds]` :180 — `arms`
-:182, `seeds` :183, `epochs` :191, `populations_sha` :198, `draw_hosts` :214, `bridge_slice` :236 -/
+the bridge slice). src: doc/v6-gates-draft-2026-10-19.toml @ 47b70ba:121-171, and at `v6/wp-o-s50pkg @ 590cf20` [wp-o] (sha256
+`Scmd.Verify.wpoDraftSha256` = `ddf6c8b1…0d6d`) `[S50.thresholds]` :191 — `arms` :193, `seeds` :194, `epochs` :202,
+`populations_sha` :209, `draw_hosts` :225, `bridge_slice` :247 -/
 def s50DraftBase : Stanza where
   θ := s50Draft
   arms := ["a0", "a1", "a4", "a8"]
@@ -1444,13 +1569,12 @@ def s50DraftBase : Stanza where
      ("std", "ffc398cce496caa35a25a35bdb6e9ee4497cafef082053c50fa4faf5266e8f31")]
   bridgeSlice := "mathlib"
 
-/-- **The S50 draft stanza** (UNSIGNED), as the file holds it after WP-O (2026-10-24, `v6/wp-o-s50pkg`; see commit on
-`v6/wp-o-s50pkg`): `arms_by_tier` keyed by the configs' real run tiers (a0 `pilot40m-v6-none`, a1 `pilot40m-v6-a1`,
+/-- **The S50 draft stanza** (UNSIGNED), as the file holds it after WP-O (2026-10-24, `v6/wp-o-s50pkg @ 590cf20`): `arms_by_tier` keyed by the configs' real run tiers (a0 `pilot40m-v6-none`, a1 `pilot40m-v6-a1`,
 a8 `pilot40m-v6-curriculum`; a4's key the explicit `PLACEHOLDER:pilot40m-v6-tree` until
 `configs/pilot40m-v6-tree.toml` exists), `control_tier = "pilot40m-v6-none"` (A0's), `tree_arms = ["a4"]` (R11);
 its `verify_citations = "on"` is `θ.verifyCitations` (`Scmd.Score.s50Draft`).
-src: doc/v6-gates-draft-2026-10-19.toml [wp-o] `arms_by_tier` :188, `control_tier` :189, `tree_arms` :190,
-`verify_citations` :233 -/
+src: doc/v6-gates-draft-2026-10-19.toml [wp-o] `arms_by_tier` :199, `control_tier` :200, `tree_arms` :201,
+`verify_citations` :244 -/
 def s50DraftStanza : Stanza :=
   { s50DraftBase with
     armsByTier := [("pilot40m-v6-none", "a0"), ("pilot40m-v6-a1", "a1"), ("pilot40m-v6-curriculum", "a8"),
@@ -1700,9 +1824,9 @@ def CampaignIsObservedClaim {O : Type} (drawsOf : O → Option (List Scmd.Store.
   (∀ j ∈ c.jobs, ∃ o ∈ drawObs, kindOf o = none ∧ drawsOf o = some j.draws) ∧
   (∀ f ∈ c.verdictFiles, ∀ r ∈ f, ∃ x ∈ verifyLog, LineObserved sha x r) ∧
   (∀ g, c.gold = some g → ∃ o ∈ drawObs, kindOf o = some .gold ∧ ∃ ds vf, drawsOf o = some ds ∧
-    (∀ r ∈ vf, ∃ x ∈ verifyLog, LineObserved sha x r) ∧ (g.n, g.accepted) = controlCounts ds (readVerdicts [vf]).1) ∧
+    (∀ r ∈ vf, ∃ x ∈ verifyLog, LineObserved sha x r) ∧ (g.n, g.accepted) = controlCounts ds (readVerdicts3 [vf]).1) ∧
   (∀ g, c.corrupt = some g → ∃ o ∈ drawObs, kindOf o = some .corrupt ∧ ∃ ds vf, drawsOf o = some ds ∧
-    (∀ r ∈ vf, ∃ x ∈ verifyLog, LineObserved sha x r) ∧ (g.n, g.accepted) = controlCounts ds (readVerdicts [vf]).1)
+    (∀ r ∈ vf, ∃ x ∈ verifyLog, LineObserved sha x r) ∧ (g.n, g.accepted) = controlCounts ds (readVerdicts3 [vf]).1)
 
 /-- **Every success the scorer counts is an `accepted` the verifier External answered** for that target, under the
 coupling claim. With `Scmd.Verify.accepted_sound` (under `VerifyLink`) that observation's candidate proves its
@@ -1711,13 +1835,14 @@ theorem accepted_is_observed {O : Type} {drawsOf : O → Option (List Scmd.Store
     {kindOf : O → Option ControlKind} {drawObs : List O}
     {verifyLog : List (Core.Observation Scmd.Verify.surface)} {sha : String → String} {c : Campaign}
     (hC : CampaignIsObservedClaim drawsOf kindOf drawObs verifyLog sha c) {d : Scmd.Store.DrawRecord}
-    (h : drawVerdict (readVerdicts c.verdictFiles).1 d = .accepted) :
+    (h : drawVerdict (readVerdicts3 c.verdictFiles).1 d = .accepted) :
     ∃ x ∈ verifyLog, x.input.target.key = d.target ∧ x.obs = .accepted := by
-  obtain ⟨s, v, _, hm, hv⟩ := drawVerdict_accepted h
-  obtain ⟨f, hf, r, hr, hk, hrv⟩ := readVerdicts_mem hm
+  obtain ⟨s, b, v, _, hm, hv⟩ := drawVerdict_accepted h
+  obtain ⟨f, hf, r, hr, hk, hrv⟩ := readVerdicts3_mem hm
   obtain ⟨x, hx, ht, _, _, _, hname⟩ := hC.2.1 f hf r hr
   refine ⟨x, hx, ?_, ?_⟩
-  · rw [ht]; exact (Prod.mk.inj hk).1
+  · have hk' : ((r.target, r.proofSha), r.base) = ((d.target, s), b) := hk
+    rw [ht]; exact (Prod.mk.inj (Prod.mk.inj hk').1).1
   · have h1 : verdictOfName x.obs.name = x.obs := by
       simp [verdictOfName, Scmd.Verify.Verdict.ofName_name]
     rw [hname, hrv, hv] at h1
@@ -1848,9 +1973,9 @@ def ControlsObservedClaim {O : Type} (drawsOf : O → Option (List Scmd.Store.Dr
     (kindOf : O → Option ControlKind) (drawObs : List O)
     (verifyLog : List (Core.Observation Scmd.Verify.surface)) (sha : String → String) (c : Campaign) : Prop :=
   (∀ g, c.gold = some g → ∃ o ∈ drawObs, kindOf o = some .gold ∧ ∃ ds vf, drawsOf o = some ds ∧
-    (∀ r ∈ vf, ∃ x ∈ verifyLog, LineObserved sha x r) ∧ (g.n, g.accepted) = controlCounts ds (readVerdicts [vf]).1) ∧
+    (∀ r ∈ vf, ∃ x ∈ verifyLog, LineObserved sha x r) ∧ (g.n, g.accepted) = controlCounts ds (readVerdicts3 [vf]).1) ∧
   (∀ g, c.corrupt = some g → ∃ o ∈ drawObs, kindOf o = some .corrupt ∧ ∃ ds vf, drawsOf o = some ds ∧
-    (∀ r ∈ vf, ∃ x ∈ verifyLog, LineObserved sha x r) ∧ (g.n, g.accepted) = controlCounts ds (readVerdicts [vf]).1)
+    (∀ r ∈ vf, ∃ x ∈ verifyLog, LineObserved sha x r) ∧ (g.n, g.accepted) = controlCounts ds (readVerdicts3 [vf]).1)
 
 /-- **`CampaignIsObservedClaim` from its parts**: the two hash checks, the two digest-faithfulness facts, the writer claim
 and the controls' claim. What remains open of #23 is exactly `VerifyWriteObservedClaim` and

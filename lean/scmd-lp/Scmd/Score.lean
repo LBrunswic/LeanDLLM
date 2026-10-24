@@ -305,9 +305,9 @@ structure S50Thresholds where
   doc/v6-gates-draft-2026-10-19.toml:154 -/
   pointerEmissionRatioEpoch16Min : Rat := 1 / 2
   /-- `verify_citations` (S50 #20, WP-O): the accept rule the stanza pre-registers — `some "on"` on the draft; `none`
-  on every pre-S50 stanza (no accept-rule row, nothing refused). src: doc/v6-gates-draft-2026-10-19.toml:233 [wp-o]
-  (`verify_citations = "on"`), scmd/eval/v5e_score.py:707 [wp-o] (`ACCEPT_RULE_KEY`) — both on branch `v6/wp-o-s50pkg`,
-  see commit on v6/wp-o-s50pkg -/
+  on every pre-S50 stanza (no accept-rule row, nothing refused). src: doc/v6-gates-draft-2026-10-19.toml:244 [wp-o]
+  (`verify_citations = "on"`), scmd/eval/v5e_score.py:708 [wp-o] (`ACCEPT_RULE_KEY`) — both at `v6/wp-o-s50pkg @ 590cf20`
+  (`Scmd.Verify.wpoCommit`) -/
   verifyCitations : Option String := none
   deriving Repr, DecidableEq
 

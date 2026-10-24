@@ -15,6 +15,7 @@ import Scmd.Evidence.DiffDense
 import Scmd.Evidence.DiffDepsRemoved
 import Scmd.Evidence.DiffRegistry
 import Scmd.Evidence.DiffTextGuard
+import Scmd.Evidence.DiffTextGuardU
 import Scmd.Evidence.Exact
 import Scmd.Evidence.Hashes
 import Scmd.Evidence.Observable

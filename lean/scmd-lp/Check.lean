@@ -219,11 +219,19 @@ them:
 
 -- Scmd/Evidence/DiffRegistry.lean
 #print axioms Scmd.Evidence.DiffRegistry.entries_length
+#print axioms Scmd.Evidence.DiffRegistry.supplementary_length
 
 -- Scmd/Evidence/DiffTextGuard.lean
 #print axioms Scmd.Evidence.DiffTextGuard.refines_of_link
 #print axioms Scmd.Evidence.DiffTextGuard.replay_map
 #print axioms Scmd.Evidence.DiffTextGuard.sanity_status
+
+-- Scmd/Evidence/DiffTextGuardU.lean
+#print axioms Scmd.Evidence.DiffTextGuardU.alpha_sorry
+#print axioms Scmd.Evidence.DiffTextGuardU.guard_ascii_of_claim
+#print axioms Scmd.Evidence.DiffTextGuardU.guard_of_link
+#print axioms Scmd.Evidence.DiffTextGuardU.replay_map
+#print axioms Scmd.Evidence.DiffTextGuardU.sanity_status
 
 -- Scmd/Evidence/Exact.lean
 #print axioms Scmd.Evidence.Exact.model_exact
@@ -440,9 +448,14 @@ them:
 #print axioms Scmd.Score.External.labelOf_a0_47b70ba
 #print axioms Scmd.Score.External.labelOf_a0_wpO
 #print axioms Scmd.Score.External.labelOf_draft_none_iff
+#print axioms Scmd.Score.External.lookup3_mem
+#print axioms Scmd.Score.External.lookup3_other_base_none
+#print axioms Scmd.Score.External.lookup3_own_base
+#print axioms Scmd.Score.External.lookupRefused_based
 #print axioms Scmd.Score.External.mapM_none
 #print axioms Scmd.Score.External.mem_floorReach
 #print axioms Scmd.Score.External.mem_of_lookup
+#print axioms Scmd.Score.External.mem_of_lookupV
 #print axioms Scmd.Score.External.mem_of_lookup_gen
 #print axioms Scmd.Score.External.mem_treeArmLabels_declared
 #print axioms Scmd.Score.External.no_stanza_refused
@@ -473,6 +486,7 @@ them:
 #print axioms Scmd.Score.External.treeControlOk_none
 #print axioms Scmd.Score.External.treeControlOk_some
 #print axioms Scmd.Score.External.tree_arm_decided_needs_control
+#print axioms Scmd.Score.External.twoBase_lookup
 #print axioms Scmd.Score.External.unlabelled_job_refused
 #print axioms Scmd.Score.External.unreadOf_tree
 #print axioms Scmd.Score.External.unread_undecided

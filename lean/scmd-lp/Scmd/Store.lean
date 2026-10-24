@@ -255,9 +255,11 @@ structure DrawRecord where
   text draw. `require_text_layer` refuses an `ok` tree record with neither a text nor a `decode_error`
   (`scmd/eval/v5e_score.py:112-115`). -/
   treeStatus : Option String := none
-  /-- ruling #20 (WP-O `base_fields`): the BASE the draw was made under — `slot_consts` (pointer `V_out + j`'s
-  constant) and `base` (`base_digest(c, slots, the arm's whole core)`, the verdict key's third part); `none` on a
-  record written before the ruling. -/
+  /-- ruling #20 (`scmd/eval/v5e_draw.py:483` [wp-o] `base_fields` on a flat record, `:508` `tree_record` on a
+  code-tree record — both at `v6/wp-o-s50pkg @ 590cf20`): the BASE the draw was made under — `slot_consts` (pointer
+  `V_out + j`'s constant) and `base` (`base_digest(c, slots, the arm's whole core)`, `v5e_verify.py:215`, the verdict
+  key's third part, which the scorer looks the draw up by, `verdict_of`, `v5e_score.py:138`); `none` on a record
+  written before the ruling, and on a tree record without slots. -/
   slotConsts : Option (List Nat) := none
   base : Option String := none
   deriving DecidableEq, Repr, Inhabited
@@ -283,7 +285,7 @@ structure VerdictRecord where
   /-- `rewrite.kind` when a dense-name inversion ran on the text (`--dense-names derive`), else `none`
   (`v5e_verify.py:452-453`). -/
   rewriteKind : Option String := none
-  /-- ruling #20 (WP-O `Checked.as_dict`): the BASE digest the verdict is of (`none`: no citation check, the old
+  /-- ruling #20 (`scmd/lean/v5e_verify.py:697` [wp-o] `Checked.as_dict`, `v6/wp-o-s50pkg @ 590cf20`): the BASE digest the verdict is of (`none`: no citation check, the old
   shape), the constants the proof text denotes (`none`: Lean was not reached, or the oracle refused it), and the
   first `CITES_OUTSIDE_MAX = 8` of them outside BASE. -/
   base : Option String := none

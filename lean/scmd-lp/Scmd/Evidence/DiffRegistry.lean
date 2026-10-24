@@ -93,4 +93,18 @@ def entries : List Entry :=
 
 theorem entries_length : entries.length = 10 := rfl
 
+/-- Replays reported BESIDE a wired entry and folded into no register (round 9). #22's wired link is the ASCII
+instance, one-sided; the verifier model reads `textGuardU W.uclass`, whose two-sided replay at Python's own classes is
+here. Its `recorded` field is a transcription of `Smoke/DiffTextGuardU.lean`'s output at the run. -/
+def supplementary : List Entry :=
+  [ { claim := "#22′ Scmd.Evidence.DiffTextGuardU.GuardIsU (the uclass instance; not a register claim)",
+      link := "Scmd.Evidence.DiffTextGuardU.GuardLinkU",
+      transfer := "Scmd.Evidence.DiffTextGuardU.guard_of_link", smoke := "Smoke/DiffTextGuardU.lean",
+      log := "/data/scmd/scratch/lp2-evidence/textguard/obs.tsv + textguard/uclass.tsv (tools/evidence/uclass_table.py)",
+      logSha256 := "obs.tsv d3124b6a15087813143144c5e9915b27e913ac372993bbc541504af2e7de630b; uclass.tsv 335281d2bf00d651d831d848047fb65b9fe6c57ae1906054d61488efbc60b227",
+      sample := "the same 2,694,712 distinct texts as #22; classes of CPython 3.13.14 / Unicode 15.1.0 (word 745 ranges, digit 63, isdigit 82, over U+0080..U+10FFFF)",
+      recorded := "corroborated, two-sided: 2,694,712 corroborating, 0 refuting, 0 out of domain; 2,037,476 non-ASCII texts, on 36,724 of which the ASCII guard and the uclass guard answer differently (2,309 s, 0.8 GB)" } ]
+
+theorem supplementary_length : supplementary.length = 1 := rfl
+
 end Scmd.Evidence.DiffRegistry

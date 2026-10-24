@@ -18,7 +18,7 @@ refutes `VerifyLink` (`unverified_predicted`) instead of corroborating it.
 **What `accepted` means, and what it does not.** Under the link, `accepted` gives a term the kernel checks against
 the row's stored type *in the declaration's own environment*, with only the three standard axioms
 (`accepted_sound`). `rowcheck` runs in the module's full scope and never restricts the candidate to the presented
-slots, so by ruling #20 (2026-10-24, `v6/wp-o-s50pkg`) a candidate drawn under a BASE is credited only through a
+slots, so by ruling #20 (2026-10-24, `v6/wp-o-s50pkg @ 590cf20`) a candidate drawn under a BASE is credited only through a
 SOURCE-LEVEL citation check: every DENOTING reference the oracle records in its proof names a constant of
 `slot_consts ∪ core ∪ ambient ∪ {target}` (by user-facing name parts; an internal detail is outside unless it is a
 slot or core constant, ruling R-LP-3), and no search tactic is used (`refused_citation` otherwise). That is `BaseBoundedClaim`, PROVED of the model (`baseBounded`) and
@@ -40,15 +40,17 @@ the release, a field of the model's `Semantics` (`invert`); the text guard reads
 under `derive`), and is skipped under `--no-guard`. What comes back is one `verdicts.jsonl` line, read by
 `Scmd.Verify.Observable` into the verdict type the scorer also uses (`Scmd.Score.Verdict` is this `Verdict`).
 
-Sources: `scmd/lean/v5e_verify.py`, two trees, lines cited per declaration. Unmarked line numbers are `47b70ba`
+Sources: `scmd/lean/v5e_verify.py`, two commits, lines cited per declaration. Unmarked line numbers are `47b70ba`
 (`v6/gen1`, the pin this package mirrors). Lines marked **[wp-o]** are the S50 citation check, the BASE digest, the
-Unicode-class scan and the sidecars, which exist only on branch `v6/wp-o-s50pkg` — `~/LeanDLLM-s50pkg`'s working
-tree as the 2026-10-24 Python round left it (see commit on v6/wp-o-s50pkg; the integrator commits it), at the line
-numbers that tree has: `_IDENT` :131, `V_REFUSED_CITATION` :147, `SEARCH_TACTIC_KINDS` :156, `SEARCH_TACTIC_TOKENS`
-:165, `_search_kind` :170, `search_token` :174, `norm_parts` :186, `is_internal_detail` :195, `base_digest` :215,
-`Base` :225 (`presented` :237, `Base.build` :240), `proof_citations` :277, `cites_outside_base` :335, `citation_verdict` :349,
-`text_guard` :483, `user_parts` :502, `classify` :572, `verify` :756 (that file's sha256
-`736520b7…9930`). No Mathlib, no `import Lean`.
+Unicode-class scan and the sidecars, cited at **`v6/wp-o-s50pkg @ 590cf20`** (`wpoCommit`; `~/LeanDLLM-s50pkg`, the
+S50 package commit — `54135c7` above it changes one doc and no code), file:line AT THAT COMMIT: `_IDENT` :131,
+`V_REFUSED_CITATION` :147, `SEARCH_TACTIC_KINDS` :156, `SEARCH_TACTIC_TOKENS` :165, `_search_kind` :170,
+`search_token` :174, `norm_parts` :186, `_num_suffix` :191, `is_internal_detail` :195, `base_digest` :215, `Base`
+:225 (`presented` :237, `Base.build` :240), `Citations` :263, `CITES_OUTSIDE_MAX` :274, `proof_citations` :277,
+`cites_outside_base` :335, `citation_verdict` :349, `text_guard` :483, `user_parts` :502, `classify` :572,
+`Checked.as_dict` :697, `verify` :756, `VerdictMap` :1089, `verdict_key` :1154, `read_verdicts` :1159. That file's
+sha256 at the commit is `wpoVerifySha256`; `tools/check-pins.sh` checks the commit exists, the digest, and that each
+of these names is defined at the cited line. No Mathlib, no `import Lean`.
 
 **Ruling R-LP-3 (maintainer, 2026-10-24, `Scmd.Pressures.rLP3Cite`): "Exempt shown slots".** An internal-detail name
 (`S.eq_3`) is outside BASE unless it is itself a slot or core constant of the candidate's BASE (`refOk`, `shownNames`;
@@ -58,12 +60,30 @@ numbers that tree has: `_IDENT` :131, `V_REFUSED_CITATION` :147, `SEARCH_TACTIC_
 (`Semantics.uclass : UClass`, exact on ASCII), so it never refuses — by text guard or search scan — what Python
 accepts for a character class (`hαhint` is one Python token, no search tactic). The ASCII instance (`textGuard`,
 `searchTactic`) is what the kernel evaluates; on an all-ASCII text every class agrees (`textGuardU_ascii`,
-`searchTacticU_ascii`).
+`searchTacticU_ascii`). Evidence (#22): the ASCII instance is replayed ONE-sided (`Scmd.Evidence.DiffTextGuard`,
+`textGuardRefinesClaim`); `textGuardU` at Python's own classes (a dumped table, `Scmd.Evidence.DiffTextGuardU`) is
+replayed TWO-sided on the same 2,694,712 texts. `searchTacticU` is replayed by no log.
 -/
 
 open SCMDB.Constitution
 
 namespace Scmd.Verify
+
+/-- The Python commit every **[wp-o]** line of this package cites: branch `v6/wp-o-s50pkg` of `~/LeanDLLM-s50pkg`,
+commit `590cf20` ("S50(M7): S50 signing package — verifier citation check (R-LP-3), R11 tree control in the scorer,
+arms_by_tier keys, write-time sha256 provenance"). `54135c7` above it is doc-only (`git diff 590cf20 54135c7 -- scmd
+tools` is empty). Checked by `tools/check-pins.sh` (`git cat-file -e`). -/
+def wpoCommit : String := "590cf209cc855750b0344985bbf1344c0f1f4934"
+
+/-- sha256 of `scmd/lean/v5e_verify.py` AT `wpoCommit` (`git show 590cf20:scmd/lean/v5e_verify.py | sha256sum`),
+checked by `tools/check-pins.sh`. -/
+def wpoVerifySha256 : String := "736520b7d260e5ef8239a30aad7a1ea7800ca7ff7df05ff94de4bd0c65569930"
+
+/-- sha256 of `scmd/eval/v5e_score.py` AT `wpoCommit`, checked by `tools/check-pins.sh`. -/
+def wpoScoreSha256 : String := "9f85188c2c859c5b04a5915a4d011de5b87e9ef7e4b11cceb99dfff401a3e1b7"
+
+/-- sha256 of `doc/v6-gates-draft-2026-10-19.toml` AT `wpoCommit`, checked by `tools/check-pins.sh`. -/
+def wpoDraftSha256 : String := "ddf6c8b17d64233420144eb27e10b27396f1d9f99617564923dd84bb06ce0d6d"
 
 /-! ## Verdicts — `scmd/lean/v5e_verify.py:106-118` -/
 
@@ -494,7 +514,7 @@ def isInternal (U : UClass) (n : Name) : Bool :=
 /-- @mirror scmd.data.view.source.DENOTING — the reference kinds that name a constant. -/
 def denotingKinds : List String := ["term", "field_notation", "leading_dot", "alias"]
 
-/-- One oracle reference record (`R`/`U`), as the verifier reads it (`proof_citations`): the constant's name, the
+/-- One oracle reference record (`R`/`U`), as the verifier reads it (`proof_citations`, `scmd/lean/v5e_verify.py:277` [wp-o]): the constant's name, the
 record's span `[start, stop)` in UTF-8 bytes of the request's `src`, and the kind `occurrence_kind` gives the
 occurrence (`none`: it names no constant — a local `fvar`, a definition site, a docstring). -/
 structure OracleRef where
@@ -506,7 +526,7 @@ structure OracleRef where
 
 /-- The oracle's reference answer for one request: the candidate's proof span in `src` (`proof_off` to
 `proof_off + len(sent text)`, so the injected statement, a `universe` line and the appended axiom audit never count),
-every reference record, and the first SEARCH tactic its `T` records name inside the span (`_search_kind`), if any. -/
+every reference record, and the first SEARCH tactic its `T` records name inside the span (`_search_kind`, `v5e_verify.py:170` [wp-o]), if any. -/
 structure RefAnswer where
   proofOff : Nat
   proofEnd : Nat
@@ -519,7 +539,8 @@ def RefAnswer.proofRefs (a : RefAnswer) : List OracleRef :=
   a.refs.filter (fun r => decide (a.proofOff ≤ r.start) && decide (r.stop ≤ a.proofEnd) &&
     r.kind.any denotingKinds.contains)
 
-/-- `n` is among `ns` by user-facing name parts (`norm_parts(user_parts(.)) in …`). -/
+/-- `n` is among `ns` by user-facing name parts (`norm_parts(user_parts(.)) in …`; `norm_parts`
+`scmd/lean/v5e_verify.py:186` [wp-o]). -/
 def memUser (ns : List Name) (n : Name) : Bool := (ns.map userParts).contains (userParts n)
 
 /-- **A reference the check accepts** (`cites_outside_base` negated, `scmd/lean/v5e_verify.py:335` [wp-o]): its name is in the
@@ -622,7 +643,8 @@ theorem citesOk_search (U : UClass) (shown allowed : List Name) (a : RefAnswer) 
 /-- The BASE a candidate was drawn under (`v5e_verify.Base`, built by `v5e_cli.BaseResolver`): the draw record's
 `slot_consts` (pointer `V_out + j`'s constant), the job manifest's `core` (the arm's whole core), the release's
 ambient constants, and the digest the verdict is keyed by. src: `scmd/lean/v5e_verify.py:225` [wp-o] (`Base`,
-`Base.build` :240, `base_digest` :215), `scmd/eval/v5e_draw.py` [wp-o] (`base_fields`). -/
+`Base.build` :240, `base_digest` :215), `scmd/eval/v5e_draw.py:483` [wp-o] (`base_fields`; `tree_record` :508 writes
+the same `base`), `scmd/eval/v5e_cli.py:772` [wp-o] (`BaseResolver`). -/
 structure Base where
   /-- `base_digest(c, slots, core)`: the verdict key's third part (the External's sha256, a parameter). -/
   digest : String := ""
@@ -634,7 +656,7 @@ structure Base where
   ambient : List Nat := []
   deriving DecidableEq, Repr, Inhabited
 
-/-- @mirror scmd.lean.v5e_verify.SEARCH_TACTIC_TOKENS — the search tactics the verifier refuses by token before Lean
+/-- @mirror scmd.lean.v5e_verify.SEARCH_TACTIC_TOKENS (`v5e_verify.py:165` [wp-o]) — the search tactics the verifier refuses by token before Lean
 (ruling #20): a candidate that ASKS Lean for a proof is not one. -/
 def searchTactics : List String :=
   ["exact?", "apply?", "rw?", "simp?", "simp?!", "simp_all?", "simp_all?!", "dsimp?", "dsimp?!",
@@ -749,7 +771,8 @@ theorem textGuardU_examples (U : UClass) :
   decide
 
 /-- What the citation check read off one ACCEPTED oracle result (`proof_citations`): the names outside BASE and the
-first search tactic; `none` when the result carries no references to read. -/
+first search tactic; `none` when the result carries no references to read. src: `scmd/lean/v5e_verify.py:263,277`
+[wp-o] (`Citations`, `proof_citations`). -/
 structure CitationRead where
   outside : List Name
   search : Option String

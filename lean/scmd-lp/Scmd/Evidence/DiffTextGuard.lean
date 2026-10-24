@@ -14,8 +14,14 @@ writes one line per text: the text hex-encoded, a tab, the answer hex-encoded or
 be predicted (`!o.isSome || p.isSome`), while a Lean refusal Python does not make is within tolerance. That is the
 claim's direction — the ASCII guard refuses at least what Python refuses — and nothing more. (Its 23,454 Lean-only
 refusals are the converse failing: why the verifier MODEL guards with the External's own classes,
-`Scmd.Verify.textGuardU W.uclass`, and this link is evidence about the ASCII instance `textGuard = textGuardU
-asciiClass` only.)
+`Scmd.Verify.textGuardU W.uclass`.)
+
+**Scope, precisely.** This link is evidence about the ASCII INSTANCE `textGuard = textGuardU asciiClass`, one-sided,
+and about nothing else: its 2,694,712 corroborations say Python's refusals are among the ASCII guard's, and a refusal
+only the ASCII guard makes counts as corroborating. It says nothing about `textGuardU W.uclass`, the instance the
+verifier model reads, except on all-ASCII texts (`textGuardU_ascii`). That instance is replayed TWO-SIDED, at Python's
+own classes, on the same log by `Scmd.Evidence.DiffTextGuardU` (`Smoke/DiffTextGuardU.lean`). Neither log replays
+`searchTacticU`.
 
 **The link** (`GuardLink`) is a premise. `refines_of_link` turns it into `textGuardRefinesClaim` for the External's
 function: the claim is what the link says of every text. Its status is computed by `Smoke/DiffTextGuard.lean`

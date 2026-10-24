@@ -54,6 +54,50 @@ the chain, 5 on the A4 lane, 3 off chain), **19 evidenced**, **14 closed**, **2 
 - **`ScmdReal.Gpu.ObservableHeavy` is BUILT** (255 s, peak RSS 32.2 GB under a 40 GB cap; its 3 theorems on the
   standard three axioms).
 
+**Round 9 (2026-10-24, ~18:00–19:30Z, node1, the integrator alone) moved no register and no headline** (still 12
+open, 19 evidenced, 14 closed, 2 refuted, 3 premises; `headline_open_now`). It answers round 8's review (one major,
+two minors). The §1 stage tables' Lean line numbers are not refreshed (the `Scmd/Verify.lean` and
+`Scmd/Score/External.lean` lines moved); §4.2's premise table and §5 are.
+
+- **#20's Python is pinned to a commit (the major).** Every **[wp-o]** line now cites **`v6/wp-o-s50pkg @ 590cf20`**
+  (`~/LeanDLLM-s50pkg`; the S50 package, with `54135c7` above it doc-only), file:line AT that commit. Before, it cited
+  an uncommitted working tree and a truncated digest that nothing checked. The commit and three file digests are
+  Lean constants (`Scmd.Verify.wpoCommit` `lean/scmd-lp/Scmd/Verify.lean:76`, `wpoVerifySha256`, `wpoScoreSha256`,
+  `wpoDraftSha256`). `tools/check-pins.sh` §5 checks `git cat-file -e` of the commit, the three digests AT it, and 66
+  anchors: each named Python definition (`citation_verdict`, `cites_outside_base`, `verdict_of`,
+  `VerdictMap.lookup`, `base_fields`, `tree_record`, `verdict_rule`, `load_bridge_reference`, …) and each draft key
+  sits at its cited line AT the commit. Re-resolving the anchors moved 18 numbers by 1–11 lines: the round-8 fix
+  added lines (`load_tree_control` :796 → :797, `verdict_rule` :1297 → :1308, `verify_citations` :233 → :244, …).
+- **The model's verdict lookup is BASE-AWARE, as the committed scorer's is.** The draw records' `base` field is
+  mirrored. It was already parsed into `Scmd.Store.DrawRecord.base` for flat and code-tree records alike; round 8's
+  Python adds it to `tree_record`. `drawVerdict` now reads `Scmd.Score.External.lookup3`
+  (`lean/scmd-lp/Scmd/Score/External.lean:250`), which is `VerdictMap.lookup` / `verdict_of`:
+  - a record with `base` reads its own BASE's line;
+  - a base-less line answers only when no based line exists;
+  - another digest never answers.
+  `prep` refuses only a base-less draw whose two-part key two BASEs answered differently (`drawRefused` `:279`). The
+  round-8 model refused every such draw, including a based one: the draft campaign's `a0` / `a0+deps_removed` pair,
+  which Python scores. `twoBase_lookup` (`:461`) computes the three cases. `controlCounts` and #23's claims read the
+  three-part map (`readVerdicts3`).
+- **The bridge's accept-rule row is not modelled, and the docstring now says so.** `eval.s50_bridge_reference_rule`
+  is report-only and in no `required_measurements`, so it is never compared, and the bridge reference stays model
+  state.
+- **#22's scope is stated precisely, and the uclass instance is replayed.** `Scmd.Evidence.DiffTextGuard`'s link is
+  evidence about the ASCII instance only, and one-sided. `textGuardU` at Python's own classes is a new two-sided link,
+  `Scmd.Evidence.DiffTextGuardU.GuardLinkU`, replayed on the same 2,694,712-text log:
+  - Python's classes come from a dumped table, `tools/evidence/uclass_table.py` → `textguard/uclass.tsv`: CPython
+    3.13.14, Unicode 15.1.0; `\w` 745 ranges, `\d` 63, `isdigit` 82; sha256 `335281d2…b227`.
+  - Result: **corroborated, 2,694,712 / 2,694,712, 0 refuting**, in 2,309 s. On 36,724 of the 2,037,476 non-ASCII
+    texts the ASCII guard and the uclass guard answer differently.
+  - It is reported beside #22 (`DiffRegistry.supplementary`) and folded into no register, since the chain's #22 is
+    the ASCII refinement.
+  - `searchTacticU` is replayed by no log.
+- **`Rulings.lean`'s stale notes are fixed.**
+  - The premises note lists the three premises; `FloatIeeePremise` is recorded as the theorem `floatIeee`, and the
+    unused `floatIeeeBasis` is removed.
+  - The R-LP-3 docstring and refs now say "committed at `f1ad999`". All three block digests were re-derived from the
+    file and from that commit, and agree: `3733f393…5cd9` (369 B), `5ec0cd07…21bc` (153 B), `4338b9e8…d4d3` (627 B).
+
 ## 0. The answer
 
 **What is formalised.** The whole gen-1 v6 pipeline is stated in LeanPrince2's Core language (`Core/Core.lean`:
@@ -666,22 +710,22 @@ open sum 2) → replaced by #27″ `BudgetSoundWfClaim` (adds `Row.Wf`), PROVED.
 **Premises (3)** (`premises` `ScmdReal/Pipeline.lean:1475`) — not claims; never replayed, each `Core.status []` =
 `untested`. Each premise's `ruling` string IS its basis's `text` (`Scmd.Pressures.PremiseBasis`, kind `ruling` or
 `standard`), and each ruling basis cites human observations in `Scmd/Pressures/Rulings.lean` that carry the sha256 of
-the quoted `RULINGS.md` block (`gpuBases_corroborated` `Scmd/Pressures/Rulings.lean:429` computes them from the log):
+the quoted `RULINGS.md` block (`gpuBases_corroborated` `Scmd/Pressures/Rulings.lean:427` computes them from the log):
 
 | premise | basis (kind) | exact source | on the headline |
 |---|---|---|---|
-| `ScmdReal.Gpu.GpuLinkIdeal` | `gpuIdealBasis` `Scmd/Pressures/Rulings.lean:395` (ruling: `rGpuEps` `:98`, `rLP2` `:151`) | `RULINGS.md:7` R-LP-1 ("neglecting the float point arithmetic error") and `RULINGS.md:33` R-LP-2 ("Keep gpu approximation as perfect arithmetic from now. Full fledge precision control is a LeanPTX/ML objective and a load of work of different nature."; block sha256 `5ec0cd07…21bc`, committed at `fbf053c`); the basis states it also carries ScmdReal's transcription fidelity, reviewed against `file:line`, not ruled | every arm (`chainPremises`) |
-| `ScmdReal.Tree.TreeGpuIdeal` (`ScmdReal/Tree/Lane.lean:154`) | `treeGpuIdealBasis` `Scmd/Pressures/Rulings.lean:402` (ruling: `rLP2`, `rLP3Tree` `:170`) | R-LP-2 plus `RULINGS.md:41` R-LP-3's confirmation **"Yes, same ruling"** (section body sha256 `4338b9e8…d4d3`; uncommitted before this round's commit); also carries `decode_tree`'s transcription fidelity | A4 (`lanePremises`) |
-| `Scmd.Score.External.Sha256CollisionResistant` (`Scmd/Score/External.lean:1876`) | `sha256Basis` `Scmd/Pressures/Rulings.lean:418` (standard, NOT a ruling) | FIPS 180-4, the standard cryptographic assumption; `DrawDigestFaithful`/`VerdictDigestFaithful` are DERIVED from it (`drawDigestFaithful_of_cr` `:1894`, `verdictDigestFaithful_of_cr` `:1921`, composed in `campaignIsObserved_of_cr` `:1935`) | no (under the open #23) |
+| `ScmdReal.Gpu.GpuLinkIdeal` | `gpuIdealBasis` `Scmd/Pressures/Rulings.lean:402` (ruling: `rGpuEps` `:98`, `rLP2` `:151`) | `RULINGS.md:7` R-LP-1 ("neglecting the float point arithmetic error") and `RULINGS.md:33` R-LP-2 ("Keep gpu approximation as perfect arithmetic from now. Full fledge precision control is a LeanPTX/ML objective and a load of work of different nature."; block sha256 `5ec0cd07…21bc`, committed at `fbf053c`); the basis states it also carries ScmdReal's transcription fidelity, reviewed against `file:line`, not ruled | every arm (`chainPremises`) |
+| `ScmdReal.Tree.TreeGpuIdeal` (`ScmdReal/Tree/Lane.lean:154`) | `treeGpuIdealBasis` `Scmd/Pressures/Rulings.lean:409` (ruling: `rLP2`, `rLP3Tree` `:171`) | R-LP-2 plus `RULINGS.md:41` R-LP-3's confirmation **"Yes, same ruling"** (section body sha256 `4338b9e8…d4d3`; committed at `f1ad999`, recomputed from that commit in round 9); also carries `decode_tree`'s transcription fidelity | A4 (`lanePremises`) |
+| `Scmd.Score.External.Sha256CollisionResistant` (`Scmd/Score/External.lean:2001`) | `sha256Basis` `Scmd/Pressures/Rulings.lean:416` (standard, NOT a ruling) | FIPS 180-4, the standard cryptographic assumption; `DrawDigestFaithful`/`VerdictDigestFaithful` are DERIVED from it (`drawDigestFaithful_of_cr` `:2019`, `verdictDigestFaithful_of_cr` `:2046`, composed in `campaignIsObserved_of_cr` `:2060`) | no (under the open #23) |
 
 Round 7's `FloatIeeePremise` is a theorem since this round (`Scmd.Pressures.floatIeee` `Scmd/Pressures.lean:231`, via
 Lean's logical `Float` model, `Init/Data/Float/Model`), and the R-LP-3 citation ruling ("Exempt shown slots",
-`rLP3Cite` `:182`) is not a premise: it is MODELLED, in `Scmd.Verify.citesOk`/`refOk` and in the Python
+`rLP3Cite` `:184`) is not a premise: it is MODELLED, in `Scmd.Verify.citesOk`/`refOk` and in the Python
 `cites_outside_base`.
 
 ## 5. Numbers
 
-**Refreshed in round 8 (2026-10-24, ~16:30–17:20Z, node1).** Every command ran at `nice -n 10` inside a
+**Refreshed in round 9 (2026-10-24, ~18:00–19:30Z, node1).** Every command ran at `nice -n 10` inside a
 `systemd-run --user --scope -p MemoryMax=16G` (ObservableHeavy alone under `MemoryMax=40G`, with 76 GB available).
 
 ### 5.1 Files and lines (`wc -l`, excluding `.lake`)
@@ -689,12 +733,13 @@ Lean's logical `Float` model, `Init/Data/Float/Model`), and the R-LP-3 citation 
 | tree | files | lines | public theorems (Check) |
 |---|---|---|---|
 | `Core/` | 2 | 307 | 6 (+2 private) |
-| `Scmd/` | 49 | 18,036 | 548 |
+| `Scmd/` | 50 | 18,373 | 560 |
 | `ScmdReal/` | 41 | 17,289 | 798 (`ScmdReal/Gpu/ObservableHeavy.lean`'s 3 not counted: outside the root) |
-| `Smoke/` | 11 | 1,325 | — |
-| roots + `Check.lean` (1,735) + `lakefile.lean` | 5 | 1,858 | — |
-| **total** | **108** | **38,815** | **1,352** |
+| `Smoke/` | 12 | 1,389 | — |
+| roots + `Check.lean` (1,749) + `lakefile.lean` | 5 | 1,873 | — |
+| **total** | **110** | **39,231** | **1,364** |
 
+New in round 9: `Scmd/Evidence/DiffTextGuardU.lean`, `Smoke/DiffTextGuardU.lean` and `tools/evidence/uclass_table.py`.
 New in round 8: `ScmdReal/Proofs/BudgetSoundInv.lean` (#27′ refuted, #27″ proved), `ScmdReal/TreeArNoPeek.lean`
 (#28's prefix form), `tools/evidence/step_canvases.py`, and `tools/checkgen/` (the `Check.lean` generator, now in the
 repo: `gen.lean`, `assemble.py`, `registers.lean`). Largest: `ScmdReal/Pipeline.lean` (2,267 lines; 131 theorems),
@@ -702,21 +747,25 @@ repo: `gen.lean`, `assemble.py`, `registers.lean`). Largest: `ScmdReal/Pipeline.
 
 ### 5.2 Build and axiom census
 
-`lake build` (all three libraries and the v6b packages): **9,074 jobs, EXIT 0**. `lake build
-ScmdReal.Gpu.ObservableHeavy` under `MemoryMax=40G`: **EXIT 0, 255 s, peak RSS 32.2 GB**; its three theorems
+`lake build` (all three libraries and the v6b packages): **9,075 jobs, EXIT 0**. `lake build
+ScmdReal.Gpu.ObservableHeavy` under `MemoryMax=40G` (round 8; not rebuilt in round 9): **EXIT 0, 255 s, peak RSS 32.2 GB**; its three theorems
 (`readRaw_exampleControl`, `replay_discrete_control`, `replay_discrete_control_gold_refutes`) depend on `propext,
-Classical.choice, Quot.sound`. `lake env lean Check.lean`: **EXIT 0, 36 s, peak 6.9 GB**.
+Classical.choice, Quot.sound`. `lake env lean Check.lean` (regenerated by `tools/checkgen/`): **EXIT 0, 34 s, peak 6.9 GB**.
 
 | dependency | theorems |
 |---|---|
-| none | 116 |
-| `propext` | 179 |
+| none | 119 |
+| `propext` | 181 |
 | `Quot.sound` | 5 |
 | `propext, Quot.sound` | 154 |
-| `propext, Classical.choice, Quot.sound` | 898 |
+| `propext, Classical.choice, Quot.sound` | 905 |
 | any other axiom | **0** |
-| **total** | **1,352** |
+| **total** | **1,364** |
 
+1,352 → 1,364 in round 9: 12 added, 0 removed — `Score.External.{mem_of_lookupV, lookup3_mem, lookup3_own_base,
+lookup3_other_base_none, lookupRefused_based, twoBase_lookup}`, `Evidence.DiffTextGuardU.{guard_of_link,
+guard_ascii_of_claim, replay_map, sanity_status, alpha_sorry}`, `Evidence.DiffRegistry.supplementary_length`
+(`Pressures.standard_bases_not_rulings` keeps its name, now over `sha256Basis` alone). Round 8's account:
 1,221 → 1,352: 142 added, 11 removed — the round-7 #11 refutation (`StepTokens.predict_micro`,
 `log20261024_all_refuting`, `step1_refutes`, `Evidence.stepTokens_refuted_mem`, `Pipeline.headline_failed_now`), the
 47b70ba-draft theorems renamed with a `_47b70ba` suffix (`a0RunTier_not_in_draft`, `a0_handoff_refused`,
@@ -728,13 +777,17 @@ on a register`. No `sorry`, `axiom`, `native_decide`, `partial`, `unsafe`, `opaq
 `Smoke/`: 0 hits); in `Scmd/` no direct `import Lean` outside `*/Observable.lean` and no Mathlib; `autoImplicit` false
 (the package option).
 
-### 5.3 Pins (`tools/check-pins.sh`, EXIT 0, 21 of 21 `ok`)
+### 5.3 Pins (`tools/check-pins.sh`, EXIT 0, 91 of 91 `ok`)
 
 Unchanged: Core byte identity; toolchain `v4.34.0`; mathlib `5ed2965`; scmd-spec / -core / -db / -check `ed45d7f`;
 9 `Geometry` mirrors; `Tok.cst2kV6Id = 1fe53b24973496ab`, `View.v6aEncodeViewId = 9ba56a785b214a99`,
-`View.nTrainable = 552219`.
+`View.nTrainable = 552219`. **New (§5, round 9): the Python commit** — `Scmd.Verify.wpoCommit` =
+`590cf209cc855750b0344985bbf1344c0f1f4934` exists in `~/LeanDLLM-s50pkg` (`git cat-file -e`; `SCMD_S50PKG` overrides
+the path; a wrong path FAILs, exit 1, checked); `wpoVerifySha256` `736520b7d260…69930` (`scmd/lean/v5e_verify.py`),
+`wpoScoreSha256` `9f85188c2c85…e1b7` (`scmd/eval/v5e_score.py`), `wpoDraftSha256` `ddf6c8b17d64…0d6d` (the S50 draft),
+each AT the commit; and 66 `[wp-o]` anchors, each a definition or key at its cited line AT the commit.
 
-### 5.4 Readers (`Smoke/`, all twelve runs EXIT 0)
+### 5.4 Readers (`Smoke/`, all runs EXIT 0)
 
 A logged observation is a Lean value, so `corroborated` is a kernel fact about a TRANSCRIPTION. A reader fetches the
 bytes each entry names, runs the Observable's own `read`, and compares; its verdict is outside the kernel. For the
@@ -757,12 +810,20 @@ and exits 0.
 | `DiffTextGuard.lean dense/names.tsv` | #21's name scan, 151,536 names | corroborated (151,536/151,536) | 4 s |
 | `DiffTextGuard.lean` | #22: `textguard/obs.tsv`, 2,694,712 distinct texts | `GuardLink` corroborated (2,694,712/2,694,712); Lean-only refusals 23,454 (one-sided tolerance), unchanged from round 7 | 1,694 s |
 | `DiffDepsRemoved.lean` | #34: 300 deps_removed draw batches | `DepsRemovedLink` corroborated (300/300) | 5 s |
+| **`DiffTextGuardU.lean`** (round 9, new) | #22's uclass instance: `textguard/obs.tsv` (sha256 `d3124b6a…630b`) at Python's classes (`textguard/uclass.tsv`, `335281d2…b227`) | `GuardLinkU` corroborated **two-sided** (2,694,712/2,694,712, 0 refuting); 2,037,476 non-ASCII texts, 36,724 where the ASCII and uclass guards differ | 2,309 s |
+
+**Round 9's re-runs** (after the round-9 build, on the same logs): `Readbacks` 36/0 (3 s); `Corpus` every comparison
+true (6 s); `Evidence` 53/0 (130 s); `DiffBuckets` 2/2, digests equal (4 s); `DiffCheckpoint` 39/39 (187 s);
+`DiffPopulation` 4/4 (24 s); `DiffAssembly` 568/568, 46/46, 200/200 (278 s); `DiffDecode` 3,300/3,300 (13 s);
+`DiffDense` 30,000/30,000 (119 s); `DiffDepsRemoved` 300/300 (5 s); `DiffTextGuard.lean dense/names.tsv` 151,536/151,536
+(4 s). Not re-run: `DiffTextGuard.lean` over `obs.tsv`. Its code is unchanged (round 9 edited its module's docstring
+only), so its round-8 row stands.
 
 So every disk link's status, computed from its file, is `corroborated`; the kernel's `logsNow` holds none of them
 (`Evidence.disk_statuses_now`), and `headline_open_of_ev` covers the `EvLogs` that does.
 
 **Not run this round, and why.** `SCMD_EVIDENCE_FULL=1` (the stride-5 grammar check, outside the kernel log). The
 optional `verify_citations` key in the gate channel (`Gate.kvsOf`) is NOT modelled: the channel reads
-`/home/maxbrain/LeanDLLM-v6/doc/v6-gates-draft-2026-10-19.toml`, which does not carry the key (only the uncommitted
-`~/LeanDLLM-s50pkg` draft does), so adding it would refute the recorded gate read; `Scmd.Score.S50Thresholds`
+`/home/maxbrain/LeanDLLM-v6/doc/v6-gates-draft-2026-10-19.toml`, which does not carry the key (the draft at
+`v6/wp-o-s50pkg @ 590cf20` does, `:244`), so adding it would refute the recorded gate read; `Scmd.Score.S50Thresholds`
 models it (`verifyCitations := some "on"` in `s50Draft`).
