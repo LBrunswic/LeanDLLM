@@ -48,6 +48,13 @@ first"** (2026-10-23) · **"K7/K8 tail first on ws-rtx4090; X-068 at `preorder`"
 
 ## 3 · What changed since 23 Oct 17:15Z
 
+- **node1 CPU — WP-O's v6b encode-view build (your held-out DESIGN A, ruled today) is running since 18:14Z**, about 21 h
+  [d, v6a's measured pipeline], so it finishes ~Sun 15:00Z. It started now so that it finishes before the CPU-bound K7
+  tree draws resume (~Mon 12:50Z). Limits: MemoryMax 40 GB, CPUs 12–31, nice 10, frozen checkout `769e45c`; queue on main
+  `c923ef2`. **Freeze, relayed for gen1's integrator:** nothing may change `scmd/data/view/*.py` on the line that merges
+  WP-O until the build finishes. The view records the frozen checkout's code_sha, and gen1 must merge WP-O's view code
+  unchanged, or gate runs refuse the view (V07-05). I don't know who integrates gen1.
+
 - **K7: X-067 s1's tree draw is complete** (12:50Z): 160,000 `ok`, 25.3 h, 0.569 s/candidate overall. The CPU contention
   eased overnight. X-066 s1's flat draw follows on node1.
 - **Your rulings (≈14:40Z):** ws-rtx4090 takes the K7/K8 tail before Stage B, and X-068 is drawn at `preorder`.

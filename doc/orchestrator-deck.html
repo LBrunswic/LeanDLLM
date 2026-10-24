@@ -147,16 +147,17 @@ document.querySelectorAll('.gantt [data-tip]').forEach(g=>{
 <section id="3--what-changed-since-23-oct-1715z" class="level2">
 <h2>3 · What changed since 23 Oct 17:15Z</h2>
 <ul>
-<li><strong>K7: X-067 s1's tree draw is complete</strong> (12:50Z): 160,000 <code>ok</code>, 25.3 h, 0.569 s/candidate overall. The CPU contention eased overnight. X-066 s1's flat draw follows on node1.</li>
-<li><strong>Your rulings (≈14:40Z):</strong> ws-rtx4090 takes the K7/K8 tail before Stage B, and X-068 is drawn at <code>preorder</code>.
+<li><p><strong>node1 CPU — WP-O's v6b encode-view build (your held-out DESIGN A, ruled today) is running since 18:14Z</strong>, about 21 h [d, v6a's measured pipeline], so it finishes ~Sun 15:00Z. It started now so that it finishes before the CPU-bound K7 tree draws resume (~Mon 12:50Z). Limits: MemoryMax 40 GB, CPUs 12–31, nice 10, frozen checkout <code>769e45c</code>; queue on main <code>c923ef2</code>. <strong>Freeze, relayed for gen1's integrator:</strong> nothing may change <code>scmd/data/view/*.py</code> on the line that merges WP-O until the build finishes. The view records the frozen checkout's code_sha, and gen1 must merge WP-O's view code unchanged, or gate runs refuse the view (V07-05). I don't know who integrates gen1.</p></li>
+<li><p><strong>K7: X-067 s1's tree draw is complete</strong> (12:50Z): 160,000 <code>ok</code>, 25.3 h, 0.569 s/candidate overall. The CPU contention eased overnight. X-066 s1's flat draw follows on node1.</p></li>
+<li><p><strong>Your rulings (≈14:40Z):</strong> ws-rtx4090 takes the K7/K8 tail before Stage B, and X-068 is drawn at <code>preorder</code>.</p>
 <ul>
 <li><strong>ws-rtx4090:</strong> a queue (<code>2021578</code>) draws X-066 s2 (moved off node1), then X-068 s2, chain-armed on X-068 s2's epoch 100.</li>
 <li><strong>node1:</strong> <code>orch-k7-swap.sh</code> replaces the r2 queue's last job (X-066 s2) with X-068 s1. X-068 s1's checkpoint was copied from ws-rtx4090, sha256 equal.</li>
 <li><strong>Plumbing check:</strong> a CPU draw of X-068 s1 at <code>preorder</code> passed (4/4 <code>ok</code>, <code>init_seed 1</code>).</li>
 </ul></li>
-<li><strong>A dead code path in my init-seed fix:</strong> it looked for the flag at <code>payload.init_seed_from_run</code>, but the trainer writes it at <code>payload.spec.init_seed_from_run</code>. The <code>--config</code> fallback kept every manifest correct (<code>init_seed = seed</code>, source "config"). Fixed and tested on all four K7 runs (<code>4fc246e</code>). The running queue is unchanged.</li>
-<li><strong>X-075 rescue:</strong> 3+4 s1 resumed on top GPU1 exactly at step 184,179. X-068 s2 and the X-075 queue launched on schedule.</li>
-<li><strong>WP-M → Stage B:</strong> you set aside the v6b 7-day plan for the science audit. Stage B is placed after the K7/K8 tail. Its two K7 findings are relayed as decision 4, unverified by me.</li>
+<li><p><strong>A dead code path in my init-seed fix:</strong> it looked for the flag at <code>payload.init_seed_from_run</code>, but the trainer writes it at <code>payload.spec.init_seed_from_run</code>. The <code>--config</code> fallback kept every manifest correct (<code>init_seed = seed</code>, source "config"). Fixed and tested on all four K7 runs (<code>4fc246e</code>). The running queue is unchanged.</p></li>
+<li><p><strong>X-075 rescue:</strong> 3+4 s1 resumed on top GPU1 exactly at step 184,179. X-068 s2 and the X-075 queue launched on schedule.</p></li>
+<li><p><strong>WP-M → Stage B:</strong> you set aside the v6b 7-day plan for the science audit. Stage B is placed after the K7/K8 tail. Its two K7 findings are relayed as decision 4, unverified by me.</p></li>
 </ul>
 </section>
 <section id="4--what-is-not-claimed" class="level2">
