@@ -24,7 +24,8 @@ first"** (2026-10-23) · **"K7/K8 tail first on ws-rtx4090; X-068 at `preorder`"
 - **K7/K8 inputs land ~Wed 28 [d], split across both 4090s as you ruled.** node1: X-066 s1 (now) → X-067 s2 → X-068 s1.
   ws-rtx4090, after X-068 s2 trains (~Sun 22:00Z): X-066 s2 → X-068 s2. X-067 s1 is already drawn.
 - **Stage B (WP-M's science-audit probes, ~100–150 card-h)** runs entirely on node1 from ~Wed 15:00Z (strict one-card
-  pairing, WP-M's choice). ws-rtx4090 is its overflow card only. It is outlined because its queue doesn't exist yet.
+  pairing, WP-M's choice), registered as **X-090**. Its queues are reviewed and placed. They are not armed yet: they must be regenerated at schema 2 (X-043) before they can be committed. ws-rtx4090 is
+  its overflow card only. The confirmation queue follows the screen's results.
 - **X-075 completes on top GPU1 ~Sun 18:40Z** (the 3+4 s1 rescue resumed exactly at its checkpoint). X-071 s1 → s2 → X-072 s1 on top GPU0.
 
 ---
@@ -64,5 +65,5 @@ first"** (2026-10-23) · **"K7/K8 tail first on ws-rtx4090; X-068 at `preorder`"
 - **No K7/K8 result exists.** Reading it also needs tree printing, verification, the tree gold control, and X-068's two seeds.
 - **Every time after now is derived** from each run's measured rate. Tree-draw times assume node1's CPU stays near today's load (~2); at 10-23's load 40 they ran ~22% slower.
 - **The X-075 cross-host resume** landed at the exact step. Its first post-resume epoch is not separately checked.
-- **Stage B's cost** is WP-M's own derived estimate, and its queue doesn't exist yet.
+- **Stage B's cost** is WP-M's own derived estimate (~54 card-h for the screen). Its stratified pilot (P0b) runs first and re-prices it.
 - **The calendar is not updated:** `coloc.fourcade@gmail.com` is not reachable from this session.
