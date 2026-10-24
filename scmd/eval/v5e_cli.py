@@ -328,7 +328,7 @@ SAMPLERS = ("confidence", "tree", "ar", "dv")
 _FLAT_KNOBS = (("syntax", "off"), ("max_take_per_step", 0), ("seq_prefix_frac", 0.0),
                ("seq_prefix_order", "confidence"), ("schedule_domain", "block"), ("compact", False),
                ("shared_memory", False), ("early_exit", False), ("ptr_first", False),
-               ("ptr_temperature", None), ("ptr_slots_min", 0))
+               ("ptr_temperature", None), ("ptr_slots_min", 0), ("eos_mode", "off"))
 #: `--steps`'s default: `ConfidenceSampler`'s denoising budget. An AR draw takes one decoder pass
 #: per position (up to its exact early exit), so a non-default `--steps` under `--sampler ar` is
 #: refused, and the draw records `steps = 0`.
@@ -352,7 +352,9 @@ def confidence_knobs(args: argparse.Namespace) -> dict[str, Any]:
                               ("shared_memory", bool(getattr(args, "shared_memory", False))),
                               ("ptr_first", bool(getattr(args, "ptr_first", False))),
                               ("ptr_temperature", None if pt is None else float(pt)),
-                              ("ptr_slots_min", int(getattr(args, "ptr_slots_min", 0) or 0)))
+                              ("ptr_slots_min", int(getattr(args, "ptr_slots_min", 0) or 0)),
+                              # Stage B G-B2: P17's terminator modes (SamplerConfig.eos_mode)
+                              ("eos_mode", str(getattr(args, "eos_mode", "off") or "off")))
             if v != getattr(SamplerConfig, k)}
 
 
@@ -364,9 +366,17 @@ def confidence_sampler_entry(dcfg: Any, knobs: Mapping[str, Any]) -> dict[str, A
     and the bridge's like-for-like rule refuses to pair it with one drawn without."""
     from scmd.model.sample import PTR_SLOTS_TOPK
 
+    # Stage B G-B2: the canvas is part of the sampler (the scorer's signature reads only this
+    # block, and `l1seq@64` on a 64-token canvas is not `l1seq@64` on the model's 512); recorded
+    # only when set. `canvas_steps` says a sequential job ran each batch at steps = its canvas.
+    pol = str(getattr(dcfg, "canvas_policy", "fixed"))
+    canvas = {**({"canvas_ly": int(dcfg.canvas_ly)} if int(getattr(dcfg, "canvas_ly", 0)) else {}),
+              **({"canvas_policy": pol} if pol != "fixed" else {}),
+              **({"canvas_steps": "per_canvas"}
+                 if pol != "fixed" and int(knobs.get("max_take_per_step", 0)) == 1 else {})}
     return {"class": "ConfidenceSampler", "steps": dcfg.steps, "temperature": dcfg.temperature,
             **({"syntax": dcfg.syntax} if dcfg.syntax != "off" else {}), **dict(knobs),
-            **({"ptr_slots_topk": PTR_SLOTS_TOPK} if "ptr_slots_min" in knobs else {})}
+            **({"ptr_slots_topk": PTR_SLOTS_TOPK} if "ptr_slots_min" in knobs else {}), **canvas}
 
 
 def check_sampler_args(args: argparse.Namespace) -> bool:
@@ -439,6 +449,53 @@ def check_stageb_args(args: argparse.Namespace) -> None:
         if controls:
             raise SystemExit("--record-ids with --gold/--gold-corrupt: the text controls sample "
                              "nothing, so there is no canvas to record")
+    if str(getattr(args, "eos_mode", "off") or "off") != "off" and controls:
+        raise SystemExit("--eos-mode with --gold/--gold-corrupt: the text controls sample nothing; "
+                         "refused rather than ignored")
+    canvas = [f for f, on in (("--canvas-ly", int(getattr(args, "canvas_ly", 0) or 0)),
+                              ("--canvas-policy",
+                               str(getattr(args, "canvas_policy", "fixed")) != "fixed")) if on]
+    if canvas:
+        if sampler != "confidence":
+            raise SystemExit(f"{', '.join(canvas)} with --sampler {sampler}: the proof canvas is "
+                             "ConfidenceSampler's (G-B2); refused rather than ignored")
+        if controls:
+            raise SystemExit(f"{', '.join(canvas)} with --gold/--gold-corrupt: the text controls "
+                             "sample nothing, so they have no canvas")
+
+
+def check_canvas_geometry(args: argparse.Namespace, ly: int) -> None:
+    """G-B2's canvas against the MODEL's Ly (`ly`), once the source is built: a fixed canvas is in
+    `[1, Ly]`; under a one-take-per-step sampler (l1seq) the step budget IS the canvas —
+    `--steps == --canvas-ly`, and under `oracle`/`mix` (each batch at steps = its canvas,
+    `v5e_draw._sampler_at`) `--steps` names the model's Ly, the largest canvas the policy draws."""
+    c = int(getattr(args, "canvas_ly", 0) or 0)
+    pol = str(getattr(args, "canvas_policy", "fixed"))
+    seq = int(getattr(args, "max_take_per_step", 0) or 0) == 1
+    if c > int(ly):
+        raise SystemExit(f"--canvas-ly {c} exceeds the model's Ly ({ly})")
+    if seq and c and int(args.steps) != c:
+        raise SystemExit(f"--canvas-ly {c} under --max-take-per-step 1 needs --steps == --canvas-ly "
+                         f"(got --steps {args.steps}): a sequential draw's budget is its canvas")
+    if seq and pol != "fixed" and int(args.steps) != int(ly):
+        raise SystemExit(f"--canvas-policy {pol} under --max-take-per-step 1 runs each batch at "
+                         f"steps = its canvas; --steps must name the model's Ly ({ly}), got "
+                         f"{args.steps}")
+
+
+def eos_terminator_of(resolved: Any) -> bool:
+    """`objective.eos_terminator` of a resolved run config (absent = False, `_OPTIONAL_DEFAULTS`)."""
+    return bool(((resolved or {}).get("objective") or {}).get("eos_terminator", False))
+
+
+def check_eos_mode(args: argparse.Namespace, resolved: Any, where: str) -> None:
+    """`--eos-mode cut|void` reads `<eos>` as the proof's end and `<pad>` as filler only, which is
+    true only of a checkpoint trained with `objective.eos_terminator` (P17). Refused otherwise —
+    checked on the --config before the load and on the checkpoint's own resolved config after."""
+    mode = str(getattr(args, "eos_mode", "off") or "off")
+    if mode != "off" and not eos_terminator_of(resolved):
+        raise SystemExit(f"--eos-mode {mode} on a {where} without objective.eos_terminator: its "
+                         "<pad> is not filler-only, so banning interior <pad> is another model's rule")
 
 
 def tree_sampler(args: argparse.Namespace, src: Any, model: Any, vocab: Any,
@@ -565,6 +622,9 @@ def cmd_v5e_draw(args: argparse.Namespace) -> int:
                          "scmd/data/tree/assemble.py)")
     device = _device(args)
     cfg, spec, src = _source(args)
+    check_eos_mode(args, spec.resolved, f"--config ({args.config})")
+    if int(getattr(args, "canvas_ly", 0) or 0) or str(getattr(args, "canvas_policy", "fixed")) != "fixed":
+        check_canvas_geometry(args, int(src.cfg.ly))
     keys, pinfo = _keys(args, src)
     targets = D.rows_for(src.shard, src.splits_doc or json.loads(
         (src.shard.dir / "splits.json").read_text("utf-8")), keys)
@@ -583,7 +643,9 @@ def cmd_v5e_draw(args: argparse.Namespace) -> int:
                         draw_seed=int(args.draw_seed), load_seed=int(args.load_seed),
                         load_epoch=int(args.load_epoch), syntax=str(args.syntax),
                         oom_halve=bool(getattr(args, "oom_halve", False)),
-                        record_ids=bool(getattr(args, "record_ids", False)))
+                        record_ids=bool(getattr(args, "record_ids", False)),
+                        canvas_ly=int(getattr(args, "canvas_ly", 0) or 0),
+                        canvas_policy=str(getattr(args, "canvas_policy", "fixed") or "fixed"))
     # `run_tier` and `init_seed` say WHICH RUN drew the job — `arm` is the VIEW's D7 core arm, `none`
     # for every code-tree arm alike — so the code-tree scorer can assign it (`tt_score`). Additive:
     # `v5e-score` reads neither. `init_seed` is the --config's here (a control loads no weights) and
@@ -665,6 +727,7 @@ def cmd_v5e_draw(args: argparse.Namespace) -> int:
     # The one corpus check (tt2/integration): a flat job compares the checkpoint to view_id, a tree
     # job to tree_corpus_id(view_id, --tree-sidecar), so the sidecar grown with is the one trained on.
     check_checkpoint_view(args, ck, vman)
+    check_eos_mode(args, getattr(meta, "config_resolved", None), f"checkpoint (run {args.run})")
     if ck.get("init_seed") is not None:
         common.update(init_seed=ck["init_seed"], init_seed_source="checkpoint config_resolved")
     check_sampler_arm(str(args.sampler), causal=bool(model.cfg.causal),
@@ -1384,6 +1447,21 @@ def register(sub: Any) -> None:
                         "K/V once for the replicated example (same function, not bitwise; measured)")
     p.add_argument("--oom-halve", action="store_true",
                    help="X-064: on CUDA OOM re-draw the target at half the batch (recorded per draw)")
+    from scmd.eval.v5e_draw import CANVAS_POLICIES
+    from scmd.model.sample import EOS_MODES
+    p.add_argument("--eos-mode", choices=EOS_MODES, default="off",
+                   help="Stage B G-B2: SamplerConfig.eos_mode, P17's terminator (cut: no <pad> left "
+                        "of the leftmost committed-or-predicted <eos>; void: left of a committed "
+                        "one). Refused on a checkpoint without objective.eos_terminator and under "
+                        "--sampler ar/tree/dv; 'off' is every earlier draw")
+    p.add_argument("--canvas-ly", type=int, default=0,
+                   help="Stage B G-B2: draw on a C-token proof canvas instead of the model's Ly (0); "
+                        "under --max-take-per-step 1 needs --steps == C")
+    p.add_argument("--canvas-policy", choices=CANVAS_POLICIES, default="fixed",
+                   help="Stage B G-B2: 'oracle' = the gold's training bucket pow2(len+1) in [16, Ly] "
+                        "(LEAKS length: a diagnostic upper bound); 'mix' = a fixed per-draw schedule "
+                        "over v5e_draw.CANVAS_MIX. Under --max-take-per-step 1 each batch runs "
+                        "steps = its canvas and --steps must be the model's Ly")
     p.add_argument("--record-ids", action="store_true",
                    help="Stage B (M4): each flat draw also records its canvas — `ids` cut after the "
                         "first <eos>, n_pad_interior, steps_taken, and first_eos / n_eos / "

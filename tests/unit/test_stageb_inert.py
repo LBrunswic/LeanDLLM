@@ -82,8 +82,10 @@ def make_source(root: Path, *, ablation: str = "", view=None):
 
 
 def install_seams(mp, root: Path, *, eos_terminator: bool = True, view=None,
-                  causal: bool = False) -> dict:
-    """Replace the host-bound seams of `cmd_v5e_draw`; everything else is the shipped code."""
+                  causal: bool = False, ckpt_eos_terminator: bool | None = None) -> dict:
+    """Replace the host-bound seams of `cmd_v5e_draw`; everything else is the shipped code.
+    `eos_terminator` is the --config's `objective.eos_terminator`; `ckpt_eos_terminator` the
+    checkpoint's own resolved config's (default: the same)."""
     from scmd.model.scmd import build
     from scmd.train.ema import Ema
 
@@ -100,7 +102,9 @@ def install_seams(mp, root: Path, *, eos_terminator: bool = True, view=None,
     def _checkpoint(cfg, args, spec_, device, tree_vocab=None):
         torch.manual_seed(0)
         model = build("t_v5e").eval()
-        meta = SimpleNamespace(config_resolved=resolved, step=10)
+        ck_eos = eos_terminator if ckpt_eos_terminator is None else ckpt_eos_terminator
+        meta = SimpleNamespace(config_resolved={**resolved, "objective": {"eos_terminator": ck_eos}},
+                               step=10)
         ck = {"run": args.run, "step": 10, "corpus_id": TV.VID, "init_seed": 0,
               "model_tier": "t_v5e"}
         box["model"] = model

@@ -77,11 +77,27 @@ class DrawConfig:
     #: `steps_taken`, and — only when an `<eos>` exists — `first_eos`, `n_eos`, `content_after_eos`
     #: and `eos_step`. Off (every earlier draw), a record is exactly what it was.
     record_ids: bool = False
+    #: Stage B G-B2 (STAGE-B-SCOPE §3): the PROOF CANVAS the sampler draws on (it reads its length
+    #: off `batch["proof"]`). Every earlier draw is on the model's full `Ly`, deliberately, so the
+    #: gold's length is never leaked (`V5eSource._bucket(keep_proof=True)`). `canvas_ly` (0 = the
+    #: model's Ly) fixes it; `canvas_policy` chooses it per draw instead (`canvas_of`): `"oracle"`
+    #: is the gold's training bucket — a diagnostic upper bound that LEAKS the length — and
+    #: `"mix"` a fixed schedule over `CANVAS_MIX`. Under a one-take-per-step sampler a policy
+    #: canvas runs each batch at `steps = its canvas` (`_sampler_at`). Both recorded only when set.
+    canvas_ly: int = 0
+    canvas_policy: str = "fixed"
 
     def __post_init__(self) -> None:
         from scmd.model.syntax import MODES
         if self.syntax not in MODES:
             raise DrawError(f"syntax must be one of {MODES}, got {self.syntax!r}")
+        if int(self.canvas_ly) < 0:
+            raise DrawError(f"canvas_ly must be >= 0 (0 = the model's Ly), got {self.canvas_ly}")
+        if self.canvas_policy not in CANVAS_POLICIES:
+            raise DrawError(f"canvas_policy must be one of {CANVAS_POLICIES}, got {self.canvas_policy!r}")
+        if self.canvas_ly and self.canvas_policy != "fixed":
+            raise DrawError(f"canvas_ly = {self.canvas_ly} with canvas_policy {self.canvas_policy!r}: "
+                            "a policy chooses the canvas per draw, so a fixed one is refused beside it")
 
     def as_dict(self) -> dict[str, Any]:
         """The manifest's `draw` block. Every knob added after [S43f] is recorded only when it is
@@ -96,7 +112,54 @@ class DrawConfig:
 
 
 #: `DrawConfig` fields that appear in `as_dict` only when set (their off values).
-_OFF: dict[str, Any] = {"oom_halve": False, "record_ids": False}
+_OFF: dict[str, Any] = {"oom_halve": False, "record_ids": False, "canvas_ly": 0,
+                        "canvas_policy": "fixed"}
+
+#: G-B2's canvas policies (`DrawConfig.canvas_policy`).
+CANVAS_POLICIES = ("fixed", "oracle", "mix")
+#: `"mix"`'s schedule: draw `j` of `n` takes `CANVAS_MIX[j * len(CANVAS_MIX) // n]` (contiguous
+#: blocks, each clipped to the model's Ly), the same for every target.
+CANVAS_MIX = (32, 64, 128, 512)
+#: the smallest training bucket of the proof canvas (`V5eSource._bucket`'s `_pow2(…, 16, Ly)`)
+CANVAS_MIN = 16
+
+
+def _pow2(n: int, lo: int, hi: int) -> int:
+    """`V5eSource._pow2`: the smallest `lo · 2^k >= n`, capped at `hi` — the training bucket rule."""
+    w = lo
+    while w < n:
+        w *= 2
+    return min(w, hi)
+
+
+def canvas_of(cfg: DrawConfig, a: Any, j: int, ly: int) -> int | None:
+    """Draw `j`'s proof canvas, or None for the model's full `ly` (every draw before Stage B).
+    `fixed`: `canvas_ly` (None when 0). `oracle`: the gold's training bucket,
+    `pow2(min(len(gold) + 1, Ly))` in `[CANVAS_MIN, Ly]` — `V5eSource._bucket`'s rule with the one
+    position it keeps for `<eos>`; it LEAKS the length and is a diagnostic upper bound, never an
+    arm to promote. `mix`: `CANVAS_MIX`'s block for `j` (`n = cfg.n`), clipped to `ly`."""
+    if cfg.canvas_policy == "oracle":
+        return _pow2(min(len(a.proof) + 1, int(ly)), CANVAS_MIN, int(ly))
+    if cfg.canvas_policy == "mix":
+        return min(int(CANVAS_MIX[int(j) * len(CANVAS_MIX) // int(cfg.n)]), int(ly))
+    return int(cfg.canvas_ly) or None
+
+
+def _sampler_at(sampler: Any, canvas: int | None, cfg: DrawConfig, cache: dict) -> Any:
+    """The sampler a batch on `canvas` draws with. Under a policy canvas (`oracle`/`mix`) and a
+    one-take-per-step `ConfidenceSampler` (l1seq), the step budget is the canvas — l1seq's
+    `steps == Ly` rule, per canvas (the CLI requires `--steps` to name the model's Ly, the largest);
+    every other sampler, and every fixed canvas, is drawn as given."""
+    if cfg.canvas_policy == "fixed" or canvas is None:
+        return sampler
+    from scmd.model.sample import ConfidenceSampler
+
+    sc = getattr(sampler, "cfg", None)
+    if not isinstance(sampler, ConfidenceSampler) or int(getattr(sc, "max_take_per_step", 0)) != 1:
+        return sampler
+    if canvas not in cache:
+        cache[canvas] = ConfidenceSampler(replace(sc, steps=int(canvas)), policy=sampler.policy)
+    return cache[canvas]
 
 
 def id_fields(ids: Sequence[int], resolved_at: Sequence[int], steps_taken: int, *,
@@ -221,10 +284,19 @@ def rows_for(shard: Any, splits_doc: Mapping[str, Any], keys: Sequence[str]) -> 
 
 
 # ══ the draws ════════════════════════════════════════════════════════════════════════════════════
-def _batch_on(src: Any, a: Any, b: int, device: str) -> dict[str, Any]:
+def _batch_on(src: Any, a: Any, b: int, device: str, canvas: int | None = None) -> dict[str, Any]:
     # `sampling=True`: the proof canvas stays at the model's full `Ly` under length bucketing, so
     # the draw's canvas never carries the gold proof's length (`V5eSource._bucket`).
     out = src.collate([a] * b, sampling=True)
+    if canvas is not None:
+        # G-B2: the sampler reads its canvas off `proof`; only padding is cut (a sampling batch's
+        # proof is all `<pad>` with the mask off, the gold withheld), and the spans with it
+        ly = int(out["proof"].shape[1])
+        if not 1 <= int(canvas) <= ly:
+            raise DrawError(f"canvas {canvas} is outside [1, {ly}] (the collated proof canvas)")
+        out = dict(out)
+        out["proof"], out["proof_mask"] = out["proof"][:, :canvas], out["proof_mask"][:, :canvas]
+        out["spans"] = [[(s_, e) for s_, e in sp if e <= canvas] for sp in out["spans"]]
     return src.device_batch(out, device)
 
 
@@ -291,16 +363,25 @@ def draw_target(model: Any, src: Any, key: str, row: int, cfg: DrawConfig, *, sa
     gen = torch.Generator(device=torch.device(device))
     gen.manual_seed(target_seed(cfg.draw_seed, key))
     recs: list[dict[str, Any]] = []
+    # G-B2: each draw's canvas (None = the model's Ly, every earlier draw); a batch never spans
+    # two canvases, so under `mix` the batches break where the schedule moves
+    ly = int(src.cfg.ly) if cfg.canvas_policy != "fixed" else 0
+    canv = [canvas_of(cfg, a, jj, ly) for jj in range(cfg.n)]
+    smp_cache: dict = {}
     j = 0
     while j < cfg.n:
         b = min(cfg.batch, cfg.n - j)
-        batch = _batch_on(src, a, b, device)
+        cv = canv[j]
+        if cfg.canvas_policy == "mix":
+            b = next((k - j for k in range(j + 1, j + b) if canv[k] != cv), b)
+        batch = _batch_on(src, a, b, device) if cv is None else _batch_on(src, a, b, device, cv)
+        smp = _sampler_at(sampler, cv, cfg, smp_cache)
         # Code-tree training: a `TreeSampler` draws row i from (target seed, draw index j + i) —
         # its counter-based RNG (D19) — so the draw index rides along. The flat call is untouched.
         call = ({**extra, "draw_index": list(range(j, j + b))} if getattr(sampler, "is_tree", False)
                 else extra)
         with torch.no_grad():
-            res = sampler.sample(model, batch, generator=gen, **call)
+            res = smp.sample(model, batch, generator=gen, **call)
         if getattr(res, "trees", None) is not None:
             for tr in res.trees:
                 recs.append(tree_record(tr, key=key, row=row, c=a.const_id, draw=j, layout=lay,
@@ -317,6 +398,8 @@ def draw_target(model: Any, src: Any, key: str, row: int, cfg: DrawConfig, *, sa
                    "text": None, "proof_sha": None, "decode_error": None}
             if resolved is not None:
                 rec.update(id_fields(ids, resolved[bi], res.steps_taken, v_out=lay.v_out))
+            if cfg.canvas_policy != "fixed":
+                rec["canvas"] = int(cv)
             try:
                 d = src.decode(ids, a, tok=tok, name_parts=name_parts, bare=bare)
                 rec["text"] = d.text
@@ -801,4 +884,4 @@ __all__ = ["view_grammar", "corrupted_gold_dv", "draw_target_dv", "dv_entity_ids
            "LOAD_SEED", "device_identity", "draw_identity", "draw_target", "gold_text",
            "pointer_emission", "proof_sha", "read_draws", "rows_for", "run_draws", "target_seed",
            "tree_names", "tree_record"]
-__all__ += ["id_fields"]
+__all__ += ["CANVAS_MIX", "CANVAS_POLICIES", "canvas_of", "id_fields"]
