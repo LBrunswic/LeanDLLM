@@ -674,6 +674,9 @@ class V5eSource:
         info.update(arm_info)
         info.update(view_code_check(man))
         info["pool_rows"] = "train" if pool is not None else "all"
+        if universe is not None:
+            # WPM-069: the split this run trains against, by its bytes (the start event records it)
+            info["splits_sha256"] = _sha256_file(root / SPLITS_FILE)
         if abl_name is not None:
             info["ablation"] = abl_name
         src = cls(shard, asm, model_cfg=mcfg, seed=int(spec.seed), universe=universe,
@@ -716,11 +719,12 @@ def train_universe(root: str | Path, shard: Any,
 
 
 def heldout_rows(doc: Mapping[str, Any], shard: Any, split_names: Sequence[str]) -> list[int]:
-    """The rows the run never trains on: test-side in at least one named split. The complement of
-    `train_universe`, keyed the same way."""
+    """The rows the run never trains on: NOT train-side in at least one named split (`test`, or
+    design A's `held` — the same rows on a split without `held`). The complement of `train_universe`,
+    keyed the same way."""
     side = doc["assignment_by_id"]
     return [i for i, c in enumerate(shard.const.tolist())
-            if any(side[str(c)][s] == "test" for s in split_names)]
+            if any(side[str(c)][s] != "train" for s in split_names)]
 
 
 def view_code_check(manifest: Mapping[str, Any]) -> dict[str, Any]:
@@ -754,12 +758,28 @@ def identity(cfg: Any, spec: Any, *, gate: bool = False) -> dict[str, Any]:
                              "view_id": view_id, "database_id": man["view"]["database_id"],
                              "view_stage": man.get("stage"), "format": VIEW_FORMAT}
     if spec.split_names:
+        from scmd.common.schemas import V6_SLICES
         from scmd.data.view.shard2 import Shard2
 
         ident["splits_sha"] = _sha256_file(root / SPLITS_FILE) if (root / SPLITS_FILE).is_file() \
             else None
         universe, _doc = train_universe(root, Shard2(root), spec.split_names)
         ident["n_examples"] = len(universe or ())
+        # WPM-069 (WP-O): the split's IDENTITY, not only its trainable count. A same-count
+        # re-partition keeps `n_examples` and `corpus_id` (the view_id folds the [splits] spec, not
+        # splits.json); only the pinned bytes see it. Refused for any run when pinned and moved; a
+        # GATE run on the v6 slices must pin it.
+        pinned = str(getattr(spec, "splits_sha256", "") or "")
+        ident["splits_sha_pinned"] = bool(pinned)
+        if pinned and pinned != ident["splits_sha"]:
+            raise V5eError(f"data.splits_sha256 {pinned[:16]}… is not view {spec.shard}'s splits.json "
+                           f"{str(ident['splits_sha'])[:16]}…: the held-out partition moved under this "
+                           "config (a same-count re-partition passes the trainable count). Re-derive the "
+                           "populations and re-pin in the commit that records why the split moved.")
+        if gate and not pinned and set(spec.split_names) & set(V6_SLICES):
+            raise V5eError(f"a gate run on the v6 slices pins data.splits_sha256 (view {spec.shard}'s "
+                           f"splits.json is {str(ident['splits_sha'])[:16]}…): the trainable count alone "
+                           "cannot see a re-partition (WPM-069)")
     code = view_code_check(man)
     ident.update(code)
     if gate and man.get("stage") != "encode":

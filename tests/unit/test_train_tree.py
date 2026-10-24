@@ -81,6 +81,8 @@ def test_every_existing_config_hashes_as_before_except_the_search_tier(fixture_s
         assert resolved["data"].pop("train_families") == []
         # V6 (X-088, ruling R12)'s `data.train_subsample`, declared by the search tier at its default.
         assert resolved["data"].pop("train_subsample") == {}
+        # WPM-069 (WP-O)'s `data.splits_sha256`, declared by the search tier at its default.
+        assert resolved["data"].pop("splits_sha256") == ""
         assert config_mod.hash_of(resolved) == h, f"{rel} moved by more than the inert keys"
     assert moved == {"configs/micro.toml", "configs/micro-node1.toml"}
     assert "micro.toml" in _includes("configs/micro-node1.toml")

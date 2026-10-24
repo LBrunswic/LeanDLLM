@@ -175,6 +175,9 @@ _OPTIONAL: Final[dict[str, tuple[str, ...]]] = {
              # corpus v5e: the view a run is pinned to (constitution row 7(iv), CF-34's run half).
              # "" for every pre-v5e config, whose hash does not move.
              "view_id",
+             # WPM-069 (WP-O): the sha256 of the view's splits.json the run is pinned to; "" (absent) for
+             # every config before it, whose hash does not move. `scmd.train.v5e.identity` checks it.
+             "splits_sha256",
              # code-tree training (`data.source = "tree"`, `scmd.train.tree`): the scmd-tree/1
              # sidecar beside the view, relative to `data_root` or absolute. "" for every other run.
              "tree_sidecar",
@@ -220,7 +223,7 @@ _OPTIONAL: Final[dict[str, tuple[str, ...]]] = {
 #: silently redefine S16.
 _OPTIONAL_DEFAULTS: Final[dict[str, Any]] = {
     "beta1": 0.9, "beta2": 0.95, "eps": 1e-8, "schedule_total_steps": 0,
-    "dropout_dec": 0.0, "k_choices": "", "k_bucket": False, "len_bucket": False, "view_id": "", "keep_epochs": (),
+    "dropout_dec": 0.0, "k_choices": "", "k_bucket": False, "len_bucket": False, "view_id": "", "splits_sha256": "", "keep_epochs": (),
     "train_families": (), "train_subsample": {},
     "keep_all": False,
     "pad_weight": 1.0, "pad_norm": "base", "eos_terminator": False, "t_weight": "inv_t",
@@ -305,6 +308,8 @@ MATCHED_FIELDS: Final[tuple[str, ...]] = (
     "len_bucket",
     # corpus v5e: which view. Two runs pinned to different views did not see the same data.
     "view_id",
+    # WPM-069: which held-out partition of it. Equal (absent) for every existing pair.
+    "splits_sha256",
     # code-tree training: which sidecar, and which order policy. Equal at their defaults, so every
     # existing pair still diffs {}; X-068 (TreeAr) against X-067 reads `tree_policy` and the arm.
     "tree_sidecar", "tree_policy",
@@ -588,6 +593,10 @@ class RunSpec:
     #: row 7(iv), CF-34's run half). A v5e view refuses a run that names none; "" for every pre-v5e
     #: config. A v5d view is compared when a config names one.
     view_id: str = ""
+    #: `_OPTIONAL`, in `[data]` — WPM-069 (WP-O). The sha256 of the view's `splits.json` this run is
+    #: pinned to: a moved partition is refused at launch (`scmd.train.v5e.identity`), and a gate run on
+    #: the v6 slices must name one. "" for every config before it.
+    splits_sha256: str = ""
     #: `_OPTIONAL`, in `[ckpt]` — corpus v5e, `[S43f]`'s checkpoint policy. Epochs whose
     #: end-of-epoch checkpoint `prune` never deletes, on top of `retain` (the newest) and `pin_first`
     #: (the earliest). `[S43f]` reads epochs 16, 50 and 100: 100 is the last and `retain` keeps it,
@@ -724,6 +733,7 @@ class RunSpec:
             k_bucket=bool(dat.get("k_bucket", _OPTIONAL_DEFAULTS["k_bucket"])),
             len_bucket=bool(dat.get("len_bucket", _OPTIONAL_DEFAULTS["len_bucket"])),
             view_id=str(dat.get("view_id", _OPTIONAL_DEFAULTS["view_id"])),
+            splits_sha256=str(dat.get("splits_sha256", _OPTIONAL_DEFAULTS["splits_sha256"])),
             tree_sidecar=str(dat.get("tree_sidecar", _OPTIONAL_DEFAULTS["tree_sidecar"])),
             train_families=_train_families(dat.get("train_families",
                                                    _OPTIONAL_DEFAULTS["train_families"])),
@@ -2407,6 +2417,10 @@ def build_provenance(spec: RunSpec, cfg: HostConfig, *, run_id: str = "",
         git8=sha if sha != "unknown" else "nogit000", cfg8=cfg_hash)
     notes = "" if spec.gpu_name else ("hardware.gpu_name is unset: the MFU in this run is "
                                       "arithmetic, not a §2.2 measurement of a card")
+    if ident.get("splits_sha"):
+        # WPM-069 (WP-O): the held-out partition this run trained against, by its bytes, in the run
+        # row itself — `RunProvenance` has no column for it, and a scored read must name it
+        notes = "; ".join(x for x in (notes, f"splits_sha256={ident['splits_sha']}") if x)
     return metrics_mod.RunProvenance(
         run_id=rid, arm=spec.arm, tier=spec.tier, corpus_id=ident["corpus_id"],
         config_hash=cfg_hash, tokenizer_id=tokenizer_identity(spec),

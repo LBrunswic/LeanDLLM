@@ -59,6 +59,9 @@ len_bucket = false
 # `_OPTIONAL`: the view a run is pinned to (corpus v5e, CF-34). "" names none, which a pre-v5e
 # shard does not need and a v5e view refuses; declared here as every optional key is.
 view_id = ""
+# `_OPTIONAL` (WPM-069, WP-O): the sha256 of the view's splits.json a run is pinned to; "" names none
+# (a gate run on the v6 slices refuses that); declared here as every optional key is.
+splits_sha256 = ""
 # `_OPTIONAL` (code-tree training): the scmd-tree/1 sidecar a `data.source = "tree"` run reads beside
 # its view. "" for every other run (a flat tier refuses anything else); declared as every optional
 # key is.

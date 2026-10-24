@@ -126,6 +126,18 @@ def carry_population(entry: Mapping[str, Any], shard: Any, *, population: str = 
 
     man = shard.manifest["view"]
     if entry["view_id"] == man["view_id"]:
+        # WPM-069 (WP-O): same view, but is it the same PARTITION? The view_id folds the [splits]
+        # spec, not splits.json, so a same-count re-partition keeps it; the population records the
+        # splits.json it was drawn from, and a moved one is refused rather than scored
+        want = str(entry.get("splits_sha256") or "")
+        if want:
+            import hashlib
+
+            got = hashlib.sha256((Path(shard.dir) / "splits.json").read_bytes()).hexdigest()
+            if got != want:
+                raise SystemExit(f"--population {population} was drawn on this view's splits.json "
+                                 f"{want[:16]} (splits_sha256); the view's splits.json is now {got[:16]}: "
+                                 "the held-out partition moved, re-derive the population")
         return None
     if entry.get("database_id") != man["database_id"]:
         raise SystemExit(f"--population {population} was drawn on view {entry['view_id'][:16]} of database "

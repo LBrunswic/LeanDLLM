@@ -1637,3 +1637,94 @@ def _eval_identity(ev) -> dict:
     d = dict(ev.as_dict())
     d.pop("build_wall_s", None)
     return d
+
+
+# ── WPM-069 (WP-O): the launch checks the split's identity, not only its trainable count ─────────
+
+def _splits_sha(root: Path) -> str:
+    import hashlib
+
+    return hashlib.sha256((root / "splits.json").read_bytes()).hexdigest()
+
+
+def test_identity_refuses_a_view_whose_splits_moved_under_a_pinned_sha(view):
+    """A same-count re-partition (one train row and one test row swap sides) keeps `n_examples` and
+    `corpus_id`; only the pinned `data.splits_sha256` sees it."""
+    n = _source(view).n_examples
+    sha = _splits_sha(view / "v")
+    ident = V.identity(_Host(view), _Spec(n_examples=n, splits_sha256=sha))
+    assert ident["splits_sha"] == sha and ident["splits_sha_pinned"] is True
+    sp = json.loads((view / "v" / "splits.json").read_text())
+    side = sp["assignment_by_id"]
+    tr = next(c for c, v in side.items() if all(x == "train" for x in v.values()))
+    te = next(c for c, v in side.items() if v["file"] == "test" and v["novel_premises"] == "train")
+    side[tr], side[te] = dict(side[te]), dict(side[tr])
+    (view / "v" / "splits.json").write_text(json.dumps(sp))
+    assert V.identity(_Host(view), _Spec(n_examples=n))["n_examples"] == n, "the count cannot see it"
+    with pytest.raises(V.V5eError, match="splits_sha256"):
+        V.identity(_Host(view), _Spec(n_examples=n, splits_sha256=sha))
+
+
+def test_a_gate_run_on_the_v6_slices_refuses_an_unpinned_split_and_accepts_the_pinned_one(tmp_path):
+    from scmd.common.schemas import V6_SLICES
+
+    build_view(tmp_path / "v", stage="encode", v6_slices=True)
+    u, _ = V.train_universe(tmp_path / "v", Shard2(tmp_path / "v"), V6_SLICES)
+    n = len(u)
+    with pytest.raises(V.V5eError, match="data.splits_sha256"):
+        V.identity(_Host(tmp_path), _Spec(split=V6_SPLIT, n_examples=n), gate=True)
+    ident = V.identity(_Host(tmp_path), _Spec(split=V6_SPLIT, n_examples=n), gate=False)
+    assert ident["splits_sha_pinned"] is False and ident["splits_sha"] == _splits_sha(tmp_path / "v")
+    ok = V.identity(_Host(tmp_path), _Spec(split=V6_SPLIT, n_examples=n,
+                                           splits_sha256=_splits_sha(tmp_path / "v")), gate=True)
+    assert ok["splits_sha_pinned"] is True
+
+
+def test_a_held_row_never_trains_and_is_in_the_runs_held_out_complement(tmp_path):
+    """Design A's `held` side (`doc/v6b-holdout-2026-10-24.md` §2): not in the train universe, in
+    `heldout_rows` (the complement), and in no in-loop design."""
+    from scmd.common.schemas import V6_SLICES
+
+    root = build_view(tmp_path / "v", v6_slices=True)
+    sp = json.loads((root / "splits.json").read_text())
+    side = sp["assignment_by_id"]
+    held = [c for c, v in side.items() if all(x == "train" for x in v.values())][:3]
+    for c in held:
+        side[c] = {s: "held" for s in V6_SLICES}
+    (root / "splits.json").write_text(json.dumps(sp))
+    sh = Shard2(root)
+    u, doc = V.train_universe(root, sh, V6_SLICES)
+    rows_of = {str(int(c)): i for i, c in enumerate(sh.const.tolist())}
+    assert not {rows_of[c] for c in held} & set(u) and len(u) == 36 - 3
+    assert {rows_of[c] for c in held} <= set(V.heldout_rows(doc, sh, V6_SLICES))
+    assert len(u) + len(V.heldout_rows(doc, sh, V6_SLICES)) == len(sh)
+
+
+def test_the_run_records_the_splits_sha_in_its_provenance_and_start_event(runbox_v6):
+    from scmd.train import metrics as M
+
+    cfg, R, n = runbox_v6
+    sha = _splits_sha(cfg.shard_root / "v5e_test")
+    spec = _run_spec(n, split=V6_SPLIT)
+    prov = R.build_provenance(spec, cfg)
+    assert f"splits_sha256={sha}" in prov.notes
+    store = M.MetricStore.for_host(cfg)
+    try:
+        runner = R.build_runner(spec, cfg, store=store, take_lease=False, supervise=False)
+        assert runner.source.describe()["splits_sha256"] == sha
+    finally:
+        store.close()
+
+
+def test_the_run_spec_reads_data_splits_sha256_and_an_absent_one_hashes_as_before():
+    from scmd.common import config as config_mod
+    from scmd.train import run as R
+
+    cfg = config_mod.resolve(REPO / "configs" / "tiny-v5e.toml")
+    base = R.RunSpec.from_resolved(cfg)
+    assert base.splits_sha256 == ""
+    cfg2 = config_mod.resolve(REPO / "configs" / "tiny-v5e.toml")
+    cfg2["data"]["splits_sha256"] = "5" * 64
+    pinned = R.RunSpec.from_resolved(cfg2)
+    assert pinned.splits_sha256 == "5" * 64 and pinned.config_hash() != base.config_hash()
+    assert "splits_sha256" not in base.resolved["data"], "an absent pin leaves every existing hash alone"
