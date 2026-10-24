@@ -1,0 +1,986 @@
+schema = 2
+name = "2026-10-28-node1-stageb-draws"
+created_at = "2026-10-24T20:00:00.000Z"
+until = "2026-11-03T12:00:00.000Z"
+host_id = "node1"
+cuda_visible_devices = "0"
+
+note = """
+Stage B (science audit 2026-10-24) — training-free probe DRAWS on the existing v5e checkpoint s43f-none-s1 e100 (EMA).
+Pre-registered on branch v6/stage-b-probes: b41309a + amendments e592158 and 7972732 (doc/stage-b-prereg-2026-10-24.md);
+code reviewed (/data/scmd/scratch/v6/science/stageb-review/REVIEW.md). Runs from the FROZEN checkout /home/maxbrain/LeanDLLM-sb-7972732 (detached).
+One card (node1 4090) for every draw: paired comparisons never cross cards. Chain this queue on the terminal state of
+2026-10-24-node1-k8-x068-s1 (orchestrator). P0 first (replay check + stratified pilot, ~1.5 card-h), then the screen
+(~54 card-h [d]) in the scope's information-per-card-hour order. Timeouts are 3x the scope's rate model (>= 1.5x any
+plausible pilot rate); on_fail = continue everywhere (one failed arm must not stop the screen). Outputs in /data/scmd/data/stageb_v1/draws/;
+verification runs from the companion CPU queue 2026-10-28-node1-stageb-verify (one job per draw, guarded on manifest.json).
+Confirmation draws (x066-ctl-s1/s2) are a later queue, written from the screen's promotion results.
+"""
+
+[[job]]
+id = "p0-replay-block32"
+title = "P0a replay: s43f block@32 flags on 4 targets x 32 (compare with s43f_v1 draws 0-31)"
+needs_gpu = true
+timeout_s = 1800
+expected_minutes = 6.0
+expected_minutes_source = "s43f_v1/draws/none/seed1/epoch100 manifest 0.151 s/cand (node1, ada-24g) x 128 candidates + ~2 min model load"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/replay4.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--n", "32", "--device", "cuda", "--batch", "32", "--out", "/data/scmd/data/stageb_v1/draws/p0/replay_block32/seed1"]
+
+[[job]]
+id = "p0-replay-compare"
+title = "P0a: compare replay proof_sha with the stored s43f draws (CPU)"
+needs_gpu = false
+timeout_s = 600
+expected_minutes = 1.0
+expected_minutes_source = "stdlib JSON compare of 128 records (CPU); trivially fast"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "/data/scmd/scratch/v6/science/stageb-queue/replay_compare.py", "/data/scmd/data/stageb_v1/draws/p0/replay_block32/seed1", "/data/scmd/data/s43f_v1/draws/none/seed1/epoch100", "/data/scmd/data/stageb_v1/p0_replay.json"]
+
+[[job]]
+id = "p0-pilot-ref-l1seq512"
+title = "P0b pilot: ref/l1seq512 (n=32, stratified)"
+needs_gpu = true
+timeout_s = 3600
+expected_minutes = 8.0
+expected_minutes_source = "x064_draws/l1seq160/full1000 manifests: 0.431 s/cand (ws-rtx4090) / 0.571 (node1), by-bucket regression (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090); <= 256 candidates at the >= 24-token rate 0.99 s/cand + ~2 min load"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/pilot_RT8.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "32", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "512", "--early-exit", "--compact", "--shared-memory", "--out", "/data/scmd/data/stageb_v1/draws/p0/pilot/ref/l1seq512/seed1"]
+
+[[job]]
+id = "p0-pilot-ref-c1_32"
+title = "P0b pilot: ref/c1_32 (n=32, stratified)"
+needs_gpu = true
+timeout_s = 3600
+expected_minutes = 8.0
+expected_minutes_source = "s43f_v1/draws/none/seed1/epoch100 manifest 0.151 s/cand (node1) and X-064 C1/block cells (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090); <= 256 candidates at the >= 24-token rate 0.99 s/cand + ~2 min load"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/pilot_RT8.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "32", "--steps", "32", "--shared-memory", "--schedule-domain", "eligible", "--out", "/data/scmd/data/stageb_v1/draws/p0/pilot/ref/c1_32/seed1"]
+
+[[job]]
+id = "p0-pilot-gb2-canvas64"
+title = "P0b pilot: gb2/canvas64 (n=32, stratified)"
+needs_gpu = true
+timeout_s = 3600
+expected_minutes = 8.0
+expected_minutes_source = "x064_draws/l1seq160/full1000 manifests: 0.431 s/cand (ws-rtx4090) / 0.571 (node1), by-bucket regression (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090); <= 256 candidates at the >= 24-token rate 0.99 s/cand + ~2 min load"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/pilot_RT8.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "32", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "64", "--early-exit", "--compact", "--shared-memory", "--canvas-ly", "64", "--out", "/data/scmd/data/stageb_v1/draws/p0/pilot/gb2/canvas64/seed1"]
+
+[[job]]
+id = "p0-pilot-gb1a-l1seq64"
+title = "P0b pilot: gb1a/l1seq64 (n=32, stratified)"
+needs_gpu = true
+timeout_s = 3600
+expected_minutes = 8.0
+expected_minutes_source = "x064_draws/l1seq160/full1000 manifests: 0.431 s/cand (ws-rtx4090) / 0.571 (node1), by-bucket regression (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090); <= 256 candidates at the >= 24-token rate 0.99 s/cand + ~2 min load"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/pilot_RT8.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "32", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "64", "--early-exit", "--compact", "--shared-memory", "--out", "/data/scmd/data/stageb_v1/draws/p0/pilot/gb1a/l1seq64/seed1"]
+
+[[job]]
+id = "p0-pilot-vb1-H_match"
+title = "P0b pilot: vb1/H_match (n=32, stratified)"
+needs_gpu = true
+timeout_s = 3600
+expected_minutes = 8.0
+expected_minutes_source = "x064_draws/l1seq160/full1000 manifests: 0.431 s/cand (ws-rtx4090) / 0.571 (node1), by-bucket regression (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090); <= 256 candidates at the >= 24-token rate 0.99 s/cand + ~2 min load"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/pilot_R6.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "32", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "512", "--early-exit", "--compact", "--shared-memory", "--distractor-draw", "H_match", "--out", "/data/scmd/data/stageb_v1/draws/p0/pilot/vb1/H_match/seed1"]
+
+[[job]]
+id = "p0-pilot-vb1-H_top"
+title = "P0b pilot: vb1/H_top (n=32, stratified)"
+needs_gpu = true
+timeout_s = 3600
+expected_minutes = 8.0
+expected_minutes_source = "x064_draws/l1seq160/full1000 manifests: 0.431 s/cand (ws-rtx4090) / 0.571 (node1), by-bucket regression (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090); <= 256 candidates at the >= 24-token rate 0.99 s/cand + ~2 min load"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/pilot_R6.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "32", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "512", "--early-exit", "--compact", "--shared-memory", "--distractor-draw", "H_top", "--out", "/data/scmd/data/stageb_v1/draws/p0/pilot/vb1/H_top/seed1"]
+
+[[job]]
+id = "p0-pilot-vb1-share_matched"
+title = "P0b pilot: vb1/share_matched (n=32, stratified)"
+needs_gpu = true
+timeout_s = 3600
+expected_minutes = 8.0
+expected_minutes_source = "x064_draws/l1seq160/full1000 manifests: 0.431 s/cand (ws-rtx4090) / 0.571 (node1), by-bucket regression (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090); <= 256 candidates at the >= 24-token rate 0.99 s/cand + ~2 min load"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/pilot_R6.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "32", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "512", "--early-exit", "--compact", "--shared-memory", "--distractor-draw", "share_matched", "--out", "/data/scmd/data/stageb_v1/draws/p0/pilot/vb1/share_matched/seed1"]
+
+[[job]]
+id = "p0-pilot-vb1-share"
+title = "P0b pilot: vb1/share (n=32, stratified)"
+needs_gpu = true
+timeout_s = 3600
+expected_minutes = 8.0
+expected_minutes_source = "x064_draws/l1seq160/full1000 manifests: 0.431 s/cand (ws-rtx4090) / 0.571 (node1), by-bucket regression (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090); <= 256 candidates at the >= 24-token rate 0.99 s/cand + ~2 min load"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/pilot_R6.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "32", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "512", "--early-exit", "--compact", "--shared-memory", "--distractor-draw", "share", "--out", "/data/scmd/data/stageb_v1/draws/p0/pilot/vb1/share/seed1"]
+
+[[job]]
+id = "p0-pilot-vb1-deps_removed"
+title = "P0b pilot: vb1/deps_removed (n=32, stratified)"
+needs_gpu = true
+timeout_s = 3600
+expected_minutes = 8.0
+expected_minutes_source = "x064_draws/l1seq160/full1000 manifests: 0.431 s/cand (ws-rtx4090) / 0.571 (node1), by-bucket regression (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090); <= 256 candidates at the >= 24-token rate 0.99 s/cand + ~2 min load"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/pilot_R6.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "32", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "512", "--early-exit", "--compact", "--shared-memory", "--ablation", "deps_removed", "--out", "/data/scmd/data/stageb_v1/draws/p0/pilot/vb1/deps_removed/seed1"]
+
+[[job]]
+id = "p0-pilot-gb2-eos_cut_l1seq"
+title = "P0b pilot: gb2/eos_cut_l1seq (n=32, stratified)"
+needs_gpu = true
+timeout_s = 3600
+expected_minutes = 8.0
+expected_minutes_source = "x064_draws/l1seq160/full1000 manifests: 0.431 s/cand (ws-rtx4090) / 0.571 (node1), by-bucket regression (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090); <= 256 candidates at the >= 24-token rate 0.99 s/cand + ~2 min load"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/pilot_RT8.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "32", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "512", "--early-exit", "--compact", "--shared-memory", "--eos-mode", "cut", "--out", "/data/scmd/data/stageb_v1/draws/p0/pilot/gb2/eos_cut_l1seq/seed1"]
+
+[[job]]
+id = "p0-pilot-gb2-eos_void_l1seq"
+title = "P0b pilot: gb2/eos_void_l1seq (n=32, stratified)"
+needs_gpu = true
+timeout_s = 3600
+expected_minutes = 8.0
+expected_minutes_source = "x064_draws/l1seq160/full1000 manifests: 0.431 s/cand (ws-rtx4090) / 0.571 (node1), by-bucket regression (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090); <= 256 candidates at the >= 24-token rate 0.99 s/cand + ~2 min load"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/pilot_RT8.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "32", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "512", "--early-exit", "--compact", "--shared-memory", "--eos-mode", "void", "--out", "/data/scmd/data/stageb_v1/draws/p0/pilot/gb2/eos_void_l1seq/seed1"]
+
+[[job]]
+id = "p0-pilot-gb2-eos_cut_c1"
+title = "P0b pilot: gb2/eos_cut_c1 (n=32, stratified)"
+needs_gpu = true
+timeout_s = 3600
+expected_minutes = 8.0
+expected_minutes_source = "s43f_v1/draws/none/seed1/epoch100 manifest 0.151 s/cand (node1) and X-064 C1/block cells (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090); <= 256 candidates at the >= 24-token rate 0.99 s/cand + ~2 min load"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/pilot_RT8.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "32", "--steps", "32", "--shared-memory", "--schedule-domain", "eligible", "--eos-mode", "cut", "--out", "/data/scmd/data/stageb_v1/draws/p0/pilot/gb2/eos_cut_c1/seed1"]
+
+[[job]]
+id = "p0-pilot-gb2-eos_void_c1"
+title = "P0b pilot: gb2/eos_void_c1 (n=32, stratified)"
+needs_gpu = true
+timeout_s = 3600
+expected_minutes = 8.0
+expected_minutes_source = "s43f_v1/draws/none/seed1/epoch100 manifest 0.151 s/cand (node1) and X-064 C1/block cells (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090); <= 256 candidates at the >= 24-token rate 0.99 s/cand + ~2 min load"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/pilot_RT8.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "32", "--steps", "32", "--shared-memory", "--schedule-domain", "eligible", "--eos-mode", "void", "--out", "/data/scmd/data/stageb_v1/draws/p0/pilot/gb2/eos_void_c1/seed1"]
+
+[[job]]
+id = "p0-pilot-gb2-canvas_oracle"
+title = "P0b pilot: gb2/canvas_oracle (n=32, stratified)"
+needs_gpu = true
+timeout_s = 3600
+expected_minutes = 8.0
+expected_minutes_source = "x064_draws/l1seq160/full1000 manifests: 0.431 s/cand (ws-rtx4090) / 0.571 (node1), by-bucket regression (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090); <= 256 candidates at the >= 24-token rate 0.99 s/cand + ~2 min load"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/pilot_RT8.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "32", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "512", "--early-exit", "--compact", "--shared-memory", "--canvas-policy", "oracle", "--out", "/data/scmd/data/stageb_v1/draws/p0/pilot/gb2/canvas_oracle/seed1"]
+
+[[job]]
+id = "p0-pilot-gb2-canvas_mix"
+title = "P0b pilot: gb2/canvas_mix (n=32, stratified)"
+needs_gpu = true
+timeout_s = 3600
+expected_minutes = 8.0
+expected_minutes_source = "x064_draws/l1seq160/full1000 manifests: 0.431 s/cand (ws-rtx4090) / 0.571 (node1), by-bucket regression (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090); <= 256 candidates at the >= 24-token rate 0.99 s/cand + ~2 min load"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/pilot_RT8.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "32", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "512", "--early-exit", "--compact", "--shared-memory", "--canvas-policy", "mix", "--out", "/data/scmd/data/stageb_v1/draws/p0/pilot/gb2/canvas_mix/seed1"]
+
+[[job]]
+id = "p0-pilot-gb1a-l1seq32"
+title = "P0b pilot: gb1a/l1seq32 (n=32, stratified)"
+needs_gpu = true
+timeout_s = 3600
+expected_minutes = 8.0
+expected_minutes_source = "x064_draws/l1seq160/full1000 manifests: 0.431 s/cand (ws-rtx4090) / 0.571 (node1), by-bucket regression (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090); <= 256 candidates at the >= 24-token rate 0.99 s/cand + ~2 min load"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/pilot_RT8.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "32", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "32", "--early-exit", "--compact", "--shared-memory", "--out", "/data/scmd/data/stageb_v1/draws/p0/pilot/gb1a/l1seq32/seed1"]
+
+[[job]]
+id = "p0-pilot-gb1a-l1seq128"
+title = "P0b pilot: gb1a/l1seq128 (n=32, stratified)"
+needs_gpu = true
+timeout_s = 3600
+expected_minutes = 8.0
+expected_minutes_source = "x064_draws/l1seq160/full1000 manifests: 0.431 s/cand (ws-rtx4090) / 0.571 (node1), by-bucket regression (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090); <= 256 candidates at the >= 24-token rate 0.99 s/cand + ~2 min load"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/pilot_RT8.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "32", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "128", "--early-exit", "--compact", "--shared-memory", "--out", "/data/scmd/data/stageb_v1/draws/p0/pilot/gb1a/l1seq128/seed1"]
+
+[[job]]
+id = "p0-pilot-gb1a-l1seq256"
+title = "P0b pilot: gb1a/l1seq256 (n=32, stratified)"
+needs_gpu = true
+timeout_s = 3600
+expected_minutes = 8.0
+expected_minutes_source = "x064_draws/l1seq160/full1000 manifests: 0.431 s/cand (ws-rtx4090) / 0.571 (node1), by-bucket regression (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090); <= 256 candidates at the >= 24-token rate 0.99 s/cand + ~2 min load"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/pilot_RT8.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "32", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "256", "--early-exit", "--compact", "--shared-memory", "--out", "/data/scmd/data/stageb_v1/draws/p0/pilot/gb1a/l1seq256/seed1"]
+
+[[job]]
+id = "p0-pilot-gb3-ptr_first"
+title = "P0b pilot: gb3/ptr_first (n=32, stratified)"
+needs_gpu = true
+timeout_s = 3600
+expected_minutes = 8.0
+expected_minutes_source = "x064_draws/l1seq160/full1000 manifests: 0.431 s/cand (ws-rtx4090) / 0.571 (node1), by-bucket regression (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090); <= 256 candidates at the >= 24-token rate 0.99 s/cand + ~2 min load"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/pilot_RT8.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "32", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "512", "--early-exit", "--compact", "--shared-memory", "--ptr-first", "--out", "/data/scmd/data/stageb_v1/draws/p0/pilot/gb3/ptr_first/seed1"]
+
+[[job]]
+id = "p0-pilot-gb3-ptr_temp14"
+title = "P0b pilot: gb3/ptr_temp14 (n=32, stratified)"
+needs_gpu = true
+timeout_s = 3600
+expected_minutes = 8.0
+expected_minutes_source = "x064_draws/l1seq160/full1000 manifests: 0.431 s/cand (ws-rtx4090) / 0.571 (node1), by-bucket regression (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090); <= 256 candidates at the >= 24-token rate 0.99 s/cand + ~2 min load"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/pilot_RT8.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "32", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "512", "--early-exit", "--compact", "--shared-memory", "--ptr-temperature", "1.4", "--out", "/data/scmd/data/stageb_v1/draws/p0/pilot/gb3/ptr_temp14/seed1"]
+
+[[job]]
+id = "p0-pilot-gb3-ptr_slotsmin4"
+title = "P0b pilot: gb3/ptr_slotsmin4 (n=32, stratified)"
+needs_gpu = true
+timeout_s = 3600
+expected_minutes = 8.0
+expected_minutes_source = "x064_draws/l1seq160/full1000 manifests: 0.431 s/cand (ws-rtx4090) / 0.571 (node1), by-bucket regression (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090); <= 256 candidates at the >= 24-token rate 0.99 s/cand + ~2 min load"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/pilot_RT8.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "32", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "512", "--early-exit", "--compact", "--shared-memory", "--ptr-slots-min", "4", "--out", "/data/scmd/data/stageb_v1/draws/p0/pilot/gb3/ptr_slotsmin4/seed1"]
+
+[[job]]
+id = "p0-pilot-vb2-kcap8"
+title = "P0b pilot: vb2/kcap8 (n=32, stratified)"
+needs_gpu = true
+timeout_s = 3600
+expected_minutes = 8.0
+expected_minutes_source = "x064_draws/l1seq160/full1000 manifests: 0.431 s/cand (ws-rtx4090) / 0.571 (node1), by-bucket regression (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090); <= 256 candidates at the >= 24-token rate 0.99 s/cand + ~2 min load"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/pilot_R6.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "32", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "512", "--early-exit", "--compact", "--shared-memory", "--k-cap", "8", "--out", "/data/scmd/data/stageb_v1/draws/p0/pilot/vb2/kcap8/seed1"]
+
+[[job]]
+id = "p0-pilot-vb2-kcap16"
+title = "P0b pilot: vb2/kcap16 (n=32, stratified)"
+needs_gpu = true
+timeout_s = 3600
+expected_minutes = 8.0
+expected_minutes_source = "x064_draws/l1seq160/full1000 manifests: 0.431 s/cand (ws-rtx4090) / 0.571 (node1), by-bucket regression (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090); <= 256 candidates at the >= 24-token rate 0.99 s/cand + ~2 min load"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/pilot_R6.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "32", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "512", "--early-exit", "--compact", "--shared-memory", "--k-cap", "16", "--out", "/data/scmd/data/stageb_v1/draws/p0/pilot/vb2/kcap16/seed1"]
+
+[[job]]
+id = "p0-pilot-vb2-kcap32"
+title = "P0b pilot: vb2/kcap32 (n=32, stratified)"
+needs_gpu = true
+timeout_s = 3600
+expected_minutes = 8.0
+expected_minutes_source = "x064_draws/l1seq160/full1000 manifests: 0.431 s/cand (ws-rtx4090) / 0.571 (node1), by-bucket regression (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090); <= 256 candidates at the >= 24-token rate 0.99 s/cand + ~2 min load"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/pilot_R6.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "32", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "512", "--early-exit", "--compact", "--shared-memory", "--k-cap", "32", "--out", "/data/scmd/data/stageb_v1/draws/p0/pilot/vb2/kcap32/seed1"]
+
+[[job]]
+id = "p0-pilot-vb2-kfill128"
+title = "P0b pilot: vb2/kfill128 (n=32, stratified)"
+needs_gpu = true
+timeout_s = 3600
+expected_minutes = 8.0
+expected_minutes_source = "x064_draws/l1seq160/full1000 manifests: 0.431 s/cand (ws-rtx4090) / 0.571 (node1), by-bucket regression (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090); <= 256 candidates at the >= 24-token rate 0.99 s/cand + ~2 min load"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/pilot_R6.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "32", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "512", "--early-exit", "--compact", "--shared-memory", "--k-fill", "128", "--out", "/data/scmd/data/stageb_v1/draws/p0/pilot/vb2/kfill128/seed1"]
+
+[[job]]
+id = "p0-pilot-vb3-whole_segment"
+title = "P0b pilot: vb3/whole_segment (n=32, stratified)"
+needs_gpu = true
+timeout_s = 3600
+expected_minutes = 8.0
+expected_minutes_source = "x064_draws/l1seq160/full1000 manifests: 0.431 s/cand (ws-rtx4090) / 0.571 (node1), by-bucket regression (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090); <= 256 candidates at the >= 24-token rate 0.99 s/cand + ~2 min load"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/pilot_R6.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "32", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "512", "--early-exit", "--compact", "--shared-memory", "--slot-cut", "whole_segment", "--out", "/data/scmd/data/stageb_v1/draws/p0/pilot/vb3/whole_segment/seed1"]
+
+[[job]]
+id = "p0-pilot-vb1c1-H_match"
+title = "P0b pilot: vb1c1/H_match (n=32, stratified)"
+needs_gpu = true
+timeout_s = 3600
+expected_minutes = 8.0
+expected_minutes_source = "s43f_v1/draws/none/seed1/epoch100 manifest 0.151 s/cand (node1) and X-064 C1/block cells (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090); <= 256 candidates at the >= 24-token rate 0.99 s/cand + ~2 min load"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/pilot_R6.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "32", "--steps", "32", "--shared-memory", "--schedule-domain", "eligible", "--distractor-draw", "H_match", "--out", "/data/scmd/data/stageb_v1/draws/p0/pilot/vb1c1/H_match/seed1"]
+
+[[job]]
+id = "p0-pilot-vb1c1-H_top"
+title = "P0b pilot: vb1c1/H_top (n=32, stratified)"
+needs_gpu = true
+timeout_s = 3600
+expected_minutes = 8.0
+expected_minutes_source = "s43f_v1/draws/none/seed1/epoch100 manifest 0.151 s/cand (node1) and X-064 C1/block cells (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090); <= 256 candidates at the >= 24-token rate 0.99 s/cand + ~2 min load"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/pilot_R6.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "32", "--steps", "32", "--shared-memory", "--schedule-domain", "eligible", "--distractor-draw", "H_top", "--out", "/data/scmd/data/stageb_v1/draws/p0/pilot/vb1c1/H_top/seed1"]
+
+[[job]]
+id = "p0-pilot-vb1c1-share_matched"
+title = "P0b pilot: vb1c1/share_matched (n=32, stratified)"
+needs_gpu = true
+timeout_s = 3600
+expected_minutes = 8.0
+expected_minutes_source = "s43f_v1/draws/none/seed1/epoch100 manifest 0.151 s/cand (node1) and X-064 C1/block cells (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090); <= 256 candidates at the >= 24-token rate 0.99 s/cand + ~2 min load"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/pilot_R6.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "32", "--steps", "32", "--shared-memory", "--schedule-domain", "eligible", "--distractor-draw", "share_matched", "--out", "/data/scmd/data/stageb_v1/draws/p0/pilot/vb1c1/share_matched/seed1"]
+
+[[job]]
+id = "p0-pilot-vb1c1-share"
+title = "P0b pilot: vb1c1/share (n=32, stratified)"
+needs_gpu = true
+timeout_s = 3600
+expected_minutes = 8.0
+expected_minutes_source = "s43f_v1/draws/none/seed1/epoch100 manifest 0.151 s/cand (node1) and X-064 C1/block cells (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090); <= 256 candidates at the >= 24-token rate 0.99 s/cand + ~2 min load"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/pilot_R6.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "32", "--steps", "32", "--shared-memory", "--schedule-domain", "eligible", "--distractor-draw", "share", "--out", "/data/scmd/data/stageb_v1/draws/p0/pilot/vb1c1/share/seed1"]
+
+[[job]]
+id = "p0-pilot-vb1c1-deps_removed"
+title = "P0b pilot: vb1c1/deps_removed (n=32, stratified)"
+needs_gpu = true
+timeout_s = 3600
+expected_minutes = 8.0
+expected_minutes_source = "s43f_v1/draws/none/seed1/epoch100 manifest 0.151 s/cand (node1) and X-064 C1/block cells (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090); <= 256 candidates at the >= 24-token rate 0.99 s/cand + ~2 min load"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/pilot_R6.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "32", "--steps", "32", "--shared-memory", "--schedule-domain", "eligible", "--ablation", "deps_removed", "--out", "/data/scmd/data/stageb_v1/draws/p0/pilot/vb1c1/deps_removed/seed1"]
+
+[[job]]
+id = "p0-pilot-gb1b-block128"
+title = "P0b pilot: gb1b/block128 (n=32, stratified)"
+needs_gpu = true
+timeout_s = 3600
+expected_minutes = 8.0
+expected_minutes_source = "x064_draws/m0-seq manifests: 0.0042 s per step per candidate (node1, ws-rtx4090; STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090); <= 256 candidates at the >= 24-token rate 0.99 s/cand + ~2 min load"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/pilot_R6.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "32", "--steps", "128", "--shared-memory", "--out", "/data/scmd/data/stageb_v1/draws/p0/pilot/gb1b/block128/seed1"]
+
+[[job]]
+id = "p0-pilot-gb1b-c1_128"
+title = "P0b pilot: gb1b/c1_128 (n=32, stratified)"
+needs_gpu = true
+timeout_s = 3600
+expected_minutes = 8.0
+expected_minutes_source = "x064_draws/m0-seq manifests: 0.0042 s per step per candidate (node1, ws-rtx4090; STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090); <= 256 candidates at the >= 24-token rate 0.99 s/cand + ~2 min load"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/pilot_R6.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "32", "--steps", "128", "--shared-memory", "--schedule-domain", "eligible", "--out", "/data/scmd/data/stageb_v1/draws/p0/pilot/gb1b/c1_128/seed1"]
+
+[[job]]
+id = "p0-pilot-gb1b-c2_128"
+title = "P0b pilot: gb1b/c2_128 (n=32, stratified)"
+needs_gpu = true
+timeout_s = 3600
+expected_minutes = 8.0
+expected_minutes_source = "x064_draws/m0-seq manifests: 0.0042 s per step per candidate (node1, ws-rtx4090; STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090); <= 256 candidates at the >= 24-token rate 0.99 s/cand + ~2 min load"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/pilot_R6.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "32", "--steps", "128", "--shared-memory", "--max-take-per-step", "4", "--out", "/data/scmd/data/stageb_v1/draws/p0/pilot/gb1b/c2_128/seed1"]
+
+[[job]]
+id = "p0-pilot-gb1b-c2_32"
+title = "P0b pilot: gb1b/c2_32 (n=32, stratified)"
+needs_gpu = true
+timeout_s = 3600
+expected_minutes = 8.0
+expected_minutes_source = "x064_draws/m0-seq manifests: 0.0042 s per step per candidate (node1, ws-rtx4090; STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090); <= 256 candidates at the >= 24-token rate 0.99 s/cand + ~2 min load"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/pilot_R6.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "32", "--steps", "32", "--shared-memory", "--max-take-per-step", "16", "--out", "/data/scmd/data/stageb_v1/draws/p0/pilot/gb1b/c2_32/seed1"]
+
+[[job]]
+id = "sb-ref-l1seq512-r477"
+title = "Stage B screen: ref/l1seq512 on R477 (n=64), s43f-none-s1 e100"
+needs_gpu = true
+timeout_s = 10152
+expected_minutes = 56.4
+expected_minutes_source = "x064_draws/l1seq160/full1000 manifests: 0.431 s/cand (ws-rtx4090) / 0.571 (node1), by-bucket regression (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090)"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/R477.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "64", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "512", "--early-exit", "--compact", "--shared-memory", "--out", "/data/scmd/data/stageb_v1/draws/ref/l1seq512/R477/seed1"]
+
+[[job]]
+id = "sb-ref-l1seq512-t100"
+title = "Stage B screen: ref/l1seq512 on T100 (n=64), s43f-none-s1 e100"
+needs_gpu = true
+timeout_s = 19008
+expected_minutes = 105.6
+expected_minutes_source = "x064_draws/l1seq160/full1000 manifests: 0.431 s/cand (ws-rtx4090) / 0.571 (node1), by-bucket regression (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090)"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/T100.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "64", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "512", "--early-exit", "--compact", "--shared-memory", "--out", "/data/scmd/data/stageb_v1/draws/ref/l1seq512/T100/seed1"]
+
+[[job]]
+id = "sb-ref-c1_32-r477"
+title = "Stage B screen: ref/c1_32 on R477 (n=64), s43f-none-s1 e100"
+needs_gpu = true
+timeout_s = 11880
+expected_minutes = 66.0
+expected_minutes_source = "s43f_v1/draws/none/seed1/epoch100 manifest 0.151 s/cand (node1) and X-064 C1/block cells (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090)"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/R477.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "64", "--steps", "32", "--shared-memory", "--schedule-domain", "eligible", "--out", "/data/scmd/data/stageb_v1/draws/ref/c1_32/R477/seed1"]
+
+[[job]]
+id = "sb-ref-c1_32-t100"
+title = "Stage B screen: ref/c1_32 on T100 (n=64), s43f-none-s1 e100"
+needs_gpu = true
+timeout_s = 2592
+expected_minutes = 14.4
+expected_minutes_source = "s43f_v1/draws/none/seed1/epoch100 manifest 0.151 s/cand (node1) and X-064 C1/block cells (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090)"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/T100.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "64", "--steps", "32", "--shared-memory", "--schedule-domain", "eligible", "--out", "/data/scmd/data/stageb_v1/draws/ref/c1_32/T100/seed1"]
+
+[[job]]
+id = "sb-gb2-canvas64-r477"
+title = "Stage B screen: gb2/canvas64 on R477 (n=64), s43f-none-s1 e100"
+needs_gpu = true
+timeout_s = 10152
+expected_minutes = 56.4
+expected_minutes_source = "x064_draws/l1seq160/full1000 manifests: 0.431 s/cand (ws-rtx4090) / 0.571 (node1), by-bucket regression (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090)"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/R477.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "64", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "64", "--early-exit", "--compact", "--shared-memory", "--canvas-ly", "64", "--out", "/data/scmd/data/stageb_v1/draws/gb2/canvas64/R477/seed1"]
+
+[[job]]
+id = "sb-gb2-canvas64-t100"
+title = "Stage B screen: gb2/canvas64 on T100 (n=64), s43f-none-s1 e100"
+needs_gpu = true
+timeout_s = 19008
+expected_minutes = 105.6
+expected_minutes_source = "x064_draws/l1seq160/full1000 manifests: 0.431 s/cand (ws-rtx4090) / 0.571 (node1), by-bucket regression (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090)"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/T100.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "64", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "64", "--early-exit", "--compact", "--shared-memory", "--canvas-ly", "64", "--out", "/data/scmd/data/stageb_v1/draws/gb2/canvas64/T100/seed1"]
+
+[[job]]
+id = "sb-gb1a-l1seq64-r477"
+title = "Stage B screen: gb1a/l1seq64 on R477 (n=64), s43f-none-s1 e100"
+needs_gpu = true
+timeout_s = 10152
+expected_minutes = 56.4
+expected_minutes_source = "x064_draws/l1seq160/full1000 manifests: 0.431 s/cand (ws-rtx4090) / 0.571 (node1), by-bucket regression (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090)"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/R477.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "64", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "64", "--early-exit", "--compact", "--shared-memory", "--out", "/data/scmd/data/stageb_v1/draws/gb1a/l1seq64/R477/seed1"]
+
+[[job]]
+id = "sb-gb1a-l1seq64-t100"
+title = "Stage B screen: gb1a/l1seq64 on T100 (n=64), s43f-none-s1 e100"
+needs_gpu = true
+timeout_s = 19008
+expected_minutes = 105.6
+expected_minutes_source = "x064_draws/l1seq160/full1000 manifests: 0.431 s/cand (ws-rtx4090) / 0.571 (node1), by-bucket regression (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090)"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/T100.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "64", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "64", "--early-exit", "--compact", "--shared-memory", "--out", "/data/scmd/data/stageb_v1/draws/gb1a/l1seq64/T100/seed1"]
+
+[[job]]
+id = "sb-vb1-h_match-r477"
+title = "Stage B screen: vb1/H_match on R477 (n=64), s43f-none-s1 e100"
+needs_gpu = true
+timeout_s = 10152
+expected_minutes = 56.4
+expected_minutes_source = "x064_draws/l1seq160/full1000 manifests: 0.431 s/cand (ws-rtx4090) / 0.571 (node1), by-bucket regression (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090)"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/R477.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "64", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "512", "--early-exit", "--compact", "--shared-memory", "--distractor-draw", "H_match", "--out", "/data/scmd/data/stageb_v1/draws/vb1/H_match/R477/seed1"]
+
+[[job]]
+id = "sb-vb1-h_top-r477"
+title = "Stage B screen: vb1/H_top on R477 (n=64), s43f-none-s1 e100"
+needs_gpu = true
+timeout_s = 10152
+expected_minutes = 56.4
+expected_minutes_source = "x064_draws/l1seq160/full1000 manifests: 0.431 s/cand (ws-rtx4090) / 0.571 (node1), by-bucket regression (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090)"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/R477.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "64", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "512", "--early-exit", "--compact", "--shared-memory", "--distractor-draw", "H_top", "--out", "/data/scmd/data/stageb_v1/draws/vb1/H_top/R477/seed1"]
+
+[[job]]
+id = "sb-vb1-share_matched-r477"
+title = "Stage B screen: vb1/share_matched on R477 (n=64), s43f-none-s1 e100"
+needs_gpu = true
+timeout_s = 10152
+expected_minutes = 56.4
+expected_minutes_source = "x064_draws/l1seq160/full1000 manifests: 0.431 s/cand (ws-rtx4090) / 0.571 (node1), by-bucket regression (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090)"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/R477.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "64", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "512", "--early-exit", "--compact", "--shared-memory", "--distractor-draw", "share_matched", "--out", "/data/scmd/data/stageb_v1/draws/vb1/share_matched/R477/seed1"]
+
+[[job]]
+id = "sb-vb1-share-r477"
+title = "Stage B screen: vb1/share on R477 (n=64), s43f-none-s1 e100"
+needs_gpu = true
+timeout_s = 10152
+expected_minutes = 56.4
+expected_minutes_source = "x064_draws/l1seq160/full1000 manifests: 0.431 s/cand (ws-rtx4090) / 0.571 (node1), by-bucket regression (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090)"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/R477.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "64", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "512", "--early-exit", "--compact", "--shared-memory", "--distractor-draw", "share", "--out", "/data/scmd/data/stageb_v1/draws/vb1/share/R477/seed1"]
+
+[[job]]
+id = "sb-vb1-deps_removed-r477"
+title = "Stage B screen: vb1/deps_removed on R477 (n=64), s43f-none-s1 e100"
+needs_gpu = true
+timeout_s = 10152
+expected_minutes = 56.4
+expected_minutes_source = "x064_draws/l1seq160/full1000 manifests: 0.431 s/cand (ws-rtx4090) / 0.571 (node1), by-bucket regression (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090)"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/R477.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "64", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "512", "--early-exit", "--compact", "--shared-memory", "--ablation", "deps_removed", "--out", "/data/scmd/data/stageb_v1/draws/vb1/deps_removed/R477/seed1"]
+
+[[job]]
+id = "sb-gb2-eos_cut_l1seq-r477"
+title = "Stage B screen: gb2/eos_cut_l1seq on R477 (n=64), s43f-none-s1 e100"
+needs_gpu = true
+timeout_s = 10152
+expected_minutes = 56.4
+expected_minutes_source = "x064_draws/l1seq160/full1000 manifests: 0.431 s/cand (ws-rtx4090) / 0.571 (node1), by-bucket regression (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090)"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/R477.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "64", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "512", "--early-exit", "--compact", "--shared-memory", "--eos-mode", "cut", "--out", "/data/scmd/data/stageb_v1/draws/gb2/eos_cut_l1seq/R477/seed1"]
+
+[[job]]
+id = "sb-gb2-eos_cut_l1seq-t100"
+title = "Stage B screen: gb2/eos_cut_l1seq on T100 (n=64), s43f-none-s1 e100"
+needs_gpu = true
+timeout_s = 19008
+expected_minutes = 105.6
+expected_minutes_source = "x064_draws/l1seq160/full1000 manifests: 0.431 s/cand (ws-rtx4090) / 0.571 (node1), by-bucket regression (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090)"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/T100.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "64", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "512", "--early-exit", "--compact", "--shared-memory", "--eos-mode", "cut", "--out", "/data/scmd/data/stageb_v1/draws/gb2/eos_cut_l1seq/T100/seed1"]
+
+[[job]]
+id = "sb-gb2-eos_void_l1seq-r477"
+title = "Stage B screen: gb2/eos_void_l1seq on R477 (n=64), s43f-none-s1 e100"
+needs_gpu = true
+timeout_s = 10152
+expected_minutes = 56.4
+expected_minutes_source = "x064_draws/l1seq160/full1000 manifests: 0.431 s/cand (ws-rtx4090) / 0.571 (node1), by-bucket regression (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090)"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/R477.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "64", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "512", "--early-exit", "--compact", "--shared-memory", "--eos-mode", "void", "--out", "/data/scmd/data/stageb_v1/draws/gb2/eos_void_l1seq/R477/seed1"]
+
+[[job]]
+id = "sb-gb2-eos_void_l1seq-t100"
+title = "Stage B screen: gb2/eos_void_l1seq on T100 (n=64), s43f-none-s1 e100"
+needs_gpu = true
+timeout_s = 19008
+expected_minutes = 105.6
+expected_minutes_source = "x064_draws/l1seq160/full1000 manifests: 0.431 s/cand (ws-rtx4090) / 0.571 (node1), by-bucket regression (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090)"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/T100.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "64", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "512", "--early-exit", "--compact", "--shared-memory", "--eos-mode", "void", "--out", "/data/scmd/data/stageb_v1/draws/gb2/eos_void_l1seq/T100/seed1"]
+
+[[job]]
+id = "sb-gb2-eos_cut_c1-r477"
+title = "Stage B screen: gb2/eos_cut_c1 on R477 (n=64), s43f-none-s1 e100"
+needs_gpu = true
+timeout_s = 11880
+expected_minutes = 66.0
+expected_minutes_source = "s43f_v1/draws/none/seed1/epoch100 manifest 0.151 s/cand (node1) and X-064 C1/block cells (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090)"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/R477.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "64", "--steps", "32", "--shared-memory", "--schedule-domain", "eligible", "--eos-mode", "cut", "--out", "/data/scmd/data/stageb_v1/draws/gb2/eos_cut_c1/R477/seed1"]
+
+[[job]]
+id = "sb-gb2-eos_cut_c1-t100"
+title = "Stage B screen: gb2/eos_cut_c1 on T100 (n=64), s43f-none-s1 e100"
+needs_gpu = true
+timeout_s = 2592
+expected_minutes = 14.4
+expected_minutes_source = "s43f_v1/draws/none/seed1/epoch100 manifest 0.151 s/cand (node1) and X-064 C1/block cells (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090)"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/T100.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "64", "--steps", "32", "--shared-memory", "--schedule-domain", "eligible", "--eos-mode", "cut", "--out", "/data/scmd/data/stageb_v1/draws/gb2/eos_cut_c1/T100/seed1"]
+
+[[job]]
+id = "sb-gb2-eos_void_c1-r477"
+title = "Stage B screen: gb2/eos_void_c1 on R477 (n=64), s43f-none-s1 e100"
+needs_gpu = true
+timeout_s = 11880
+expected_minutes = 66.0
+expected_minutes_source = "s43f_v1/draws/none/seed1/epoch100 manifest 0.151 s/cand (node1) and X-064 C1/block cells (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090)"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/R477.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "64", "--steps", "32", "--shared-memory", "--schedule-domain", "eligible", "--eos-mode", "void", "--out", "/data/scmd/data/stageb_v1/draws/gb2/eos_void_c1/R477/seed1"]
+
+[[job]]
+id = "sb-gb2-eos_void_c1-t100"
+title = "Stage B screen: gb2/eos_void_c1 on T100 (n=64), s43f-none-s1 e100"
+needs_gpu = true
+timeout_s = 2592
+expected_minutes = 14.4
+expected_minutes_source = "s43f_v1/draws/none/seed1/epoch100 manifest 0.151 s/cand (node1) and X-064 C1/block cells (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090)"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/T100.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "64", "--steps", "32", "--shared-memory", "--schedule-domain", "eligible", "--eos-mode", "void", "--out", "/data/scmd/data/stageb_v1/draws/gb2/eos_void_c1/T100/seed1"]
+
+[[job]]
+id = "sb-gb2-canvas_oracle-r477"
+title = "Stage B screen: gb2/canvas_oracle on R477 (n=64), s43f-none-s1 e100"
+needs_gpu = true
+timeout_s = 10152
+expected_minutes = 56.4
+expected_minutes_source = "x064_draws/l1seq160/full1000 manifests: 0.431 s/cand (ws-rtx4090) / 0.571 (node1), by-bucket regression (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090)"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/R477.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "64", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "512", "--early-exit", "--compact", "--shared-memory", "--canvas-policy", "oracle", "--out", "/data/scmd/data/stageb_v1/draws/gb2/canvas_oracle/R477/seed1"]
+
+[[job]]
+id = "sb-gb2-canvas_oracle-t100"
+title = "Stage B screen: gb2/canvas_oracle on T100 (n=64), s43f-none-s1 e100"
+needs_gpu = true
+timeout_s = 19008
+expected_minutes = 105.6
+expected_minutes_source = "x064_draws/l1seq160/full1000 manifests: 0.431 s/cand (ws-rtx4090) / 0.571 (node1), by-bucket regression (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090)"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/T100.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "64", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "512", "--early-exit", "--compact", "--shared-memory", "--canvas-policy", "oracle", "--out", "/data/scmd/data/stageb_v1/draws/gb2/canvas_oracle/T100/seed1"]
+
+[[job]]
+id = "sb-gb2-canvas_mix-r477"
+title = "Stage B screen: gb2/canvas_mix on R477 (n=64), s43f-none-s1 e100"
+needs_gpu = true
+timeout_s = 10152
+expected_minutes = 56.4
+expected_minutes_source = "x064_draws/l1seq160/full1000 manifests: 0.431 s/cand (ws-rtx4090) / 0.571 (node1), by-bucket regression (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090)"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/R477.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "64", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "512", "--early-exit", "--compact", "--shared-memory", "--canvas-policy", "mix", "--out", "/data/scmd/data/stageb_v1/draws/gb2/canvas_mix/R477/seed1"]
+
+[[job]]
+id = "sb-gb2-canvas_mix-t100"
+title = "Stage B screen: gb2/canvas_mix on T100 (n=64), s43f-none-s1 e100"
+needs_gpu = true
+timeout_s = 19008
+expected_minutes = 105.6
+expected_minutes_source = "x064_draws/l1seq160/full1000 manifests: 0.431 s/cand (ws-rtx4090) / 0.571 (node1), by-bucket regression (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090)"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/T100.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "64", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "512", "--early-exit", "--compact", "--shared-memory", "--canvas-policy", "mix", "--out", "/data/scmd/data/stageb_v1/draws/gb2/canvas_mix/T100/seed1"]
+
+[[job]]
+id = "sb-gb1a-l1seq32-r477"
+title = "Stage B screen: gb1a/l1seq32 on R477 (n=64), s43f-none-s1 e100"
+needs_gpu = true
+timeout_s = 10152
+expected_minutes = 56.4
+expected_minutes_source = "x064_draws/l1seq160/full1000 manifests: 0.431 s/cand (ws-rtx4090) / 0.571 (node1), by-bucket regression (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090)"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/R477.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "64", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "32", "--early-exit", "--compact", "--shared-memory", "--out", "/data/scmd/data/stageb_v1/draws/gb1a/l1seq32/R477/seed1"]
+
+[[job]]
+id = "sb-gb1a-l1seq32-t100"
+title = "Stage B screen: gb1a/l1seq32 on T100 (n=64), s43f-none-s1 e100"
+needs_gpu = true
+timeout_s = 19008
+expected_minutes = 105.6
+expected_minutes_source = "x064_draws/l1seq160/full1000 manifests: 0.431 s/cand (ws-rtx4090) / 0.571 (node1), by-bucket regression (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090)"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/T100.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "64", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "32", "--early-exit", "--compact", "--shared-memory", "--out", "/data/scmd/data/stageb_v1/draws/gb1a/l1seq32/T100/seed1"]
+
+[[job]]
+id = "sb-gb1a-l1seq128-r477"
+title = "Stage B screen: gb1a/l1seq128 on R477 (n=64), s43f-none-s1 e100"
+needs_gpu = true
+timeout_s = 10152
+expected_minutes = 56.4
+expected_minutes_source = "x064_draws/l1seq160/full1000 manifests: 0.431 s/cand (ws-rtx4090) / 0.571 (node1), by-bucket regression (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090)"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/R477.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "64", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "128", "--early-exit", "--compact", "--shared-memory", "--out", "/data/scmd/data/stageb_v1/draws/gb1a/l1seq128/R477/seed1"]
+
+[[job]]
+id = "sb-gb1a-l1seq128-t100"
+title = "Stage B screen: gb1a/l1seq128 on T100 (n=64), s43f-none-s1 e100"
+needs_gpu = true
+timeout_s = 19008
+expected_minutes = 105.6
+expected_minutes_source = "x064_draws/l1seq160/full1000 manifests: 0.431 s/cand (ws-rtx4090) / 0.571 (node1), by-bucket regression (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090)"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/T100.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "64", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "128", "--early-exit", "--compact", "--shared-memory", "--out", "/data/scmd/data/stageb_v1/draws/gb1a/l1seq128/T100/seed1"]
+
+[[job]]
+id = "sb-gb1a-l1seq256-r477"
+title = "Stage B screen: gb1a/l1seq256 on R477 (n=64), s43f-none-s1 e100"
+needs_gpu = true
+timeout_s = 10152
+expected_minutes = 56.4
+expected_minutes_source = "x064_draws/l1seq160/full1000 manifests: 0.431 s/cand (ws-rtx4090) / 0.571 (node1), by-bucket regression (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090)"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/R477.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "64", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "256", "--early-exit", "--compact", "--shared-memory", "--out", "/data/scmd/data/stageb_v1/draws/gb1a/l1seq256/R477/seed1"]
+
+[[job]]
+id = "sb-gb1a-l1seq256-t100"
+title = "Stage B screen: gb1a/l1seq256 on T100 (n=64), s43f-none-s1 e100"
+needs_gpu = true
+timeout_s = 19008
+expected_minutes = 105.6
+expected_minutes_source = "x064_draws/l1seq160/full1000 manifests: 0.431 s/cand (ws-rtx4090) / 0.571 (node1), by-bucket regression (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090)"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/T100.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "64", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "256", "--early-exit", "--compact", "--shared-memory", "--out", "/data/scmd/data/stageb_v1/draws/gb1a/l1seq256/T100/seed1"]
+
+[[job]]
+id = "sb-gb3-ptr_first-r477"
+title = "Stage B screen: gb3/ptr_first on R477 (n=64), s43f-none-s1 e100"
+needs_gpu = true
+timeout_s = 10152
+expected_minutes = 56.4
+expected_minutes_source = "x064_draws/l1seq160/full1000 manifests: 0.431 s/cand (ws-rtx4090) / 0.571 (node1), by-bucket regression (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090)"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/R477.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "64", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "512", "--early-exit", "--compact", "--shared-memory", "--ptr-first", "--out", "/data/scmd/data/stageb_v1/draws/gb3/ptr_first/R477/seed1"]
+
+[[job]]
+id = "sb-gb3-ptr_first-t100"
+title = "Stage B screen: gb3/ptr_first on T100 (n=64), s43f-none-s1 e100"
+needs_gpu = true
+timeout_s = 19008
+expected_minutes = 105.6
+expected_minutes_source = "x064_draws/l1seq160/full1000 manifests: 0.431 s/cand (ws-rtx4090) / 0.571 (node1), by-bucket regression (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090)"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/T100.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "64", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "512", "--early-exit", "--compact", "--shared-memory", "--ptr-first", "--out", "/data/scmd/data/stageb_v1/draws/gb3/ptr_first/T100/seed1"]
+
+[[job]]
+id = "sb-gb3-ptr_temp14-r477"
+title = "Stage B screen: gb3/ptr_temp14 on R477 (n=64), s43f-none-s1 e100"
+needs_gpu = true
+timeout_s = 10152
+expected_minutes = 56.4
+expected_minutes_source = "x064_draws/l1seq160/full1000 manifests: 0.431 s/cand (ws-rtx4090) / 0.571 (node1), by-bucket regression (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090)"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/R477.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "64", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "512", "--early-exit", "--compact", "--shared-memory", "--ptr-temperature", "1.4", "--out", "/data/scmd/data/stageb_v1/draws/gb3/ptr_temp14/R477/seed1"]
+
+[[job]]
+id = "sb-gb3-ptr_temp14-t100"
+title = "Stage B screen: gb3/ptr_temp14 on T100 (n=64), s43f-none-s1 e100"
+needs_gpu = true
+timeout_s = 19008
+expected_minutes = 105.6
+expected_minutes_source = "x064_draws/l1seq160/full1000 manifests: 0.431 s/cand (ws-rtx4090) / 0.571 (node1), by-bucket regression (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090)"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/T100.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "64", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "512", "--early-exit", "--compact", "--shared-memory", "--ptr-temperature", "1.4", "--out", "/data/scmd/data/stageb_v1/draws/gb3/ptr_temp14/T100/seed1"]
+
+[[job]]
+id = "sb-gb3-ptr_slotsmin4-r477"
+title = "Stage B screen: gb3/ptr_slotsmin4 on R477 (n=64), s43f-none-s1 e100"
+needs_gpu = true
+timeout_s = 10152
+expected_minutes = 56.4
+expected_minutes_source = "x064_draws/l1seq160/full1000 manifests: 0.431 s/cand (ws-rtx4090) / 0.571 (node1), by-bucket regression (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090)"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/R477.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "64", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "512", "--early-exit", "--compact", "--shared-memory", "--ptr-slots-min", "4", "--out", "/data/scmd/data/stageb_v1/draws/gb3/ptr_slotsmin4/R477/seed1"]
+
+[[job]]
+id = "sb-gb3-ptr_slotsmin4-t100"
+title = "Stage B screen: gb3/ptr_slotsmin4 on T100 (n=64), s43f-none-s1 e100"
+needs_gpu = true
+timeout_s = 19008
+expected_minutes = 105.6
+expected_minutes_source = "x064_draws/l1seq160/full1000 manifests: 0.431 s/cand (ws-rtx4090) / 0.571 (node1), by-bucket regression (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090)"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/T100.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "64", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "512", "--early-exit", "--compact", "--shared-memory", "--ptr-slots-min", "4", "--out", "/data/scmd/data/stageb_v1/draws/gb3/ptr_slotsmin4/T100/seed1"]
+
+[[job]]
+id = "sb-vb2-kcap8-r477"
+title = "Stage B screen: vb2/kcap8 on R477 (n=64), s43f-none-s1 e100"
+needs_gpu = true
+timeout_s = 10152
+expected_minutes = 56.4
+expected_minutes_source = "x064_draws/l1seq160/full1000 manifests: 0.431 s/cand (ws-rtx4090) / 0.571 (node1), by-bucket regression (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090)"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/R477.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "64", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "512", "--early-exit", "--compact", "--shared-memory", "--k-cap", "8", "--out", "/data/scmd/data/stageb_v1/draws/vb2/kcap8/R477/seed1"]
+
+[[job]]
+id = "sb-vb2-kcap16-r477"
+title = "Stage B screen: vb2/kcap16 on R477 (n=64), s43f-none-s1 e100"
+needs_gpu = true
+timeout_s = 10152
+expected_minutes = 56.4
+expected_minutes_source = "x064_draws/l1seq160/full1000 manifests: 0.431 s/cand (ws-rtx4090) / 0.571 (node1), by-bucket regression (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090)"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/R477.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "64", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "512", "--early-exit", "--compact", "--shared-memory", "--k-cap", "16", "--out", "/data/scmd/data/stageb_v1/draws/vb2/kcap16/R477/seed1"]
+
+[[job]]
+id = "sb-vb2-kcap32-r477"
+title = "Stage B screen: vb2/kcap32 on R477 (n=64), s43f-none-s1 e100"
+needs_gpu = true
+timeout_s = 10152
+expected_minutes = 56.4
+expected_minutes_source = "x064_draws/l1seq160/full1000 manifests: 0.431 s/cand (ws-rtx4090) / 0.571 (node1), by-bucket regression (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090)"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/R477.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "64", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "512", "--early-exit", "--compact", "--shared-memory", "--k-cap", "32", "--out", "/data/scmd/data/stageb_v1/draws/vb2/kcap32/R477/seed1"]
+
+[[job]]
+id = "sb-vb2-kfill128-r477"
+title = "Stage B screen: vb2/kfill128 on R477 (n=64), s43f-none-s1 e100"
+needs_gpu = true
+timeout_s = 13197
+expected_minutes = 73.3
+expected_minutes_source = "x064_draws/l1seq160/full1000 manifests: 0.431 s/cand (ws-rtx4090) / 0.571 (node1), by-bucket regression (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090)"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/R477.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "64", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "512", "--early-exit", "--compact", "--shared-memory", "--k-fill", "128", "--out", "/data/scmd/data/stageb_v1/draws/vb2/kfill128/R477/seed1"]
+
+[[job]]
+id = "sb-vb3-whole_segment-r477"
+title = "Stage B screen: vb3/whole_segment on R477 (n=64), s43f-none-s1 e100"
+needs_gpu = true
+timeout_s = 10152
+expected_minutes = 56.4
+expected_minutes_source = "x064_draws/l1seq160/full1000 manifests: 0.431 s/cand (ws-rtx4090) / 0.571 (node1), by-bucket regression (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090)"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/R477.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "64", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "512", "--early-exit", "--compact", "--shared-memory", "--slot-cut", "whole_segment", "--out", "/data/scmd/data/stageb_v1/draws/vb3/whole_segment/R477/seed1"]
+
+[[job]]
+id = "sb-vb1c1-h_match-r477"
+title = "Stage B screen: vb1c1/H_match on R477 (n=64), s43f-none-s1 e100"
+needs_gpu = true
+timeout_s = 11880
+expected_minutes = 66.0
+expected_minutes_source = "s43f_v1/draws/none/seed1/epoch100 manifest 0.151 s/cand (node1) and X-064 C1/block cells (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090)"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/R477.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "64", "--steps", "32", "--shared-memory", "--schedule-domain", "eligible", "--distractor-draw", "H_match", "--out", "/data/scmd/data/stageb_v1/draws/vb1c1/H_match/R477/seed1"]
+
+[[job]]
+id = "sb-vb1c1-h_top-r477"
+title = "Stage B screen: vb1c1/H_top on R477 (n=64), s43f-none-s1 e100"
+needs_gpu = true
+timeout_s = 11880
+expected_minutes = 66.0
+expected_minutes_source = "s43f_v1/draws/none/seed1/epoch100 manifest 0.151 s/cand (node1) and X-064 C1/block cells (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090)"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/R477.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "64", "--steps", "32", "--shared-memory", "--schedule-domain", "eligible", "--distractor-draw", "H_top", "--out", "/data/scmd/data/stageb_v1/draws/vb1c1/H_top/R477/seed1"]
+
+[[job]]
+id = "sb-vb1c1-share_matched-r477"
+title = "Stage B screen: vb1c1/share_matched on R477 (n=64), s43f-none-s1 e100"
+needs_gpu = true
+timeout_s = 11880
+expected_minutes = 66.0
+expected_minutes_source = "s43f_v1/draws/none/seed1/epoch100 manifest 0.151 s/cand (node1) and X-064 C1/block cells (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090)"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/R477.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "64", "--steps", "32", "--shared-memory", "--schedule-domain", "eligible", "--distractor-draw", "share_matched", "--out", "/data/scmd/data/stageb_v1/draws/vb1c1/share_matched/R477/seed1"]
+
+[[job]]
+id = "sb-vb1c1-share-r477"
+title = "Stage B screen: vb1c1/share on R477 (n=64), s43f-none-s1 e100"
+needs_gpu = true
+timeout_s = 11880
+expected_minutes = 66.0
+expected_minutes_source = "s43f_v1/draws/none/seed1/epoch100 manifest 0.151 s/cand (node1) and X-064 C1/block cells (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090)"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/R477.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "64", "--steps", "32", "--shared-memory", "--schedule-domain", "eligible", "--distractor-draw", "share", "--out", "/data/scmd/data/stageb_v1/draws/vb1c1/share/R477/seed1"]
+
+[[job]]
+id = "sb-vb1c1-deps_removed-r477"
+title = "Stage B screen: vb1c1/deps_removed on R477 (n=64), s43f-none-s1 e100"
+needs_gpu = true
+timeout_s = 11880
+expected_minutes = 66.0
+expected_minutes_source = "s43f_v1/draws/none/seed1/epoch100 manifest 0.151 s/cand (node1) and X-064 C1/block cells (STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090)"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/R477.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "64", "--steps", "32", "--shared-memory", "--schedule-domain", "eligible", "--ablation", "deps_removed", "--out", "/data/scmd/data/stageb_v1/draws/vb1c1/deps_removed/R477/seed1"]
+
+[[job]]
+id = "sb-gb1b-block128-r477"
+title = "Stage B screen: gb1b/block128 on R477 (n=32), s43f-none-s1 e100"
+needs_gpu = true
+timeout_s = 24839
+expected_minutes = 138.0
+expected_minutes_source = "x064_draws/m0-seq manifests: 0.0042 s per step per candidate (node1, ws-rtx4090; STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090)"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/R477.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "32", "--steps", "128", "--shared-memory", "--out", "/data/scmd/data/stageb_v1/draws/gb1b/block128/R477/seed1"]
+
+[[job]]
+id = "sb-gb1b-c1_128-r477"
+title = "Stage B screen: gb1b/c1_128 on R477 (n=32), s43f-none-s1 e100"
+needs_gpu = true
+timeout_s = 24839
+expected_minutes = 138.0
+expected_minutes_source = "x064_draws/m0-seq manifests: 0.0042 s per step per candidate (node1, ws-rtx4090; STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090)"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/R477.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "32", "--steps", "128", "--shared-memory", "--schedule-domain", "eligible", "--out", "/data/scmd/data/stageb_v1/draws/gb1b/c1_128/R477/seed1"]
+
+[[job]]
+id = "sb-gb1b-c2_128-r477"
+title = "Stage B screen: gb1b/c2_128 on R477 (n=32), s43f-none-s1 e100"
+needs_gpu = true
+timeout_s = 24839
+expected_minutes = 138.0
+expected_minutes_source = "x064_draws/m0-seq manifests: 0.0042 s per step per candidate (node1, ws-rtx4090; STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090)"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/R477.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "32", "--steps", "128", "--shared-memory", "--max-take-per-step", "4", "--out", "/data/scmd/data/stageb_v1/draws/gb1b/c2_128/R477/seed1"]
+
+[[job]]
+id = "sb-gb1b-c2_32-r477"
+title = "Stage B screen: gb1b/c2_32 on R477 (n=32), s43f-none-s1 e100"
+needs_gpu = true
+timeout_s = 24839
+expected_minutes = 138.0
+expected_minutes_source = "x064_draws/m0-seq manifests: 0.0042 s per step per candidate (node1, ws-rtx4090; STAGE-B-SCOPE.md §4); card class ada-24g (RTX 4090)"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/R477.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "32", "--steps", "32", "--shared-memory", "--max-take-per-step", "16", "--out", "/data/scmd/data/stageb_v1/draws/gb1b/c2_32/R477/seed1"]

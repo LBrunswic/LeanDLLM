@@ -1,0 +1,624 @@
+schema = 2
+name = "2026-10-28-node1-stageb-verify"
+created_at = "2026-10-24T20:00:00.000Z"
+until = "2026-11-04T12:00:00.000Z"
+host_id = "node1"
+
+note = """
+Stage B verification (CPU only, 6 REPL workers per job). One v5e-verify job per Stage B draw job, each guarded on that
+draw's manifest.json (v5e-draw writes it last). Start it together with the draws queue AFTER node1's last K7/K8 tree draw
+(no REPL pool while a tree draw runs on node1). Verdicts in /data/scmd/data/stageb_v1/verdicts/. Reading: the Stage-B scorer
+(/data/scmd/scratch/v6/science/stageb-scorer/), never v5e-score (prereg Amendment 2, S3).
+"""
+
+[[job]]
+id = "v-sb-ref-l1seq512-r477"
+title = "verify ref/l1seq512 R477"
+needs_gpu = false
+timeout_s = 21600
+expected_minutes = 90.0
+expected_minutes_source = "orch-s43h-verify-all (node1, 6 REPL workers): 0.088-0.63 CPU-s per unique proof over 16 [S43h] jobs; ~0.53 unique/candidate (STAGE-B-SCOPE.md §4); upper end of the range"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+guard = "file_exists:/data/scmd/data/stageb_v1/draws/ref/l1seq512/R477/seed1/manifest.json"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-verify", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--database-id", "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a", "--scmd-bench", "/home/maxbrain/scmd-bench-probe", "--spec", "/home/maxbrain/scmd-bench-probe/corpora/v5e-mathlibonly.toml", "--python", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "--cap-gb", "8", "--heavy-cap-gb", "16", "--slice-cap-gb", "24", "--jobs", "6", "--draws", "/data/scmd/data/stageb_v1/draws/ref/l1seq512/R477/seed1", "--out", "/data/scmd/data/stageb_v1/verdicts/ref/l1seq512/R477/seed1.jsonl"]
+
+[[job]]
+id = "v-sb-ref-l1seq512-t100"
+title = "verify ref/l1seq512 T100"
+needs_gpu = false
+timeout_s = 36000
+expected_minutes = 150.0
+expected_minutes_source = "orch-s43h-verify-all (node1, 6 REPL workers): 0.088-0.63 CPU-s per unique proof over 16 [S43h] jobs; ~0.53 unique/candidate (STAGE-B-SCOPE.md §4); upper end of the range"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+guard = "file_exists:/data/scmd/data/stageb_v1/draws/ref/l1seq512/T100/seed1/manifest.json"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-verify", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--database-id", "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a", "--scmd-bench", "/home/maxbrain/scmd-bench-probe", "--spec", "/home/maxbrain/scmd-bench-probe/corpora/v5e-mathlibonly.toml", "--python", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "--cap-gb", "8", "--heavy-cap-gb", "16", "--slice-cap-gb", "24", "--jobs", "6", "--draws", "/data/scmd/data/stageb_v1/draws/ref/l1seq512/T100/seed1", "--out", "/data/scmd/data/stageb_v1/verdicts/ref/l1seq512/T100/seed1.jsonl"]
+
+[[job]]
+id = "v-sb-ref-c1_32-r477"
+title = "verify ref/c1_32 R477"
+needs_gpu = false
+timeout_s = 21600
+expected_minutes = 90.0
+expected_minutes_source = "orch-s43h-verify-all (node1, 6 REPL workers): 0.088-0.63 CPU-s per unique proof over 16 [S43h] jobs; ~0.53 unique/candidate (STAGE-B-SCOPE.md §4); upper end of the range"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+guard = "file_exists:/data/scmd/data/stageb_v1/draws/ref/c1_32/R477/seed1/manifest.json"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-verify", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--database-id", "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a", "--scmd-bench", "/home/maxbrain/scmd-bench-probe", "--spec", "/home/maxbrain/scmd-bench-probe/corpora/v5e-mathlibonly.toml", "--python", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "--cap-gb", "8", "--heavy-cap-gb", "16", "--slice-cap-gb", "24", "--jobs", "6", "--draws", "/data/scmd/data/stageb_v1/draws/ref/c1_32/R477/seed1", "--out", "/data/scmd/data/stageb_v1/verdicts/ref/c1_32/R477/seed1.jsonl"]
+
+[[job]]
+id = "v-sb-ref-c1_32-t100"
+title = "verify ref/c1_32 T100"
+needs_gpu = false
+timeout_s = 36000
+expected_minutes = 150.0
+expected_minutes_source = "orch-s43h-verify-all (node1, 6 REPL workers): 0.088-0.63 CPU-s per unique proof over 16 [S43h] jobs; ~0.53 unique/candidate (STAGE-B-SCOPE.md §4); upper end of the range"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+guard = "file_exists:/data/scmd/data/stageb_v1/draws/ref/c1_32/T100/seed1/manifest.json"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-verify", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--database-id", "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a", "--scmd-bench", "/home/maxbrain/scmd-bench-probe", "--spec", "/home/maxbrain/scmd-bench-probe/corpora/v5e-mathlibonly.toml", "--python", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "--cap-gb", "8", "--heavy-cap-gb", "16", "--slice-cap-gb", "24", "--jobs", "6", "--draws", "/data/scmd/data/stageb_v1/draws/ref/c1_32/T100/seed1", "--out", "/data/scmd/data/stageb_v1/verdicts/ref/c1_32/T100/seed1.jsonl"]
+
+[[job]]
+id = "v-sb-gb2-canvas64-r477"
+title = "verify gb2/canvas64 R477"
+needs_gpu = false
+timeout_s = 21600
+expected_minutes = 90.0
+expected_minutes_source = "orch-s43h-verify-all (node1, 6 REPL workers): 0.088-0.63 CPU-s per unique proof over 16 [S43h] jobs; ~0.53 unique/candidate (STAGE-B-SCOPE.md §4); upper end of the range"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+guard = "file_exists:/data/scmd/data/stageb_v1/draws/gb2/canvas64/R477/seed1/manifest.json"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-verify", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--database-id", "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a", "--scmd-bench", "/home/maxbrain/scmd-bench-probe", "--spec", "/home/maxbrain/scmd-bench-probe/corpora/v5e-mathlibonly.toml", "--python", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "--cap-gb", "8", "--heavy-cap-gb", "16", "--slice-cap-gb", "24", "--jobs", "6", "--draws", "/data/scmd/data/stageb_v1/draws/gb2/canvas64/R477/seed1", "--out", "/data/scmd/data/stageb_v1/verdicts/gb2/canvas64/R477/seed1.jsonl"]
+
+[[job]]
+id = "v-sb-gb2-canvas64-t100"
+title = "verify gb2/canvas64 T100"
+needs_gpu = false
+timeout_s = 36000
+expected_minutes = 150.0
+expected_minutes_source = "orch-s43h-verify-all (node1, 6 REPL workers): 0.088-0.63 CPU-s per unique proof over 16 [S43h] jobs; ~0.53 unique/candidate (STAGE-B-SCOPE.md §4); upper end of the range"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+guard = "file_exists:/data/scmd/data/stageb_v1/draws/gb2/canvas64/T100/seed1/manifest.json"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-verify", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--database-id", "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a", "--scmd-bench", "/home/maxbrain/scmd-bench-probe", "--spec", "/home/maxbrain/scmd-bench-probe/corpora/v5e-mathlibonly.toml", "--python", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "--cap-gb", "8", "--heavy-cap-gb", "16", "--slice-cap-gb", "24", "--jobs", "6", "--draws", "/data/scmd/data/stageb_v1/draws/gb2/canvas64/T100/seed1", "--out", "/data/scmd/data/stageb_v1/verdicts/gb2/canvas64/T100/seed1.jsonl"]
+
+[[job]]
+id = "v-sb-gb1a-l1seq64-r477"
+title = "verify gb1a/l1seq64 R477"
+needs_gpu = false
+timeout_s = 21600
+expected_minutes = 90.0
+expected_minutes_source = "orch-s43h-verify-all (node1, 6 REPL workers): 0.088-0.63 CPU-s per unique proof over 16 [S43h] jobs; ~0.53 unique/candidate (STAGE-B-SCOPE.md §4); upper end of the range"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+guard = "file_exists:/data/scmd/data/stageb_v1/draws/gb1a/l1seq64/R477/seed1/manifest.json"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-verify", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--database-id", "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a", "--scmd-bench", "/home/maxbrain/scmd-bench-probe", "--spec", "/home/maxbrain/scmd-bench-probe/corpora/v5e-mathlibonly.toml", "--python", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "--cap-gb", "8", "--heavy-cap-gb", "16", "--slice-cap-gb", "24", "--jobs", "6", "--draws", "/data/scmd/data/stageb_v1/draws/gb1a/l1seq64/R477/seed1", "--out", "/data/scmd/data/stageb_v1/verdicts/gb1a/l1seq64/R477/seed1.jsonl"]
+
+[[job]]
+id = "v-sb-gb1a-l1seq64-t100"
+title = "verify gb1a/l1seq64 T100"
+needs_gpu = false
+timeout_s = 36000
+expected_minutes = 150.0
+expected_minutes_source = "orch-s43h-verify-all (node1, 6 REPL workers): 0.088-0.63 CPU-s per unique proof over 16 [S43h] jobs; ~0.53 unique/candidate (STAGE-B-SCOPE.md §4); upper end of the range"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+guard = "file_exists:/data/scmd/data/stageb_v1/draws/gb1a/l1seq64/T100/seed1/manifest.json"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-verify", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--database-id", "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a", "--scmd-bench", "/home/maxbrain/scmd-bench-probe", "--spec", "/home/maxbrain/scmd-bench-probe/corpora/v5e-mathlibonly.toml", "--python", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "--cap-gb", "8", "--heavy-cap-gb", "16", "--slice-cap-gb", "24", "--jobs", "6", "--draws", "/data/scmd/data/stageb_v1/draws/gb1a/l1seq64/T100/seed1", "--out", "/data/scmd/data/stageb_v1/verdicts/gb1a/l1seq64/T100/seed1.jsonl"]
+
+[[job]]
+id = "v-sb-vb1-h_match-r477"
+title = "verify vb1/H_match R477"
+needs_gpu = false
+timeout_s = 21600
+expected_minutes = 90.0
+expected_minutes_source = "orch-s43h-verify-all (node1, 6 REPL workers): 0.088-0.63 CPU-s per unique proof over 16 [S43h] jobs; ~0.53 unique/candidate (STAGE-B-SCOPE.md §4); upper end of the range"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+guard = "file_exists:/data/scmd/data/stageb_v1/draws/vb1/H_match/R477/seed1/manifest.json"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-verify", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--database-id", "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a", "--scmd-bench", "/home/maxbrain/scmd-bench-probe", "--spec", "/home/maxbrain/scmd-bench-probe/corpora/v5e-mathlibonly.toml", "--python", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "--cap-gb", "8", "--heavy-cap-gb", "16", "--slice-cap-gb", "24", "--jobs", "6", "--draws", "/data/scmd/data/stageb_v1/draws/vb1/H_match/R477/seed1", "--out", "/data/scmd/data/stageb_v1/verdicts/vb1/H_match/R477/seed1.jsonl"]
+
+[[job]]
+id = "v-sb-vb1-h_top-r477"
+title = "verify vb1/H_top R477"
+needs_gpu = false
+timeout_s = 21600
+expected_minutes = 90.0
+expected_minutes_source = "orch-s43h-verify-all (node1, 6 REPL workers): 0.088-0.63 CPU-s per unique proof over 16 [S43h] jobs; ~0.53 unique/candidate (STAGE-B-SCOPE.md §4); upper end of the range"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+guard = "file_exists:/data/scmd/data/stageb_v1/draws/vb1/H_top/R477/seed1/manifest.json"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-verify", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--database-id", "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a", "--scmd-bench", "/home/maxbrain/scmd-bench-probe", "--spec", "/home/maxbrain/scmd-bench-probe/corpora/v5e-mathlibonly.toml", "--python", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "--cap-gb", "8", "--heavy-cap-gb", "16", "--slice-cap-gb", "24", "--jobs", "6", "--draws", "/data/scmd/data/stageb_v1/draws/vb1/H_top/R477/seed1", "--out", "/data/scmd/data/stageb_v1/verdicts/vb1/H_top/R477/seed1.jsonl"]
+
+[[job]]
+id = "v-sb-vb1-share_matched-r477"
+title = "verify vb1/share_matched R477"
+needs_gpu = false
+timeout_s = 21600
+expected_minutes = 90.0
+expected_minutes_source = "orch-s43h-verify-all (node1, 6 REPL workers): 0.088-0.63 CPU-s per unique proof over 16 [S43h] jobs; ~0.53 unique/candidate (STAGE-B-SCOPE.md §4); upper end of the range"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+guard = "file_exists:/data/scmd/data/stageb_v1/draws/vb1/share_matched/R477/seed1/manifest.json"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-verify", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--database-id", "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a", "--scmd-bench", "/home/maxbrain/scmd-bench-probe", "--spec", "/home/maxbrain/scmd-bench-probe/corpora/v5e-mathlibonly.toml", "--python", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "--cap-gb", "8", "--heavy-cap-gb", "16", "--slice-cap-gb", "24", "--jobs", "6", "--draws", "/data/scmd/data/stageb_v1/draws/vb1/share_matched/R477/seed1", "--out", "/data/scmd/data/stageb_v1/verdicts/vb1/share_matched/R477/seed1.jsonl"]
+
+[[job]]
+id = "v-sb-vb1-share-r477"
+title = "verify vb1/share R477"
+needs_gpu = false
+timeout_s = 21600
+expected_minutes = 90.0
+expected_minutes_source = "orch-s43h-verify-all (node1, 6 REPL workers): 0.088-0.63 CPU-s per unique proof over 16 [S43h] jobs; ~0.53 unique/candidate (STAGE-B-SCOPE.md §4); upper end of the range"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+guard = "file_exists:/data/scmd/data/stageb_v1/draws/vb1/share/R477/seed1/manifest.json"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-verify", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--database-id", "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a", "--scmd-bench", "/home/maxbrain/scmd-bench-probe", "--spec", "/home/maxbrain/scmd-bench-probe/corpora/v5e-mathlibonly.toml", "--python", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "--cap-gb", "8", "--heavy-cap-gb", "16", "--slice-cap-gb", "24", "--jobs", "6", "--draws", "/data/scmd/data/stageb_v1/draws/vb1/share/R477/seed1", "--out", "/data/scmd/data/stageb_v1/verdicts/vb1/share/R477/seed1.jsonl"]
+
+[[job]]
+id = "v-sb-vb1-deps_removed-r477"
+title = "verify vb1/deps_removed R477"
+needs_gpu = false
+timeout_s = 21600
+expected_minutes = 90.0
+expected_minutes_source = "orch-s43h-verify-all (node1, 6 REPL workers): 0.088-0.63 CPU-s per unique proof over 16 [S43h] jobs; ~0.53 unique/candidate (STAGE-B-SCOPE.md §4); upper end of the range"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+guard = "file_exists:/data/scmd/data/stageb_v1/draws/vb1/deps_removed/R477/seed1/manifest.json"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-verify", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--database-id", "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a", "--scmd-bench", "/home/maxbrain/scmd-bench-probe", "--spec", "/home/maxbrain/scmd-bench-probe/corpora/v5e-mathlibonly.toml", "--python", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "--cap-gb", "8", "--heavy-cap-gb", "16", "--slice-cap-gb", "24", "--jobs", "6", "--draws", "/data/scmd/data/stageb_v1/draws/vb1/deps_removed/R477/seed1", "--out", "/data/scmd/data/stageb_v1/verdicts/vb1/deps_removed/R477/seed1.jsonl"]
+
+[[job]]
+id = "v-sb-gb2-eos_cut_l1seq-r477"
+title = "verify gb2/eos_cut_l1seq R477"
+needs_gpu = false
+timeout_s = 21600
+expected_minutes = 90.0
+expected_minutes_source = "orch-s43h-verify-all (node1, 6 REPL workers): 0.088-0.63 CPU-s per unique proof over 16 [S43h] jobs; ~0.53 unique/candidate (STAGE-B-SCOPE.md §4); upper end of the range"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+guard = "file_exists:/data/scmd/data/stageb_v1/draws/gb2/eos_cut_l1seq/R477/seed1/manifest.json"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-verify", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--database-id", "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a", "--scmd-bench", "/home/maxbrain/scmd-bench-probe", "--spec", "/home/maxbrain/scmd-bench-probe/corpora/v5e-mathlibonly.toml", "--python", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "--cap-gb", "8", "--heavy-cap-gb", "16", "--slice-cap-gb", "24", "--jobs", "6", "--draws", "/data/scmd/data/stageb_v1/draws/gb2/eos_cut_l1seq/R477/seed1", "--out", "/data/scmd/data/stageb_v1/verdicts/gb2/eos_cut_l1seq/R477/seed1.jsonl"]
+
+[[job]]
+id = "v-sb-gb2-eos_cut_l1seq-t100"
+title = "verify gb2/eos_cut_l1seq T100"
+needs_gpu = false
+timeout_s = 36000
+expected_minutes = 150.0
+expected_minutes_source = "orch-s43h-verify-all (node1, 6 REPL workers): 0.088-0.63 CPU-s per unique proof over 16 [S43h] jobs; ~0.53 unique/candidate (STAGE-B-SCOPE.md §4); upper end of the range"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+guard = "file_exists:/data/scmd/data/stageb_v1/draws/gb2/eos_cut_l1seq/T100/seed1/manifest.json"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-verify", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--database-id", "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a", "--scmd-bench", "/home/maxbrain/scmd-bench-probe", "--spec", "/home/maxbrain/scmd-bench-probe/corpora/v5e-mathlibonly.toml", "--python", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "--cap-gb", "8", "--heavy-cap-gb", "16", "--slice-cap-gb", "24", "--jobs", "6", "--draws", "/data/scmd/data/stageb_v1/draws/gb2/eos_cut_l1seq/T100/seed1", "--out", "/data/scmd/data/stageb_v1/verdicts/gb2/eos_cut_l1seq/T100/seed1.jsonl"]
+
+[[job]]
+id = "v-sb-gb2-eos_void_l1seq-r477"
+title = "verify gb2/eos_void_l1seq R477"
+needs_gpu = false
+timeout_s = 21600
+expected_minutes = 90.0
+expected_minutes_source = "orch-s43h-verify-all (node1, 6 REPL workers): 0.088-0.63 CPU-s per unique proof over 16 [S43h] jobs; ~0.53 unique/candidate (STAGE-B-SCOPE.md §4); upper end of the range"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+guard = "file_exists:/data/scmd/data/stageb_v1/draws/gb2/eos_void_l1seq/R477/seed1/manifest.json"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-verify", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--database-id", "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a", "--scmd-bench", "/home/maxbrain/scmd-bench-probe", "--spec", "/home/maxbrain/scmd-bench-probe/corpora/v5e-mathlibonly.toml", "--python", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "--cap-gb", "8", "--heavy-cap-gb", "16", "--slice-cap-gb", "24", "--jobs", "6", "--draws", "/data/scmd/data/stageb_v1/draws/gb2/eos_void_l1seq/R477/seed1", "--out", "/data/scmd/data/stageb_v1/verdicts/gb2/eos_void_l1seq/R477/seed1.jsonl"]
+
+[[job]]
+id = "v-sb-gb2-eos_void_l1seq-t100"
+title = "verify gb2/eos_void_l1seq T100"
+needs_gpu = false
+timeout_s = 36000
+expected_minutes = 150.0
+expected_minutes_source = "orch-s43h-verify-all (node1, 6 REPL workers): 0.088-0.63 CPU-s per unique proof over 16 [S43h] jobs; ~0.53 unique/candidate (STAGE-B-SCOPE.md §4); upper end of the range"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+guard = "file_exists:/data/scmd/data/stageb_v1/draws/gb2/eos_void_l1seq/T100/seed1/manifest.json"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-verify", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--database-id", "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a", "--scmd-bench", "/home/maxbrain/scmd-bench-probe", "--spec", "/home/maxbrain/scmd-bench-probe/corpora/v5e-mathlibonly.toml", "--python", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "--cap-gb", "8", "--heavy-cap-gb", "16", "--slice-cap-gb", "24", "--jobs", "6", "--draws", "/data/scmd/data/stageb_v1/draws/gb2/eos_void_l1seq/T100/seed1", "--out", "/data/scmd/data/stageb_v1/verdicts/gb2/eos_void_l1seq/T100/seed1.jsonl"]
+
+[[job]]
+id = "v-sb-gb2-eos_cut_c1-r477"
+title = "verify gb2/eos_cut_c1 R477"
+needs_gpu = false
+timeout_s = 21600
+expected_minutes = 90.0
+expected_minutes_source = "orch-s43h-verify-all (node1, 6 REPL workers): 0.088-0.63 CPU-s per unique proof over 16 [S43h] jobs; ~0.53 unique/candidate (STAGE-B-SCOPE.md §4); upper end of the range"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+guard = "file_exists:/data/scmd/data/stageb_v1/draws/gb2/eos_cut_c1/R477/seed1/manifest.json"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-verify", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--database-id", "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a", "--scmd-bench", "/home/maxbrain/scmd-bench-probe", "--spec", "/home/maxbrain/scmd-bench-probe/corpora/v5e-mathlibonly.toml", "--python", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "--cap-gb", "8", "--heavy-cap-gb", "16", "--slice-cap-gb", "24", "--jobs", "6", "--draws", "/data/scmd/data/stageb_v1/draws/gb2/eos_cut_c1/R477/seed1", "--out", "/data/scmd/data/stageb_v1/verdicts/gb2/eos_cut_c1/R477/seed1.jsonl"]
+
+[[job]]
+id = "v-sb-gb2-eos_cut_c1-t100"
+title = "verify gb2/eos_cut_c1 T100"
+needs_gpu = false
+timeout_s = 36000
+expected_minutes = 150.0
+expected_minutes_source = "orch-s43h-verify-all (node1, 6 REPL workers): 0.088-0.63 CPU-s per unique proof over 16 [S43h] jobs; ~0.53 unique/candidate (STAGE-B-SCOPE.md §4); upper end of the range"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+guard = "file_exists:/data/scmd/data/stageb_v1/draws/gb2/eos_cut_c1/T100/seed1/manifest.json"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-verify", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--database-id", "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a", "--scmd-bench", "/home/maxbrain/scmd-bench-probe", "--spec", "/home/maxbrain/scmd-bench-probe/corpora/v5e-mathlibonly.toml", "--python", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "--cap-gb", "8", "--heavy-cap-gb", "16", "--slice-cap-gb", "24", "--jobs", "6", "--draws", "/data/scmd/data/stageb_v1/draws/gb2/eos_cut_c1/T100/seed1", "--out", "/data/scmd/data/stageb_v1/verdicts/gb2/eos_cut_c1/T100/seed1.jsonl"]
+
+[[job]]
+id = "v-sb-gb2-eos_void_c1-r477"
+title = "verify gb2/eos_void_c1 R477"
+needs_gpu = false
+timeout_s = 21600
+expected_minutes = 90.0
+expected_minutes_source = "orch-s43h-verify-all (node1, 6 REPL workers): 0.088-0.63 CPU-s per unique proof over 16 [S43h] jobs; ~0.53 unique/candidate (STAGE-B-SCOPE.md §4); upper end of the range"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+guard = "file_exists:/data/scmd/data/stageb_v1/draws/gb2/eos_void_c1/R477/seed1/manifest.json"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-verify", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--database-id", "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a", "--scmd-bench", "/home/maxbrain/scmd-bench-probe", "--spec", "/home/maxbrain/scmd-bench-probe/corpora/v5e-mathlibonly.toml", "--python", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "--cap-gb", "8", "--heavy-cap-gb", "16", "--slice-cap-gb", "24", "--jobs", "6", "--draws", "/data/scmd/data/stageb_v1/draws/gb2/eos_void_c1/R477/seed1", "--out", "/data/scmd/data/stageb_v1/verdicts/gb2/eos_void_c1/R477/seed1.jsonl"]
+
+[[job]]
+id = "v-sb-gb2-eos_void_c1-t100"
+title = "verify gb2/eos_void_c1 T100"
+needs_gpu = false
+timeout_s = 36000
+expected_minutes = 150.0
+expected_minutes_source = "orch-s43h-verify-all (node1, 6 REPL workers): 0.088-0.63 CPU-s per unique proof over 16 [S43h] jobs; ~0.53 unique/candidate (STAGE-B-SCOPE.md §4); upper end of the range"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+guard = "file_exists:/data/scmd/data/stageb_v1/draws/gb2/eos_void_c1/T100/seed1/manifest.json"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-verify", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--database-id", "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a", "--scmd-bench", "/home/maxbrain/scmd-bench-probe", "--spec", "/home/maxbrain/scmd-bench-probe/corpora/v5e-mathlibonly.toml", "--python", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "--cap-gb", "8", "--heavy-cap-gb", "16", "--slice-cap-gb", "24", "--jobs", "6", "--draws", "/data/scmd/data/stageb_v1/draws/gb2/eos_void_c1/T100/seed1", "--out", "/data/scmd/data/stageb_v1/verdicts/gb2/eos_void_c1/T100/seed1.jsonl"]
+
+[[job]]
+id = "v-sb-gb2-canvas_oracle-r477"
+title = "verify gb2/canvas_oracle R477"
+needs_gpu = false
+timeout_s = 21600
+expected_minutes = 90.0
+expected_minutes_source = "orch-s43h-verify-all (node1, 6 REPL workers): 0.088-0.63 CPU-s per unique proof over 16 [S43h] jobs; ~0.53 unique/candidate (STAGE-B-SCOPE.md §4); upper end of the range"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+guard = "file_exists:/data/scmd/data/stageb_v1/draws/gb2/canvas_oracle/R477/seed1/manifest.json"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-verify", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--database-id", "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a", "--scmd-bench", "/home/maxbrain/scmd-bench-probe", "--spec", "/home/maxbrain/scmd-bench-probe/corpora/v5e-mathlibonly.toml", "--python", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "--cap-gb", "8", "--heavy-cap-gb", "16", "--slice-cap-gb", "24", "--jobs", "6", "--draws", "/data/scmd/data/stageb_v1/draws/gb2/canvas_oracle/R477/seed1", "--out", "/data/scmd/data/stageb_v1/verdicts/gb2/canvas_oracle/R477/seed1.jsonl"]
+
+[[job]]
+id = "v-sb-gb2-canvas_oracle-t100"
+title = "verify gb2/canvas_oracle T100"
+needs_gpu = false
+timeout_s = 36000
+expected_minutes = 150.0
+expected_minutes_source = "orch-s43h-verify-all (node1, 6 REPL workers): 0.088-0.63 CPU-s per unique proof over 16 [S43h] jobs; ~0.53 unique/candidate (STAGE-B-SCOPE.md §4); upper end of the range"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+guard = "file_exists:/data/scmd/data/stageb_v1/draws/gb2/canvas_oracle/T100/seed1/manifest.json"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-verify", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--database-id", "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a", "--scmd-bench", "/home/maxbrain/scmd-bench-probe", "--spec", "/home/maxbrain/scmd-bench-probe/corpora/v5e-mathlibonly.toml", "--python", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "--cap-gb", "8", "--heavy-cap-gb", "16", "--slice-cap-gb", "24", "--jobs", "6", "--draws", "/data/scmd/data/stageb_v1/draws/gb2/canvas_oracle/T100/seed1", "--out", "/data/scmd/data/stageb_v1/verdicts/gb2/canvas_oracle/T100/seed1.jsonl"]
+
+[[job]]
+id = "v-sb-gb2-canvas_mix-r477"
+title = "verify gb2/canvas_mix R477"
+needs_gpu = false
+timeout_s = 21600
+expected_minutes = 90.0
+expected_minutes_source = "orch-s43h-verify-all (node1, 6 REPL workers): 0.088-0.63 CPU-s per unique proof over 16 [S43h] jobs; ~0.53 unique/candidate (STAGE-B-SCOPE.md §4); upper end of the range"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+guard = "file_exists:/data/scmd/data/stageb_v1/draws/gb2/canvas_mix/R477/seed1/manifest.json"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-verify", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--database-id", "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a", "--scmd-bench", "/home/maxbrain/scmd-bench-probe", "--spec", "/home/maxbrain/scmd-bench-probe/corpora/v5e-mathlibonly.toml", "--python", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "--cap-gb", "8", "--heavy-cap-gb", "16", "--slice-cap-gb", "24", "--jobs", "6", "--draws", "/data/scmd/data/stageb_v1/draws/gb2/canvas_mix/R477/seed1", "--out", "/data/scmd/data/stageb_v1/verdicts/gb2/canvas_mix/R477/seed1.jsonl"]
+
+[[job]]
+id = "v-sb-gb2-canvas_mix-t100"
+title = "verify gb2/canvas_mix T100"
+needs_gpu = false
+timeout_s = 36000
+expected_minutes = 150.0
+expected_minutes_source = "orch-s43h-verify-all (node1, 6 REPL workers): 0.088-0.63 CPU-s per unique proof over 16 [S43h] jobs; ~0.53 unique/candidate (STAGE-B-SCOPE.md §4); upper end of the range"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+guard = "file_exists:/data/scmd/data/stageb_v1/draws/gb2/canvas_mix/T100/seed1/manifest.json"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-verify", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--database-id", "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a", "--scmd-bench", "/home/maxbrain/scmd-bench-probe", "--spec", "/home/maxbrain/scmd-bench-probe/corpora/v5e-mathlibonly.toml", "--python", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "--cap-gb", "8", "--heavy-cap-gb", "16", "--slice-cap-gb", "24", "--jobs", "6", "--draws", "/data/scmd/data/stageb_v1/draws/gb2/canvas_mix/T100/seed1", "--out", "/data/scmd/data/stageb_v1/verdicts/gb2/canvas_mix/T100/seed1.jsonl"]
+
+[[job]]
+id = "v-sb-gb1a-l1seq32-r477"
+title = "verify gb1a/l1seq32 R477"
+needs_gpu = false
+timeout_s = 21600
+expected_minutes = 90.0
+expected_minutes_source = "orch-s43h-verify-all (node1, 6 REPL workers): 0.088-0.63 CPU-s per unique proof over 16 [S43h] jobs; ~0.53 unique/candidate (STAGE-B-SCOPE.md §4); upper end of the range"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+guard = "file_exists:/data/scmd/data/stageb_v1/draws/gb1a/l1seq32/R477/seed1/manifest.json"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-verify", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--database-id", "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a", "--scmd-bench", "/home/maxbrain/scmd-bench-probe", "--spec", "/home/maxbrain/scmd-bench-probe/corpora/v5e-mathlibonly.toml", "--python", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "--cap-gb", "8", "--heavy-cap-gb", "16", "--slice-cap-gb", "24", "--jobs", "6", "--draws", "/data/scmd/data/stageb_v1/draws/gb1a/l1seq32/R477/seed1", "--out", "/data/scmd/data/stageb_v1/verdicts/gb1a/l1seq32/R477/seed1.jsonl"]
+
+[[job]]
+id = "v-sb-gb1a-l1seq32-t100"
+title = "verify gb1a/l1seq32 T100"
+needs_gpu = false
+timeout_s = 36000
+expected_minutes = 150.0
+expected_minutes_source = "orch-s43h-verify-all (node1, 6 REPL workers): 0.088-0.63 CPU-s per unique proof over 16 [S43h] jobs; ~0.53 unique/candidate (STAGE-B-SCOPE.md §4); upper end of the range"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+guard = "file_exists:/data/scmd/data/stageb_v1/draws/gb1a/l1seq32/T100/seed1/manifest.json"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-verify", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--database-id", "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a", "--scmd-bench", "/home/maxbrain/scmd-bench-probe", "--spec", "/home/maxbrain/scmd-bench-probe/corpora/v5e-mathlibonly.toml", "--python", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "--cap-gb", "8", "--heavy-cap-gb", "16", "--slice-cap-gb", "24", "--jobs", "6", "--draws", "/data/scmd/data/stageb_v1/draws/gb1a/l1seq32/T100/seed1", "--out", "/data/scmd/data/stageb_v1/verdicts/gb1a/l1seq32/T100/seed1.jsonl"]
+
+[[job]]
+id = "v-sb-gb1a-l1seq128-r477"
+title = "verify gb1a/l1seq128 R477"
+needs_gpu = false
+timeout_s = 21600
+expected_minutes = 90.0
+expected_minutes_source = "orch-s43h-verify-all (node1, 6 REPL workers): 0.088-0.63 CPU-s per unique proof over 16 [S43h] jobs; ~0.53 unique/candidate (STAGE-B-SCOPE.md §4); upper end of the range"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+guard = "file_exists:/data/scmd/data/stageb_v1/draws/gb1a/l1seq128/R477/seed1/manifest.json"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-verify", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--database-id", "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a", "--scmd-bench", "/home/maxbrain/scmd-bench-probe", "--spec", "/home/maxbrain/scmd-bench-probe/corpora/v5e-mathlibonly.toml", "--python", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "--cap-gb", "8", "--heavy-cap-gb", "16", "--slice-cap-gb", "24", "--jobs", "6", "--draws", "/data/scmd/data/stageb_v1/draws/gb1a/l1seq128/R477/seed1", "--out", "/data/scmd/data/stageb_v1/verdicts/gb1a/l1seq128/R477/seed1.jsonl"]
+
+[[job]]
+id = "v-sb-gb1a-l1seq128-t100"
+title = "verify gb1a/l1seq128 T100"
+needs_gpu = false
+timeout_s = 36000
+expected_minutes = 150.0
+expected_minutes_source = "orch-s43h-verify-all (node1, 6 REPL workers): 0.088-0.63 CPU-s per unique proof over 16 [S43h] jobs; ~0.53 unique/candidate (STAGE-B-SCOPE.md §4); upper end of the range"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+guard = "file_exists:/data/scmd/data/stageb_v1/draws/gb1a/l1seq128/T100/seed1/manifest.json"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-verify", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--database-id", "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a", "--scmd-bench", "/home/maxbrain/scmd-bench-probe", "--spec", "/home/maxbrain/scmd-bench-probe/corpora/v5e-mathlibonly.toml", "--python", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "--cap-gb", "8", "--heavy-cap-gb", "16", "--slice-cap-gb", "24", "--jobs", "6", "--draws", "/data/scmd/data/stageb_v1/draws/gb1a/l1seq128/T100/seed1", "--out", "/data/scmd/data/stageb_v1/verdicts/gb1a/l1seq128/T100/seed1.jsonl"]
+
+[[job]]
+id = "v-sb-gb1a-l1seq256-r477"
+title = "verify gb1a/l1seq256 R477"
+needs_gpu = false
+timeout_s = 21600
+expected_minutes = 90.0
+expected_minutes_source = "orch-s43h-verify-all (node1, 6 REPL workers): 0.088-0.63 CPU-s per unique proof over 16 [S43h] jobs; ~0.53 unique/candidate (STAGE-B-SCOPE.md §4); upper end of the range"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+guard = "file_exists:/data/scmd/data/stageb_v1/draws/gb1a/l1seq256/R477/seed1/manifest.json"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-verify", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--database-id", "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a", "--scmd-bench", "/home/maxbrain/scmd-bench-probe", "--spec", "/home/maxbrain/scmd-bench-probe/corpora/v5e-mathlibonly.toml", "--python", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "--cap-gb", "8", "--heavy-cap-gb", "16", "--slice-cap-gb", "24", "--jobs", "6", "--draws", "/data/scmd/data/stageb_v1/draws/gb1a/l1seq256/R477/seed1", "--out", "/data/scmd/data/stageb_v1/verdicts/gb1a/l1seq256/R477/seed1.jsonl"]
+
+[[job]]
+id = "v-sb-gb1a-l1seq256-t100"
+title = "verify gb1a/l1seq256 T100"
+needs_gpu = false
+timeout_s = 36000
+expected_minutes = 150.0
+expected_minutes_source = "orch-s43h-verify-all (node1, 6 REPL workers): 0.088-0.63 CPU-s per unique proof over 16 [S43h] jobs; ~0.53 unique/candidate (STAGE-B-SCOPE.md §4); upper end of the range"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+guard = "file_exists:/data/scmd/data/stageb_v1/draws/gb1a/l1seq256/T100/seed1/manifest.json"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-verify", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--database-id", "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a", "--scmd-bench", "/home/maxbrain/scmd-bench-probe", "--spec", "/home/maxbrain/scmd-bench-probe/corpora/v5e-mathlibonly.toml", "--python", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "--cap-gb", "8", "--heavy-cap-gb", "16", "--slice-cap-gb", "24", "--jobs", "6", "--draws", "/data/scmd/data/stageb_v1/draws/gb1a/l1seq256/T100/seed1", "--out", "/data/scmd/data/stageb_v1/verdicts/gb1a/l1seq256/T100/seed1.jsonl"]
+
+[[job]]
+id = "v-sb-gb3-ptr_first-r477"
+title = "verify gb3/ptr_first R477"
+needs_gpu = false
+timeout_s = 21600
+expected_minutes = 90.0
+expected_minutes_source = "orch-s43h-verify-all (node1, 6 REPL workers): 0.088-0.63 CPU-s per unique proof over 16 [S43h] jobs; ~0.53 unique/candidate (STAGE-B-SCOPE.md §4); upper end of the range"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+guard = "file_exists:/data/scmd/data/stageb_v1/draws/gb3/ptr_first/R477/seed1/manifest.json"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-verify", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--database-id", "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a", "--scmd-bench", "/home/maxbrain/scmd-bench-probe", "--spec", "/home/maxbrain/scmd-bench-probe/corpora/v5e-mathlibonly.toml", "--python", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "--cap-gb", "8", "--heavy-cap-gb", "16", "--slice-cap-gb", "24", "--jobs", "6", "--draws", "/data/scmd/data/stageb_v1/draws/gb3/ptr_first/R477/seed1", "--out", "/data/scmd/data/stageb_v1/verdicts/gb3/ptr_first/R477/seed1.jsonl"]
+
+[[job]]
+id = "v-sb-gb3-ptr_first-t100"
+title = "verify gb3/ptr_first T100"
+needs_gpu = false
+timeout_s = 36000
+expected_minutes = 150.0
+expected_minutes_source = "orch-s43h-verify-all (node1, 6 REPL workers): 0.088-0.63 CPU-s per unique proof over 16 [S43h] jobs; ~0.53 unique/candidate (STAGE-B-SCOPE.md §4); upper end of the range"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+guard = "file_exists:/data/scmd/data/stageb_v1/draws/gb3/ptr_first/T100/seed1/manifest.json"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-verify", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--database-id", "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a", "--scmd-bench", "/home/maxbrain/scmd-bench-probe", "--spec", "/home/maxbrain/scmd-bench-probe/corpora/v5e-mathlibonly.toml", "--python", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "--cap-gb", "8", "--heavy-cap-gb", "16", "--slice-cap-gb", "24", "--jobs", "6", "--draws", "/data/scmd/data/stageb_v1/draws/gb3/ptr_first/T100/seed1", "--out", "/data/scmd/data/stageb_v1/verdicts/gb3/ptr_first/T100/seed1.jsonl"]
+
+[[job]]
+id = "v-sb-gb3-ptr_temp14-r477"
+title = "verify gb3/ptr_temp14 R477"
+needs_gpu = false
+timeout_s = 21600
+expected_minutes = 90.0
+expected_minutes_source = "orch-s43h-verify-all (node1, 6 REPL workers): 0.088-0.63 CPU-s per unique proof over 16 [S43h] jobs; ~0.53 unique/candidate (STAGE-B-SCOPE.md §4); upper end of the range"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+guard = "file_exists:/data/scmd/data/stageb_v1/draws/gb3/ptr_temp14/R477/seed1/manifest.json"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-verify", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--database-id", "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a", "--scmd-bench", "/home/maxbrain/scmd-bench-probe", "--spec", "/home/maxbrain/scmd-bench-probe/corpora/v5e-mathlibonly.toml", "--python", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "--cap-gb", "8", "--heavy-cap-gb", "16", "--slice-cap-gb", "24", "--jobs", "6", "--draws", "/data/scmd/data/stageb_v1/draws/gb3/ptr_temp14/R477/seed1", "--out", "/data/scmd/data/stageb_v1/verdicts/gb3/ptr_temp14/R477/seed1.jsonl"]
+
+[[job]]
+id = "v-sb-gb3-ptr_temp14-t100"
+title = "verify gb3/ptr_temp14 T100"
+needs_gpu = false
+timeout_s = 36000
+expected_minutes = 150.0
+expected_minutes_source = "orch-s43h-verify-all (node1, 6 REPL workers): 0.088-0.63 CPU-s per unique proof over 16 [S43h] jobs; ~0.53 unique/candidate (STAGE-B-SCOPE.md §4); upper end of the range"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+guard = "file_exists:/data/scmd/data/stageb_v1/draws/gb3/ptr_temp14/T100/seed1/manifest.json"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-verify", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--database-id", "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a", "--scmd-bench", "/home/maxbrain/scmd-bench-probe", "--spec", "/home/maxbrain/scmd-bench-probe/corpora/v5e-mathlibonly.toml", "--python", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "--cap-gb", "8", "--heavy-cap-gb", "16", "--slice-cap-gb", "24", "--jobs", "6", "--draws", "/data/scmd/data/stageb_v1/draws/gb3/ptr_temp14/T100/seed1", "--out", "/data/scmd/data/stageb_v1/verdicts/gb3/ptr_temp14/T100/seed1.jsonl"]
+
+[[job]]
+id = "v-sb-gb3-ptr_slotsmin4-r477"
+title = "verify gb3/ptr_slotsmin4 R477"
+needs_gpu = false
+timeout_s = 21600
+expected_minutes = 90.0
+expected_minutes_source = "orch-s43h-verify-all (node1, 6 REPL workers): 0.088-0.63 CPU-s per unique proof over 16 [S43h] jobs; ~0.53 unique/candidate (STAGE-B-SCOPE.md §4); upper end of the range"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+guard = "file_exists:/data/scmd/data/stageb_v1/draws/gb3/ptr_slotsmin4/R477/seed1/manifest.json"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-verify", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--database-id", "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a", "--scmd-bench", "/home/maxbrain/scmd-bench-probe", "--spec", "/home/maxbrain/scmd-bench-probe/corpora/v5e-mathlibonly.toml", "--python", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "--cap-gb", "8", "--heavy-cap-gb", "16", "--slice-cap-gb", "24", "--jobs", "6", "--draws", "/data/scmd/data/stageb_v1/draws/gb3/ptr_slotsmin4/R477/seed1", "--out", "/data/scmd/data/stageb_v1/verdicts/gb3/ptr_slotsmin4/R477/seed1.jsonl"]
+
+[[job]]
+id = "v-sb-gb3-ptr_slotsmin4-t100"
+title = "verify gb3/ptr_slotsmin4 T100"
+needs_gpu = false
+timeout_s = 36000
+expected_minutes = 150.0
+expected_minutes_source = "orch-s43h-verify-all (node1, 6 REPL workers): 0.088-0.63 CPU-s per unique proof over 16 [S43h] jobs; ~0.53 unique/candidate (STAGE-B-SCOPE.md §4); upper end of the range"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+guard = "file_exists:/data/scmd/data/stageb_v1/draws/gb3/ptr_slotsmin4/T100/seed1/manifest.json"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-verify", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--database-id", "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a", "--scmd-bench", "/home/maxbrain/scmd-bench-probe", "--spec", "/home/maxbrain/scmd-bench-probe/corpora/v5e-mathlibonly.toml", "--python", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "--cap-gb", "8", "--heavy-cap-gb", "16", "--slice-cap-gb", "24", "--jobs", "6", "--draws", "/data/scmd/data/stageb_v1/draws/gb3/ptr_slotsmin4/T100/seed1", "--out", "/data/scmd/data/stageb_v1/verdicts/gb3/ptr_slotsmin4/T100/seed1.jsonl"]
+
+[[job]]
+id = "v-sb-vb2-kcap8-r477"
+title = "verify vb2/kcap8 R477"
+needs_gpu = false
+timeout_s = 21600
+expected_minutes = 90.0
+expected_minutes_source = "orch-s43h-verify-all (node1, 6 REPL workers): 0.088-0.63 CPU-s per unique proof over 16 [S43h] jobs; ~0.53 unique/candidate (STAGE-B-SCOPE.md §4); upper end of the range"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+guard = "file_exists:/data/scmd/data/stageb_v1/draws/vb2/kcap8/R477/seed1/manifest.json"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-verify", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--database-id", "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a", "--scmd-bench", "/home/maxbrain/scmd-bench-probe", "--spec", "/home/maxbrain/scmd-bench-probe/corpora/v5e-mathlibonly.toml", "--python", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "--cap-gb", "8", "--heavy-cap-gb", "16", "--slice-cap-gb", "24", "--jobs", "6", "--draws", "/data/scmd/data/stageb_v1/draws/vb2/kcap8/R477/seed1", "--out", "/data/scmd/data/stageb_v1/verdicts/vb2/kcap8/R477/seed1.jsonl"]
+
+[[job]]
+id = "v-sb-vb2-kcap16-r477"
+title = "verify vb2/kcap16 R477"
+needs_gpu = false
+timeout_s = 21600
+expected_minutes = 90.0
+expected_minutes_source = "orch-s43h-verify-all (node1, 6 REPL workers): 0.088-0.63 CPU-s per unique proof over 16 [S43h] jobs; ~0.53 unique/candidate (STAGE-B-SCOPE.md §4); upper end of the range"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+guard = "file_exists:/data/scmd/data/stageb_v1/draws/vb2/kcap16/R477/seed1/manifest.json"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-verify", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--database-id", "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a", "--scmd-bench", "/home/maxbrain/scmd-bench-probe", "--spec", "/home/maxbrain/scmd-bench-probe/corpora/v5e-mathlibonly.toml", "--python", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "--cap-gb", "8", "--heavy-cap-gb", "16", "--slice-cap-gb", "24", "--jobs", "6", "--draws", "/data/scmd/data/stageb_v1/draws/vb2/kcap16/R477/seed1", "--out", "/data/scmd/data/stageb_v1/verdicts/vb2/kcap16/R477/seed1.jsonl"]
+
+[[job]]
+id = "v-sb-vb2-kcap32-r477"
+title = "verify vb2/kcap32 R477"
+needs_gpu = false
+timeout_s = 21600
+expected_minutes = 90.0
+expected_minutes_source = "orch-s43h-verify-all (node1, 6 REPL workers): 0.088-0.63 CPU-s per unique proof over 16 [S43h] jobs; ~0.53 unique/candidate (STAGE-B-SCOPE.md §4); upper end of the range"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+guard = "file_exists:/data/scmd/data/stageb_v1/draws/vb2/kcap32/R477/seed1/manifest.json"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-verify", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--database-id", "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a", "--scmd-bench", "/home/maxbrain/scmd-bench-probe", "--spec", "/home/maxbrain/scmd-bench-probe/corpora/v5e-mathlibonly.toml", "--python", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "--cap-gb", "8", "--heavy-cap-gb", "16", "--slice-cap-gb", "24", "--jobs", "6", "--draws", "/data/scmd/data/stageb_v1/draws/vb2/kcap32/R477/seed1", "--out", "/data/scmd/data/stageb_v1/verdicts/vb2/kcap32/R477/seed1.jsonl"]
+
+[[job]]
+id = "v-sb-vb2-kfill128-r477"
+title = "verify vb2/kfill128 R477"
+needs_gpu = false
+timeout_s = 21600
+expected_minutes = 90.0
+expected_minutes_source = "orch-s43h-verify-all (node1, 6 REPL workers): 0.088-0.63 CPU-s per unique proof over 16 [S43h] jobs; ~0.53 unique/candidate (STAGE-B-SCOPE.md §4); upper end of the range"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+guard = "file_exists:/data/scmd/data/stageb_v1/draws/vb2/kfill128/R477/seed1/manifest.json"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-verify", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--database-id", "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a", "--scmd-bench", "/home/maxbrain/scmd-bench-probe", "--spec", "/home/maxbrain/scmd-bench-probe/corpora/v5e-mathlibonly.toml", "--python", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "--cap-gb", "8", "--heavy-cap-gb", "16", "--slice-cap-gb", "24", "--jobs", "6", "--draws", "/data/scmd/data/stageb_v1/draws/vb2/kfill128/R477/seed1", "--out", "/data/scmd/data/stageb_v1/verdicts/vb2/kfill128/R477/seed1.jsonl"]
+
+[[job]]
+id = "v-sb-vb3-whole_segment-r477"
+title = "verify vb3/whole_segment R477"
+needs_gpu = false
+timeout_s = 21600
+expected_minutes = 90.0
+expected_minutes_source = "orch-s43h-verify-all (node1, 6 REPL workers): 0.088-0.63 CPU-s per unique proof over 16 [S43h] jobs; ~0.53 unique/candidate (STAGE-B-SCOPE.md §4); upper end of the range"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+guard = "file_exists:/data/scmd/data/stageb_v1/draws/vb3/whole_segment/R477/seed1/manifest.json"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-verify", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--database-id", "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a", "--scmd-bench", "/home/maxbrain/scmd-bench-probe", "--spec", "/home/maxbrain/scmd-bench-probe/corpora/v5e-mathlibonly.toml", "--python", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "--cap-gb", "8", "--heavy-cap-gb", "16", "--slice-cap-gb", "24", "--jobs", "6", "--draws", "/data/scmd/data/stageb_v1/draws/vb3/whole_segment/R477/seed1", "--out", "/data/scmd/data/stageb_v1/verdicts/vb3/whole_segment/R477/seed1.jsonl"]
+
+[[job]]
+id = "v-sb-vb1c1-h_match-r477"
+title = "verify vb1c1/H_match R477"
+needs_gpu = false
+timeout_s = 21600
+expected_minutes = 90.0
+expected_minutes_source = "orch-s43h-verify-all (node1, 6 REPL workers): 0.088-0.63 CPU-s per unique proof over 16 [S43h] jobs; ~0.53 unique/candidate (STAGE-B-SCOPE.md §4); upper end of the range"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+guard = "file_exists:/data/scmd/data/stageb_v1/draws/vb1c1/H_match/R477/seed1/manifest.json"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-verify", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--database-id", "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a", "--scmd-bench", "/home/maxbrain/scmd-bench-probe", "--spec", "/home/maxbrain/scmd-bench-probe/corpora/v5e-mathlibonly.toml", "--python", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "--cap-gb", "8", "--heavy-cap-gb", "16", "--slice-cap-gb", "24", "--jobs", "6", "--draws", "/data/scmd/data/stageb_v1/draws/vb1c1/H_match/R477/seed1", "--out", "/data/scmd/data/stageb_v1/verdicts/vb1c1/H_match/R477/seed1.jsonl"]
+
+[[job]]
+id = "v-sb-vb1c1-h_top-r477"
+title = "verify vb1c1/H_top R477"
+needs_gpu = false
+timeout_s = 21600
+expected_minutes = 90.0
+expected_minutes_source = "orch-s43h-verify-all (node1, 6 REPL workers): 0.088-0.63 CPU-s per unique proof over 16 [S43h] jobs; ~0.53 unique/candidate (STAGE-B-SCOPE.md §4); upper end of the range"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+guard = "file_exists:/data/scmd/data/stageb_v1/draws/vb1c1/H_top/R477/seed1/manifest.json"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-verify", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--database-id", "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a", "--scmd-bench", "/home/maxbrain/scmd-bench-probe", "--spec", "/home/maxbrain/scmd-bench-probe/corpora/v5e-mathlibonly.toml", "--python", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "--cap-gb", "8", "--heavy-cap-gb", "16", "--slice-cap-gb", "24", "--jobs", "6", "--draws", "/data/scmd/data/stageb_v1/draws/vb1c1/H_top/R477/seed1", "--out", "/data/scmd/data/stageb_v1/verdicts/vb1c1/H_top/R477/seed1.jsonl"]
+
+[[job]]
+id = "v-sb-vb1c1-share_matched-r477"
+title = "verify vb1c1/share_matched R477"
+needs_gpu = false
+timeout_s = 21600
+expected_minutes = 90.0
+expected_minutes_source = "orch-s43h-verify-all (node1, 6 REPL workers): 0.088-0.63 CPU-s per unique proof over 16 [S43h] jobs; ~0.53 unique/candidate (STAGE-B-SCOPE.md §4); upper end of the range"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+guard = "file_exists:/data/scmd/data/stageb_v1/draws/vb1c1/share_matched/R477/seed1/manifest.json"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-verify", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--database-id", "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a", "--scmd-bench", "/home/maxbrain/scmd-bench-probe", "--spec", "/home/maxbrain/scmd-bench-probe/corpora/v5e-mathlibonly.toml", "--python", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "--cap-gb", "8", "--heavy-cap-gb", "16", "--slice-cap-gb", "24", "--jobs", "6", "--draws", "/data/scmd/data/stageb_v1/draws/vb1c1/share_matched/R477/seed1", "--out", "/data/scmd/data/stageb_v1/verdicts/vb1c1/share_matched/R477/seed1.jsonl"]
+
+[[job]]
+id = "v-sb-vb1c1-share-r477"
+title = "verify vb1c1/share R477"
+needs_gpu = false
+timeout_s = 21600
+expected_minutes = 90.0
+expected_minutes_source = "orch-s43h-verify-all (node1, 6 REPL workers): 0.088-0.63 CPU-s per unique proof over 16 [S43h] jobs; ~0.53 unique/candidate (STAGE-B-SCOPE.md §4); upper end of the range"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+guard = "file_exists:/data/scmd/data/stageb_v1/draws/vb1c1/share/R477/seed1/manifest.json"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-verify", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--database-id", "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a", "--scmd-bench", "/home/maxbrain/scmd-bench-probe", "--spec", "/home/maxbrain/scmd-bench-probe/corpora/v5e-mathlibonly.toml", "--python", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "--cap-gb", "8", "--heavy-cap-gb", "16", "--slice-cap-gb", "24", "--jobs", "6", "--draws", "/data/scmd/data/stageb_v1/draws/vb1c1/share/R477/seed1", "--out", "/data/scmd/data/stageb_v1/verdicts/vb1c1/share/R477/seed1.jsonl"]
+
+[[job]]
+id = "v-sb-vb1c1-deps_removed-r477"
+title = "verify vb1c1/deps_removed R477"
+needs_gpu = false
+timeout_s = 21600
+expected_minutes = 90.0
+expected_minutes_source = "orch-s43h-verify-all (node1, 6 REPL workers): 0.088-0.63 CPU-s per unique proof over 16 [S43h] jobs; ~0.53 unique/candidate (STAGE-B-SCOPE.md §4); upper end of the range"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+guard = "file_exists:/data/scmd/data/stageb_v1/draws/vb1c1/deps_removed/R477/seed1/manifest.json"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-verify", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--database-id", "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a", "--scmd-bench", "/home/maxbrain/scmd-bench-probe", "--spec", "/home/maxbrain/scmd-bench-probe/corpora/v5e-mathlibonly.toml", "--python", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "--cap-gb", "8", "--heavy-cap-gb", "16", "--slice-cap-gb", "24", "--jobs", "6", "--draws", "/data/scmd/data/stageb_v1/draws/vb1c1/deps_removed/R477/seed1", "--out", "/data/scmd/data/stageb_v1/verdicts/vb1c1/deps_removed/R477/seed1.jsonl"]
+
+[[job]]
+id = "v-sb-gb1b-block128-r477"
+title = "verify gb1b/block128 R477"
+needs_gpu = false
+timeout_s = 21600
+expected_minutes = 90.0
+expected_minutes_source = "orch-s43h-verify-all (node1, 6 REPL workers): 0.088-0.63 CPU-s per unique proof over 16 [S43h] jobs; ~0.53 unique/candidate (STAGE-B-SCOPE.md §4); upper end of the range"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+guard = "file_exists:/data/scmd/data/stageb_v1/draws/gb1b/block128/R477/seed1/manifest.json"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-verify", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--database-id", "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a", "--scmd-bench", "/home/maxbrain/scmd-bench-probe", "--spec", "/home/maxbrain/scmd-bench-probe/corpora/v5e-mathlibonly.toml", "--python", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "--cap-gb", "8", "--heavy-cap-gb", "16", "--slice-cap-gb", "24", "--jobs", "6", "--draws", "/data/scmd/data/stageb_v1/draws/gb1b/block128/R477/seed1", "--out", "/data/scmd/data/stageb_v1/verdicts/gb1b/block128/R477/seed1.jsonl"]
+
+[[job]]
+id = "v-sb-gb1b-c1_128-r477"
+title = "verify gb1b/c1_128 R477"
+needs_gpu = false
+timeout_s = 21600
+expected_minutes = 90.0
+expected_minutes_source = "orch-s43h-verify-all (node1, 6 REPL workers): 0.088-0.63 CPU-s per unique proof over 16 [S43h] jobs; ~0.53 unique/candidate (STAGE-B-SCOPE.md §4); upper end of the range"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+guard = "file_exists:/data/scmd/data/stageb_v1/draws/gb1b/c1_128/R477/seed1/manifest.json"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-verify", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--database-id", "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a", "--scmd-bench", "/home/maxbrain/scmd-bench-probe", "--spec", "/home/maxbrain/scmd-bench-probe/corpora/v5e-mathlibonly.toml", "--python", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "--cap-gb", "8", "--heavy-cap-gb", "16", "--slice-cap-gb", "24", "--jobs", "6", "--draws", "/data/scmd/data/stageb_v1/draws/gb1b/c1_128/R477/seed1", "--out", "/data/scmd/data/stageb_v1/verdicts/gb1b/c1_128/R477/seed1.jsonl"]
+
+[[job]]
+id = "v-sb-gb1b-c2_128-r477"
+title = "verify gb1b/c2_128 R477"
+needs_gpu = false
+timeout_s = 21600
+expected_minutes = 90.0
+expected_minutes_source = "orch-s43h-verify-all (node1, 6 REPL workers): 0.088-0.63 CPU-s per unique proof over 16 [S43h] jobs; ~0.53 unique/candidate (STAGE-B-SCOPE.md §4); upper end of the range"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+guard = "file_exists:/data/scmd/data/stageb_v1/draws/gb1b/c2_128/R477/seed1/manifest.json"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-verify", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--database-id", "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a", "--scmd-bench", "/home/maxbrain/scmd-bench-probe", "--spec", "/home/maxbrain/scmd-bench-probe/corpora/v5e-mathlibonly.toml", "--python", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "--cap-gb", "8", "--heavy-cap-gb", "16", "--slice-cap-gb", "24", "--jobs", "6", "--draws", "/data/scmd/data/stageb_v1/draws/gb1b/c2_128/R477/seed1", "--out", "/data/scmd/data/stageb_v1/verdicts/gb1b/c2_128/R477/seed1.jsonl"]
+
+[[job]]
+id = "v-sb-gb1b-c2_32-r477"
+title = "verify gb1b/c2_32 R477"
+needs_gpu = false
+timeout_s = 21600
+expected_minutes = 90.0
+expected_minutes_source = "orch-s43h-verify-all (node1, 6 REPL workers): 0.088-0.63 CPU-s per unique proof over 16 [S43h] jobs; ~0.53 unique/candidate (STAGE-B-SCOPE.md §4); upper end of the range"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+guard = "file_exists:/data/scmd/data/stageb_v1/draws/gb1b/c2_32/R477/seed1/manifest.json"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-verify", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--database-id", "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a", "--scmd-bench", "/home/maxbrain/scmd-bench-probe", "--spec", "/home/maxbrain/scmd-bench-probe/corpora/v5e-mathlibonly.toml", "--python", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "--cap-gb", "8", "--heavy-cap-gb", "16", "--slice-cap-gb", "24", "--jobs", "6", "--draws", "/data/scmd/data/stageb_v1/draws/gb1b/c2_32/R477/seed1", "--out", "/data/scmd/data/stageb_v1/verdicts/gb1b/c2_32/R477/seed1.jsonl"]
