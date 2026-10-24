@@ -225,6 +225,19 @@ def _checkpoint(cfg: Any, args: argparse.Namespace, spec: Any, device: str,
     return model, ema, meta, rec
 
 
+def code_identity() -> dict[str, Any]:
+    """The tree that DRAWS (STAGE-B-SCOPE §2.5): its HEAD (`ids.git_sha`, `"unknown"` when there is
+    no commit to name) and whether it was dirty (`ids.git_dirty`; unknown state counts as dirty).
+    Before this, a job's drawing commit had to be inferred (X-064's exp/seq-early-exit 7c59675). In
+    every `v5e-draw` manifest's common block, model draws and text controls alike — the one manifest
+    field Stage B adds unconditionally."""
+    from scmd.common.ids import git_dirty, git_sha
+    from scmd.common.paths import repo_root
+
+    root = repo_root()
+    return {"code_git_sha": git_sha(root), "code_git_dirty": git_dirty(root)}
+
+
 def init_seed_of(resolved: Any) -> int | None:
     """The `ScmdConfig.init_seed` a run built its weights with, from its resolved config — exactly
     `scmd.train.run`'s rule at `build_model(..., **seed_kw)`: `init_seed = seed` when
@@ -558,7 +571,7 @@ def cmd_v5e_draw(args: argparse.Namespace) -> int:
               "view_stage": src.shard.manifest.get("stage"), "tokenizer": tok_where,
               "core_sha256": src.info.get("core_sha256"), **pinfo, "argv": sys.argv[1:],
               "run_tier": spec.tier, "init_seed": init_seed_of(spec.resolved),
-              "init_seed_source": "config"}
+              "init_seed_source": "config", **code_identity()}
     if abl:
         # the scorer reads an ablated job as its own label, `<arm>+deps_removed` (`label_jobs`);
         # recorded only when set, so every other manifest keeps its shape
