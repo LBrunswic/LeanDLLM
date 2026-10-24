@@ -16,6 +16,15 @@ here goes through the assembler's public seams — `V5eAssembler.plan`, `assembl
     order. `fill_plan` adds F-draws from the assembler's pool on a derived RNG stream
     (`derive("stageb/k_fill", seed, epoch, i)`) until the count, inserted at positions drawn on a
     second stream; a pool that runs dry is counted (`k_fill_short`), never padded with anything else.
+  * `slot_cut` (V-B3): after assembly, every slot longer than the model's `Lp` — which
+    `collate_v5e` would prefix-cut, mid-companion — is replaced (`dataclasses.replace(a,
+    premises=…)`) by `toks[:b]`: under `whole_segment`, `b` the last segment end <= `Lp`
+    (`Shard2.segments`; a premise IS its slot view with every hole filled one-for-one, so the view's
+    segment offsets apply — checked, refused otherwise); under `own_only` (the bracket), `b` the
+    own-statement end. When `b` does not reach the own-statement end (the own statement alone
+    exceeds `Lp`), the prefix cut stands; a slot without a segment table keeps it too and is counted.
+    Slots that fit are never touched; under both modes only the cut slots move, so the two arms
+    differ from the natural load on the same slots.
 
 Every knob is OFF by default, and with all of them off `v5e_draw` never calls this module: the
 example is `src.asm.assemble(row, seed=load_seed, epoch=load_epoch)`, the call every earlier draw
@@ -30,6 +39,9 @@ from typing import Any
 DISTRACTOR_DRAWS = ("U", "H_match", "H_top", "share")
 
 
+#: V-B3's modes (`DrawConfig.slot_cut`): `prefix` is `collate_v5e`'s cut, every earlier draw
+SLOT_CUTS = ("prefix", "whole_segment", "own_only")
+
 #: `cap_plan`'s tier priority: gold first (never dropped), then distractors, then context
 _RANK = {"gold": 0, "distractor": 1, "context": 2}
 
@@ -37,7 +49,8 @@ _RANK = {"gold": 0, "distractor": 1, "context": 2}
 def is_on(cfg: Any) -> bool:
     """Any presentation knob set on a `DrawConfig`."""
     return (getattr(cfg, "distractor_draw", None) is not None or int(getattr(cfg, "k_cap", 0) or 0) > 0
-            or int(getattr(cfg, "k_fill", 0) or 0) > 0)
+            or int(getattr(cfg, "k_fill", 0) or 0) > 0
+            or str(getattr(cfg, "slot_cut", "prefix")) != "prefix")
 
 
 def _error(msg: str) -> Exception:
@@ -118,6 +131,42 @@ def fill_plan(asm: Any, plan: Any, k_fill: int) -> tuple[Any, dict[str, Any]]:
     return p2, info
 
 
+def recut(src: Any, a: Any, mode: str) -> tuple[Any, dict[str, int]]:
+    """`a` with its over-long slots re-cut at whole segments (module docstring), and the counts:
+    `n_slots_recut` (slots whose premise moved), `n_slots_cut_no_segments` (cut slots kept at the
+    prefix cut for want of a segment table)."""
+    from dataclasses import replace
+
+    if mode not in SLOT_CUTS[1:]:
+        raise _error(f"slot_cut {mode!r}: one of {SLOT_CUTS[1:]}")
+    lp = int(src.cfg.lp)
+    sh = src.shard
+    prem = list(a.premises)
+    n_recut = n_noseg = 0
+    for j, c in enumerate(a.slot_consts):
+        toks = prem[j]
+        if len(toks) <= lp:
+            continue
+        n_view = len(sh.u("view", int(c)))
+        if len(toks) != n_view:
+            raise _error(f"example {a.i} slot {j} (constant {c}): premise length {len(toks)} is not "
+                         f"its view's {n_view}; the segment offsets would not apply")
+        segs = sh.segments(int(c))
+        if not segs:
+            n_noseg += 1
+            continue
+        own = int(segs[0][1])
+        if mode == "whole_segment":
+            b = max((int(s[1]) for s in segs if int(s[1]) <= lp), default=None)
+        else:
+            b = own if own <= lp else None
+        if b is None or b < own:
+            continue                      # the own statement alone exceeds Lp: the prefix cut stands
+        prem[j] = list(toks[:b])
+        n_recut += 1
+    return replace(a, premises=prem), {"n_slots_recut": n_recut, "n_slots_cut_no_segments": n_noseg}
+
+
 def assemble(src: Any, row: int, cfg: Any) -> tuple[Any, dict[str, Any]]:
     """The example `row` presents under `cfg` at the eval load, and its `info` for the records."""
     asm = src.asm
@@ -134,7 +183,12 @@ def assemble(src: Any, row: int, cfg: Any) -> tuple[Any, dict[str, Any]]:
         a = asm.assemble(i, seed=seed, epoch=epoch, draw=how, plan=p2)
     else:
         a = asm.assemble(i, seed=seed, epoch=epoch, draw=how)
+    mode = str(getattr(cfg, "slot_cut", "prefix"))
+    if mode != "prefix":
+        a, cut = recut(src, a, mode)
+        info = {**info, **cut}
     return a, {"n_slots": len(a.slot_consts), "k": int(a.k), **info}
 
 
-__all__ = ["DISTRACTOR_DRAWS", "assemble", "cap_plan", "fill_plan", "is_on", "n_gold"]
+__all__ = ["DISTRACTOR_DRAWS", "SLOT_CUTS", "assemble", "cap_plan", "fill_plan", "is_on", "n_gold",
+           "recut"]

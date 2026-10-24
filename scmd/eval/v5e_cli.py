@@ -451,7 +451,9 @@ def check_stageb_args(args: argparse.Namespace) -> None:
                              "nothing, so there is no canvas to record")
     surgery = [f for f, on in (("--k-cap", int(getattr(args, "k_cap", 0) or 0)),
                                ("--k-fill", int(getattr(args, "k_fill", 0) or 0))) if on]
-    present = [f for f, on in (("--distractor-draw", str(getattr(args, "distractor_draw", "") or "")),)
+    present = [f for f, on in (("--distractor-draw", str(getattr(args, "distractor_draw", "") or "")),
+                               ("--slot-cut",
+                                str(getattr(args, "slot_cut", "prefix") or "prefix") != "prefix"))
                if on] + surgery
     if len(surgery) == 2:
         raise SystemExit("--k-cap with --k-fill: one surgery at a time (DrawConfig k_cap / k_fill)")
@@ -683,7 +685,8 @@ def cmd_v5e_draw(args: argparse.Namespace) -> int:
                         canvas_policy=str(getattr(args, "canvas_policy", "fixed") or "fixed"),
                         distractor_draw=str(getattr(args, "distractor_draw", "") or "") or None,
                         k_cap=int(getattr(args, "k_cap", 0) or 0),
-                        k_fill=int(getattr(args, "k_fill", 0) or 0))
+                        k_fill=int(getattr(args, "k_fill", 0) or 0),
+                        slot_cut=str(getattr(args, "slot_cut", "prefix") or "prefix"))
     if dcfg.distractor_draw == "share":
         # V-B1: the eval-side share draw, installed on THIS source's assembler only when asked
         from scmd.eval.hardneg import ensure_share_pool
@@ -1519,6 +1522,12 @@ def register(sub: Any) -> None:
     p.add_argument("--k-fill", type=int, default=0,
                    help="Stage B V-B2: add F-drawn distractors (a derived RNG stream) until N slots, "
                         "N <= k_max; 0 = off")
+    from scmd.eval.presentation import SLOT_CUTS
+    p.add_argument("--slot-cut", choices=SLOT_CUTS, default="prefix",
+                   help="Stage B V-B3: a slot longer than Lp keeps whole segments up to Lp "
+                        "(whole_segment) or only its own statement (own_only) instead of collate's "
+                        "prefix cut, whenever that reaches its own-statement end; 'prefix' is every "
+                        "earlier draw")
     p.add_argument("--record-ids", action="store_true",
                    help="Stage B (M4): each flat draw also records its canvas — `ids` cut after the "
                         "first <eos>, n_pad_interior, steps_taken, and first_eos / n_eos / "
