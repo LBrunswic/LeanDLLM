@@ -40,6 +40,15 @@ def test_conflicting_or_absent_start_records_are_not_an_answer(tmp_path):
     assert start_record_init_flags(tmp_path / "missing.jsonl") == set()
 
 
+def test_the_trainer_s_own_layout_payload_spec_is_read(tmp_path):
+    # `scmd.train.run` writes the flag at payload.spec.init_seed_from_run (x067-tree-s1's start record)
+    p = tmp_path / "s.jsonl"
+    p.write_text(json.dumps({"event": "start", "kind": "event",
+                             "payload": {"spec": {"init_seed_from_run": True, "seed": 1}}}) + "\n", "utf-8")
+    assert start_record_init_flags(p) == {True}
+    assert start_record_init_flags(Path("/data/scmd/runs/x067-tree-s1/metrics.jsonl")) in ({True}, set())
+
+
 def test_a_torn_line_is_skipped_not_fatal(tmp_path):
     p = _write(tmp_path / "t.jsonl", [True])
     with open(p, "a", encoding="utf-8") as fh:

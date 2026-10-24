@@ -171,8 +171,13 @@ def start_record_init_flags(metrics: Path) -> set[bool]:
             except ValueError:
                 continue
             pl = rec.get("payload") or {}
-            if rec.get("event") == "start" and "init_seed_from_run" in pl:
-                flags.add(bool(pl["init_seed_from_run"]))
+            # `scmd.train.run` records it under the start payload's resolved `spec`
+            spec = pl.get("spec") if isinstance(pl.get("spec"), dict) else {}
+            if rec.get("event") == "start":
+                for src in (spec, pl):
+                    if "init_seed_from_run" in src:
+                        flags.add(bool(src["init_seed_from_run"]))
+                        break
     return flags
 
 
