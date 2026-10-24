@@ -1,0 +1,30 @@
+schema = 1
+name = "2026-10-24-node1-k8-x068-s1"
+created_at = "2026-10-24T14:50:00.000Z"
+until = "2026-10-30T12:00:00.000Z"
+host_id = "node1"
+cuda_visible_devices = "0"
+
+note = """
+2026-10-24, orchestrator 8134b68f. THE MAINTAINER'S RULINGS (2026-10-24 ~14:40Z, asked directly): (1) ws-rtx4090 takes the
+K7/K8 TAIL FIRST when X-068 s2 finishes training, before WP-M's Stage B; (2) X-068's e100 draws use policy PREORDER — the only
+order a causal pre-order model decodes, and what tests/fixtures/tree_train_prereg.json's own X-068 arm entry declares
+(tree_policy = "preorder", causal = true) and tt-score reads (tt_score.py:641); the samplers.tree "sequential" default is the
+bidirectional arm's. Ruled before any X-068 draw existed. Every other pin is the K7 r2 queue's (2026-10-23-node1-k7-draws-r2):
+n = 160, batch 32 + oom_halve, temperature 0.7, draw_seed 1, test1000, step 252,300 (EMA). Card class 4090 (node1 and
+ws-rtx4090), the prereg's validity rule. A CPU plumbing draw of x068-treear-s1 (1 target x 4, preorder) passed on node1: 4 ok,
+init_seed 1. Timeouts from measured rates (tree 0.57 s/candidate for X-067 s1 over all 160,000; flat ~1.0 s) with margin; the
+X-068 rate is unmeasured (causal decode), so its timeout is the tree one.
+ON node1: X-068 s1 (checkpoint copied from ws-rtx4090, sha256 6827f538... equal), REPLACING the K7 r2 queue's last job
+(k7-x066-s2-e100, which moves to ws-rtx4090). Started by /data/scmd/pm/orch-k7-swap.sh: when the r2 queue starts
+k7-x066-s2-e100 (after X-067 s2, ~Tue 2026-10-27 14:00Z [d]) it stops that supervisor and the seconds-old draw, quarantines the
+partial, and launches this queue. Expected [d]: ~25 h -> ~Wed 2026-10-28 15:00Z.
+"""
+
+[[job]]
+id = "k8-x068-s1-e100"
+title = "K8 draw: X-068 tree-AR, seed 1, epoch 100 (preorder, n=160)"
+needs_gpu = true
+timeout_s = 172800
+on_fail = "continue"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-tree-ar.toml", "--set", "seed=1", "--run", "x068-treear-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--n", "160", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "tree", "--tree-sidecar", "/data/scmd/scratch/tree-train/sidecar", "--tree-policy", "preorder", "--out", "/data/scmd/data/tt_v1/draws/tree_ar/seed1/epoch100"]

@@ -1,0 +1,38 @@
+schema = 1
+name = "2026-10-24-ws4090-k7-tail"
+created_at = "2026-10-24T14:50:00.000Z"
+until = "2026-10-30T12:00:00.000Z"
+host_id = "jiaming-US-Desktop-Infinite-RS"
+cuda_visible_devices = "0"
+
+note = """
+2026-10-24, orchestrator 8134b68f. THE MAINTAINER'S RULINGS (2026-10-24 ~14:40Z, asked directly): (1) ws-rtx4090 takes the
+K7/K8 TAIL FIRST when X-068 s2 finishes training, before WP-M's Stage B; (2) X-068's e100 draws use policy PREORDER — the only
+order a causal pre-order model decodes, and what tests/fixtures/tree_train_prereg.json's own X-068 arm entry declares
+(tree_policy = "preorder", causal = true) and tt-score reads (tt_score.py:641); the samplers.tree "sequential" default is the
+bidirectional arm's. Ruled before any X-068 draw existed. Every other pin is the K7 r2 queue's (2026-10-23-node1-k7-draws-r2):
+n = 160, batch 32 + oom_halve, temperature 0.7, draw_seed 1, test1000, step 252,300 (EMA). Card class 4090 (node1 and
+ws-rtx4090), the prereg's validity rule. A CPU plumbing draw of x068-treear-s1 (1 target x 4, preorder) passed on node1: 4 ok,
+init_seed 1. Timeouts from measured rates (tree 0.57 s/candidate for X-067 s1 over all 160,000; flat ~1.0 s) with margin; the
+X-068 rate is unmeasured (causal decode), so its timeout is the tree one.
+ON ws-rtx4090: X-066 s2 (moved off node1's queue tail) then X-068 s2 (its checkpoint trains on this card). STARTS when
+x068-treear-s2 has its epoch-100 checkpoint, no trainer and an empty GPU (~Sun 2026-10-25 22:30Z [d]), via orch-tt-5080-chain.sh.
+Outputs land in this host's data root and are rsynced to node1's /data/scmd/data/tt_v1/draws/ for verification and scoring.
+Expected [d]: X-066 s2 ~45-48 h, X-068 s2 ~25 h -> ~Wed 2026-10-28 23:30Z.
+"""
+
+[[job]]
+id = "k7-x066-s2-e100"
+title = "K7 draw: X-066 flat control, seed 2, epoch 100 (l1seq, n=160) — moved from node1"
+needs_gpu = true
+timeout_s = 252000
+on_fail = "continue"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/jiaming/anaconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-ctl.toml", "--set", "seed=2", "--run", "x066-ctl-s2", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--release", "/home/jiaming/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--n", "160", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "512", "--early-exit", "--compact", "--shared-memory", "--out", "/home/jiaming/scmd/data/tt_v1/draws/flat_ctl/seed2/epoch100"]
+
+[[job]]
+id = "k8-x068-s2-e100"
+title = "K8 draw: X-068 tree-AR, seed 2, epoch 100 (preorder, n=160)"
+needs_gpu = true
+timeout_s = 172800
+on_fail = "continue"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/jiaming/anaconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-tree-ar.toml", "--set", "seed=2", "--run", "x068-treear-s2", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--release", "/home/jiaming/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--n", "160", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "tree", "--tree-sidecar", "/home/jiaming/scmd/scratch/tree-train/sidecar", "--tree-policy", "preorder", "--out", "/home/jiaming/scmd/data/tt_v1/draws/tree_ar/seed2/epoch100"]
