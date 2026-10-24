@@ -1,0 +1,3 @@
+# Files copied verbatim from LeanPTX 7701cbebc467c55d65fb1ab35a9d1c6c4d2f9ab0; tools/check-pins.sh diffs them.
+tools/ptxcert-run/src/cuda.rs sha256=518cba178465de29a125c707292f255f32b90a47a42bf7dbf6af5913dc75b726
+tools/ptxcert-run/src/nvml.rs sha256=23fdb2924d703367b3821922c6e4adfa55b3b4f680cc98c7f52c7a72e22bb94b

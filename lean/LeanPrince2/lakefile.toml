@@ -1,0 +1,19 @@
+name = "lp2"
+version = "0.1.0"
+defaultTargets = ["Core", "LP2", "lp2"]
+
+[[require]]
+name = "LeanPTX"
+path = "../LeanPTX"
+
+[[lean_lib]]
+name = "Core"
+leanOptions = { autoImplicit = false }
+
+[[lean_lib]]
+name = "LP2"
+leanOptions = { autoImplicit = false }
+
+[[lean_exe]]
+name = "lp2"
+root = "Main"

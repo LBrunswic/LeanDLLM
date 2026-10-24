@@ -1,0 +1,13 @@
+# LeanPrince2 harness. Hermetic: std only; LeanPTX's library crates by path (pinned by ../LEANPTX_REV).
+[workspace]
+resolver = "3"
+members = ["lp2-run"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+[profile.release]
+debug = false

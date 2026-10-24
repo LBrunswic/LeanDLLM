@@ -1,0 +1,20 @@
+-- The ScmdReal library root: every module under ScmdReal/ (regenerated: find ScmdReal -name '*.lean' | LC_ALL=C sort).
+import ScmdReal.Arch
+import ScmdReal.Arch.Tiers
+import ScmdReal.Gpu
+import ScmdReal.Gpu.Discrete
+import ScmdReal.Gpu.Launch
+import ScmdReal.Gpu.Observable
+import ScmdReal.Gpu.Smoke
+import ScmdReal.Objective
+import ScmdReal.Objective.Variants
+import ScmdReal.Optim
+import ScmdReal.Pipeline
+import ScmdReal.Pipeline.Claims
+import ScmdReal.Pipeline.Config
+import ScmdReal.Pipeline.Observable
+import ScmdReal.Sampler
+import ScmdReal.Tensor
+import ScmdReal.Tree
+import ScmdReal.Tree.Lane
+import ScmdReal.Tree.Launch

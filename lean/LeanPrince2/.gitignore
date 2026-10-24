@@ -1,0 +1,4 @@
+.lake/
+tools/target/
+logs/*/
+model-real/.lake/
