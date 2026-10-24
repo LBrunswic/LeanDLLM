@@ -18,6 +18,42 @@ chain claim (`ControlIsAssemblyClaim`). (3) The census went 846 → 884 → **88
 `Gate.kvsOf_keys`), and 39 → **40** open claims. (4) Every transcribed 2026-10-24 log but the maintainer's now has a
 reader (§5.4). (5) `README.md` (07:38Z) says 884, stale by one (§5.2).
 
+**The closure round (2026-10-24, ~14:45Z) changed §0's headline, §2.2, §3, §4 and §5; those sections are refreshed,
+the stage tables of §1 are not.** In one line: of round 6's 40 open claims, 12 are proved, 19 are evidenced (their
+link's status computed from a replay log), 1 is refuted and replaced, 2 merged into the permanent premise
+`TreeGpuIdeal`, and 7 remain open on the headline; the headline is now **`failed`** (#11's replay refutes) and, by
+R-LP-2, never better than `open` (§3.1, §4.2).
+
+**Round 8 (2026-10-24, ~16:30–17:30Z, the integrator alone) changed §0's headline, §3.1, §4.2 and §5; those are
+refreshed below, and where an older paragraph of §0 disagrees, this block and §3.1/§4.2 win.** In one line: **the
+gen-1 S50 headline is exactly `open` today** (`headline_open_now` `ScmdReal/Pipeline.lean:2236`) — #11's step-token
+model now prices a step from the canvases it drained and the same 300 micro-v6 rows corroborate it, so no evidence
+log refutes (`Evidence.evidenceStatuses_now` `ScmdReal/Pipeline/Evidence.lean:394`); it is still never `kernel` and,
+by R-LP-2, never `evidence` (`headline_open_or_failed` `ScmdReal/Pipeline.lean:1744`). Registers: **12 open** (4 on
+the chain, 5 on the A4 lane, 3 off chain), **19 evidenced**, **14 closed**, **2 refuted**, **3 premises**. What moved:
+
+- **#16**: the registry's discrete setup is COMPUTABLE — `Params.dsetup := Gpu.Discrete.dsetupComputable P.setup
+  P.deciders` (`ScmdReal/Pipeline.lean:394`), with `Params.deciders : Gpu.Discrete.Deciders setup` a new field, and
+  `Params.agrees` (`:400`) is `Gpu.Discrete.Proofs.agreesComputable` for every setup.
+- **#11**: corroborated (§4.2); round 7's `headline_failed_now` is removed (false), replaced by `headline_open_now`.
+- **A4's evidence is scoped**: #26/#30/#31's logs corroborate links whose domains name the v5e sidecar
+  (`Scmd.Evidence.Tree.GrammarLink`, `SidecarLinkV5e`, `GoldLinkV5e`); A4's v6 obligations (`SidecarLink`, `GoldLink`,
+  `GrammarContractClaim`) are OPEN on `ScmdReal.Tree.laneClaims` (`ScmdReal/Tree/Lane.lean:170`), and the v5e statuses
+  are folded into no arm (`armClaims` `ScmdReal/Pipeline.lean:1525`, `a4_v6_obligations_open` `:1864`).
+- **#13 per arm**: the population link's domain is A0's and A1's populations, so its status is folded for those arms
+  only, `.untested` for A1b/A8 (`Evidence.populationArmStatus` `ScmdReal/Pipeline/Evidence.lean:306`,
+  `gen1_population_per_arm` `ScmdReal/Pipeline.lean:1873`).
+- **#27′ is refuted** (`budgetSoundInv_false`) and **#27″ `BudgetSoundWfClaim` is proved** (`budgetSoundWf`);
+  **#28's prefix form** `TreeArNoPeekPrefixClaim` is proved (`treeArNoPeekPrefix_holds`).
+- **Premises 5 → 3**, each citing its basis (§4.2): `FloatIeeePremise` is a theorem (`Scmd.Pressures.floatIeee`), and
+  the two digest premises are derived from `Sha256CollisionResistant`.
+- **A6**: `ScmdReal.Gpu.DvStreamIsSourceClaim` is registered OPEN, off chain (A6's launch is refused today; no dump).
+- **The fixed WP-O draft** labels A0 (`pilot40m-v6-none`) and A8 (`pilot40m-v6-curriculum`): both hand-offs now hold at
+  train → score and fail at the provenance alone (`gen1_beta_ok` `:1025`, `a8_handoff_score_fails` `:1055`); the
+  47b70ba obstruction is kept as `no_cert_under_draft_47b70ba` (`:1163`).
+- **`ScmdReal.Gpu.ObservableHeavy` is BUILT** (255 s, peak RSS 32.2 GB under a 40 GB cap; its 3 theorems on the
+  standard three axioms).
+
 ## 0. The answer
 
 **What is formalised.** The whole gen-1 v6 pipeline is stated in LeanPrince2's Core language (`Core/Core.lean`:
@@ -33,11 +69,14 @@ Surface / External / Actuator / Observable / Model / Link / Pressure, with statu
 - **Corpus v6b is in Lean.** The constitution, `scmd-check` and the DB reader are required as packages at
   scmd-bench `ed45d7f`.
 
-**The headline's status.** The S50 headline is the plan `gen1Headline` (arms a0, a1, a4, a8, plus one gold and one
-corrupt control job per S50 slice; `ScmdReal/Pipeline.lean:1459`). Its tier is **exactly `open` today**
-(`headline_open_now` `ScmdReal/Pipeline.lean:1874`). It is never `kernel` (`headline_not_kernel`
-`ScmdReal/Pipeline.lean:1608`), and never `evidence` while the chain's 24 open claims stay open
-(`headline_open_or_failed` `ScmdReal/Pipeline.lean:1603`). It becomes `failed` as soon as any link it uses is refuted
+**The headline's status (as of the closure round; superseded by the round-8 block above: today `open`).** The S50 headline is the plan `gen1Headline` (arms a0,
+a1, a4, a8, plus one gold and one corrupt control job per S50 slice). Its tier is **`failed` today**
+(`headline_failed_now` `ScmdReal/Pipeline.lean:1920`): the evidenced `StepTokensClaim` (#11) replays refuted. With
+that one log replaced by a non-refuting one it is exactly `open` (`headline_open_of_stepTokens`
+`ScmdReal/Pipeline.lean:2134`, `headline_open_of_ev` `ScmdReal/Pipeline.lean:2052`). It is never `kernel` and, by
+R-LP-2, never `evidence` at any logs (`headline_open_or_failed` `ScmdReal/Pipeline.lean:1697`). The round-6
+paragraph follows, kept as written: it is exactly `open` (`headline_open_now`, now removed as false), never `kernel`,
+and never `evidence` while the chain's 24 open claims stay open. It becomes `failed` as soon as any link it uses is refuted
 (`ScmdReal/Pipeline.lean:1620,1672,1686`) or a pending confirmation is answered with the wrong sha
 (`ScmdReal/Pipeline.lean:1639`). Five things keep it there, and each one alone is enough:
 
@@ -60,8 +99,8 @@ corrupt control job per S50 slice; `ScmdReal/Pipeline.lean:1459`). Its tier is *
 **And the plan would not run today.**
 
 - No host file admits any v6 tier (`no_host_admits_v6` `ScmdReal/Gpu/Launch.lean:714`).
-- A0's `run.tier` is not a key of the draft's `arms_by_tier` (`a0RunTier_not_in_draft`
-  `Scmd/Score/External.lean:972`).
+- (47b70ba draft; the fixed WP-O draft labels it) A0's `run.tier` was not a key of the draft's `arms_by_tier` (`a0RunTier_not_in_draft_47b70ba`
+  `Scmd/Score/External.lean:1564`).
 - No `[S50]` stanza is in `config/gates.toml` (`s50_not_in_default` `Scmd/Score/External.lean:453`). So the default
   S50 score command reads no stanza (`stanzaRead_47b70ba` `ScmdReal/Pipeline.lean:741`).
 - `v5e-draw --stage S50` is refused (`draw_refused_stage_S50` `ScmdReal/Gpu/Launch.lean:1242`).
@@ -77,9 +116,10 @@ about the logged VALUES; for all but the maintainer's, a reader re-derived them 
 (`Smoke/Readbacks.lean`, 36 of 36; `Smoke/Corpus.lean` for corpus and parity). None was downgraded (§5.4). Nothing on
 the headline's path has been seen to fail.
 
-**Hygiene (§5).** There are 885 public source theorems. None uses an axiom outside {propext, Classical.choice,
-Quot.sound}. There is no `sorry`, `axiom`, `native_decide`, `partial` or `unsafe`. The package has 40 named open
-claims, and `Check.lean` verifies the list. All 21 pin checks are ok.
+**Hygiene (§5, refreshed).** There are 1,221 public source theorems. None uses an axiom outside {propext,
+Classical.choice, Quot.sound}. There is no `sorry`, `axiom`, `native_decide`, `partial`, `unsafe`, `opaque`,
+`@[extern]` or `implemented_by`. The package has 9 named open claims (7 on the headline), 19 evidenced, 12 closed, 1
+refuted and 5 premises, and `Check.lean` verifies every register. All 21 pin checks are ok. Every Smoke reader exits 0.
 
 ## 1. Stage tables
 
@@ -381,16 +421,17 @@ a read-back entry against the file alone.
 | `ScmdReal/Sampler.lean` (1065) | `ConfidenceSampler` trajectory (softmax, temperature by inverse CDF from given uniforms, R10 pad exclusion, quota block/eligible, top-k with a given tie permutation, never re-mask, early exit, post-loop fill); l1 `settle` (`sampleG`); `ArSampler` | torch's generator, `multinomial`'s algorithm, default-off knobs (`sample.py:177-374`) |
 | `ScmdReal/Gpu.lean` (1676) | `Setup` (tier, arm, `Streams` incl. `controlLoad`/`corruptPick`, `DvInterface`), launch composed from steps, eval, checkpoints, draws, text controls; refusal exit codes; `model S ε`, domain, `GpuLink` | five stated idealisations (i)–(v), `ScmdReal/Gpu.lean:59-72` |
 
-### 2.2 The two-link design (R-LP-1, `RULINGS.md`)
+### 2.2 The two-link design (R-LP-1, R-LP-2, `RULINGS.md`)
 
 | link | model | replayed? | status | Lean |
 |---|---|---|---|---|
-| `GpuLinkIdeal S E R` = `GpuLink S 0` | ℝ model at ε = 0; `near` is equality (`near0_iff`) | **never.** Any fp observation refutes (`classify_refuting_of_ne`, `refuting_of_step_loss_ne`), stickily (`replay_head_refuted`) | untested by policy (`gpuLink_untested`, `gpuLink_tier_open`) | `ScmdReal/Gpu.lean:1516,1260,1466,1496,1489,1669,1673` |
-| `GpuLinkDiscrete D E' R'` | computable `modelDiscrete D` (`DSetup`) over the discrete fields: exits, step counts, skips, eval `(step,name,n)`, ckpt `(step,epoch,pos,RNG,ema_n)`, draw keys, control keys `(target,row,draw,excluded)`, refusals | yes, by evaluation (`readDiscrete`; `replay_discrete_refusal`, `replay_discrete_eval_refusal`, `replay_discrete_control`) | untested (no bundle logged) | `ScmdReal/Gpu/Discrete.lean:118,265,284`; `ScmdReal/Gpu/Observable.lean:796,985,994,1037` |
-| bridge | `discrete_of_ideal` (under `Agrees S D`, itself an open claim, now including the control fields); per card `dcardLink_of_ideal`, `gpuLink_restricts` | — | — | `ScmdReal/Gpu/Discrete.lean:598,296`; `ScmdReal/Pipeline.lean:273,248` |
+| `GpuLinkIdeal S E R` = `GpuLink S 0` | ℝ model at ε = 0; `near` is equality (`near0_iff`) | **never.** Any fp observation refutes (`classify_refuting_of_ne`, `refuting_of_step_loss_ne`), stickily (`replay_head_refuted`) | `untested` by computation — a **permanent premise by R-LP-2**, on the premises register (`gpuLink_untested`, `gpuLink_tier_open`; `ScmdReal.Pipeline.premises`) | `ScmdReal/Gpu.lean` (`GpuLinkIdeal`, `replay_head_refuted`, `gpuLink_untested`) |
+| `GpuLinkDiscrete D E' R'` | computable `modelDiscrete D` (`DSetup`) over the discrete fields: exits, step counts, skips, eval `(step,name,n)`, ckpt `(step,epoch,pos,RNG,ema_n)`, draw keys, control keys `(target,row,draw,excluded)`, refusals | yes, by evaluation (`readDiscrete`; `replay_discrete_refusal`, `replay_discrete_eval_refusal` in `ScmdReal/Gpu/ObservableReplay.lean`; `replay_discrete_control` in `ScmdReal/Gpu/ObservableHeavy.lean`, outside the default build, > 16 GB) | untested (no bundle logged) | `ScmdReal/Gpu/Discrete.lean`; `ScmdReal/Gpu/Observable{,Checks,Replay,Heavy}.lean` |
+| bridge | `discrete_of_ideal` (under `Agrees S D`, PROVED for the COMPUTABLE `D = dsetupComputable S X` on every setup and deciders `X`: `Gpu.Discrete.Proofs.agreesComputable`, `discrete_of_ideal_computable`; the registry's `Params.dsetup` is that setup at `Params.deciders`, `Params.agrees`; the classical `dsetupOf`/`agrees_all` are kept as the noncomputable reference); per card `dcardLink_of_ideal`, `gpuLink_restricts` | — | — | `ScmdReal/Gpu/Discrete.lean:648`; `ScmdReal/Proofs/Agrees.lean:141`; `ScmdReal/Pipeline.lean:394,400` |
 
-`GpuLink.mono` (`ScmdReal/Gpu.lean:1306`) lifts a link at ε to any ε' ≥ ε. That is the way into replaying real values
-once LeanPTX `model-real` bounds give an ε > 0.
+`GpuLink.mono` lifts a link at ε to any ε' ≥ ε. By ruling R-LP-2 (2026-10-24) no ε > 0 is pursued here: precision
+control is LeanPTX/LeanML's objective, so `GpuLinkIdeal` stays a permanent premise and the headline never reaches
+`evidence` (`headline_capped_by_premise`).
 
 ### 2.3 Theorems proved above the model (names)
 
@@ -412,30 +453,46 @@ once LeanPTX `model-real` bounds give an ε > 0.
 
 ### 3.1 Effective tier
 
-`headlineTier` = `effectiveTier (proofTier cert) headlineStatuses` (`ScmdReal/Pipeline.lean:1428,1422`). The
-statuses come from five places:
+**Refreshed in round 8.** `headlineTier` = `effectiveTier (proofTier cert) headlineStatuses`
+(`ScmdReal/Pipeline.lean:1542,1535`). The statuses come from seven places:
 
-1. every `Use`'s computed link status, plus `.untested` if the use is uncovered (`Use.statuses`
-   `ScmdReal/Pipeline.lean:1140`). The uses (`headlineUses` `ScmdReal/Pipeline.lean:1313`) are the release(s), the
-   shared stages, the scorer, each arm's, each slice's two control jobs, and the human External;
-2. the release gap (`releaseGap` `ScmdReal/Pipeline.lean:1196`);
-3. one `.untested` per chain claim (24);
-4. one `.untested` per arm claim (A4: the lane's 9);
-5. the intent statuses (5 pending, §1.17).
+1. every `Use`'s computed link status, plus `.untested` if the use is uncovered (`Use.statuses`). The uses
+   (`headlineUses`) are the release(s), the shared stages, the scorer, each arm's, each slice's two control jobs, and
+   the human External;
+2. the release gap (`releaseGap`);
+3. one `.untested` per OPEN chain claim (`chainClaims` `ScmdReal/Pipeline.lean:1375`: **4**);
+4. the COMPUTED status of each EVIDENCED chain claim (`Evidence.chainEvidence` `ScmdReal/Pipeline/Evidence.lean:191`:
+   **14**), `Core.status (Core.replay model domain init log)` of its log in `Logs.ev` (`Evidence.EvLogs`
+   `ScmdReal/Pipeline/Evidence.lean:87`);
+5. one `Core.status []` (= `untested`) per chain PREMISE (`chainPremises` `ScmdReal/Pipeline.lean:1483`:
+   `GpuLinkIdeal`, permanent by R-LP-2);
+6. each arm's own (`armClaims` `ScmdReal/Pipeline.lean:1525`): for a flat arm #13's population status
+   (`Evidence.populationArmStatus`: computed for a0/a1, `.untested` otherwise) and, for a `deps_removed` draw, #34's;
+   for A4 the lane's 5 open claims and its premise `TreeGpuIdeal` (`lane.statuses`). The v5e tree evidence is folded
+   into no arm;
+7. the intent statuses (5 pending, §1.17).
 
-| what keeps it below `evidence` | theorem | Lean |
+| what | theorem | Lean |
 |---|---|---|
-| 24 chain claims, always present | `headline_open_or_failed`, `chainClaims_untested_mem` | `ScmdReal/Pipeline.lean:1603,1594` |
-| uncovered uses (`plan = none`): codec, assembler, verifier, store, run-provenance, floor, A4 sidecar/gold/tt/train card | `headline_uncovered_open` | `ScmdReal/Pipeline.lean:1614` |
-| ideal GPU link untested (empty by policy) on every card, for arms and controls alike | `card_untested_now`, `armUses_untested_now`, `controlUses_untested_now`, `gpuLink_tier_open` | `ScmdReal/Pipeline.lean:1789,1833,1846`; `ScmdReal/Gpu.lean:1673` |
-| 5 pending human sources | `headline_open_of_intent_now`, `headline_open_of_pending` | `ScmdReal/Pipeline.lean:1646,1632` |
-| no certificate under the draft | `no_cert_under_draft`, `headline_unresolved_under_draft`, `headline_unresolved_default_gates` | `ScmdReal/Pipeline.lean:1117`; `Scmd/Pressures.lean:691,713` |
-| A4: admitted tree draw outside every GPU domain; lane claims | `a4_draw_uncovered`, `gen1_rests_on_lane`, `a4_gpu_link_open` | `ScmdReal/Pipeline.lean:1718,1707,1713` |
-| A8 on a card that admits it: heldout-advance curriculum is out of domain | `a8_train_uncovered`, `gen1_a8_on_card_open` | `ScmdReal/Pipeline.lean:1764,1774` |
-| **today, exactly `open`** | `headline_open_now` | `ScmdReal/Pipeline.lean:1874` |
-| what fails it | `headline_failed_of_refuted`, `headline_failed_of_gpu_refuted`, `gen1_headline_failed_of_parity_refuted`, `headline_failed_of_misrendered` | `ScmdReal/Pipeline.lean:1620,1672,1686,1639` |
+| **today, exactly `open`** (gen-1 headline, any cards/checkpoint/population/certificate, at a corpus state the 2026-10-24 observations corroborate and `ParityHolds`): no evidence log refutes | `headline_open_now`, `Evidence.evidenceStatuses_now`, `Evidence.literal_statuses_now` | `ScmdReal/Pipeline.lean:2236`; `ScmdReal/Pipeline/Evidence.lean:394,363` |
+| never `kernel`, never `evidence` at ANY logs — permanently, the GPU-ideal premise is on every chain | `headline_open_or_failed`, `headline_capped_by_premise`, `headline_not_kernel` | `ScmdReal/Pipeline.lean:1744,1735,1756` |
+| exactly `open` at any `EvLogs` that refutes nothing (e.g. the disk replays filled in) | `headline_open_of_ev` | `ScmdReal/Pipeline.lean:2112` |
+| #11's log is replaceable by any non-refuting one; today's is one | `headline_open_of_stepTokens`, `stepTokens_now_not_refuted` | `ScmdReal/Pipeline.lean:2195,2248` |
+| what holds it at `open`: the GPU-ideal premise; the 4 open chain claims; the 5 pending confirmations; for A4 the lane's 5 open claims and `TreeGpuIdeal`; #13 for A8 | `headline_open_reasons`, `gen1_rests_on_lane`, `a4_v6_obligations_open`, `gen1_population_per_arm`, `a4_gpu_ideal_premise` | `ScmdReal/Pipeline.lean:2090,1856,1864,1873,1881` |
+| an evidenced claim's status is in the headline's | `chainEvidence_mem`, `chainPremise_mem`, `armClaims_cases` | `ScmdReal/Pipeline.lean:1720,1725,2062` |
+| uncovered uses (`plan = none`): codec, assembler, verifier, store, run-provenance, floor, A4 sidecar/gold/tt/train card | `headline_uncovered_open` | `ScmdReal/Pipeline.lean:1762` |
+| the registry's GPU Externals untested on every card (the ideal one by ruling, the discrete one unreplayed) | `card_untested_now`, `armUses_untested_ev`, `controlUses_untested_ev` | `ScmdReal/Pipeline.lean:1966,2015,2033` |
+| 5 pending human sources | `headline_open_of_intent_now`, `headline_open_of_pending` | `ScmdReal/Pipeline.lean:1794,1780` |
+| no certificate has been built; under the 47b70ba draft none could exist (the fixed draft labels A0) | `no_cert_under_draft_47b70ba`, `Scmd.Pressures.headline_unresolved_under_draft_47b70ba` | `ScmdReal/Pipeline.lean:1163`; `Scmd/Pressures.lean:795` |
+| A4: admitted tree draw outside every GPU domain | `a4_draw_uncovered` | `ScmdReal/Pipeline.lean:1888` |
+| A8 on a card that admits it: heldout-advance curriculum is out of domain | `a8_train_uncovered`, `gen1_a8_on_card_open` | `ScmdReal/Pipeline.lean:1934,1944` |
+| what fails it | `headline_failed_of_refuted`, `headline_failed_of_gpu_refuted`, `gen1_headline_failed_of_parity_refuted`, `headline_failed_of_misrendered`, `headline_failed_of_evidence_refuted` | `ScmdReal/Pipeline.lean:1768,1820,1834,1787,1750` |
 
-### 3.2 Hand-offs (`Handoff.checks`, 10 per arm; `ScmdReal/Pipeline.lean:811`)
+Round 7's `headline_failed_now` ("today `failed`, by #11") is **removed because it no longer holds**: #11's log now
+corroborates. `stepTokens_blame` (`:1982`) records that round 7's refutation blamed the law, i.e. the model — which is
+what changed.
+
+### 3.2 Hand-offs (`Handoff.checks`, 10 per arm; `ScmdReal/Pipeline.lean:852`; refreshed in round 8 for the fixed WP-O draft)
 
 Order: rel→tok, tok→view, view→post, post→asm, asm→train, train→draw, draw→verify, verify→score, train→score,
 tok→train (provenance). "Host" is a hypothetical host listing the arm's own label. The train→draw check requires the
@@ -443,11 +500,11 @@ draw not to be a `--gold` control, and verify→score requires `stanzaRead h.gat
 
 | arm | checks | holds | fails | theorem |
 |---|---|---|---|---|
-| A0, `--gates <draft>` | T T T T T T T T **F F** | the 8 flow boundaries | train→score (`run.tier = pilot40m-v6-none`, draft key `pilot40m-v6-a0`); provenance | `gen1_beta_ok` `ScmdReal/Pipeline.lean:983`, `gen1_beta_score_fails` `ScmdReal/Pipeline.lean:995` |
-| A0, no `--gates` | T T T T T T T **F F F** | the first 7 | also verify→score (no S50 in `config/gates.toml`) | `gen1_default_gates_fails` `ScmdReal/Pipeline.lean:989` |
-| A1 | T T T T T T T T T **F** | all but provenance | provenance | `a1_handoff_ok` `ScmdReal/Pipeline.lean:1000`, `a1_handoff_fails_provenance` `ScmdReal/Pipeline.lean:1005` |
-| A8 | T T T T T T T T **F F** | 8 flow | train→score (`pilot40m-v6-curriculum` vs `pilot40m-v6-a8`); provenance | `a8_handoff_score_fails` `ScmdReal/Pipeline.lean:1011` |
-| A4 | — (no `Handoff`: tree lane) | — | no training config for `pilot40m-v6-a4`; R11 not read by `v5e-score` | `a4_has_no_config` `Scmd/Tree/Launch.lean:57`; `R11ScorerClaim` (open) |
+| A0, `--gates <draft>` | T T T T T T T T T **F** | all but provenance (the fixed draft names `pilot40m-v6-none` `a0`; at 47b70ba train→score failed on the placeholder `pilot40m-v6-a0`) | provenance | `gen1_beta_ok` `ScmdReal/Pipeline.lean:1025`, `gen1_beta_score_fails` `ScmdReal/Pipeline.lean:1038` |
+| A0, no `--gates` | T T T T T T T **F** T **F** | the first 7, and train→score | verify→score (no S50 in `config/gates.toml`); provenance | `gen1_default_gates_fails` `ScmdReal/Pipeline.lean:1031` |
+| A1 | T T T T T T T T T **F** | all but provenance | provenance | `a1_handoff_ok` `ScmdReal/Pipeline.lean:1043`, `a1_handoff_fails_provenance` `ScmdReal/Pipeline.lean:1049` |
+| A8 | T T T T T T T T T **F** | all but provenance (the fixed draft names `pilot40m-v6-curriculum` `a8`; at 47b70ba the key was `pilot40m-v6-a8`) | provenance | `a8_handoff_score_fails` `ScmdReal/Pipeline.lean:1055` (round-7 name) |
+| A4 | — (no `Handoff`: tree lane) | — | no training config for `pilot40m-v6-a4`; R11 is now read by the WP-O scorer for a declared tree arm | `a4_has_no_config` `Scmd/Tree/Launch.lean:57`; `R11ScorerClaim` (closed: `Scmd.Tree.GoldControl.r11Scorer`) |
 | any arm, from the v6b release | **F** at rel→tok | — | the view and card pin v6a `59a84fd0…`; they meet v6b only via parity | `gen1_breaks_at_view` `ScmdReal/Pipeline.lean:965`, `gen1_headline_rests_on_parity` `ScmdReal/Pipeline.lean:1500` |
 | any arm, on a real card | refused at asm→train | — | the launch's `admits` is false | `gen1_refused_on_cards` `ScmdReal/Pipeline.lean:1016` |
 
@@ -457,7 +514,7 @@ draw not to be a `--gold` control, and verify→score requires `stanzaRead h.gat
 |---|---|---|
 | no host file admits any of the 9 v6 tier labels | `no_host_admits_v6` | `ScmdReal/Gpu/Launch.lean:714` |
 | the A0 launch is refused on node1 and every card | `pilotLaunch_refused_on_node1`, `pilotV6_refused_on_every_card` | `ScmdReal/Gpu/Launch.lean:808`; `ScmdReal/Pipeline.lean:196` |
-| A0 `run_tier` is not in the draft's `arms_by_tier` → `v5e-score` refuses | `a0RunTier_not_in_draft`, `a0_handoff_refused`, `a0_handoff_exit` | `Scmd/Score/External.lean:972,998,1020` |
+| (47b70ba draft only; the fixed WP-O draft labels A0, `a0RunTier_in_draft`/`a0_handoff_label` `Scmd/Score/External.lean:1519,1528`) A0 `run_tier` is not in the 47b70ba draft's `arms_by_tier` → `v5e-score` refuses | `a0RunTier_not_in_draft_47b70ba`, `a0_handoff_refused_47b70ba`, `a0_handoff_exit_47b70ba` | `Scmd/Score/External.lean:1564,1611,1619` |
 | no `[S50]` stanza in `config/gates.toml` (48 stanzas, none S50) | `s50_not_in_default`, `default_gates_refused`, `stanzaRead_47b70ba` | `Scmd/Score/External.lean:453,1034`; `ScmdReal/Pipeline.lean:741` |
 | a draw at `--stage S50` is refused (`v5e-draw` has no `--gates`) | `stageDrawHosts_S50`, `draw_refused_stage_S50` | `ScmdReal/Gpu/Launch.lean:1065,1242` |
 | a CUDA draw on either `ws-rtx5080-third` card is refused (hostname off `S43f` `draw_hosts`) | `flat_draw_on_third`, `a4_draw_refused_third`, `draw_refused_on_third` | `ScmdReal/Pipeline.lean:1738,1732`; `ScmdReal/Gpu/Launch.lean:1234` |
@@ -472,10 +529,12 @@ draw not to be a `--gold` control, and verify→score requires `stanzaRead h.gat
 
 | change in the world or the package | effect the Lean computes |
 |---|---|
-| a replayed discrete bundle that agrees (training, draw or control) | the discrete card link becomes corroborated; the headline stays `open` (ideal link, claims) |
+| fixing #11's MODEL (`StepTokensClaim` over the step's canvases, as `Runner._step_row` prices tokens) and replaying a log that agrees | the refutation clears (only a model or domain change can: `Core.status_refuted_sticky`); with the other logs as they stand the headline is `open` (`headline_open_of_stepTokens`) |
+| filling a disk evidence log (`Logs.ev`) with what its Smoke reader reads | that link's status becomes the reader's (`corroborated` for all ten on 2026-10-24); the headline stays `open` at best |
+| a replayed discrete bundle that agrees (training, draw or control) | the discrete card link becomes corroborated; the headline stays `open` (the GPU-ideal premise, the open claims) |
 | a replayed discrete bundle that disagrees | the discrete link is refuted ⇒ headline `failed` (`headline_failed_of_gpu_refuted`) |
-| ε > 0 from LeanPTX bounds (R-LP-1 revisited) | ideal-link replay possible via `GpuLink.mono`; a corroborated ideal link stops contributing `.untested` |
-| proving or retiring a chain claim | removes one `.untested`; all 24 (+9 for A4) are needed before `evidence` |
+| ε > 0 from LeanPTX bounds | **ruled out by R-LP-2** (2026-10-24): `GpuLinkIdeal` is a permanent premise, so the headline never reaches `evidence` |
+| proving or evidencing an open chain claim | removes one `.untested`; the four open chain claims (+3 for A4) still leave the premise |
 | an answer to a pending confirmation in the human log | with the rendering's sha: that source's status becomes `corroborated`; with any other answer: `refuted` ⇒ headline `failed` (`headline_failed_of_misrendered`) |
 | signing the S50 stanza into `config/gates.toml` | changes `gateFiles47b70ba`'s reading and can make `--stage S50` draws and default-gates scoring admissible |
 | fixing A0/A8's `run.tier` or the draft's keys; recording the view's tokenizer id | flips the train→score / provenance checks. The provenance fix also refutes `RunProvenanceLink` until its model moves (`runTokenizerHandoff_fails` docstring) |
@@ -488,7 +547,7 @@ draw not to be a `--gold` control, and verify→score requires `stanzaRead h.gat
 | # | idealisation | where stated |
 |---|---|---|
 | 1 | exact ℝ in place of fp32/bf16 (no autocast, no fp32 CE cast) | `ScmdReal/Tensor.lean:11`; `ScmdReal/Objective.lean:37` |
-| 2 | GPU link tolerance ε = 0 (`model0`), ideal link never replayed | `RULINGS.md` R-LP-1; `ScmdReal/Gpu.lean:41-58,1074` |
+| 2 | GPU link tolerance ε = 0 (`model0`), ideal link never replayed — a **permanent premise by R-LP-2** (`premises`), as is the tree decoder's (`TreeGpuIdeal`) | `RULINGS.md` R-LP-1, R-LP-2; `ScmdReal/Gpu.lean:41-58`; `ScmdReal/Pipeline.lean:1430` |
 | 3 | LayerNorm ε = 1e-5, assumed torch default (`layers.py` never sets it) | `ScmdReal/Tensor.lean:72-73` |
 | 4 | R9 α is an input (1 on a checkpoint); β a parameter; R9 bisection and argmax plateau not modelled (`R9MassSpec` is a spec) | `ScmdReal/Arch.lean:29-30,329,695-700` |
 | 5 | unstable `argsort` tie order is a given permutation | `ScmdReal/Sampler.lean:27-28,96`; `ScmdReal/Gpu.lean:266,846` |
@@ -499,15 +558,15 @@ draw not to be a `--gold` control, and verify→score requires `stanzaRead h.gat
 | 14 | `t ∈ [t_min,t_max]` closed (code half-open); proof mask a prefix; Σdenom = 0 loss reads 0 | `ScmdReal/Objective.lean:37-41` |
 | 15 | non-finite aborts not modelled; ℓ₂ norm written out | `ScmdReal/Optim.lean:29-30` |
 | 16 | sampler knobs off in gen-1 not formalised (guidance, top-k/p, `pad_logit_bias`, `compact`, …) | `ScmdReal/Sampler.lean:50-56` |
-| 17 | `slot_pack` modelled by the padded path | `ScmdReal/Arch.lean:15-17`; `SlotPackClaim` |
-| 18 | tree and DV decoders not in `Arch`; DV only through `DvInterface` | `ScmdReal/Arch.lean:21-25`; `ScmdReal/Gpu.lean:414` |
+| 17 | `slot_pack` modelled by the padded path — now PROVED equal (`SlotPackClaim`, `ScmdReal.Arch.Proofs.slotPack_holds`) | `ScmdReal/Arch.lean:15-17`; `ScmdReal/Proofs/SlotPack.lean` |
+| 18 | tree and DV decoders not in `Arch`; DV (A6) is now formalised over ℝ in `ScmdReal/Dv/` (forward, objective, sampler, decode stage 1); `DvInterface` keeps only the External's side (producer stream, decode stages 2–3 as `render`); `--syntax l1` DV draws out of domain | `ScmdReal/Arch.lean:21-25`; `ScmdReal/Dv.lean`; `ScmdReal/Gpu.lean` (`DvInterface`) |
 | 19 | hashes are parameters: `view_id`, `tokenizer_id`, `sha256`, blake2b | `Scmd/View.lean:18`; `Scmd/Tok/Fit.lean:369`; `Scmd/Assembly.lean:9` |
 | 20 | BPE trainer / `base_symbols` not reimplemented; tokenizer is an interface | `Scmd/Tok/Fit.lean:35-38`; `Scmd/Tok/Codec.lean:8` |
 | 21 | slice draw, twin rule, `restrict`, ambient resolution not reimplemented (post-build predicts pinned files only) | `Scmd/View/PostBuild.lean:26-30` |
 | 22 | `deps_removed` not in `Scmd.Assembly`; curriculum phase out of the assembly domain | `Scmd/Assembly.lean:33`; `Scmd/Assembly/External.lean:159` |
 | 23 | scorer: exact ℚ vs float64; numpy `quantile`; `round6`; two-seed rule out of domain | `Scmd/Score.lean:18-26`; `Scmd/Score/External.lean:31-38,843` |
 | 24 | JSON numbers as the exact rational of their decimal | `ScmdReal/Gpu/Observable.lean:29-30` |
-| 25 | store fields as `Float` (binary64) | `Scmd/Store.lean:15` |
+| 25 | store fields as `Float` (binary64); the comparison fact `FloatIeeePremise` is PROVED from Lean v4.34.0's logical `Float` model (`Scmd.Pressures.floatIeee`; round 8), so no premise remains | `Scmd/Store.lean:15`; `Scmd/Pressures.lean:218,231` |
 | 26 | verifier harness and dense inversion are `Semantics` parameters | `Scmd/Verify.lean:10-14,391` |
 | 27 | launch guards not modelled: `check_tree`, GPU lease, `check_v5e_batch` values, `ProvenanceDrift`, `ConfigDrift`/`DataPositionDrift`, `refuse_stale_index` | `ScmdReal/Gpu/Launch.lean:615-618` |
 | 28 | draw guards not modelled: `TreeShard` load, `check_checkpoint_view`, 2nd `check_sampler_arm`; a flat config's source checks (`V5eSource.from_host`) presumed by the domain | `ScmdReal/Gpu/Launch.lean:1158-1160,948` |
@@ -516,120 +575,194 @@ draw not to be a `--gold` control, and verify→score requires `stanzaRead h.gat
 | 31 | **new:** a control job is in the domain only on a flat setup with every target resolving and loading (`controlFollowed`); the control's gold ids and slot count are the assembler's only by `ControlIsAssemblyClaim` | `ScmdReal/Gpu.lean:1134,384` |
 | 32 | **new:** the draft pins no `--gold-corrupt K`; the plan takes it as a parameter (`corruptK`) | `ScmdReal/Pipeline.lean:912,1459` |
 
-### 4.2 Open claims (40; `Check.lean`: "40 listed, every name its declaration's, every …Claim listed")
+### 4.2 Claims: open, evidenced, closed, refuted — and the premises (round 8)
 
-The output of `grep -rn "Claim"` (167 hits) reduces to these 40 declarations. Lists: `chainClaims`
-`ScmdReal/Pipeline.lean:1328`; `laneClaims` `ScmdReal/Tree/Lane.lean:154`; `depsRemovedClaim`
-`ScmdReal/Pipeline.lean:1383`; `offChainClaims` `ScmdReal/Pipeline.lean:1386`. 24 + 9 + 1 + 6 = 40, with no name twice
-(`allClaimNames_nodup` `ScmdReal/Pipeline.lean:1407`).
+Round 6 had 40 open claims (#1–#40, numbered in the order of round 6's `allClaimNames`: chain 1–24, lane 25–33,
+ablation 34, off-chain 35–40). Each now sits on exactly one register; `Check.lean` ends with
+`claims: 12 open (…), 19 evidenced, 14 closed, 2 refuted; premises: 3 ([ScmdReal.Gpu.GpuLinkIdeal,
+Scmd.Score.External.Sha256CollisionResistant, ScmdReal.Tree.TreeGpuIdeal]); every name its declaration's, every …Claim
+on a register`. The register check (generated, `/tmp/lp2gen/claims3.lean` appended by `assemble.py`) verifies that
+every carried theorem is a theorem whose type (or a definition it names, one level down) mentions the claim it closes
+or refutes; that a refuted claim's replacement is open, closed or itself refuted, and that every chain of corrections
+ends on the open or closed register (#27 → #27′ → #27″ closed); that a closure's premises are registered; and that no
+premise is a claim. Census (`census` `ScmdReal/Pipeline.lean:1507`): round 6's 40 = **4 + 5 open** (chain, lane) +
+**16 evidenced** + **12 closed** + **1 refuted** + **2 merged** into `TreeGpuIdeal`; beside them the three v5e tree
+links (evidenced), two closed restatements (#28's prefix form, #27″), #27′ refuted, three premises and three
+off-chain claims.
 
-**On the chain (24):**
+**Open (4 on every arm's chain, 5 on A4's lane, 3 off chain).**
 
-| claim | Lean | content |
-|---|---|---|
-| `Scmd.Corpus.Parity.BetaArticlesClaim` | `Scmd/Corpus/Parity.lean:433` | v6b cert articles hold of the v6a database |
-| `Scmd.Tok.Fit.TokIdDerivesClaim` | `Scmd/Tok/Fit.lean:369` | the card's `tokenizer_id` derives |
-| `Scmd.View.ViewIdDerivesClaim` | `Scmd/View.lean:806` | the manifest's `view_id` derives |
-| `Scmd.View.RefusalTallyClaim` | `Scmd/View.lean:598` | the 15-reason refusal tally |
-| `Scmd.View.SlotLayoutClaim` | `Scmd/View.lean:649` | `universe/view.i32` is the slot layout |
-| `Scmd.View.UniverseRuleClaim` | `Scmd/View.lean:789` | the 526,399-entry universe rule |
-| `Scmd.View.PostBuild.TrainRowsStatClaim` | `Scmd/View/PostBuild.lean:265` | `stats.train_rows` = `identity`'s count |
-| `Scmd.Assembly.BucketedOrderPermClaim` | `Scmd/Assembly.lean:111` | bucketing permutes |
-| `Scmd.Assembly.EpochBucketsSerialClaim` | `Scmd/Assembly.lean:120` | pooled K keys = serial `final_k` |
-| `Scmd.Assembly.External.CheckpointPositionClaim` | `Scmd/Assembly/External.lean:322` | the checkpoint's `data_position` |
-| `Scmd.Assembly.External.StepTokensClaim` | `Scmd/Assembly/External.lean:327` | a step row's `tokens` |
-| `ScmdReal.Gpu.StreamIsAssemblyClaim` | `ScmdReal/Gpu.lean:355` | the card's batches are the assembler's |
-| `ScmdReal.Gpu.StreamDrawsPopulationClaim` | `ScmdReal/Gpu.lean:347` | the stream draws the population |
-| `ScmdReal.Arch.SlotPackClaim` | `ScmdReal/Arch.lean:609` | the packed slot pass = the padded one |
-| `Scmd.Store.StepCouplingClaim` | `Scmd/Store.lean:619` | logged step rows are the card's steps |
-| `ScmdReal.Gpu.Discrete.Agrees` | `ScmdReal/Gpu/Discrete.lean:296` | the discrete setup is the ℝ setup's discrete part (incl. control fields) |
-| `ScmdReal.Gpu.DrawIsAssemblyClaim` | `ScmdReal/Gpu.lean:365` | the draw batch is the assembler's |
-| `ScmdReal.Gpu.DecodeIsTokClaim` | `ScmdReal/Gpu.lean:1435` | the record text is `Tok.decodeProof` |
-| **`ScmdReal.Gpu.ControlIsAssemblyClaim`** (new) | `ScmdReal/Gpu.lean:384` | a control's gold ids and slot count are the eval assembly's (`none` iff the load refuses) |
-| `Scmd.Verify.BaseBoundedClaim` | `Scmd/Verify.lean:602` | accepted ⇒ proved from BASE ∪ ambient (**not** what `rowcheck` does) |
-| `Scmd.Verify.DenseGuardInvariantClaim` | `Scmd/Verify.lean:610` | dense inversion keeps the guard's verdict |
-| `Scmd.Verify.textGuardRefinesClaim` | `Scmd/Verify.lean:139` | the ASCII guard refines Python's Unicode guard |
-| `Scmd.Score.External.CampaignIsObservedClaim` | `Scmd/Score/External.lean:1096` | the scored campaign is what was observed — now 4 limbs, incl. gold and corrupt controls |
-| `Scmd.Score.figure3_eq_exact_Claim` | `Scmd/Score.lean:219` | Codex Figure 3 product = the exact binomial ratio |
+| # | claim | register | why still open; next step |
+|---|---|---|---|
+| 1 | `Scmd.Corpus.Parity.BetaArticlesClaim` | `chainClaims` | `scmd-check certify` on the v6a release peaks at 18.3 GB; needs a 24 GB cap (~12 min) |
+| 4 | `Scmd.View.RefusalTallyClaim` | `chainClaims` | per-row facts are not stored; needs a dump hook in `build2.py` and the encode build (~18 h, 25–35 GB) |
+| 15 | `Scmd.Store.StepCouplingClaim` | `chainClaims` | needs a train-side write-time sidecar on `metrics.jsonl` and a card-side step record |
+| 23 | `Scmd.Score.External.CampaignIsObservedClaim` | `chainClaims` | reduced (`campaignIsObserved_of_parts`, `campaignIsObserved_of_cr`) to `VerifyWriteObservedClaim` + `ControlsObservedClaim` + `Sha256CollisionResistant` + reader facts; needs a WP-O campaign on disk |
+| 25 | `Scmd.Tree.EstimatorClaim` | `laneClaims` | reduced to two reachable-state invariants (`Scmd.Tree.Proofs.estimator_of_inv`); L-sized |
+| 32 | `Scmd.Tree.GoldControl.TtLink` | `laneClaims` | no `tt-score` observation replayed |
+| 30 (v6) | `Scmd.Tree.Sidecar.SidecarLink` | `laneClaims` | the v6 sidecar does not exist; the v5e build is `SidecarLinkV5e`, evidenced |
+| 31 (v6) | `Scmd.Tree.GoldControl.GoldLink` | `laneClaims` | needs a v6 tree gold control run under the citation rule (the 2026-10-13 v5e control would be refused by the S50 scorer, `goldTreeDoc_refused_s50`) |
+| 26 (v6) | `Scmd.Tree.Sampler.GrammarContractClaim` | `laneClaims` | the grammar contract over the v6 sidecar's rows; the v5e rows are `GrammarLink`, evidenced |
+| — | `Scmd.Score.External.VerifyWriteObservedClaim`, `ControlsObservedClaim` | `offChainClaims` | #23's sub-claims; the chain rests on #23 itself |
+| — | `ScmdReal.Gpu.DvStreamIsSourceClaim` (`ScmdReal/Gpu.lean:527`, with `DvSourceReading` `:501`) | `offChainClaims` | A6's DV data path is the Python's; A6's launch is refused today, so it is on no S50 arm, and no dump exists |
 
-**On the A4 lane (9):** `Scmd.Tree.EstimatorClaim` (`Scmd/Tree.lean:647`, the frontier estimator is exact),
-`Scmd.Tree.Sampler.GrammarContractClaim` (`Scmd/Tree/Sampler.lean:369`), `Scmd.Tree.Sampler.BudgetSoundClaim`
-(`Scmd/Tree/Sampler.lean:340`, illegal = overflow = 0), `ScmdReal.Tree.TreeArNoPeekClaim` (`ScmdReal/Tree.lean:299`),
-`ScmdReal.Tree.TreeGpuLink` (`ScmdReal/Tree/Lane.lean:148`, the card computes `decodeTree`; no process writes logits),
-`Scmd.Tree.Sidecar.SidecarLink` (`Scmd/Tree/Sidecar.lean:158`), `Scmd.Tree.GoldControl.GoldLink` / `TtLink` /
-`R11ScorerClaim` (`Scmd/Tree/GoldControl.lean:243,328,360`; the last: `v5e-score` does not read the tree control).
+**Evidenced (19): the link's status is COMPUTED from its log** (`ScmdReal/Pipeline/Evidence.lean`). Lean-literal logs
+are replayed by the kernel in `logsNow` (`literal_statuses_now` `:363`: all nine corroborated); disk logs are not
+visible to the kernel (`none` in `logsNow`, so `untested` by computation, `disk_statuses_now` `:373`) and their
+status is the Smoke reader's (§5.4). No status refutes (`evidenceStatuses_now` `:394`).
 
-**Ablation (1):** `ScmdReal.Gpu.DrawDepsRemovedClaim`, `ScmdReal/Gpu.lean:377`.
+| # | claim | link | transfer | log | folded into | status in `logsNow` | reader (§5.4) |
+|---|---|---|---|---|---|---|---|
+| 2 | `Tok.Fit.TokIdDerivesClaim` | `Evidence.Hashes.HashLink` | `tokIdDerives_of_link` | literal | every arm | corroborated | `Evidence.lean hashes` |
+| 3 | `View.ViewIdDerivesClaim` | `HashLink` | `viewIdDerives_of_link` | literal | every arm | corroborated | idem |
+| 5 | `View.SlotLayoutClaim` | `Evidence.View.SlotLayoutLink` | `slotLayoutOn_of_count` | literal | every arm | corroborated | `Evidence.lean slotLayout` |
+| 6 | `View.UniverseRuleClaim` | `UniverseRuleLink` | `universeRule_of_link` | literal | every arm | corroborated | `Evidence.lean universeRule` |
+| 7 | `View.PostBuild.TrainRowsStatClaim` | `TrainRowsLink` | `trainRowsStat_of_link` | literal | every arm | corroborated | `Evidence.lean trainRows` |
+| 9 | `Assembly.EpochBucketsSerialClaim` | `DiffBuckets.BucketsLink` | `claim_of_link` | disk | every arm | untested | `DiffBuckets.lean` |
+| 10 | `Assembly.External.CheckpointPositionClaim` | `DiffCheckpoint.CkptLink` | `claim_of_link` | disk | every arm | untested | `DiffCheckpoint.lean` |
+| **11** | `Assembly.External.StepTokensClaim` | `StepTokens.StepTokensLink` | **`claim_of_link`** (new) | literal + `step_canvases.json` | every arm | **corroborated** (was refuted) | `Evidence.lean stepTokens` |
+| 12 | `Gpu.StreamIsAssemblyClaim` | `Assembly.External.AssemblyLink` | `stream_of_link` | disk | every arm | untested | `DiffAssembly.lean` |
+| 13 | `Gpu.StreamDrawsPopulationClaim` | `DiffPopulation.PopulationLink` | `members_of_link` (for `St.onPops observedPops`) | disk | **a0, a1 only** (`.untested` for A1b/A8) | untested | `DiffPopulation.lean` |
+| 17 | `Gpu.DrawIsAssemblyClaim` | `AssemblyLink` | `draw_of_link` | disk | every arm | untested | `DiffAssembly.lean` |
+| 18 | `Gpu.DecodeIsTokClaim` | `DiffDecode.DecodeLink` | `decodeIsTok_of_link` | disk | every arm | untested | `DiffDecode.lean` |
+| 19 | `Gpu.ControlIsAssemblyClaim` | `DiffAssembly.LoadLink` | `control_of_link` | disk | every arm | untested | `DiffAssembly.lean` |
+| 21 | `Verify.DenseGuardInvariantClaim` | `DiffDense.DenseLink` | `invariant_of_link` | disk | every arm | untested | `DiffDense.lean` (+ names via `DiffTextGuard.lean`) |
+| 22 | `Verify.textGuardRefinesClaim` | `DiffTextGuard.GuardLink` | `refines_of_link` | disk | every arm | untested | `DiffTextGuard.lean` |
+| 34 | `Gpu.DrawDepsRemovedClaim` | `DiffDepsRemoved.DepsRemovedLink` | `depsRemoved_of_link` | disk | a `deps_removed` draw | untested | `DiffDepsRemoved.lean` |
+| 26 (v5e) | `Evidence.Tree.GrammarLink` (domain: the v5e sidecar, `gDomain_v5e`) | itself | — | literal | **no arm** | corroborated | `Evidence.lean grammar` |
+| 30 (v5e) | `Evidence.Tree.SidecarLinkV5e` (`v5eSidecarDomain`) | itself | — | literal | **no arm** | corroborated | `Evidence.lean sidecar` |
+| 31 (v5e) | `Evidence.Tree.GoldLinkV5e` (`v5eGoldDomain`) | itself | — | literal | **no arm** | corroborated | `Evidence.lean gold` |
 
-**Off the chain (6), each with its recorded reason:** `ScmdReal.Objective.MaskBitsBernoulliClaim`
-(`ScmdReal/Objective.lean:654`; distributional, the transfer is deterministic given the uniforms),
-`ScmdReal.Objective.NelboUnbiasedClaim` (`ScmdReal/Objective.lean:662`; no S50 row reads the NELBO),
-`Scmd.Pressures.ptrNotBlind_TolerantClaim` (`Scmd/Pressures.lean:204`; the headline does not resolve the pointer
-pressure), `ScmdReal.Gpu.DvObjectiveClaim` / `DvDenIndepClaim` (`ScmdReal/Gpu.lean:431,439`; A6 only),
-`ScmdReal.Tree.TreeGpuDecodeClaim` (`ScmdReal/Tree/Lane.lean:142`; the same statement as `TreeGpuLink`).
+**#11's outcome.** Round 7's model priced a step densely (`Trainer._log`, `loop.py:1452`) and was refuted on all 300
+micro-v6 rows. The model now prices step `t + 1` from the canvases it drained: `priceQ = n_examples · Σ(t + s1 + ly)
+/ n`, falling back to dense only when nothing was drained (`run.py:2483-2547`; `Scmd.Assembly.External.priceDec`,
+closeness within `2^-50` relative, the binary64 rounding bound); step 1 also drains the in-loop eval design's 7 chunks
+(64 rows), so `8 · 399,374 / 72 = 44,374.888…` (`Scmd.Evidence.StepTokens.step1_price`). The canvases are
+`tools/evidence/step_canvases.py`'s dump (the run's own code at `ec9ba53`, its `config_hash` checked against the run
+row; `/data/scmd/scratch/v6/lp-evidence/step_canvases.json`, sha256 `b41c008c6c8b70a2…ba579c3`, re-hashed in round 8).
+Kernel: `log20261024_status = .corroborated`, `log20261024_all_corroborating` (axioms: `propext` only); the round-7
+dense model is kept and refuted on the same rows (`denseModel`, `denseLog_refuted`, `denseLog_all_refuting`).
 
-The `…Link`s of §1 are premises with a computed status, not claims, and are on no list.
+**Closed (14)** (`closedClaims` `ScmdReal/Pipeline.lean:1404`; none rests on a premise): #8 `BucketedOrderPermClaim`
+(`Scmd.Assembly.Proofs.bucketedOrderPerm_holds`), #14 `SlotPackClaim` (`ScmdReal.Arch.Proofs.slotPack_holds`), #16
+`Gpu.Discrete.Agrees` (**`Gpu.Discrete.Proofs.agreesComputable`**: the registry's computable setup), #20
+`Verify.BaseBoundedClaim` (`Scmd.Verify.baseBounded`, restated with R-LP-3's shown-slot exemption: outside iff not
+allowed, or internal and not a slot/core name of BASE), #24 `Score.figure3_eq_exact_Claim`, #28 `Tree.TreeArNoPeekClaim`
+(`treeArNoPeek_holds`) and its prefix form `TreeArNoPeekPrefixClaim` (`ScmdReal.Tree.NoPeek.treeArNoPeekPrefix_holds`,
+`ScmdReal/TreeArNoPeek.lean:134`: no id at or after `p`, no feature of any kind after `p`), #33 `R11ScorerClaim`, #35
+`MaskBitsBernoulliClaim`, #36 `NelboUnbiasedClaim`, #37 `ptrNotBlind_TolerantClaim` (**`ptrNotBlind_tolerant_holds`,
+no premise**), #38 `Gpu.DvObjectiveClaim` (over the stream's rows, pinned by its third conjunct; transcription cited
+`objective.py:1062-1079`, the stream is `DvStreamIsSourceClaim`, the card `GpuLinkIdeal`), #39 `Gpu.DvDenIndepClaim`
+(`rfl`: `stepDen` mirrors `DvObjective`'s denominator, `objective.py:1062-1077`), and #27″
+`Tree.Sampler.BudgetSoundWfClaim` (`Scmd.Tree.Sampler.Proofs.budgetSoundWf`, `ScmdReal/Proofs/BudgetSoundInv.lean:460`:
+`lb' ≤ ln ∧ LbInv ∧ Wf` at any fuel).
+
+**Refuted (2)** (`refutedClaims` `ScmdReal/Pipeline.lean:1456`): #27 `BudgetSoundClaim` (`budgetSound_false`: `lb = 0`,
+`ln = 0`, a legal constructor commits `lb' = 2`) → replaced by #27′ `BudgetSoundInvClaim`, which is **itself false**
+(`budgetSoundInv_false`, `ScmdReal/Proofs/BudgetSoundInv.lean:133`: `commit`'s `revealed.set v true` is a no-op when
+`revealed` is shorter than the node list; witness `revealed = []`, `lb = ln = 2`, a legal leaf commits `lb' = 1` with
+open sum 2) → replaced by #27″ `BudgetSoundWfClaim` (adds `Row.Wf`), PROVED.
+
+**Premises (3)** (`premises` `ScmdReal/Pipeline.lean:1475`) — not claims; never replayed, each `Core.status []` =
+`untested`. Each premise's `ruling` string IS its basis's `text` (`Scmd.Pressures.PremiseBasis`, kind `ruling` or
+`standard`), and each ruling basis cites human observations in `Scmd/Pressures/Rulings.lean` that carry the sha256 of
+the quoted `RULINGS.md` block (`gpuBases_corroborated` `Scmd/Pressures/Rulings.lean:429` computes them from the log):
+
+| premise | basis (kind) | exact source | on the headline |
+|---|---|---|---|
+| `ScmdReal.Gpu.GpuLinkIdeal` | `gpuIdealBasis` `Scmd/Pressures/Rulings.lean:395` (ruling: `rGpuEps` `:98`, `rLP2` `:151`) | `RULINGS.md:7` R-LP-1 ("neglecting the float point arithmetic error") and `RULINGS.md:33` R-LP-2 ("Keep gpu approximation as perfect arithmetic from now. Full fledge precision control is a LeanPTX/ML objective and a load of work of different nature."; block sha256 `5ec0cd07…21bc`, committed at `fbf053c`); the basis states it also carries ScmdReal's transcription fidelity, reviewed against `file:line`, not ruled | every arm (`chainPremises`) |
+| `ScmdReal.Tree.TreeGpuIdeal` (`ScmdReal/Tree/Lane.lean:154`) | `treeGpuIdealBasis` `Scmd/Pressures/Rulings.lean:402` (ruling: `rLP2`, `rLP3Tree` `:170`) | R-LP-2 plus `RULINGS.md:41` R-LP-3's confirmation **"Yes, same ruling"** (section body sha256 `4338b9e8…d4d3`; uncommitted before this round's commit); also carries `decode_tree`'s transcription fidelity | A4 (`lanePremises`) |
+| `Scmd.Score.External.Sha256CollisionResistant` (`Scmd/Score/External.lean:1876`) | `sha256Basis` `Scmd/Pressures/Rulings.lean:418` (standard, NOT a ruling) | FIPS 180-4, the standard cryptographic assumption; `DrawDigestFaithful`/`VerdictDigestFaithful` are DERIVED from it (`drawDigestFaithful_of_cr` `:1894`, `verdictDigestFaithful_of_cr` `:1921`, composed in `campaignIsObserved_of_cr` `:1935`) | no (under the open #23) |
+
+Round 7's `FloatIeeePremise` is a theorem since this round (`Scmd.Pressures.floatIeee` `Scmd/Pressures.lean:231`, via
+Lean's logical `Float` model, `Init/Data/Float/Model`), and the R-LP-3 citation ruling ("Exempt shown slots",
+`rLP3Cite` `:182`) is not a premise: it is MODELLED, in `Scmd.Verify.citesOk`/`refOk` and in the Python
+`cites_outside_base`.
 
 ## 5. Numbers
+
+**Refreshed in round 8 (2026-10-24, ~16:30–17:20Z, node1).** Every command ran at `nice -n 10` inside a
+`systemd-run --user --scope -p MemoryMax=16G` (ObservableHeavy alone under `MemoryMax=40G`, with 76 GB available).
 
 ### 5.1 Files and lines (`wc -l`, excluding `.lake`)
 
 | tree | files | lines | public theorems (Check) |
 |---|---|---|---|
 | `Core/` | 2 | 307 | 6 (+2 private) |
-| `Scmd/` | 31 | 12,252 | 376 |
-| `ScmdReal/` | 19 | 12,195 | 503 |
-| `Smoke/` (`Corpus.lean` 122, `Readbacks.lean` 184) | 2 | 306 | — |
-| roots + `Check.lean` (1,083) + `lakefile.lean` (29) | 5 | 1,166 | — |
-| **total** | **59** | **26,226** | **885** |
+| `Scmd/` | 49 | 18,036 | 548 |
+| `ScmdReal/` | 41 | 17,289 | 798 (`ScmdReal/Gpu/ObservableHeavy.lean`'s 3 not counted: outside the root) |
+| `Smoke/` | 11 | 1,325 | — |
+| roots + `Check.lean` (1,735) + `lakefile.lean` | 5 | 1,858 | — |
+| **total** | **108** | **38,815** | **1,352** |
 
-Theorem counts are per FILE (`Check.lean`'s per-module grouping). Largest files (lines; theorems):
-`ScmdReal/Pipeline.lean` (1,959; 110 — the namespace `ScmdReal.Pipeline` holds 126 with `Pipeline/Config.lean`'s 14
-and `Pipeline/Observable.lean`'s 2), `ScmdReal/Gpu.lean` (1,676; 60), `ScmdReal/Gpu/Launch.lean` (1,321; 34),
-`Scmd/Score/External.lean` (1,147; 34), `Scmd/View.lean` (1,095; 30), `ScmdReal/Sampler.lean` (1,065; 50),
-`ScmdReal/Gpu/Observable.lean` (1,049; 28). 790 source lines carry a `src:` citation; there are 141 `@mirror` tags.
+New in round 8: `ScmdReal/Proofs/BudgetSoundInv.lean` (#27′ refuted, #27″ proved), `ScmdReal/TreeArNoPeek.lean`
+(#28's prefix form), `tools/evidence/step_canvases.py`, and `tools/checkgen/` (the `Check.lean` generator, now in the
+repo: `gen.lean`, `assemble.py`, `registers.lean`). Largest: `ScmdReal/Pipeline.lean` (2,267 lines; 131 theorems),
+`Scmd/Score/External.lean` (1,981), `ScmdReal/Gpu.lean` (1,929).
 
-### 5.2 Axiom census (`lake env lean Check.lean`, 2026-10-24 ~07:51Z, 6.2 s wall, EXIT 0)
+### 5.2 Build and axiom census
+
+`lake build` (all three libraries and the v6b packages): **9,074 jobs, EXIT 0**. `lake build
+ScmdReal.Gpu.ObservableHeavy` under `MemoryMax=40G`: **EXIT 0, 255 s, peak RSS 32.2 GB**; its three theorems
+(`readRaw_exampleControl`, `replay_discrete_control`, `replay_discrete_control_gold_refutes`) depend on `propext,
+Classical.choice, Quot.sound`. `lake env lean Check.lean`: **EXIT 0, 36 s, peak 6.9 GB**.
 
 | dependency | theorems |
 |---|---|
-| none | 87 |
-| `propext` | 120 |
-| `propext, Quot.sound` | 83 |
-| `propext, Classical.choice, Quot.sound` | 595 |
+| none | 116 |
+| `propext` | 179 |
+| `Quot.sound` | 5 |
+| `propext, Quot.sound` | 154 |
+| `propext, Classical.choice, Quot.sound` | 898 |
 | any other axiom | **0** |
-| **total** | **885** |
+| **total** | **1,352** |
 
-885 `#print axioms` lines, 885 results (`replay_discrete_control_gold_refutes` wraps over three lines), ending
-`open claims: 40 listed, every name its declaration's, every …Claim listed`. No `sorry`, `axiom`, `native_decide`,
-`partial` or `unsafe` outside strings and comments. **The count changed, 884 → 885**: against the 07:19Z run the only
-new name is `ScmdReal.Pipeline.Gate.kvsOf_keys` (`propext, Quot.sound`, 82 → 83). `README.md` (07:38Z) still says 884
-(87 / 120 / 82 / 595).
+1,221 → 1,352: 142 added, 11 removed — the round-7 #11 refutation (`StepTokens.predict_micro`,
+`log20261024_all_refuting`, `step1_refutes`, `Evidence.stepTokens_refuted_mem`, `Pipeline.headline_failed_now`), the
+47b70ba-draft theorems renamed with a `_47b70ba` suffix (`a0RunTier_not_in_draft`, `a0_handoff_refused`,
+`a0_handoff_exit`, `a0_handoff_exit_any_gates`, `Pressures.headline_unresolved_under_draft`,
+`Pipeline.no_cert_under_draft`). The file ends with the register check:
+`claims: 12 open (…), 19 evidenced, 14 closed, 2 refuted; premises: 3 (…); every name its declaration's, every …Claim
+on a register`. No `sorry`, `axiom`, `native_decide`, `partial`, `unsafe`, `opaque`, `@[extern]`/`extern` or
+`implemented_by` outside strings and comments (comment- and string-stripping scan of `Core/`, `Scmd/`, `ScmdReal/`,
+`Smoke/`: 0 hits); in `Scmd/` no direct `import Lean` outside `*/Observable.lean` and no Mathlib; `autoImplicit` false
+(the package option).
 
-### 5.3 Pins (`tools/check-pins.sh`, re-run ~07:53Z, EXIT 0, 21 of 21 `ok`)
+### 5.3 Pins (`tools/check-pins.sh`, EXIT 0, 21 of 21 `ok`)
 
-Core byte identity (`Core/{Core,Instances}.lean` = `lean/LeanPrince2/Core/*`, sha256 `93df1f3e…1b66` = PROVENANCE);
-toolchain `leanprover/lean4:v4.34.0`; mathlib `5ed2965` (v4.34.0); scmd-spec / -core / -db / -check all `ed45d7f`;
-`@mirror` Geometry vTok 2560, indexPool 1024, nCore 500, nRoles 11 (`scmd/model/scmd.py`) and pad 0, mask 1, eos 6,
-unk 7, premise 4 (`scmd/common/schemas.py`); string pins `Tok.cst2kV6Id = 1fe53b24973496ab` (CARD.json),
-`View.v6aEncodeViewId = 9ba56a785b214a99` and `View.nTrainable = 552219` (`configs/pilot40m-v6.toml`). That is 12 of
-the 141 `@mirror` tags; `gatesDrawHosts` is checked by review only, and the six `Card.hostname` values carry no
-`@mirror` tag (idealisation 30).
+Unchanged: Core byte identity; toolchain `v4.34.0`; mathlib `5ed2965`; scmd-spec / -core / -db / -check `ed45d7f`;
+9 `Geometry` mirrors; `Tok.cst2kV6Id = 1fe53b24973496ab`, `View.v6aEncodeViewId = 9ba56a785b214a99`,
+`View.nTrainable = 552219`.
 
-### 5.4 Readers (`Smoke/`, both EXIT 0 at ~07:52Z)
+### 5.4 Readers (`Smoke/`, all twelve runs EXIT 0)
 
 A logged observation is a Lean value, so `corroborated` is a kernel fact about a TRANSCRIPTION. A reader fetches the
-bytes each entry names, runs the Observable's own `read`, and compares; its verdict is outside the kernel.
+bytes each entry names, runs the Observable's own `read`, and compares; its verdict is outside the kernel. For the
+disk evidence logs the reader IS the replay: it parses the file into observations and computes
+`Core.status (Core.replay …)`, exiting 1 unless `corroborated`. No status refutes anywhere this round; the one reader
+that re-derives a refuting log (`Evidence.lean stepTokens`, the round-7 dense model) reports it refuted, as expected,
+and exits 0.
 
-| reader | logs re-derived | result |
-|---|---|---|
-| `Smoke/Readbacks.lean` (new, 07:43Z) | `Scmd.Tok.Fit.log20261024` (9 checks), `Scmd.View.buildLog20261024` (3), `Scmd.View.PostBuild.log20261024` (14), `Hosts`/`Gate`/`Repo.log20261024` (6 / 1 / 3); a command entry against its output file and its `/usr/bin/time` record (exit 0, argv as a token multiset) | `readbacks: 36 true, 0 false`, 2.5 s |
-| `Smoke/Corpus.lean` | `corpusLog` (2 inspects, the v6b cert), `parityLog` (17 file entries, 4 budget lines) | every comparison `true`; its store, verdict, score and floor reads feed no log (those links stay `untested`) |
+| reader | logs | result | wall |
+|---|---|---|---|
+| `Readbacks.lean` | the registry's recorded read-backs | `readbacks: 36 true, 0 false` | 2 s |
+| `Corpus.lean` | `corpusLog`, `parityLog`, a store/verdict/score/floor read | `smoke: every comparison true` | 6 s |
+| `Evidence.lean` | #7, #11, #2/#3, #6, #5, #30, #31, #26 (the Lean-literal logs, from the bytes; re-runs `grammar_table.py`, `train_rows.py`, `universe_rule.py`, `slot_layout.py`) | `evidence: 53 true, 0 false`; #11's computed status `corroborated` (300/300 priced from the drained canvases), the round-7 dense model `refuted` on the same rows; #30/#31 corroborated on their v5e domains | 119 s |
+| `DiffBuckets.lean` | #9: 2 pooled calls, 1,104,438 keys; both epochs' digests equal | `BucketsLink` corroborated (2/2) | 3 s |
+| `DiffCheckpoint.lean` | #10: 39 checkpoints; `meta.json` re-read 39/39 | `CkptLink` corroborated (39/39) | 188 s |
+| `DiffPopulation.lean` | #13: A0 and A1, epochs 0–1 (552,219 / 217,878 rows) | `PopulationLink` corroborated (4/4) | 23 s |
+| `DiffAssembly.lean` | #12, #17, #19: 568 examples and 10,237 universe entries re-decoded from the shard | `LoadLink` 568/568, `AssemblyLink` train 46/46, draw 200/200 | 283 s |
+| `DiffDecode.lean` | #18: 3,300 decodes (2,184 texts, 1,116 refusals) | `DecodeLink` corroborated (3,300/3,300) | 12 s |
+| `DiffDense.lean` | #21: 30,000 candidates, 3,897 rewritten | `DenseLink` corroborated (30,000/30,000); 0 pairs differ outside a canonical local | 117 s |
+| `DiffTextGuard.lean dense/names.tsv` | #21's name scan, 151,536 names | corroborated (151,536/151,536) | 4 s |
+| `DiffTextGuard.lean` | #22: `textguard/obs.tsv`, 2,694,712 distinct texts | `GuardLink` corroborated (2,694,712/2,694,712); Lean-only refusals 23,454 (one-sided tolerance), unchanged from round 7 | 1,694 s |
+| `DiffDepsRemoved.lean` | #34: 300 deps_removed draw batches | `DepsRemovedLink` corroborated (300/300) | 5 s |
 
-**No status was downgraded or upgraded**: `ScmdReal/Pipeline.lean` is unchanged since 07:11Z and every computed
-status in §1 stands; what changed is the evidence behind 10 of the 11 `corroborated` links (the maintainer's `rulings`
-have no reader). The gate needed a code fix first: until 07:43Z `gateObservable` returned the whole file while the
-entry held only the predicted table, so the two could not be equal; `Gate.project` reads the 13 keys. The one
-downgrade the docstrings record is older: the assembler's only entry (a `cat` of `manifest.json`) moved to the view
-builder, leaving the assembler `untested` (`Scmd/Assembly/External.lean:491`). The repository reader runs its argvs
-live, so it fails once `~/LeanDLLM-v6` leaves `47b70ba` or gets dirty — a new observation, not this log refuted.
+So every disk link's status, computed from its file, is `corroborated`; the kernel's `logsNow` holds none of them
+(`Evidence.disk_statuses_now`), and `headline_open_of_ev` covers the `EvLogs` that does.
+
+**Not run this round, and why.** `SCMD_EVIDENCE_FULL=1` (the stride-5 grammar check, outside the kernel log). The
+optional `verify_citations` key in the gate channel (`Gate.kvsOf`) is NOT modelled: the channel reads
+`/home/maxbrain/LeanDLLM-v6/doc/v6-gates-draft-2026-10-19.toml`, which does not carry the key (only the uncommitted
+`~/LeanDLLM-s50pkg` draft does), so adding it would refute the recorded gate read; `Scmd.Score.S50Thresholds`
+models it (`verifyCitations := some "on"` in `s50Draft`).

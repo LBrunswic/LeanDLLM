@@ -140,12 +140,68 @@ def r20261019 : Ruling where
     "A5, A2; Init/Std held-out slices carry pass@k; one seed per arm; `[curriculum]` and `--branch-from` " ++
     "authorised; \"implement required code\")"
 
+/-- The sha256 of R-LP-2's quoted block in `lean/scmd-lp/RULINGS.md`: line 35 exactly as it stands (`> ` and the
+maintainer's sentence, `\n`-terminated), 153 bytes (`awk 'NR==35' RULINGS.md | wc -c`; `… | sha256sum`), recomputed
+2026-10-24. R-LP-2 is in the file as committed at `fbf053c`. -/
+def rLP2BlockSha : String := "5ec0cd07f755985e21c33dcd4e87f47da3328073add57c9fbc4101cd5f0121bc"
+
+/-- **R-LP-2** (maintainer, 2026-10-24, the commissioning session): the GPU stays perfect arithmetic, permanently.
+The words are quoted verbatim; that they make `GpuLinkIdeal` a PERMANENT premise is RULINGS.md's reading (lines
+37-39), appended as such. src: lean/scmd-lp/RULINGS.md:33-39 (block sha256 `rLP2BlockSha`) -/
+def rLP2 : Ruling where
+  id := "human:10 R-LP-2 GPU-perfect-arithmetic (maintainer, 2026-10-24)"
+  date := "2026-10-24"
+  ref := "lean/scmd-lp/RULINGS.md:35 (R-LP-2, the quoted block; sha256 " ++ rLP2BlockSha ++ "; committed at fbf053c)"
+  words := "Keep gpu approximation as perfect arithmetic from now. Full fledge precision control is a LeanPTX/ML " ++
+    "objective and a load of work of different nature. [reading, RULINGS.md:37-39, contestable: GpuLinkIdeal " ++
+    "(ε = 0) is a permanent premise, never replayed against fp logs]"
+
+/-- The sha256 of R-LP-3's section body in `lean/scmd-lp/RULINGS.md`: lines 43-48 exactly as they stand (the two
+bullets — each question the session sent, quoted, and the maintainer's answer in bold quotes — `\n`-terminated),
+627 bytes (`awk 'NR>=43 && NR<=48' RULINGS.md | wc -c`; `… | sha256sum`), recomputed 2026-10-24. R-LP-3 is NOT yet
+in a commit of the file (fbf053c holds R-LP-0…R-LP-2), so its provenance is this digest. -/
+def rLP3BlockSha : String := "4338b9e82ec840180030a12687bdbcb23ec42904891a265530f39c2b5d32d4d3"
+
+/-- **R-LP-3, first confirmation** (maintainer, 2026-10-24): R-LP-2 extends to the tree decoder's GPU link. The
+session asked "R-LP-2 says the GPU stays perfect arithmetic. I extended that to the tree decoder's GPU link
+(TreeGpuIdeal) … Confirm?" and the maintainer answered "Yes, same ruling". So `ScmdReal.Tree.TreeGpuIdeal` is a
+premise BY RULING (this observation), not by the session's reading of R-LP-2. src: lean/scmd-lp/RULINGS.md:43-45
+(block sha256 `rLP3BlockSha`) -/
+def rLP3Tree : Ruling where
+  id := "human:11 R-LP-3 tree-GPU-same-ruling (maintainer, 2026-10-24)"
+  date := "2026-10-24"
+  ref := "lean/scmd-lp/RULINGS.md:43-45 (R-LP-3, first bullet; section body sha256 " ++ rLP3BlockSha ++ ")"
+  words := "Yes, same ruling [answer to: \"R-LP-2 says the GPU stays perfect arithmetic. I extended that to the " ++
+    "tree decoder's GPU link (TreeGpuIdeal) … Confirm?\"; RULINGS.md:44-45: R-LP-2 covers every GPU computation, " ++
+    "the tree decoder included]"
+
+/-- **R-LP-3, second confirmation** (maintainer, 2026-10-24): the citation check exempts shown slots. Asked "Keep the
+rule or exempt internal names that are themselves slots?", the maintainer answered "Exempt shown slots": an
+internal-detail name is outside BASE unless it is itself a slot or core constant of the candidate's BASE
+(`Scmd.Verify.outsideRef`). src: lean/scmd-lp/RULINGS.md:46-48 (block sha256 `rLP3BlockSha`) -/
+def rLP3Cite : Ruling where
+  id := "human:12 R-LP-3 exempt-shown-slots (maintainer, 2026-10-24)"
+  date := "2026-10-24"
+  ref := "lean/scmd-lp/RULINGS.md:46-48 (R-LP-3, second bullet; section body sha256 " ++ rLP3BlockSha ++ ")"
+  words := "Exempt shown slots [answer to: \"Keep the rule or exempt internal names that are themselves slots?\"; " ++
+    "RULINGS.md:47-48: an internal-detail name (e.g. S.eq_3) is outside BASE unless it is itself a slot or core " ++
+    "constant of the candidate's BASE]"
+
+theorem rLP2_cites_block :
+    rLP2.ref = "lean/scmd-lp/RULINGS.md:35 (R-LP-2, the quoted block; sha256 " ++ rLP2BlockSha ++
+      "; committed at fbf053c)" := rfl
+theorem rLP3_cites_block :
+    rLP3Tree.ref = "lean/scmd-lp/RULINGS.md:43-45 (R-LP-3, first bullet; section body sha256 " ++ rLP3BlockSha ++ ")" ∧
+    rLP3Cite.ref = "lean/scmd-lp/RULINGS.md:46-48 (R-LP-3, second bullet; section body sha256 " ++ rLP3BlockSha ++
+      ")" := ⟨rfl, rfl⟩
+
 /-- **The human log**: each ruling's id and its observation, in log order. Observation 5 is D-B5
-(`Scmd.Corpus.Parity.dB5Ruling`), recorded where it was made. -/
+(`Scmd.Corpus.Parity.dB5Ruling`), recorded where it was made; 10-12 are R-LP-2 and R-LP-3's two confirmations. -/
 def humanTable : List (String × Core.Observation Core.Human.surface) :=
   [ (rR4.id, rR4.obs 0), (rR16.id, rR16.obs 1), (rR10.id, rR10.obs 2), (rR11.id, rR11.obs 3),
     (rGpuEps.id, rGpuEps.obs 4), (Scmd.Corpus.Parity.dB5RulingId, Scmd.Corpus.Parity.dB5Ruling),
-    (rGapRuns016.id, rGapRuns016.obs 6), (rR1.id, rR1.obs 7), (rR17.id, rR17.obs 8), (r20261019.id, r20261019.obs 9) ]
+    (rGapRuns016.id, rGapRuns016.obs 6), (rR1.id, rR1.obs 7), (rR17.id, rR17.obs 8), (r20261019.id, r20261019.obs 9),
+    (rLP2.id, rLP2.obs 10), (rLP3Tree.id, rLP3Tree.obs 11), (rLP3Cite.id, rLP3Cite.obs 12) ]
 
 /-- A spontaneous statement of the maintainer as a `listen` observation (the round-1 constructor, kept). -/
 def ruling (n : Nat) (words : String) : Core.Observation Core.Human.surface := ⟨n, .listen, words⟩
@@ -304,5 +360,85 @@ theorem pending_untested (sha : String → String) (id : String) (h : id ∈ pen
   have : sourceObservations id = [] := List.isEmpty_iff.mp (h0 id h)
   simp only [sourceStatus, this, Core.replay]
   rfl
+
+/-! ## What each permanent premise rests on
+
+The premises register (`ScmdReal.Pipeline.premises`) holds statements no log is ever replayed against. Each cites
+exactly what it rests on — and only a maintainer's words are a ruling:
+
+* `ScmdReal.Gpu.GpuLinkIdeal` — rulings R-LP-1 (`rGpuEps`) and R-LP-2 (`rLP2`);
+* `ScmdReal.Tree.TreeGpuIdeal` — R-LP-2 (`rLP2`) as extended to the tree decoder by R-LP-3's first confirmation
+  (`rLP3Tree`);
+* `Scmd.Pressures.FloatIeeePremise` — not a ruling: the IEEE 754-2008 semantics of Lean's `Float`;
+* `Scmd.Score.External.Sha256CollisionResistant` (from which `DrawDigestFaithful` / `VerdictDigestFaithful` are
+  DERIVED) — not a ruling: the standard cryptographic assumption, sha256 collision resistance.
+
+Both GPU premises equate the card's output with the `ScmdReal` model's. The rulings make the ARITHMETIC exact; the
+premise also carries the fidelity of `ScmdReal`'s transcription of the PyTorch code, which is reviewed against
+the cited `file:line` (doc/lean-surface-2026-10-24.md), not ruled. The basis strings say so. -/
+
+/-- The kind of thing a premise rests on. -/
+inductive PremiseKind
+  /-- the maintainer's words: observations of the human log, each `corroborated` (`ruling_sources_corroborated`) -/
+  | ruling (ids : List String)
+  /-- a standard assumption of the field, stated with its source; no maintainer words -/
+  | standard (name : String) (source : String)
+  deriving Repr, DecidableEq
+
+/-- What a premise rests on, and the text the register prints. -/
+structure PremiseBasis where
+  kind : PremiseKind
+  text : String
+  deriving Repr, DecidableEq
+
+/-- `GpuLinkIdeal`: R-LP-1 (ε = 0) and R-LP-2 (permanent). -/
+def gpuIdealBasis : PremiseBasis where
+  kind := .ruling [rGpuEps.id, rLP2.id]
+  text := "RULINGS by the maintainer: R-LP-1 (" ++ rGpuEps.ref ++ ") and R-LP-2 (" ++ rLP2.ref ++ "): the PyTorch " ++
+    "core is exact real arithmetic (ε = 0), permanently; the premise also carries the fidelity of ScmdReal's " ++
+    "transcription of the PyTorch code (reviewed against file:line, not ruled)"
+
+/-- `TreeGpuIdeal`: R-LP-2, extended to the tree decoder by the maintainer's own confirmation (R-LP-3). -/
+def treeGpuIdealBasis : PremiseBasis where
+  kind := .ruling [rLP2.id, rLP3Tree.id]
+  text := "RULINGS by the maintainer: R-LP-2 (" ++ rLP2.ref ++ "), extended to the tree decoder's GPU link by " ++
+    "R-LP-3 (" ++ rLP3Tree.ref ++ ", \"Yes, same ruling\"); the premise also carries the fidelity of " ++
+    "ScmdReal.Tree's transcription of decode_tree (reviewed against file:line, not ruled)"
+
+/-- `FloatIeeePremise`: IEEE 754 binary64 comparison, as Lean's `Float` documents it. -/
+def floatIeeeBasis : PremiseBasis where
+  kind := .standard "IEEE 754 binary64 comparison"
+    ("Lean's `Float` is \"64-bit floating-point numbers\" with IEEE 754 semantics (Init/Data/Float.lean, toolchain " ++
+     "v4.34.0: `Float.beq`/`Float.lt` are `@[extern \"lean_float_beq\"]`/`\"lean_float_decLt\"`, the C `==`/`<` on " ++
+     "`double`); IEEE 754-2008 §5.11: comparisons are exact, `x == y` with `0 < x` gives `0 < y`")
+  text := "NOT a ruling: the IEEE 754-2008 semantics of Lean's Float comparison (Init/Data/Float.lean @ v4.34.0, the " ++
+    "@[extern] C double ==/< the kernel cannot reduce; IEEE 754-2008 §5.11, comparison is exact)"
+
+/-- `Sha256CollisionResistant`: the standard cryptographic assumption. -/
+def sha256Basis : PremiseBasis where
+  kind := .standard "sha256 collision resistance"
+    "FIPS 180-4 (SHA-256); collision resistance is the standard cryptographic assumption on it (no collision known)"
+  text := "NOT a ruling: the standard cryptographic assumption (sha256 collision resistance; FIPS 180-4) — no two " ++
+    "distinct byte strings the campaign met share a digest"
+
+/-- The rulings the two GPU premises cite are in the human log. -/
+theorem gpuBases_rulings :
+    (∀ id ∈ [rGpuEps.id, rLP2.id], id ∈ rulingIds) ∧ (∀ id ∈ [rLP2.id, rLP3Tree.id], id ∈ rulingIds) := by decide
+
+/-- **Every ruling a GPU premise cites is corroborated** — computed from the human log. -/
+theorem gpuBases_corroborated (sha : String → String) :
+    (∀ id ∈ [rGpuEps.id, rLP2.id], sourceStatus sha id = .corroborated) ∧
+      (∀ id ∈ [rLP2.id, rLP3Tree.id], sourceStatus sha id = .corroborated) :=
+  ⟨fun id h => ruling_sources_corroborated sha id (gpuBases_rulings.1 id h),
+   fun id h => ruling_sources_corroborated sha id (gpuBases_rulings.2 id h)⟩
+
+/-- The citation check's shown-slot exemption cites R-LP-3's second confirmation, which is in the log. -/
+theorem rLP3Cite_corroborated (sha : String → String) : sourceStatus sha rLP3Cite.id = .corroborated :=
+  ruling_sources_corroborated sha _ (by decide)
+
+/-- Neither standard premise cites a ruling. -/
+theorem standard_bases_not_rulings :
+    (∃ n s, floatIeeeBasis.kind = .standard n s) ∧ (∃ n s, sha256Basis.kind = .standard n s) :=
+  ⟨⟨_, _, rfl⟩, ⟨_, _, rfl⟩⟩
 
 end Scmd.Pressures

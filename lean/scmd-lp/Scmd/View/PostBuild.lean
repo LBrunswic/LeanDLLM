@@ -259,7 +259,8 @@ count the file records (`stats.train_rows`), and `TrainRowsStatClaim` says the t
 src: scmd/train/v5e.py:738-786 (`identity`) -/
 def identityOk (declared : Nat) (o : SplitsObs) : Bool := declared == o.trainRows
 
-/-- **Open**: `splits.json`'s `stats.train_rows` is the number of the view's rows (`examples/const.i64`)
+/-- **Evidenced** (#7, `Scmd.Evidence.TrainRows.TrainRowsLink`; on the evidence register): `splits.json`'s
+`stats.train_rows` is the number of the view's rows (`examples/const.i64`)
 whose `assignment_by_id` entry is `train` in every named split — the count `identity` recomputes.
 `trainSide c` is that entry's verdict for const `c`. -/
 def TrainRowsStatClaim (consts : List Nat) (trainSide : Nat → Bool) (o : SplitsObs) : Prop :=

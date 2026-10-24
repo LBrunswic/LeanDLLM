@@ -106,13 +106,15 @@ def epochStream (R : Rng) (runSeed epoch : Nat) (univ : List Nat) (keyOf : Nat �
   | some keys => bucketedOrder R index keys mb s
   | none => index
 
-/-- **Open**: under a lawful `perm`, `bucketedOrder` is a permutation of `index` (same rows, same
-multiset), which is why `steps_per_epoch` does not move. -/
+/-- **Closed** (#8, `Scmd.Assembly.Proofs.bucketedOrderPerm_holds`, Mathlib `List.Perm`): under a lawful `perm`,
+`bucketedOrder` is a permutation of `index` (same rows, same multiset), which is why `steps_per_epoch` does not
+move. -/
 def BucketedOrderPermClaim : Prop :=
   ∀ (R : Rng), R.Lawful → ∀ index keys mb s, 0 < mb → index.length = keys.length →
     (bucketedOrder R index keys mb s).Perm index
 
-/-- **Open**: `EpochBuckets` (`scmd/train/buckets.py:77-160`, `47b70ba`) computes each epoch's K keys in a
+/-- **Evidenced** (#9, `Scmd.Evidence.DiffBuckets.BucketsLink`, 2 full epochs, 1,104,438 keys; on the evidence
+register): `EpochBuckets` (`scmd/train/buckets.py:77-160`, `47b70ba`) computes each epoch's K keys in a
 forked worker pool, one epoch ahead (`prefetch`), and its `many(epoch, rows)` returns, for every row, the
 key the serial `final_k(epoch, row)` would: the keys are pure in `(seed, epoch, row)`, so the pool changes
 when they are computed and never what they are. `serialKey` is the in-process `final_k`, `pooled` what the

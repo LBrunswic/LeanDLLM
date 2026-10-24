@@ -36,7 +36,8 @@ The objective (`TreeMdlmObjective`, D14) is `Objective.TreeRow` (`ScmdReal/Objec
 Not modelled: the dead-row rule of a causal query whose every earlier key is padding (made permissive and
 never scored, `layers.py:243-252` — over ℝ its output is 0 here); the eager-flex refusal (`decode_tree`'s
 `RuntimeError`, a property of torch, not of the function). The TreeAr control's "no position reads its own gold"
-is `TreeArNoPeekClaim` (open).
+is `TreeArNoPeekPrefixClaim` (closed, `ScmdReal.Tree.NoPeek.treeArNoPeekPrefix_holds`: no id at or after `p`, no
+feature of any kind after `p`); `TreeArNoPeekClaim` is its round-6 special case.
 -/
 
 noncomputable section
@@ -292,15 +293,32 @@ first, every structural feature at its own position. src: scmd/model/tree_object
 def shifted (c : Canvas L V K nCons nSlots Ly) (bos : CanvasId V K nCons) : Canvas L V K nCons nSlots Ly :=
   { c with id := fun i => if hi : i.val = 0 then bos else c.id ⟨i.val - 1, by omega⟩ }
 
-/-- **open**: under the causal mask, the TreeAr decoder's logits at position `p` read no canvas content at or after
-`p` once the canvas is shifted — the property that lets `TreeArObjective` score all `n` decisions in one pass
-(`tree_objective.py:236-247`, `canvas.py:568-586`). Not proved: it needs the per-layer causal congruence of
-`treeLayer`. -/
+/-- The TreeAr control's no-peek property in its ROUND-6 form — CLOSED (`ScmdReal.Tree.Proofs.treeArNoPeek_holds`;
+also `NoPeek.treeArNoPeek_of_prefix`). What it states is narrow: two canvases that agree on EVERY structural feature at
+EVERY position and on the whole `rel`, and on the ids before `p`, give the same logits at `p` once shifted — so the
+logits read no gold ID at or after `p`. It says nothing about future gold STRUCTURE; `TreeArNoPeekPrefixClaim` does.
+src: scmd/model/tree_objective.py:236-247, scmd/model/canvas.py:568-586 -/
 def TreeArNoPeekClaim (P : TreeParams h dk nDec V nCons nSlots Ly) (cfg : TreeCfg) (enc : Encoded Lk K (h * dk))
     (bos : CanvasId V K nCons) : Prop :=
   cfg.causal = true → ∀ (c c' : Canvas L V K nCons nSlots Ly) (p : Fin L),
     (∀ i, c.real i = c'.real i ∧ c.depth i = c'.depth i ∧ c.child i = c'.child i ∧ c.parentCons i = c'.parentCons i ∧
       c.slotRow i = c'.slotRow i ∧ c.path i = c'.path i ∧ c.rank i = c'.rank i) → c.rel = c'.rel →
+    (∀ i : Fin L, i.val < p.val → c.id i = c'.id i) →
+    decodeTree P cfg enc (shifted c bos) p = decodeTree P cfg enc (shifted c' bos) p
+
+/-- **#28 — the TreeAr decoder does not peek** (CLOSED, `ScmdReal.Tree.NoPeek.treeArNoPeekPrefix_holds`): under the
+causal mask, the logits of the shifted canvas at `p` read no canvas content after `p` in ANY feature, and no id at
+`p`: two canvases agreeing on their ids before `p`, on their structural features (`real`, depth, child, parent
+constructor, slot, path, rank) at positions `≤ p`, and on `rel` between positions `≤ p`, give the same logits at `p`,
+whatever they hold elsewhere. Position `p`'s OWN structural features are read — `TreeArObjective.shifted` puts each
+at its own position by design. This is what lets `TreeArObjective` score all `n` decisions in one pass.
+src: scmd/model/tree_objective.py:236-247, scmd/model/canvas.py:568-586 -/
+def TreeArNoPeekPrefixClaim (P : TreeParams h dk nDec V nCons nSlots Ly) (cfg : TreeCfg)
+    (enc : Encoded Lk K (h * dk)) (bos : CanvasId V K nCons) : Prop :=
+  cfg.causal = true → ∀ (c c' : Canvas L V K nCons nSlots Ly) (p : Fin L),
+    (∀ i : Fin L, i.val ≤ p.val → c.real i = c'.real i ∧ c.depth i = c'.depth i ∧ c.child i = c'.child i ∧
+      c.parentCons i = c'.parentCons i ∧ c.slotRow i = c'.slotRow i ∧ c.path i = c'.path i ∧ c.rank i = c'.rank i) →
+    (∀ i j : Fin L, i.val ≤ p.val → j.val ≤ p.val → c.rel i j = c'.rel i j) →
     (∀ i : Fin L, i.val < p.val → c.id i = c'.id i) →
     decodeTree P cfg enc (shifted c bos) p = decodeTree P cfg enc (shifted c' bos) p
 

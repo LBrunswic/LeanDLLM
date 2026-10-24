@@ -603,9 +603,9 @@ theorem slotLen_le (e : Example s) (j : Fin s.K) : slotLen e j ≤ s.Lp := by
 def slotEncPacked (P : Params h dk nEnc nDec) (e : Example s) (j : Fin s.K) : Seq (slotLen e j) (h * dk) :=
   encStack P (fun _ => true) (fun p => slotIn P e j (Fin.castLE (slotLen_le e j) p))
 
-/-- open: the packed pass equals the padded one at every real token — attention reads only admitted keys
-(`Attn.apply_congr_keys`, proved) and the admitted keys of the padded pass are exactly the packed sequence; what is
-not proved is the restriction of an `Lp`-key attention to its `slotLen`-key prefix. -/
+/-- **Closed** (#14, `ScmdReal.Arch.Proofs.slotPack_holds`): the packed pass equals the padded one at every real
+token — attention reads only admitted keys (`Attn.apply_congr_keys`) and the admitted keys of the padded pass are
+exactly the packed sequence, so an `Lp`-key attention restricts to its `slotLen`-key prefix. -/
 def SlotPackClaim : Prop :=
   ∀ (h dk nEnc nDec : ℕ) (s : Shape) (P : Params h dk nEnc nDec) (e : Example s) (j : Fin s.K)
     (p : Fin (slotLen e j)), slotEncPacked P e j p = slotEnc P e j (Fin.castLE (slotLen_le e j) p)

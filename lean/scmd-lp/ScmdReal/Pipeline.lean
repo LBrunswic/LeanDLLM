@@ -14,6 +14,16 @@ import ScmdReal.Pipeline.Config
 import ScmdReal.Pipeline.Observable
 import ScmdReal.Tree.Lane
 import ScmdReal.Pipeline.Claims
+import ScmdReal.Pipeline.Evidence
+import ScmdReal.Proofs.Agrees
+import ScmdReal.Proofs.Objective
+import ScmdReal.Proofs.Score
+import ScmdReal.Proofs.Assembly
+import ScmdReal.Proofs.SlotPack
+import ScmdReal.Proofs.TreeAr
+import Scmd.Proofs.BudgetSound
+import ScmdReal.Proofs.BudgetSoundInv
+import ScmdReal.TreeArNoPeek
 import Constitution
 
 /-!
@@ -34,7 +44,7 @@ predicts it, the domain its link is claimed on, and the observation log its link
 | `view-post-build` (commands, `PostBuildLink`) | `Scmd.View.PostBuild`, `commandDomain` | `cli2 splits/cores/audit` | `PostBuild.Observable` | `PostBuild.log20261024` (3 commands) |
 | `view-post-build-readback` (`PostBuild.ReadBackLink`) | `Scmd.View.PostBuild`, `readBackDomain` | `cat` of the pinned files | `PostBuild.Observable` | `PostBuild.log20261024` (5 read-backs) |
 | `assembler` | `Scmd.Assembly.External` | `V5eSource` (script) | `Assembly.Observable` | none (`untested`: no `dumpScript` load replayed; the shard header's read-back is the view builder's) |
-| `gpu:<host>`, one per card | `ScmdReal.Gpu` at ε = 0 (`GpuLinkIdeal`) | `scmd.train.run`, `v5e-draw` | `Gpu.Observable.observableWith` (ustar bundle) | none, by policy (see below) |
+| `gpu:<host>`, one per card | `ScmdReal.Gpu` at ε = 0 (`GpuLinkIdeal`) | `scmd.train.run`, `v5e-draw` | `Gpu.Observable.observableWith` (ustar bundle) | none: a permanent premise by ruling R-LP-2 (see below) |
 | `gpu-discrete:<host>`, one per card | `Gpu.Discrete.modelDiscrete` (`GpuLinkDiscrete`) | the same two processes | `Gpu.Observable.observableDiscrete` (same bundle, discrete fields) | none |
 | `tree-sidecar` (A4) | `Scmd.Tree.Sidecar` | `scmd.data.tree.build` | `Tree.Observable.buildObservable` | none |
 | `tree-gold-control` (A4, R11) | `Scmd.Tree.GoldControl` | `tools/measure/tree_gold_control.py` | `Tree.Observable.goldObservable` | none |
@@ -61,9 +71,10 @@ its own kind of observation (`Fit.fitLink_status`, `Fit.readBack_status`, `PostB
 (`doc/fleet.md` §2). So node1's RTX 4090 and each fleet card is its own External with its own link and its own log —
 TWICE. `gpu:<host>` carries the ℝ model at ε = 0 (`cardLink`, `Gpu.GpuLinkIdeal`, ruling R-LP-1): at ε = 0 `near` is
 equality on every value, so replaying a real fp32/bf16 observation against it refutes, stickily
-(`Gpu.replay_head_refuted`). **Its log is therefore empty by policy**: the ideal link is a premise of the transfer
-theorems and is never replayed, so it stays `untested`, and every result resting on it is capped at `open` while
-R-LP-1's ε = 0 stands (`headline_open_or_failed`). `gpu-discrete:<host>` carries the same launches' DISCRETE fields
+(`Gpu.replay_head_refuted`). **It is a permanent premise by ruling R-LP-2** (`RULINGS.md`: the GPU stays perfect
+arithmetic; precision control is LeanPTX/LeanML's): never replayed, so its computed status is `untested`, it is in
+the premises register (`premises`, `chainPremises`), and every result resting on it is capped at `open`
+(`headline_open_or_failed`). `gpu-discrete:<host>` carries the same launches' DISCRETE fields
 (`dcardLink`, `Gpu.Discrete.GpuLinkDiscrete`), a computable model a real bundle IS replayed against by evaluation;
 under `Gpu.Discrete.Agrees` the ideal link implies it (`dcardLink_of_ideal`), so a refuted discrete link refutes the
 premise and fails the headline (`headline_failed_of_gpu_refuted`). A link stated once for the GPU model restricts to
@@ -97,8 +108,8 @@ GPU Externals: a refused tree draw is predicted there, and an ADMITTED one is ou
 (`ScmdReal.Tree.tree_draw_out_of_gpu_domain`, no tree arm in `Setup.samplerFollowed`), so the A4 draw use is
 uncovered (`a4_draw_uncovered`) and contributes `.untested`. Its training launch (`ScmdReal.Tree.TreeLaunch`) is on no
 GPU surface (`Launch.tierOk` is v6-only) and has no config for the draft's tier: an uncovered use of the training
-card. What no link covers — the card computing `decodeTree` — is the open `ScmdReal.Tree.TreeGpuLink`, one of the
-lane's open claims (`lane.statuses`).
+card. What no link covers — the card computing `decodeTree` — is the lane's permanent premise
+`ScmdReal.Tree.TreeGpuIdeal` (R-LP-2; `lane.statuses`).
 
 **The plan** follows the constitution's Part VII product flow (`SCMDB.Constitution.Product`, `upstream`):
 release → tokenizer → view → post-build → assembly → train → draw → verify → score (`plan_flow`). Every stage names
@@ -128,22 +139,31 @@ observation, so an instruction outside the domain is one the link promises nothi
 `.untested` status (`Use.statuses`), and the headline cannot be `kernel` or `evidence` while any is uncovered
 (`headline_uncovered_open`). A8 is the case in point: on a card that admits it, its held-out-advance curriculum is
 outside `Gpu.domain` (`a8_train_uncovered`); A4's admitted tree draw is outside every GPU domain (`a4_draw_uncovered`) and its training on no GPU surface. The statuses are
-exactly those uses' COMPUTED link statuses (`headlineStatuses`), plus one `.untested` per open claim the chain uses
+exactly those uses' COMPUTED link statuses (`headlineStatuses`), plus one `.untested` per OPEN claim the chain uses
 (`chainClaims`, and the A4 lane's `lane.statuses`, each an `OpenClaim` carrying its declaration, so the lists are
-checked by the elaborator; the claims NOT on the chain are listed with the reason, `offChainClaims`), plus the release
-gap, plus **the intent layer** (principles 3 and 5, doc.md §8): the human External's own status (`intentUses`) and
+checked by the elaborator; the claims NOT on the chain are listed with the reason, `offChainClaims`), plus the
+COMPUTED status of every EVIDENCED claim (`Evidence.chainEvidence`, `Evidence.laneEvidence`: the link's
+`Core.status (Core.replay …)` of its log in `Logs.ev`), plus one `Core.status []` (= `untested`) per permanent
+PREMISE (`chainPremises`, `ScmdReal.Tree.lanePremises`), plus the release gap, plus **the intent layer** (principles 3 and 5, doc.md §8): the human External's own status (`intentUses`) and
 the COMPUTED status of each pending confirmation the headline rests on (`intentStatuses`) — its own pressure's source
 `pHeadline` (the rendering of ruling 0 that names the deciding rows) and the four S50 bounds the scorer's validity
 reads (`pGold`, `pCorrupt`, `pUnverified`, `pDrawsMin`, UNSIGNED). An unanswered `.confirm` is `untested`, so while
 any is pending the headline is `open` at best (`headline_open_of_pending`); an answer that is not the sha of the
 rendering refutes it and fails the headline (`headline_failed_of_misrendered`, blame: intent). The proof's own tier is that of the
 headline's CERTIFICATE (`HeadlineCert`: a non-empty score plan that `Core.Resolves` the headline pressure in the
-scorer's model), `open` when none is supplied — and under the draft stanza none exists
-(`Scmd.Pressures.headline_unresolved_under_draft`). So the headline is never `kernel` (`headline_not_kernel`), never
-`evidence` while the chain's claims are open or the ideal GPU link is unreplayed (`headline_open_or_failed`), exactly
-`open` at today's logs where the 2026-10-24 corpus observations corroborate (`headline_open_now`), and `failed` once
-any link it uses is refuted (`headline_failed_of_refuted`, `headline_failed_of_gpu_refuted`,
-`gen1_headline_failed_of_parity_refuted`).
+scorer's model), `open` when none is supplied (none has been built; under the 47b70ba draft none could exist,
+`no_cert_under_draft_47b70ba`, and the fixed WP-O draft labels A0, `Scmd.Score.External.a0_handoff_label`). So the
+headline is never `kernel` (`headline_not_kernel`), and never `evidence` — PERMANENTLY, because every arm rests on
+the GPU-ideal premise (R-LP-2), whatever the logs (`headline_open_or_failed`, `headline_capped_by_premise`). **Today
+it is exactly `open`** (`headline_open_now`, for the gen-1 headline at a corpus model state the 2026-10-24
+observations corroborate): no log refutes — #11 `StepTokensClaim`, refuted in round 7 by the dense model, is
+corroborated on the same 300 micro-v6 rows by the canvas-priced model (`Evidence.literal_statuses_now`) — and it is
+held there by: the GPU-ideal premise (permanent), the four open chain claims, the lane's five open claims (its v6
+sidecar obligations among them) and its `TreeGpuIdeal` premise, #13's population link for A8 (outside its domain),
+the uncovered uses, the untested Externals, and the five pending confirmations (`headline_open_reasons`); with any
+evidence logs that refute nothing it stays `open` (`headline_open_of_ev`). It is `failed` once any link it uses is
+refuted (`headline_failed_of_refuted`, `headline_failed_of_gpu_refuted`, `gen1_headline_failed_of_parity_refuted`,
+`headline_failed_of_evidence_refuted`).
 
 **The import rule, precisely.** LeanPrince2's rule is about DIRECT imports: in `Scmd/`, only files named
 `Observable.lean` write `import Lean` (and `Scmd/` imports no Mathlib). It is not a closure property, and in
@@ -277,7 +297,8 @@ theorem dcardLink_of_ideal {S : Gpu.Setup ι} {D : Gpu.Discrete.DSetup}
   link_restrict (dcardDomain_le D c) (Gpu.Discrete.discrete_of_ideal hA hL)
 
 /-- The ideal GPU External of one card. Its observable reads the run bundle at the parameter layout
-(`observableWith`), so a bundle carrying a checkpoint reads for any `N`. Its log is empty by policy (the header). -/
+(`observableWith`), so a bundle carrying a checkpoint reads for any `N`. Its log is empty by ruling R-LP-2: a
+permanent premise (the header). -/
 def gpuExt {N : Nat} (enum : ι ≃ Fin N) (layout : Gpu.Observable.Layout) (S : Gpu.Setup ι) (c : Card)
     (st : Optim.OptState ι) (log : List (Core.Observation (Gpu.surface ι))) : Ext where
   name := "gpu:" ++ c.host
@@ -342,6 +363,9 @@ structure Params (ι : Type) where
   enum : ι ≃ Fin N
   layout : Gpu.Observable.Layout
   setup : Gpu.Setup ι
+  /-- the computable deciders the registry's discrete setup is built from (`Gpu.Discrete.Deciders`): sound tests for
+  `Matches` and `batches`, an exact one for `0 < Σ den` at `θ = 0` — what a registry instance owes for #16 -/
+  deciders : Gpu.Discrete.Deciders setup
   T : SCMDB.Constitution.TT
   W : Scmd.Verify.Semantics T
   corpus : Scmd.Corpus.MState
@@ -356,13 +380,25 @@ structure Params (ι : Type) where
   floor : Scmd.Score.External.FloorState
   sha : String → String
   gpuInit : Card → Optim.OptState ι
-  /-- the discrete GPU model's setup (`Gpu.Discrete.Agrees` relates it to `setup`; a premise, never assumed) -/
-  dsetup : Gpu.Discrete.DSetup := Gpu.Observable.exampleDSetup
   /-- each card's step at the start of its discrete log -/
   dInit : Card → Nat := fun _ => 0
   treeBuild : Scmd.Tree.Sidecar.BuildState
   treeGold : Scmd.Tree.GoldControl.GoldState
   treeTt : Scmd.Tree.GoldControl.TtState
+
+/-- **The registry's discrete GPU setup is COMPUTABLE** (`Gpu.Discrete.dsetupComputable`): eleven fields evaluated
+off the ℝ setup and three from the registry's own deciders (`Params.deciders`), so a discrete replay is evaluated, not
+merely stated, and can be re-run by `#eval`/`decide`. Its agreement with the ℝ setup is a theorem for every setup and
+every deciders value (`Params.agrees`, #16 closed); the classical `Gpu.Discrete.Proofs.dsetupOf` is kept only as the
+noncomputable reference. -/
+def Params.dsetup (P : Params ι) : Gpu.Discrete.DSetup := Gpu.Discrete.dsetupComputable P.setup P.deciders
+
+/-- **#16 closed, for the computable setup**: every registry's ℝ setup agrees with its computable discrete setup
+(`Gpu.Discrete.Proofs.agreesComputable`; the deciders' specifications are fields of `Gpu.Discrete.Deciders`, and the
+one hypothesis `agreesComputable_of` takes is discharged by `denSignIndep_all`), so the discrete card link follows
+from the ideal one and is replayable. -/
+theorem Params.agrees (P : Params ι) : Gpu.Discrete.Agrees P.setup P.dsetup :=
+  Gpu.Discrete.Proofs.agreesComputable P.setup P.deciders
 
 /-- **The corpus log, 2026-10-24** (node1, read-only): the v6b certificate (`Scmd.Corpus.v6bCertObservation`), and
 `inspect` of both releases through `Scmd.Corpus.Observable` — `Smoke/Corpus.lean` printed "matches Scmd.Corpus.v6b
@@ -374,8 +410,8 @@ def corpusLog : List (Core.Observation Scmd.Corpus.surface) :=
    ⟨2, Scmd.Corpus.inspectBeta, { exit := 0, release := some Scmd.Corpus.betaRelease, cert := none }⟩]
 
 /-- One observation log per external; a card's logs are its own. The defaults are the logs as they stand.
-`gpu` is the IDEAL card's log: empty by policy (ε = 0 refutes any fp observation; the header). Real bundles go to
-`gpuDiscrete`. -/
+`gpu` is the IDEAL card's log: empty by ruling R-LP-2, a permanent premise (ε = 0 refutes any fp observation; the
+header). Real bundles go to `gpuDiscrete`. -/
 structure Logs (ι : Type) where
   corpus : List (Core.Observation Scmd.Corpus.surface) := corpusLog
   parity : List (Core.Observation Scmd.Corpus.Parity.surface) := Scmd.Corpus.Parity.parityLog
@@ -399,11 +435,15 @@ structure Logs (ι : Type) where
   treeSidecar : List (Core.Observation Scmd.Tree.Sidecar.surface) := []
   treeGold : List (Core.Observation Scmd.Tree.GoldControl.surface) := []
   treeTt : List (Core.Observation Scmd.Tree.GoldControl.ttSurface) := []
+  /-- the evidenced claims' links' logs (`Evidence.EvLogs`: the Lean-literal ones recorded, the disk ones absent) -/
+  ev : Evidence.EvLogs := {}
 
 /-- The logs as they stand (2026-10-24): the read-backs of the corpus, the parity, the tokenizer fit, the view and
 its post-build (commands and read-backs) and the three configuration channels; the human rulings; nothing replayed
 against the codec, the assembler, either GPU External of any card, the verifier, the store, the run provenance, the
-scorer, the floor or the A4 lane — and no answer to any pending confirmation. -/
+scorer, the floor or the A4 lane's registry Externals — and no answer to any pending confirmation. The evidence logs
+(`ev`) hold the 2026-10-24 Lean-literal replays (eight corroborated, `StepTokensLink` refuted) and none of the disk
+ones (`Evidence.disk_statuses_now`). -/
 def logsNow : Logs ι := {}
 
 def corpusExt (P : Params ι) (L : Logs ι) : Ext :=
@@ -803,7 +843,8 @@ row's provenance (tokenizer → train).
   names (`stanzaRead`; `_gate` refuses otherwise, `Scmd.Score.External.no_stanza_refused`), the scorer's thresholds
   are the stanza's, and the draw budget meets `draws_min`;
 * train → score: the launch's `run.tier` is a key of the stanza's `arms_by_tier`, naming the arm, one of `arms`
-  (`label_jobs`; else `ScoreError`, exit 1: `Scmd.Score.External.a0_handoff_refused`);
+  (`label_jobs`; else `ScoreError`, exit 1: `Scmd.Score.External.unlabelled_job_refused`; at 47b70ba the A0 job was
+  so refused, `a0_handoff_refused_47b70ba`);
 * tokenizer → train: the run row records the card's tokenizer id (`Handoff.provenanceOk`).
 src: scmd/data/view/build2.py:200-262, scmd/train/v5e.py:208-298, 317-364, 697-786, scmd/data/view/shard2.py:266-277,
 scmd/eval/v5e_cli.py:57-67, 1126, 1263-1394, scmd/lean/v5e_verify.py:596-649, scmd/eval/v5e_score.py:239-297,
@@ -976,22 +1017,24 @@ label `pilot40m-v6-none` (none does today), scored with `--gates` naming the dra
 * the eight boundaries of the flow HOLD — release → tokenizer → view → post-build → assembly → train → draw (on
   node1, inside `S43f`'s `draw_hosts`) → verify → score (the draft stanza is read, its thresholds are the scorer's,
   `draws_min = 33 ≤ 160`);
-* train → score FAILS: the pinned A0 launch's `run.tier` is `pilot40m-v6-none`, and the draft's `arms_by_tier` names
-  A0 by the placeholder `pilot40m-v6-a0` (`Scmd.Score.External.a0RunTier_not_in_draft`), so `v5e-score` refuses;
+* train → score HOLDS: the pinned A0 launch's `run.tier` is `pilot40m-v6-none`, which the fixed WP-O draft's
+  `arms_by_tier` names `a0` (`Scmd.Score.External.a0RunTier_in_draft`, `a0_handoff_label`; under the 47b70ba draft it
+  was the placeholder `pilot40m-v6-a0`, `a0RunTier_not_in_draft_47b70ba`, and `v5e-score` refused);
 * the run row's provenance FAILS: the run would record `cst2k:e0e67e4c7047112c` (the committed default artifact),
   not the view's `cst2k:1fe53b24973496ab` (`provenanceOk_pinned_false`). -/
 theorem gen1_beta_ok :
     (gen1Handoff Scmd.Corpus.gen1ViewDatabaseId ["pilot40m-v6-none"]).checks.map Prod.snd =
-      [true, true, true, true, true, true, true, true, false, false] := by decide +kernel
+      [true, true, true, true, true, true, true, true, true, false] := by decide +kernel
 
 /-- **Without `--gates`, verify → score fails as well**: the default S50 command reads `config/gates.toml`, which
 holds no S50 stanza at `47b70ba` (`Scmd.Score.External.default_gates_refused`). -/
 theorem gen1_default_gates_fails :
     ({ gen1Handoff Scmd.Corpus.gen1ViewDatabaseId ["pilot40m-v6-none"] with score := { stage := "S50" } } :
-      Handoff).checks.map Prod.snd = [true, true, true, true, true, true, true, false, false, false] := by
+      Handoff).checks.map Prod.snd = [true, true, true, true, true, true, true, false, true, false] := by
   decide +kernel
 
-/-- …so the A0 hand-off as a whole fails today, at the scorer. -/
+/-- …so the A0 hand-off as a whole fails today — at the provenance alone, since the fixed draft labels A0 (the name
+is round 7's, when it also failed at the scorer). -/
 theorem gen1_beta_score_fails : (gen1Handoff Scmd.Corpus.gen1ViewDatabaseId ["pilot40m-v6-none"]).ok = false := by
   decide +kernel
 
@@ -1006,11 +1049,12 @@ theorem a1_handoff_fails_provenance :
     (armHandoff "a1" Gpu.a1Launch Scmd.Corpus.gen1ViewDatabaseId ["pilot40m-v6-a1"]).ok = false := by
   decide +kernel
 
-/-- **A8's fails at train → score and at the provenance**: its `run.tier` is `pilot40m-v6-curriculum`, the draft's
-key `pilot40m-v6-a8`. -/
+/-- **A8's holds at every boundary but the provenance**: its `run.tier` is `pilot40m-v6-curriculum`, which the fixed
+WP-O draft's `arms_by_tier` names `a8` (under the 47b70ba draft the key was the placeholder `pilot40m-v6-a8` and
+train → score failed; the name is round 7's). -/
 theorem a8_handoff_score_fails :
     (armHandoff "a8" Gpu.a8Launch Scmd.Corpus.gen1ViewDatabaseId ["pilot40m-v6-curriculum"]).checks.map Prod.snd =
-      [true, true, true, true, true, true, true, true, false, false] := by decide +kernel
+      [true, true, true, true, true, true, true, true, true, false] := by decide +kernel
 
 /-- On every registered card the gen-1 hand-off is refused at the launch. -/
 theorem gen1_refused_on_cards : ∀ c ∈ cards, (gen1Handoff Scmd.Corpus.gen1ViewDatabaseId c.tiersAllowed).ok = false := by
@@ -1112,12 +1156,15 @@ def proofTier {P : Params ι} : Option (HeadlineCert P) → Core.Tier
   | none => .open
 
 omit [Fintype ι] [DecidableEq ι] in
-/-- Under the draft stanza no certificate exists once the campaign holds a job of the pinned A0 launch
-(`Scmd.Pressures.headline_unresolved_under_draft`). -/
-theorem no_cert_under_draft (P : Params ι) (hst : P.campaign.stanza = Scmd.Score.External.s50DraftStanza)
+/-- **History (the 47b70ba draft)**: under the 47b70ba draft stanza no certificate exists once the campaign holds a
+job of the pinned A0 launch (`Scmd.Pressures.headline_unresolved_under_draft_47b70ba`: that draft labelled no A0
+run). The FIXED WP-O draft (`Scmd.Score.External.s50DraftStanza`) labels A0 (`Scmd.Score.External.a0_handoff_label`),
+so this obstruction is gone; whether a certificate exists under it is not decided here. -/
+theorem no_cert_under_draft_47b70ba (P : Params ι)
+    (hst : ∀ st ∈ P.campaign.s50Stanzas, st = Scmd.Score.External.s50DraftStanza47b70ba)
     {j : Scmd.Score.External.Job} (hj : j ∈ P.campaign.jobs) (ht : j.runTier = some Scmd.Score.External.a0RunTier)
     (hpop : j.populationSha = none ∨ j.populationSha = some P.campaign.popSha) : IsEmpty (HeadlineCert P) :=
-  ⟨fun c => Scmd.Pressures.headline_unresolved_under_draft _ _ _ hst hj ht hpop c.plan c.nonempty c.resolves⟩
+  ⟨fun c => Scmd.Pressures.headline_unresolved_under_draft_47b70ba _ _ _ hst hj ht hpop c.plan c.nonempty c.resolves⟩
 
 /-! ### Uses: an External and the instructions the headline sends it -/
 
@@ -1318,111 +1365,178 @@ def headlineUses (P : Params ι) (L : Logs ι) (H : Headline ι) (cert : Option 
 def headlineExts (P : Params ι) (L : Logs ι) (H : Headline ι) (cert : Option (HeadlineCert P) := none) : List Ext :=
   (headlineUses P L H cert).map (·.ext)
 
-/-! ### The open claims the chain rests on -/
+/-! ### The claims the chain rests on: open, evidenced, closed, refuted — and the premises -/
 
-/-- **The open claims every S50 arm's chain uses** — each a `…Claim : Prop` the package states and does not prove,
-each the premise of a step of the transfer from the model to the real campaign, carried as its declaration
-(`OpenClaim`): a rename or deletion breaks this list's build, and `Check.lean` checks each `name` against its
-declaration and that every `…Claim` of the package is in `chainClaims`, `ScmdReal.Tree.laneClaims`,
-`depsRemovedClaim` or `offChainClaims`. -/
+/-- **The OPEN claims every S50 arm's chain uses** — each a `…Claim : Prop` the package states and neither proves
+nor has replayed, each the premise of a step of the transfer from the model to the real campaign, carried as its
+declaration (`OpenClaim`): a rename or deletion breaks this list's build, and `Check.lean` checks each `name` against
+its declaration and that every `…Claim` of the package is on one of the registers. Round 6 carried twenty-four;
+after the 2026-10-24 closure round four remain (the rest are in `closedClaims` or `Evidence.chainEvidence`). -/
 def chainClaims : List OpenClaim.{1} :=
-  [ -- release: v6b's article verdicts transfer to the v6a release
+  [ -- release: v6b's article verdicts transfer to the v6a release (the certify run needs > 16 GB; not run)
     .of "Scmd.Corpus.Parity.BetaArticlesClaim" @Scmd.Corpus.Parity.BetaArticlesClaim,
-    -- tokenizer: the card's tokenizer_id derives
-    .of "Scmd.Tok.Fit.TokIdDerivesClaim" @Scmd.Tok.Fit.TokIdDerivesClaim,
-    -- view: the manifest's view_id derives
-    .of "Scmd.View.ViewIdDerivesClaim" @Scmd.View.ViewIdDerivesClaim,
-    -- view: the 15-reason refusal tally
+    -- view: the 15-reason refusal tally (the per-row facts are the build's; no dump hook exists)
     .of "Scmd.View.RefusalTallyClaim" @Scmd.View.RefusalTallyClaim,
-    -- view: the slot layout is universe/view.i32
-    .of "Scmd.View.SlotLayoutClaim" @Scmd.View.SlotLayoutClaim,
-    -- view: the universe rule
-    .of "Scmd.View.UniverseRuleClaim" @Scmd.View.UniverseRuleClaim,
-    -- post-build: stats.train_rows is identity's count
-    .of "Scmd.View.PostBuild.TrainRowsStatClaim" @Scmd.View.PostBuild.TrainRowsStatClaim,
-    -- assembly: bucketing permutes
-    .of "Scmd.Assembly.BucketedOrderPermClaim" Scmd.Assembly.BucketedOrderPermClaim,
-    -- assembly: the pooled K keys are the serial ones
-    .of "Scmd.Assembly.EpochBucketsSerialClaim" @Scmd.Assembly.EpochBucketsSerialClaim,
-    -- assembly → train: the checkpoint's data position
-    .of "Scmd.Assembly.External.CheckpointPositionClaim" @Scmd.Assembly.External.CheckpointPositionClaim,
-    -- assembly → train: a step's tokens
-    .of "Scmd.Assembly.External.StepTokensClaim" @Scmd.Assembly.External.StepTokensClaim,
-    -- train: the card's batches are the assembly's
-    .of "ScmdReal.Gpu.StreamIsAssemblyClaim" @ScmdReal.Gpu.StreamIsAssemblyClaim,
-    -- train: the stream draws the population
-    .of "ScmdReal.Gpu.StreamDrawsPopulationClaim" @ScmdReal.Gpu.StreamDrawsPopulationClaim,
-    -- train: the packed slot pass is the padded one
-    .of "ScmdReal.Arch.SlotPackClaim" ScmdReal.Arch.SlotPackClaim,
-    -- train → store: logged rows are the card's steps
+    -- train → store: logged rows are the card's steps (needs a train-side write-time sidecar)
     .of "Scmd.Store.StepCouplingClaim" @Scmd.Store.StepCouplingClaim,
-    -- the discrete setup is the ℝ setup's discrete part
-    .of "ScmdReal.Gpu.Discrete.Agrees" @ScmdReal.Gpu.Discrete.Agrees,
-    -- draw: the draw batch is the assembly's
-    .of "ScmdReal.Gpu.DrawIsAssemblyClaim" @ScmdReal.Gpu.DrawIsAssemblyClaim,
-    -- draw: the record's text is the tokenizer's decode
-    .of "ScmdReal.Gpu.DecodeIsTokClaim" @ScmdReal.Gpu.DecodeIsTokClaim,
-    -- controls: the gold proof and slot count the text controls read are the eval assembly's
-    .of "ScmdReal.Gpu.ControlIsAssemblyClaim" @ScmdReal.Gpu.ControlIsAssemblyClaim,
-    -- verify: accepted ⇒ proved from BASE ∪ ambient
-    .of "Scmd.Verify.BaseBoundedClaim" @Scmd.Verify.BaseBoundedClaim,
-    -- verify: dense inversion keeps the guard's verdict
-    .of "Scmd.Verify.DenseGuardInvariantClaim" @Scmd.Verify.DenseGuardInvariantClaim,
-    -- verify: the ASCII guard refines Python's
-    .of "Scmd.Verify.textGuardRefinesClaim" @Scmd.Verify.textGuardRefinesClaim,
-    -- draw → verify → score: the campaign is what was observed
-    .of "Scmd.Score.External.CampaignIsObservedClaim" @Scmd.Score.External.CampaignIsObservedClaim,
-    -- score: v5e-score's pass@k is `pass_at_k` (Figure 3's product, scmd/eval/v5e_score.py:36, 148, 483); the
-    -- scorer model predicts the exact binomial ratio, so the two agree only through Figure 3's identity
-    .of "Scmd.Score.figure3_eq_exact_Claim" Scmd.Score.figure3_eq_exact_Claim ]
+    -- draw → verify → score: the campaign is what was observed (reduced: Score.External.campaignIsObserved_of_parts)
+    .of "Scmd.Score.External.CampaignIsObservedClaim" @Scmd.Score.External.CampaignIsObservedClaim ]
 
-/-- The chain carries twenty-four open claims (the A4 lane's nine are `ScmdReal.Tree.laneClaims`). -/
-theorem chainClaims_length : chainClaims.length = 24 := rfl
-
-/-- A flat arm drawn under `--ablation deps_removed` rests on its stream's own open claim. -/
-def depsRemovedClaim : OpenClaim.{1} := .of "ScmdReal.Gpu.DrawDepsRemovedClaim" @ScmdReal.Gpu.DrawDepsRemovedClaim
+/-- The chain carries four open claims (the A4 lane's three are `ScmdReal.Tree.laneClaims`). -/
+theorem chainClaims_length : chainClaims.length = 4 := rfl
 
 /-- **The open claims the package states that the headline's chain does NOT rest on**, each with the reason. -/
 def offChainClaims : List (OpenClaim.{1} × String) :=
-  [ (.of "ScmdReal.Objective.MaskBitsBernoulliClaim" ScmdReal.Objective.MaskBitsBernoulliClaim,
-      "distributional: the mask bits' law gives the training objective its meaning as a NELBO; the transfer the " ++
-      "headline uses (GpuLinkIdeal) is a deterministic simulation given the drawn uniforms, and the scorer reads " ++
-      "pass@k of verified draws, never a loss"),
-    (.of "ScmdReal.Objective.NelboUnbiasedClaim" ScmdReal.Objective.NelboUnbiasedClaim,
-      "distributional: the estimator's unbiasedness is about the held-out NELBO, which no S50 row reads"),
-    (.of "Scmd.Pressures.ptrNotBlind_TolerantClaim" Scmd.Pressures.ptrNotBlind_TolerantClaim,
-      "the transfer of the pointer pressure through the metric store (GAP-RUNS-016's guard); the headline does not " ++
-      "resolve that pressure: the scorer reads the epoch-16 pointer ratio as campaign data (Campaign.ptr16)"),
-    (.of "ScmdReal.Gpu.DvObjectiveClaim" @ScmdReal.Gpu.DvObjectiveClaim, "A6 (DV) only; no S50 arm is A6"),
-    (.of "ScmdReal.Gpu.DvDenIndepClaim" @ScmdReal.Gpu.DvDenIndepClaim, "A6 (DV) only; no S50 arm is A6"),
-    (.of "ScmdReal.Tree.TreeGpuDecodeClaim" @ScmdReal.Tree.TreeGpuDecodeClaim,
-      "on the A4 chain under its round-2 name ScmdReal.Tree.TreeGpuLink (the same statement, in laneClaims)") ]
+  [ (.of "Scmd.Score.External.VerifyWriteObservedClaim" @Scmd.Score.External.VerifyWriteObservedClaim,
+      "a sub-claim of CampaignIsObservedClaim (Score.External.campaignIsObserved_of_parts); the chain rests on the " ++
+      "whole claim, which stays open"),
+    (.of "Scmd.Score.External.ControlsObservedClaim" @Scmd.Score.External.ControlsObservedClaim,
+      "a sub-claim of CampaignIsObservedClaim (Score.External.campaignIsObserved_of_parts); the chain rests on the " ++
+      "whole claim, which stays open"),
+    (.of "ScmdReal.Gpu.DvStreamIsSourceClaim" @ScmdReal.Gpu.DvStreamIsSourceClaim,
+      "A6's DV data path is the Python's (DvSourceReading: DvSource/collate_dv, InLoopEval.build, decode_proof_dv); " ++
+      "A6's launch is refused today, so it is on no S50 arm, and no dump exists") ]
 
-/-- Every open claim the package lists, by name: the chain's, the lane's, the ablation's and the off-chain ones. -/
+/-- **The CLOSED claims** — proved; each carries the theorem itself. Twelve of round 6's forty: #8, #14, #16, #20,
+#24, #28, #33 (on the chain or the lane), #35, #36, #37, #38, #39 (off-chain) — none resting on a premise since
+round 8 (#37's IEEE fact is proved, `Scmd.Pressures.floatIeee`) — plus two restatements proved in round 8: #28's
+prefix form `TreeArNoPeekPrefixClaim` and #27″ `BudgetSoundWfClaim`, the corrected #27′. -/
+def closedClaims : List ClosedClaim :=
+  [ .of (.of "Scmd.Assembly.BucketedOrderPermClaim" Scmd.Assembly.BucketedOrderPermClaim)
+      (.of "Scmd.Assembly.Proofs.bucketedOrderPerm_holds" @Scmd.Assembly.Proofs.bucketedOrderPerm_holds)
+      (note := "#8: bucketing permutes (Mathlib List.Perm)"),
+    .of (.of "ScmdReal.Arch.SlotPackClaim" ScmdReal.Arch.SlotPackClaim)
+      (.of "ScmdReal.Arch.Proofs.slotPack_holds" @ScmdReal.Arch.Proofs.slotPack_holds)
+      (note := "#14: the packed slot pass is the padded one"),
+    .of (.of "ScmdReal.Gpu.Discrete.Agrees" @ScmdReal.Gpu.Discrete.Agrees)
+      (.of "ScmdReal.Gpu.Discrete.Proofs.agreesComputable" @ScmdReal.Gpu.Discrete.Proofs.agreesComputable)
+      (note := "#16: the registry's COMPUTABLE discrete setup (dsetupComputable setup deciders) agrees with the ℝ " ++
+        "one; a registry instance owes sound deciders for Matches/batches and an exact one for 0<Σden"),
+    .of (.of "Scmd.Verify.BaseBoundedClaim" @Scmd.Verify.BaseBoundedClaim)
+      (.of "Scmd.Verify.baseBounded" @Scmd.Verify.baseBounded)
+      (note := "#20: restated at source level with R-LP-3's shown-slot exemption (outside iff not allowed, or " ++
+        "internal and not a slot/core name of BASE); the citation check (refused_citation) is in the model"),
+    .of (.of "Scmd.Score.figure3_eq_exact_Claim" Scmd.Score.figure3_eq_exact_Claim)
+      (.of "Scmd.Score.Proofs.figure3_eq_exact_holds" @Scmd.Score.Proofs.figure3_eq_exact_holds)
+      (note := "#24: Figure 3's product is the exact pass@k (Nat.choose)"),
+    .of (.of "ScmdReal.Tree.TreeArNoPeekClaim" @ScmdReal.Tree.TreeArNoPeekClaim)
+      (.of "ScmdReal.Tree.Proofs.treeArNoPeek_holds" @ScmdReal.Tree.Proofs.treeArNoPeek_holds)
+      (note := "#28 (round 6): the TreeAr control reads no gold at or after its position (follows from the prefix form)"),
+    .of (.of "ScmdReal.Tree.TreeArNoPeekPrefixClaim" @ScmdReal.Tree.TreeArNoPeekPrefixClaim)
+      (.of "ScmdReal.Tree.NoPeek.treeArNoPeekPrefix_holds" @ScmdReal.Tree.NoPeek.treeArNoPeekPrefix_holds)
+      (note := "#28: no id at or after p, no feature of any kind after p"),
+    .of (.of "Scmd.Tree.GoldControl.R11ScorerClaim" Scmd.Tree.GoldControl.R11ScorerClaim)
+      (.of "Scmd.Tree.GoldControl.r11Scorer" @Scmd.Tree.GoldControl.r11Scorer)
+      (note := "#33: v5e-score reads the tree gold control for a declared tree arm (WP-O scorer)"),
+    .of (.of "ScmdReal.Objective.MaskBitsBernoulliClaim" ScmdReal.Objective.MaskBitsBernoulliClaim)
+      (.of "ScmdReal.Objective.Proofs.maskBitsBernoulli_holds" @ScmdReal.Objective.Proofs.maskBitsBernoulli_holds)
+      (note := "#35: the mask bits are Bernoulli(t) (Measure.pi)"),
+    .of (.of "ScmdReal.Objective.NelboUnbiasedClaim" ScmdReal.Objective.NelboUnbiasedClaim)
+      (.of "ScmdReal.Objective.Proofs.nelboUnbiased_holds" @ScmdReal.Objective.Proofs.nelboUnbiased_holds)
+      (note := "#36: the NELBO estimator is unbiased"),
+    .of (.of "Scmd.Pressures.ptrNotBlind_TolerantClaim" Scmd.Pressures.ptrNotBlind_TolerantClaim)
+      (.of "Scmd.Pressures.ptrNotBlind_tolerant_holds" @Scmd.Pressures.ptrNotBlind_tolerant_holds)
+      (note := "#37: the pointer pressure survives the store's tolerance; the IEEE comparison fact is PROVED from " ++
+        "Lean v4.34.0's logical Float model (Scmd.Pressures.floatIeee), so no premise remains"),
+    .of (.of "ScmdReal.Gpu.DvObjectiveClaim" @ScmdReal.Gpu.DvObjectiveClaim)
+      (.of "ScmdReal.Gpu.dvObjective" @ScmdReal.Gpu.dvObjective)
+      (note := "#38: over the stream's rows (pinned by the third conjunct); transcription cited " ++
+        "(objective.py:1062-1079), stream = DvStreamIsSourceClaim (open, off chain), card = GpuLinkIdeal"),
+    .of (.of "ScmdReal.Gpu.DvDenIndepClaim" @ScmdReal.Gpu.DvDenIndepClaim)
+      (.of "ScmdReal.Gpu.dvDenIndep" @ScmdReal.Gpu.dvDenIndep)
+      (note := "#39: stepDen is a faithful mirror of DvObjective's denominator (objective.py:1062-1077), so rfl"),
+    .of (.of "Scmd.Tree.Sampler.BudgetSoundWfClaim" @Scmd.Tree.Sampler.BudgetSoundWfClaim)
+      (.of "Scmd.Tree.Sampler.Proofs.budgetSoundWf" @Scmd.Tree.Sampler.Proofs.budgetSoundWf)
+      (note := "#27″: illegal = canvas_overflow = 0 under the LB row invariant AND Row.Wf, at any fuel") ]
+
+theorem closedClaims_length : closedClaims.length = 14 := rfl
+
+/-- **The REFUTED claims** — false as stated, each with the refutation and the corrected claim that replaces it:
+#27 → #27′ (`BudgetSoundInvClaim`, itself refuted in round 8) → #27″ (`BudgetSoundWfClaim`, PROVED). -/
+def refutedClaims : List RefutedClaim :=
+  [ { claim := .of "Scmd.Tree.Sampler.BudgetSoundClaim" @Scmd.Tree.Sampler.BudgetSoundClaim,
+      refutation := .of "Scmd.Tree.Sampler.Proofs.budgetSound_false" @Scmd.Tree.Sampler.Proofs.budgetSound_false,
+      replacedBy := "Scmd.Tree.Sampler.BudgetSoundInvClaim",
+      note := "#27: omits the LB row invariant; with lb = 0 a legal constructor commits lb' = 2 > ln = 0" },
+    { claim := .of "Scmd.Tree.Sampler.BudgetSoundInvClaim" @Scmd.Tree.Sampler.BudgetSoundInvClaim,
+      refutation := .of "Scmd.Tree.Sampler.Proofs.budgetSoundInv_false" @Scmd.Tree.Sampler.Proofs.budgetSoundInv_false,
+      replacedBy := "Scmd.Tree.Sampler.BudgetSoundWfClaim",
+      note := "#27′: commit's revealed.set is a no-op on a short revealed array; needs Row.Wf (witness: " ++
+        "revealed = [], lb = ln = 2, a legal leaf commits lb' = 1 with sum 2)" } ]
+
+/-- **The premises register** — three, each citing its basis (`Scmd.Pressures.PremiseBasis`, whose `text` is the
+`ruling` string): `GpuLinkIdeal` (maintainer RULINGS R-LP-1 + R-LP-2, `gpuIdealBasis`), `TreeGpuIdeal` (R-LP-2 +
+R-LP-3, `treeGpuIdealBasis`, from the lane) and `Sha256CollisionResistant` (NOT a ruling: the standard cryptographic
+assumption, FIPS 180-4, `sha256Basis`; `DrawDigestFaithful`/`VerdictDigestFaithful` are DERIVED from it,
+`Score.External.drawDigestFaithful_of_cr`/`verdictDigestFaithful_of_cr`). Round 7's `FloatIeeePremise` is now a
+theorem (`Scmd.Pressures.floatIeee`). Not claims: never replayed, each `untested` by computation (`premiseStatus`).
+Which the headline rests on: `chainPremises` (every arm) and `ScmdReal.Tree.lanePremises` (A4);
+`Sha256CollisionResistant` is used by `campaignIsObserved_of_cr`, under the still-open `CampaignIsObservedClaim`. -/
+def premises : List Premise :=
+  [ { decl := .of "ScmdReal.Gpu.GpuLinkIdeal" @ScmdReal.Gpu.GpuLinkIdeal,
+      ruling := Scmd.Pressures.gpuIdealBasis.text } ] ++
+  ScmdReal.Tree.lanePremises ++
+  [ { decl := .of "Scmd.Score.External.Sha256CollisionResistant" @Scmd.Score.External.Sha256CollisionResistant,
+      ruling := Scmd.Pressures.sha256Basis.text } ]
+
+/-- **The premises every S50 arm's chain rests on**: the GPU-ideal link (each arm trains or draws on a card). -/
+def chainPremises : List Premise := premises.take 1
+
+/-- A premise's status: COMPUTED from its log, which is empty by ruling — `Core.status []`, i.e. `untested`. -/
+def premiseStatus (_ : Premise) : Core.Status := Core.status []
+
+theorem premiseStatus_untested (p : Premise) : premiseStatus p = .untested := rfl
+
+/-- Every claim the package names, by name: open (chain, lane, off-chain), evidenced, closed, refuted. -/
 def allClaimNames : List String :=
-  OpenClaim.names chainClaims ++ ScmdReal.Tree.openClaimNames ++ [depsRemovedClaim.name] ++
-    OpenClaim.names (offChainClaims.map Prod.fst)
+  OpenClaim.names chainClaims ++ ScmdReal.Tree.openClaimNames ++ OpenClaim.names (offChainClaims.map Prod.fst) ++
+    ((Evidence.chainEvidence {}) ++ Evidence.laneEvidence {} ++
+      [Evidence.populationEvidence {}, Evidence.depsRemovedEvidence {}]).map (·.claim.name) ++
+    closedClaims.map (·.claim.name) ++ refutedClaims.map (·.claim.name)
 
-/-- No claim is listed twice. -/
-theorem allClaimNames_nodup : allClaimNames.Nodup := by decide +kernel
+/-- No claim is listed twice, and no premise is a listed claim. -/
+theorem allClaimNames_nodup : (allClaimNames ++ Premise.names premises).Nodup := by decide +kernel
 
-/-- An arm's own open claims: the A4 lane's (`ScmdReal.Tree.lane.openClaims`, `ScmdReal.Tree.TreeGpuLink` among
-them), and `DrawDepsRemovedClaim` for a flat arm drawn under `--ablation deps_removed`. -/
+/-- **The census of round 6's forty**, after round 8: four open on the chain; five open on the lane (#25, #32, and
+#26/#30/#31 as their v6 obligations — what was replayed are their v5e restrictions, three NEW evidenced links); sixteen
+evidenced (fourteen on the chain, #13 per arm, #34 per ablation); twelve closed (none on a premise any more); one
+refuted (#27, whose round-7 correction #27′ is refuted too and whose #27″ is proved); and two (#29 = #40) merged into
+the premise `TreeGpuIdeal`: 4 + 5 + 16 + 12 + 1 + 2 = 40. Beside them: the three v5e links, two closed restatements
+(#28's prefix form, #27″), #27′ refuted, three premises, three off-chain claims (#23's two sub-claims and A6's
+`DvStreamIsSourceClaim`). -/
+theorem census :
+    chainClaims.length = 4 ∧ ScmdReal.Tree.laneClaims.length = 5 ∧
+    (Evidence.chainEvidence {} ++ [Evidence.populationEvidence {}, Evidence.depsRemovedEvidence {}]).length = 16 ∧
+    (Evidence.laneEvidence {}).length = 3 ∧ closedClaims.length = 14 ∧ refutedClaims.length = 2 ∧
+    premises.length = 3 ∧ offChainClaims.length = 3 ∧ 4 + 5 + 16 + 12 + 1 + 2 = 40 :=
+  ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+
+/-- An arm's own open claims: the A4 lane's (`ScmdReal.Tree.lane.openClaims`). -/
 def armOpenClaims (a : ArmPlan ι) : List OpenClaim.{1} :=
   match a.run with
-  | .flat _ d _ _ => if d.ablation = "deps_removed" then [depsRemovedClaim] else []
+  | .flat _ _ _ _ => []
   | .tree _ _ _ _ _ => ScmdReal.Tree.lane.openClaims
 
-/-- One `.untested` per arm's open claim. -/
-def armClaims (a : ArmPlan ι) : List Core.Status := (armOpenClaims a).map (fun _ => .untested)
+/-- **An arm's own statuses**: for a flat arm, #13's population link (`Evidence.populationArmStatus`: the computed
+status for A0/A1, whose populations are the link's domain, `.untested` for any other) and, drawn under
+`--ablation deps_removed`, the computed status of `DrawDepsRemovedClaim`'s link; for A4, the lane's open claims and
+premise (`lane.statuses`, all `.untested`: its v6 sidecar obligations among them). The v5e tree evidence
+(`Evidence.laneEvidence`) is folded into NO arm: its domains name the v5e sidecar, which no S50 arm reads. -/
+def armClaims (L : Logs ι) (a : ArmPlan ι) : List Core.Status :=
+  match a.run with
+  | .flat _ d _ _ => Evidence.populationArmStatus L.ev a.arm ::
+      (if d.ablation = "deps_removed" then [(Evidence.depsRemovedEvidence L.ev).status] else [])
+  | .tree _ _ _ _ _ => ScmdReal.Tree.lane.statuses
 
 /-- **The statuses the headline rests on**: exactly the computed statuses of the uses its plan makes (an uncovered
-use adding `.untested`), the release gap, one `.untested` per open chain claim, each arm's own, and the computed
-status of every pending human source it rests on (`intentStatuses`). -/
+use adding `.untested`), the release gap, one `.untested` per OPEN chain claim, the COMPUTED status of every
+evidenced chain claim, the (untested) status of every chain premise, each arm's own, and the computed status of
+every pending human source it rests on (`intentStatuses`). -/
 def headlineStatuses (P : Params ι) (L : Logs ι) (H : Headline ι) (cert : Option (HeadlineCert P) := none) :
     List Core.Status :=
   (headlineUses P L H cert).flatMap Use.statuses ++ releaseGap H.spec.databaseId ++
-    chainClaims.map (fun _ => .untested) ++ H.arms.flatMap armClaims ++ intentStatuses P L
+    chainClaims.map (fun _ => .untested) ++ (Evidence.chainEvidence L.ev).map (·.status) ++
+    chainPremises.map premiseStatus ++ H.arms.flatMap (armClaims L) ++ intentStatuses P L
 
 /-- **The headline's tier**: the certificate's tier joined with every status the plan rests on. -/
 def headlineTier (P : Params ι) (L : Logs ι) (H : Headline ι) (cert : Option (HeadlineCert P) := none) : Core.Tier :=
@@ -1490,7 +1604,8 @@ theorem gen1Headline_controls (ck : Gpu.Checkpoint ι) (ts : List String) (st : 
   obtain ⟨sl, _, rfl⟩ := hcp
   exact ⟨s50GoldControl_admits _ _, s50CorruptControl_admits _ _ k, rfl, rfl⟩
 
-/-- The gen-1 headline's tier (no certificate: none exists under the draft, `no_cert_under_draft`). -/
+/-- The gen-1 headline's tier with no certificate (none has been built; under the 47b70ba draft none could exist,
+`no_cert_under_draft_47b70ba`). -/
 abbrev gen1HeadlineTier (P : Params ι) (L : Logs ι) (ck : Gpu.Checkpoint ι) (ts : List String)
     (st : String → List String) (k : Nat) : Core.Tier :=
   headlineTier P L (gen1Headline ck ts st k) none
@@ -1563,7 +1678,7 @@ theorem mem_headlineStatuses_of_use {P : Params ι} {L : Logs ι} {H : Headline 
     {u : Use} (hu : u ∈ headlineUses P L H cert) {s : Core.Status} (hs : s ∈ u.statuses) :
     s ∈ headlineStatuses P L H cert :=
   List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
-    (List.mem_flatMap.2 ⟨u, hu, hs⟩))))
+    (List.mem_append_left _ (List.mem_append_left _ (List.mem_flatMap.2 ⟨u, hu, hs⟩))))))
 
 /-- An arm's use is a use of the plan. -/
 theorem armUse_mem {P : Params ι} {L : Logs ι} {H : Headline ι} {cert : Option (HeadlineCert P)} {a : ArmPlan ι}
@@ -1581,9 +1696,9 @@ theorem releaseUse_mem {P : Params ι} {L : Logs ι} {H : Headline ι} {cert : O
   List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
     (List.mem_append_left _ hu))))
 
-/-- An arm's open claim contributes its `.untested` to the headline's statuses. -/
+/-- An arm's own status (open claim, premise or evidence) is among the headline's statuses. -/
 theorem armClaims_mem {P : Params ι} {L : Logs ι} {H : Headline ι} {cert : Option (HeadlineCert P)} {a : ArmPlan ι}
-    (ha : a ∈ H.arms) {s : Core.Status} (hs : s ∈ armClaims a) : s ∈ headlineStatuses P L H cert :=
+    (ha : a ∈ H.arms) {s : Core.Status} (hs : s ∈ armClaims L a) : s ∈ headlineStatuses P L H cert :=
   List.mem_append_left _ (List.mem_append_right _ (List.mem_flatMap.2 ⟨a, ha, hs⟩))
 
 /-- Each pending source's status is among the headline's statuses. -/
@@ -1591,18 +1706,51 @@ theorem intentStatus_mem (P : Params ι) (L : Logs ι) (H : Headline ι) (cert :
     {p : Scmd.Pressures.Pending} (hp : p ∈ headlinePending) : pendingStatus P L p ∈ headlineStatuses P L H cert :=
   List.mem_append_right _ (List.mem_map.2 ⟨p, hp, rfl⟩)
 
+/-- The open chain claims' `.untested` is among the headline's statuses (while any stays open). -/
 theorem chainClaims_untested_mem (P : Params ι) (L : Logs ι) (H : Headline ι) (cert : Option (HeadlineCert P)) :
     Core.Status.untested ∈ headlineStatuses P L H cert := by
+  apply List.mem_append_left
+  apply List.mem_append_left
   apply List.mem_append_left
   apply List.mem_append_left
   apply List.mem_append_right
   simp [chainClaims]
 
-/-- **The headline is never `kernel`, and never `evidence` while the chain's claims stay open** — whatever the logs
-and the certificate (`effectiveTier_of_untested`). -/
+/-- An evidenced chain claim's COMPUTED status is among the headline's statuses. -/
+theorem chainEvidence_mem (P : Params ι) (L : Logs ι) (H : Headline ι) (cert : Option (HeadlineCert P))
+    {s : Core.Status} (hs : s ∈ (Evidence.chainEvidence L.ev).map (·.status)) : s ∈ headlineStatuses P L H cert :=
+  List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hs)))
+
+/-- A chain premise's status is among the headline's statuses — whatever the logs. -/
+theorem chainPremise_mem (P : Params ι) (L : Logs ι) (H : Headline ι) (cert : Option (HeadlineCert P))
+    {p : Premise} (hp : p ∈ chainPremises) : premiseStatus p ∈ headlineStatuses P L H cert :=
+  List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_map.2 ⟨p, hp, rfl⟩)))
+
+/-- The GPU-ideal premise is the chain's. -/
+theorem gpuIdeal_chainPremise : ∃ p ∈ chainPremises, p.decl.name = "ScmdReal.Gpu.GpuLinkIdeal" :=
+  ⟨_, List.mem_cons_self .., rfl⟩
+
+/-- **The GPU-ideal premise caps the headline at `open`, permanently**: it is on every chain (`chainPremises`), it is
+never replayed (R-LP-2), so its status is `untested` whatever the logs. -/
+theorem headline_capped_by_premise (P : Params ι) (L : Logs ι) (H : Headline ι) (cert : Option (HeadlineCert P)) :
+    Core.Status.untested ∈ headlineStatuses P L H cert := by
+  obtain ⟨p, hp, _⟩ := gpuIdeal_chainPremise
+  exact premiseStatus_untested p ▸ chainPremise_mem P L H cert hp
+
+/-- **The headline is never `kernel`, and never `evidence`** — whatever the logs and the certificate: the GPU-ideal
+link is a permanent premise (R-LP-2) of every arm's chain (`headline_capped_by_premise`). Proving every open claim
+and corroborating every link would not change this; only a premise that is not `untested` could, and by the ruling
+none is. -/
 theorem headline_open_or_failed (P : Params ι) (L : Logs ι) (H : Headline ι) (cert : Option (HeadlineCert P)) :
     headlineTier P L H cert ≠ .kernel ∧ headlineTier P L H cert ≠ .evidence :=
-  effectiveTier_of_untested _ _ (chainClaims_untested_mem P L H cert)
+  effectiveTier_of_untested _ _ (headline_capped_by_premise P L H cert)
+
+/-- **A refuted evidenced claim fails the headline**: its replayed link is refuted, and the headline folds that
+computed status (`Core.effectiveTier_refuted`). -/
+theorem headline_failed_of_evidence_refuted (P : Params ι) (L : Logs ι) (H : Headline ι)
+    (cert : Option (HeadlineCert P)) (e : Evidence.EvidenceClaim) (he : e ∈ Evidence.chainEvidence L.ev)
+    (h : e.status = .refuted) : headlineTier P L H cert = .failed :=
+  Core.effectiveTier_refuted _ _ (chainEvidence_mem P L H cert (h ▸ List.mem_map_of_mem he))
 
 /-- **The headline is never kernel-tier**: it rests on links and open claims (`Core.effectiveTier_kernel_iff`). -/
 theorem headline_not_kernel (P : Params ι) (L : Logs ι) (H : Headline ι) (cert : Option (HeadlineCert P)) :
@@ -1703,14 +1851,36 @@ theorem gen1_a4_mem (ck : Gpu.Checkpoint ι) (ts : List String) (st : String →
       (gen1Headline ck ts st k cardOf).arms :=
   List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))
 
-/-- **The A4 lane's open claims are among the gen-1 headline's statuses.** -/
+/-- **The A4 lane's open claims and premise are among the gen-1 headline's statuses** — its v6 sidecar obligations
+among them (`a4_v6_obligations_open`). -/
 theorem gen1_rests_on_lane (P : Params ι) (L : Logs ι) (ck : Gpu.Checkpoint ι) (ts : List String)
     (st : String → List String) (k : Nat) :
     ∀ s ∈ ScmdReal.Tree.lane.statuses, s ∈ headlineStatuses P L (gen1Headline ck ts st k) none :=
   fun _ hs => armClaims_mem (gen1_a4_mem ck ts st k _) hs
 
-/-- No GPU External covers an admitted A4 draw's records: the lane names that obligation as an open claim. -/
-theorem a4_gpu_link_open : "ScmdReal.Tree.TreeGpuLink" ∈ ScmdReal.Tree.openClaimNames := by decide
+/-- **A4's v6 sidecar obligations are open**: the v6 sidecar link, the v6 gold control and the grammar contract over
+the v6 rows are on the lane's open list, while what was replayed — their v5e restrictions — is on the evidence
+register and folded into no arm (`armClaims`). -/
+theorem a4_v6_obligations_open :
+    ["Scmd.Tree.Sidecar.SidecarLink", "Scmd.Tree.GoldControl.GoldLink", "Scmd.Tree.Sampler.GrammarContractClaim"].all
+      (· ∈ ScmdReal.Tree.openClaimNames) = true ∧
+    ((Evidence.laneEvidence {}).map (·.claim.name)) =
+      ["Scmd.Evidence.Tree.GrammarLink", "Scmd.Evidence.Tree.SidecarLinkV5e", "Scmd.Evidence.Tree.GoldLinkV5e"] := by
+  decide
+
+/-- **#13 is folded per arm**: the gen-1 headline's A0 and A1 carry the population link's computed status, A8 (the
+curriculum's phased population, outside the link's domain) carries `.untested`. -/
+theorem gen1_population_per_arm (E : Evidence.EvLogs) :
+    Evidence.populationArmStatus E "a0" = (Evidence.populationEvidence E).status ∧
+    Evidence.populationArmStatus E "a1" = (Evidence.populationEvidence E).status ∧
+    Evidence.populationArmStatus E "a8" = .untested := by
+  simp [Evidence.populationArmStatus, Evidence.populationArms]
+
+/-- No GPU External covers an admitted A4 draw's records: the lane names that obligation as its permanent premise
+`TreeGpuIdeal` (R-LP-2), not as an open claim. -/
+theorem a4_gpu_ideal_premise :
+    "ScmdReal.Tree.TreeGpuIdeal" ∈ ScmdReal.Tree.premiseNames ∧
+      "ScmdReal.Tree.TreeGpuIdeal" ∉ ScmdReal.Tree.openClaimNames := by decide
 
 /-- **The A4 draw on node1 is admitted and uncovered**: Python's real guards admit it (`S43f`'s `draw_hosts` include
 node1), and an admitted tree draw is outside every GPU domain (no model predicts its records,
@@ -1785,11 +1955,17 @@ theorem gen1_a8_on_card_open (P : Params ι) (L : Logs ι) (ck : Gpu.Checkpoint 
 
 /-! ### Today -/
 
+/-- The logs as they stand, with the evidence logs `E` (the disk replays filled in, or a corrected log): every
+External's log is today's (`logsNow`'s), only `ev` varies. `logsNow = logsEv {}`. -/
+def logsEv (E : Evidence.EvLogs) : Logs ι := { ev := E }
+
+omit [Fintype ι] [DecidableEq ι] in
+theorem logsNow_eq : (logsNow : Logs ι) = logsEv {} := rfl
+
 /-- Every GPU link with an empty log is `untested` (`Gpu.gpuLink_untested`, per card). -/
 theorem card_untested_now (P : Params ι) (c : Card) : (cardExt P logsNow c).status = .untested :=
   Ext.status_nil (cardExt P logsNow c) rfl
 
-omit [Fintype ι] [DecidableEq ι] in
 /-- Every discrete GPU link is `untested` today: no bundle replayed. -/
 theorem dcard_untested_now (P : Params ι) (c : Card) : (dcardExt P logsNow c).status = .untested :=
   Ext.status_nil (dcardExt P logsNow c) rfl
@@ -1799,6 +1975,11 @@ at any logs). -/
 theorem headline_open_or_failed_now (P : Params ι) (H : Headline ι) (cert : Option (HeadlineCert P)) :
     headlineTier P logsNow H cert ≠ .kernel ∧ headlineTier P logsNow H cert ≠ .evidence :=
   headline_open_or_failed P logsNow H cert
+
+/-- The round-7 refutation of #11 blamed the law, not the optimizer or the checker (`Core.blame false .refuting`): the
+dense model (`Scmd.Evidence.StepTokens.denseModel`, refuted on all 300 rows, `denseLog_refuted`) was replaced by the
+canvas-priced one, which the same rows corroborate. -/
+theorem stepTokens_blame : Core.blame false .refuting = some .law := rfl
 
 /-- The corpus log corroborates the corpus link at a model state that holds the two releases' records and on which
 the proved checkers give the observed certificate's verdicts. -/
@@ -1829,9 +2010,10 @@ theorem corpusLog_status (ms : Scmd.Corpus.MState)
   rw [hr]
   rfl
 
-/-- Every arm's uses are `untested` today: no GPU bundle and no A4 lane observation has been replayed. -/
-theorem armUses_untested_now (P : Params ι) (a : ArmPlan ι) :
-    ∀ u ∈ armUses P logsNow a, u.ext.status = .untested := by
+/-- Every arm's uses are `untested` at today's logs, whatever the evidence logs: no GPU bundle and no A4 lane
+registry observation has been replayed. -/
+theorem armUses_untested_ev (P : Params ι) (E : Evidence.EvLogs) (a : ArmPlan ι) :
+    ∀ u ∈ armUses P (logsEv E) a, u.ext.status = .untested := by
   intro u hu
   rcases a with ⟨arm, run, tc, dc⟩
   cases run with
@@ -1842,12 +2024,27 @@ theorem armUses_untested_now (P : Params ι) (a : ArmPlan ι) :
     simp only [armUses, List.mem_cons, List.mem_nil_iff, or_false] at hu
     rcases hu with rfl | rfl | rfl | rfl | rfl | rfl <;> exact Ext.status_nil _ rfl
 
-/-- Every slice's control uses are `untested` today: no control bundle has been replayed. -/
-theorem controlUses_untested_now (P : Params ι) (cp : ControlPlan ι) :
-    ∀ u ∈ controlUses P logsNow cp, u.ext.status = .untested := by
+/-- The round-6 name, at `logsNow`. -/
+theorem armUses_untested_now (P : Params ι) (a : ArmPlan ι) :
+    ∀ u ∈ armUses P logsNow a, u.ext.status = .untested :=
+  armUses_untested_ev P {} a
+
+/-- Every slice's control uses are `untested` at today's logs: no control bundle has been replayed. -/
+theorem controlUses_untested_ev (P : Params ι) (E : Evidence.EvLogs) (cp : ControlPlan ι) :
+    ∀ u ∈ controlUses P (logsEv E) cp, u.ext.status = .untested := by
   intro u hu
   simp only [controlUses, List.mem_cons, List.mem_nil_iff, or_false] at hu
   rcases hu with rfl | rfl <;> exact Ext.status_nil _ rfl
+
+theorem controlUses_untested_now (P : Params ι) (cp : ControlPlan ι) :
+    ∀ u ∈ controlUses P logsNow cp, u.ext.status = .untested :=
+  controlUses_untested_ev P {} cp
+
+omit [Fintype ι] [DecidableEq ι] in
+/-- Every pending confirmation is `untested` at today's human log, whatever the evidence logs. -/
+theorem pendingStatus_ev (P : Params ι) (E : Evidence.EvLogs) (p : Scmd.Pressures.Pending) :
+    pendingStatus P (logsEv E) p = .untested :=
+  pendingStatus_now P p
 
 omit [Fintype ι] [DecidableEq ι] in
 theorem releaseGap_untested (db : String) : ∀ s ∈ releaseGap db, s = .untested := by
@@ -1857,41 +2054,84 @@ theorem releaseGap_untested (db : String) : ∀ s ∈ releaseGap db, s = .untest
   · cases hs
   · simpa using hs
 
-omit [Fintype ι] [DecidableEq ι] in
-theorem armClaims_untested (a : ArmPlan ι) : ∀ s ∈ armClaims a, s = .untested := by
-  intro s hs
-  simp only [armClaims, List.mem_map] at hs
-  obtain ⟨_, _, rfl⟩ := hs
-  rfl
+/-- The lane's own statuses (open claims and premise) are `untested`. -/
+theorem lane_statuses_untested : ∀ s ∈ ScmdReal.Tree.lane.statuses, s = .untested := by decide
 
-/-- **Today's gen-1 headline is exactly `open`** — for any allocation of cards, checkpoint, population and
-certificate — at a model state the 2026-10-24 corpus observations corroborate (`corpusLog_status`) and where the D-B5
-parity holds (`Parity.ParityHolds`): every observed link is corroborated (corpus, parity, the tokenizer's commands and
-read-backs, view, the post-build's commands and read-backs, hosts, gate, repository, the maintainer), every other
-link it uses is `untested` (codec, assembler, verifier, store, run provenance, scorer, floor, both GPU Externals of
-every card, every slice's text controls, the A4 lane), the chain's claims are open, and every human source it rests on is a pending, unanswered
-confirmation. Nothing on the headline's path has been seen to fail. -/
-theorem headline_open_now (P : Params ι) (ck : Gpu.Checkpoint ι) (ts : List String) (st : String → List String)
-    (k : Nat) (cardOf : String → Card × Card) (cert : Option (HeadlineCert P))
+omit [Fintype ι] [DecidableEq ι] in
+/-- An arm's own statuses are `untested` or an evidenced claim's computed status. -/
+theorem armClaims_cases (L : Logs ι) (a : ArmPlan ι) (s : Core.Status) (hs : s ∈ armClaims L a) :
+    s = .untested ∨ s ∈ Evidence.evidenceStatuses L.ev := by
+  rcases a with ⟨arm, run, tc, dc⟩
+  cases run with
+  | flat l d ck ts =>
+    simp only [armClaims, List.mem_cons] at hs
+    rcases hs with rfl | hs
+    · rcases Evidence.populationArmStatus_cases L.ev arm with h | h
+      · exact .inl h
+      · exact .inr h
+    · split at hs
+      · simp only [List.mem_singleton] at hs
+        exact .inr (hs ▸ Evidence.depsRemoved_status_mem L.ev)
+      · cases hs
+  | tree t d g ck ts =>
+    simp only [armClaims] at hs
+    exact .inl (lane_statuses_untested s hs)
+
+/-- **What holds the headline open, precisely** — at any logs:
+1. the GPU-ideal premise (`chainPremises`, R-LP-2): `untested` permanently (`headline_capped_by_premise`);
+2. the four OPEN chain claims (`chainClaims`: `BetaArticlesClaim`, `RefusalTallyClaim`, `StepCouplingClaim`,
+   `CampaignIsObservedClaim`), one `.untested` each;
+3. for A4, the lane's five open claims (`EstimatorClaim`, `TtLink`, and the v6 obligations `SidecarLink`,
+   `GoldLink`, `GrammarContractClaim`) and its premise `TreeGpuIdeal`; for A8, #13's population link (outside its
+   domain, `.untested`);
+4. every pending confirmation the headline's sources await (`intentStatuses`; five, unanswered today);
+and, beside them, every uncovered use and every External with no replayed log (`Use.statuses`). Each item alone caps
+the tier at `open`; item 1 cannot be discharged by any log. -/
+theorem headline_open_reasons (P : Params ι) (L : Logs ι) (H : Headline ι) (cert : Option (HeadlineCert P)) :
+    (∀ p ∈ chainPremises, premiseStatus p ∈ headlineStatuses P L H cert ∧ premiseStatus p = .untested) ∧
+    OpenClaim.names chainClaims = ["Scmd.Corpus.Parity.BetaArticlesClaim", "Scmd.View.RefusalTallyClaim",
+      "Scmd.Store.StepCouplingClaim", "Scmd.Score.External.CampaignIsObservedClaim"] ∧
+    Core.Status.untested ∈ headlineStatuses P L H cert ∧
+    ScmdReal.Tree.openClaimNames = ["Scmd.Tree.EstimatorClaim", "Scmd.Tree.GoldControl.TtLink",
+      "Scmd.Tree.Sidecar.SidecarLink", "Scmd.Tree.GoldControl.GoldLink", "Scmd.Tree.Sampler.GrammarContractClaim"] ∧
+    ScmdReal.Tree.premiseNames = ["ScmdReal.Tree.TreeGpuIdeal"] ∧
+    (∀ p ∈ headlinePending, pendingStatus P L p ∈ headlineStatuses P L H cert) :=
+  ⟨fun p hp => ⟨chainPremise_mem P L H cert hp, rfl⟩, rfl, chainClaims_untested_mem P L H cert, rfl, rfl,
+   fun _ hp => intentStatus_mem P L H cert hp⟩
+
+/-- **The gen-1 headline is exactly `open` once nothing it rests on is refuted** — for any allocation of cards,
+checkpoint, population and certificate, at today's logs with ANY evidence logs `E` that refute nothing (e.g. the
+disk replays filled with what the Smoke readers read, all corroborated, and a corrected step-token log), at a model
+state the 2026-10-24 corpus observations corroborate (`corpusLog_status`) and where the D-B5 parity holds
+(`Parity.ParityHolds`): every observed link is corroborated (corpus, parity, the tokenizer's commands and read-backs,
+view, the post-build's commands and read-backs, hosts, gate, repository, the maintainer), every other registry link
+it uses is `untested` (codec, assembler, verifier, store, run provenance, scorer, floor, both GPU Externals of every
+card, every slice's text controls, the A4 lane's registry Externals), and what holds it at `open` is
+`headline_open_reasons`. With `E := {}` the hypothesis holds (`Evidence.evidenceStatuses_now`), which is
+`headline_open_now`. -/
+theorem headline_open_of_ev (P : Params ι) (E : Evidence.EvLogs)
+    (hE : ∀ s ∈ Evidence.evidenceStatuses E, s ≠ .refuted) (ck : Gpu.Checkpoint ι) (ts : List String)
+    (st : String → List String) (k : Nat) (cardOf : String → Card × Card) (cert : Option (HeadlineCert P))
     (hrec : P.corpus.flat.recorded.map Scmd.Corpus.Digest.hex = some Scmd.Corpus.pinnedDatabaseId)
     (hart : Scmd.Corpus.articleVerdicts P.corpus.flat (Scmd.Corpus.hexDigest? Scmd.Corpus.pinnedDatabaseId) =
       Scmd.Corpus.v6bArticles)
     (hrel : P.corpus.release = Scmd.Corpus.pinnedRelease) (hbeta : P.corpus.beta = Scmd.Corpus.betaRelease)
     (hP : Scmd.Corpus.Parity.ParityHolds P.parity) :
-    headlineTier P logsNow (gen1Headline ck ts st k cardOf) cert = .open := by
-  have hc : (corpusExt P (logsNow : Logs ι)).status = .corroborated := corpusLog_status P.corpus hrec hart hrel hbeta
-  have hp : (parityExt P (logsNow : Logs ι)).status = .corroborated :=
+    headlineTier P (logsEv E) (gen1Headline ck ts st k cardOf) cert = .open := by
+  have hc : (corpusExt P (logsEv E : Logs ι)).status = .corroborated := corpusLog_status P.corpus hrec hart hrel hbeta
+  have hp : (parityExt P (logsEv E : Logs ι)).status = .corroborated :=
     Scmd.Corpus.Parity.parityLog_corroborates P.parity hP
-  have hf : (fitExt P (logsNow : Logs ι)).status = .corroborated := Scmd.Tok.Fit.fitLink_status P.recipe
-  have hfr : (fitReadBackExt (logsNow : Logs ι)).status = .corroborated := Scmd.Tok.Fit.readBack_status
-  have hv : (viewExt (logsNow : Logs ι)).status = .corroborated := Scmd.View.buildLog20261024_status
-  have hpb : (postBuildExt (logsNow : Logs ι)).status = .corroborated := Scmd.View.PostBuild.commandLog_status
-  have hpr : (postBuildReadBackExt (logsNow : Logs ι)).status = .corroborated := Scmd.View.PostBuild.readBack_status
-  have hhu : (humanExt P (logsNow : Logs ι)).status = .corroborated := human_corroborated P
-  have hh : (hostsExt (logsNow : Logs ι)).status = .corroborated := Hosts.log20261024_status
-  have hg : (gateExt (logsNow : Logs ι)).status = .corroborated := Gate.log20261024_status
-  have hrp : (repoExt (logsNow : Logs ι)).status = .corroborated := Repo.log20261024_status
-  have hext : ∀ u ∈ headlineUses P logsNow (gen1Headline ck ts st k cardOf) cert, u.ext.status ≠ .refuted := by
+  have hf : (fitExt P (logsEv E : Logs ι)).status = .corroborated := Scmd.Tok.Fit.fitLink_status P.recipe
+  have hfr : (fitReadBackExt (logsEv E : Logs ι)).status = .corroborated := Scmd.Tok.Fit.readBack_status
+  have hv : (viewExt (logsEv E : Logs ι)).status = .corroborated := Scmd.View.buildLog20261024_status
+  have hpb : (postBuildExt (logsEv E : Logs ι)).status = .corroborated := Scmd.View.PostBuild.commandLog_status
+  have hpr : (postBuildReadBackExt (logsEv E : Logs ι)).status = .corroborated :=
+    Scmd.View.PostBuild.readBack_status
+  have hhu : (humanExt P (logsEv E : Logs ι)).status = .corroborated := human_corroborated P
+  have hh : (hostsExt (logsEv E : Logs ι)).status = .corroborated := Hosts.log20261024_status
+  have hg : (gateExt (logsEv E : Logs ι)).status = .corroborated := Gate.log20261024_status
+  have hrp : (repoExt (logsEv E : Logs ι)).status = .corroborated := Repo.log20261024_status
+  have hext : ∀ u ∈ headlineUses P (logsEv E) (gen1Headline ck ts st k cardOf) cert, u.ext.status ≠ .refuted := by
     intro u hu
     simp only [headlineUses, List.mem_append, List.mem_singleton] at hu
     rcases hu with ((((hu | hu) | hu) | hu) | hu) | hu
@@ -1920,15 +2160,15 @@ theorem headline_open_now (P : Params ι) (ck : Gpu.Checkpoint ι) (ts : List St
       · rw [hrp]; decide
     · subst hu; dsimp only [scoreUse]; rw [Ext.status_nil _ rfl]; decide
     · obtain ⟨a, _, hu⟩ := List.mem_flatMap.1 hu
-      rw [armUses_untested_now P a u hu]; decide
+      rw [armUses_untested_ev P E a u hu]; decide
     · obtain ⟨cp, _, hu⟩ := List.mem_flatMap.1 hu
-      rw [controlUses_untested_now P cp u hu]; decide
+      rw [controlUses_untested_ev P E cp u hu]; decide
     · simp only [intentUses, List.mem_singleton] at hu
       subst hu; dsimp only; rw [hhu]; decide
-  apply effectiveTier_open_of _ _ (proofTier_le cert) _ (chainClaims_untested_mem P logsNow _ cert)
+  apply effectiveTier_open_of _ _ (proofTier_le cert) _ (headline_capped_by_premise P (logsEv E) _ cert)
   intro s hs
   simp only [headlineStatuses, List.mem_append] at hs
-  rcases hs with (((hs | hs) | hs) | hs) | hs
+  rcases hs with (((((hs | hs) | hs) | hs) | hs) | hs) | hs
   · obtain ⟨u, hu, hs⟩ := List.mem_flatMap.1 hs
     rcases Use.mem_statuses hs with rfl | rfl
     · exact hext u hu
@@ -1937,11 +2177,79 @@ theorem headline_open_now (P : Params ι) (ck : Gpu.Checkpoint ι) (ts : List St
   · simp only [List.mem_map] at hs
     obtain ⟨_, _, rfl⟩ := hs
     decide
+  · exact hE s (Evidence.chainEvidence_status_mem hs)
+  · simp only [List.mem_map] at hs
+    obtain ⟨p, _, rfl⟩ := hs
+    rw [premiseStatus_untested]; decide
   · obtain ⟨a, _, hs⟩ := List.mem_flatMap.1 hs
-    rw [armClaims_untested a s hs]; decide
+    rcases armClaims_cases (logsEv E) a s hs with h | h
+    · rw [h]; decide
+    · exact hE s h
   · simp only [intentStatuses, List.mem_map] at hs
     obtain ⟨p, _, rfl⟩ := hs
-    rw [pendingStatus_now]; decide
+    rw [pendingStatus_ev]; decide
+
+/-- **The step-token log is replaceable by any non-refuting one**: replace it and keep every other recorded log, and
+the gen-1 headline is `open` (round 7's statement that this log was the only blocker; since round 8 today's log is
+itself such a log, `stepTokens_now_not_refuted`, and `headline_open_now` is the direct statement). -/
+theorem headline_open_of_stepTokens (P : Params ι) (xs : List (Core.Observation Scmd.Evidence.StepTokens.surface))
+    (hx : Evidence.stepTokensStatus { stepTokens := xs } ≠ .refuted) (ck : Gpu.Checkpoint ι) (ts : List String)
+    (st : String → List String) (k : Nat) (cardOf : String → Card × Card) (cert : Option (HeadlineCert P))
+    (hrec : P.corpus.flat.recorded.map Scmd.Corpus.Digest.hex = some Scmd.Corpus.pinnedDatabaseId)
+    (hart : Scmd.Corpus.articleVerdicts P.corpus.flat (Scmd.Corpus.hexDigest? Scmd.Corpus.pinnedDatabaseId) =
+      Scmd.Corpus.v6bArticles)
+    (hrel : P.corpus.release = Scmd.Corpus.pinnedRelease) (hbeta : P.corpus.beta = Scmd.Corpus.betaRelease)
+    (hP : Scmd.Corpus.Parity.ParityHolds P.parity) :
+    headlineTier P (logsEv { stepTokens := xs }) (gen1Headline ck ts st k cardOf) cert = .open := by
+  apply headline_open_of_ev P _ _ ck ts st k cardOf cert hrec hart hrel hbeta hP
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, _⟩ := Evidence.literal_statuses_now
+  obtain ⟨d1, d2, d3, d4, d5, d6, d7, d8, d9⟩ := Evidence.disk_statuses_now
+  intro s hs
+  rw [Evidence.evidenceStatuses_eq] at hs
+  have e1 : Evidence.hashesStatus { stepTokens := xs } = .corroborated := h1
+  have e2 : Evidence.layoutStatus { stepTokens := xs } = .corroborated := h2
+  have e3 : Evidence.ruleStatus { stepTokens := xs } = .corroborated := h3
+  have e4 : Evidence.trainRowsStatus { stepTokens := xs } = .corroborated := h4
+  have e5 : Evidence.grammarStatus { stepTokens := xs } = .corroborated := h5
+  have e6 : Evidence.sidecarStatus { stepTokens := xs } = .corroborated := h6
+  have e7 : Evidence.goldStatus { stepTokens := xs } = .corroborated := h7
+  have f1 : Evidence.bucketsStatus { stepTokens := xs } = .untested := d1
+  have f2 : Evidence.checkpointStatus { stepTokens := xs } = .untested := d2
+  have f3 : Evidence.assemblyStatus { stepTokens := xs } = .untested := d3
+  have f4 : Evidence.loadsStatus { stepTokens := xs } = .untested := d4
+  have f5 : Evidence.populationStatus { stepTokens := xs } = .untested := d5
+  have f6 : Evidence.decodeStatus { stepTokens := xs } = .untested := d6
+  have f7 : Evidence.denseStatus { stepTokens := xs } = .untested := d7
+  have f8 : Evidence.textGuardStatus { stepTokens := xs } = .untested := d8
+  have f9 : Evidence.depsRemovedStatus { stepTokens := xs } = .untested := d9
+  rw [e1, e2, e3, e4, e5, e6, e7, f1, f2, f3, f4, f5, f6, f7, f8, f9] at hs
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hs
+  rcases hs with h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h <;>
+    (subst h; first | exact hx | decide)
+
+/-- **Today's gen-1 headline is exactly `open`** — for any allocation of cards, checkpoint, population and
+certificate, at a model state the 2026-10-24 corpus observations corroborate and where the D-B5 parity holds. No log
+refutes: the nine Lean-literal evidence logs replay corroborated (#11 included, since round 8 prices a step from its
+drained canvases), the ten disk logs are `untested` in the kernel's view (`Evidence.evidenceStatuses_now`), and
+every observed registry link corroborates. What holds it at `open` is `headline_open_reasons` — permanently the
+GPU-ideal premise (R-LP-2). It replaces round 7's `headline_failed_now`, which no longer holds. -/
+theorem headline_open_now (P : Params ι) (ck : Gpu.Checkpoint ι) (ts : List String) (st : String → List String)
+    (k : Nat) (cardOf : String → Card × Card) (cert : Option (HeadlineCert P))
+    (hrec : P.corpus.flat.recorded.map Scmd.Corpus.Digest.hex = some Scmd.Corpus.pinnedDatabaseId)
+    (hart : Scmd.Corpus.articleVerdicts P.corpus.flat (Scmd.Corpus.hexDigest? Scmd.Corpus.pinnedDatabaseId) =
+      Scmd.Corpus.v6bArticles)
+    (hrel : P.corpus.release = Scmd.Corpus.pinnedRelease) (hbeta : P.corpus.beta = Scmd.Corpus.betaRelease)
+    (hP : Scmd.Corpus.Parity.ParityHolds P.parity) :
+    headlineTier P logsNow (gen1Headline ck ts st k cardOf) cert = .open :=
+  headline_open_of_ev P {} Evidence.evidenceStatuses_now ck ts st k cardOf cert hrec hart hrel hbeta hP
+
+/-- **Today's #11 log, the hypothesis `headline_open_of_stepTokens` asks for**: the recorded step-token log does not
+refute (it corroborates, 300/300). -/
+theorem stepTokens_now_not_refuted :
+    Evidence.stepTokensStatus { stepTokens := Scmd.Evidence.StepTokens.log20261024 } ≠ .refuted := by
+  rw [show Evidence.stepTokensStatus { stepTokens := Scmd.Evidence.StepTokens.log20261024 } = .corroborated from
+    Scmd.Evidence.StepTokens.log20261024_status]
+  decide
 
 /-! ## 8. One verdict type from the verifier to the score -/
 

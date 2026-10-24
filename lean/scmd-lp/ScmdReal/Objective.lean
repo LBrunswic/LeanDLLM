@@ -644,19 +644,21 @@ open scoped Classical in
 def ptrGoldCount (cfg : ObjConfig) {L n : ℕ} (e : Example L n) (d : Draw L) : ℕ :=
   (Finset.univ.filter (fun i => d.scored i = true ∧ Scmd.Geometry.vOut ≤ (target cfg e i).val)).card
 
-/-! ## 7c. Distributional claims (stated, not proved) -/
+/-! ## 7c. Distributional claims (stated here; proved in `ScmdReal/Proofs/Objective.lean`) -/
 
 /-- The product-Bernoulli law of the mask bits: the weight `Π_i (mask_prob t if m_i else 1 − mask_prob t)`. -/
 def maskLaw {L : ℕ} (t : ℝ) (m : Fin L → Bool) : ℝ := ∏ i, if m i then maskProb t else 1 - maskProb t
 
-/-- open: with `u_i` i.i.d. uniform on `[0, 1)`, `maskBits t u` has law `maskLaw t` — i.e. the mask bits are
+/-- **Closed** (#35, `ScmdReal.Objective.Proofs.maskBitsBernoulli_holds`, `Measure.pi`): with `u_i` i.i.d. uniform on
+`[0, 1)`, `maskBits t u` has law `maskLaw t` — i.e. the mask bits are
 i.i.d. Bernoulli(`t`) (`noise.py:378-391`; the uniforms' i.i.d.-ness is torch's generator, outside this repo). -/
 def MaskBitsBernoulliClaim : Prop :=
   ∀ (L : ℕ) (t : ℝ), TimeOk t → ∀ m : Fin L → Bool,
     MeasureTheory.volume {u : Fin L → ℝ | (∀ i, u i ∈ Set.Ico (0 : ℝ) 1) ∧ maskBits t u = m} =
       ENNReal.ofReal (maskLaw t m)
 
-/-- open: the NELBO estimator is unbiased under a context-independent stub — for costs `c_i`,
+/-- **Closed** (#36, `ScmdReal.Objective.Proofs.nelboUnbiased_holds`): the NELBO estimator is unbiased under a
+context-independent stub — for costs `c_i`,
 `Σ_m maskLaw t m · Σ_{i : m_i} (1/t) c_i = Σ_i c_i` at every `t ∈ (0, 1]` (the `[S10]` closed form,
 `tests/unit/test_model_nelbo.py`; for block rows, `noise.py:551-565`'s `n · w(t)` identity). -/
 def NelboUnbiasedClaim : Prop :=

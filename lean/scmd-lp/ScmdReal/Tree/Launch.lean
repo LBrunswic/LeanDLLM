@@ -1,6 +1,7 @@
 import ScmdReal.Gpu.Launch
 import Scmd.Tree.Launch
 import Scmd.Score
+import Scmd.Score.External
 /-!
 # Tree.Launch — the A4 lane's training and draw launches over the GPU actuator's `Launch` / `DrawLaunch`
 
@@ -65,6 +66,10 @@ theorem tree_tiers_placement :
     node1Tiers.contains "pilot40m-tree" = true ∧ node1Tiers.contains "pilot40m-tree-ar" = true ∧
     (∀ h ∈ hostTiers, ∀ t ∈ ["pilot40m-tree-ext", "pilot40m-tree-pe", "pilot40m-tree-anc", a4DraftTier],
       h.2.contains t = false) := by decide
+
+/-- The tree tier the lane names is the draft stanza's a4 key — the explicit placeholder (no v6 tree config). -/
+theorem a4DraftTier_is_stanza_key : a4DraftTier = Scmd.Score.External.a4PlaceholderTier ∧
+    Scmd.Score.External.s50DraftStanza.armsByTier.lookup a4DraftTier = some "a4" := by decide +kernel
 
 /-! ## 2. The draw launch -/
 

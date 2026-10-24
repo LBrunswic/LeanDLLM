@@ -361,7 +361,8 @@ def Card.handoffFields (c : Card) : String × String := (c.key, c.tokenizerId)
 
 theorem pinnedCard_handoffFields : pinnedCard.handoffFields = ("cst2k", cst2kV6Id) := by decide +kernel
 
-/-- **Open**: `tokenizer_id` derives. With `idOf` the real `tokenizer_id_of` (sha256 of the canonical card
+/-- **Evidenced** (#2, `Scmd.Evidence.Hashes.HashLink`, the script re-run; on the evidence register):
+`tokenizer_id` derives. With `idOf` the real `tokenizer_id_of` (sha256 of the canonical card
 without its id, then `name \0 sha256(file)` for `symbols.json`, `tokenizer.json`, `tokens.json`, sorted),
 `canon` the committed card's canonical JSON without the id and `files` the three files' sha256 digests,
 the pinned id is `idOf canon files`. Re-derived in Python on 2026-10-24 (`1fe53b24…`); not computed here.

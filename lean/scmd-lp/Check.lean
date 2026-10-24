@@ -15,7 +15,7 @@ declared in one of those modules, carries a source range (so it is written in th
 `mk.inj` or an equation lemma), and is not private. Prop-valued structure fields (`Draws.Lawful.inject_shown`, …)
 are theorems by that test and are listed too. Re-generate after adding a theorem:
 
-    lake env lean gen.lean     # writes /tmp/lp2gen/{theorems,private}.tsv, from which this file is written
+    lake env lean tools/checkgen/gen.lean   # writes /tmp/lp2gen/{theorems,private}.tsv; then tools/checkgen/assemble.py (tools/checkgen/README.md)
 
 where `gen.lean` is (one `#print axioms` line per `theorems.tsv` row, grouped by module):
 
@@ -56,14 +56,20 @@ def ours (m : Name) : Bool :=
 ```
 
 A theorem may depend on `propext`, `Classical.choice` and `Quot.sound` and nothing else; any other axiom in the
-output is a defect. The file ends with the open-claim check (`claimApps` and the `#eval` after it): every entry of the
-open-claim lists names its own declaration, and every `…Claim` definition is on a list; it raises an error otherwise. Private theorems cannot be named from here and are covered through the public theorems that use
+output is a defect. `ScmdReal.Gpu.ObservableHeavy` (three `decide +kernel` checks of the example control bundle, each
+over 16 GB to kernel-check) is not imported by the `ScmdReal` root and so not listed here. The file ends with the
+register check (`appsOf`, `carried`, `mentions` and the `#eval` after them): every entry of the open, evidenced,
+closed and refuted claim registers and of the premises register names its own declaration; every carried theorem is
+a theorem whose type mentions the claim it closes or refutes; a refuted claim's replacement is open; a closure's
+premises are registered; no premise is a claim; and every `…Claim` definition is on a register. It raises an error
+otherwise. Private theorems cannot be named from here and are covered through the public theorems that use
 them:
   `Core.Core` _private.Core.Core.0.Core.foldl_failed
   `Core.Core` _private.Core.Core.0.Core.join_status_ne_kernel
   `Scmd.Assembly.External` _private.Scmd.Assembly.External.0.Scmd.Assembly.External.mapM_ok
   `Scmd.Assembly.External` _private.Scmd.Assembly.External.0.Scmd.Assembly.External.spe_bounds
   `Scmd.Score.External` _private.Scmd.Score.External.0.Scmd.Score.External.readVerdicts_foldl
+  `ScmdReal.Evidence.DiffAssembly` _private.ScmdReal.Evidence.DiffAssembly.0.ScmdReal.Evidence.DiffAssembly.mapM_ok_of
 -/
 
 
@@ -118,6 +124,7 @@ them:
 #print axioms Scmd.Assembly.External.model_exact
 #print axioms Scmd.Assembly.External.pinnedHeader_matches_manifest
 #print axioms Scmd.Assembly.External.positionAfter_counters
+#print axioms Scmd.Assembly.External.priceQ_dense
 #print axioms Scmd.Assembly.External.stepBatches_from_assembly
 #print axioms Scmd.Assembly.External.subModelStatus_untested
 #print axioms Scmd.Assembly.External.tokensPerExample_gen1
@@ -172,6 +179,100 @@ them:
 #print axioms Scmd.Corpus.Parity.sufficiencyCmd_in_domain
 #print axioms Scmd.Corpus.Parity.sufficiency_agree_off_exceptions
 
+-- Scmd/Evidence/DiffAssembly.lean
+#print axioms Scmd.Evidence.DiffAssembly.load_real
+#print axioms Scmd.Evidence.DiffAssembly.replayBatch_map
+#print axioms Scmd.Evidence.DiffAssembly.replayLoad_map
+
+-- Scmd/Evidence/DiffBuckets.lean
+#print axioms Scmd.Evidence.DiffBuckets.claim_of_link
+#print axioms Scmd.Evidence.DiffBuckets.replay_map
+#print axioms Scmd.Evidence.DiffBuckets.sanity_status
+
+-- Scmd/Evidence/DiffCheckpoint.lean
+#print axioms Scmd.Evidence.DiffCheckpoint.bucketedDigest_bytes
+#print axioms Scmd.Evidence.DiffCheckpoint.bucketedOrderA_eq
+#print axioms Scmd.Evidence.DiffCheckpoint.chunksOfA_eq
+#print axioms Scmd.Evidence.DiffCheckpoint.claim_of_link
+#print axioms Scmd.Evidence.DiffCheckpoint.epochStreamA_eq
+#print axioms Scmd.Evidence.DiffCheckpoint.indexDigest_bytes
+#print axioms Scmd.Evidence.DiffCheckpoint.orderWith_eq
+#print axioms Scmd.Evidence.DiffCheckpoint.positionWith_eq
+#print axioms Scmd.Evidence.DiffCheckpoint.shuffleA_eq
+
+-- Scmd/Evidence/DiffCommon.lean
+#print axioms Scmd.Evidence.status_foldl
+#print axioms Scmd.Evidence.status_tally
+#print axioms Scmd.Evidence.tallyOf_foldl
+
+-- Scmd/Evidence/DiffDecode.lean
+#print axioms Scmd.Evidence.DiffDecode.decode_real
+
+-- Scmd/Evidence/DiffDense.lean
+#print axioms Scmd.Evidence.DiffDense.invariant_of_link
+#print axioms Scmd.Evidence.DiffDense.replay_map
+#print axioms Scmd.Evidence.DiffDense.sanity
+
+-- Scmd/Evidence/DiffDepsRemoved.lean
+#print axioms Scmd.Evidence.DiffDepsRemoved.allOff_of_link
+#print axioms Scmd.Evidence.DiffDepsRemoved.replay_map
+
+-- Scmd/Evidence/DiffRegistry.lean
+#print axioms Scmd.Evidence.DiffRegistry.entries_length
+
+-- Scmd/Evidence/DiffTextGuard.lean
+#print axioms Scmd.Evidence.DiffTextGuard.refines_of_link
+#print axioms Scmd.Evidence.DiffTextGuard.replay_map
+#print axioms Scmd.Evidence.DiffTextGuard.sanity_status
+
+-- Scmd/Evidence/Exact.lean
+#print axioms Scmd.Evidence.Exact.model_exact
+#print axioms Scmd.Evidence.Exact.observed_eq
+
+-- Scmd/Evidence/Hashes.lean
+#print axioms Scmd.Evidence.Hashes.log20261024_all_corroborating
+#print axioms Scmd.Evidence.Hashes.log20261024_status
+#print axioms Scmd.Evidence.Hashes.tokIdDerives_of_link
+#print axioms Scmd.Evidence.Hashes.viewIdDerives_of_link
+
+-- Scmd/Evidence/StepTokens.lean
+#print axioms Scmd.Evidence.StepTokens.claim_of_link
+#print axioms Scmd.Evidence.StepTokens.denseLog_all_refuting
+#print axioms Scmd.Evidence.StepTokens.denseLog_refuted
+#print axioms Scmd.Evidence.StepTokens.log20261024_all_corroborating
+#print axioms Scmd.Evidence.StepTokens.log20261024_length
+#print axioms Scmd.Evidence.StepTokens.log20261024_status
+#print axioms Scmd.Evidence.StepTokens.microExamples
+#print axioms Scmd.Evidence.StepTokens.step1_price
+#print axioms Scmd.Evidence.StepTokens.step_of_link
+
+-- Scmd/Evidence/TrainRows.lean
+#print axioms Scmd.Evidence.TrainRows.log20261024_all_corroborating
+#print axioms Scmd.Evidence.TrainRows.log20261024_status
+#print axioms Scmd.Evidence.TrainRows.pinnedObs_consistent
+#print axioms Scmd.Evidence.TrainRows.trainRowsStat_of_link
+
+-- Scmd/Evidence/Tree.lean
+#print axioms Scmd.Evidence.Tree.claim_of_contractOn
+#print axioms Scmd.Evidence.Tree.contractOn_of_count
+#print axioms Scmd.Evidence.Tree.gDomain_v5e
+#print axioms Scmd.Evidence.Tree.goldDoc_passes
+#print axioms Scmd.Evidence.Tree.goldLinkV5e_of
+#print axioms Scmd.Evidence.Tree.goldLogV5e_status
+#print axioms Scmd.Evidence.Tree.goldLog_status
+#print axioms Scmd.Evidence.Tree.goldTreeDoc_refused_s50
+#print axioms Scmd.Evidence.Tree.grammarLog20261024_status
+#print axioms Scmd.Evidence.Tree.sidecarLinkV5e_of
+#print axioms Scmd.Evidence.Tree.sidecarLogV5e_status
+#print axioms Scmd.Evidence.Tree.sidecarLog_status
+#print axioms Scmd.Evidence.Tree.sidecarManifest_fitted
+
+-- Scmd/Evidence/View.lean
+#print axioms Scmd.Evidence.View.layoutLog20261024_status
+#print axioms Scmd.Evidence.View.ruleLog20261024_status
+#print axioms Scmd.Evidence.View.slotLayoutOn_of_count
+#print axioms Scmd.Evidence.View.universeRule_of_link
+
 -- Scmd/Geometry.lean
 #print axioms Scmd.Geometry.heads_divide
 #print axioms Scmd.Geometry.inDim_eq
@@ -191,13 +292,14 @@ them:
 #print axioms Scmd.Pressures.decided_near
 #print axioms Scmd.Pressures.draws_resolves
 #print axioms Scmd.Pressures.draws_tolerant
+#print axioms Scmd.Pressures.floatIeee
 #print axioms Scmd.Pressures.gold_not_tolerant_round2
 #print axioms Scmd.Pressures.gold_real
 #print axioms Scmd.Pressures.gold_tolerant
 #print axioms Scmd.Pressures.headlineDecided_tolerant
 #print axioms Scmd.Pressures.headline_real
 #print axioms Scmd.Pressures.headline_unresolved_default_gates
-#print axioms Scmd.Pressures.headline_unresolved_under_draft
+#print axioms Scmd.Pressures.headline_unresolved_under_draft_47b70ba
 #print axioms Scmd.Pressures.inputsOf_run
 #print axioms Scmd.Pressures.key_of_matchesIn
 #print axioms Scmd.Pressures.le_foldl_min
@@ -216,11 +318,14 @@ them:
 #print axioms Scmd.Pressures.nearTrace_length
 #print axioms Scmd.Pressures.near_accepted
 #print axioms Scmd.Pressures.near_unverified
+#print axioms Scmd.Pressures.notBlind_of_beq
 #print axioms Scmd.Pressures.parity_source
 #print axioms Scmd.Pressures.preLean_ne_unverified
 #print axioms Scmd.Pressures.ptrGuard_prefix
 #print axioms Scmd.Pressures.ptrGuard_short
 #print axioms Scmd.Pressures.ptrNotBlind_resolves
+#print axioms Scmd.Pressures.ptrNotBlind_tolerant
+#print axioms Scmd.Pressures.ptrNotBlind_tolerant_holds
 #print axioms Scmd.Pressures.round6_at_bar
 #print axioms Scmd.Pressures.round6_tie_even
 #print axioms Scmd.Pressures.runTokenizerHandoff_fails
@@ -231,6 +336,9 @@ them:
 #print axioms Scmd.Pressures.shardVocab_pilot_resolves
 #print axioms Scmd.Pressures.shardVocab_tolerant
 #print axioms Scmd.Pressures.sources_known
+#print axioms Scmd.Pressures.stepRow_beq_ptr
+#print axioms Scmd.Pressures.stepRows_beq_mem
+#print axioms Scmd.Pressures.unpacked_compare_eq_congr
 #print axioms Scmd.Pressures.unverified_real
 #print axioms Scmd.Pressures.unverified_resolves
 #print axioms Scmd.Pressures.unverified_tolerant
@@ -239,16 +347,29 @@ them:
 -- Scmd/Pressures/Rulings.lean
 #print axioms Scmd.Pressures.dB5_in_log
 #print axioms Scmd.Pressures.eq_listen_of_isListen
+#print axioms Scmd.Pressures.gpuBases_corroborated
+#print axioms Scmd.Pressures.gpuBases_rulings
 #print axioms Scmd.Pressures.pending_not_rulings
 #print axioms Scmd.Pressures.pending_untested
 #print axioms Scmd.Pressures.rGpuEps_cites_block
+#print axioms Scmd.Pressures.rLP2_cites_block
+#print axioms Scmd.Pressures.rLP3Cite_corroborated
+#print axioms Scmd.Pressures.rLP3_cites_block
 #print axioms Scmd.Pressures.replay_listen
 #print axioms Scmd.Pressures.ruling_sources_corroborated
 #print axioms Scmd.Pressures.rulings_listen
 #print axioms Scmd.Pressures.rulings_numbered
 #print axioms Scmd.Pressures.rulings_status
 #print axioms Scmd.Pressures.sourceObservations_ruling
+#print axioms Scmd.Pressures.standard_bases_not_rulings
 #print axioms Scmd.Pressures.status_listen
+
+-- Scmd/Proofs/BudgetSound.lean
+#print axioms Scmd.Tree.Sampler.Proofs.budgetSound_false
+#print axioms Scmd.Tree.Sampler.Proofs.cx_available
+#print axioms Scmd.Tree.Sampler.Proofs.cx_fixed
+#print axioms Scmd.Tree.Sampler.Proofs.cx_legal
+#print axioms Scmd.Tree.Sampler.Proofs.cx_overshoot
 
 -- Scmd/Score.lean
 #print axioms Scmd.Score.Verdict.decodeError_not_success
@@ -281,39 +402,85 @@ them:
 
 -- Scmd/Score/External.lean
 #print axioms Scmd.Score.External.FloorCmd.argv_required
-#print axioms Scmd.Score.External.a0RunTier_not_in_draft
-#print axioms Scmd.Score.External.a0_handoff_exit
-#print axioms Scmd.Score.External.a0_handoff_exit_any_gates
-#print axioms Scmd.Score.External.a0_handoff_refused
+#print axioms Scmd.Score.External.Sha256CollisionResistant.mono
+#print axioms Scmd.Score.External.ValidityOut.rows_null
+#print axioms Scmd.Score.External.a0RunTier_in_draft
+#print axioms Scmd.Score.External.a0RunTier_not_in_draft_47b70ba
+#print axioms Scmd.Score.External.a0_handoff_control
+#print axioms Scmd.Score.External.a0_handoff_exit_47b70ba
+#print axioms Scmd.Score.External.a0_handoff_exit_any_gates_47b70ba
+#print axioms Scmd.Score.External.a0_handoff_label
+#print axioms Scmd.Score.External.a0_handoff_refused_47b70ba
 #print axioms Scmd.Score.External.a1RunTier_in_draft
+#print axioms Scmd.Score.External.a8RunTier_in_draft
+#print axioms Scmd.Score.External.acceptRule_old_fails
+#print axioms Scmd.Score.External.acceptRule_unbased_fails
 #print axioms Scmd.Score.External.accepted_is_observed
 #print axioms Scmd.Score.External.battery_length
+#print axioms Scmd.Score.External.campaignIsObserved_of_cr
+#print axioms Scmd.Score.External.campaignIsObserved_of_parts
 #print axioms Scmd.Score.External.controls_observed
+#print axioms Scmd.Score.External.decisionRows_alts
+#print axioms Scmd.Score.External.declared_tree_arm_decided_needs_control
 #print axioms Scmd.Score.External.defaultGatesStages_length
 #print axioms Scmd.Score.External.default_gates_refused
 #print axioms Scmd.Score.External.default_s50_in_domain
+#print axioms Scmd.Score.External.drawDigestFaithful_of_cr
 #print axioms Scmd.Score.External.drawVerdict_accepted
 #print axioms Scmd.Score.External.exit_observed
+#print axioms Scmd.Score.External.floorRowOf_num
 #print axioms Scmd.Score.External.floor_refuses_incomplete
+#print axioms Scmd.Score.External.gainRowsOf_num
 #print axioms Scmd.Score.External.gain_row_exact
+#print axioms Scmd.Score.External.gainsOf_arm
+#print axioms Scmd.Score.External.jobsHashCoupled_needs_verified
 #print axioms Scmd.Score.External.jobs_not_controls
+#print axioms Scmd.Score.External.jobs_observed_of_hashes
 #print axioms Scmd.Score.External.labelOf_a0
+#print axioms Scmd.Score.External.labelOf_a0_47b70ba
+#print axioms Scmd.Score.External.labelOf_a0_wpO
+#print axioms Scmd.Score.External.labelOf_draft_none_iff
 #print axioms Scmd.Score.External.mapM_none
 #print axioms Scmd.Score.External.mem_floorReach
 #print axioms Scmd.Score.External.mem_of_lookup
 #print axioms Scmd.Score.External.mem_of_lookup_gen
+#print axioms Scmd.Score.External.mem_treeArmLabels_declared
 #print axioms Scmd.Score.External.no_stanza_refused
+#print axioms Scmd.Score.External.observed_tree_arm_needs_control
+#print axioms Scmd.Score.External.passRowsOf_num
+#print axioms Scmd.Score.External.predictScore_some
 #print axioms Scmd.Score.External.predict_exit
+#print axioms Scmd.Score.External.provenance_mismatch_fails
+#print axioms Scmd.Score.External.readVerdicts3_mem
 #print axioms Scmd.Score.External.readVerdicts_mem
+#print axioms Scmd.Score.External.rowsOf_alts
 #print axioms Scmd.Score.External.rows_observed
+#print axioms Scmd.Score.External.s50Draft47b70ba_control
+#print axioms Scmd.Score.External.s50DraftWpO_control
+#print axioms Scmd.Score.External.s50DraftWpO_treeArms
+#print axioms Scmd.Score.External.s50Draft_a4_placeholder
 #print axioms Scmd.Score.External.s50Draft_control
+#print axioms Scmd.Score.External.s50Draft_treeArms
 #print axioms Scmd.Score.External.s50_not_in_default
+#print axioms Scmd.Score.External.stageKey_inj
 #print axioms Scmd.Score.External.stanzaAt_default_none
 #print axioms Scmd.Score.External.stanzaAt_mem
 #print axioms Scmd.Score.External.stanza_depends_on_gates
 #print axioms Scmd.Score.External.stanza_eq_draft
 #print axioms Scmd.Score.External.textLayer_refuses_raw_tree
+#print axioms Scmd.Score.External.treeControlOk_needs_population
+#print axioms Scmd.Score.External.treeControlOk_needs_rule
+#print axioms Scmd.Score.External.treeControlOk_none
+#print axioms Scmd.Score.External.treeControlOk_some
+#print axioms Scmd.Score.External.tree_arm_decided_needs_control
+#print axioms Scmd.Score.External.unlabelled_job_refused
+#print axioms Scmd.Score.External.unreadOf_tree
 #print axioms Scmd.Score.External.unread_undecided
+#print axioms Scmd.Score.External.validity_accept_rule
+#print axioms Scmd.Score.External.validity_armUnread
+#print axioms Scmd.Score.External.verdictDigestFaithful_of_cr
+#print axioms Scmd.Score.External.verdictKey_inj
+#print axioms Scmd.Score.External.verdicts_observed_of_hashes
 
 -- Scmd/Store.lean
 #print axioms Scmd.Store.CheckpointMeta.schema_zero_ok
@@ -385,9 +552,15 @@ them:
 #print axioms Scmd.Tree.toy_weights
 #print axioms Scmd.Tree.treeInputKeys_sub
 
+-- Scmd/Tree/Budget.lean
+#print axioms Scmd.Tree.Sampler.Row.root_lbInv
+
 -- Scmd/Tree/GoldControl.lean
 #print axioms Scmd.Tree.GoldControl.gold_refused_bad_pins
 #print axioms Scmd.Tree.GoldControl.passAt_is_s50
+#print axioms Scmd.Tree.GoldControl.r11Scorer
+#print axioms Scmd.Tree.GoldControl.r11Scorer_control
+#print axioms Scmd.Tree.GoldControl.r11Scorer_wpO
 #print axioms Scmd.Tree.GoldControl.reduce_empty
 #print axioms Scmd.Tree.GoldControl.reduce_pass
 #print axioms Scmd.Tree.GoldControl.ttGoldRow_missing
@@ -397,7 +570,9 @@ them:
 #print axioms Scmd.Tree.GoldControl.validity_tree_needs_control
 
 -- Scmd/Tree/Launch.lean
+#print axioms Scmd.Tree.Launch.a4DraftTier_placeholder
 #print axioms Scmd.Tree.Launch.a4Draw_admitted
+#print axioms Scmd.Tree.Launch.a4_47b70ba_had_no_config
 #print axioms Scmd.Tree.Launch.a4_has_no_config
 #print axioms Scmd.Tree.Launch.flat_draw_tree_flag_refused
 #print axioms Scmd.Tree.Launch.treeRunTiers_wf
@@ -423,27 +598,64 @@ them:
 
 -- Scmd/Verify.lean
 #print axioms Scmd.Verify.Harness.verdict_classify
+#print axioms Scmd.Verify.Harness.verdict_classifyBased
 #print axioms Scmd.Verify.Harness.verdict_ne_accepted
 #print axioms Scmd.Verify.OraclePins.forRelease_ok
+#print axioms Scmd.Verify.UClass.agree_ascii
+#print axioms Scmd.Verify.UClass.ascii
 #print axioms Scmd.Verify.Verdict.ofName_name
+#print axioms Scmd.Verify.accepted_base_bounded
 #print axioms Scmd.Verify.accepted_checks
 #print axioms Scmd.Verify.accepted_sound
 #print axioms Scmd.Verify.admits_pins
+#print axioms Scmd.Verify.asciiText_mem
+#print axioms Scmd.Verify.baseBounded
+#print axioms Scmd.Verify.citationVerdict_read
+#print axioms Scmd.Verify.citesOk_based
+#print axioms Scmd.Verify.citesOk_iff
+#print axioms Scmd.Verify.citesOk_nil
+#print axioms Scmd.Verify.citesOk_of_shown
+#print axioms Scmd.Verify.citesOk_refuses
+#print axioms Scmd.Verify.citesOk_refuses_unshown_internal
+#print axioms Scmd.Verify.citesOk_search
+#print axioms Scmd.Verify.citesOk_shown
+#print axioms Scmd.Verify.classifyBased_accepted
 #print axioms Scmd.Verify.classify_accepted
 #print axioms Scmd.Verify.domain_refuses_split_release
 #print axioms Scmd.Verify.gold_proves
+#print axioms Scmd.Verify.identTokensBy_congr
+#print axioms Scmd.Verify.identToksBy_congr
+#print axioms Scmd.Verify.kernelOutside_le
+#print axioms Scmd.Verify.mem_span_snd
 #print axioms Scmd.Verify.near_accepted_iff
 #print axioms Scmd.Verify.near_unverified_iff
 #print axioms Scmd.Verify.preLean_ne_accepted
 #print axioms Scmd.Verify.preLean_noGuard
 #print axioms Scmd.Verify.preLean_refusedText
+#print axioms Scmd.Verify.refOk_iff
+#print axioms Scmd.Verify.refsInside_iff
+#print axioms Scmd.Verify.searchTacticU_ascii
+#print axioms Scmd.Verify.searchTacticU_examples
+#print axioms Scmd.Verify.searchTactic_clean
+#print axioms Scmd.Verify.searchTactic_exact
+#print axioms Scmd.Verify.searchTactic_field
+#print axioms Scmd.Verify.searchTactic_simp_all
+#print axioms Scmd.Verify.search_not_accepted
 #print axioms Scmd.Verify.semVerdict_accepted
 #print axioms Scmd.Verify.semVerdict_credited
 #print axioms Scmd.Verify.semVerdict_unverified
+#print axioms Scmd.Verify.shown_allowed
+#print axioms Scmd.Verify.spanLoop_congr
+#print axioms Scmd.Verify.spanLoop_snd
+#print axioms Scmd.Verify.span_congr
+#print axioms Scmd.Verify.textGuardU_ascii
+#print axioms Scmd.Verify.textGuardU_examples
 #print axioms Scmd.Verify.textGuard_clean
 #print axioms Scmd.Verify.textGuard_guillemet
 #print axioms Scmd.Verify.textGuard_native
 #print axioms Scmd.Verify.textGuard_sorry
+#print axioms Scmd.Verify.unpresented_not_accepted
+#print axioms Scmd.Verify.unshown_internal_not_accepted
 #print axioms Scmd.Verify.unverified_predicted
 
 -- Scmd/Verify/Observable.lean
@@ -564,14 +776,167 @@ them:
 #print axioms ScmdReal.Arch.Tiers.v6_keys_unique
 #print axioms ScmdReal.Arch.Tiers.v6_modelled
 
+-- ScmdReal/Dv.lean
+#print axioms ScmdReal.Dv.bindLayer_tiers
+#print axioms ScmdReal.Dv.evalValue_eq
+#print axioms ScmdReal.Dv.expectedParams_dv
+#print axioms ScmdReal.Dv.numScalars_eq
+#print axioms ScmdReal.Dv.vOut_tiers
+#print axioms ScmdReal.Dv.widths_tiers
+
+-- ScmdReal/Dv/Arch.lean
+#print axioms ScmdReal.Dv.Shape.hLp
+#print axioms ScmdReal.Dv.Shape.hLt
+#print axioms ScmdReal.Dv.Shape.hLy
+#print axioms ScmdReal.Dv.bindLayer_inside
+#print axioms ScmdReal.Dv.bindStep_zero
+#print axioms ScmdReal.Dv.colOf_mask
+#print axioms ScmdReal.Dv.colOf_toCol
+#print axioms ScmdReal.Dv.decHidden_bind_zero
+#print axioms ScmdReal.Dv.decLayerAt_bind0
+#print axioms ScmdReal.Dv.dvVOut_le_nOut
+#print axioms ScmdReal.Dv.instNeZeroNatNOut
+#print axioms ScmdReal.Dv.isDeclCol_iff
+#print axioms ScmdReal.Dv.nOut_eq_layout
+#print axioms ScmdReal.Dv.supportSample_allMask_proof
+#print axioms ScmdReal.Dv.supportSample_le
+#print axioms ScmdReal.Dv.supportSample_mask
+#print axioms ScmdReal.Dv.supportSample_nonempty
+#print axioms ScmdReal.Dv.supportSample_proof_decl
+#print axioms ScmdReal.Dv.supportTrain_absent
+#print axioms ScmdReal.Dv.supportTrain_mask
+#print axioms ScmdReal.Dv.supportTrain_nonbinder
+#print axioms ScmdReal.Dv.supportTrain_nonempty
+#print axioms ScmdReal.Dv.supportTrain_proof_lt
+
+-- ScmdReal/Dv/Decode.lean
+#print axioms ScmdReal.Dv.decodeProof_error
+#print axioms ScmdReal.Dv.readCol_alloc
+#print axioms ScmdReal.Dv.readCol_proof
+#print axioms ScmdReal.Dv.readCols_cut
+
+-- ScmdReal/Dv/Equivariance.lean
+#print axioms ScmdReal.Dv.anchorAt_permute
+#print axioms ScmdReal.Dv.bindStep_relabel
+#print axioms ScmdReal.Dv.binderLive_relabel
+#print axioms ScmdReal.Dv.colOf_entryOut
+#print axioms ScmdReal.Dv.colOf_relabel
+#print axioms ScmdReal.Dv.copyRef_relabel
+#print axioms ScmdReal.Dv.decBase_permute
+#print axioms ScmdReal.Dv.decHidden_permute
+#print axioms ScmdReal.Dv.decIn_permute
+#print axioms ScmdReal.Dv.decLayerAt_permute
+#print axioms ScmdReal.Dv.declAt_relabel
+#print axioms ScmdReal.Dv.entryKind_permute
+#print axioms ScmdReal.Dv.entry_equivariant
+#print axioms ScmdReal.Dv.eq_entryOut
+#print axioms ScmdReal.Dv.isDeclCol_relabel
+#print axioms ScmdReal.Dv.jointLogits_equivariant
+#print axioms ScmdReal.Dv.jointLogits_invariant_off_entries
+#print axioms ScmdReal.Dv.kindAt_permute
+#print axioms ScmdReal.Dv.kindQ_relabel
+#print axioms ScmdReal.Dv.map_eq_some_iff
+#print axioms ScmdReal.Dv.memKeep_permute
+#print axioms ScmdReal.Dv.memory_permute
+#print axioms ScmdReal.Dv.mentM_permute
+#print axioms ScmdReal.Dv.mentT_permute
+#print axioms ScmdReal.Dv.permute_pEntry
+#print axioms ScmdReal.Dv.permute_tEntry
+#print axioms ScmdReal.Dv.pooledFinal_permute
+#print axioms ScmdReal.Dv.pooled_permute
+#print axioms ScmdReal.Dv.relabel_mask
+#print axioms ScmdReal.Dv.sCntM_permute
+#print axioms ScmdReal.Dv.sCnt_permute
+#print axioms ScmdReal.Dv.sSumM_permute
+#print axioms ScmdReal.Dv.sSum_permute
+#print axioms ScmdReal.Dv.slotEnc_permute
+#print axioms ScmdReal.Dv.slotMem_permute
+#print axioms ScmdReal.Dv.slotX_permute
+#print axioms ScmdReal.Dv.streamIn_congr_entry
+#print axioms ScmdReal.Dv.stubOf_permute
+#print axioms ScmdReal.Dv.supportSample_equivariant
+#print axioms ScmdReal.Dv.supportTrain_equivariant
+#print axioms ScmdReal.Dv.targetBinder_permute
+#print axioms ScmdReal.Dv.targetEnc_permute
+#print axioms ScmdReal.Dv.targetX_permute
+#print axioms ScmdReal.Dv.tokAt_relabel
+#print axioms ScmdReal.Dv.vecEnc_permute
+
+-- ScmdReal/Dv/Layout.lean
+#print axioms ScmdReal.Dv.Layout.alloc_isAlloc
+#print axioms ScmdReal.Dv.Layout.alloc_not_pointer
+#print axioms ScmdReal.Dv.Layout.bases_le
+#print axioms ScmdReal.Dv.Layout.col_alloc
+#print axioms ScmdReal.Dv.Layout.col_entry
+#print axioms ScmdReal.Dv.Layout.col_past
+#print axioms ScmdReal.Dv.Layout.col_proof
+#print axioms ScmdReal.Dv.Layout.col_static
+#print axioms ScmdReal.Dv.Layout.col_target
+#print axioms ScmdReal.Dv.Layout.isAlloc_iff
+#print axioms ScmdReal.Dv.Layout.nOut_eq
+#print axioms ScmdReal.Dv.Layout.specials_static
+#print axioms ScmdReal.Dv.dvVOut_eq
+#print axioms ScmdReal.Dv.layout_full_nOut
+
+-- ScmdReal/Dv/Objective.lean
+#print axioms ScmdReal.Dv.Row.coupled_D6
+#print axioms ScmdReal.Dv.Row.eosTok
+#print axioms ScmdReal.Dv.Row.maskTok
+#print axioms ScmdReal.Dv.Row.target_eq
+#print axioms ScmdReal.Dv.den_net_indep
+#print axioms ScmdReal.Dv.dvCfg_valid
+#print axioms ScmdReal.Dv.dvDen_eq
+#print axioms ScmdReal.Dv.dvNum_eq
+#print axioms ScmdReal.Dv.foldWeight_eq
+#print axioms ScmdReal.Dv.stepDen_empty
+#print axioms ScmdReal.Dv.stepDen_eq
+#print axioms ScmdReal.Dv.stepDen_eq_objective
+#print axioms ScmdReal.Dv.stepNum_eq
+#print axioms ScmdReal.Dv.stepNum_eq_objective
+#print axioms ScmdReal.Dv.sum_fin_list
+
+-- ScmdReal/Dv/Sampler.lean
+#print axioms ScmdReal.Dv.dvSampleIds_lt
+#print axioms ScmdReal.Dv.dvSample_committed
+#print axioms ScmdReal.Dv.elig_iff
+#print axioms ScmdReal.Dv.go_complete
+#print axioms ScmdReal.Dv.nElig_eq
+#print axioms ScmdReal.Dv.pointerMass_eq_all
+#print axioms ScmdReal.Dv.quota_eq
+#print axioms ScmdReal.Dv.stepCanvas_last_complete
+
+-- ScmdReal/Evidence/DiffAssembly.lean
+#print axioms ScmdReal.Evidence.DiffAssembly.batchOf_total
+#print axioms ScmdReal.Evidence.DiffAssembly.batch_of_step
+#print axioms ScmdReal.Evidence.DiffAssembly.control_of_link
+#print axioms ScmdReal.Evidence.DiffAssembly.decodeIsTok_of_link
+#print axioms ScmdReal.Evidence.DiffAssembly.depsRemoved_of_link
+#print axioms ScmdReal.Evidence.DiffAssembly.draw_of_link
+#print axioms ScmdReal.Evidence.DiffAssembly.stream_of_link
+
+-- ScmdReal/Evidence/DiffPopulation.lean
+#print axioms ScmdReal.Evidence.DiffPopulation.a0_is_pilot
+#print axioms ScmdReal.Evidence.DiffPopulation.a1_is_a1
+#print axioms ScmdReal.Evidence.DiffPopulation.domain_excludes
+#print axioms ScmdReal.Evidence.DiffPopulation.mem_of_link
+#print axioms ScmdReal.Evidence.DiffPopulation.members_of_link
+
 -- ScmdReal/Gpu.lean
 #print axioms ScmdReal.Gpu.Checkpoint.close_zero
+#print axioms ScmdReal.Gpu.DvStreamIsSourceClaim.batches
+#print axioms ScmdReal.Gpu.DvStreamIsSourceClaim.couple
+#print axioms ScmdReal.Gpu.DvStreamIsSourceClaim.decode
+#print axioms ScmdReal.Gpu.DvStreamIsSourceClaim.draw
+#print axioms ScmdReal.Gpu.DvStreamIsSourceClaim.heldout
+#print axioms ScmdReal.Gpu.DvStreamIsSourceClaim.served
 #print axioms ScmdReal.Gpu.EvalRow.close_zero
 #print axioms ScmdReal.Gpu.GpuLink.mono
 #print axioms ScmdReal.Gpu.Obs.close_mono
 #print axioms ScmdReal.Gpu.Obs.close_refl
 #print axioms ScmdReal.Gpu.Obs.close_zero
+#print axioms ScmdReal.Gpu.Setup.denAt_dv_indep
 #print axioms ScmdReal.Gpu.Setup.denAt_flat
+#print axioms ScmdReal.Gpu.Setup.dvOf_dv
 #print axioms ScmdReal.Gpu.Setup.dvOf_none
 #print axioms ScmdReal.Gpu.Setup.numAt_flat
 #print axioms ScmdReal.Gpu.StepRow.close_zero
@@ -595,8 +960,13 @@ them:
 #print axioms ScmdReal.Gpu.corrupt_others_length
 #print axioms ScmdReal.Gpu.corrupt_pick_mem
 #print axioms ScmdReal.Gpu.decayShape_f_zero
+#print axioms ScmdReal.Gpu.dvDenIndep
+#print axioms ScmdReal.Gpu.dvDenIndep_objective
 #print axioms ScmdReal.Gpu.dvDraw_predicted
 #print axioms ScmdReal.Gpu.dvLaunch_predicted
+#print axioms ScmdReal.Gpu.dvObjective
+#print axioms ScmdReal.Gpu.dvRecord_counts
+#print axioms ScmdReal.Gpu.dvTargetRecords_refused
 #print axioms ScmdReal.Gpu.forall₂_eq
 #print axioms ScmdReal.Gpu.gen1Setup_matches
 #print axioms ScmdReal.Gpu.gold_controlTarget
@@ -611,6 +981,7 @@ them:
 #print axioms ScmdReal.Gpu.near0_iff
 #print axioms ScmdReal.Gpu.nearTrace_zero
 #print axioms ScmdReal.Gpu.near_iff
+#print axioms ScmdReal.Gpu.num_dvCfg_of
 #print axioms ScmdReal.Gpu.observed_eq_predict
 #print axioms ScmdReal.Gpu.pilotLaunch_proofEos
 #print axioms ScmdReal.Gpu.pilotLaunch_schedR
@@ -622,6 +993,7 @@ them:
 #print axioms ScmdReal.Gpu.s50_toSampler
 #print axioms ScmdReal.Gpu.specials_le
 #print axioms ScmdReal.Gpu.stepRow_loss
+#print axioms ScmdReal.Gpu.stepRow_loss_dv
 #print axioms ScmdReal.Gpu.targetRecords_depsRemoved
 #print axioms ScmdReal.Gpu.trainStep_loss_exact
 #print axioms ScmdReal.Gpu.tryStep_row
@@ -643,6 +1015,10 @@ them:
 #print axioms ScmdReal.Gpu.Discrete.Agrees.target
 #print axioms ScmdReal.Gpu.Discrete.DSetup.tryStep_nonfinite
 #print axioms ScmdReal.Gpu.Discrete.DSetup.tryStep_nonfinite_diverges
+#print axioms ScmdReal.Gpu.Discrete.Deciders.batches_sound
+#print axioms ScmdReal.Gpu.Discrete.Deciders.matchOk_sound
+#print axioms ScmdReal.Gpu.Discrete.Deciders.stepOk_spec
+#print axioms ScmdReal.Gpu.Discrete.agreesComputable_of
 #print axioms ScmdReal.Gpu.Discrete.ckptOf_D
 #print axioms ScmdReal.Gpu.Discrete.controlRecords_D
 #print axioms ScmdReal.Gpu.Discrete.discrete_of_ideal
@@ -711,20 +1087,21 @@ them:
 #print axioms ScmdReal.Gpu.Observable.f64_one
 #print axioms ScmdReal.Gpu.Observable.f64_tenth
 #print axioms ScmdReal.Gpu.Observable.mapM_toCkpt_D
-#print axioms ScmdReal.Gpu.Observable.readRaw_control_needs_manifest
-#print axioms ScmdReal.Gpu.Observable.readRaw_exampleControl
+#print axioms ScmdReal.Gpu.Observable.readWith_discrete
+#print axioms ScmdReal.Gpu.Observable.toCkpt_D
+
+-- ScmdReal/Gpu/ObservableChecks.lean
 #print axioms ScmdReal.Gpu.Observable.readRaw_exampleDraws
 #print axioms ScmdReal.Gpu.Observable.readRaw_exampleLogits
 #print axioms ScmdReal.Gpu.Observable.readRaw_exampleLoss
 #print axioms ScmdReal.Gpu.Observable.readRaw_nan
 #print axioms ScmdReal.Gpu.Observable.readRaw_trailing
-#print axioms ScmdReal.Gpu.Observable.readWith_discrete
 #print axioms ScmdReal.Gpu.Observable.read_exampleLoss
-#print axioms ScmdReal.Gpu.Observable.replay_discrete_control
-#print axioms ScmdReal.Gpu.Observable.replay_discrete_control_gold_refutes
+
+-- ScmdReal/Gpu/ObservableReplay.lean
+#print axioms ScmdReal.Gpu.Observable.readRaw_control_needs_manifest
 #print axioms ScmdReal.Gpu.Observable.replay_discrete_eval_refusal
 #print axioms ScmdReal.Gpu.Observable.replay_discrete_refusal
-#print axioms ScmdReal.Gpu.Observable.toCkpt_D
 
 -- ScmdReal/Objective.lean
 #print axioms ScmdReal.Objective.Draw.scored_none
@@ -815,6 +1192,7 @@ them:
 #print axioms ScmdReal.Pipeline.Handoff.ok_false_of
 #print axioms ScmdReal.Pipeline.HeadlineCert.nonempty
 #print axioms ScmdReal.Pipeline.HeadlineCert.resolves
+#print axioms ScmdReal.Pipeline.Params.agrees
 #print axioms ScmdReal.Pipeline.Use.mem_statuses
 #print axioms ScmdReal.Pipeline.Use.status_mem
 #print axioms ScmdReal.Pipeline.Use.untested_of_uncovered
@@ -822,20 +1200,27 @@ them:
 #print axioms ScmdReal.Pipeline.a1_handoff_ok
 #print axioms ScmdReal.Pipeline.a4_draw_refused_third
 #print axioms ScmdReal.Pipeline.a4_draw_uncovered
-#print axioms ScmdReal.Pipeline.a4_gpu_link_open
+#print axioms ScmdReal.Pipeline.a4_gpu_ideal_premise
+#print axioms ScmdReal.Pipeline.a4_v6_obligations_open
 #print axioms ScmdReal.Pipeline.a8_handoff_score_fails
 #print axioms ScmdReal.Pipeline.a8_train_uncovered
 #print axioms ScmdReal.Pipeline.allClaimNames_nodup
 #print axioms ScmdReal.Pipeline.answersTo_now
+#print axioms ScmdReal.Pipeline.armClaims_cases
 #print axioms ScmdReal.Pipeline.armClaims_mem
-#print axioms ScmdReal.Pipeline.armClaims_untested
 #print axioms ScmdReal.Pipeline.armUse_mem
+#print axioms ScmdReal.Pipeline.armUses_untested_ev
 #print axioms ScmdReal.Pipeline.armUses_untested_now
 #print axioms ScmdReal.Pipeline.cardDomain_le
 #print axioms ScmdReal.Pipeline.card_untested_now
+#print axioms ScmdReal.Pipeline.census
 #print axioms ScmdReal.Pipeline.chainClaims_length
 #print axioms ScmdReal.Pipeline.chainClaims_untested_mem
+#print axioms ScmdReal.Pipeline.chainEvidence_mem
+#print axioms ScmdReal.Pipeline.chainPremise_mem
+#print axioms ScmdReal.Pipeline.closedClaims_length
 #print axioms ScmdReal.Pipeline.controlUse_mem
+#print axioms ScmdReal.Pipeline.controlUses_untested_ev
 #print axioms ScmdReal.Pipeline.controlUses_untested_now
 #print axioms ScmdReal.Pipeline.control_observed_on_card
 #print axioms ScmdReal.Pipeline.corpusLog_status
@@ -863,20 +1248,27 @@ them:
 #print axioms ScmdReal.Pipeline.gen1_default_gates_fails
 #print axioms ScmdReal.Pipeline.gen1_headline_failed_of_parity_refuted
 #print axioms ScmdReal.Pipeline.gen1_headline_rests_on_parity
+#print axioms ScmdReal.Pipeline.gen1_population_per_arm
 #print axioms ScmdReal.Pipeline.gen1_refused_on_cards
 #print axioms ScmdReal.Pipeline.gen1_rests_on_lane
+#print axioms ScmdReal.Pipeline.gpuIdeal_chainPremise
 #print axioms ScmdReal.Pipeline.gpuLink_restricts
 #print axioms ScmdReal.Pipeline.handoff_covers_plan
 #print axioms ScmdReal.Pipeline.headlinePending_pending
+#print axioms ScmdReal.Pipeline.headline_capped_by_premise
+#print axioms ScmdReal.Pipeline.headline_failed_of_evidence_refuted
 #print axioms ScmdReal.Pipeline.headline_failed_of_gpu_refuted
 #print axioms ScmdReal.Pipeline.headline_failed_of_misrendered
 #print axioms ScmdReal.Pipeline.headline_failed_of_refuted
 #print axioms ScmdReal.Pipeline.headline_not_kernel
 #print axioms ScmdReal.Pipeline.headline_open_now
+#print axioms ScmdReal.Pipeline.headline_open_of_ev
 #print axioms ScmdReal.Pipeline.headline_open_of_intent_now
 #print axioms ScmdReal.Pipeline.headline_open_of_pending
+#print axioms ScmdReal.Pipeline.headline_open_of_stepTokens
 #print axioms ScmdReal.Pipeline.headline_open_or_failed
 #print axioms ScmdReal.Pipeline.headline_open_or_failed_now
+#print axioms ScmdReal.Pipeline.headline_open_reasons
 #print axioms ScmdReal.Pipeline.headline_rests_on_release
 #print axioms ScmdReal.Pipeline.headline_source_pending
 #print axioms ScmdReal.Pipeline.headline_uncovered_open
@@ -886,16 +1278,20 @@ them:
 #print axioms ScmdReal.Pipeline.intentUse_covered
 #print axioms ScmdReal.Pipeline.join_ge_left
 #print axioms ScmdReal.Pipeline.join_ge_right
+#print axioms ScmdReal.Pipeline.lane_statuses_untested
 #print axioms ScmdReal.Pipeline.lane_wired
 #print axioms ScmdReal.Pipeline.launchOn_eq
 #print axioms ScmdReal.Pipeline.link_restrict
+#print axioms ScmdReal.Pipeline.logsNow_eq
 #print axioms ScmdReal.Pipeline.mem_headlineStatuses_of_use
-#print axioms ScmdReal.Pipeline.no_cert_under_draft
+#print axioms ScmdReal.Pipeline.no_cert_under_draft_47b70ba
+#print axioms ScmdReal.Pipeline.pendingStatus_ev
 #print axioms ScmdReal.Pipeline.pendingStatus_now
 #print axioms ScmdReal.Pipeline.pilotV6_refused_on_every_card
 #print axioms ScmdReal.Pipeline.plan_covers
 #print axioms ScmdReal.Pipeline.plan_flow
 #print axioms ScmdReal.Pipeline.plan_owners
+#print axioms ScmdReal.Pipeline.premiseStatus_untested
 #print axioms ScmdReal.Pipeline.pressureIndex_registered
 #print axioms ScmdReal.Pipeline.pressureIndex_sources
 #print axioms ScmdReal.Pipeline.pressureIndex_sources_known
@@ -919,7 +1315,12 @@ them:
 #print axioms ScmdReal.Pipeline.stage_externals_registered
 #print axioms ScmdReal.Pipeline.stanzaRead_47b70ba
 #print axioms ScmdReal.Pipeline.stanzaRead_eq
+#print axioms ScmdReal.Pipeline.stepTokens_blame
+#print axioms ScmdReal.Pipeline.stepTokens_now_not_refuted
 #print axioms ScmdReal.Pipeline.verify_score_chain
+
+-- ScmdReal/Pipeline/Claims.lean
+#print axioms ScmdReal.Pipeline.TheoremRef.thm
 
 -- ScmdReal/Pipeline/Config.lean
 #print axioms ScmdReal.Pipeline.Gate.gate_real
@@ -937,9 +1338,146 @@ them:
 #print axioms ScmdReal.Pipeline.cards_match_launch
 #print axioms ScmdReal.Pipeline.hostname_ne_host
 
+-- ScmdReal/Pipeline/Evidence.lean
+#print axioms ScmdReal.Pipeline.Evidence.chainEvidence_length
+#print axioms ScmdReal.Pipeline.Evidence.chainEvidence_status_mem
+#print axioms ScmdReal.Pipeline.Evidence.chainEvidence_statuses_now
+#print axioms ScmdReal.Pipeline.Evidence.depsRemoved_status_mem
+#print axioms ScmdReal.Pipeline.Evidence.disk_statuses_now
+#print axioms ScmdReal.Pipeline.Evidence.evidenceStatuses_eq
+#print axioms ScmdReal.Pipeline.Evidence.evidenceStatuses_now
+#print axioms ScmdReal.Pipeline.Evidence.laneEvidence_length
+#print axioms ScmdReal.Pipeline.Evidence.laneEvidence_status_mem
+#print axioms ScmdReal.Pipeline.Evidence.laneEvidence_statuses_now
+#print axioms ScmdReal.Pipeline.Evidence.literal_statuses_now
+#print axioms ScmdReal.Pipeline.Evidence.populationArmStatus_cases
+#print axioms ScmdReal.Pipeline.Evidence.population_status_mem
+
 -- ScmdReal/Pipeline/Observable.lean
 #print axioms ScmdReal.Pipeline.Observable.parse_example
 #print axioms ScmdReal.Pipeline.Observable.parse_inline
+
+-- ScmdReal/Proofs/Agrees.lean
+#print axioms ScmdReal.Gpu.Discrete.Proofs.agreesComputable
+#print axioms ScmdReal.Gpu.Discrete.Proofs.agreesOf
+#print axioms ScmdReal.Gpu.Discrete.Proofs.agreesOf_flat
+#print axioms ScmdReal.Gpu.Discrete.Proofs.agrees_all
+#print axioms ScmdReal.Gpu.Discrete.Proofs.agrees_of_eq
+#print axioms ScmdReal.Gpu.Discrete.Proofs.arDen_congr
+#print axioms ScmdReal.Gpu.Discrete.Proofs.denSignIndep_all
+#print axioms ScmdReal.Gpu.Discrete.Proofs.denSignIndep_flat
+#print axioms ScmdReal.Gpu.Discrete.Proofs.den_congr
+#print axioms ScmdReal.Gpu.Discrete.Proofs.discrete_of_ideal_computable
+#print axioms ScmdReal.Gpu.Discrete.Proofs.discrete_of_ideal_dsetupOf
+#print axioms ScmdReal.Gpu.Discrete.Proofs.lossDen_indep
+
+-- ScmdReal/Proofs/Assembly.lean
+#print axioms Scmd.Assembly.Proofs.bucketedOrderPerm_holds
+#print axioms Scmd.Assembly.Proofs.chunksOf_flatten
+#print axioms Scmd.Assembly.Proofs.filterMap_getElem?_range
+#print axioms Scmd.Assembly.Proofs.flatMap_split_perm
+#print axioms Scmd.Assembly.Proofs.flatten_chunks
+#print axioms Scmd.Assembly.Proofs.group_perm
+#print axioms Scmd.Assembly.Proofs.nodup_eraseDups
+#print axioms Scmd.Assembly.Proofs.shuffle_perm
+
+-- ScmdReal/Proofs/BudgetSoundInv.lean
+#print axioms Scmd.Tree.Sampler.Proofs.addInf_of_ge
+#print axioms Scmd.Tree.Sampler.Proofs.addNode_cons_new
+#print axioms Scmd.Tree.Sampler.Proofs.addNode_n
+#print axioms Scmd.Tree.Sampler.Proofs.addNode_openSum
+#print axioms Scmd.Tree.Sampler.Proofs.addNode_rev_lt
+#print axioms Scmd.Tree.Sampler.Proofs.addNode_rev_new
+#print axioms Scmd.Tree.Sampler.Proofs.addNode_slot_lt
+#print axioms Scmd.Tree.Sampler.Proofs.addNode_slot_new
+#print axioms Scmd.Tree.Sampler.Proofs.addNode_wf
+#print axioms Scmd.Tree.Sampler.Proofs.budgetSoundInv_false
+#print axioms Scmd.Tree.Sampler.Proofs.budgetSoundWf
+#print axioms Scmd.Tree.Sampler.Proofs.commit_cons
+#print axioms Scmd.Tree.Sampler.Proofs.commit_leaf
+#print axioms Scmd.Tree.Sampler.Proofs.consCost_lt
+#print axioms Scmd.Tree.Sampler.Proofs.fold_spec
+#print axioms Scmd.Tree.Sampler.Proofs.foldl_addInf_ge
+#print axioms Scmd.Tree.Sampler.Proofs.foldl_addInf_lt
+#print axioms Scmd.Tree.Sampler.Proofs.foldl_add_eq
+#print axioms Scmd.Tree.Sampler.Proofs.getD_append_len
+#print axioms Scmd.Tree.Sampler.Proofs.getD_append_lt
+#print axioms Scmd.Tree.Sampler.Proofs.holeMask_budget
+#print axioms Scmd.Tree.Sampler.Proofs.holeMask_mono
+#print axioms Scmd.Tree.Sampler.Proofs.lbInv_iff
+#print axioms Scmd.Tree.Sampler.Proofs.le_sum_range
+#print axioms Scmd.Tree.Sampler.Proofs.openNode_spec
+#print axioms Scmd.Tree.Sampler.Proofs.openNode_succ
+#print axioms Scmd.Tree.Sampler.Proofs.openSum_congr
+#print axioms Scmd.Tree.Sampler.Proofs.reveal_openSum
+#print axioms Scmd.Tree.Sampler.Proofs.reveal_wf
+#print axioms Scmd.Tree.Sampler.Proofs.setCons_n
+#print axioms Scmd.Tree.Sampler.Proofs.sum_map_filter
+#print axioms Scmd.Tree.Sampler.Proofs.sum_range_congr
+#print axioms Scmd.Tree.Sampler.Proofs.sum_range_succ'
+#print axioms Scmd.Tree.Sampler.Proofs.sum_range_update
+#print axioms Scmd.Tree.Sampler.Proofs.wx_available
+#print axioms Scmd.Tree.Sampler.Proofs.wx_breaks
+#print axioms Scmd.Tree.Sampler.Proofs.wx_fixed
+#print axioms Scmd.Tree.Sampler.Proofs.wx_inv
+#print axioms Scmd.Tree.Sampler.Proofs.wx_legal
+#print axioms Scmd.Tree.Sampler.Proofs.wx_not_wf
+#print axioms Scmd.Tree.Sampler.Proofs.wx_reach
+#print axioms Scmd.Tree.Sampler.Row.root_wf
+
+-- ScmdReal/Proofs/Estimator.lean
+#print axioms Scmd.Tree.Proofs.E_mul
+#print axioms Scmd.Tree.Proofs.E_succ
+#print axioms Scmd.Tree.Proofs.EstInv.probs
+#print axioms Scmd.Tree.Proofs.EstInv.reveal
+#print axioms Scmd.Tree.Proofs.decs_fromExample
+#print axioms Scmd.Tree.Proofs.estimator_of_inv
+#print axioms Scmd.Tree.Proofs.expectAt_eq_E
+#print axioms Scmd.Tree.Proofs.foldlM_some
+#print axioms Scmd.Tree.Proofs.foldl_add_eq
+#print axioms Scmd.Tree.Proofs.foldl_add_map
+#print axioms Scmd.Tree.Proofs.length_filter_range_getD
+#print axioms Scmd.Tree.Proofs.list_sum_range
+#print axioms Scmd.Tree.Proofs.reach_trans
+#print axioms Scmd.Tree.Proofs.reveal_some
+#print axioms Scmd.Tree.Proofs.scoredSum_eq
+#print axioms Scmd.Tree.Proofs.sum_E_eq
+#print axioms Scmd.Tree.Proofs.sum_mul_sub
+#print axioms Scmd.Tree.Proofs.sum_range_list_swap
+#print axioms Scmd.Tree.Proofs.sum_scaled
+#print axioms Scmd.Tree.Proofs.valid_auto_length
+
+-- ScmdReal/Proofs/Objective.lean
+#print axioms ScmdReal.Objective.Proofs.maskBitsBernoulli_holds
+#print axioms ScmdReal.Objective.Proofs.maskBits_set_eq
+#print axioms ScmdReal.Objective.Proofs.nelboUnbiased_holds
+#print axioms ScmdReal.Objective.Proofs.sum_maskLaw_mem
+
+-- ScmdReal/Proofs/Score.lean
+#print axioms Scmd.Score.Proofs.choose_eq_natChoose
+#print axioms Scmd.Score.Proofs.figure3_eq_exact_holds
+#print axioms Scmd.Score.Proofs.figure3_prod
+
+-- ScmdReal/Proofs/SlotPack.lean
+#print axioms ScmdReal.Arch.Proofs.attn_restrict
+#print axioms ScmdReal.Arch.Proofs.iterLayers_restrict
+#print axioms ScmdReal.Arch.Proofs.layer_restrict
+#print axioms ScmdReal.Arch.Proofs.slotKeep_iff
+#print axioms ScmdReal.Arch.Proofs.slotPack_holds
+#print axioms ScmdReal.Arch.Proofs.smax_restrict
+#print axioms ScmdReal.Arch.Proofs.sum_restrict
+
+-- ScmdReal/Proofs/TreeAr.lean
+#print axioms ScmdReal.Tree.Proofs.PrefixLocal.comp
+#print axioms ScmdReal.Tree.Proofs.PrefixLocal.res
+#print axioms ScmdReal.Tree.Proofs.attnB_congr
+#print axioms ScmdReal.Tree.Proofs.attn_query_congr
+#print axioms ScmdReal.Tree.Proofs.prefixLocal_crossAtt
+#print axioms ScmdReal.Tree.Proofs.prefixLocal_iter
+#print axioms ScmdReal.Tree.Proofs.prefixLocal_pointwise
+#print axioms ScmdReal.Tree.Proofs.prefixLocal_selfAtt
+#print axioms ScmdReal.Tree.Proofs.prefixLocal_treeLayer
+#print axioms ScmdReal.Tree.Proofs.treeArNoPeek_holds
 
 -- ScmdReal/Sampler.lean
 #print axioms ScmdReal.Sampler.arGo_done_mono
@@ -1020,6 +1558,7 @@ them:
 
 -- ScmdReal/Tree/Launch.lean
 #print axioms ScmdReal.Tree.TreeLaunch.refused_off_host
+#print axioms ScmdReal.Tree.a4DraftTier_is_stanza_key
 #print axioms ScmdReal.Tree.a4DrawLaunch_admits
 #print axioms ScmdReal.Tree.a4DrawLaunch_admitted
 #print axioms ScmdReal.Tree.a4DrawLaunch_budget
@@ -1034,42 +1573,155 @@ them:
 #print axioms ScmdReal.Tree.tree_tiers_placement
 #print axioms ScmdReal.Tree.withTree_treeArgs
 
-/-! ## The open-claim lists, checked against the environment
+-- ScmdReal/TreeArNoPeek.lean
+#print axioms ScmdReal.Tree.NoPeek.PrefixEq.comp
+#print axioms ScmdReal.Tree.NoPeek.PrefixEq.res
+#print axioms ScmdReal.Tree.NoPeek.attnB_congr2
+#print axioms ScmdReal.Tree.NoPeek.prefixEq_crossAtt
+#print axioms ScmdReal.Tree.NoPeek.prefixEq_iter
+#print axioms ScmdReal.Tree.NoPeek.prefixEq_pointwise
+#print axioms ScmdReal.Tree.NoPeek.prefixEq_selfAtt
+#print axioms ScmdReal.Tree.NoPeek.prefixEq_treeLayer
+#print axioms ScmdReal.Tree.NoPeek.treeArNoPeekPrefix_holds
+#print axioms ScmdReal.Tree.NoPeek.treeArNoPeek_of_prefix
 
-`ScmdReal.Pipeline.chainClaims`, `ScmdReal.Tree.laneClaims`, `ScmdReal.Pipeline.depsRemovedClaim` and
-`ScmdReal.Pipeline.offChainClaims` carry each claim as its declaration (`ScmdReal.Pipeline.OpenClaim.of name decl`), so
-a renamed or deleted claim already breaks the build. This check adds the other two directions: every entry's `name` is
-its declaration's own name, and every `…Claim` definition of `Scmd`/`ScmdReal` is in one of the lists (a new claim
-cannot be silently left off the chain). It fails (an error, non-zero exit) on any mismatch. -/
+/-! ## The claim registers and the premises, checked against the environment
+
+Every claim the package states is on exactly one register, each carrying the declaration itself, so a renamed or
+deleted claim already breaks the build:
+
+* **open** — `ScmdReal.Pipeline.chainClaims`, `ScmdReal.Tree.laneClaims`, `ScmdReal.Pipeline.offChainClaims`;
+* **evidenced** — `ScmdReal.Pipeline.Evidence.chainEvidence`, `laneEvidence`, `depsRemovedEvidence` (each with its
+  link's COMPUTED status and its transfer theorem);
+* **closed** — `ScmdReal.Pipeline.closedClaims` (each with its theorem);
+* **refuted** — `ScmdReal.Pipeline.refutedClaims` (each with its refutation and the corrected claim);
+
+and the **premises** (`ScmdReal.Pipeline.premises`, `ScmdReal.Tree.lanePremises`) are a register of their own. This
+check adds what the elaborator cannot: every entry's `name` is its declaration's own name (claims, premises and
+theorems alike); every carried theorem is a theorem; a closing theorem's type (or a definition it mentions, one level
+down) mentions the claim it closes, and a refutation's type mentions the claim it refutes; a refuted claim's
+replacement is an OPEN claim; a closure's premises are registered premises; no premise is a claim; and every `…Claim`
+definition of `Scmd`/`ScmdReal` is on some register (a new claim cannot be silently left off). It fails (an error,
+non-zero exit) on any mismatch. -/
 
 open Lean Meta in
-/-- The `OpenClaim.of` applications in an expression, by structural descent bounded by `fuel`. -/
-def claimApps : Nat → Expr → Array Expr
+/-- The applications of `f` (with `n` arguments) in an expression, by structural descent bounded by `fuel`. -/
+def appsOf (f : Name) (n : Nat) : Nat → Expr → Array Expr
   | 0, _ => #[]
   | fuel + 1, e =>
-    if e.isAppOfArity ``ScmdReal.Pipeline.OpenClaim.of 3 then #[e]
-    else match e with
-      | .app f a => claimApps fuel f ++ claimApps fuel a
-      | .mdata _ b => claimApps fuel b
-      | .lam _ t b _ => claimApps fuel t ++ claimApps fuel b
-      | .letE _ t v b _ => claimApps fuel t ++ claimApps fuel v ++ claimApps fuel b
+    let here := if e.isAppOfArity f n then #[e] else #[]
+    here ++ match e with
+      | .app g a => appsOf f n fuel g ++ appsOf f n fuel a
+      | .mdata _ b => appsOf f n fuel b
+      | .lam _ t b _ => appsOf f n fuel t ++ appsOf f n fuel b
+      | .letE _ t v b _ => appsOf f n fuel t ++ appsOf f n fuel v ++ appsOf f n fuel b
       | _ => #[]
+
+open Lean Meta in
+/-- The constant an `OpenClaim.of name decl` (`@OpenClaim.of T name decl`: name at 1) or `TheoremRef.of name h`
+(`@TheoremRef.of name P h`: name at 0) application carries, checked against its literal name. -/
+def carried (what : String) (e : Expr) (nameIdx declIdx : Nat) : MetaM (String × Name) := do
+  let args := e.getAppArgs
+  let .lit (.strVal name) := (args[nameIdx]!).consumeMData | throwError m!"{what}: an entry's name is not a literal"
+  let some decl := (args[declIdx]!).getAppFn.consumeMData.constName? | throwError m!"{what}: {name} carries no constant"
+  unless decl.toString == name do throwError m!"{what}: entry named {name} carries {decl}"
+  pure (name, decl)
+
+open Lean Meta in
+/-- The constants a theorem's type mentions, and those mentioned one definition down (a closing theorem may state
+the claim through a definitional wrapper, e.g. `SlotLayoutOn`). -/
+def mentions (thm : Name) : MetaM (Array Name) := do
+  let env ← getEnv
+  let some ci := env.find? thm | throwError m!"no constant {thm}"
+  let direct := ci.type.getUsedConstants
+  let mut out := direct
+  for c in direct do
+    if let some (.defnInfo d) := env.find? c then
+      if c.getRoot == `Scmd || c.getRoot == `ScmdReal then out := out ++ d.value.getUsedConstants
+  pure out
 
 open Lean Meta in
 #eval show MetaM Unit from do
   let env ← getEnv
-  let lists := [``ScmdReal.Pipeline.chainClaims, ``ScmdReal.Tree.laneClaims, ``ScmdReal.Pipeline.depsRemovedClaim,
-    ``ScmdReal.Pipeline.offChainClaims]
-  let mut listed : Array String := #[]
-  for l in lists do
+  let val (l : Name) : MetaM Expr := do
     let some ci := env.find? l | throwError m!"no constant {l}"
     let some v := ci.value? | throwError m!"{l} has no value"
-    for e in claimApps 10000 v do
+    pure v
+  let isThm (n : Name) : Bool := match env.find? n with | some (.thmInfo _) => true | _ => false
+  let openLists := [``ScmdReal.Pipeline.chainClaims, ``ScmdReal.Tree.laneClaims, ``ScmdReal.Pipeline.offChainClaims]
+  let evLists := [``ScmdReal.Pipeline.Evidence.chainEvidence, ``ScmdReal.Pipeline.Evidence.laneEvidence,
+    ``ScmdReal.Pipeline.Evidence.populationEvidence, ``ScmdReal.Pipeline.Evidence.depsRemovedEvidence]
+  let premLists := [``ScmdReal.Pipeline.premises, ``ScmdReal.Tree.lanePremises]
+  -- open claims
+  let mut openNames : Array String := #[]
+  for l in openLists do
+    for e in appsOf ``ScmdReal.Pipeline.OpenClaim.of 3 10000 (← val l) do
+      openNames := openNames.push (← carried l.toString e 1 2).1
+  -- evidenced claims: claim, transfer theorem mentions it
+  let mut evNames : Array String := #[]
+  for l in evLists do
+    for e in appsOf ``ScmdReal.Pipeline.Evidence.EvidenceClaim.mk 7 10000 (← val l) do
       let args := e.getAppArgs
-      let .lit (.strVal name) := (args[1]!).consumeMData | throwError m!"{l}: an entry's name is not a literal"
-      let some decl := (args[2]!).getAppFn.consumeMData.constName? | throwError m!"{l}: {name} carries no constant"
-      unless decl.toString == name do throwError m!"{l}: entry named {name} carries {decl}"
-      listed := listed.push name
+      let some c := (appsOf ``ScmdReal.Pipeline.OpenClaim.of 3 100 args[0]!)[0]? | throwError m!"{l}: no claim"
+      let (cn, cd) ← carried l.toString c 1 2
+      evNames := evNames.push cn
+      for t in appsOf ``ScmdReal.Pipeline.TheoremRef.of 3 100 args[2]! do
+        let (_, td) ← carried l.toString t 0 2
+        unless isThm td do throwError m!"{l}: {cn}'s transfer {td} is not a theorem"
+        unless (← mentions td).contains cd do throwError m!"{l}: transfer {td} does not mention {cd}"
+  -- closed claims: theorem mentions the claim; premises registered
+  let mut premNames : Array String := #[]
+  for l in premLists do
+    for e in appsOf ``ScmdReal.Pipeline.OpenClaim.of 3 10000 (← val l) do
+      let (pn, pd) ← carried l.toString e 1 2
+      if isThm pd then throwError m!"{l}: premise {pd} is a theorem, not a statement"
+      premNames := premNames.push pn
+  let mut closedNames : Array String := #[]
+  for e in appsOf ``ScmdReal.Pipeline.ClosedClaim.of 4 10000 (← val ``ScmdReal.Pipeline.closedClaims) do
+    let args := e.getAppArgs
+    let (cn, cd) ← carried "closedClaims" args[0]! 1 2
+    let (_, td) ← carried "closedClaims" args[1]! 0 2
+    unless isThm td do throwError m!"closedClaims: {cn}'s proof {td} is not a theorem"
+    unless (← mentions td).contains cd do throwError m!"closedClaims: {td} does not mention {cd}"
+    for p in appsOf ``List.cons 3 100 args[2]! do
+      if let .lit (.strVal pn) := (p.getAppArgs[1]!).consumeMData then
+        unless premNames.contains pn do throwError m!"closedClaims: {cn} rests on unregistered premise {pn}"
+    closedNames := closedNames.push cn
+  -- refuted claims: refutation mentions the claim; replacement is open, closed, or itself refuted (a chain of
+  -- corrections ending on the open or closed register)
+  let refutedEntries := appsOf ``ScmdReal.Pipeline.RefutedClaim.mk 4 10000 (← val ``ScmdReal.Pipeline.refutedClaims)
+  let mut allRefuted : Array String := #[]
+  for e in refutedEntries do
+    allRefuted := allRefuted.push (← carried "refutedClaims" e.getAppArgs[0]! 1 2).1
+  let mut refutedNames : Array String := #[]
+  for e in refutedEntries do
+    let args := e.getAppArgs
+    let (cn, cd) ← carried "refutedClaims" args[0]! 1 2
+    let (_, td) ← carried "refutedClaims" args[1]! 0 2
+    unless isThm td do throwError m!"refutedClaims: {cn}'s refutation {td} is not a theorem"
+    unless (← mentions td).contains cd do throwError m!"refutedClaims: {td} does not mention {cd}"
+    let .lit (.strVal rn) := (args[2]!).consumeMData | throwError m!"refutedClaims: {cn}'s replacement is not a literal"
+    unless openNames.contains rn || closedNames.contains rn || allRefuted.contains rn do
+      throwError m!"refutedClaims: {cn}'s replacement {rn} is on no open, closed or refuted register"
+    refutedNames := refutedNames.push cn
+  -- every chain of replacements ends on the open or closed register (no cycle among the refuted)
+  for e in refutedEntries do
+    let mut cur := (← carried "refutedClaims" e.getAppArgs[0]! 1 2).1
+    let mut steps := 0
+    while allRefuted.contains cur do
+      steps := steps + 1
+      if steps > allRefuted.size then throwError m!"refutedClaims: a replacement cycle through {cur}"
+      let some e' := refutedEntries.find? (fun x => match (x.getAppArgs[0]!).getAppArgs[1]?.map Expr.consumeMData with
+        | some (.lit (.strVal n)) => n == cur | _ => false) | throwError m!"refutedClaims: lost {cur}"
+      let .lit (.strVal rn) := (e'.getAppArgs[2]!).consumeMData | throwError m!"refutedClaims: non-literal replacement"
+      cur := rn
+    unless openNames.contains cur || closedNames.contains cur do
+      throwError m!"refutedClaims: the corrections end at {cur}, which is neither open nor closed"
+  let claims := openNames ++ evNames ++ closedNames ++ refutedNames
+  for p in premNames do
+    if claims.contains p then throwError m!"premise {p} is also listed as a claim"
+  -- every …Claim definition is on a register
+  let registers := openLists ++ evLists ++ premLists ++ [``ScmdReal.Pipeline.closedClaims, ``ScmdReal.Pipeline.refutedClaims]
   let mut missing : Array String := #[]
   for (n, ci) in env.constants.map₁.toList do
     if let .defnInfo _ := ci then
@@ -1077,7 +1729,7 @@ open Lean Meta in
         let r := (env.header.moduleNames[idx.toNat]!).getRoot
         if (r == `Scmd || r == `ScmdReal) && !n.isInternalDetail && !isPrivateName n then
           if let .str _ s := n then
-            if s.endsWith "Claim" && !lists.contains n && !listed.contains n.toString then
+            if s.endsWith "Claim" && !registers.contains n && !claims.contains n.toString then
               missing := missing.push n.toString
-  unless missing.isEmpty do throwError m!"…Claim definitions on no list: {missing.toList}"
-  IO.println s!"open claims: {listed.size} listed, every name its declaration's, every …Claim listed"
+  unless missing.isEmpty do throwError m!"…Claim definitions on no register: {missing.toList}"
+  IO.println s!"claims: {openNames.size} open ({openNames.toList}), {evNames.size} evidenced, {closedNames.size} closed, {refutedNames.size} refuted; premises: {premNames.size} ({premNames.toList}); every name its declaration's, every …Claim on a register"

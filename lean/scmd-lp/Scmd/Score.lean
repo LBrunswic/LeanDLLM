@@ -17,7 +17,7 @@ What the scorer does with the verifier's answers, stated over exact naturals and
 
 Idealisations (the scorer computes in float64; this file computes exactly):
 * `pass_at_k` evaluates Figure 3's term-by-term product in floats; `passAtK?` is the exact binomial ratio, which is
-  `pass_at_k_exact`. Their agreement is `figure3_eq_exact_Claim` (open).
+  `pass_at_k_exact`. Their agreement is `figure3_eq_exact_Claim` (closed, `Scmd.Score.Proofs.figure3_eq_exact_holds`).
 * The bootstrap's resampled means come from numpy's PCG64 (`default_rng(decision_seed)`): `pTwoSided` takes them as
   an argument. The scorer External (`Scmd/Score/External.lean`) computes them from the External's own index
   stream (`Boot`, a model parameter, never re-derived here) over the exact paired gains. `numpy.quantile`'s default
@@ -214,8 +214,9 @@ def figure3 (n c k : Nat) : Rat :=
   if n - c < k then 1
   else 1 - ((List.range c).map (fun j => 1 - (k : Rat) / ((n - c + 1 + j : Nat) : Rat))).foldl (· * ·) 1
 
-/-- open: Figure 3's product equals the binomial ratio wherever the estimator is defined (the algebraic identity
-`C(n−c,k)/C(n,k) = ∏_{i=n−c+1}^{n} (1 − k/i)`; `test_eval_passk.py` checks it numerically, not here). -/
+/-- **Closed** (#24, `Scmd.Score.Proofs.figure3_eq_exact_holds`, via Mathlib's `Nat.choose`): Figure 3's product
+equals the binomial ratio wherever the estimator is defined (the algebraic identity
+`C(n−c,k)/C(n,k) = ∏_{i=n−c+1}^{n} (1 − k/i)`; `test_eval_passk.py` also checks it numerically). -/
 def figure3_eq_exact_Claim : Prop :=
   ∀ n c k : Nat, ∀ f : Frac, passAtK? n c k = some f → f.toRat = figure3 n c k
 
@@ -303,6 +304,11 @@ structure S50Thresholds where
   /-- the epoch-16 stop clause's bound (a review trigger; its row fails below it). src:
   doc/v6-gates-draft-2026-10-19.toml:154 -/
   pointerEmissionRatioEpoch16Min : Rat := 1 / 2
+  /-- `verify_citations` (S50 #20, WP-O): the accept rule the stanza pre-registers — `some "on"` on the draft; `none`
+  on every pre-S50 stanza (no accept-rule row, nothing refused). src: doc/v6-gates-draft-2026-10-19.toml:233 [wp-o]
+  (`verify_citations = "on"`), scmd/eval/v5e_score.py:707 [wp-o] (`ACCEPT_RULE_KEY`) — both on branch `v6/wp-o-s50pkg`,
+  see commit on v6/wp-o-s50pkg -/
+  verifyCitations : Option String := none
   deriving Repr, DecidableEq
 
 /-- The draft block's values.
@@ -311,7 +317,7 @@ def s50Draft : S50Thresholds :=
   { drawsPerTarget := 160, drawsMin := 33, drawsMinPass128 := 129, unverifiedFracMax := 1 / 100,
     verdictConflictsMax := 0, goldAcceptFracMin := 99 / 100, corruptAcceptedMax := 0, minAbsGain := 2 / 100,
     decisionCi := 95 / 100, decisionResamples := 10000, decisionSeed := 20261004, holm := true,
-    bridgeTolerance := 2 / 100 }
+    bridgeTolerance := 2 / 100, verifyCitations := some "on" }
 
 /-- `alpha = 1 − decision_ci`. src: scmd/eval/v5e_score.py:330 -/
 def S50Thresholds.alpha (θ : S50Thresholds) : Rat := 1 - θ.decisionCi

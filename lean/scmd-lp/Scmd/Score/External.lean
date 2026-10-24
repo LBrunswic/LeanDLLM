@@ -42,13 +42,29 @@ predicts the reachable set from the verifier's verdict on every (target, battery
 carries every flag argparse requires (`--release`, `--scmd-bench`, `--spec`, `--out`), and its actuator admits only a
 complete one whose pins pass.
 
+**WP-O (2026-10-24, `v6/wp-o-s50pkg`).** Lines marked [wp-o] are that branch's working tree in `~/LeanDLLM-s50pkg` at
+the end of the 2026-10-24 Python round (see commit on v6/wp-o-s50pkg); unmarked lines are `47b70ba`. Four changes,
+modelled here (the fourth: **the accept rule** — `verify_citations = "on"` makes every verdict file read, and the tree
+gold control, carry the citation check's rule, `acceptRuleOk`, `validity_accept_rule`, `treeControlOk_needs_rule`):
+* **R11 at the scorer (#33).** A stanza's `tree_arms` (and any arm drawn by a `TreeSampler`) are read through the
+  TREE view: the slice's tree gold control (`TreeDoc`) is a validity row `tree_gold_accept_frac.<slice>`, and when it
+  fails the tree arms — only they — are `undecided` (`ValidityOut.armUnread`, `unreadOf`). Proved:
+  `tree_arm_decided_needs_control`, `declared_tree_arm_decided_needs_control`, and for what the scorer actually writes
+  under `ScoreLink`, `observed_tree_arm_needs_control`; `Scmd.Tree.GoldControl.r11Scorer` closes `R11ScorerClaim`.
+* **The verdict key carries the BASE digest (#20).** `readVerdicts3` keys `(target, proof_sha, base)`; the scorer's
+  two-part lookup is refused where two BASEs disagree (`ambiguous`).
+* **Provenance (#23).** Every input is hashed (`InputFile`, the `input_sha256` row: a sidecar mismatch leaves every
+  arm unread) and a verdict file whose sidecar disagrees is refused. `CampaignIsObservedClaim` then splits into
+  computed hash checks, ONE premise — sha256 collision resistance, the standard cryptographic assumption
+  (`Sha256CollisionResistant`) — and two narrower open claims (`campaignIsObserved_of_parts`, `campaignIsObserved_of_cr`).
+
 **The chain.** The campaign the scorer reads is the draw card's and the verifier's observations: that is
-`CampaignIsObservedClaim` (open), and under it every success the scorer counts is an `accepted` the verifier External
-answered (`accepted_is_observed`). **The hand-off at `run_tier`**: the S50 draft's `arms_by_tier` keys
-`pilot40m-v6-a0`, while the pinned A0 launch records `run_tier = "pilot40m-v6-none"`; `label_jobs` refuses such a
-job, so `v5e-score --gates doc/v6-gates-draft-2026-10-19.toml` exits 1 with nothing written (`a0_handoff_refused`),
-and so does every S50 command when every S50 stanza the gate files hold is the draft's
-(`a0_handoff_exit_any_gates`).
+`CampaignIsObservedClaim` (open; its parts are below), and under it every success the scorer counts is an `accepted`
+the verifier External answered (`accepted_is_observed`). **The hand-off at `run_tier`**: the FIXED S50 draft (WP-O) keys `arms_by_tier` by the
+configs' real run tiers, so a job of the pinned A0 launch (`run_tier = "pilot40m-v6-none"`) is labelled `a0` and is
+the control (`a0_handoff_label`, `a0_handoff_control`). The `47b70ba` draft keyed it by the placeholder
+`pilot40m-v6-a0`, so `label_jobs` refused it and the command exited 1 with nothing written — kept as history
+(`s50DraftStanza47b70ba`, `a0_handoff_refused_47b70ba`, `a0_handoff_exit_any_gates_47b70ba`).
 
 No Mathlib, no `import Lean`.
 -/
@@ -182,16 +198,34 @@ def FloorLink (E : Core.External floorSurface) (R : E.State → FloorState → P
 `UNVERIFIED`), here `rejected`. -/
 def verdictOfName (s : String) : Verdict := (Verdict.ofName? s).getD .rejected
 
-/-- `read_verdicts`: `(target, proof_sha) ↦ verdict` over several files, the FIRST answer kept, and the number of
-keys two answers disagree on (verdict CONFLICTS). src: scmd/lean/v5e_verify.py:725-741 -/
-def readVerdicts (files : List (List Scmd.Store.VerdictRecord)) : List ((String × String) × String) × Nat :=
-  let step := fun (acc : List ((String × String) × String) × List (String × String)) (r : Scmd.Store.VerdictRecord) =>
-    let k := (r.target, r.proofSha)
+/-- A verdict line's key (`verdict_key`, WP-O): `((target, proof_sha), base digest)` — `none` for a line without a
+citation check. -/
+abbrev VKey := (String × String) × Option String
+
+def VerdictRecord.vkey (r : Scmd.Store.VerdictRecord) : VKey := ((r.target, r.proofSha), r.base)
+
+/-- `read_verdicts` (WP-O): `(target, proof_sha, base) ↦ verdict` over several files, the FIRST answer kept, and the
+number of keys two answers disagree on (verdict CONFLICTS: verification must be a function of (target, text,
+BASE); two BASEs answering one text differently is not a conflict). src: scmd/lean/v5e_verify.py (`read_verdicts`,
+`VerdictMap`) -/
+def readVerdicts3 (files : List (List Scmd.Store.VerdictRecord)) : List (VKey × String) × Nat :=
+  let step := fun (acc : List (VKey × String) × List VKey) (r : Scmd.Store.VerdictRecord) =>
+    let k := VerdictRecord.vkey r
     match acc.1.lookup k with
     | none => (acc.1 ++ [(k, r.verdict)], acc.2)
     | some v => if v == r.verdict then acc else (acc.1, if acc.2.contains k then acc.2 else acc.2 ++ [k])
   let (m, conf) := files.flatten.foldl step ([], [])
   (m, conf.length)
+
+/-- The TWO-part map every pre-S50 lookup reads (`VerdictMap`'s `(target, proof_sha)` key): each three-part entry
+projected; a two-part lookup takes the first, which is THE answer when every BASE agrees (`ambiguous` false). -/
+def readVerdicts (files : List (List Scmd.Store.VerdictRecord)) : List ((String × String) × String) × Nat :=
+  let (m, n) := readVerdicts3 files
+  (m.map (fun (k, v) => (k.1, v)), n)
+
+/-- A two-part key two BASEs answered differently: `VerdictMap` REFUSES its lookup (`VerifyError`, exit 1). -/
+def ambiguous (m : List (VKey × String)) (k : String × String) : Bool :=
+  ((m.filter (fun e => e.1.1 == k)).map (·.2)).eraseDups.length > 1
 
 /-- A draw's verdict: `decode_error` when the draw carries a decode error or no text; else the verdict of
 `(target, proof_sha)`, and `unverified` when no file answers it (never verified is never a pass) or the line carries
@@ -238,15 +272,14 @@ theorem mem_of_lookup {k : String × String} {v : String} :
       exact List.mem_cons_of_mem _ (mem_of_lookup h)
 
 private theorem readVerdicts_foldl (rs : List Scmd.Store.VerdictRecord) :
-    ∀ (acc : List ((String × String) × String) × List (String × String)) (k : String × String) (v : String),
-    (k, v) ∈ (rs.foldl (fun (acc : List ((String × String) × String) × List (String × String))
-        (r : Scmd.Store.VerdictRecord) =>
-      match acc.1.lookup (r.target, r.proofSha) with
-      | none => (acc.1 ++ [((r.target, r.proofSha), r.verdict)], acc.2)
+    ∀ (acc : List (VKey × String) × List VKey) (k : VKey) (v : String),
+    (k, v) ∈ (rs.foldl (fun (acc : List (VKey × String) × List VKey) (r : Scmd.Store.VerdictRecord) =>
+      match acc.1.lookup (VerdictRecord.vkey r) with
+      | none => (acc.1 ++ [(VerdictRecord.vkey r, r.verdict)], acc.2)
       | some v => if v == r.verdict then acc
-                  else (acc.1, if acc.2.contains (r.target, r.proofSha) then acc.2
-                               else acc.2 ++ [(r.target, r.proofSha)])) acc).1 →
-    (k, v) ∈ acc.1 ∨ ∃ r ∈ rs, (r.target, r.proofSha) = k ∧ r.verdict = v := by
+                  else (acc.1, if acc.2.contains (VerdictRecord.vkey r) then acc.2
+                               else acc.2 ++ [VerdictRecord.vkey r])) acc).1 →
+    (k, v) ∈ acc.1 ∨ ∃ r ∈ rs, VerdictRecord.vkey r = k ∧ r.verdict = v := by
   induction rs with
   | nil => intro acc k v h; exact .inl h
   | cons r rs ih =>
@@ -263,16 +296,29 @@ private theorem readVerdicts_foldl (rs : List Scmd.Store.VerdictRecord) :
         · exact .inl h'
     · exact .inr ⟨r', List.mem_cons_of_mem _ hr', h1, h2⟩
 
+/-- Every entry of the three-part map is some file's line. -/
+theorem readVerdicts3_mem {files : List (List Scmd.Store.VerdictRecord)} {k : VKey} {v : String}
+    (h : (k, v) ∈ (readVerdicts3 files).1) :
+    ∃ f ∈ files, ∃ r ∈ f, VerdictRecord.vkey r = k ∧ r.verdict = v := by
+  unfold readVerdicts3 at h
+  simp only at h
+  rcases readVerdicts_foldl files.flatten ([], []) k v h with h' | ⟨r, hr, h1, h2⟩
+  · cases h'
+  · obtain ⟨f, hf, hrf⟩ := List.mem_flatten.1 hr
+    exact ⟨f, hf, r, hrf, h1, h2⟩
+
 /-- Every entry of the verdict map is some file's line. -/
 theorem readVerdicts_mem {files : List (List Scmd.Store.VerdictRecord)} {k : String × String} {v : String}
     (h : (k, v) ∈ (readVerdicts files).1) :
     ∃ f ∈ files, ∃ r ∈ f, (r.target, r.proofSha) = k ∧ r.verdict = v := by
   unfold readVerdicts at h
   simp only at h
-  rcases readVerdicts_foldl files.flatten ([], []) k v h with h' | ⟨r, hr, h1, h2⟩
-  · cases h'
-  · obtain ⟨f, hf, hrf⟩ := List.mem_flatten.1 hr
-    exact ⟨f, hf, r, hrf, h1, h2⟩
+  obtain ⟨⟨k3, v3⟩, hm, he⟩ := List.mem_map.1 h
+  simp only [Prod.mk.injEq] at he
+  obtain ⟨f, hf, r, hr, h1, h2⟩ := readVerdicts3_mem hm
+  refine ⟨f, hf, r, hr, ?_, by rw [h2, he.2]⟩
+  rw [← he.1, ← h1]
+  rfl
 
 /-- An `accepted` draw verdict is a verdict line `accepted` for the draw's `(target, proof_sha)`. -/
 theorem drawVerdict_accepted {m : List ((String × String) × String)} {d : Scmd.Store.DrawRecord}
@@ -304,6 +350,96 @@ structure Boot where
 def Boot.Lawful (B : Boot) : Prop :=
   ∀ s r n, (B.idx s r n).length = r ∧ ∀ row ∈ B.idx s r n, row.length = n ∧ ∀ j ∈ row, j < n
 
+/-- The fields of the slice's TREE gold control (`tools/measure/tree_gold_control.py`'s `control.json`) the scorer
+reads (`load_tree_control`, `tree_control_rows`): `limit` is `0` when the run was not a `--limit` sample.
+src: scmd/eval/v5e_score.py:796, :609 [wp-o] (`load_tree_control`, `tree_control_rows`; on branch `v6/wp-o-s50pkg`) -/
+structure TreeDoc where
+  nTargets : Nat
+  accepted : Nat
+  source : String
+  populationKey : String
+  limit : Nat := 0
+  refuseTreeComparisons : Bool
+  viewId : Option String := none
+  /-- the population's `names_sha256` the control recorded (`none`: written before `tree_gold_control.py` recorded
+  it — then not compared, and the row says so) -/
+  namesSha256 : Option String := none
+  /-- the accept rule the control's verdicts were produced under (`citations`; `none` on a control written before
+  S50 #20) -/
+  citations : Option String := none
+  deriving DecidableEq, Repr, Inhabited
+
+/-- The accept rule one verdict file the scorer read was written under (`v5e_cli.verdict_rule`): its meta's
+`citations` (`none` when the meta is absent or predates the field) and how many of its lines carry no BASE digest.
+src: scmd/eval/v5e_cli.py:1297 [wp-o] (`verdict_rule`; on branch `v6/wp-o-s50pkg`, see commit on v6/wp-o-s50pkg) -/
+structure VerdictRule where
+  citations : Option String
+  unbased : Nat := 0
+  deriving DecidableEq, Repr, Inhabited
+
+/-- @mirror scmd.eval.v5e_score.CITATIONS_ON -/
+def citationsOn : String := "on"
+
+/-- `accept_rule_row`'s verdict (S50 #20): under `verify_citations = "on"`, every verdict file read — the headline's,
+the ablated jobs' and the slice's control verdicts — records `citations = "on"` and carries no line without a BASE,
+and at least one was read; any other pre-registered rule is unknown to the scorer and fails.
+src: scmd/eval/v5e_score.py:711 [wp-o] (`accept_rule_row`; on branch `v6/wp-o-s50pkg`) -/
+def acceptRuleOk (want : String) (rs : List VerdictRule) : Bool :=
+  want == citationsOn && !rs.isEmpty && rs.all (fun r => r.citations == some citationsOn && r.unbased == 0)
+
+/-- A verdict file of the old rule (no `citations`, or `off`) fails the accept-rule row. -/
+theorem acceptRule_old_fails (rs : List VerdictRule) (r : VerdictRule) (hr : r ∈ rs)
+    (h : r.citations ≠ some citationsOn) : acceptRuleOk citationsOn rs = false := by
+  unfold acceptRuleOk
+  cases hb : rs.all (fun r => r.citations == some citationsOn && r.unbased == 0) with
+  | false => simp
+  | true =>
+    have := List.all_eq_true.1 hb r hr
+    simp only [Bool.and_eq_true, beq_iff_eq] at this
+    exact absurd this.1 h
+
+/-- A verdict line without a BASE fails it too. -/
+theorem acceptRule_unbased_fails (rs : List VerdictRule) (r : VerdictRule) (hr : r ∈ rs) (h : r.unbased ≠ 0) :
+    acceptRuleOk citationsOn rs = false := by
+  unfold acceptRuleOk
+  cases hb : rs.all (fun r => r.citations == some citationsOn && r.unbased == 0) with
+  | false => simp
+  | true =>
+    have := List.all_eq_true.1 hb r hr
+    simp only [Bool.and_eq_true, beq_iff_eq] at this
+    exact absurd this.2 h
+
+/-- What a write-time sidecar says of an input file (`provenance_of`). -/
+inductive SidecarStatus
+  | verified | absent | mismatch | malformed
+  deriving DecidableEq, Repr, Inhabited
+
+/-- One input file the scorer read (#23, `provenance_of`): its path, the sha256 of its bytes as the scorer reads them
+(the External's own hash, as `Campaign.sha256` is), and its `<file>.sha256` sidecar's digest — `none` when there is
+no sidecar, the first whitespace-separated token lowercased (or a JSON object's `sha256`) otherwise.
+src: scmd/common/sidecar.py:72 [wp-o] (`read_sha256_sidecar`), scmd/eval/v5e_score.py:754 [wp-o] (`provenance_of`); on branch `v6/wp-o-s50pkg` -/
+structure InputFile where
+  path : String
+  sha256 : String
+  recorded : Option String
+  deriving DecidableEq, Repr, Inhabited
+
+/-- A well-formed digest: 64 lowercase hex characters. -/
+def hex64 (d : String) : Bool :=
+  d.length == 64 && d.all (fun ch => ch.isDigit || (decide ('a' ≤ ch) && decide (ch ≤ 'f')))
+
+/-- `provenance_of`'s status of one file: no sidecar `absent`; a malformed one `malformed`; equal `verified`;
+else `mismatch` (the file changed after its writer hashed it). -/
+def InputFile.status (f : InputFile) : SidecarStatus :=
+  match f.recorded with
+  | none => .absent
+  | some r => if !hex64 r then .malformed else if r == f.sha256 then .verified else .mismatch
+
+/-- `provenance_row`'s verdict: no sidecar disagrees with its file and none is malformed. An ABSENT sidecar is
+recorded, not failed (sidecars postdate most files). -/
+def provenanceOk (fs : List InputFile) : Bool :=
+  fs.all (fun f => f.status != .mismatch && f.status != .malformed)
+
 /-- One draw job: its manifest's fields (`load_job`, scmd/eval/v5e_cli.py:993-1022) and its `draws.jsonl`.
 `samplerClass` is the manifest's `sampler.class` and `printedBy` whether it carries `printed_by` (the code-tree
 job's rendered text layer, `v5e_score.TEXT_LAYER_KEY`). -/
@@ -319,6 +455,9 @@ structure Job where
   draws : List Scmd.Store.DrawRecord
   samplerClass : Option String := none
   printedBy : Bool := false
+  /-- #23: the job's `draws.jsonl` as the scorer read and hashed it (`provenance_of`), with its write-time sidecar;
+  `none` for a synthetic job. -/
+  drawsFile : Option InputFile := none
 
 /-- @mirror scmd.eval.v5e_score.TREE_SAMPLER -/
 def treeSampler : String := "TreeSampler"
@@ -349,6 +488,9 @@ structure Stanza where
   drawHosts : List String
   populationsSha : List (String × String)
   bridgeSlice : String := "mathlib"
+  /-- `tree_arms` (WP-O, ruling #33/R11): the arms read through the TREE view. `[]` on every stanza before the WP-O
+  draft. src: doc/v6-gates-draft-2026-10-19.toml (`tree_arms = ["a4"]`, WP-O 2026-10-24) -/
+  treeArms : List String := []
   deriving DecidableEq
 
 /-- One control's counts (`load_controls`, scmd/eval/v5e_cli.py:1083-1110). -/
@@ -391,6 +533,20 @@ structure Campaign where
   (`cmd_v5e_score`, `v5e_cli.py:1144-1148`). Each is a row whose verdict is `fail` below
   `pointer_emission_ratio_epoch16_min` (`v5e_score.py:665-677`). -/
   ptr16 : List ((String × Nat) × Option Rat) := []
+  /-- R11 (#33): the slice's tree gold control (`controls/<slice>/tree_gold/control.json` or `--tree-gold-control`),
+  `none` when absent. Read only when the stage has a tree arm. -/
+  treeControl : Option TreeDoc := none
+  /-- the population fixture entry's `view_id` (read only with `--population`). -/
+  popViewId : Option String := none
+  /-- #23: every input file the scorer read and hashed (`provenance_of`): the draws and manifests of every job, the
+  verdict files, the controls, the floor, the tree control and the bridge reference, each with its sidecar. -/
+  inputs : List InputFile := []
+  /-- #23: the verdict files (`verdicts/**/*.jsonl`, in `verdictFiles`' order) as `read_verdicts` read and hashed
+  them; a file whose sidecar disagrees with its bytes is REFUSED there (`check_sha256_sidecar`, `VerifyError`). -/
+  verdictInputs : List InputFile := []
+  /-- S50 #20: the accept rule of every verdict file read (`detail["accept_rule"]`: the `verdicts/**` files and the
+  slice's control verdict files that exist), read iff the stanza sets `verify_citations`. -/
+  verdictRules : List VerdictRule := []
 
 /-- `v5e-score`'s argv (empty = the default). src: scmd/eval/v5e_cli.py:1452-1474 (`v5e-score`'s parser) -/
 structure ScoreCmd where
@@ -505,6 +661,8 @@ structure Pop where
   sha : String
   final : Bool
   key : String
+  /-- the fixture entry's `view_id` (`--population` only). -/
+  viewId : Option String := none
 
 /-- Sorted, as Python's `sorted` sorts `str` (by code point). -/
 def sortStrings (xs : List String) : List String := xs.mergeSort (fun a b => decide (a < b) || a == b)
@@ -515,7 +673,7 @@ def popOf (c : Campaign) (population : String) (jobs : List Job) : Pop :=
   if population.isEmpty then
     let names := sortStrings (jobs.flatMap (fun j => j.draws.map (·.target))).eraseDups
     { names := names, sha := c.sha256 ("\n".intercalate names), final := false, key := c.popKey }
-  else { names := c.popNames, sha := c.popSha, final := c.popFinal, key := c.popKey }
+  else { names := c.popNames, sha := c.popSha, final := c.popFinal, key := c.popKey, viewId := c.popViewId }
 
 /-- `load_jobs`: with `--population`, a job whose manifest recorded ANOTHER (non-empty) population sha is not read;
 without it every job is (`v5e_cli.py:968-990`, `:1136-1139`). -/
@@ -617,13 +775,90 @@ any row `s43f_measurements` emits on the way is a `fail` — the validity rows, 
 src: scmd/eval/v5e_score.py:583-774 -/
 structure ValidityOut where
   valid : List (String × Bool)
-  rows : List Row
+  /-- the predicted pass/fail rows, as (key, pass) -/
+  specs : List (String × Bool)
   failed : Bool
+  /-- R11 (#33): the arms unread on their OWN validity (the tree arms, when the slice's tree control fails); a
+  failure in `valid` leaves every arm unread. -/
+  armUnread : List String := []
+
+/-- The predicted pass/fail rows: each an `okRow` (value not predicted, verdict predicted). -/
+def ValidityOut.rows (v : ValidityOut) : List Row :=
+  v.specs.map (fun (k, ok) => { key := k, measured := .null, verdict := if ok then "pass" else "fail" })
+
+/-- A validity row predicts no value. -/
+theorem ValidityOut.rows_null (v : ValidityOut) {r : Row} (h : r ∈ v.rows) : r.measured = .null := by
+  obtain ⟨⟨k, ok⟩, _, rfl⟩ := List.mem_map.1 h
+  rfl
+
+/-- @mirror scmd.eval.v5e_score.TREE_CONTROL_SOURCE — the only source that is the control. -/
+def treeControlSource : String := "sidecar"
+
+/-- R11's tree arms (`tree_arm_labels`): the stage's arms it DECLARES in `tree_arms`, and every arm one of whose jobs
+(headline or ablated) was drawn by a `TreeSampler` — so a tree arm cannot escape its control by not being
+declared. (Python sorts them; only membership is read.) src: scmd/eval/v5e_score.py:594 [wp-o] (`tree_arm_labels`) -/
+def treeArmLabels (st : Stanza) (joined : List Joined) : List String :=
+  let seen := (joined.filter (fun j => j.job.samplerClass == some treeSampler)).map
+    (fun j => (j.label.splitOn "+").headD "")
+  st.arms.filter (fun a => st.treeArms.contains a || seen.contains a)
+
+/-- `tree_control_rows`' verdict (R11): the slice's tree gold control is present, of THIS slice, the sidecar path,
+not a `--limit` sample, non-empty and the slice's size, its print-failure refusal not fired, of the population's
+view (when both record one), and its six-decimal accepted fraction at least `gold_accept_frac_min`.
+src: scmd/eval/v5e_score.py:609 [wp-o] (`tree_control_rows`: `names_sha256` and `citations` refusals included) -/
+def treeControlOk (θ : S50Thresholds) (tc : Option TreeDoc) (pop : Pop) : Bool :=
+  match tc with
+  | none => false
+  | some d =>
+    d.populationKey == pop.key && d.source == treeControlSource && d.limit == 0 && d.nTargets != 0 &&
+      (pop.names.isEmpty || d.nTargets == pop.names.length) && !d.refuseTreeComparisons &&
+      (match pop.viewId, d.viewId with
+       | some pv, some cv => pv.isEmpty || cv.isEmpty || pv == cv
+       | _, _ => true) &&
+      -- the population's identity: compared where both sides record it (`names_sha256`)
+      (match d.namesSha256 with
+       | some cs => pop.sha.isEmpty || cs.isEmpty || pop.sha == cs
+       | none => true) &&
+      -- S50 #20: under a stanza that pre-registers `verify_citations`, the control ran under the same rule
+      (match θ.verifyCitations with
+       | some w => d.citations == some w
+       | none => true) &&
+      decide (θ.goldAcceptFracMin ≤ round6 d.accepted d.nTargets)
+
+/-- An absent tree control never passes. -/
+theorem treeControlOk_none (θ : S50Thresholds) (pop : Pop) : treeControlOk θ none pop = false := rfl
+
+/-- A passing tree control is present, the sidecar path's, unsampled, non-empty, unrefused, and at the bar. -/
+theorem treeControlOk_some {θ : S50Thresholds} {tc : Option TreeDoc} {pop : Pop} (h : treeControlOk θ tc pop = true) :
+    ∃ d, tc = some d ∧ d.populationKey = pop.key ∧ d.source = treeControlSource ∧ d.limit = 0 ∧ d.nTargets ≠ 0 ∧
+      d.refuseTreeComparisons = false ∧ θ.goldAcceptFracMin ≤ round6 d.accepted d.nTargets := by
+  cases tc with
+  | none => cases h
+  | some d =>
+    simp only [treeControlOk, Bool.and_eq_true, beq_iff_eq, bne_iff_ne, ne_eq, Bool.not_eq_true',
+      decide_eq_true_eq] at h
+    exact ⟨d, rfl, h.1.1.1.1.1.1.1.1.1, h.1.1.1.1.1.1.1.1.2, h.1.1.1.1.1.1.1.2, h.1.1.1.1.1.1.2, h.1.1.1.1.2, h.2⟩
+
+/-- **A tree control produced under the old accept rule never passes** under a stanza that pre-registers the citation
+check (the draft's `verify_citations = "on"`): its `citations` must be the stanza's. -/
+theorem treeControlOk_needs_rule {θ : S50Thresholds} {d : TreeDoc} {pop : Pop} {w : String}
+    (hw : θ.verifyCitations = some w) (hc : d.citations ≠ some w) : treeControlOk θ (some d) pop = false := by
+  have : (d.citations == some w) = false := by simp [hc]
+  simp [treeControlOk, hw, this]
+
+/-- A tree control of another population (by `names_sha256`, both recorded) never passes. -/
+theorem treeControlOk_needs_population {θ : S50Thresholds} {d : TreeDoc} {pop : Pop} {cs : String}
+    (hd : d.namesSha256 = some cs) (hp : pop.sha ≠ "") (hc : cs ≠ "") (hne : pop.sha ≠ cs) :
+    treeControlOk θ (some d) pop = false := by
+  have h1 : pop.sha.isEmpty = false := by simpa [String.isEmpty_iff] using hp
+  have h2 : cs.isEmpty = false := by simpa [String.isEmpty_iff] using hc
+  have h3 : (pop.sha == cs) = false := by simp [hne]
+  simp [treeControlOk, hd, h1, h2, h3]
 
 /-- The validity map and its predicted rows, under the stanza the command read, for its population and the jobs it
 read. src: scmd/eval/v5e_score.py:583-774 -/
 def validity (c : Campaign) (st : Stanza) (pop : Pop) (jobs : List Job) (stage : String) (headline : List Joined)
-    (comp : List String) : ValidityOut :=
+    (comp : List String) (tArms : List String := []) (control : String := "") : ValidityOut :=
   let θ := st.θ
   -- runs complete: over the (arm, seed) pairs the stanza ASKS for, and their run epochs only (v5e_score.py:593-597)
   let want := st.arms.flatMap (fun a => st.seeds.map (fun s => (a, s)))
@@ -675,19 +910,36 @@ def validity (c : Campaign) (st : Stanza) (pop : Pop) (jobs : List Job) (stage :
   -- the bridge (on the bridge slice)
   let onBridge := pop.key == st.bridgeSlice
   let bridgeOk := bridgePasses θ c.bridgeGain
+  -- #23: the inputs' sha256 against their write-time sidecars (a mismatch or a malformed sidecar: every arm unread)
+  let provOk := provenanceOk c.inputs
+  -- R11 (#33): the tree view's own gold control, read iff the stage has a tree arm; failing, the tree arms are
+  -- unread (and every arm, when the CONTROL arm is a tree arm)
+  let hasTree := !tArms.isEmpty
+  let tok := treeControlOk θ c.treeControl pop
+  -- S50 #20: the accept rule every verdict file read was written under (a row iff the stanza sets the rule)
+  let ruleOk : Option Bool := θ.verifyCitations.map (fun w => acceptRuleOk w c.verdictRules)
   let valid : List (String × Bool) :=
     [("runs_complete", runsOk), ("draw_host", hostOk), ("population_sha", shaOk),
-     ("draws_min", drawsOk.getD false), ("unverified_frac", unvOk.getD false), ("verdict_conflicts", confOk)] ++
-    r9 ++ [("controls." ++ pop.key, goldOk && corruptOk)] ++ (if onBridge then [("bridge", bridgeOk)] else [])
-  let rows : List Row :=
-    [okRow stage "runs_complete" runsOk, okRow stage "draw_host" hostOk, okRow stage "population_sha" shaOk,
-     okRow stage "verdict_conflicts" confOk] ++
-    (match drawsOk with | some b => [okRow stage "draws_min" b] | none => []) ++
-    (match unvOk with | some b => [okRow stage "unverified_frac" b] | none => []) ++
-    (if onBridge then [okRow stage "bridge_pass" bridgeOk] else [])
-  { valid := valid, rows := rows,
+     ("draws_min", drawsOk.getD false), ("unverified_frac", unvOk.getD false), ("verdict_conflicts", confOk),
+     ("input_sha256", provOk)] ++
+    (match ruleOk with | some b => [("accept_rule", b)] | none => []) ++
+    r9 ++ [("controls." ++ pop.key, goldOk && corruptOk)] ++
+    (if hasTree && !tok && tArms.contains control then [("tree_control." ++ pop.key, false)] else []) ++
+    (if onBridge then [("bridge", bridgeOk)] else [])
+  let k := stageKey stage
+  let specs : List (String × Bool) :=
+    [(k "runs_complete", runsOk), (k "draw_host", hostOk), (k "population_sha", shaOk),
+     (k "verdict_conflicts", confOk), (k "input_sha256", provOk)] ++
+    (match ruleOk with | some b => [(k "accept_rule", b)] | none => []) ++
+    (match drawsOk with | some b => [(k "draws_min", b)] | none => []) ++
+    (match unvOk with | some b => [(k "unverified_frac", b)] | none => []) ++
+    (if hasTree then [(k ("tree_gold_accept_frac." ++ pop.key), tok)] else []) ++
+    (if onBridge then [(k "bridge_pass", bridgeOk)] else [])
+  { valid := valid, specs := specs,
     failed := !runsOk || !hostOk || !shaOk || drawsOk == some false || unvOk == some false || !confOk || r9Fail ||
-      ptrFail || !(goldOk && corruptOk) || (onBridge && !bridgeOk) }
+      ptrFail || !(goldOk && corruptOk) || (onBridge && !bridgeOk) || !provOk || (hasTree && !tok) ||
+      ruleOk == some false,
+    armUnread := if hasTree && !tok then tArms else [] }
 
 /-- The single-run decision rows for the arms with a gain, as `decide_single` branches on `holm`:
 * `holm = true` — the raw p Holm-adjusted over the family, `rejects` iff the adjusted p is below alpha, and a
@@ -696,8 +948,8 @@ def validity (c : Campaign) (st : Stanza) (pop : Pop) (jobs : List Job) (stage :
   `single_p_holm` row.
 Each `better`/`worse`/`undecided` is exact, with both readings admitted at an exact boundary (adjusted p = alpha;
 an interval endpoint = 0; `|gain| = min_abs_gain`). src: scmd/eval/v5e_score.py:308-366, 857-908 -/
-def decisionRows (c : Campaign) (st : Stanza) (stage : String) (unread : Bool) (gains : List (String × List Rat)) :
-    List Row :=
+def decisionRows (c : Campaign) (st : Stanza) (stage : String) (unread : String → Bool)
+    (gains : List (String × List Rat)) : List Row :=
   let θ := st.θ
   let per := gains.map (fun (a, g) =>
     let stats := bootMeans c.boot θ.decisionSeed θ.decisionResamples g
@@ -713,7 +965,7 @@ def decisionRows (c : Campaign) (st : Stanza) (stage : String) (unread : Bool) (
     let edge : Bool :=
       if θ.holm then decide (ph = θ.alpha) else (decide (ci.1 = 0) || decide (ci.2 = 0))
     let alts : List String :=
-      if unread then ["undecided"]
+      if unread a then ["undecided"]
       else
         let both := [readName (singleRead θ true m), readName (singleRead θ false m)]
         let flip := if decide (Rat.abs m = θ.minAbsGain) then
@@ -733,23 +985,37 @@ def labelJoin (st : Stanza) (vmap : List ((String × String) × String)) (jobs :
     let per ← join j.draws vmap
     pure ({ label := l, job := j, perTarget := per } : Joined))
 
-/-- **The scorer's prediction** for a command: the rows the model predicts and whether `cmd_v5e_score` exits 1 having
-written them. `none`: it refuses before writing (exit 1) — no stanza for `--stage` in the file `--gates` names
-(`_gate`), a code-tree job without its text layer (`require_text_layer`), a job its stage's arm table cannot name, no
-control or a control outside `arms`, a floor drawn over another population, two headline jobs for one (arm, seed), a
-repeated draw index, or a one-seed stanza with gains and `min_abs_gain ≤ 0`. The population is `popOf`'s: the
-fixture's with `--population`, the jobs' targets without. src: scmd/eval/v5e_cli.py:1120-1203,
-scmd/eval/v5e_score.py:551-946 -/
-def predictScore (c : Campaign) (i : ScoreCmd) : Option (List Row × Bool) := do
-  let st ← stanzaAt c i.gates i.stage
-  let θ := st.θ
+/-- What the scorer's refusals leave standing (`prep`): every job read, joined to the verdicts and labelled, and
+the control arm. -/
+structure Prep where
+  joined : List Joined
+  control : String
+
+/-- The jobs a command reads and the population it scores. -/
+def jobsOf (c : Campaign) (i : ScoreCmd) : List Job := jobsRead c i.population
+def popI (c : Campaign) (i : ScoreCmd) : Pop := popOf c i.population (jobsOf c i)
+
+/-- The refusals before any row is computed, in `cmd_v5e_score`'s order: a code-tree job without its text layer
+(`require_text_layer`), a job the stage's arm table cannot name or a repeated draw index (`label_jobs`, `join`), a
+declared tree arm outside `arms` (`tree_arm_labels`), a floor over another population, no control or a control
+outside `arms`, two headline jobs for one (arm, seed). -/
+def prep (c : Campaign) (i : ScoreCmd) (st : Stanza) : Option Prep := do
   -- jobs drawn over another population are not read, and only when `--population` is given (`load_jobs`)
-  let jobs := jobsRead c i.population
+  let jobs := jobsOf c i
   -- a code-tree job must be read through its printed layer (`load_job` → `require_text_layer`)
   if !jobs.all Job.textLayerOk then none
-  let pop := popOf c i.population jobs
+  let pop := popI c i
   let (vmap, _) := readVerdicts c.verdictFiles
   let joined ← labelJoin st vmap jobs
+  -- #23: `read_verdicts` refuses a verdict file its write-time sidecar disagrees with
+  if !c.verdictInputs.all (fun f => f.recorded.all (· == f.sha256)) then none
+  -- ruling #20: a draw whose (target, proof_sha) two BASEs answered differently is refused (`VerdictMap`'s two-part
+  -- lookup raises `VerifyError`)
+  if jobs.any (fun j => j.draws.any (fun d => match d.decodeError, d.text, d.proofSha with
+      | none, some _, some sha => ambiguous (readVerdicts3 c.verdictFiles).1 (d.target, sha)
+      | _, _, _ => false)) then none
+  -- R11 (#33): a declared tree arm that is not one of the stage's arms is a stanza error (`tree_arm_labels`)
+  if !st.treeArms.all st.arms.contains then none
   -- a floor over another population is refused
   match c.floor with
   | some (_, some s) => if s != pop.sha then none else pure ()
@@ -760,43 +1026,86 @@ def predictScore (c : Campaign) (i : ScoreCmd) : Option (List Row × Bool) := do
   let headline := joined.filter (fun j => isHeadline st j.job)
   let keys := headline.map (fun j => (j.label, j.job.seed))
   if keys.eraseDups.length != keys.length then none
+  pure { joined := joined, control := control }
+
+/-- The headline jobs (`isHeadline`). -/
+def headlineOf (st : Stanza) (p : Prep) : List Joined := p.joined.filter (fun j => isHeadline st j.job)
+
+/-- The floor's complement of the population: the targets pass@32 is read on. -/
+def compOf (c : Campaign) (i : ScoreCmd) : List String :=
   let floorHit := (c.floor.map Prod.fst).getD []
-  let comp := pop.names.filter (fun t => !floorHit.contains t)
-  let v := validity c st pop jobs i.stage headline comp
-  let unread := v.valid.any (fun x => !x.2)
-  -- pass@32 tables on the complement (every complement target must carry n > 32)
-  let table (j : Joined) : Option (List (String × Rat)) :=
-    if comp.isEmpty || comp.any (fun t => (j.nc t).1 ≤ kHeadline) then none
-    else comp.mapM (fun t => (passAtK? (j.nc t).1 (j.nc t).2 kHeadline).map (fun f => (t, f.toRat)))
-  let tables := headline.filterMap (fun j => (table j).map (fun tb => ((j.label, j.job.seed), tb)))
-  let passRows := tables.map (fun ((a, s), tb) =>
+  (popI c i).names.filter (fun t => !floorHit.contains t)
+
+/-- The validity pass of a command (with the stage's tree arms and the control). -/
+def validityOf (c : Campaign) (i : ScoreCmd) (st : Stanza) (p : Prep) : ValidityOut :=
+  validity c st (popI c i) (jobsOf c i) i.stage (headlineOf st p) (compOf c i) (treeArmLabels st p.joined) p.control
+
+/-- An arm is unread: some stanza-wide validity row fails, or its OWN (a tree arm's tree control, R11). -/
+def unreadOf (c : Campaign) (i : ScoreCmd) (st : Stanza) (p : Prep) (a : String) : Bool :=
+  (validityOf c i st p).valid.any (fun x => !x.2) || (validityOf c i st p).armUnread.contains a
+
+/-- pass@32 tables on the complement (every complement target must carry n > 32). -/
+def tableOf (comp : List String) (j : Joined) : Option (List (String × Rat)) :=
+  if comp.isEmpty || comp.any (fun t => (j.nc t).1 ≤ kHeadline) then none
+  else comp.mapM (fun t => (passAtK? (j.nc t).1 (j.nc t).2 kHeadline).map (fun f => (t, f.toRat)))
+
+def tablesOf (c : Campaign) (i : ScoreCmd) (st : Stanza) (p : Prep) : List ((String × Nat) × List (String × Rat)) :=
+  (headlineOf st p).filterMap (fun j => (tableOf (compOf c i) j).map (fun tb => ((j.label, j.job.seed), tb)))
+
+def passRowsOf (c : Campaign) (i : ScoreCmd) (st : Stanza) (p : Prep) : List Row :=
+  (tablesOf c i st p).map (fun ((a, s), tb) =>
     numRow ("eval.pass32_v5e_complement." ++ a ++ ".seed" ++ toString s) (meanQ (tb.map Prod.snd)))
-  let floorRow : List Row := match c.floor with
-    | some (r, _) =>
-      if pop.names.isEmpty then []
-      else [numRow ("eval.ambient_floor_v5e_" ++ pop.key)
-              (((pop.names.filter (fun t => r.contains t)).length : Rat) / (pop.names.length : Rat))]
-    | none => []
-  -- the paired gains, every (arm, seed) with both tables (v5e_score.py:827-838)
-  let pairGain (a : String) (s : Nat) : Option (List Rat) :=
-    match tables.lookup (a, s), tables.lookup (control, s) with
-    | some ta, some tc => some (comp.map (fun t => (ta.lookup t).getD 0 - (tc.lookup t).getD 0))
-    | _, _ => none
-  let gainRows := st.arms.flatMap (fun a =>
-    if a == control then []
-    else st.seeds.filterMap (fun s => (pairGain a s).map (fun g =>
+
+def floorRowOf (c : Campaign) (i : ScoreCmd) : List Row :=
+  let pop := popI c i
+  match c.floor with
+  | some (r, _) =>
+    if pop.names.isEmpty then []
+    else [numRow ("eval.ambient_floor_v5e_" ++ pop.key)
+            (((pop.names.filter (fun t => r.contains t)).length : Rat) / (pop.names.length : Rat))]
+  | none => []
+
+/-- The paired gains, every (arm, seed) with both tables (v5e_score.py:827-838). -/
+def pairGainOf (c : Campaign) (i : ScoreCmd) (st : Stanza) (p : Prep) (a : String) (s : Nat) : Option (List Rat) :=
+  match (tablesOf c i st p).lookup (a, s), (tablesOf c i st p).lookup (p.control, s) with
+  | some ta, some tc => some ((compOf c i).map (fun t => (ta.lookup t).getD 0 - (tc.lookup t).getD 0))
+  | _, _ => none
+
+def gainRowsOf (c : Campaign) (i : ScoreCmd) (st : Stanza) (p : Prep) : List Row :=
+  st.arms.flatMap (fun a =>
+    if a == p.control then []
+    else st.seeds.filterMap (fun s => (pairGainOf c i st p a s).map (fun g =>
       numRow (stageKey i.stage ("paired_gain." ++ a ++ ".seed" ++ toString s)) (meanQ g))))
-  -- the single-run rule (one seed); the two-seed rule's rows are not predicted
-  let single := st.seeds.length == 1
-  let s0 := st.seeds.headD 0
-  let gains : List (String × List Rat) := st.arms.filterMap (fun a =>
-    if a == control then none else (pairGain a s0).map (fun g => (a, g)))
-  if single && !gains.isEmpty && decide (θ.minAbsGain ≤ 0) then none
-  let decRows := if single then decisionRows c st i.stage unread gains else []
-  -- per_target.jsonl: two jobs writing one column exit 1 AFTER measurements.json (v5e_cli.py:1187-1191)
-  let cols := joined.map Joined.column
-  let clash := cols.eraseDups.length != cols.length
-  pure (v.rows ++ passRows ++ floorRow ++ gainRows ++ decRows, v.failed || clash)
+
+/-- The single-run rule's gains (one seed); the two-seed rule's rows are not predicted. -/
+def gainsOf (c : Campaign) (i : ScoreCmd) (st : Stanza) (p : Prep) : List (String × List Rat) :=
+  st.arms.filterMap (fun a =>
+    if a == p.control then none else (pairGainOf c i st p a (st.seeds.headD 0)).map (fun g => (a, g)))
+
+def decRowsOf (c : Campaign) (i : ScoreCmd) (st : Stanza) (p : Prep) : List Row :=
+  if st.seeds.length == 1 then decisionRows c st i.stage (unreadOf c i st p) (gainsOf c i st p) else []
+
+/-- Every row the command writes that the model predicts. -/
+def rowsOf (c : Campaign) (i : ScoreCmd) (st : Stanza) (p : Prep) : List Row :=
+  (validityOf c i st p).rows ++ passRowsOf c i st p ++ floorRowOf c i ++ gainRowsOf c i st p ++ decRowsOf c i st p
+
+/-- The rows and the exit flag from what `prep` left: refused (`none`) for a one-seed stanza with gains and
+`min_abs_gain ≤ 0`; `per_target.jsonl` meeting two jobs writing one column exits 1 AFTER `measurements.json`
+(v5e_cli.py:1187-1191). -/
+def finish (c : Campaign) (i : ScoreCmd) (st : Stanza) (p : Prep) : Option (List Row × Bool) :=
+  if st.seeds.length == 1 && !(gainsOf c i st p).isEmpty && decide (st.θ.minAbsGain ≤ 0) then none
+  else
+    let cols := p.joined.map Joined.column
+    some (rowsOf c i st p, (validityOf c i st p).failed || cols.eraseDups.length != cols.length)
+
+/-- **The scorer's prediction** for a command: the rows the model predicts and whether `cmd_v5e_score` exits 1 having
+written them. `none`: it refuses before writing (exit 1) — no stanza for `--stage` in the file `--gates` names
+(`_gate`), or one of `prep`'s or `finish`'s refusals. The population is `popOf`'s: the fixture's with
+`--population`, the jobs' targets without. src: scmd/eval/v5e_cli.py:1120-1203, scmd/eval/v5e_score.py:551-946 -/
+def predictScore (c : Campaign) (i : ScoreCmd) : Option (List Row × Bool) := do
+  let st ← stanzaAt c i.gates i.stage
+  let p ← prep c i st
+  finish c i st p
 
 /-- The rows the model predicts, when `measurements.json` is written. -/
 def predictRows (c : Campaign) (i : ScoreCmd) : Option (List Row) := (predictScore c i).map Prod.fst
@@ -890,17 +1199,19 @@ theorem exit_observed {E : Core.External surface} {R : E.State → Campaign → 
 /-- An arm's single-run gain row is the exact mean of its paired gains. -/
 theorem gain_row_exact (c : Campaign) (st : Stanza) (stage : String) (gains : List (String × List Rat)) (a : String)
     (g : List Rat) (hg : (a, g) ∈ gains) :
-    numRow (stageKey stage ("single_gain." ++ a)) (meanQ g) ∈ decisionRows c st stage false gains := by
+    numRow (stageKey stage ("single_gain." ++ a)) (meanQ g) ∈ decisionRows c st stage (fun _ => false) gains := by
   simp only [decisionRows, List.mem_flatMap]
   exact ⟨_, List.mem_map.2 ⟨(a, g), hg, rfl⟩, by simp⟩
 
-/-- An UNREAD campaign (some validity row fails) admits only `undecided` for every arm: the verdict rows of
-`decisionRows … true` admit nothing else, under either branch of `holm`. -/
-theorem unread_undecided (c : Campaign) (st : Stanza) (stage : String) (gains : List (String × List Rat)) (r : Row)
-    (hr : r ∈ decisionRows c st stage true gains) (xs : List String) (hx : r.measured = .alts xs) :
-    xs = ["undecided"] := by
-  simp only [decisionRows, ↓reduceIte, List.mem_flatMap, List.mem_map] at hr
-  obtain ⟨_, ⟨_, _, rfl⟩, hr⟩ := hr
+/-- **Every verdict row of `decisionRows` is one arm's, and an UNREAD arm admits only `undecided`**: an `.alts` row is
+`single_verdict.<a>` for an arm `a` with a gain, and when `a` is unread (`unread a`) it admits nothing but
+`undecided`, under either branch of `holm`. -/
+theorem decisionRows_alts (c : Campaign) (st : Stanza) (stage : String) (u : String → Bool)
+    (gains : List (String × List Rat)) (r : Row) (hr : r ∈ decisionRows c st stage u gains) (xs : List String)
+    (hx : r.measured = .alts xs) :
+    ∃ a g, (a, g) ∈ gains ∧ r.key = stageKey stage ("single_verdict." ++ a) ∧ (u a = true → xs = ["undecided"]) := by
+  simp only [decisionRows, List.mem_flatMap, List.mem_map] at hr
+  obtain ⟨_, ⟨⟨a, g⟩, hag, rfl⟩, hr⟩ := hr
   rcases List.mem_append.1 hr with hr | hr
   · rcases List.mem_append.1 hr with hr | hr
     · simp only [List.mem_cons, List.mem_nil_iff, or_false] at hr
@@ -910,22 +1221,219 @@ theorem unread_undecided (c : Campaign) (st : Stanza) (stage : String) (gains : 
         subst hr; cases hx
       · cases hr
   · simp only [List.mem_cons, List.mem_nil_iff, or_false] at hr
-    subst hr
-    cases hx
+    refine ⟨a, g, hag, by rw [hr], fun hu => ?_⟩
+    rw [hr] at hx
+    simp only [hu, ↓reduceIte, MVal.alts.injEq] at hx
+    rw [← hx]
     rfl
 
-/-! ## The S50 draft stanza and the A0 hand-off at `run_tier` -/
+/-- An UNREAD campaign (some validity row fails) admits only `undecided` for every arm: the verdict rows of
+`decisionRows … (fun _ => true)` admit nothing else, under either branch of `holm`. -/
+theorem unread_undecided (c : Campaign) (st : Stanza) (stage : String) (gains : List (String × List Rat)) (r : Row)
+    (hr : r ∈ decisionRows c st stage (fun _ => true) gains) (xs : List String) (hx : r.measured = .alts xs) :
+    xs = ["undecided"] := by
+  obtain ⟨_, _, _, _, h⟩ := decisionRows_alts c st stage _ gains r hr xs hx
+  exact h rfl
 
-/-- The S50 draft's stanza (UNSIGNED; its arm/tier names are PLACEHOLDERS, the file says so).
-src: doc/v6-gates-draft-2026-10-19.toml:121-171 (`arms` :123, `seeds` :124, `arms_by_tier` :125, `control_tier`
-:126, `epochs` :127, `populations_sha` :134, `draw_hosts` :150, `bridge_slice` :168) -/
-def s50DraftStanza : Stanza where
+/-! ## R11 at the scorer (#33): a tree arm is never decided without its passing tree gold control -/
+
+/-- The predicted rows' keys: `stageKey` is injective in the name. -/
+theorem stageKey_inj {s a b : String} (h : stageKey s a = stageKey s b) : a = b := by
+  unfold stageKey at h
+  exact (String.append_right_inj _).1 h
+
+theorem verdictKey_inj {s a b : String}
+    (h : stageKey s ("single_verdict." ++ a) = stageKey s ("single_verdict." ++ b)) : a = b :=
+  (String.append_right_inj _).1 (stageKey_inj h)
+
+/-- The validity record's per-arm reading, definitionally. -/
+theorem validity_armUnread (c : Campaign) (st : Stanza) (pop : Pop) (jobs : List Job) (stage : String)
+    (headline : List Joined) (comp tArms : List String) (control : String) :
+    (validity c st pop jobs stage headline comp tArms control).armUnread =
+      if !tArms.isEmpty && !treeControlOk st.θ c.treeControl pop then tArms else [] := rfl
+
+/-- **S50 #20 at the scorer: verdicts of the old accept rule leave every arm unread.** Under a stanza that
+pre-registers `verify_citations = w`, a campaign holding any verdict file the citation check did not produce
+(`acceptRuleOk w` fails: a meta without `citations = "on"`, or a line with no BASE) has the stanza-wide validity row
+`accept_rule` failing — every arm `undecided`, the score failed (exit 1). -/
+theorem validity_accept_rule (c : Campaign) (st : Stanza) (pop : Pop) (jobs : List Job) (stage : String)
+    (headline : List Joined) (comp tArms : List String) (control : String) {w : String}
+    (hw : st.θ.verifyCitations = some w) (hr : acceptRuleOk w c.verdictRules = false) :
+    ("accept_rule", false) ∈ (validity c st pop jobs stage headline comp tArms control).valid ∧
+      (validity c st pop jobs stage headline comp tArms control).failed = true := by
+  simp [validity, hw, hr]
+
+/-- **A declared tree arm is unread when the slice's tree control fails** (R11, `arm_unread`). -/
+theorem unreadOf_tree (c : Campaign) (i : ScoreCmd) (st : Stanza) (p : Prep) {a : String}
+    (ht : a ∈ treeArmLabels st p.joined) (hf : treeControlOk st.θ c.treeControl (popI c i) = false) :
+    unreadOf c i st p a = true := by
+  have hne : (treeArmLabels st p.joined).isEmpty = false := by
+    cases h : treeArmLabels st p.joined with
+    | nil => rw [h] at ht; cases ht
+    | cons _ _ => rfl
+  have hu : (validityOf c i st p).armUnread = treeArmLabels st p.joined := by
+    simp only [validityOf, validity_armUnread, hne, hf, Bool.not_false, Bool.not_true, Bool.true_and, ↓reduceIte]
+  simp only [unreadOf, hu, List.contains_iff_mem.2 ht, Bool.or_true]
+
+/-- A declared tree arm that is one of the stage's arms is a tree arm. -/
+theorem mem_treeArmLabels_declared {st : Stanza} {joined : List Joined} {a : String} (hd : a ∈ st.treeArms)
+    (ha : a ∈ st.arms) : a ∈ treeArmLabels st joined := by
+  unfold treeArmLabels
+  exact List.mem_filter.2 ⟨ha, by simp [hd]⟩
+
+/-- An arm with a gain is one of the stage's arms. -/
+theorem gainsOf_arm {c : Campaign} {i : ScoreCmd} {st : Stanza} {p : Prep} {a : String} {g : List Rat}
+    (h : (a, g) ∈ gainsOf c i st p) : a ∈ st.arms := by
+  unfold gainsOf at h
+  obtain ⟨a', ha', hx⟩ := List.mem_filterMap.1 h
+  split at hx
+  · cases hx
+  · obtain ⟨g', _, he⟩ := Option.map_eq_some_iff.1 hx
+    cases he
+    exact ha'
+
+/-- Every predicted row that is not a decision row predicts a number or nothing, never an `.alts` reading. -/
+theorem passRowsOf_num {c : Campaign} {i : ScoreCmd} {st : Stanza} {p : Prep} {r : Row} {xs : List String}
+    (h : r ∈ passRowsOf c i st p) : r.measured ≠ .alts xs := by
+  unfold passRowsOf at h
+  obtain ⟨_, _, rfl⟩ := List.mem_map.1 h
+  intro h'; cases h'
+
+theorem floorRowOf_num {c : Campaign} {i : ScoreCmd} {r : Row} {xs : List String} (h : r ∈ floorRowOf c i) :
+    r.measured ≠ .alts xs := by
+  unfold floorRowOf at h
+  simp only at h
+  split at h
+  · split at h
+    · cases h
+    · simp only [List.mem_cons, List.mem_nil_iff, or_false] at h
+      subst h; intro h'; cases h'
+  · cases h
+
+theorem gainRowsOf_num {c : Campaign} {i : ScoreCmd} {st : Stanza} {p : Prep} {r : Row} {xs : List String}
+    (h : r ∈ gainRowsOf c i st p) : r.measured ≠ .alts xs := by
+  unfold gainRowsOf at h
+  obtain ⟨a, _, h⟩ := List.mem_flatMap.1 h
+  split at h
+  · cases h
+  · obtain ⟨s, _, hx⟩ := List.mem_filterMap.1 h
+    obtain ⟨g, _, he⟩ := Option.map_eq_some_iff.1 hx
+    subst he; intro h'; cases h'
+
+/-- **Every `.alts` row the scorer is predicted to write is an arm's single-run verdict**, for an arm with a gain,
+and admits only `undecided` when that arm is unread. -/
+theorem rowsOf_alts (c : Campaign) (i : ScoreCmd) (st : Stanza) (p : Prep) {r : Row} (hr : r ∈ rowsOf c i st p)
+    {xs : List String} (hx : r.measured = .alts xs) :
+    ∃ a g, (a, g) ∈ gainsOf c i st p ∧ r.key = stageKey i.stage ("single_verdict." ++ a) ∧
+      (unreadOf c i st p a = true → xs = ["undecided"]) := by
+  unfold rowsOf at hr
+  rcases List.mem_append.1 hr with hr | hr
+  · rcases List.mem_append.1 hr with hr | hr
+    · rcases List.mem_append.1 hr with hr | hr
+      · rcases List.mem_append.1 hr with hr | hr
+        · rw [ValidityOut.rows_null _ hr] at hx; cases hx
+        · exact absurd hx (passRowsOf_num hr)
+      · exact absurd hx (floorRowOf_num hr)
+    · exact absurd hx (gainRowsOf_num hr)
+  · unfold decRowsOf at hr
+    split at hr
+    · exact decisionRows_alts c st i.stage _ _ r hr xs hx
+    · cases hr
+
+/-- A written score is `finish`'s rows for the stanza read and what `prep` left. -/
+theorem predictScore_some {c : Campaign} {i : ScoreCmd} {rows : List Row} {b : Bool}
+    (h : predictScore c i = some (rows, b)) :
+    ∃ st p, stanzaAt c i.gates i.stage = some st ∧ prep c i st = some p ∧ rows = rowsOf c i st p := by
+  unfold predictScore at h
+  simp only [Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+  obtain ⟨st, hst, p, hp, hf⟩ := h
+  refine ⟨st, p, hst, hp, ?_⟩
+  unfold finish at hf
+  split at hf
+  · cases hf
+  · simp only [Option.some.injEq, Prod.mk.injEq] at hf
+    exact hf.1.symm
+
+/-- **R11, enforced by the scorer** (#33). A score whose verdict row for a TREE arm `a` (`tree_arm_labels`: declared
+in `tree_arms`, or drawn by a `TreeSampler`) admits a reading other than `undecided` was computed over a slice whose
+tree gold control passes `tree_control_rows` — present, this slice's, the sidecar path, unsampled, unrefused, at
+`gold_accept_frac_min`. -/
+theorem tree_arm_decided_needs_control {c : Campaign} {i : ScoreCmd} {rows : List Row} {b : Bool}
+    (h : predictScore c i = some (rows, b)) {st : Stanza} {p : Prep} (hst : stanzaAt c i.gates i.stage = some st)
+    (hp : prep c i st = some p) {a : String} (ht : a ∈ treeArmLabels st p.joined) {r : Row} (hr : r ∈ rows)
+    (hk : r.key = stageKey i.stage ("single_verdict." ++ a)) {xs : List String} (hx : r.measured = .alts xs)
+    (hd : xs ≠ ["undecided"]) : treeControlOk st.θ c.treeControl (popI c i) = true := by
+  obtain ⟨st', p', hst', hp', rfl⟩ := predictScore_some h
+  rw [hst] at hst'; cases hst'
+  rw [hp] at hp'; cases hp'
+  obtain ⟨a', g, _, hk', hu⟩ := rowsOf_alts c i st p hr hx
+  rw [hk] at hk'
+  have := verdictKey_inj hk'
+  subst this
+  cases htc : treeControlOk st.θ c.treeControl (popI c i) with
+  | true => rfl
+  | false => exact absurd (hu (unreadOf_tree c i st p ht htc)) hd
+
+/-- **R11 for a DECLARED tree arm** (the WP-O draft's `tree_arms = ["a4"]`): no `prep` hypothesis needed. -/
+theorem declared_tree_arm_decided_needs_control {c : Campaign} {i : ScoreCmd} {rows : List Row} {b : Bool}
+    (h : predictScore c i = some (rows, b)) {st : Stanza} (hst : stanzaAt c i.gates i.stage = some st) {a : String}
+    (hdecl : a ∈ st.treeArms) {r : Row} (hr : r ∈ rows) (hk : r.key = stageKey i.stage ("single_verdict." ++ a))
+    {xs : List String} (hx : r.measured = .alts xs) (hd : xs ≠ ["undecided"]) :
+    treeControlOk st.θ c.treeControl (popI c i) = true := by
+  obtain ⟨st', p, hst', hp, hrows⟩ := predictScore_some h
+  rw [hst] at hst'; cases hst'
+  have hr' : r ∈ rowsOf c i st p := hrows ▸ hr
+  obtain ⟨a', g, hg, hk', _⟩ := rowsOf_alts c i st p hr' hx
+  rw [hk] at hk'
+  have := verdictKey_inj hk'
+  subst this
+  exact tree_arm_decided_needs_control h hst hp (mem_treeArmLabels_declared hdecl (gainsOf_arm hg)) hr hk hx hd
+
+/-- **…and under the scorer link, for what `v5e-score` actually writes**: when the score is written (the model
+predicts rows `rs`) and predicts a verdict row for a declared tree arm `a` (the arm has a gain), an observed
+`measurements.json` whose `single_verdict.<a>` row reads anything but `undecided` comes from a campaign whose tree
+gold control passes. -/
+theorem observed_tree_arm_needs_control {E : Core.External surface} {R : E.State → Campaign → Prop}
+    (hL : ScoreLink E R) {s s' : E.State} {c : Campaign} (hR : R s c) {i : ScoreCmd} (hD : domain i = true)
+    {o : ScoreObs} (hstep : E.step s i o s') {rs : List Row} {b : Bool} (hps : predictScore c i = some (rs, b))
+    {st : Stanza} (hst : stanzaAt c i.gates i.stage = some st) {a : String} (hdecl : a ∈ st.treeArms)
+    {pr : Row} (hpr : pr ∈ rs) (hpk : pr.key = stageKey i.stage ("single_verdict." ++ a)) {xs : List String}
+    (hpx : pr.measured = .alts xs)
+    {rows : List Row} (ho : o.rows = some rows) {or_ : Row} (hor : rows.find? (·.key == pr.key) = some or_)
+    {v : String} (hv : or_.measured = .str v) (hund : v ≠ "undecided") :
+    treeControlOk st.θ c.treeControl (popI c i) = true := by
+  have hp : predictRows c i = some rs := by simp [predictRows, hps]
+  obtain ⟨rows', ho', hall⟩ := rows_observed hL hR hD hstep hp
+  rw [ho] at ho'; cases ho'
+  have hm := hall pr hpr
+  simp only [Row.matchesIn, hor, hpx, hv, Bool.and_eq_true] at hm
+  have hvx : xs.contains v = true := hm.1
+  by_cases hxs : xs = ["undecided"]
+  · subst hxs
+    simp only [List.contains_cons, List.contains_nil, Bool.or_false, beq_iff_eq] at hvx
+    exact absurd hvx hund
+  · exact declared_tree_arm_decided_needs_control hps hst hdecl hpr hpk hpx hxs
+
+/-! ## The S50 draft stanza and the A0 hand-off at `run_tier`
+
+Two versions of the UNSIGNED draft `doc/v6-gates-draft-2026-10-19.toml` matter. The FIXED draft (`s50DraftStanza`,
+WP-O, 2026-10-24, on `v6/wp-o-s50pkg`) keys `arms_by_tier` by the configs' real `run.tier`s — a0
+`pilot40m-v6-none`, a1 `pilot40m-v6-a1`, a8 `pilot40m-v6-curriculum`, a4 an explicit `PLACEHOLDER:` key — names
+A0's tier as `control_tier`, and declares `tree_arms = ["a4"]`; under it the A0 hand-off HOLDS (`a0_handoff_label`,
+`a0_handoff_control`). The `47b70ba` draft (`s50DraftStanza47b70ba`) keyed every arm by a placeholder tier, so a job of
+the pinned A0 launch was refused at `label_jobs` (`a0_handoff_refused_47b70ba`): kept as history, because the
+round-6 hand-off finding was a fact about that file. -/
+
+/-- The fields both drafts share (the deck's thresholds, the seeds, the epochs, the hosts, the population digests,
+the bridge slice). src: doc/v6-gates-draft-2026-10-19.toml @ 47b70ba:121-171, and on `v6/wp-o-s50pkg` (sha256
+`a83714bb…52ea` at the end of the 2026-10-24 round; see commit on v6/wp-o-s50pkg) `[S50.thresholds]` :180 — `arms`
+:182, `seeds` :183, `epochs` :191, `populations_sha` :198, `draw_hosts` :214, `bridge_slice` :236 -/
+def s50DraftBase : Stanza where
   θ := s50Draft
   arms := ["a0", "a1", "a4", "a8"]
   seeds := [1]
-  armsByTier := [("pilot40m-v6-a0", "a0"), ("pilot40m-v6-a1", "a1"), ("pilot40m-v6-a4", "a4"),
-    ("pilot40m-v6-a8", "a8")]
-  controlTier := "pilot40m-v6-a0"
+  armsByTier := []
+  controlTier := ""
   epochs := 24
   drawHosts := ["node1"]
   populationsSha :=
@@ -936,8 +1444,52 @@ def s50DraftStanza : Stanza where
      ("std", "ffc398cce496caa35a25a35bdb6e9ee4497cafef082053c50fa4faf5266e8f31")]
   bridgeSlice := "mathlib"
 
-/-- **The S50 stanza the gate files hold**: the draft's (`s50DraftStanza`, below) unless some file holds another, then
-the first other. So `c.stanza = s50DraftStanza` says every S50 stanza any gate file holds is the draft's
+/-- **The S50 draft stanza** (UNSIGNED), as the file holds it after WP-O (2026-10-24, `v6/wp-o-s50pkg`; see commit on
+`v6/wp-o-s50pkg`): `arms_by_tier` keyed by the configs' real run tiers (a0 `pilot40m-v6-none`, a1 `pilot40m-v6-a1`,
+a8 `pilot40m-v6-curriculum`; a4's key the explicit `PLACEHOLDER:pilot40m-v6-tree` until
+`configs/pilot40m-v6-tree.toml` exists), `control_tier = "pilot40m-v6-none"` (A0's), `tree_arms = ["a4"]` (R11);
+its `verify_citations = "on"` is `θ.verifyCitations` (`Scmd.Score.s50Draft`).
+src: doc/v6-gates-draft-2026-10-19.toml [wp-o] `arms_by_tier` :188, `control_tier` :189, `tree_arms` :190,
+`verify_citations` :233 -/
+def s50DraftStanza : Stanza :=
+  { s50DraftBase with
+    armsByTier := [("pilot40m-v6-none", "a0"), ("pilot40m-v6-a1", "a1"), ("pilot40m-v6-curriculum", "a8"),
+      ("PLACEHOLDER:pilot40m-v6-tree", "a4")]
+    controlTier := "pilot40m-v6-none"
+    treeArms := ["a4"] }
+
+/-- The round-7 name of the fixed draft (kept so its statements still read). -/
+abbrev s50DraftStanzaWpO : Stanza := s50DraftStanza
+
+/-- **The S50 draft stanza as it stood at `47b70ba`** (UNSIGNED; every tier key a placeholder, no `tree_arms`) —
+HISTORICAL. src: doc/v6-gates-draft-2026-10-19.toml @ 47b70ba:121-171 (`arms_by_tier` :125, `control_tier` :126) -/
+def s50DraftStanza47b70ba : Stanza :=
+  { s50DraftBase with
+    armsByTier := [("pilot40m-v6-a0", "a0"), ("pilot40m-v6-a1", "a1"), ("pilot40m-v6-a4", "a4"),
+      ("pilot40m-v6-a8", "a8")]
+    controlTier := "pilot40m-v6-a0" }
+
+/-- The fixed draft's a4 tier key: the explicit placeholder (no v6 tree config exists). -/
+def a4PlaceholderTier : String := "PLACEHOLDER:pilot40m-v6-tree"
+
+theorem s50Draft_a4_placeholder : s50DraftStanza.armsByTier.lookup a4PlaceholderTier = some "a4" ∧
+    "PLACEHOLDER:".isPrefixOf a4PlaceholderTier = true := by decide +kernel
+
+/-- Under the fixed draft the control resolves to `a0`, an arm. -/
+theorem s50Draft_control : controlOf s50DraftStanza = some "a0" ∧ s50DraftStanza.arms.contains "a0" = true := by
+  decide
+
+theorem s50DraftWpO_control : controlOf s50DraftStanzaWpO = some "a0" ∧ s50DraftStanzaWpO.arms.contains "a0" = true :=
+  s50Draft_control
+
+/-- Every declared tree arm of the fixed draft is one of its arms (no `tree_arm_labels` refusal). -/
+theorem s50Draft_treeArms : s50DraftStanza.treeArms.all s50DraftStanza.arms.contains = true := by decide
+
+theorem s50DraftWpO_treeArms : s50DraftStanzaWpO.treeArms.all s50DraftStanzaWpO.arms.contains = true :=
+  s50Draft_treeArms
+
+/-- **The S50 stanza the gate files hold**: the draft's (`s50DraftStanza`) unless some file holds another, then the
+first other. So `c.stanza = s50DraftStanza` says every S50 stanza any gate file holds is the draft's
 (`stanza_eq_draft`), which is what "scored under the draft" means once the stanza is read from the file a command
 names. -/
 def Campaign.stanza (c : Campaign) : Stanza := (c.s50Stanzas.find? (· != s50DraftStanza)).getD s50DraftStanza
@@ -963,21 +1515,58 @@ into the job's manifest as `run_tier` by `v5e-draw` (`spec.tier`). The same labe
 (`ScmdReal.Gpu.pilotLaunch`'s `tierLabel`). src: configs/pilot40m-v6-none.toml:8-9; scmd/eval/v5e_cli.py:560 -/
 def a0RunTier : String := "pilot40m-v6-none"
 
-/-- The draft's control resolves: `control_tier` is in `arms_by_tier`, its arm `a0` is one of `arms`. -/
-theorem s50Draft_control : controlOf s50DraftStanza = some "a0" ∧ s50DraftStanza.arms.contains "a0" = true := by
-  decide
+/-- The A0 launch's tier IS a key of the fixed draft's `arms_by_tier`, naming `a0`; it is the `control_tier`. -/
+theorem a0RunTier_in_draft : s50DraftStanza.armsByTier.lookup a0RunTier = some "a0" ∧
+    s50DraftStanza.controlTier = a0RunTier := by decide
 
-/-- The A0 launch's tier is NOT a key of the draft's `arms_by_tier` (whose a0 key is the placeholder
-`pilot40m-v6-a0`). -/
-theorem a0RunTier_not_in_draft : s50DraftStanza.armsByTier.lookup a0RunTier = none := by decide
-
-/-- A1's real tier is a key (the draft's comment: "a1's is configs/pilot40m-v6-a1.toml's real run.tier"). -/
+/-- A1's and A8's real tiers are keys. -/
 theorem a1RunTier_in_draft : s50DraftStanza.armsByTier.lookup "pilot40m-v6-a1" = some "a1" := by decide
+theorem a8RunTier_in_draft : s50DraftStanza.armsByTier.lookup "pilot40m-v6-curriculum" = some "a8" := by decide
 
-/-- `label_jobs` cannot name an A0 job under the draft table. -/
-theorem labelOf_a0 (j : Job) (h : j.runTier = some a0RunTier) : labelOf s50DraftStanza j = none := by
+/-- **The A0 hand-off HOLDS under the fixed draft**: `label_jobs` names a headline job of the pinned A0 launch `a0`
+(and an ablated one `a0+<ablation>`), so the `run_tier` refusal does not fire on it. -/
+theorem a0_handoff_label (j : Job) (h : j.runTier = some a0RunTier) :
+    labelOf s50DraftStanza j = some (match j.ablation with | some a => "a0" ++ "+" ++ a | none => "a0") := by
   have hne : s50DraftStanza.armsByTier.isEmpty = false := by decide
-  simp only [labelOf, hne, Bool.false_eq_true, ↓reduceIte, h, Option.bind_some, a0RunTier_not_in_draft,
+  simp only [labelOf, hne, Bool.false_eq_true, ↓reduceIte, h, Option.bind_some, a0RunTier_in_draft.1,
+    Option.map_some]
+
+theorem labelOf_a0 (j : Job) (h : j.runTier = some a0RunTier) (ha : j.ablation = none) :
+    labelOf s50DraftStanza j = some "a0" := by
+  rw [a0_handoff_label j h, ha]
+
+theorem labelOf_a0_wpO (j : Job) (h : j.runTier = some "pilot40m-v6-none") (ha : j.ablation = none) :
+    labelOf s50DraftStanzaWpO j = some "a0" := labelOf_a0 j h ha
+
+/-- **…and the control is A0's**: the fixed draft's control arm is the arm the A0 launch's jobs are labelled with. -/
+theorem a0_handoff_control (j : Job) (h : j.runTier = some a0RunTier) (ha : j.ablation = none) :
+    labelOf s50DraftStanza j = controlOf s50DraftStanza := by
+  rw [labelOf_a0 j h ha, s50Draft_control.1]
+
+/-- Under the fixed draft, a job is refused at `label_jobs` exactly when its `run_tier` is none of the four keys. -/
+theorem labelOf_draft_none_iff (j : Job) :
+    labelOf s50DraftStanza j = none ↔ ∀ t, j.runTier = some t → s50DraftStanza.armsByTier.lookup t = none := by
+  have hne : s50DraftStanza.armsByTier.isEmpty = false := by decide
+  cases hr : j.runTier with
+  | none => simp [labelOf, hne, hr]
+  | some t =>
+    simp only [labelOf, hne, Bool.false_eq_true, ↓reduceIte, hr, Option.bind_some, Option.map_eq_none_iff,
+      Option.some.injEq, forall_eq']
+
+/-! ### History: the `47b70ba` draft refused the A0 hand-off -/
+
+/-- The `47b70ba` draft's control resolved (to `a0`, via the placeholder tier). -/
+theorem s50Draft47b70ba_control :
+    controlOf s50DraftStanza47b70ba = some "a0" ∧ s50DraftStanza47b70ba.arms.contains "a0" = true := by decide
+
+/-- At `47b70ba` the A0 launch's tier was NOT a key of the draft's `arms_by_tier` (whose a0 key was the placeholder
+`pilot40m-v6-a0`). -/
+theorem a0RunTier_not_in_draft_47b70ba : s50DraftStanza47b70ba.armsByTier.lookup a0RunTier = none := by decide
+
+/-- `label_jobs` could not name an A0 job under the `47b70ba` table. -/
+theorem labelOf_a0_47b70ba (j : Job) (h : j.runTier = some a0RunTier) : labelOf s50DraftStanza47b70ba j = none := by
+  have hne : s50DraftStanza47b70ba.armsByTier.isEmpty = false := by decide
+  simp only [labelOf, hne, Bool.false_eq_true, ↓reduceIte, h, Option.bind_some, a0RunTier_not_in_draft_47b70ba,
     Option.map_none]
 
 theorem mapM_none {α β : Type} {f : α → Option β} :
@@ -990,13 +1579,10 @@ theorem mapM_none {α β : Type} {f : α → Option β} :
       | none => simp [List.mapM_cons, hf]
       | some b => simp [List.mapM_cons, hf, mapM_none hx' h]
 
-/-- **The hand-off currently fails at `run_tier`.** A command reading the draft stanza (`--gates
-doc/v6-gates-draft-2026-10-19.toml`) over a campaign that holds any job of the pinned A0 launch (read: drawn over the
-scored population, or `--population` not given) is refused: `label_jobs` raises `ScoreError` ("run_tier
-'pilot40m-v6-none' is not in arms_by_tier"), `cmd_v5e_score` exits 1, and nothing is written. Nothing in the draft
-fixes it until its `arms_by_tier` names the launch's tier. -/
-theorem a0_handoff_refused (c : Campaign) (i : ScoreCmd) (hst : stanzaAt c i.gates i.stage = some s50DraftStanza)
-    {j : Job} (hj : j ∈ c.jobs) (ht : j.runTier = some a0RunTier)
+/-- **A stanza that cannot label a job read is refused** (`label_jobs` raises `ScoreError`, exit 1, nothing written):
+the general form of the `47b70ba` hand-off failure. -/
+theorem unlabelled_job_refused (c : Campaign) (i : ScoreCmd) {st : Stanza} (hst : stanzaAt c i.gates i.stage = some st)
+    {j : Job} (hj : j ∈ c.jobs) (hl : labelOf st j = none)
     (hpop : j.populationSha = none ∨ j.populationSha = some c.popSha) :
     predictScore c i = none := by
   have hmem : j ∈ jobsRead c i.population := by
@@ -1005,23 +1591,37 @@ theorem a0_handoff_refused (c : Campaign) (i : ScoreCmd) (hst : stanzaAt c i.gat
     · exact hj
     · refine List.mem_filter.2 ⟨hj, ?_⟩
       rcases hpop with h | h <;> simp [h]
-  have hl : ∀ vm, labelJoin s50DraftStanza vm (jobsRead c i.population) = none := by
+  have hl' : ∀ vm, labelJoin st vm (jobsRead c i.population) = none := by
     intro vm
-    exact mapM_none hmem (by simp [labelOf_a0 j ht])
+    exact mapM_none hmem (by simp [hl])
+  have hp : prep c i st = none := by
+    unfold prep
+    by_cases htl : (jobsOf c i).all Job.textLayerOk = true
+    · simp only [jobsOf] at htl ⊢
+      simp only [htl, Bool.not_true, Bool.false_eq_true, ↓reduceIte, hl']
+      rfl
+    · simp only [htl, Bool.not_false, ↓reduceIte]
+      rfl
   unfold predictScore
-  simp only [hst, Option.bind_eq_bind, Option.bind_some]
-  by_cases htl : (jobsRead c i.population).all Job.textLayerOk = true
-  · simp only [htl, Bool.not_true, Bool.false_eq_true, ↓reduceIte, hl]
-    rfl
-  · simp only [htl, Bool.not_false, ↓reduceIte]
-    rfl
+  simp only [hst, hp, Option.bind_eq_bind, Option.bind_some, Option.bind_none]
 
-/-- …and the scorer's prediction is exit 1 with no `measurements.json`. -/
-theorem a0_handoff_exit (c : Campaign) (i : ScoreCmd) (hst : stanzaAt c i.gates i.stage = some s50DraftStanza)
+/-- **The hand-off failed at `run_tier` under the `47b70ba` draft** (HISTORICAL). A command reading that stanza over a
+campaign holding any job of the pinned A0 launch was refused: `label_jobs` raised `ScoreError` ("run_tier
+'pilot40m-v6-none' is not in arms_by_tier"), `cmd_v5e_score` exited 1, nothing written. -/
+theorem a0_handoff_refused_47b70ba (c : Campaign) (i : ScoreCmd)
+    (hst : stanzaAt c i.gates i.stage = some s50DraftStanza47b70ba)
+    {j : Job} (hj : j ∈ c.jobs) (ht : j.runTier = some a0RunTier)
+    (hpop : j.populationSha = none ∨ j.populationSha = some c.popSha) :
+    predictScore c i = none :=
+  unlabelled_job_refused c i hst hj (labelOf_a0_47b70ba j ht) hpop
+
+/-- …and the scorer's prediction was exit 1 with no `measurements.json`. -/
+theorem a0_handoff_exit_47b70ba (c : Campaign) (i : ScoreCmd)
+    (hst : stanzaAt c i.gates i.stage = some s50DraftStanza47b70ba)
     {j : Job} (hj : j ∈ c.jobs) (ht : j.runTier = some a0RunTier)
     (hpop : j.populationSha = none ∨ j.populationSha = some c.popSha) :
     predict c i = { exit := 1, rows := none } := by
-  simp [predict, a0_handoff_refused c i hst hj ht hpop]
+  simp [predict, a0_handoff_refused_47b70ba c i hst hj ht hpop]
 
 /-- A command with no stanza for its stage is refused before anything else (`_gate`). -/
 theorem no_stanza_refused (c : Campaign) (i : ScoreCmd) (h : stanzaAt c i.gates i.stage = none) :
@@ -1049,9 +1649,10 @@ theorem stanza_depends_on_gates (c : Campaign) (hc : DefaultGatesAt47b70ba c)
   have hp : gatePath draftGatesPath = draftGatesPath := rfl
   simp [stanzaAt, hp, hd]
 
-/-- Under "every S50 stanza the gate files hold is the draft's" (`c.stanza = s50DraftStanza`), an S50 command over a
-campaign holding a job of the A0 launch is refused whatever `--gates` it names: no stanza, or the draft's. -/
-theorem a0_handoff_exit_any_gates (c : Campaign) (i : ScoreCmd) (hst : c.stanza = s50DraftStanza)
+/-- (HISTORICAL) When every S50 stanza the gate files held was the `47b70ba` draft's, an S50 command over a campaign
+holding a job of the A0 launch was refused whatever `--gates` it named: no stanza, or that draft's. -/
+theorem a0_handoff_exit_any_gates_47b70ba (c : Campaign) (i : ScoreCmd)
+    (hst : ∀ st ∈ c.s50Stanzas, st = s50DraftStanza47b70ba)
     (hs : i.stage = "S50") {j : Job} (hj : j ∈ c.jobs) (ht : j.runTier = some a0RunTier)
     (hpop : j.populationSha = none ∨ j.populationSha = some c.popSha) :
     predict c i = { exit := 1, rows := none } := by
@@ -1059,9 +1660,9 @@ theorem a0_handoff_exit_any_gates (c : Campaign) (i : ScoreCmd) (hst : c.stanza 
   | none => exact no_stanza_refused c i h
   | some st =>
     have hm : st ∈ c.s50Stanzas := stanzaAt_mem c i.gates (by rw [← hs]; exact h)
-    have heq := stanza_eq_draft hst st hm
+    have heq := hst st hm
     subst heq
-    exact a0_handoff_exit c i h hj ht hpop
+    exact a0_handoff_exit_47b70ba c i h hj ht hpop
 
 /-! ## The chain: draw → verify → score -/
 
@@ -1143,5 +1744,238 @@ theorem jobs_not_controls {O : Type} {drawsOf : O → Option (List Scmd.Store.Dr
     {verifyLog : List (Core.Observation Scmd.Verify.surface)} {sha : String → String} {c : Campaign}
     (hC : CampaignIsObservedClaim drawsOf kindOf drawObs verifyLog sha c) :
     ∀ j ∈ c.jobs, ∃ o ∈ drawObs, kindOf o = none ∧ drawsOf o = some j.draws := hC.1
+
+/-! ## Provenance by hash (#23): the scorer's reads tied to the draw and verify observations
+
+WP-O makes every writer hash what it writes (`write_sha256_sidecar`: `<file>.sha256`, written by the file's WRITER
+right after it closes it — `v5e-draw`'s `draws.jsonl` and `manifest.json`, whose manifest also records
+`draws_sha256`; `v5e-verify`'s `verdicts.jsonl`, whose meta records `verdicts_sha256` and the `draws_sha256` of
+every draws file it verified), and the scorer hash what it reads (`provenance_of`, the `input_sha256` row;
+`read_verdicts` refuses a verdict file whose sidecar disagrees). That splits `CampaignIsObservedClaim` into:
+* a COMPUTED check — every file the scorer read is sidecar-verified and its digest is one an observation recorded
+  at write time (`JobsHashCoupled`, `VerdictFilesHashCoupled`: decidable over the logs, so a replay can carry them);
+* ONE permanent premise, **the standard cryptographic assumption — sha256 collision resistance**
+  (`Sha256CollisionResistant`, FIPS 180-4; not a ruling), never replayed. The two digest-faithfulness statements
+  (`DrawDigestFaithful`, `VerdictDigestFaithful`: equal sha256 means equal records) are DERIVED from it
+  (`drawDigestFaithful_of_cr`, `verdictDigestFaithful_of_cr`) together with two facts about the readers, stated
+  separately so neither hides inside the premise: both sides parse the bytes with one parser, and the digest an
+  observation carries is the sha256 OF THE BYTES IT PARSED (`DrawsReadByHash`, `VerdictsReadByHash`). Where the
+  digest used is a WRITER's record (the manifest's `draws_sha256`, the meta's `verdicts_sha256`) rather than the
+  reader's own hash, "the writer hashed the bytes the reader parsed" is that second fact, a check a reader makes
+  (recompute and compare), not part of collision resistance;
+* what hashing cannot give: that each line a verify job wrote IS the verifier's answer to the request it names
+  (`VerifyWriteObservedClaim`, open — a property of `write_verdicts`, narrower than limb 2), and the two control
+  limbs (`ControlsObservedClaim`, open: the controls' `(n, accepted)` are read off files this model does not hash).
+`campaignIsObserved_of_parts` composes them; `campaignIsObserved_of_cr` does so from the one premise. -/
+
+/-- **Jobs coupled by hash** (decidable): every draw job the scorer read carries its `draws.jsonl` record, its
+write-time sidecar VERIFIED, and its digest is the one some MODEL-DRAW observation recorded at write time
+(`digestOf`: the manifest's `draws_sha256`). -/
+def JobsHashCoupled {O : Type} (kindOf : O → Option ControlKind) (digestOf : O → Option String) (drawObs : List O)
+    (c : Campaign) : Bool :=
+  c.jobs.all (fun j => match j.drawsFile with
+    | some f => f.status == .verified && drawObs.any (fun o => kindOf o == none && digestOf o == some f.sha256)
+    | none => false)
+
+/-- **Digest faithfulness (draws)**: an observation and a job whose draws file has the digest it carries hold the same
+records. NOT a premise: derived from sha256 collision resistance and the readers' facts (`drawDigestFaithful_of_cr`). -/
+def DrawDigestFaithful {O : Type} (drawsOf : O → Option (List Scmd.Store.DrawRecord))
+    (digestOf : O → Option String) (c : Campaign) : Prop :=
+  ∀ o, ∀ j ∈ c.jobs, ∀ f, j.drawsFile = some f → digestOf o = some f.sha256 → drawsOf o = some j.draws
+
+/-- **Limb 1 of `CampaignIsObservedClaim`, from hashes**: under digest faithfulness, a campaign whose jobs are coupled by
+hash has every job's draws a model-draw observation's records. -/
+theorem jobs_observed_of_hashes {O : Type} {drawsOf : O → Option (List Scmd.Store.DrawRecord)}
+    {kindOf : O → Option ControlKind} {digestOf : O → Option String} {drawObs : List O} {c : Campaign}
+    (hF : DrawDigestFaithful drawsOf digestOf c) (hH : JobsHashCoupled kindOf digestOf drawObs c = true) :
+    ∀ j ∈ c.jobs, ∃ o ∈ drawObs, kindOf o = none ∧ drawsOf o = some j.draws := by
+  intro j hj
+  have h := List.all_eq_true.1 hH j hj
+  cases hf : j.drawsFile with
+  | none => rw [hf] at h; cases h
+  | some f =>
+    rw [hf] at h
+    simp only [Bool.and_eq_true, List.any_eq_true, beq_iff_eq] at h
+    obtain ⟨_, o, ho, hk, hd⟩ := h
+    exact ⟨o, ho, hk, hF o j hj f hf hd⟩
+
+/-- **Verdict files coupled by hash** (decidable): the scorer read one hash record per verdict file, each sidecar
+VERIFIED, and each digest is one some verify job recorded at write time (`vdigestOf`: its meta's
+`verdicts_sha256`). -/
+def VerdictFilesHashCoupled {V : Type} (vdigestOf : V → Option String) (verifyJobs : List V) (c : Campaign) : Bool :=
+  c.verdictInputs.length == c.verdictFiles.length &&
+    c.verdictInputs.all (fun f => f.status == .verified && verifyJobs.any (fun v => vdigestOf v == some f.sha256))
+
+/-- **Digest faithfulness (verdicts)**: a verify job and a verdict file with the digest it carries hold the same lines.
+NOT a premise: derived from sha256 collision resistance and the readers' facts (`verdictDigestFaithful_of_cr`). -/
+def VerdictDigestFaithful {V : Type} (linesOf : V → List Scmd.Store.VerdictRecord) (vdigestOf : V → Option String)
+    (c : Campaign) : Prop :=
+  ∀ v, ∀ k (h : k < c.verdictFiles.length) (hk : k < c.verdictInputs.length),
+    vdigestOf v = some (c.verdictInputs.get ⟨k, hk⟩).sha256 → linesOf v = c.verdictFiles.get ⟨k, h⟩
+
+/-- open: every line a verify job WROTE is the verifier External's answer to the request it names (`LineObserved`):
+`write_verdicts` writes, per checked request, its target, `proof_sha(text)` of the text AS DRAWN and the verdict it
+computed. A property of the writer (`scmd/lean/v5e_verify.py` `verify`, `Checked.as_dict`), which hashing cannot
+give; narrower than `CampaignIsObservedClaim`'s limb 2, which it implies with the hash check. -/
+def VerifyWriteObservedClaim {V : Type} (linesOf : V → List Scmd.Store.VerdictRecord)
+    (verifyJobs : List V) (verifyLog : List (Core.Observation Scmd.Verify.surface)) (sha : String → String) : Prop :=
+  ∀ v ∈ verifyJobs, ∀ r ∈ linesOf v, ∃ x ∈ verifyLog, LineObserved sha x r
+
+/-- **Limb 2 of `CampaignIsObservedClaim`, from hashes and the writer claim.** -/
+theorem verdicts_observed_of_hashes {V : Type} {linesOf : V → List Scmd.Store.VerdictRecord}
+    {vdigestOf : V → Option String} {verifyJobs : List V}
+    {verifyLog : List (Core.Observation Scmd.Verify.surface)} {sha : String → String} {c : Campaign}
+    (hF : VerdictDigestFaithful linesOf vdigestOf c) (hH : VerdictFilesHashCoupled vdigestOf verifyJobs c = true)
+    (hW : VerifyWriteObservedClaim linesOf verifyJobs verifyLog sha) :
+    ∀ f ∈ c.verdictFiles, ∀ r ∈ f, ∃ x ∈ verifyLog, LineObserved sha x r := by
+  intro f hf r hr
+  simp only [VerdictFilesHashCoupled, Bool.and_eq_true, beq_iff_eq] at hH
+  obtain ⟨hlen, hall⟩ := hH
+  obtain ⟨⟨k, hk⟩, hkf⟩ := List.get_of_mem hf
+  have hk' : k < c.verdictInputs.length := hlen ▸ hk
+  have h := List.all_eq_true.1 hall (c.verdictInputs.get ⟨k, hk'⟩) (List.get_mem _ _)
+  simp only [Bool.and_eq_true, List.any_eq_true, beq_iff_eq] at h
+  obtain ⟨_, v, hv, hd⟩ := h
+  have hl : linesOf v = f := by rw [hF v k hk hk' hd, hkf]
+  exact hW v hv r (hl ▸ hr)
+
+/-- open: the two control limbs of `CampaignIsObservedClaim` (the gold and corrupt controls' `(n, accepted)` are
+`controlCounts` of a `--gold` / `--gold-corrupt` observation's records against observed verdicts). The scorer hashes
+the controls' files into `input_sha256`, but this model keeps the controls' counts as state and does not tie them to
+their files' records; closing it is the same two-step (a hash check over `controls/<slice>/{gold,corrupt}` plus the
+digest faithfulness, from collision resistance) once `Control` carries its files. -/
+def ControlsObservedClaim {O : Type} (drawsOf : O → Option (List Scmd.Store.DrawRecord))
+    (kindOf : O → Option ControlKind) (drawObs : List O)
+    (verifyLog : List (Core.Observation Scmd.Verify.surface)) (sha : String → String) (c : Campaign) : Prop :=
+  (∀ g, c.gold = some g → ∃ o ∈ drawObs, kindOf o = some .gold ∧ ∃ ds vf, drawsOf o = some ds ∧
+    (∀ r ∈ vf, ∃ x ∈ verifyLog, LineObserved sha x r) ∧ (g.n, g.accepted) = controlCounts ds (readVerdicts [vf]).1) ∧
+  (∀ g, c.corrupt = some g → ∃ o ∈ drawObs, kindOf o = some .corrupt ∧ ∃ ds vf, drawsOf o = some ds ∧
+    (∀ r ∈ vf, ∃ x ∈ verifyLog, LineObserved sha x r) ∧ (g.n, g.accepted) = controlCounts ds (readVerdicts [vf]).1)
+
+/-- **`CampaignIsObservedClaim` from its parts**: the two hash checks, the two digest-faithfulness facts, the writer claim
+and the controls' claim. What remains open of #23 is exactly `VerifyWriteObservedClaim` and
+`ControlsObservedClaim`; the rest is a computed check or a permanent premise. -/
+theorem campaignIsObserved_of_parts {O V : Type} {drawsOf : O → Option (List Scmd.Store.DrawRecord)}
+    {kindOf : O → Option ControlKind} {digestOf : O → Option String} {drawObs : List O}
+    {linesOf : V → List Scmd.Store.VerdictRecord} {vdigestOf : V → Option String} {verifyJobs : List V}
+    {verifyLog : List (Core.Observation Scmd.Verify.surface)} {sha : String → String} {c : Campaign}
+    (hJ : JobsHashCoupled kindOf digestOf drawObs c = true) (hJF : DrawDigestFaithful drawsOf digestOf c)
+    (hV : VerdictFilesHashCoupled vdigestOf verifyJobs c = true) (hVF : VerdictDigestFaithful linesOf vdigestOf c)
+    (hW : VerifyWriteObservedClaim linesOf verifyJobs verifyLog sha)
+    (hC : ControlsObservedClaim drawsOf kindOf drawObs verifyLog sha c) :
+    CampaignIsObservedClaim drawsOf kindOf drawObs verifyLog sha c :=
+  ⟨jobs_observed_of_hashes hJF hJ, verdicts_observed_of_hashes hVF hV hW, hC.1, hC.2⟩
+
+/-! ### The one premise: sha256 collision resistance -/
+
+/-- **The standard cryptographic assumption: sha256 collision resistance** (FIPS 180-4), in the form a proof uses it:
+no two distinct byte strings among those `met` share a digest. Not a maintainer ruling and not a claim: the
+assumption every content-addressed check makes; never replayed (no log could corroborate it). On the premises
+register (`ScmdReal.Pipeline.premises`, basis `Scmd.Pressures.sha256Basis`). `sha` is the External's hash
+(`hashlib.sha256(bytes).hexdigest()`), a parameter as `Scmd.Assembly.External.Hash` is. -/
+def Sha256CollisionResistant {B : Type} (sha : B → String) (met : B → Prop) : Prop :=
+  ∀ a b, met a → met b → sha a = sha b → a = b
+
+/-- **The draw readers' facts** (no cryptography in them): every model-draw observation's records are `parse` of the
+bytes it read, and its digest is the sha256 OF THOSE BYTES (`digestOf o = some d` only for `d = sha b`); every job the
+scorer read has `j.draws = parse b` of the bytes whose sha256 is its `draws.jsonl` digest (`InputFile.sha256`, the
+scorer's own hash of what it read). One parser on both sides (`Scmd.Store.Observable`'s draws reader). -/
+def DrawsReadByHash {O B : Type} (sha : B → String) (parse : B → Option (List Scmd.Store.DrawRecord))
+    (bytesOf : O → Option B) (drawsOf : O → Option (List Scmd.Store.DrawRecord)) (digestOf : O → Option String)
+    (jobBytes : Job → Option B) (c : Campaign) : Prop :=
+  (∀ o d, digestOf o = some d → ∃ b, bytesOf o = some b ∧ sha b = d ∧ drawsOf o = parse b) ∧
+  (∀ j ∈ c.jobs, ∀ f, j.drawsFile = some f → ∃ b, jobBytes j = some b ∧ sha b = f.sha256 ∧ parse b = some j.draws)
+
+/-- The byte strings the draw side met: an observation's, or a read job's. -/
+def drawBytesMet {O B : Type} (bytesOf : O → Option B) (jobBytes : Job → Option B) (c : Campaign) (b : B) : Prop :=
+  (∃ o, bytesOf o = some b) ∨ ∃ j ∈ c.jobs, jobBytes j = some b
+
+/-- **`DrawDigestFaithful` from collision resistance** and the readers' facts. -/
+theorem drawDigestFaithful_of_cr {O B : Type} {sha : B → String} {parse : B → Option (List Scmd.Store.DrawRecord)}
+    {bytesOf : O → Option B} {drawsOf : O → Option (List Scmd.Store.DrawRecord)} {digestOf : O → Option String}
+    {jobBytes : Job → Option B} {c : Campaign}
+    (hCR : Sha256CollisionResistant sha (drawBytesMet bytesOf jobBytes c))
+    (hR : DrawsReadByHash sha parse bytesOf drawsOf digestOf jobBytes c) :
+    DrawDigestFaithful drawsOf digestOf c := by
+  intro o j hj f hf hd
+  obtain ⟨bo, hbo, hso, hpo⟩ := hR.1 o _ hd
+  obtain ⟨bj, hbj, hsj, hpj⟩ := hR.2 j hj f hf
+  have : bo = bj := hCR bo bj (.inl ⟨o, hbo⟩) (.inr ⟨j, hj, hbj⟩) (by rw [hso, hsj])
+  rw [hpo, this, hpj]
+
+/-- **The verdict readers' facts**: every verify job's lines are `parse` of the bytes it wrote/read, its digest the
+sha256 of those bytes; the scorer's `k`-th verdict file is `parse` of the bytes whose sha256 is its `k`-th input
+digest. -/
+def VerdictsReadByHash {V B : Type} (sha : B → String) (parse : B → List Scmd.Store.VerdictRecord)
+    (vbytesOf : V → Option B) (linesOf : V → List Scmd.Store.VerdictRecord) (vdigestOf : V → Option String)
+    (fileBytes : Nat → Option B) (c : Campaign) : Prop :=
+  (∀ v d, vdigestOf v = some d → ∃ b, vbytesOf v = some b ∧ sha b = d ∧ linesOf v = parse b) ∧
+  (∀ k (h : k < c.verdictFiles.length) (hk : k < c.verdictInputs.length), ∃ b, fileBytes k = some b ∧
+    sha b = (c.verdictInputs.get ⟨k, hk⟩).sha256 ∧ parse b = c.verdictFiles.get ⟨k, h⟩)
+
+/-- The byte strings the verdict side met. -/
+def verdictBytesMet {V B : Type} (vbytesOf : V → Option B) (fileBytes : Nat → Option B) (b : B) : Prop :=
+  (∃ v, vbytesOf v = some b) ∨ ∃ k, fileBytes k = some b
+
+/-- **`VerdictDigestFaithful` from collision resistance** and the readers' facts. -/
+theorem verdictDigestFaithful_of_cr {V B : Type} {sha : B → String} {parse : B → List Scmd.Store.VerdictRecord}
+    {vbytesOf : V → Option B} {linesOf : V → List Scmd.Store.VerdictRecord} {vdigestOf : V → Option String}
+    {fileBytes : Nat → Option B} {c : Campaign}
+    (hCR : Sha256CollisionResistant sha (verdictBytesMet vbytesOf fileBytes))
+    (hR : VerdictsReadByHash sha parse vbytesOf linesOf vdigestOf fileBytes c) :
+    VerdictDigestFaithful linesOf vdigestOf c := by
+  intro v k h hk hd
+  obtain ⟨bv, hbv, hsv, hpv⟩ := hR.1 v _ hd
+  obtain ⟨bf, hbf, hsf, hpf⟩ := hR.2 k h hk
+  have : bv = bf := hCR bv bf (.inl ⟨v, hbv⟩) (.inr ⟨k, hbf⟩) (by rw [hsv, hsf])
+  rw [hpv, this, hpf]
+
+/-- **`CampaignIsObservedClaim` from the one premise**: the two hash checks, sha256 collision resistance on the bytes
+met (draw side and verdict side), the readers' facts, the writer claim and the controls' claim. -/
+theorem campaignIsObserved_of_cr {O V B : Type} {sha : B → String}
+    {dparse : B → Option (List Scmd.Store.DrawRecord)} {vparse : B → List Scmd.Store.VerdictRecord}
+    {bytesOf : O → Option B} {jobBytes : Job → Option B} {vbytesOf : V → Option B} {fileBytes : Nat → Option B}
+    {drawsOf : O → Option (List Scmd.Store.DrawRecord)}
+    {kindOf : O → Option ControlKind} {digestOf : O → Option String} {drawObs : List O}
+    {linesOf : V → List Scmd.Store.VerdictRecord} {vdigestOf : V → Option String} {verifyJobs : List V}
+    {verifyLog : List (Core.Observation Scmd.Verify.surface)} {vsha : String → String} {c : Campaign}
+    (hCRd : Sha256CollisionResistant sha (drawBytesMet bytesOf jobBytes c))
+    (hCRv : Sha256CollisionResistant sha (verdictBytesMet vbytesOf fileBytes))
+    (hRd : DrawsReadByHash sha dparse bytesOf drawsOf digestOf jobBytes c)
+    (hRv : VerdictsReadByHash sha vparse vbytesOf linesOf vdigestOf fileBytes c)
+    (hJ : JobsHashCoupled kindOf digestOf drawObs c = true)
+    (hV : VerdictFilesHashCoupled vdigestOf verifyJobs c = true)
+    (hW : VerifyWriteObservedClaim linesOf verifyJobs verifyLog vsha)
+    (hC : ControlsObservedClaim drawsOf kindOf drawObs verifyLog vsha c) :
+    CampaignIsObservedClaim drawsOf kindOf drawObs verifyLog vsha c :=
+  campaignIsObserved_of_parts hJ (drawDigestFaithful_of_cr hCRd hRd) hV (verdictDigestFaithful_of_cr hCRv hRv) hW hC
+
+/-- Collision resistance on a set gives it on any subset (the premise is stated once, over every byte string met). -/
+theorem Sha256CollisionResistant.mono {B : Type} {sha : B → String} {P Q : B → Prop}
+    (h : Sha256CollisionResistant sha P) (hQ : ∀ b, Q b → P b) : Sha256CollisionResistant sha Q :=
+  fun a b ha hb => h a b (hQ a ha) (hQ b hb)
+
+/-- A file whose sidecar disagrees with it is never coupled: the hash check reads only VERIFIED files. -/
+theorem jobsHashCoupled_needs_verified {O : Type} {kindOf : O → Option ControlKind} {digestOf : O → Option String}
+    {drawObs : List O} {c : Campaign} (h : JobsHashCoupled kindOf digestOf drawObs c = true) :
+    ∀ j ∈ c.jobs, ∃ f, j.drawsFile = some f ∧ f.status = .verified := by
+  intro j hj
+  have h' := List.all_eq_true.1 h j hj
+  cases hf : j.drawsFile with
+  | none => rw [hf] at h'; cases h'
+  | some f =>
+    rw [hf] at h'
+    simp only [Bool.and_eq_true, beq_iff_eq] at h'
+    exact ⟨f, rfl, h'.1⟩
+
+/-- **The provenance row is the scorer's**: a written score whose inputs include a file whose sidecar disagrees has
+every arm unread — its `input_sha256` row fails and the exit is 1. -/
+theorem provenance_mismatch_fails (fs : List InputFile) (f : InputFile) (hf : f ∈ fs) (hm : f.status = .mismatch) :
+    provenanceOk fs = false := by
+  cases h : provenanceOk fs with
+  | false => rfl
+  | true =>
+    have := List.all_eq_true.1 h f hf
+    simp [hm] at this
 
 end Scmd.Score.External

@@ -35,9 +35,11 @@ def observable : Core.Observable Scmd.Verify.surface :=
   { id := "verdicts-jsonl-line", instrument := "v5e-verify (scmd/lean/v5e_verify.py write_verdicts)",
     channel := .exec, read := fun b => (record? b).bind verdictOf }
 
-/-- The line answers the request: the same target key, constant and module. -/
+/-- The line answers the request: the same target key, constant and module, and (ruling #20) the same BASE digest —
+a line keyed by another BASE, or by none, answers another request. -/
 def answers (i : Input) (r : VerdictRecord) : Bool :=
-  r.target == i.target.key && r.const == i.target.constId && r.module == i.target.module
+  r.target == i.target.key && r.const == i.target.constId && r.module == i.target.module &&
+    r.base == i.base.map (·.digest)
 
 /-- An observation from a request and one line; `none` when the line does not parse, names an unknown verdict, or
 answers another target. -/
@@ -61,6 +63,6 @@ def readVerdicts (p : System.FilePath) : IO (List (VerdictRecord × Verdict)) :=
   rs.zipIdx.mapM fun (r, k) =>
     match verdictOf r with
     | some v => pure (r, v)
-    | none => throw (IO.userError s!"{p}: line {k + 1}: verdict {r.verdict} is not one of the seven")
+    | none => throw (IO.userError s!"{p}: line {k + 1}: verdict {r.verdict} is not one of the eight")
 
 end Scmd.Verify.Observable

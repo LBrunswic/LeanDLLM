@@ -289,7 +289,8 @@ def GpuLinkDiscrete (D : DSetup) (E' : Core.External dsurface) (R' : E'.State �
 variable [Fintype ι] [DecidableEq ι]
 
 /-- **The discrete setup is the ℝ setup's discrete part.** `stepOk` agreeing at EVERY θ is the statement that a
-step's `empty_step` rule reads no weights (true of the flat objectives' `Σ denom`; `DvDenIndepClaim` for A6).
+step's `empty_step` rule reads no weights (proved of every arm: `Proofs.denSignIndep_all` — the flat objectives'
+`Σ denom`, and A6's by `ScmdReal.Gpu.dvDenIndep`).
 `finite` is the ℝ model's idealisation (v): over ℝ no loss or norm is non-finite, so the ℝ setup agrees only with a
 discrete setup that predicts NO `nonfinite_step` skip. A discrete setup that records a card's non-finite attempts
 (`finite l a = false`) is a stand-alone discrete model, replayable by itself, which the ideal link does not imply. -/
@@ -607,5 +608,86 @@ theorem discrete_of_ideal (hA : Agrees S D) {E : Core.External (surface ι)} {R 
   show decide (D.predict ms.step (inputD i) = obsD ob) = true
   rw [heq, predict_obsD hA]
   simp
+
+/-! ## 6. A COMPUTABLE discrete setup read off an ℝ setup (#16)
+
+The discrete link exists to be REPLAYED BY EVALUATION, so the registry's discrete setup must be computable. Eleven of
+`DSetup`'s fourteen fields are read off the ℝ setup `S` by evaluation (its seed-derived streams, its row counts, its
+sampler and control conditions — all Boolean/ℕ computations over `S`'s data). Three are conditions over ℝ that no
+evaluation decides: `S.Matches l` (equalities of reals: the arm's `ObjConfig`, AdamW, clip, EMA), the flat arm's
+batch conditions (`Objective.TimeOk t`, inequalities of reals), and `0 < S.denAt l a θ`. For those the setup is
+given **computable deciders with their specifications** (`Deciders S`):
+
+* `matchOk`/`batches` need only be SOUND (`true` ⇒ the condition): a conservative decider (e.g. constantly `false`)
+  only shrinks the discrete domain, which then promises less, never something false (`domain_le`);
+* `stepOk` must be EXACT at one weight vector (`θ = 0`): the skip rule is predicted from it, and a wrong answer
+  predicts a step the run skips. One point suffices because the sign of `Σ denom` does not depend on the weights
+  (`Proofs.denSignIndep_all`, the hypothesis `agreesComputable_of` takes).
+
+`dsetupComputable S X` is then a `DSetup` built by evaluation from `S` and `X` (nothing in this file is
+`noncomputable`), and `Agrees S (dsetupComputable S X)` is a theorem under the deciders' specifications
+(`agreesComputable_of`; `hden` discharged for every setup in `ScmdReal.Gpu.Discrete.Proofs.agreesComputable`). The
+classical `Proofs.dsetupOf` is the noncomputable reference and must not be the registry's setup. -/
+
+/-- **Computable deciders for the three ℝ conditions**, each with its specification. -/
+structure Deciders (S : Setup ι) where
+  /-- a SOUND test of `Setup.Matches` (the launch's arm, AdamW, clip and EMA are the setup's) -/
+  matchOk : Launch → Bool
+  matchOk_sound : ∀ l, matchOk l = true → S.Matches l
+  /-- a SOUND test of the flat arm's batch conditions (every stream batch and held-out chunk in the geometry,
+  every time in `[t_min, t_max]`) -/
+  batches : Launch → Bool
+  batches_sound : ∀ l, batches l = true →
+    (∀ a, ∀ m ∈ S.micros l a, batchOk m.1 = true ∧ ∀ t ∈ m.2.t, Objective.TimeOk t) ∧
+    (∀ ch ∈ (S.streams.evalDesign l.seed l.eval l.evalSplits).chunks, batchOk ch.1 = true)
+  /-- an EXACT test of `0 < Σ denom` of attempt `a` (at the zero weights) -/
+  stepOk : Launch → Nat → Bool
+  stepOk_spec : ∀ l a, 0 < S.denAt l a (fun _ => 0) ↔ stepOk l a = true
+
+/-- **The registry's discrete setup**: computable, read off `S` and its deciders. -/
+def dsetupComputable (S : Setup ι) (X : Deciders S) : DSetup where
+  models l := decide (l.modelTier = S.tier) && X.matchOk l && S.armModelled
+  batchesOk l := S.arm.isDv || X.batches l
+  stepOk := X.stepOk
+  position := S.streams.position
+  rng := S.streams.rng
+  evalN := S.evalN
+  samplerOk := S.samplerFollowed
+  rowOf := S.streams.rowOf
+  targetOk l row := S.arm.isDv || batchOk (S.streams.drawExampleOf l.ablationOf l.loadSeed l.loadEpoch row)
+  controlOk l := !S.arm.isDv && !l.configDv
+  controlLoads l row := (S.streams.controlLoad l.loadSeed l.loadEpoch row).isSome
+  corruptExcluded := S.corruptExcluded
+  corruptDecodes := S.corruptDecodes
+
+omit [Fintype ι] [DecidableEq ι] in
+/-- **#16 for the computable setup**, under the deciders' specifications and the weight-independence of the sign of
+`Σ denom` (`hden`; proved for every setup: `Proofs.denSignIndep_all`). -/
+theorem agreesComputable_of (S : Setup ι) (X : Deciders S)
+    (hden : ∀ l a (θ : ι → ℝ), 0 < S.denAt l a θ ↔ 0 < S.denAt l a (fun _ => 0)) :
+    Agrees S (dsetupComputable S X) where
+  models l h := by
+    simp only [dsetupComputable, Bool.and_eq_true] at h ⊢
+    exact ⟨⟨h.1.1, (cdecide_eq_true _).mpr (X.matchOk_sound l h.1.2)⟩, h.2⟩
+  batches l h := by
+    simp only [dsetupComputable, Bool.or_eq_true] at h ⊢
+    rcases h with h | h
+    · exact Or.inl h
+    · right
+      obtain ⟨h1, h2⟩ := X.batches_sound l h
+      simp only [Bool.and_eq_true]
+      exact ⟨(cdecide_eq_true _).mpr h1, (cdecide_eq_true _).mpr h2⟩
+  stepOk l a θ := (hden l a θ).trans (X.stepOk_spec l a)
+  finite _ _ := rfl
+  position := rfl
+  rng := rfl
+  evalN _ _ := rfl
+  sampler _ h := h
+  rowOf := rfl
+  target _ _ h := h
+  controlOk _ h := h
+  controlLoads _ _ := rfl
+  corruptExcluded _ _ := rfl
+  corruptDecodes _ _ := rfl
 
 end ScmdReal.Gpu.Discrete

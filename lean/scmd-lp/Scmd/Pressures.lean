@@ -38,7 +38,9 @@ What is proved about each pressure, and what is not, is part of the statement:
 * the shard–vocabulary contract is tolerant (the builder's model is exact) and is resolved by the pinned build for
   the pilot tier (`shardVocab_pilot_resolves`). Under `BuildLink` it holds of every real build (`shardVocab_pilot_real`);
 * the pointer pressure is resolved by any journal whose step records are all non-blind (`ptrNotBlind_resolves`). Its
-  tolerance is `ptrNotBlind_TolerantClaim` (open: the store's `near` is IEEE `Float` equality).
+  tolerance is `ptrNotBlind_TolerantClaim`, CLOSED with no premise (`ptrNotBlind_tolerant_holds`): the store's `near`
+  is IEEE `Float` equality, and the one IEEE fact it needs (`FloatIeeePremise`) is a theorem of Lean v4.34.0's
+  logical model of `Float` (`floatIeee`).
 
 **Every pressure's source is an observation of the human surface** (principle 5), named by its id in
 `Scmd.Pressures.Rulings`: a dated ruling of the maintainer (`human:<n> …`, corroborated, `ruling_sources_corroborated`)
@@ -49,7 +51,7 @@ Two pressures were added in round 2: the D-B5 parity (`parity`, `Scmd.Corpus.Par
 and **the headline** (`headlineDecided`, on the scorer External `Scmd.Score.External`: every S50 score exits 0 and
 writes its `measurements.json` with each arm's pass@32 complement row and single-run verdict row). The headline
 pressure is `Tolerant` (`headlineDecided_tolerant`) and transfers through `ScoreLink`; under the draft stanza no plan
-resolves it while A0's run tier is not in `arms_by_tier` (`headline_unresolved_under_draft`), and no plan with a
+resolved it while A0's run tier was not in the `47b70ba` draft's `arms_by_tier` (`headline_unresolved_under_draft_47b70ba`), and no plan with a
 command naming no `--gates` resolves it at `47b70ba` (`headline_unresolved_default_gates`).
 
 **Two renderings are pending, not ruled** (round 2): the shard–vocabulary contract's words are the code's guard, not
@@ -198,10 +200,108 @@ theorem ptrNotBlind_resolves (j : Store.Journal) (hj : ∀ run r, Store.Record.s
     · cases h
     · exact hj run r h
 
-/-- open: the pointer pressure survives the store's tolerance. The store's `near` compares rows with the derived
+/-- The pointer pressure survives the store's tolerance (#37). The store's `near` compares rows with the derived
 `BEq`, whose `Float` field equality is IEEE `==` (a compiled primitive the kernel cannot reduce), so "equal rows
-carry the same sign of `ptr_frac_gold`" is not provable here. -/
+carry the same sign of `ptr_frac_gold`" needs one IEEE fact, `FloatIeeePremise`. CLOSED (`ptrNotBlind_tolerant_holds`):
+the fact is proved of Lean v4.34.0's logical `Float` model (`floatIeee`), so #37 rests on no premise. -/
 def ptrNotBlind_TolerantClaim : Prop := ptrNotBlind.Tolerant
+
+/-- **The IEEE 754 comparison fact for `Float` `==` and `<`**: two floats that compare equal under `==` have the same
+sign under `<` against `0`. Its source is the IEEE 754-2008 semantics of Lean's `Float`
+(`Init/Data/Float/Float.lean` @ v4.34.0: "`Float` corresponds to the IEEE 754 *binary64* format", `Float.beq` "equal
+according to IEEE 754", `Float.lt` the strict IEEE order), which Lean v4.34.0 gives a LOGICAL MODEL: `Float` is
+`Float.Model` (`Init/Data/Float/Model/Float.lean`), whose `==` and `<` are `UnpackedFloat.compare = some .eq` /
+`some .lt` (`Init/Data/Float/Model/Unpacked/Operations/Compare.lean:25-70`). Over that model it is a THEOREM
+(`floatIeee`), so it is not a premise. What stays trusted is the toolchain's own: that the compiled `@[extern
+"lean_float_beq"]`/`"lean_float_decLt"` C `double` operations agree with the model — a fact about evaluated code
+(`Smoke/` readers, `#eval`), which no kernel proof here reads. -/
+def FloatIeeePremise : Prop := ∀ a b : Float, (a == b) = true → 0 < a → 0 < b
+
+/-- IEEE equality is a congruence for `compare` on the left: an unpacked float `compare`-equal to another compares to
+everything as it does (two zeros of either sign; equal infinities; equal finite sign/mantissa/exponent). Pure case
+analysis over `UnpackedFloat`, no canonical-form hypothesis needed. -/
+theorem unpacked_compare_eq_congr (a b : Float.Model.UnpackedFloat) (h : a.compare b = some .eq)
+    (x : Float.Model.UnpackedFloat) : x.compare a = x.compare b := by
+  rcases a with sa | _ | sa | ⟨sa, ma, ea, ha⟩ <;> rcases b with sb | _ | sb | ⟨sb, mb, eb, hb⟩ <;>
+    (try cases sa) <;> (try cases sb) <;> simp [Float.Model.UnpackedFloat.compare] at h <;>
+    rcases x with sx | _ | sx | ⟨sx, mx, ex, hx⟩ <;> (try cases sx) <;>
+    simp_all [Float.Model.UnpackedFloat.compare]
+
+/-- **`FloatIeeePremise` holds of Lean's `Float`** (v4.34.0's logical model; see the definition). -/
+theorem floatIeee : FloatIeeePremise := by
+  intro a b hab h0
+  have hab' : a.toModel.unpack.compare b.toModel.unpack = some .eq := by
+    have : (a.toModel.unpack.compare b.toModel.unpack == some Ordering.eq) = true := hab
+    simpa using this
+  have h1 : ((0 : Float).toModel.unpack.compare a.toModel.unpack == some Ordering.lt) = true := by
+    have : Float.lt 0 a = true := h0
+    unfold Float.lt at this
+    simpa [LT.lt, Float.Model.lt, Float.Model.UnpackedFloat.lt] using this
+  have h2 : ((0 : Float).toModel.unpack.compare b.toModel.unpack == some Ordering.lt) = true := by
+    rw [← unpacked_compare_eq_congr _ _ hab']; exact h1
+  show Float.lt 0 b = true
+  unfold Float.lt
+  simpa [LT.lt, Float.Model.lt, Float.Model.UnpackedFloat.lt] using h2
+
+/-- The derived `BEq` of a step row compares `ptr_frac_gold`. -/
+theorem stepRow_beq_ptr {x y : Store.StepRow} (h : (x == y) = true) :
+    (x.ptrFracGold == y.ptrFracGold) = true := by
+  cases x; cases y
+  simp only [BEq.beq] at h
+  unfold Store.instBEqStepRow.beq at h
+  simp only [Bool.and_eq_true] at h
+  exact h.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+
+/-- Under the IEEE fact (`FloatIeeePremise`, proved: `floatIeee`), a row `BEq`-equal to a non-blind row is non-blind. -/
+theorem notBlind_of_beq (hI : FloatIeeePremise) {x y : Store.StepRow} (h : (x == y) = true)
+    (hx : NotBlind x) : NotBlind y := by
+  obtain ⟨g, hg, hpos⟩ := hx
+  have hp := stepRow_beq_ptr h
+  rw [hg] at hp
+  cases hy : y.ptrFracGold with
+  | none => rw [hy] at hp; cases hp
+  | some g' =>
+    rw [hy] at hp
+    exact ⟨g', hy, hI g g' hp hpos⟩
+
+/-- A list `BEq`-equal to another holds, for each of the other's rows, a row `BEq`-equal to it. -/
+theorem stepRows_beq_mem {a b : List Store.StepRow} (h : (a == b) = true) :
+    ∀ y ∈ b, ∃ x ∈ a, (x == y) = true := by
+  induction a generalizing b with
+  | nil => cases b with
+    | nil => intro y hy; cases hy
+    | cons _ _ => cases h
+  | cons x xs ih => cases b with
+    | nil => cases h
+    | cons y ys =>
+      simp only [BEq.beq, List.beq, Bool.and_eq_true] at h
+      intro z hz
+      rcases List.mem_cons.mp hz with rfl | hz
+      · exact ⟨x, List.mem_cons_self .., h.1⟩
+      · obtain ⟨w, hw, hwz⟩ := ih h.2 z hz
+        exact ⟨w, List.mem_cons_of_mem _ hw, hwz⟩
+
+/-- **#37 from the IEEE fact**: the pointer pressure is tolerant, so `resolve_sound` transfers it through the store
+link. Stated over the hypothesis for the round-7 register; `ptrNotBlind_tolerant_holds` discharges it. -/
+theorem ptrNotBlind_tolerant (hI : FloatIeeePremise) : ptrNotBlind_TolerantClaim := by
+  intro t t' ms hN
+  induction hN with
+  | nil => exact id
+  | @cons i p o t t' hnear _ ih =>
+    intro hg x hx rs hrs r hr
+    rcases List.mem_cons.mp hx with rfl | hx
+    · simp only at hrs
+      subst hrs
+      cases p with
+      | evals _ => cases hnear
+      | steps a =>
+        have hab : (a == rs) = true := hnear
+        obtain ⟨w, hw, hwr⟩ := stepRows_beq_mem hab r hr
+        exact notBlind_of_beq hI hwr (hg (i, .steps a) (List.mem_cons_self ..) a rfl w hw)
+    · exact ih (fun y hy => hg y (List.mem_cons_of_mem _ hy)) x hx rs hrs r hr
+
+/-- **#37 closed, with no premise**: the pointer pressure is tolerant, by the IEEE fact proved of Lean's `Float`. -/
+theorem ptrNotBlind_tolerant_holds : ptrNotBlind_TolerantClaim := ptrNotBlind_tolerant floatIeee
 
 /-- The gold pointer shares the guard reads: the steps that logged one, in order (`g is None` is skipped,
 run.py:2707-2709). -/
@@ -418,7 +518,7 @@ theorem draws_resolves {T : SCMDB.Constitution.TT} (W : Verify.Semantics T) (θ 
     exact henough k' (List.mem_cons_of_mem _ hk')
 
 /-- No pre-Lean verdict is `unverified`. -/
-theorem preLean_ne_unverified (i : Verify.Input) : Verify.preLean i ≠ some .unverified := by
+theorem preLean_ne_unverified (U : Verify.UClass) (i : Verify.Input) : Verify.preLean U i ≠ some .unverified := by
   unfold Verify.preLean
   split
   · simp
@@ -431,21 +531,24 @@ theorem preLean_ne_unverified (i : Verify.Input) : Verify.preLean i ≠ some .un
 theorem semVerdict_ne_unverified {T : SCMDB.Constitution.TT} (W : Verify.Semantics T) (i : Verify.Input)
     (hW : W.harness i = none) : Verify.semVerdict W i ≠ .unverified := by
   unfold Verify.semVerdict
-  cases hpre : Verify.preLean i with
+  cases hpre : Verify.preLean W.uclass i with
   | some v =>
     intro h
     simp only at h
     subst h
-    exact preLean_ne_unverified i hpre
+    exact preLean_ne_unverified W.uclass i hpre
   | none =>
     simp only
     cases i.proof with
     | none => simp
     | some p =>
-      by_cases hg : p.guard = true ∧ (Verify.textGuard (p.sent W i.target)).isSome = true
+      by_cases hg : p.guard = true ∧ (Verify.textGuardU W.uclass (p.sent W i.target)).isSome = true
       · simp [hg]
       · simp only [hg, ↓reduceIte, hW]
-        by_cases h : Verify.Elaborates W i.target p <;> simp [h]
+        cases hs : Verify.SearchRefused W i p
+        · simp only [Bool.false_eq_true, ↓reduceIte]
+          by_cases h : Verify.Elaborates W i.target p <;> simp [h] <;> split <;> simp
+        · simp
 
 /-- Over a predicted trace of requests the harness model says the oracle judges, no verdict is `unverified`. -/
 theorem nUnverified_run {T : SCMDB.Constitution.TT} (W : Verify.Semantics T) (plan : List Verify.Input)
@@ -685,11 +788,12 @@ theorem headline_real {E : Core.External Score.External.surface} {R : E.State �
     ∀ x ∈ t, Decided (headlineKeys arms seeds) x.2 :=
   (Core.resolve_sound (headlineDecided arms seeds) (headlineDecided_tolerant arms seeds) hL hC hR hRuns).1
 
-/-- **No certificate exists under the draft stanza while A0's tier is the placeholder's**: a campaign scored
-against `s50DraftStanza` holding a job of the pinned A0 launch is predicted exit 1 (`a0_handoff_exit`), so no
-non-empty score plan resolves the headline. -/
-theorem headline_unresolved_under_draft (arms : List String) (seeds : List Nat) (c : Score.External.Campaign)
-    (hst : c.stanza = Score.External.s50DraftStanza) {j : Score.External.Job} (hj : j ∈ c.jobs)
+/-- **(HISTORICAL) No certificate existed under the `47b70ba` draft stanza, whose A0 tier was a placeholder**: a
+campaign scored against `s50DraftStanza47b70ba` holding a job of the pinned A0 launch is predicted exit 1
+(`a0_handoff_exit_any_gates_47b70ba`), so no non-empty score plan resolves the headline. The fixed draft names A0's
+real tier (`Score.External.a0_handoff_label`), so this obstruction is gone. -/
+theorem headline_unresolved_under_draft_47b70ba (arms : List String) (seeds : List Nat) (c : Score.External.Campaign)
+    (hst : ∀ st ∈ c.s50Stanzas, st = Score.External.s50DraftStanza47b70ba) {j : Score.External.Job} (hj : j ∈ c.jobs)
     (ht : j.runTier = some Score.External.a0RunTier)
     (hpop : j.populationSha = none ∨ j.populationSha = some c.popSha)
     (plan : List Score.External.ScoreCmd) (hne : plan ≠ []) :
@@ -704,7 +808,7 @@ theorem headline_unresolved_under_draft (arms : List String) (seeds : List Nat) 
       simp only [headlineDecided, Score.External.domain, Bool.and_eq_true, beq_iff_eq] at this
       exact this.2
     have he : Score.External.model.predict c i = { exit := 1, rows := none } :=
-      Score.External.a0_handoff_exit_any_gates c i hst hs hj ht hpop
+      Score.External.a0_handoff_exit_any_gates_47b70ba c i hst hs hj ht hpop
     rw [he] at h
     exact absurd h.1 (by simp)
 

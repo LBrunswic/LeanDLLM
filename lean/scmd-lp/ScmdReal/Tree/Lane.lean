@@ -4,6 +4,8 @@ import ScmdReal.Gpu
 import ScmdReal.Arch.Tiers
 import Scmd.Tree.Observable
 import ScmdReal.Pipeline.Claims
+import Scmd.Tree.Budget
+import Scmd.Pressures.Rulings
 
 /-!
 # Tree.Lane — the A4 lane as ONE interface record for the integrator
@@ -20,9 +22,10 @@ reaching into the tree files:
 * `lane.sidecar`, `lane.gold`, `lane.tt` — the three Externals the lane adds (the sidecar build, R11's tree gold
   control, `tt-score`'s gold row), each as actuator + observable + model + domain;
 * `lane.readable` — R11: the tree view is UNREAD on a slice unless its tree gold control accepts `≥ 0.99`;
-* `lane.openClaims` / `lane.statuses` — every open claim the lane's chain uses (`laneClaims`, each carrying its
-  declaration as a `ScmdReal.Pipeline.OpenClaim`, so a rename or deletion breaks the build), one `.untested` status
-  each, so a headline resting on A4 cannot reach the `evidence` tier while they stay open (`lane_tier_open`).
+* `lane.openClaims` / `lane.premises` / `lane.statuses` — every open claim the lane's chain uses (`laneClaims`, each
+  carrying its declaration as a `ScmdReal.Pipeline.OpenClaim`, so a rename or deletion breaks the build) and its
+  permanent premise (`lanePremises`: `TreeGpuIdeal`, ruling R-LP-2), one `.untested` status each, so a headline
+  resting on A4 cannot reach the `evidence` tier (`lane_tier_open`) — permanently, because of the premise.
 
 `LaneLinks` is the conjunction of the three links — a premise, never an axiom. The tree decoder over ℝ is
 `ScmdReal.Tree.decodeTree` / `denoiser` / `treeRow` (polymorphic in the widths, so not a field).
@@ -78,9 +81,10 @@ structure Lane where
   tt : ExtPiece Scmd.Tree.GoldControl.ttSurface
   readable : Option ControlDoc → Bool
   openClaims : List ScmdReal.Pipeline.OpenClaim.{1}
+  premises : List ScmdReal.Pipeline.Premise := []
 
-/-- The lane (its open claims, `laneClaims`, follow `TreeGpuLink` below). -/
-def laneOf (cs : List ScmdReal.Pipeline.OpenClaim.{1}) : Lane where
+/-- The lane (its open claims, `laneClaims`, and premises, `lanePremises`, are stated below). -/
+def laneOf (cs : List ScmdReal.Pipeline.OpenClaim.{1}) (ps : List ScmdReal.Pipeline.Premise := []) : Lane where
   arms := treeRunTiers
   trainAdmits := TreeLaunch.admits
   drawAdmits := treeDrawAdmits
@@ -92,9 +96,14 @@ def laneOf (cs : List ScmdReal.Pipeline.OpenClaim.{1}) : Lane where
           domain := ttActuator.admits }
   readable d := Scmd.Score.fracAtLeast passAt (acceptFracOf d)
   openClaims := cs
+  premises := ps
 
-/-- One `.untested` status per open claim (to be appended to any headline's statuses that rests on A4). -/
-def Lane.statuses (l : Lane) : List Core.Status := l.openClaims.map (fun _ => .untested)
+/-- One `.untested` status per open claim and per permanent premise (to be appended to any headline's statuses that
+rests on A4; a premise is never replayed, so its computed status `Core.status []` is `untested`). The lane's
+EVIDENCED claims add their computed statuses separately (`ScmdReal.Pipeline.Evidence.laneEvidence`, which reads the
+logs). -/
+def Lane.statuses (l : Lane) : List Core.Status :=
+  l.openClaims.map (fun _ => .untested) ++ l.premises.map (fun _ => Core.status [])
 
 /-- R11, for a lane with any claim list: a missing tree control makes the tree view unreadable. -/
 theorem laneOf_readable_missing (cs : List ScmdReal.Pipeline.OpenClaim.{1}) : (laneOf cs).readable none = false := rfl
@@ -120,10 +129,15 @@ def LaneLinks (Es : Core.External Scmd.Tree.Sidecar.surface) (Eg : Core.External
     (Rt : Et.State → TtState → Prop) : Prop :=
   SidecarLink Es Rs ∧ GoldLink Eg Rg ∧ TtLink Et Rt
 
-/-- **open — the card at a tree tier computes the tree decoder's real function** (`decodeTree`): `observed s c` is
-what the card's forward pass gives on canvas `c` under run spec `s`.
+/-- **The tree GPU premise (`TreeGpuIdeal`) — permanent, by rulings R-LP-2 + R-LP-3**: the card at a tree tier computes the tree
+decoder's real function (`decodeTree`) exactly; `observed s c` is what the card's forward pass gives on canvas `c`
+under run spec `s`. It is the A4 lane's analogue of `ScmdReal.Gpu.GpuLinkIdeal` (ε = 0, perfect arithmetic):
+`RULINGS.md` R-LP-2's recorded reading says "The tree decoder's GPU link (`TreeGpuIdeal`) is the same premise", and
+the maintainer CONFIRMED that reading (R-LP-3: "Yes, same ruling"), so it is a premise by ruling. It merges the round-2
+`TreeGpuLink` and the round-3 `TreeGpuDecodeClaim` (#29 = #40), which were one statement under two names. It is in
+`lanePremises`, not among the open claims; never replayed, its status is `untested` by computation.
 
-**Why this is a `…Claim` and not a `Core.Link`, precisely (round 3).** A `Core.Link` needs a surface whose inputs an
+**Why it is a premise and not a `Core.Link`, precisely (round 3).** A `Core.Link` needs a surface whose inputs an
 actuator sends and whose observables an `Observable.read` parses, and a `Core.Model` predicting each observable.
 (1) The tree draw's INPUT is on a registered surface: since round 3 a `--sampler tree` job is a
 `ScmdReal.Gpu.DrawLaunch` (the tree flags are fields, `DrawLaunch.admits` is its real guards), so the GPU links
@@ -132,60 +146,67 @@ its exit code. (2) An ADMITTED tree draw is outside their domain (`Setup.sampler
 which has no tree arm), because no model PREDICTS its observable: a tree draw's `draws.jsonl` is `TreeSampler`'s loop
 (`scmd/model/tree_sample.py`) — the grammar's commit/open bookkeeping (`Scmd.Tree.Sampler.Row.commit`), the
 counter-uniform draws (`counterUniform`, exact over ℚ) and `inverseCdf` over the RENDER-SAFE legality mask, applied
-to `decodeTree`'s softmax over ℝ — and nothing here composes those into one predicted record (an `inverseCdf` of
-a real distribution at a rational uniform, the step cap, and the printed text layer are each missing). A tree
-TRAINING launch is not on the surface at all (`Launch.tierOk` admits v6 tiers only, `pilotTree_not_v6`). (3) The
-observable this statement is about — per-position logits on a canvas — is read by NO process: neither
-`scmd.train.run` nor `v5e-draw` writes logits, so there is no `read` to make it a Core observation.
-So it stays an open premise naming the obligation, kept under its round-2 name (`TreeGpuLink`), counted as
-`.untested` in `lane.statuses`. -/
-def TreeGpuDecodeClaim {h dk nDec V K nCons nSlots Ly L Lk : ℕ} (P : TreeParams h dk nDec V nCons nSlots Ly)
+to `decodeTree`'s softmax over ℝ — and nothing here composes those into one predicted record. A tree TRAINING launch
+is not on the surface at all (`Launch.tierOk` admits v6 tiers only, `pilotTree_not_v6`). (3) The observable this
+statement is about — per-position logits on a canvas — is read by NO process: neither `scmd.train.run` nor
+`v5e-draw` writes logits, so there is no `read` to make it a Core observation. By R-LP-2 the ε = 0 reading is kept
+permanently, so it would refute on its first fp replay anyway. -/
+def TreeGpuIdeal {h dk nDec V K nCons nSlots Ly L Lk : ℕ} (P : TreeParams h dk nDec V nCons nSlots Ly)
     (cfg : TreeCfg) (enc : Encoded Lk K (h * dk)) (observed : Scmd.Tree.Launch.TreeRunSpec →
       Canvas L V K nCons nSlots Ly → Fin L → Vec (V + K + nCons)) : Prop :=
   ∀ s c, s.isTree = true → observed s c = decodeTree P cfg enc c
 
-/-- The round-2 name of `TreeGpuDecodeClaim` (open; NOT a `Core.Link` — see `TreeGpuDecodeClaim`). -/
-def TreeGpuLink {h dk nDec V K nCons nSlots Ly L Lk : ℕ} (P : TreeParams h dk nDec V nCons nSlots Ly)
-    (cfg : TreeCfg) (enc : Encoded Lk K (h * dk)) (observed : Scmd.Tree.Launch.TreeRunSpec →
-      Canvas L V K nCons nSlots Ly → Fin L → Vec (V + K + nCons)) : Prop :=
-  TreeGpuDecodeClaim P cfg enc observed
-
-/-- **The open claims the A4 chain rests on**, each carrying its declaration (`ScmdReal.Pipeline.OpenClaim`). -/
+/-- **The open claims the A4 chain rests on**, each carrying its declaration (`ScmdReal.Pipeline.OpenClaim`). The
+round-6 list had nine; after the round-8 integration five remain open:
+* `TreeArNoPeekClaim` (and its prefix form `TreeArNoPeekPrefixClaim`) and `R11ScorerClaim` are PROVED
+  (`ScmdReal.Pipeline.closedClaims`);
+* `BudgetSoundClaim` is REFUTED as stated (`Scmd.Tree.Sampler.Proofs.budgetSound_false`), its round-7 correction
+  `BudgetSoundInvClaim` is REFUTED too (`budgetSoundInv_false`: `commit`'s `revealed.set` is a no-op on a short array),
+  and the corrected `BudgetSoundWfClaim` (adds `Row.Wf`) is PROVED (`budgetSoundWf`);
+* `TreeGpuLink` (= `TreeGpuDecodeClaim`) is the permanent premise `TreeGpuIdeal` (`lanePremises`);
+* `SidecarLink`, `GoldLink` and `GrammarContractClaim` are the **v6** obligations: what was replayed (#26, #30, #31)
+  are their restrictions to the v5e sidecar (`Scmd.Evidence.Tree.GrammarLink`, `SidecarLinkV5e`, `GoldLinkV5e`,
+  registered in `ScmdReal.Pipeline.Evidence.laneEvidence`), and no v6 sidecar exists, so for A4 they stay open. -/
 def laneClaims : List ScmdReal.Pipeline.OpenClaim.{1} :=
-  [ -- the frontier/extension estimator is exact (checked on two trees)
+  [ -- the frontier/extension estimator is exact (reduced to two reachable-state invariants:
+    -- Scmd.Tree.Proofs.estimator_of_inv)
     .of "Scmd.Tree.EstimatorClaim" Scmd.Tree.EstimatorClaim,
-    -- every sidecar row satisfies vocab.expand
-    .of "Scmd.Tree.Sampler.GrammarContractClaim" @Scmd.Tree.Sampler.GrammarContractClaim,
-    -- illegal = canvas_overflow = 0
-    .of "Scmd.Tree.Sampler.BudgetSoundClaim" @Scmd.Tree.Sampler.BudgetSoundClaim,
-    -- the TreeAr control reads no gold at or after its position
-    .of "ScmdReal.Tree.TreeArNoPeekClaim" @ScmdReal.Tree.TreeArNoPeekClaim,
-    -- = TreeGpuDecodeClaim: the card computes decodeTree (not a Core.Link, see there)
-    .of "ScmdReal.Tree.TreeGpuLink" @TreeGpuLink,
-    .of "Scmd.Tree.Sidecar.SidecarLink" @Scmd.Tree.Sidecar.SidecarLink,
-    .of "Scmd.Tree.GoldControl.GoldLink" @Scmd.Tree.GoldControl.GoldLink,
+    -- tt-score's gold row
     .of "Scmd.Tree.GoldControl.TtLink" @Scmd.Tree.GoldControl.TtLink,
-    -- R11 at the S50 scorer: v5e-score reads no tree control at 47b70ba
-    .of "Scmd.Tree.GoldControl.R11ScorerClaim" @Scmd.Tree.GoldControl.R11ScorerClaim ]
+    -- the v6 sidecar build (#30's v6 obligation; the v5e build is SidecarLinkV5e, evidenced)
+    .of "Scmd.Tree.Sidecar.SidecarLink" @Scmd.Tree.Sidecar.SidecarLink,
+    -- the v6 tree gold control (#31's v6 obligation; the v5e control is GoldLinkV5e, evidenced)
+    .of "Scmd.Tree.GoldControl.GoldLink" @Scmd.Tree.GoldControl.GoldLink,
+    -- the grammar contract over the v6 sidecar's rows (#26's v6 obligation; the v5e rows are GrammarLink, evidenced)
+    .of "Scmd.Tree.Sampler.GrammarContractClaim" @Scmd.Tree.Sampler.GrammarContractClaim ]
 
 /-- The open claims the A4 chain rests on, by name (the round-2 list, now derived from `laneClaims`). -/
 def openClaimNames : List String := ScmdReal.Pipeline.OpenClaim.names laneClaims
 
-/-- The lane carries nine open claims. -/
-theorem laneClaims_length : laneClaims.length = 9 := rfl
+/-- The lane carries five open claims (#25, #32, and the v6 obligations of #26, #30, #31). -/
+theorem laneClaims_length : laneClaims.length = 5 := rfl
+
+/-- **The A4 lane's permanent premises**: `TreeGpuIdeal` (rulings R-LP-2 + R-LP-3, `Scmd.Pressures.treeGpuIdealBasis`:
+the maintainer's "Yes, same ruling" extends R-LP-2 to the tree decoder). -/
+def lanePremises : List ScmdReal.Pipeline.Premise :=
+  [ { decl := .of "ScmdReal.Tree.TreeGpuIdeal" @TreeGpuIdeal,
+      ruling := Scmd.Pressures.treeGpuIdealBasis.text } ]
+
+/-- The lane's premise names. -/
+def premiseNames : List String := ScmdReal.Pipeline.Premise.names lanePremises
 
 /-- **The lane.** -/
-def lane : Lane := laneOf laneClaims
+def lane : Lane := laneOf laneClaims lanePremises
 
-/-- **While its claims stay open, any result resting on the lane is at the `open` tier at best** — never `evidence`,
-never `kernel`. -/
+/-- **Any result resting on the lane is at the `open` tier at best** — never `evidence`, never `kernel` —
+permanently, because of the premise `TreeGpuIdeal` (R-LP-2), and also while its claims stay open. -/
 theorem lane_tier_open (d : Core.Tier) (ss : List Core.Status) :
     Core.effectiveTier d (ss ++ lane.statuses) ≠ .kernel ∧
     (∀ t, Core.effectiveTier t lane.statuses = .open ∨ Core.effectiveTier t lane.statuses = .failed) := by
   constructor
   · intro h
     have := (Core.effectiveTier_kernel_iff d (ss ++ lane.statuses)).mp h
-    simp [Lane.statuses, lane, laneOf, laneClaims] at this
+    simp [Lane.statuses, lane, laneOf, laneClaims, lanePremises] at this
   · intro t; cases t <;> decide
 
 /-- R11, through the lane: a missing tree control makes the tree view unreadable, and so does one below the bar. -/

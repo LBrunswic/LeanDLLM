@@ -642,7 +642,8 @@ theorem v6aEncode_markers :
     v6aEncodeMarkerIds.lookup "%eqn" = some [Scmd.Assembly.eqnMarker] ∧
     v6aEncodeMarkerIds.lookup "%ctor" = some [Scmd.Assembly.ctorMarker] := by decide
 
-/-- **Open**: the pinned universe's slot streams are the layout. For every universe constant `c`, the
+/-- **Evidenced** (#5, `Scmd.Evidence.View.SlotLayoutLink`; on the evidence register): the pinned universe's slot
+streams are the layout. For every universe constant `c`, the
 `universe/view.i32` row the shard holds (`stored c`) is `slotStream c (own c) (comps c)`, with `own c` its
 `ownView` and `comps c` its `companionsOf` (each companion's own view). `stored`, `own` and `comps` are the
 build's; nothing here re-reads them. -/
@@ -783,7 +784,8 @@ def v6aEncodeGoldPool : Nat := 478286
 /-- @mirror manifest `stats.universe.universe_unencodable` — universe ids whose slot stream did not encode. -/
 def v6aEncodeUniverseUnencodable : Nat := 2
 
-/-- **Open**: the pinned build's 526,399 universe entries are `universeIds` of its emitted rows, less
+/-- **Evidenced** (#6, `Scmd.Evidence.View.UniverseRuleLink`; on the evidence register): the pinned build's 526,399
+universe entries are `universeIds` of its emitted rows, less
 the 2 whose slot stream does not encode. `gold`, `targets`, `d1` (cutoff_v1's `d1_ranked` over the
 release's type references) and `encodable` are the build's; nothing here re-derives them. -/
 def UniverseRuleClaim (gold targets : List Nat) (d1 : Nat → List Nat) (encodable : Nat → Bool) : Prop :=
@@ -798,7 +800,8 @@ def ViewIdDerives (viewId2 : String → String → String → String → String 
     (m : Manifest) : Prop :=
   m.viewId = viewId2 format m.databaseId m.tokenizerId specCanon m.codeSha
 
-/-- **Open**: the pinned manifest's id derives. With `viewId2` the real `sha256(canonical{...})` and
+/-- **Evidenced** (#3, `Scmd.Evidence.Hashes.HashLink`, the script re-run; on the evidence register): the pinned
+manifest's id derives. With `viewId2` the real `sha256(canonical{...})` and
 `specCanon` the canonical JSON of the manifest's own `view.spec` table, `ViewIdDerives` holds of
 `v6aEncodeManifest`. `code_sha`'s scope is every `scmd/data/view/*.py` plus
 `scmd/data/vendor/scmdb_reader.py` (`scmd/data/view/spec.py:123-130`) — NOT the tokenizer, whose

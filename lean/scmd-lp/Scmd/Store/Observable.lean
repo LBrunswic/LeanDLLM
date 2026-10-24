@@ -53,6 +53,10 @@ private def optStr (j : Json) (k : String) : Option String := (opt? j k).bind (�
 private def strD (j : Json) (k : String) (d : String) : String := (optStr j k).getD d
 private def bool? (j : Json) (k : String) : Except String Bool := j.getObjValAs? Bool k
 private def jsonText (j : Json) (k : String) (d : String) : String := ((opt? j k).map (·.compress)).getD d
+private def optStrs (j : Json) (k : String) : Option (List String) :=
+  (opt? j k).bind (fun v => (fromJson? (α := Array String) v).toOption.map Array.toList)
+private def optNats (j : Json) (k : String) : Option (List Nat) :=
+  (opt? j k).bind (fun v => (fromJson? (α := Array Nat) v).toOption.map Array.toList)
 
 /-- src: `scmd/train/metrics.py:1133` (`{"kind": "step", "run_id", **StepRow.as_record()}`). -/
 instance : FromJson StepRow where
@@ -143,7 +147,8 @@ instance : FromJson DrawRecord where
     pure { target := ← str? j "target", row := ← nat? j "row", c := ← nat? j "c", draw := ← nat? j "draw",
            nReal := (optNat j "n_real").getD 0, nPtr := (optNat j "n_ptr").getD 0, nCore := (optNat j "n_core").getD 0,
            text := optStr j "text", proofSha := optStr j "proof_sha", decodeError := optStr j "decode_error",
-           excluded := optStr j "excluded", treeStatus := optStr j "tree_status" }
+           excluded := optStr j "excluded", treeStatus := optStr j "tree_status",
+           slotConsts := optNats j "slot_consts", base := optStr j "base" }
 
 /-- src: `scmd/lean/v5e_verify.py:447-458` (`Checked.as_dict`). -/
 instance : FromJson VerdictRecord where
@@ -151,7 +156,8 @@ instance : FromJson VerdictRecord where
     pure { target := ← str? j "target", const := ← nat? j "const", module := ← str? j "module",
            proofSha := ← str? j "proof_sha", verdict := ← str? j "verdict", reason := strD j "reason" "",
            status := optStr j "status",
-           rewriteKind := (opt? j "rewrite").bind (fun r => (r.getObjValAs? String "kind").toOption) }
+           rewriteKind := (opt? j "rewrite").bind (fun r => (r.getObjValAs? String "kind").toOption),
+           base := optStr j "base", cites := optStrs j "cites", citesOutside := optStrs j "cites_outside" }
 
 /-- Parse one JSONL line. -/
 def parseLine {α : Type} [FromJson α] (line : String) : Except String α := do

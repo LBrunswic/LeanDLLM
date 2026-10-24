@@ -21,7 +21,8 @@ step's choice of holes, one commit, and the construction refusals
 * **The construction refusals** (`SamplerCfg.ok`).
 
 The logits, the temperature and the softmax are over ℝ in `ScmdReal/Tree.lean`. The two bug counters
-(`illegal`, `canvas_overflow`) are zero by the budget argument, which is NOT proved here: `BudgetSoundClaim`.
+(`illegal`, `canvas_overflow`) are zero by the budget argument, which is NOT proved here: `BudgetSoundInvClaim`
+(`Scmd.Tree.Budget`; the round-6 `BudgetSoundClaim` below omits the LB row invariant and is false as stated).
 
 No Mathlib, no `import Lean`. Sources (LeanDLLM `v6/gen1`, `47b70ba`): `scmd/model/tree_sample.py:120-738`.
 -/
@@ -333,7 +334,10 @@ def drawSamplerCfg (policy : String) (tMilli : Nat) (maxSteps lnArg modelLn nCon
   { policy, temperatureMilli := tMilli, maxSteps, ln := if lnArg = 0 then modelLn else lnArg, layoutNCons := nCons,
     vocabNCons := nCons, hasRootSlot := true, rootMin }
 
-/-- **open**: the budget makes the bug states unreachable — for a grammar whose tables are its fixed point
+/-- **REFUTED as stated** (`Scmd.Tree.Sampler.Proofs.budgetSound_false`, 2026-10-24): it omits the LB row invariant.
+Kept so the refutation names its object (`ScmdReal.Pipeline.refutedClaims`); the A4 chain rests on the corrected
+`BudgetSoundInvClaim` (`Scmd.Tree.Budget`) instead. The round-6 reading: the budget makes the bug states
+unreachable — for a grammar whose tables are its fixed point
 (`MinSizesFixed`) and a root of least completion `≤ ln`, every step of every policy leaves some legal choice at
 every drawn hole and never grows a row past `ln` nodes, so a draw's `illegal` and `canvas_overflow` counters are 0
 (`tree_sample.py:37-48, 105-110`; asserted by `tests/unit/test_tree_sample.py`, not proved here). -/
@@ -364,8 +368,10 @@ def grammarOk (G : Grammar) (e : TreeExample) : Bool :=
     let c := e.cons.getD v (-1)
     c < 0 || G.expand c.toNat (e.slot.getD v 0) == childSpecs e v
 
-/-- **open**: every row of a built sidecar satisfies the grammar contract under its own `vocab.json`
-(`build.py` asserts it per row; `tests/unit/test_tree_sidecar_measure.py` over the built sidecar). -/
+/-- Every row of a built sidecar satisfies the grammar contract under its own `vocab.json` (`build.py` asserts it per
+row; `tests/unit/test_tree_sidecar_measure.py` over the built sidecar). **Evidenced on the v5e sidecar only** (#26,
+`Scmd.Evidence.Tree.GrammarLink`, whose domain is the v5e sidecar's rows): no v6 sidecar exists, so for the v6 A4
+arm it is untested. -/
 def GrammarContractClaim (G : Grammar) (rows : Nat → TreeExample) (n : Nat) : Prop :=
   ∀ i, i < n → grammarOk G (rows i) = true
 

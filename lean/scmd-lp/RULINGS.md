@@ -37,3 +37,12 @@ Reading, recorded so it can be contested:
 Reading: `GpuLinkIdeal` (ε = 0) is a **permanent premise**. It is not an open item awaiting error bounds, and it
 is never replayed against fp logs (doing so would refute it, stickily, by `replay_head_refuted`). Precision control
 belongs to LeanPTX/LeanML, not to this package. The tree decoder's GPU link (`TreeGpuIdeal`) is the same premise.
+
+## R-LP-3 — 2026-10-24 — two confirmations (answers to the session's questions)
+
+- **Tree decoder's GPU link:** "R-LP-2 says the GPU stays perfect arithmetic. I extended that to the tree
+  decoder's GPU link (TreeGpuIdeal) … Confirm?" → **"Yes, same ruling"**: R-LP-2 covers every GPU computation,
+  the tree decoder included. `TreeGpuIdeal` is a premise by ruling, not by reading.
+- **Citation check, internal names:** "Keep the rule or exempt internal names that are themselves slots?" →
+  **"Exempt shown slots"**: an internal-detail name (e.g. `S.eq_3`) is outside BASE unless it is itself a slot or
+  core constant of the candidate's BASE. Citing a premise the model was shown is never a failure.

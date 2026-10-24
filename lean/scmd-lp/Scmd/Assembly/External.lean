@@ -21,11 +21,15 @@ card's External (`ScmdReal.Gpu`), in two places:
 * each checkpoint's `<stem>.meta.json` `data_position` — `epoch`, `epoch_seed`, `sampler_index_sha256`,
   `cursor`, `examples_seen` (`scmd/train/ckpt.py:270-310`, written by `IndexStream.position`,
   `loop.py:742-745`);
-* each step row's `tokens` = `n_examples × tokens_per_example` (`loop.py:1449-1462`; `tokens_per_example =
-  Lt + K·Lp + Ly`, `run.py:2981`).
+* each step row's `tokens`, written by `Runner.step_row` (`scmd/train/run.py:2483-2508` @ `47b70ba`) as
+  `n_examples × tokens_per` with `tokens_per` from `_per_example_cost` (`run.py:2517-2547`): with a v5e source
+  reporting canvases (every gen-1 run), the MEAN over the examples the source served since the last drain of each
+  example's REAL length `t + s1 + ly` (target tokens, Σ slot tokens, the batch's bucketed decoder canvas;
+  `V5eSource.__call__`, `scmd/train/v5e.py:563-576`; drained by `drain_canvases`, `:583-587`). `Trainer._log`'s dense `Lt + K·Lp + Ly`
+  (`loop.py:1449-1462`) is the fallback only when the source reports nothing.
 
-So this file is a sub-model the GPU train model composes: `positionAfter` predicts the first, `stepTokens`
-the second, `stepRows`/`stepBatches` the micro-batches a step trains on (`ScmdReal.Gpu.StreamIsAssemblyClaim`,
+So this file is a sub-model the GPU train model composes: `positionAfter` predicts the first, `priceDec` of the
+step's drained canvases (`stepCanvases`) the second, `stepRows`/`stepBatches` the micro-batches a step trains on (`ScmdReal.Gpu.StreamIsAssemblyClaim`,
 `DrawIsAssemblyClaim`, and `BatchesFromAssembly` here, are the couplings). `epoch_seed` and
 `sampler_index_sha256` are predicted only up to the External's own primitives (`Rng.derive`, `Rng.perm`,
 `Hash.sha256`, parameters never reimplemented), so no transcribed checkpoint can corroborate them by
@@ -39,8 +43,10 @@ read-back is in `Scmd.View.buildLog20261024`. The names below (`ShardHeader`, `p
 **The out-of-process probe.** `dumpScript` runs the same entry points (`RunSpec.load`, `V5eSource.from_host`,
 `set_epoch`, `assemble`, `collate`) in a separate Python process and prints one batch: an instrument on the
 CODE the training run executes, kept as `surface`/`actuator`/`model`/`domain` with its law `AssemblyLink`
-(`ProbeLink`). It has never been run, so its log is empty and its status is computed `untested`
-(`log20261024_status`). The 2026-10-24 manifest read-back that used to sit here as a corroboration is not an
+(`ProbeLink`). `dumpScript` itself has not been run; the link IS replayed, from disk, by
+`Smoke/DiffAssembly.lean` over `assembly/dump.tsv` (`tools/evidence/diff_assembly.py`: 46 training and 200 draw
+batches, corroborating; `Scmd.Evidence.DiffAssembly`, #12/#17). The kernel cannot read that file, so the Lean-literal
+log here is empty and its kernel status is `untested` (`log20261024_status`). The 2026-10-24 manifest read-back that used to sit here as a corroboration is not an
 observation of the assembler and was moved to the view builder.
 
 No Mathlib and no `import Lean`.
@@ -241,8 +247,56 @@ def tokensPerExample : Nat := lt + kMax * lp + ly
 
 theorem tokensPerExample_gen1 : tokensPerExample = 34304 := by decide
 
-/-- A step row's `tokens`: the step's examples times `tokens_per_example` (`loop.py:1452`). -/
+/-- The DENSE price `Trainer._log` writes (`loop.py:1452`): the step's examples times `tokens_per_example`. A gen-1
+step row is NOT this (`_per_example_cost` prices the drained canvases, `priceDec`; the round-7 replay of this
+function against the micro-v6 run refuted it on all 300 rows, `Scmd.Evidence.StepTokens.denseLog_refuted`). It is
+`_per_example_cost`'s fallback when the source reports neither canvases nor shapes (`run.py:2541-2542`). -/
 def stepTokens (n eb t : Nat) : Nat := stepExamples n eb t * tokensPerExample
+
+/-! ### A step row's `tokens`, as `Runner.step_row` prices it — `scmd/train/run.py:2483-2547` -/
+
+/-- One served batch's canvas as `V5eSource.__call__` records it (`self.canvases.append`, `scmd/train/v5e.py:573-575`
+@ `47b70ba`): the decoder canvas `Ly'` (`out["proof"].shape[1]`, the `len_bucket` canvas) and, per example,
+`(target tokens, Σ slot tokens)` = `(target_mask[i].sum(), premise_len[i].sum())`. (The Python tuple also carries
+`Σ slot²` and the real slot count, which only the FLOP price reads.) -/
+structure Canvas where
+  ly : Nat
+  ex : List (Nat × Nat)
+  deriving Repr, DecidableEq
+
+/-- A collated batch's canvas (`collate` buckets the batch, so `b.ly` is the canvas `Ly'`). -/
+def Canvas.ofBatch (b : Batch) : Canvas :=
+  ⟨b.ly, (b.targetMask.zip b.premiseLen).map fun x => ((x.1.filter id).length, x.2.foldl (· + ·) 0)⟩
+
+/-- `Σ (t + s1 + ly)` over every example of the canvases (`tok`, `run.py:2536-2538`). -/
+def canvasTokens (cs : List Canvas) : Nat :=
+  (cs.map fun c => (c.ex.map fun e => e.1 + e.2 + c.ly).foldl (· + ·) 0).foldl (· + ·) 0
+
+/-- The number of examples the canvases carry (`n`, `run.py:2539`). -/
+def canvasExamples (cs : List Canvas) : Nat := (cs.map (·.ex.length)).foldl (· + ·) 0
+
+/-- **The price, exactly**: `n_examples × tok / n` as a fraction `(num, den)`, `den > 0`; with no canvas drained,
+the dense fallback `n_examples × tokens_per_example` (`run.py:2541-2542`; a v5e source always reports canvases with
+its shapes, so the K-bucketed shapes branch `:2543-2547` is not reached by a gen-1 run). -/
+def priceQ (ne : Nat) (cs : List Canvas) : Nat × Nat :=
+  if canvasExamples cs = 0 then (ne * tokensPerExample, 1) else (ne * canvasTokens cs, canvasExamples cs)
+
+/-- The digits a decimal prediction carries. -/
+def priceDigits : Nat := 30
+
+/-- **The price as a decimal** `(mantissa, exponent)`, rounded at `priceDigits` places (half up). -/
+def priceDec (ne : Nat) (cs : List Canvas) : Int × Nat :=
+  let q := priceQ ne cs
+  (((q.1 * 10 ^ priceDigits + q.2 / 2) / q.2 : Nat), priceDigits)
+
+/-- **Within the run's floating point**: two decimals `(m, e)` agree to `2⁻⁵⁰` relative to the recorded one. Python
+computes `n_examples * (tok / n)` in IEEE binary64 (`tok` an exact integer sum), two correctly rounded operations, and
+the journal prints the shortest round-tripping decimal: together under `3 · 2⁻⁵³` relative; the prediction's own
+rounding at 30 places is `≤ 10⁻³⁰` absolute. -/
+def closeDec (p o : Int × Nat) : Bool :=
+  decide ((p.1 * ((10 ^ o.2 : Nat) : Int) - o.1 * ((10 ^ p.2 : Nat) : Int)).natAbs * 2 ^ 50 ≤
+    (o.1 * ((10 ^ p.2 : Nat) : Int)).natAbs)
+
 
 /-- The gen-1 stream: 552,219 trainable rows, 8 × 8 per step, 8,629 steps per epoch (`View.steps_per_epoch`),
 and the last step of each epoch trains on 27 rows (`552,219 − 8,628 · 64`). -/
@@ -276,6 +330,14 @@ def stepRequests (P : Params) (c : StreamCfg) (config : String) (t : Nat) : List
 /-- **The micro-batches step `t + 1` trains on**, as the sub-model predicts them. -/
 def stepBatches (P : Params) (c : StreamCfg) (config : String) (t : Nat) : Except AssemblyError (List Batch) :=
   (stepRequests P c config t).mapM (batchOf P)
+
+/-- **The canvases step `t + 1` drains**, as the sub-model predicts them: the step's own micro-batches; for the FIRST
+step of a fresh run also `pre`, what the source served while the runner was built and that the first drain still
+holds (the in-loop eval design's chunks, `InLoopEval.build`, `scmd/eval/inloop.py:96-185`: 64 rows in 7 chunks on
+the micro-v6 run). -/
+def stepCanvases (P : Params) (c : StreamCfg) (config : String) (pre : List Canvas) (t : Nat) :
+    Except AssemblyError (List Canvas) :=
+  (stepBatches P c config t).map fun mbs => (if t = 0 then pre else []) ++ mbs.map Canvas.ofBatch
 
 /-- The premise a training step's batches rest on: each micro-batch `mbs[j]` is the assembler's batch for
 request `reqs[j]`. For the GPU model to take as a hypothesis (its `trainStep` input is a list of batches). -/
@@ -312,9 +374,10 @@ theorem stepBatches_from_assembly {P : Params} {c : StreamCfg} {config : String}
     (h : stepBatches P c config t = .ok mbs) : BatchesFromAssembly P (stepRequests P c config t) mbs :=
   mapM_ok (batchOf P) _ _ h
 
-/-! ### The couplings to the training run's observables (open) -/
+/-! ### The couplings to the training run's observables (evidenced) -/
 
-/-- **Open**: a fresh gen-1 run's checkpoint after `s` steps records `positionAfter P H c s` in its meta's
+/-- **Evidenced by `Scmd.Evidence.DiffCheckpoint.CkptLink`** (#10; transfer
+`Scmd.Evidence.DiffCheckpoint.claim_of_link`): a fresh gen-1 run's checkpoint after `s` steps records `positionAfter P H c s` in its meta's
 `data_position` (`IndexStream.position`). `recorded s` is what the GPU card's checkpoint observation read
 (`ScmdReal.Gpu.Checkpoint.position`, extended by `sampler_index_sha256`). The counters are closed-form; the
 seed and the digest are the External's primitives (`P.R`, `H`), so this is checkable only by re-deriving them
@@ -322,13 +385,26 @@ in Python. src: scmd/train/loop.py:742-745, scmd/train/ckpt.py:274-310 -/
 def CheckpointPositionClaim (P : Params) (H : Hash) (c : StreamCfg) (recorded : Nat → DataPosition) : Prop :=
   ∀ s, recorded s = positionAfter P H c s
 
-/-- **Open**: step `t + 1`'s step row records `tokens = stepTokens n eb t` (no step is skipped; a skipped step
-logs no step row). src: scmd/train/loop.py:1449-1462 -/
-def StepTokensClaim (c : StreamCfg) (tokens : Nat → Nat) : Prop :=
-  ∀ t, tokens t = stepTokens c.univ.length c.eb t
+/-- **Evidenced (#11)**: step `t + 1`'s step row records `tokens` (`recorded t`, the journal's decimal) equal,
+within the run's floating point (`closeDec`), to `Runner.step_row`'s price of the step: its `n_examples` (the
+stream's `stepExamples`) times the mean real length over the canvases the source drained for it (`drained t`;
+`stepCanvases` is the sub-model's prediction of them, through `StreamIsAssemblyClaim`'s coupling of the batches).
+No step is skipped (a skipped step logs no step row). src: scmd/train/run.py:2483-2547, scmd/train/v5e.py:563-587 -/
+def StepTokensClaim (c : StreamCfg) (drained : Nat → List Canvas) (recorded : Nat → Int × Nat) : Prop :=
+  ∀ t, closeDec (priceDec (stepExamples c.univ.length c.eb t) (drained t)) (recorded t) = true
 
-/-- Under the two couplings, the step rows' `tokens` sum to the checkpoint's `examples_seen ×
-tokens_per_example`: a cross-check between the two observables that needs no hash. -/
+/-- A step whose canvases are its own `eb` full batches of the dense geometry prices densely: the canvas price
+and the dense price are one function on padded canvases (`Ly' = Ly`, every example `Lt + K·Lp` real) — which is
+why the dense count was right before bucketing and is wrong on a gen-1 run. -/
+theorem priceQ_dense (ne : Nat) (cs : List Canvas) (hne : 0 < canvasExamples cs)
+    (h : canvasTokens cs = canvasExamples cs * tokensPerExample) :
+    priceQ ne cs = (ne * (canvasExamples cs * tokensPerExample), canvasExamples cs) := by
+  have : canvasExamples cs ≠ 0 := Nat.pos_iff_ne_zero.mp hne
+  simp [priceQ, this, h]
+
+/-- For the DENSE price only (`stepTokens`, `_per_example_cost`'s fallback): the step rows' `tokens` sum to the
+checkpoint's `examples_seen × tokens_per_example`. A gen-1 run's rows are priced from canvases (`priceDec`) and do
+NOT satisfy this cross-check; it describes a source that reports no canvas. -/
 theorem tokens_sum_examplesSeen (c : StreamCfg) (hn : 0 < c.univ.length) (heb : 0 < c.eb) (s : Nat) :
     ((List.range s).map (stepTokens c.univ.length c.eb)).sum =
       examplesSeenAfter c.univ.length c.eb s * tokensPerExample := by
@@ -342,7 +418,8 @@ theorem tokens_sum_examplesSeen (c : StreamCfg) (hn : 0 < c.univ.length) (heb : 
 
 `dumpScript` replays the training process's assembly entry points in a separate Python process. It is the only
 way to send the assembler an instruction directly, and its stdout is a stimulus received from that code (an
-instrument on the CODE, not on the training run). Never run: the log below is empty. -/
+instrument on the CODE, not on the training run). `dumpScript` has not been run; the link is replayed from disk by
+`Smoke/DiffAssembly.lean` (#12/#17, corroborated), so the Lean-literal log below is empty. -/
 
 inductive Input
   | load (i : LoadInput)
@@ -484,13 +561,13 @@ theorem decodedFiles_pinned : decodedFiles.all (fun f => (pinnedHeader.files.loo
 
 /-! ## 4. The probe's observation log -/
 
-/-- **The probe's log**: empty. `dumpScript` has not been run. The 2026-10-24 entry that stood here was a
+/-- **The probe's Lean-literal log**: empty (the disk replay is `Smoke/DiffAssembly.lean`'s, #12/#17). The 2026-10-24 entry that stood here was a
 `cat` of the shard's `manifest.json`, a file the VIEW BUILDER writes (`ViewBuilder2.finish`) and
 `V5eSource` only reads; it is now part of the builder's observation (`Scmd.View.buildLog20261024`, re-read
 with the header keys on 2026-10-24) and corroborates the builder's link, not this one. -/
 def log20261024 : List (Core.Observation surface) := []
 
-/-- The probe's status, computed: `untested` (nothing replayed). -/
+/-- The probe's kernel status, computed: `untested` (no Lean-literal log; the disk replay is the reader's). -/
 theorem log20261024_status (P : Params) :
     Core.status (Core.replay (model P) domain () log20261024) = .untested := rfl
 

@@ -255,6 +255,11 @@ structure DrawRecord where
   text draw. `require_text_layer` refuses an `ok` tree record with neither a text nor a `decode_error`
   (`scmd/eval/v5e_score.py:112-115`). -/
   treeStatus : Option String := none
+  /-- ruling #20 (WP-O `base_fields`): the BASE the draw was made under — `slot_consts` (pointer `V_out + j`'s
+  constant) and `base` (`base_digest(c, slots, the arm's whole core)`, the verdict key's third part); `none` on a
+  record written before the ruling. -/
+  slotConsts : Option (List Nat) := none
+  base : Option String := none
   deriving DecidableEq, Repr, Inhabited
 
 /-- A draw is well formed: decoded (text and sha, no error) or not (error, no text, no sha), and its counts
@@ -278,6 +283,12 @@ structure VerdictRecord where
   /-- `rewrite.kind` when a dense-name inversion ran on the text (`--dense-names derive`), else `none`
   (`v5e_verify.py:452-453`). -/
   rewriteKind : Option String := none
+  /-- ruling #20 (WP-O `Checked.as_dict`): the BASE digest the verdict is of (`none`: no citation check, the old
+  shape), the constants the proof text denotes (`none`: Lean was not reached, or the oracle refused it), and the
+  first `CITES_OUTSIDE_MAX = 8` of them outside BASE. -/
+  base : Option String := none
+  cites : Option (List String) := none
+  citesOutside : Option (List String) := none
   deriving DecidableEq, Repr, Inhabited
 
 /-! ## The store as an external: the journal and its index -/

@@ -1,10 +1,22 @@
--- The ScmdReal library root: every module under ScmdReal/ (regenerated: find ScmdReal -name '*.lean' | LC_ALL=C sort).
+-- The ScmdReal library root: every module under ScmdReal/ (regenerated: find ScmdReal -name '*.lean' | LC_ALL=C sort),
+-- except ScmdReal.Gpu.ObservableHeavy (> 16 GB to kernel-check; see that file).
 import ScmdReal.Arch
 import ScmdReal.Arch.Tiers
+import ScmdReal.Dv
+import ScmdReal.Dv.Arch
+import ScmdReal.Dv.Decode
+import ScmdReal.Dv.Equivariance
+import ScmdReal.Dv.Layout
+import ScmdReal.Dv.Objective
+import ScmdReal.Dv.Sampler
+import ScmdReal.Evidence.DiffAssembly
+import ScmdReal.Evidence.DiffPopulation
 import ScmdReal.Gpu
 import ScmdReal.Gpu.Discrete
 import ScmdReal.Gpu.Launch
 import ScmdReal.Gpu.Observable
+import ScmdReal.Gpu.ObservableChecks
+import ScmdReal.Gpu.ObservableReplay
 import ScmdReal.Gpu.Smoke
 import ScmdReal.Objective
 import ScmdReal.Objective.Variants
@@ -12,9 +24,19 @@ import ScmdReal.Optim
 import ScmdReal.Pipeline
 import ScmdReal.Pipeline.Claims
 import ScmdReal.Pipeline.Config
+import ScmdReal.Pipeline.Evidence
 import ScmdReal.Pipeline.Observable
+import ScmdReal.Proofs.Agrees
+import ScmdReal.Proofs.Assembly
+import ScmdReal.Proofs.BudgetSoundInv
+import ScmdReal.Proofs.Estimator
+import ScmdReal.Proofs.Objective
+import ScmdReal.Proofs.Score
+import ScmdReal.Proofs.SlotPack
+import ScmdReal.Proofs.TreeAr
 import ScmdReal.Sampler
 import ScmdReal.Tensor
 import ScmdReal.Tree
 import ScmdReal.Tree.Lane
 import ScmdReal.Tree.Launch
+import ScmdReal.TreeArNoPeek

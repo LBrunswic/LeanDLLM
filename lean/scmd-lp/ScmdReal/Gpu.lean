@@ -3,6 +3,7 @@ import ScmdReal.Objective
 import ScmdReal.Optim
 import ScmdReal.Sampler
 import ScmdReal.Gpu.Launch
+import ScmdReal.Dv
 import Scmd.Assembly
 import Scmd.View
 import Core.Core
@@ -29,8 +30,11 @@ The GPU actuator of the gen-1 pipeline, in LeanPrince2's shape (`lean/LeanPrince
   step over a seed-derived attempt, `ScmdReal.Objective` + `ScmdReal.Optim`), `Setup.evalRows` (the in-loop held-out
   estimator under EMA, at DEFAULT weights), checkpoint cadence, and `Setup.drawRecords` (on the checkpoint's EMA
   weights: the `ConfidenceSampler` for the diffusion arms and A5's `ArSampler` left to right, `ScmdReal.Sampler`; under
-  `--ablation deps_removed` on the ablated batch and its decoder). A6 (DV) is modelled through the named abstract
-  interface `DvInterface` (objective, held-out estimator, eval load, sampler, decoder), composed by the same loop.
+  `--ablation deps_removed` on the ablated batch and its decoder). A6 (DV) is modelled over ℝ like the flat arms
+  (`ScmdReal.Dv`: `DvModule`'s forward with the bind layer, `DvObjective`, `DvSampler`, `decode_proof_dv`'s column
+  reading), through `DvInterface`, whose fields are only what the flat arms also take as parameters (the producer's
+  seed-derived micro-batches, the held-out design, the eval load, the decoder's numbering and names), composed by
+  the same loop.
   A REFUSED launch is predicted too: its exit code (`Launch.refusalExit`, `DrawLaunch.refusalExit`).
 * **The External's own randomness is not an input.** The data order and assembly, the masks and times, the frozen
   held-out design, the draw generator's uniforms and tie orders, and the RNG snapshots a checkpoint records are
@@ -45,16 +49,20 @@ equality on every field (`near0_iff`), so ANY in-domain observation whose real-v
 prediction — a replayed fp32 step loss, gradient norm or checkpoint coordinate — is classified `refuting`
 (`classify_refuting_of_ne`, `refuting_of_step_loss_ne`), and the refutation is sticky (`replay_head_refuted`,
 `Core.status_refuted_sticky`). Hence the TWO-LINK DESIGN:
-* `GpuLinkIdeal S E R = GpuLink S 0 E R` — the ℝ model at ε = 0, used as a PREMISE of the transfer theorems
-  (`gpu_link_sound_exact`, `observed_eq_predict`, `trainStep_loss_exact`) and never replayed against fp logs. Its
-  status is `untested` by that policy (`gpuLink_untested`), so a result resting on it is tier `open`
-  (`gpuLink_tier_open`) — NOT because "the status stays open" against hardware (it would not survive one replay).
+* `GpuLinkIdeal S E R = GpuLink S 0 E R` — the ℝ model at ε = 0, a **permanent premise by ruling R-LP-2**
+  (`RULINGS.md`: "Keep gpu approximation as perfect arithmetic from now"; precision control is LeanPTX/LeanML's
+  objective, not this package's) of the transfer theorems (`gpu_link_sound_exact`, `observed_eq_predict`,
+  `trainStep_loss_exact`). It is never replayed against fp logs, so its computed status is `untested`
+  (`gpuLink_untested`) and a result resting on it is tier `open` (`gpuLink_tier_open`) — NOT because "the status
+  stays open" against hardware (it would not survive one replay). It is in the premises register
+  (`ScmdReal.Pipeline.premises`), not among the open claims.
 * `ScmdReal.Gpu.Discrete.GpuLinkDiscrete` — the same launches' DISCRETE fields (exit codes, step counts, skipped
   steps, eval row names and counts, checkpoint steps/epochs/data positions/RNG, draw record keys, refusals), a
   computable model (`modelDiscrete`, `near` = decidable equality) whose link a real log IS replayed against by
   evaluation (`Gpu.Observable.readDiscrete`), and which the ideal link implies under a stated agreement
   (`discrete_of_ideal`).
-`GpuLink.mono` makes a link at a small ε usable at any larger one (LeanPTX `model-real` bounds would set ε > 0).
+`GpuLink.mono` makes a link at a small ε usable at any larger one; by R-LP-2 no ε > 0 is pursued here (fp bounds
+are LeanPTX/LeanML's work).
 
 **Idealisations of the model, stated.** (i) `OptState` carries no data position, so a launch's first attempt is
 aligned with its step (`Setup.runLaunch`): exact for a run that never skipped a step before its newest checkpoint;
@@ -74,7 +82,8 @@ a discrete model that predicts no non-finite skip, and a real NaN step refutes e
 **Tree draws** (`--sampler tree`) are instructions of this surface (`DrawLaunch` carries the tree flags, and
 `DrawLaunch.admits` is their real guards); a refused one is in the domain, predicted with its exit code, and an
 admitted one is outside it — `Arm.samplerClass` has no tree arm, so `Setup.samplerFollowed` fails
-(`ScmdReal.Tree.tree_draw_out_of_gpu_domain`; `ScmdReal.Tree.TreeGpuDecodeClaim` says why no model predicts it).
+(`ScmdReal.Tree.tree_draw_out_of_gpu_domain`; `ScmdReal.Tree.TreeGpuIdeal`, the lane's permanent premise, says why no
+model predicts it).
 
 **The text controls** (`v5e-draw --gold`, `v5e-draw --gold-corrupt K`, `DrawLaunch.control`) are instructions of this
 surface too: the same process, `_device` and `check_sampler_args` included, but no checkpoint load and no forward —
@@ -205,7 +214,7 @@ def arScored {t : Tier} (P : Arch.TierParams t) (mbs : List Micro) :
 
 /-- The arm's objective: the diffusion arms (A0/A1/A1b/A2/A8, an `ObjConfig`), A5's autoregressive scoring, or A6's
 DV objective (`DvObjective`: `p_tac`, `eos_terminator`, `pad_weight` over A6's joint columns,
-`run.py:3294-3312`), whose equations are the abstract `DvInterface`. -/
+`run.py:3294-3312`), computed by `ScmdReal.Dv.stepNum`/`stepDen` (`DvInterface.num`/`den`). -/
 inductive Arm
   | mdlm (cfg : Objective.ObjConfig)
   | ar (sc : Objective.ArScoring)
@@ -222,6 +231,13 @@ def Arm.isDv : Arm → Bool
   | .dv _ => true
   | _ => false
 
+/-- The arm's objective knobs (`gen1`'s for A5, which reads none of them). A6 reads `eos_terminator` and
+`pad_weight` of them (`run._dv_objective_for`). -/
+def Arm.objCfg : Arm → Objective.ObjConfig
+  | .mdlm cfg => cfg
+  | .ar _ => Objective.gen1
+  | .dv cfg => cfg
+
 /-- **The held-out estimator's arm**: DEFAULT weights (`pad_weight 1`, `base`, `inv_t`, no block cut, no auxiliary)
 with the arm's TARGET — never the arm's training weights. The AR arm keeps its scoring.
 src: scmd/eval/inloop.py:127-145 (`InLoopEval.build`) -/
@@ -235,9 +251,9 @@ theorem heldout_gen1 : (Arm.mdlm Objective.gen1).heldout =
     .mdlm { padW := 1, padNorm := .base, eosTerminator := true } := by
   simp only [Arm.heldout, Objective.heldoutCfg_gen1]
 
-/-- `Σ loss_sum` of a flat step. A DV step is not computed here: its objective is `DvInterface.num` over A6's own
-batches, which the model reads through `Setup.numAt`/`Setup.denAt` (the `.dv` case below is never reached by a
-prediction). src: scmd/train/loop.py:1280-1296 -/
+/-- `Σ loss_sum` of a flat step. A DV step is not computed here: its objective is `DvInterface.num`
+(`ScmdReal.Dv.stepNum`) over A6's own micro-batches, which the model reads through `Setup.numAt`/`Setup.denAt` (the
+`.dv` case below is never reached by a prediction). src: scmd/train/loop.py:1280-1296 -/
 def lossNum {t : Tier} (a : Arm) (P : Arch.TierParams t) (mbs : List Micro) : ℝ :=
   match a with
   | .mdlm cfg => Objective.stepNum cfg (mdlmScored P mbs)
@@ -340,18 +356,20 @@ def Population.universe (V : ViewRows) (sub : Nat → Nat → List Nat → List 
 trainable count is the train universe's size. src: scmd/train/v5e.py:738-780 -/
 def ViewRows.Identity (V : ViewRows) (l : Launch) : Prop := l.viewTrainable = (V.trainUniverse l.population.split).length
 
-/-- **open**: the stream draws from the population: every row of every attempt is in the launch population's
+/-- **Evidenced by `ScmdReal.Evidence.DiffPopulation.PopulationLink`** (#13; transfer `members_of_link`; observed on
+A0 and A1, epochs 0–1 only — see `ScmdReal.Pipeline.Evidence`): the stream draws from the population: every row of every attempt is in the launch population's
 universe at its phase (`IndexStream.universe`), and every batch is the assembly of those rows
-(`Scmd.Assembly.load` at the run seed and the attempt's epoch). Not proved: the index stream and the assembler are
-parameters here. -/
+(`Scmd.Assembly.load` at the run seed and the attempt's epoch). Not a theorem: the index stream and the assembler
+are parameters here. -/
 def StreamDrawsPopulationClaim (St : Streams) (V : ViewRows) (sub : Nat → Nat → List Nat → List Nat)
     (phaseAt : Population → Nat → Nat → Nat) : Prop :=
   ∀ p seed a, ∀ mb ∈ St.rows p seed a, ∀ r ∈ mb, r ∈ p.universe V sub (phaseAt p seed a)
 
-/-- **open**: the stream's batches are the assembler's: attempt `a`'s micro-batch `j` is `Assembly.collate` of
+/-- **Evidenced by `Scmd.Assembly.External.AssemblyLink`** (#12; transfer
+`ScmdReal.Evidence.DiffAssembly.stream_of_link`): the stream's batches are the assembler's: attempt `a`'s micro-batch `j` is `Assembly.collate` of
 `Assembly.load` of its rows (`Streams.rows`) at the run seed and the attempt's epoch (`V5eSource.__call__`,
-`scmd/train/v5e.py:469-566`; `IndexStream` sets the epoch, ordering rule 1). Not proved: the Python assembler is
-the External's, and `Scmd.Assembly` its pure-Lean reading. -/
+`scmd/train/v5e.py:469-566`; `IndexStream` sets the epoch, ordering rule 1). Not a theorem: the Python assembler
+is the External's, and `Scmd.Assembly` its pure-Lean reading. -/
 def StreamIsAssemblyClaim (St : Streams) (R : Scmd.Assembly.Rng) (D : Scmd.Assembly.Draws)
     (U : Scmd.Assembly.Universe) (A : Scmd.Assembly.Arm) (ex : Nat → Scmd.Assembly.Example)
     (epochAt : Population → Nat → Nat → Nat) : Prop :=
@@ -360,7 +378,8 @@ def StreamIsAssemblyClaim (St : Streams) (R : Scmd.Assembly.Rng) (D : Scmd.Assem
         let xs ← rows.mapM (fun r => Scmd.Assembly.load R D U A (ex r) seed (epochAt p seed a) r)
         Scmd.Assembly.collate U xs) = .ok (St.batches p seed a)
 
-/-- **open**: a draw's one-row batch is the assembler's load of the target's row at `(load_seed, load_epoch)`,
+/-- **Evidenced by `Scmd.Assembly.External.AssemblyLink`** (#17; transfer
+`ScmdReal.Evidence.DiffAssembly.draw_of_link`): a draw's one-row batch is the assembler's load of the target's row at `(load_seed, load_epoch)`,
 collated for sampling (`v5e_draw.py:230`, `_batch_on`). -/
 def DrawIsAssemblyClaim (St : Streams) (R : Scmd.Assembly.Rng) (D : Scmd.Assembly.Draws)
     (U : Scmd.Assembly.Universe) (A : Scmd.Assembly.Arm) (ex : Nat → Scmd.Assembly.Example) : Prop :=
@@ -368,7 +387,8 @@ def DrawIsAssemblyClaim (St : Streams) (R : Scmd.Assembly.Rng) (D : Scmd.Assembl
       let x ← Scmd.Assembly.load R D U A (ex row) ls le row
       Scmd.Assembly.collate U [x] true) = .ok (St.drawExample ls le row)
 
-/-- **open**: `--ablation deps_removed`'s one-row batch is `assemble2`'s deps_removed load of the target's row at
+/-- **Evidenced by `Scmd.Evidence.DiffDepsRemoved.DepsRemovedLink`** (#34; transfer
+`ScmdReal.Evidence.DiffAssembly.depsRemoved_of_link`): `--ablation deps_removed`'s one-row batch is `assemble2`'s deps_removed load of the target's row at
 `(load_seed, load_epoch)` — the gold slots replaced, one each, by a distractor of the same stratum drawn on the stream
 `v5e/deps_removed`, the context cleared of the deleted gold, the slots permuted on `v5e/perm` — collated for sampling
 with `allow_ablation = "deps_removed"`, which WITHHOLDS the proof (all `<pad>`, mask off). Only the last property is
@@ -377,10 +397,11 @@ the rest is this docstring's. src: scmd/data/view/assemble2.py:337-391, 609-650 
 def DrawDepsRemovedClaim (St : Streams) : Prop :=
   ∀ ls le row, (St.drawExampleDepsRemoved ls le row).proofMask.all (·.all (· == false))
 
-/-- **open**: the text controls read the target's eval ASSEMBLY (`src.asm.assemble(row, seed=load_seed,
+/-- **Evidenced by `Scmd.Evidence.DiffAssembly.LoadLink`** (#19; transfer
+`ScmdReal.Evidence.DiffAssembly.control_of_link`): the text controls read the target's eval ASSEMBLY (`src.asm.assemble(row, seed=load_seed,
 epoch=load_epoch)`, `v5e_cli.py:579-580`, `v5e_draw.gold_text`/`corrupted_gold`, `v5e_draw.py:555-594`): its proof
 ids before any collate cut and its slot count — `Scmd.Assembly.load` at the eval load, `none` exactly when the load
-refuses. Not proved: the Python assembler is the External's. src: scmd/eval/v5e_draw.py:555-594 -/
+refuses. Not a theorem: the Python assembler is the External's. src: scmd/eval/v5e_draw.py:555-594 -/
 def ControlIsAssemblyClaim (St : Streams) (R : Scmd.Assembly.Rng) (D : Scmd.Assembly.Draws)
     (U : Scmd.Assembly.Universe) (A : Scmd.Assembly.Arm) (ex : Nat → Scmd.Assembly.Example) : Prop :=
   ∀ ls le row, St.controlLoad ls le row =
@@ -388,55 +409,215 @@ def ControlIsAssemblyClaim (St : Streams) (R : Scmd.Assembly.Rng) (D : Scmd.Asse
      | .ok x => some (x.proof, x.slotConsts.length)
      | .error _ => none)
 
-/-! ### A6 (DV) as a named abstract interface
+/-! ### A6 (DV): the interface — its parameters, and the ℝ definitions it is read through
 
-A6's network, objective, held-out estimator, eval load and sampler are not formalised over ℝ: they are parameters,
-named here so that a DV launch HAS a prediction (the link is claimed of them). What is computed from them is the
-same composition as the flat arms' (`Setup.tryStep`, `Setup.runSteps`, checkpoints, records), so the cadence, the
-skips, the divergence rule and the record counts are the Python's whatever the interface is. -/
+A6's network, objective, held-out estimator, sampler and decoder are DEFINITIONS (`ScmdReal.Dv`): `DvModule`'s
+forward with the bind layer (`Dv.Arch`), `DvObjective` (`Dv.Objective`), `DvSampler` (`Dv.Sampler`) and
+`decode_proof_dv`'s column reading (`Dv.Decode`). What `DvInterface` still takes as a parameter is what the flat arms
+take too: the parameter layout (`unflat`, as `Setup.unflat`), the producer's seed-derived micro-batches (`batches`,
+as `Streams.batches`; `DvSource` and its `scmd-dv-example/1` serialiser are the External's data path), the frozen
+held-out design (`evalDesign`, as `Streams.evalDesign`), the eval load (`evalLoad`, as `Streams.drawExample`) and the
+decoder's numbering and names (`render`, as `Setup.decode`). The loop composing them is the flat arms'
+(`Setup.tryStep`, `Setup.runSteps`, checkpoints, records). That these parameters are the Python's is the open
+E-class `DvStreamIsSourceClaim` (with `DvSourceReading`, the Python's functions). -/
 
-/-- A6's forward, objective, held-out estimator and draw, abstractly. Its batches carry the per-batch
-`[V_out | K | Lt | Ly | 4]` joint id layout (`scmd/train/dv_source.py`); its objective is `DvObjective`
-(`scmd/model/objective.py:990-1060`, `run.py:3294-3312`); its draw `DvSampler` + `decode2.decode_proof_dv`
-(`scmd/model/dv_sample.py`, `scmd/eval/v5e_draw.py:364-419`).
+/-- **A6's parameters**, the External's side only.
 
-* `num bs θ`, `den bs θ`: a step's `Σ loss_sum` and `Σ denom` over its micro-batches `bs` (each carrying its own
-  corruption draw), at θ.
-* `batches pop seed a`: attempt `a`'s micro-batches (`DvSource` over the population's universe; seed-derived).
-* `heldout seed spec splits θ p`, `heldoutN seed spec splits p`: the in-loop held-out estimator's value and row count
-  for population `p` (`""` = the union) under the weights θ (`InLoopEval` on a DV source, `run.py:3219-3250`).
-* `evalLoad ls le row`: the target's example at the eval load (`DvSource.example`), `none` when the producer REFUSES
-  it (each of its `n` records is then a `dv_refused` failure, `v5e_draw.py:381-387`).
-* `sample cfg θ b nz j`: `DvSampler`'s joint columns of draw `j` of the replicated batch, under the draw noise `nz`.
-* `entryBase b`, `allocBase b`: the batch's `DvLayout` bounds (a pointer is `entry_base ≤ x < alloc_base`).
-* `decode ls le row cols`: `dv_text` (`decode_proof_dv`), `none` = a decode error.
-* `draw`: the earlier, noise-free signature of the draw, kept for callers; the model reads `sample`. -/
+* `tier`, `unflat θ`: the DV tier and the flat parameter vector read as its `Dv.Params` (`named_parameters()` order).
+* `batches pop seed a`: attempt `a`'s micro-batches (`DvSource` over the population's universe, each row with R14's
+  coupled draw from the objective's generator; `DV_EMPTY` for a micro-batch every example of which was refused).
+* `evalDesign seed spec splits`: the frozen held-out design on the DV source (`InLoopEval.build`, `is_dv`).
+* `evalLoad ls le row`: the target's served example at the eval load (`DvSource.example(row, seed = load_seed,
+  epoch = load_epoch)`), `none` when the producer REFUSES it (each of its `n` records is then a `dv_refused` failure).
+* `render ls le row`: `decode_proof_dv`'s stages 2–3 on that example (`allocate`'s numbering, the names, the
+  tokenizer's name slots), `none` = a decode error.
+
+src: scmd/train/dv_source.py:213-411, scmd/eval/inloop.py:96-190, scmd/eval/v5e_draw.py:349-417,
+scmd/data/view/decode2.py:231-357 -/
 structure DvInterface (ι : Type) where
-  DvBatch : Type
-  num : List DvBatch → (ι → ℝ) → ℝ
-  den : List DvBatch → (ι → ℝ) → ℝ
-  draw : (ι → ℝ) → DvBatch → Nat → List Nat
-  batches : Population → Nat → Nat → List DvBatch
-  heldout : Nat → EvalSpec → List String → (ι → ℝ) → String → ℝ
-  heldoutN : Nat → EvalSpec → List String → String → Nat
-  evalLoad : Nat → Nat → Nat → Option DvBatch
-  sample : DrawCfg → (ι → ℝ) → DvBatch → DrawNoise → Nat → List Nat
-  entryBase : DvBatch → Nat
-  allocBase : DvBatch → Nat
-  decode : Nat → Nat → Nat → List Nat → Option String
+  tier : Tier
+  unflat : (ι → ℝ) → Dv.TierParams tier
+  batches : Population → Nat → Nat → List Dv.Micro
+  evalDesign : Nat → EvalSpec → List String → Dv.EvalDesign
+  evalLoad : Nat → Nat → Nat → Option Dv.Served
+  render : Nat → Nat → Nat → List Dv.Occ → Option String
 
-/-- **open**: `DvObjective` is the masked-diffusion objective of `ScmdReal.Objective` over some reading of a DV
-batch's joint columns as scored rows, at the DV arm's knobs (`p_tac`, `eos_terminator`, `pad_weight`). Not proved:
-the DV id layout and its reading are not formalised. -/
+/-- What a draw reads of a target: its served example (the earlier abstract `DvBatch`). -/
+abbrev DvInterface.DvBatch {ι : Type} (_ : DvInterface ι) : Type := Dv.Served
+
+/-- The tier's bind layer, `n_dec // 2`. -/
+def DvInterface.bindLayer {ι : Type} (I : DvInterface ι) : Nat := Dv.bindLayerOf I.tier
+
+/-- **A6's step `Σ loss_sum`** at θ: `DvObjective` with the arm's `eos_terminator` and `pad_weight`, on a checkpoint's
+parameters (`α = 1`: `ptr_q` carries R9's scale). src: scmd/model/objective.py:969-1060, scmd/train/loop.py:1280-1296 -/
+def DvInterface.num {ι : Type} (I : DvInterface ι) (cfg : Objective.ObjConfig) (bs : List Dv.Micro)
+    (θ : ι → ℝ) : ℝ :=
+  Dv.stepNum (I.unflat θ) 1 I.bindLayer cfg.eosTerminator cfg.padW bs
+
+/-- **A6's step `Σ denom`** (θ is not read: `Dv.stepDen` is a function of the draws). -/
+def DvInterface.den {ι : Type} (_ : DvInterface ι) (_ : Objective.ObjConfig) (bs : List Dv.Micro)
+    (_ : ι → ℝ) : ℝ :=
+  Dv.stepDen bs
+
+/-- The in-loop held-out value under θ (`cfg` the held-out arm's: `pad_weight 1`, the arm's `<eos>`). -/
+def DvInterface.heldout {ι : Type} (I : DvInterface ι) (cfg : Objective.ObjConfig) (seed : Nat) (spec : EvalSpec)
+    (splits : List String) (θ : ι → ℝ) (p : String) : ℝ :=
+  Dv.evalValue (I.unflat θ) 1 I.bindLayer cfg.eosTerminator (I.evalDesign seed spec splits) p
+
+/-- Population `p`'s row count in the design. -/
+def DvInterface.heldoutN {ι : Type} (I : DvInterface ι) (seed : Nat) (spec : EvalSpec) (splits : List String)
+    (p : String) : Nat :=
+  (I.evalDesign seed spec splits).nRows p
+
+/-- The served example's `DvLayout` bounds: a pointer is `entry_base ≤ x < alloc_base`. -/
+def DvInterface.entryBase {ι : Type} (_ : DvInterface ι) (b : Dv.Served) : Nat := b.s.layout.entryBase
+def DvInterface.allocBase {ι : Type} (_ : DvInterface ι) (b : Dv.Served) : Nat := b.s.layout.allocBase
+
+/-- `dv_text`: the target's served example at the eval load, its canvas read by `decode_proof_dv` (stage 1 in Lean,
+`render` the rest); `none` = a decode error, or a refused load. src: scmd/eval/v5e_draw.py:349-357, 404-417 -/
+def DvInterface.decode {ι : Type} (I : DvInterface ι) (ls le row : Nat) (ids : List Nat) : Option String :=
+  match I.evalLoad ls le row with
+  | some b => Dv.decodeProof b.s.layout b.env (I.render ls le row) ids
+  | none => none
+
+/-- **What the Python DV data path computes**, as the External's own functions (the producer is NOT reimplemented in
+Lean, as `V5eSource` is not for the flat arms — but its collate rule and its draw are, `DvStreamIsSourceClaim.couple`
+/ `.draw`):
+
+* `rows pop seed a`: the rows of attempt `a`'s micro-batches (the trainer's `IndexStream` over the population's
+  universe, the flat arms' stream, `Streams.rows`), and `epochAt pop seed a` the epoch it reads;
+* `serve seed epoch rows`: `DvSource.__call__(rows)` after `set_epoch(epoch)` — `serve` (each row's
+  `scmd-dv-example/1` example, `DV_EMPTY` when every one is refused), `collate_dv` at the bucketed `DvLayout`
+  shape (the proof columns, `proof_mask`, `couple_of`), and the row's draw from `DvObjective`'s generator (R14's
+  `corrupt_coupled`, the time `U(t_min, t_max)`) (`scmd/train/dv_source.py:259-333`, `scmd/train/dv.py:150-176`,
+  `scmd/model/objective.py:1013-1032`, `scmd/model/noise.py:417-513`);
+* `heldout seed spec splits`: `InLoopEval.build` on the DV source (`scmd/eval/inloop.py:96-190`, `is_dv`);
+* `served ls le row`: `DvSource.example(row, seed = ls, epoch = le)` collated with `sampling = True`; `none` when
+  the producer raises `DvSourceError` (`scmd/eval/v5e_draw.py:375-399`);
+* `decodeDv ls le row cols`: `decode_proof_dv(cols, example = …)`'s text at that load; `none` = a `DvDecodeError`
+  or a refused load (`scmd/data/view/decode2.py:231-357`, `scmd/eval/v5e_draw.py:404-417`).
+
+src (`~/LeanDLLM-lp2`, `47b70ba`): as listed. -/
+structure DvSourceReading where
+  rows : Population → Nat → Nat → List (List Nat)
+  epochAt : Population → Nat → Nat → Nat
+  serve : Nat → Nat → List Nat → Dv.Micro
+  heldout : Nat → EvalSpec → List String → Dv.EvalDesign
+  served : Nat → Nat → Nat → Option Dv.Served
+  decodeDv : Nat → Nat → Nat → List Nat → Option String
+
+/-- **open (E-class): A6's interface streams ARE the Python DV data path** — the A6 analogue of
+`StreamIsAssemblyClaim` (the batches), `DrawIsAssemblyClaim` (the eval load) and `DecodeIsTokClaim` (the decoder):
+
+* `batches`: attempt `a`'s micro-batches are `DvSource.__call__` of the stream's rows at the run seed and the
+  attempt's epoch (`DvInterface.batches` is what `DvObjective` and the step read: #38, #39 are statements about
+  THESE rows);
+* `heldout`, `served`, `decode`: the frozen held-out design, the eval load and `decode_proof_dv` are the Python's
+  (`DvInterface.decode` = `Dv.decodeProof` stage 1 in Lean with `render` the stages 2–3 — so this conjunct also
+  constrains `render`);
+* `couple` — `collate_dv`'s `couple_of` rule, stated as Lean: every served row's `couple` is
+  `Dv.coupleOfFromProof` of its own gold proof columns (`scmd/train/dv.py:160-176`, `scmd/model/dv.py:502-507`);
+* `draw` — R14: every served row's time is in `[t_min, t_max]` and its mask bits are a coupled draw
+  (`Dv.Row.CoupledDraw`: one coin per merged unit, a use merged with its declaration), so D6 holds by
+  construction (`Dv.Row.coupled_D6`).
+
+Not proved: the producer is the External's data path. Checkable by dumping `DvSource`'s collated batches (and
+`decode_proof_dv`'s outputs) from the Python, as `assembly/dump.tsv` does for `V5eSource` (#12/#17/#18); no such dump
+exists, and A6's launch is refused today (`dvLaunch_refused`), so nothing has been observed. -/
+structure DvStreamIsSourceClaim (I : DvInterface ι) (Src : DvSourceReading) : Prop where
+  batches : ∀ p seed a, I.batches p seed a = (Src.rows p seed a).map (Src.serve seed (Src.epochAt p seed a))
+  heldout : ∀ seed spec splits, I.evalDesign seed spec splits = Src.heldout seed spec splits
+  served : ∀ ls le row, I.evalLoad ls le row = Src.served ls le row
+  decode : ∀ ls le row ids, I.decode ls le row ids = Src.decodeDv ls le row ids
+  couple : ∀ p seed a, ∀ m ∈ I.batches p seed a, ∀ (s : Dv.Shape) (rs : List (Dv.Row s)), m = .rows s rs →
+    ∀ r ∈ rs, (List.ofFn fun q => (r.couple q).map (·.val)) =
+      Dv.coupleOfFromProof s.layout (List.ofFn fun i => (r.proof i).val)
+  draw : ∀ p seed a, ∀ m ∈ I.batches p seed a, ∀ (s : Dv.Shape) (rs : List (Dv.Row s)), m = .rows s rs →
+    ∀ r ∈ rs, Objective.TimeOk r.t ∧ ∃ rep u, r.CoupledDraw rep u
+
+/-- **#38 — over the STREAM's rows, `DvObjective` is the masked-diffusion objective of `ScmdReal.Objective`.**
+For every attempt `a` of every population and seed, and every θ: A6's step `Σ loss_sum` and `Σ denom`
+(`DvInterface.num`/`den`, i.e. `Dv.stepNum`/`Dv.stepDen`) over the attempt's micro-batches `I.batches p seed a` are
+`MdlmObjective`'s `stepNum`/`stepDen` at A6's knobs (`dvCfg eos_terminator pad_weight`: `base`, `inv_t`, no block,
+no auxiliary — every other knob is refused on a DV tier, `run._dv_objective_for`) over EXACTLY the stream's rows:
+the scored rows are `Dv.stepScored`, i.e. each `Dv.Row` of each non-empty micro-batch of `I.batches p seed a`, in
+order, read by `Dv.Row.scored` (its gold columns, `<eos>` written at the proof's end under `eos_terminator`, as the
+target; its `(t, m)` as the draw; A6's forward at θ as the network) — the third conjunct pins them, so the rows are
+not a free witness.
+
+What this does and does not say. `Dv.stepNum`/`stepDen` are a TRANSCRIPTION of `DvObjective.terms`/`fold`
+(`scmd/model/objective.py:1062-1079` @ `47b70ba`: the tail at `pad_weight` in the numerator, the `1/t` base
+weights in the denominator, `DV_EMPTY` an empty `LossTerms`), checked by review; that `I.batches` is the Python
+producer's stream is the open `DvStreamIsSourceClaim`; that the card computes this transcription is the permanent
+ideal premise (`GpuLinkIdeal`, R-LP-2). Proved: `dvObjective`. -/
 def DvObjectiveClaim (I : DvInterface ι) (cfg : Objective.ObjConfig) : Prop :=
-  ∃ rows : List I.DvBatch → (ι → ℝ) → List Objective.Scored,
-    ∀ bs θ, I.num bs θ = Objective.stepNum cfg (fun j : Fin (rows bs θ).length => (rows bs θ)[j]) ∧
-      I.den bs θ = Objective.stepDen cfg (fun j : Fin (rows bs θ).length => (rows bs θ)[j])
+  ∀ (p : Population) (seed a : Nat) (θ : ι → ℝ),
+    I.num cfg (I.batches p seed a) θ = Objective.stepNum (Objective.dvCfg cfg.eosTerminator cfg.padW)
+        (fun j : Fin (Dv.stepScored (I.unflat θ) 1 I.bindLayer cfg.eosTerminator (I.batches p seed a)).length =>
+          (Dv.stepScored (I.unflat θ) 1 I.bindLayer cfg.eosTerminator (I.batches p seed a))[j]) ∧
+      I.den cfg (I.batches p seed a) θ = Objective.stepDen (Objective.dvCfg cfg.eosTerminator cfg.padW)
+        (fun j : Fin (Dv.stepScored (I.unflat θ) 1 I.bindLayer cfg.eosTerminator (I.batches p seed a)).length =>
+          (Dv.stepScored (I.unflat θ) 1 I.bindLayer cfg.eosTerminator (I.batches p seed a))[j]) ∧
+      Dv.stepScored (I.unflat θ) 1 I.bindLayer cfg.eosTerminator (I.batches p seed a) =
+        (I.batches p seed a).flatMap (fun
+          | .empty _ => []
+          | .rows _ rs => rs.map (Dv.Row.scored (I.unflat θ) 1 I.bindLayer cfg.eosTerminator))
 
-/-- **open**: `Σ denom` of a DV step reads the batches' corruption and classes, never the network (as the flat
-objectives' does): the skip rule is θ-independent. Needed only by the discrete link's agreement
-(`ScmdReal.Gpu.Discrete.Agrees`), which takes it as a premise. -/
-def DvDenIndepClaim (I : DvInterface ι) : Prop := ∀ bs θ θ', I.den bs θ = I.den bs θ'
+omit [Fintype ι] [DecidableEq ι] in
+/-- **#38 proved** (`Dv.stepNum_eq_objective` / `Dv.stepDen_eq_objective`, which go through `dv_position_classes`
+agreeing with `position_classes` on the tail, `Dv.foldWeight_eq`); the rows are the stream's by `Dv.stepScored`'s
+definition. -/
+theorem dvObjective (I : DvInterface ι) (cfg : Objective.ObjConfig) : DvObjectiveClaim I cfg :=
+  fun _ _ _ θ => ⟨Dv.stepNum_eq_objective _ _ _ _ _ _,
+    Dv.stepDen_eq_objective (I.unflat θ) 1 I.bindLayer _ cfg.padW _, rfl⟩
+
+/-- At a configuration whose other knobs are A6's (`pad_norm = "base"`, `t_weight = "inv_t"`), the objective is the
+launch's own `cfg`: `MdlmObjective`'s `num`/`den` read nothing else on a block-free row. -/
+theorem num_dvCfg_of {L n : Nat} (cfg : Objective.ObjConfig) (hb : cfg.padNorm = .base) (ht : cfg.tWeight = .invT)
+    (e : Objective.Example L n) (d : Objective.Draw L) (hd : d.blk = none) :
+    Objective.num cfg e d = Objective.num (Objective.dvCfg cfg.eosTerminator cfg.padW) e d ∧
+      Objective.den cfg e d = Objective.den (Objective.dvCfg cfg.eosTerminator cfg.padW) e d := by
+  have hbw : ∀ i, Objective.baseWeight cfg d i = Objective.baseWeight (Objective.dvCfg cfg.eosTerminator cfg.padW) d i := by
+    intro i; simp [Objective.baseWeight, hd, ht, Objective.dvCfg]
+  have htg : Objective.target cfg e = Objective.target (Objective.dvCfg cfg.eosTerminator cfg.padW) e := rfl
+  refine ⟨?_, ?_⟩
+  · unfold Objective.num Objective.cls Objective.ce
+    simp only [hbw, htg]
+    rfl
+  · unfold Objective.den Objective.cls
+    simp only [hbw, htg, hb]
+    rfl
+
+/-- **`Σ denom` of a DV step reads the batches' corruption, never the network** (#39): the skip rule is
+θ-independent. Proved: `dvDenIndep`. -/
+def DvDenIndepClaim (I : DvInterface ι) : Prop := ∀ cfg bs θ θ', I.den cfg bs θ = I.den cfg bs θ'
+
+omit [Fintype ι] [DecidableEq ι] in
+/-- **#39 proved — and why a definitional proof is honest here.** `DvInterface.den` is `Dv.stepDen`, which is a
+FAITHFUL MIRROR of `DvObjective`'s denominator at `47b70ba`: `fold` passes `denom_weights = s.base_weights`
+(`scmd/model/objective.py:1062-1072`; at `pad_weight = 1` the weights themselves, `:1065-1067`) and
+`_terms_from_positions` returns `denom = float(dw.sum())` (`:224, 238`), where the base weights are
+`schedule.weight(t_pos)` over the MASKED positions only (`score_positions`, `:1051-1053`; `weight = −α′/(1−α)`,
+`scmd/model/noise.py:163-170`, = `Objective.weight`) — i.e. `Dv.Row.den = Σ_i [m i] · weight t`; a `DV_EMPTY`
+micro-batch is an empty `LossTerms` with `denom` 0 (`objective.py:1074-1077`, `Dv.Micro.den (.empty _) = 0`); the
+step sums the micro-batches' `denom` (`Accumulator.add`, `scmd/train/loop.py:1291, 1297`) and skips at
+`Σ ≤ 0` (`:1301-1305`). None of those terms reads the network, so neither does the mirror, and the claim holds by `rfl`. The
+transcription's fidelity is the citation above, checked by review; that the card computes it is `GpuLinkIdeal`. The
+same through the generic objective (no definitional shortcut): `dvDenIndep_objective`. -/
+theorem dvDenIndep (I : DvInterface ι) : DvDenIndepClaim I := fun _ _ _ _ => rfl
+
+omit [Fintype ι] [DecidableEq ι] in
+/-- The same through the generic objective: the denominator of A6's rows at θ is the one at θ'. -/
+theorem dvDenIndep_objective (I : DvInterface ι) (cfg : Objective.ObjConfig) (bs : List Dv.Micro)
+    (θ θ' : ι → ℝ) :
+    Objective.stepDen (Objective.dvCfg cfg.eosTerminator cfg.padW)
+        (fun j : Fin (Dv.stepScored (I.unflat θ) 1 I.bindLayer cfg.eosTerminator bs).length =>
+          (Dv.stepScored (I.unflat θ) 1 I.bindLayer cfg.eosTerminator bs)[j]) =
+      Objective.stepDen (Objective.dvCfg cfg.eosTerminator cfg.padW)
+        (fun j : Fin (Dv.stepScored (I.unflat θ') 1 I.bindLayer cfg.eosTerminator bs).length =>
+          (Dv.stepScored (I.unflat θ') 1 I.bindLayer cfg.eosTerminator bs)[j]) := by
+  rw [← Dv.stepDen_eq_objective (I.unflat θ) 1 I.bindLayer cfg.eosTerminator cfg.padW,
+    ← Dv.stepDen_eq_objective (I.unflat θ') 1 I.bindLayer cfg.eosTerminator cfg.padW]
 
 /-! ## 4. The setup -/
 
@@ -447,8 +628,8 @@ mask, `Optim.decays`); `initOf seed` the seeded `N(0, 0.02²)` init with R9's ca
 `streams` the seed-derived randomness; `decode ls le row ids` the view's decoder of a drawn id list to Lean text
 (`src.decode`, `decode2.py`; `none` = a decode error), and `decodeDepsRemoved` the same decoder against the
 `deps_removed` load (`src.decode(ids, a)` reads the ASSEMBLED example `a`, whose slots the ablation changed); `dv`
-A6's abstract interface (for a DV setup, `initOf` includes `_dv_calibrate_on_source`'s R9 solve on real rows,
-`run.py:2941-2951`). `arm` is the arm the setup
+A6's interface (`DvInterface`; for a DV setup, `initOf` includes `_dv_calibrate_on_source`'s R9 solve on real rows,
+`run.py:2941-2951`, specified by `Dv.R9DvMassSpec`). `arm` is the arm the setup
 models (a launch whose resolved objective is another is outside the domain); `hyper` the AdamW, clip and EMA
 constants (its `sched` is the trunk's: a launch steps with its OWN `[optim]` schedule, `Launch.schedR`). -/
 structure Setup (ι : Type) where
@@ -692,16 +873,16 @@ variable (S : Setup ι)
 def Setup.micros (l : Launch) (a : Nat) : List Micro :=
   (S.streams.batches l.population l.seed a).mapIdx (fun j b => (b, S.streams.noise l.seed a j))
 
-/-- Attempt `a`'s `Σ loss_sum` as a function of θ: A6's interface on a DV setup, the flat objective otherwise. -/
+/-- Attempt `a`'s `Σ loss_sum` as a function of θ: A6's `DvObjective` on a DV setup, the flat objective otherwise. -/
 def Setup.numAt (l : Launch) (a : Nat) : (ι → ℝ) → ℝ :=
   match S.dvOf with
-  | some I => I.num (I.batches l.population l.seed a)
+  | some I => I.num S.arm.objCfg (I.batches l.population l.seed a)
   | none => S.num (S.micros l a)
 
 /-- Attempt `a`'s `Σ denom` at θ. -/
 def Setup.denAt (l : Launch) (a : Nat) (θ : ι → ℝ) : ℝ :=
   match S.dvOf with
-  | some I => I.den (I.batches l.population l.seed a) θ
+  | some I => I.den S.arm.objCfg (I.batches l.population l.seed a) θ
   | none => S.den (S.micros l a) θ
 
 omit [Fintype ι] [DecidableEq ι] in
@@ -764,11 +945,11 @@ def Setup.evalDraws (l : Launch) : Nat := if S.arm.causal then 1 else l.eval.dra
 def Setup.evalLoss (θ : ι → ℝ) (mbs : List Micro) : ℝ :=
   lossNum S.arm.heldout (S.unflat θ) mbs / lossDen S.arm.heldout (S.unflat θ) mbs
 
-/-- Population `p`'s held-out value under the weights θ: A6's interface on a DV setup, the flat estimator otherwise.
--/
+/-- Population `p`'s held-out value under the weights θ: A6's estimator (`DvObjective` at the held-out arm's
+weights) on a DV setup, the flat estimator otherwise. -/
 def Setup.evalValue (l : Launch) (θ : ι → ℝ) (p : String) : ℝ :=
   match S.dvOf with
-  | some I => I.heldout l.seed l.eval l.evalSplits θ p
+  | some I => I.heldout S.arm.heldout.objCfg l.seed l.eval l.evalSplits θ p
   | none => S.evalLoss θ ((S.streams.evalDesign l.seed l.eval l.evalSplits).micros (S.evalDraws l) p)
 
 /-- Population `p`'s row count. -/
@@ -895,6 +1076,14 @@ def recordWith (dec : List Nat → Option String) (key : String) (row j : Nat) (
 src: scmd/eval/v5e_draw.py:272-286 -/
 def Setup.record (l : DrawLaunch) (key : String) (row j : Nat) (ids : List Nat) : DrawRecord :=
   recordWith (S.decodeOf l.ablationOf l.loadSeed l.loadEpoch row) key row j ids
+
+/-- **One A6 draw** of a target's served example on the EMA weights θ: `DvSampler` (`Dv.dvSample`) at the launch's
+`--steps` and temperature, round `k`'s noise the draw noise of draw `j` at step `k` (`nz.u j k`, its tie order
+`nz.tie j k`). src: scmd/eval/v5e_draw.py:388-399, scmd/model/dv_sample.py:92-131 -/
+def DvInterface.sample {ι : Type} (I : DvInterface ι) (cfg : DrawCfg) (θ : ι → ℝ) (b : Dv.Served) (nz : DrawNoise)
+    (j : Nat) : List Nat :=
+  Dv.dvSampleIds (I.unflat θ) 1 I.bindLayer b.ex cfg.steps ((cfg.temperatureMilli : ℝ) / 1000)
+    (fun k => { u := fun i => nz.u j k i.val, tie := tiePerm b.s.Ly (nz.tie j k) })
 
 /-- One A6 record: the counts by the batch's `DvLayout` (`n_ptr` = `entry_base ≤ x < alloc_base`, `n_core = 0`;
 `n_alloc` is not a `DrawRecord` field) and `dv_text`'s decode. src: scmd/eval/v5e_draw.py:404-417 -/
@@ -1085,8 +1274,8 @@ def Arm.samplerClass : Arm → SamplerClass
   | .ar _ => .ar
   | .dv _ => .dv
 
-/-- The setup's arm is modelled: a DV arm needs its interface. -/
-def Setup.armModelled : Bool := !S.arm.isDv || S.dv.isSome
+/-- The setup's arm is modelled: a DV arm needs its interface, at the setup's tier. -/
+def Setup.armModelled : Bool := !S.arm.isDv || S.dv.any (fun I => decide (I.tier = S.tier))
 
 /-- An admitted training launch the model follows: of the setup's tier and arm (`Setup.Matches`); on a shards
 source; AdamW (Muon is not wired into `Optim.trainStep`) without SAM (whose logged norms are the second pass's); no
@@ -1107,11 +1296,14 @@ def Setup.trainFollowed (l : Launch) (trunk : Option (Checkpoint ι)) : Bool :=
 draw is SEQUENTIAL (`DrawCfg.sequential`: one take per step and `steps ≥ Ly`), where the grammar's `settle` is the
 identity: every step takes exactly one position (the quota is ≥ 1 while a mask remains, and the canvas has at most
 `Ly ≤ steps` positions), so the `quota = remaining` override at the last step takes at most one and the post-loop
-fill reaches only positions after an early exit's first `<eos>`, which no record reads (`splitAtEos`).
-src: scmd/model/sample.py:889-892, 956, 1067; scmd/model/syntax.py:229-252 -/
+fill reaches only positions after an early exit's first `<eos>`, which no record reads (`splitAtEos`). A DV draw
+under `--syntax l1` (`dv_grammar`: the view grammar mapped onto the joint columns, with its `settle`) is not
+modelled: `DvSampler`'s quota is never one per step.
+src: scmd/model/sample.py:889-892, 956, 1067; scmd/model/syntax.py:229-252; scmd/model/dv_sample.py:39-55 -/
 def Setup.samplerFollowed (l : DrawLaunch) : Bool :=
   l.cfg.sampler == S.arm.samplerClass && S.armModelled &&
-  (l.cfg.sampler != .confidence || !l.cfg.syntaxL1 || l.cfg.sequential)
+  (l.cfg.sampler != .confidence || !l.cfg.syntaxL1 || l.cfg.sequential) &&
+  (l.cfg.sampler != .dv || !l.cfg.syntaxL1)
 
 /-- Every target resolves to a view row (`rows_for` accepts it) whose one-row batch, under the launch's ablation,
 is in the geometry (a DV target's load is its interface's, refusals included). -/
@@ -1123,7 +1315,7 @@ def Setup.targetsFollowed (l : DrawLaunch) (keys : List String) : Bool :=
 (`samplerFollowed`); the checkpoint at the asked step; a positive `--batch` when anything is drawn (`--batch 0` with
 `--n > 0` never terminates: `draw_target`'s `while j < n` advances by `min(batch, n − j) = 0`); every target
 resolving (`targetsFollowed`). An ablated draw (`--ablation deps_removed`) IS followed: its batch is
-`Streams.drawExampleOf .depsRemoved` and its decoder `Setup.decodeOf .depsRemoved` (`DrawDepsRemovedClaim`, open). -/
+`Streams.drawExampleOf .depsRemoved` and its decoder `Setup.decodeOf .depsRemoved` (`DrawDepsRemovedClaim`, evidenced: #34). -/
 def Setup.drawFollowed (l : DrawLaunch) (ck : Checkpoint ι) (keys : List String) : Bool :=
   !l.control && S.samplerFollowed l && (l.step == 0 || ck.step == l.step) && (decide (0 < l.batch) || l.n == 0) &&
   S.targetsFollowed l keys
@@ -1140,7 +1332,7 @@ def Setup.controlFollowed (l : DrawLaunch) (keys : List String) : Bool :=
 exit code the Python's exception path gives it (`Launch.refusalExit`, `DrawLaunch.refusalExit`) — so the A6 launches,
 refused today at the placeholder view id, are predicted (`dvLaunch_predicted`, `dvDraw_predicted`). An ADMITTED
 launch is in it when the model follows it: `Setup.trainFollowed`, `Setup.drawFollowed`. Every arm is inside:
-the diffusion arms, A5 (its objective, `ArSampler`'s draw), A6 (through `DvInterface`). -/
+the diffusion arms, A5 (its objective, `ArSampler`'s draw), A6 (`ScmdReal.Dv`, through `DvInterface`). -/
 def domain : Core.Domain (surface ι) := fun i =>
   match i with
   | .train l trunk => !l.admits || S.trainFollowed l trunk
@@ -1380,6 +1572,64 @@ theorem trainStep_loss_exact (cfg : Objective.ObjConfig) (ha : S.arm = .mdlm cfg
   simp only [Setup.runLaunch] at hr
   exact runSteps_rows cfg ha l _ _ _ r hr
 
+/-! ### A6's step rows -/
+
+omit [Fintype ι] [DecidableEq ι] in
+/-- On a DV setup the interface the model reads is the setup's. -/
+theorem Setup.dvOf_dv (S : Setup ι) (cfg : Objective.ObjConfig) (ha : S.arm = .dv cfg) : S.dvOf = S.dv := by
+  simp [Setup.dvOf, ha, Arm.isDv]
+
+omit [Fintype ι] [DecidableEq ι] in
+/-- **On a DV setup an attempt's `Σ denom` does not depend on θ** (#39 at the setup): through the interface it is
+`Dv.stepDen` of the draws; without one the `.dv` arm's flat denominator is `0` at every θ. So the loop's skip rule —
+and `Gpu.Discrete.Agrees.stepOk` — is θ-free on an A6 setup. -/
+theorem Setup.denAt_dv_indep (S : Setup ι) (h : S.arm.isDv = true) (l : Launch) (a : Nat) (θ θ' : ι → ℝ) :
+    S.denAt l a θ = S.denAt l a θ' := by
+  unfold Setup.denAt
+  cases hd : S.dvOf with
+  | some I => rfl
+  | none =>
+    simp only [Setup.den]
+    cases ha : S.arm with
+    | dv c => simp [lossDen]
+    | mdlm c => rw [ha] at h; cases h
+    | ar sc => rw [ha] at h; cases h
+
+/-- **Every step row of an A6 launch is `MdlmObjective`'s step loss at `dvCfg`** over the attempt's DV rows read as
+generic scored rows (A6's forward at the parameters before the update): the DV analogue of `stepRow_loss`. -/
+theorem stepRow_loss_dv (cfg : Objective.ObjConfig) (I : DvInterface ι) (ha : S.arm = .dv cfg) (hI : S.dv = some I)
+    (l : Launch) (a : Nat) (st : Optim.OptState ι) :
+    (S.stepRow l a st).loss =
+      Objective.stepLoss (Objective.dvCfg cfg.eosTerminator cfg.padW)
+        (fun j : Fin (Dv.stepScored (I.unflat st.θ) 1 I.bindLayer cfg.eosTerminator
+            (I.batches l.population l.seed a)).length =>
+          (Dv.stepScored (I.unflat st.θ) 1 I.bindLayer cfg.eosTerminator (I.batches l.population l.seed a))[j]) := by
+  have hdv : S.dvOf = some I := by rw [S.dvOf_dv cfg ha, hI]
+  simp only [Setup.stepRow, Setup.numAt, Setup.denAt, hdv, DvInterface.num, DvInterface.den, ha, Arm.objCfg,
+    Objective.stepLoss]
+  rw [Dv.stepNum_eq_objective, Dv.stepDen_eq_objective (I.unflat st.θ) 1 I.bindLayer cfg.eosTerminator cfg.padW]
+
+omit [Fintype ι] [DecidableEq ι] in
+/-- An A6 target the producer REFUSES at the eval load gives `n` failure records (no text, every count `0`), never a
+dropped draw. src: scmd/eval/v5e_draw.py:381-387 -/
+theorem dvTargetRecords_refused (I : DvInterface ι) (l : DrawLaunch) (θ : ι → ℝ) (nz : DrawNoise) (key : String)
+    (row : Nat) (h : I.evalLoad l.loadSeed l.loadEpoch row = none) :
+    dvTargetRecords I l θ nz key row = (List.range l.n).map fun j =>
+      { target := key, row, draw := j, nReal := 0, nPtr := 0, nCore := 0, text := none } := by
+  simp [dvTargetRecords, h]
+
+omit [Fintype ι] [DecidableEq ι] in
+/-- An A6 record's `n_ptr` counts POINTERS AT DECLARATIONS (`Layout.isPointer`), never an ALLOCATE, and `n_core` is
+`0` (A6 has no core rows). -/
+theorem dvRecord_counts (I : DvInterface ι) (l : DrawLaunch) (b : Dv.Served) (key : String) (row j : Nat)
+    (ids : List Nat) :
+    (dvRecord I l b key row j ids).nPtr =
+        (((splitAtEos ids).filter (· ≠ padId)).filter (fun x => b.s.layout.isPointer x)).length ∧
+      (dvRecord I l b key row j ids).nCore = 0 := by
+  refine ⟨?_, rfl⟩
+  simp only [dvRecord, DvInterface.entryBase, DvInterface.allocBase, Dv.Layout.isPointer]
+  congr
+
 /-! ## 10. The branch rule and the unenforced couplings -/
 
 theorem decayShape_f_zero (d : Optim.DecayShape) : d.f 0 = 1 := by
@@ -1430,7 +1680,8 @@ theorem proofEos_not_enforced :
     ∃ l : Launch, l.admits = true ∧ ¬ ProofEosCoupled l :=
   ⟨{ pilotLaunch ["pilot40m-v6-none"] with eosTerminator := false }, by decide, by decide⟩
 
-/-- **open**: the Python decoder of a drawn id list (`src.decode`, `decode2.decode_proof` with the release's names)
+/-- **Evidenced by `Scmd.Evidence.DiffDecode.DecodeLink`** (#18; transfer
+`ScmdReal.Evidence.DiffAssembly.decodeIsTok_of_link`): the Python decoder of a drawn id list (`src.decode`, `decode2.decode_proof` with the release's names)
 is `Scmd.Tok.decodeProof` at the assembled example's proof environment; a decode error is `none`. -/
 def DecodeIsTokClaim (S : Setup ι) (T : Scmd.Tok.Tokenizer) (envOf : Nat → Nat → Nat → Scmd.Tok.ProofEnv) : Prop :=
   ∀ ls le row ids, S.decode ls le row ids =
@@ -1475,7 +1726,7 @@ theorem classify_refuting_of_ne (S : Setup ι) {ms : Optim.OptState ι} {x : Cor
 
 /-- **And the refutation is sticky**: a log whose first observation differs from the prediction is `refuted`, and
 stays `refuted` whatever is appended (`Core.status_refuted_sticky`). So, under ruling R-LP-1's ε = 0 (`model0` is
-KEPT), the GPU's ℝ link (`GpuLinkIdeal`) is used as a PREMISE and never replayed against fp logs; logs are replayed
+KEPT, permanently by R-LP-2), the GPU's ℝ link (`GpuLinkIdeal`) is a permanent PREMISE and never replayed against fp logs; logs are replayed
 against the discrete link (`ScmdReal.Gpu.Discrete.GpuLinkDiscrete`), whose `near` compares the discrete fields only
 and is computable. -/
 theorem replay_refuted_of_ne (S : Setup ι) {ms : Optim.OptState ι} {x : Core.Observation (surface ι)}
@@ -1507,7 +1758,8 @@ theorem refuting_of_step_loss_ne (S : Setup ι) {ms : Optim.OptState ι} {x : Co
   injection this with h1
   exact hl (h1 ▸ rfl)
 
-/-- **The two links.** `GpuLinkIdeal`: the ℝ model at ε = 0 (ruling R-LP-1), a PREMISE of the transfer theorems
+/-- **The two links.** `GpuLinkIdeal`: the ℝ model at ε = 0 (rulings R-LP-1, R-LP-2), a permanent PREMISE of the
+transfer theorems
 (`gpu_link_sound_exact`, `observed_eq_predict`, `trainStep_loss_exact`), never replayed against fp logs
 (`replay_head_refuted`). `ScmdReal.Gpu.Discrete.GpuLinkDiscrete`: the same launches' DISCRETE fields (exit codes,
 step counts, skipped steps, eval row names and counts, checkpoint steps/epochs/positions/RNG, draw record keys,
@@ -1665,7 +1917,8 @@ theorem control_observed {E : Core.External (surface ι)} {R : E.State → Optim
   have hD : domain S (.draw l ck keys) = true := by rw [control_domain_iff S l ha hc]; exact hf
   rw [(observed_eq_predict hL hD hR hstep).1, control_predict S l ha hc]
 
-/-- The link's status is computed from its observation log; none has been replayed, so it is `untested`. -/
+/-- The link's status is computed from its observation log; none is ever replayed (a permanent premise, R-LP-2), so
+it is `untested`. -/
 theorem gpuLink_untested (S : Setup ι) (ms : Optim.OptState ι) :
     Core.status (Core.replay (model0 S) (domain S) ms []) = .untested := rfl
 

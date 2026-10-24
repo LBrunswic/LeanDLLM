@@ -27,17 +27,27 @@ through the path every model tree takes — the renderer, Lean's `tree_print`, t
   (`GoldCmd.admits`).
 * **Link** (`GoldLink`): a premise.
 
-**Where R11 is enforced, and where it is NOT (round 3).** Three things carry R11, and none of them is the S50
-headline scorer:
+**The accept rule (S50 #20, on branch `v6/wp-o-s50pkg`: `tools/measure/tree_gold_control.py --citations`, default
+`auto` = on with `--source sidecar`).** Each gold print is now verified as a model's tree is: under the gold row's
+BASE at the eval load, through the citation check, and `control.json` records which rule ran (`citations`) and the
+population's `names_sha256`. The reduction here reads the verdicts as observed (`GoldState.verdictOf`), so it is
+unchanged; what reads the rule is the S50 scorer (`Scmd.Score.External.treeControlOk_needs_rule`). The one control
+logged (`Scmd.Evidence.Tree.goldLog`, 2026-10-13) PREDATES the check and is refused by the S50 scorer
+(`Scmd.Evidence.Tree.goldTreeDoc_refused_s50`).
+
+**Where R11 is enforced (WP-O, 2026-10-24).** Four things carry R11, the S50 headline scorer among them:
 * the control itself (`control.json`'s `pass`, `reduce_pass`);
 * `tt-score`'s gold row (`ttGoldRow`, `scmd/eval/tt_score.py:466-477`), a FAILING row when the control is absent or
   below the bar — `tt-score` is a separate run whose rows the headline's score plan does not consult;
 * `Scmd.Score.Validity.ok`'s tree conjunct (`validity_tree_needs_control`, `validity_tree_below_bar`) — a Lean
-  predicate that NO External computes: it states what R11 asks, not what any process does.
-The scorer that writes `eval.s50_single_verdict.a4` — `v5e-score`'s `s43f_measurements` at `47b70ba`, modelled by
-`Scmd.Score.External.predictScore` — has NO tree-control conjunct (`v5e_score.py:583-774`), so an S50 score reads,
-and can decide, A4 with no tree gold control at all. That gap is stated as the open `R11ScorerClaim` (one of the A4
-lane's open claims), not as closed.
+  predicate stating what R11 asks;
+* the scorer that writes `eval.s50_single_verdict.a4` — `v5e-score`'s `s43f_measurements` on branch `v6/wp-o-s50pkg`
+  (`tree_arm_labels`, `tree_control_rows`, `arm_unread`), modelled by `Scmd.Score.External.predictScore`'s
+  `validity` (`treeControlOk`, `armUnread`), including the two refusals the Python round of 2026-10-24 added: a control
+  of another population (`names_sha256`, `treeControlOk_needs_population`) and one produced under another accept rule
+  than the stanza's `verify_citations` (`treeControlOk_needs_rule`). At `47b70ba` it had NO tree conjunct and could
+  decide A4 with no tree control at all; with WP-O it cannot (`r11Scorer`,
+  `Scmd.Score.External.observed_tree_arm_needs_control`).
 
 No Mathlib, no `import Lean`.
 -/
@@ -341,26 +351,58 @@ theorem validity_tree_below_bar (θ : Scmd.Score.S50Thresholds) (v : Scmd.Score.
     rw [hg, hr]; simp [Scmd.Score.fracAtLeast]; exact Rat.not_le.mpr hlow
   simp [Scmd.Score.Validity.ok, ht, this]
 
-/-- An S50 score's A4 verdict row is DECIDED: the predicted `eval.s50_single_verdict.a4` row admits a reading other
-than `undecided`. -/
+/-- An S50 score's A4 verdict row is DECIDED: the predicted `eval.s50_single_verdict.a4` row (an `.alts` reading,
+the only shape a predicted verdict row has) admits a reading other than `undecided`. -/
 def a4Decided (rows : List Scmd.Score.External.Row) : Prop :=
   ∃ r ∈ rows, r.key = Scmd.Score.External.stageKey "S50" "single_verdict.a4" ∧
-    r.measured ≠ .alts ["undecided"]
+    ∃ xs, r.measured = .alts xs ∧ xs ≠ ["undecided"]
 
-/-- **open — R11 at the S50 headline scorer, a KNOWN GAP of `v5e-score` at `47b70ba`.** R11 says A4 is unread on a
-slice unless that slice's tree gold control accepts at least `gold_accept_frac_min`. Stated over the scorer's model
-(`Scmd.Score.External.predictScore`) and the campaign's tree control (`goldOf`): whenever the S50 score decides the
-A4 verdict, the tree control passes. Neither the Python (`s43f_measurements`'s `valid[...]`,
-`v5e_score.py:583-774`, has no tree term) nor its Lean model (`Score.External.validity`) reads a tree control, so
-nothing enforces this today; it is a named obligation on the scorer, carried by the A4 lane's open claims
-(`ScmdReal.Tree.laneClaims`), never a theorem. It quantifies over every `v5e-score` command at `--stage S50`
-(any `--gates`, `--population`, …): the bare-stage command `predictScore c "S50"` (no `--gates`) reads
-`config/gates.toml`, which has no S50 stanza at `47b70ba`, so it is refused (`no_stanza_refused`) and a claim stated
-of it alone would be vacuous. -/
-def R11ScorerClaim (goldOf : Scmd.Score.External.Campaign → Option ControlDoc) : Prop :=
-  ∀ c (i : Scmd.Score.External.ScoreCmd) rows b, i.stage = "S50" →
+/-- **R11 at the S50 headline scorer** (#33, closed by WP-O, 2026-10-24). R11 says A4 is unread on a slice unless that
+slice's tree gold control accepts at least `gold_accept_frac_min`. `v5e-score` now reads the slice's tree control
+(`controls/<slice>/tree_gold/control.json` or `--tree-gold-control`) whenever the stage has a tree arm
+(`tree_arms`, or a `TreeSampler` job), and an arm whose control is absent, foreign, sampled, refused or below the bar
+is `undecided` (`arm_unread`) while the other arms stay read (`Scmd.Score.External.validity`'s tree conjunct). Stated
+over every `v5e-score` command at `--stage S50` reading a stanza that declares `a4` a tree arm (the WP-O draft:
+`tree_arms = ["a4"]`): whenever the score decides A4, the tree control passes (`treeControlOk`). The round-6
+statement quantified over an arbitrary `goldOf` and was not provable of any model; this one reads the campaign's
+own tree control. Proved: `r11Scorer`. -/
+def R11ScorerClaim : Prop :=
+  ∀ (c : Scmd.Score.External.Campaign) (i : Scmd.Score.External.ScoreCmd) rows b (st : Scmd.Score.External.Stanza),
+    i.stage = "S50" → Scmd.Score.External.stanzaAt c i.gates i.stage = some st → "a4" ∈ st.treeArms →
     Scmd.Score.External.predictScore c i = some (rows, b) → a4Decided rows →
-    Scmd.Score.fracAtLeast passAt (acceptFracOf (goldOf c)) = true
+    Scmd.Score.External.treeControlOk st.θ c.treeControl (Scmd.Score.External.popI c i) = true
+
+/-- **R11 holds of the scorer's model.** -/
+theorem r11Scorer : R11ScorerClaim := by
+  intro c i rows b st hs hst hdecl h ⟨r, hr, hk, xs, hx, hd⟩
+  refine Scmd.Score.External.declared_tree_arm_decided_needs_control h hst hdecl hr ?_ hx hd
+  rw [hk, hs]
+  rfl
+
+/-- What R11's pass gives, at the bar: a present, sidecar-path, unsampled, unrefused, non-empty control of the
+slice whose six-decimal accepted fraction is at least the stanza's `gold_accept_frac_min` (`passAt` on the
+draft). -/
+theorem r11Scorer_control {c : Scmd.Score.External.Campaign} {i : Scmd.Score.External.ScoreCmd} {rows b}
+    {st : Scmd.Score.External.Stanza} (hs : i.stage = "S50")
+    (hst : Scmd.Score.External.stanzaAt c i.gates i.stage = some st) (hdecl : "a4" ∈ st.treeArms)
+    (h : Scmd.Score.External.predictScore c i = some (rows, b)) (hd : a4Decided rows) :
+    ∃ d, c.treeControl = some d ∧ d.source = "sidecar" ∧ d.limit = 0 ∧ d.nTargets ≠ 0 ∧
+      d.refuseTreeComparisons = false ∧ st.θ.goldAcceptFracMin ≤ Scmd.Score.round6 d.accepted d.nTargets := by
+  obtain ⟨d, h1, _, h3, h4, h5, h6, h7⟩ :=
+    Scmd.Score.External.treeControlOk_some (r11Scorer c i rows b st hs hst hdecl h hd)
+  exact ⟨d, h1, h3, h4, h5, h6, h7⟩
+
+/-- **On the draft stanza** (the fixed WP-O draft, `s50DraftStanza`; `s50DraftStanzaWpO` is its round-7 name): `a4`
+is declared a tree arm, so every S50 score reading it decides A4 only over a passing tree control at
+`passAt = 0.99` — present, of the slice, the sidecar path, unsampled, of the population (`names_sha256`), and, as
+the draft pre-registers `verify_citations = "on"`, produced under the citation check (`treeControlOk_needs_rule`). -/
+theorem r11Scorer_wpO {c : Scmd.Score.External.Campaign} {i : Scmd.Score.External.ScoreCmd} {rows b}
+    (hs : i.stage = "S50")
+    (hst : Scmd.Score.External.stanzaAt c i.gates i.stage = some Scmd.Score.External.s50DraftStanzaWpO)
+    (h : Scmd.Score.External.predictScore c i = some (rows, b)) (hd : a4Decided rows) :
+    ∃ d, c.treeControl = some d ∧ d.source = "sidecar" ∧ passAt ≤ Scmd.Score.round6 d.accepted d.nTargets := by
+  obtain ⟨d, h1, h2, _, _, _, h6⟩ := r11Scorer_control hs hst (by decide) h hd
+  exact ⟨d, h1, h2, by rw [passAt_is_s50]; exact h6⟩
 
 /-- The tt-score row and R11's conjunct agree: the row passes iff the fraction the validity record carries meets
 the bar. -/
