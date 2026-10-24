@@ -1,8 +1,9 @@
 # The S50 signing package — 2026-10-24
 
 **For:** the orchestrator (placement, stage id, plan row) and the maintainer (the signature).
-**Branch:** `v6/wp-o-s50pkg` off `v6/gen1` @ `47b70ba`, in `~/LeanDLLM-s50pkg`. **Uncommitted. Nothing below
-is signed, placed, merged or pushed.** This note says what is left between the draft stanza
+**Branch:** `v6/wp-o-s50pkg` off `v6/gen1` @ `47b70ba`, in `~/LeanDLLM-s50pkg`. **The code is committed at `590cf20`
+(the commit the Lean model pins, §7); this note is doc-only above it. Nothing below is signed, placed, merged or
+pushed.** This note says what is left between the draft stanza
 (`doc/v6-gates-draft-2026-10-19.toml`) and a signed `[S50]` in `config/gates.toml`. It names the Lean theorem in
 `~/LeanDLLM-lp2/lean/scmd-lp` (branch `lean/lp2-surface`) that re-checks each item. "S50" is still PROVISIONAL.
 The orchestrator allocates the stage id (ruling (3), 2026-10-19).
@@ -96,9 +97,9 @@ When the block moves, `tests/unit/test_v6_gates_draft.py` must be **retargeted**
 `[S50]`, or retired in favour of the gates file's own guards. Otherwise it keeps guarding a stale draft.
 
 **Lean:**
-- `Scmd.Score.External.s50DraftStanza` (`Score/External.lean:1454`) now models this branch's `arms_by_tier`,
+- `Scmd.Score.External.s50DraftStanza` (`Score/External.lean:1578`) now models this branch's `arms_by_tier`,
   `control_tier` and `tree_arms`; the `47b70ba` draft is kept as `s50DraftStanza47b70ba`. Its
-  `verify_citations = "on"` is `θ.verifyCitations` (`Scmd.Score.s50Draft`, `Score.lean:316`, the value at `:320`; §7).
+  `verify_citations = "on"` is `θ.verifyCitations` (`Scmd.Score.s50Draft`, `Score.lean:316`, the value `some "on"` at `:320`; §7).
 - `Scmd.Score.s50Draft_drawsMin`, `Scmd.Pressures.s50Draft_bounds` (`Pressures.lean:635`) and
   `Scmd.Score.singleRead_small_gain` (`Score.lean:446`, the `min_abs_gain` floor). `s50Better_sound` and
   `s50Read_invalid` re-check the decision rule against whichever value is signed.
@@ -195,9 +196,10 @@ A4 (X-082, tree proofs on v6) is the only arm with no config. Its path is strict
   `flat_checkpoint_refused_as_tree`.
 - `Scmd.Tree.GoldControl.passAt_is_s50` (the control's `PASS_AT` is the draft's `gold_accept_frac_min`) and
   `gold_refused_bad_pins`.
-- `ScmdReal.Pipeline.a4_gpu_ideal_premise` (`Pipeline.lean:1881`; `a4_gpu_link_open` is gone at `f1ad999`:
+- `ScmdReal.Pipeline.a4_gpu_ideal_premise` (`Pipeline.lean:1881`; `a4_gpu_link_open` is gone since `f1ad999`:
   the A4 draw's GPU obligation is the permanent premise `TreeGpuIdeal` (R-LP-2, confirmed for the tree decoder
-  by R-LP-3), not an open claim), `a4_draw_uncovered` (`:1888`) and
+  by R-LP-3), not an open claim; at `15d48f4` it is one of the package's three premises, with `GpuLinkIdeal` and
+  `Sha256CollisionResistant`), `a4_draw_uncovered` (`:1888`) and
   `a4_draw_refused_third` (`:1902`).
 
 ## 7. The accept-rule change: the verifier citation check (#20)
@@ -272,19 +274,35 @@ against the new rule. Every sentence below is checked against the code on this b
   decides. (The alternative — re-verifying the reference campaign under `--citations on --reassemble-base` and
   re-scoring it — removes the mix and is not done here.)
 
-**Lean** (`~/LeanDLLM-lp2/lean/scmd-lp`, branch `lean/lp2-surface`, at commit `f1ad999` (2026-10-24 17:09 UTC);
-every line number in this package is checked against that commit, and the names are authoritative):
-- `Scmd.Verify.refOk` (`Verify.lean:530`, the negation of `cites_outside_base`, with R-LP-3's `shown` exemption),
-  `citesOk` (`:546`), `citesOk_iff` (`:577`), `citesOk_refuses` (`:588`), `citesOk_refuses_unshown_internal`
-  (`:599`), `citesOk_of_shown` (`:612`) and `CitesOk` (`:972`).
-- `BaseBoundedClaim` (`:1186`) and `baseBounded` (`:1211`), `accepted_base_bounded` (`:1219`),
-  `unpresented_not_accepted` (`:1234`), `citesOk_shown` (`:1265`), `search_not_accepted` (`:1273`).
-- `accepted_sound` (`:1152`), `accepted_checks` (`:1174`) and `classify_accepted` (`:368`), with
-  `Verdict.refusedCitation` (`inductive Verdict` `:71`, the constructor `:76`).
-- **Modelled at `f1ad999`:** the stanza key `verify_citations` (`S50Thresholds.verifyCitations`, `Score.lean:311`;
+**Lean** (`~/LeanDLLM-lp2/lean/scmd-lp`, branch `lean/lp2-surface`, at commit `15d48f4` (2026-10-24 18:52 UTC);
+every Lean line number in this package is checked against that commit by a script, and the names are authoritative. At
+`15d48f4`, per its commit record: 1,364 theorems checked by `Check.lean`; registers 12 open / 19 evidenced / 14
+closed / 2 refuted; 3 premises (`GpuLinkIdeal`, `Sha256CollisionResistant`, `TreeGpuIdeal`). #22's text guard at
+Python's own Unicode classes, `Scmd.Evidence.DiffTextGuardU`, is replayed two-sided on the same 2,694,712 texts
+(2,694,712 corroborating, 0 refuting). It is reported beside #22 and folded into no register.)
+- **The Python this section describes is pinned.** `Scmd.Verify.wpoCommit` (`Verify.lean:76`) is this branch's
+  `590cf20`. `wpoVerifySha256` (`:80`), `wpoScoreSha256` (`:83`) and `wpoDraftSha256` (`:86`) are the sha256 of
+  `scmd/lean/v5e_verify.py`, `scmd/eval/v5e_score.py` and the draft at that commit. `tools/check-pins.sh` §5 checks
+  that the commit exists, checks the 3 digests, and checks 66 anchors: each cited definition must sit at its cited
+  line at `590cf20`. Re-run on node1 2026-10-24: EXIT 0, 91/91 ok. **A change to those three files on this branch
+  breaks the pin**, so it must be re-pinned in Lean as well as here.
+- `Scmd.Verify.refOk` (`Verify.lean:551`, the negation of `cites_outside_base`, with R-LP-3's `shown` exemption),
+  `citesOk` (`:567`), `citesOk_iff` (`:598`), `citesOk_refuses` (`:609`), `citesOk_refuses_unshown_internal`
+  (`:620`), `citesOk_of_shown` (`:633`) and `CitesOk` (`:995`).
+- `BaseBoundedClaim` (`:1209`) and `baseBounded` (`:1234`), `accepted_base_bounded` (`:1242`),
+  `unpresented_not_accepted` (`:1257`), `citesOk_shown` (`:1288`), `search_not_accepted` (`:1296`).
+- `accepted_sound` (`:1175`), `accepted_checks` (`:1197`) and `classify_accepted` (`:388`), with
+  `Verdict.refusedCitation` (`inductive Verdict` `:91`, the constructor `refusedCitation` `:96`).
+- **Modelled:** the stanza key `verify_citations` (`S50Thresholds.verifyCitations`, `Score.lean:311`;
   the draft's `some "on"`, `:320`) and the scorer's `eval.s50_accept_rule` refusal (`acceptRuleOk`,
-  `Score/External.lean:387`; `validity_accept_rule`, `:1259`: every arm unread, the score failed). **Not
-  modelled:** the A1 bridge's reference-side rule (`eval.s50_bridge_reference_rule`, round 8; report-only).
+  `Score/External.lean:512`; `validity_accept_rule`, `:1384`: every arm unread, the score failed).
+- **The base-aware lookup is modelled (new at `15d48f4`).** `Scmd.Score.External.lookup3`
+  (`Score/External.lean:250`) is `VerdictMap.lookup` / `verdict_of`: a draw carrying a `base` (flat or tree) is
+  answered under its own BASE. `lookupRefused` (`:262`): only a base-less draw is refused, and only where two BASEs
+  disagree. `drawRefused` (`:279`) applies the refusal to a draw. `twoBase_lookup` (`:461`) computes the draft's
+  `a0` / `a0+deps_removed` case: one text, answered per BASE; a base-less draw refused; a third BASE unverified.
+  At `f1ad999` the model refused based draws too.
+- **Not modelled:** the A1 bridge's reference-side rule (`eval.s50_bridge_reference_rule`, round 8; report-only).
 
 ## 8. R11 at the scorer (#33): done on this branch
 
@@ -310,17 +328,18 @@ still emitted: an unread arm is unread, not unmeasured. The unread arm stays in 
 the others' adjusted p.
 
 **Lean:**
-- `Scmd.Tree.GoldControl.validity_tree_needs_control` and `validity_tree_below_bar` (`GoldControl.lean:342,
-  347`, over `Scmd.Score.Validity.ok`'s `isTree` conjunct).
+- `Scmd.Tree.GoldControl.validity_tree_needs_control` and `validity_tree_below_bar` (`GoldControl.lean:342, 347`,
+  over `Scmd.Score.Validity.ok`'s `isTree` conjunct).
 - `ttGoldRow_pass_iff` (`:409`).
-- **`R11ScorerClaim` (`:369`) is proved at `f1ad999`** (`r11Scorer`, the theorem after it), through
-  `Score.External.declared_tree_arm_decided_needs_control` (`Score/External.lean:1378`); `treeControlOk`
-  (`:809`) carries the accept-rule and population refusals (`treeControlOk_needs_rule` `:844`,
-  `treeControlOk_needs_population` `:850`).
-- **Modelling note for the Lean owner.** The Python refuses on eight conditions beyond `fracAtLeast` (slice, view,
-  population sha, accept rule, source, sample, coverage, print refusal). `Score.External.validity` must model them, or abstract them as one
-  "control admissible" bit. Otherwise the model predicts a decided A4 where the Python says unread, and the
-  scorer link is refuted.
+- **`R11ScorerClaim` (`:369`) is proved** (since `f1ad999`; `r11Scorer`, the theorem after it), through
+  `Score.External.declared_tree_arm_decided_needs_control` (`Score/External.lean:1503`); `treeControlOk`
+  (`:935`) carries the accept-rule and population refusals (`treeControlOk_needs_rule` `:970`,
+  `treeControlOk_needs_population` `:976`).
+- **Modelling note (discharged).** The Python refuses on eight conditions beyond `fracAtLeast` (slice, view,
+  population sha, accept rule, source, sample, coverage, print refusal). `treeControlOk` models all eight
+  (`populationKey`, `viewId`, `namesSha256`, `citations`, `source`, `limit`, `nTargets` against the population,
+  `refuseTreeComparisons`), and `Score.External.validity` reads it. So the model does not predict a decided A4
+  where the Python says unread.
 
 ## 9. Input provenance (#23): done on this branch, coordinated by name
 
@@ -360,8 +379,8 @@ or is malformed (`VerifyError`), so for verdict files the scorer stops before it
 reaches the row and fails validity, as above.
 
 **Lean:**
-- `Scmd.Score.External.CampaignIsObservedClaim` (`Score/External.lean:1697`), the premise of
-  `accepted_is_observed` (`:1710`). Its `LineObserved sha` coupling is what a replay of these hashes would discharge.
+- `Scmd.Score.External.CampaignIsObservedClaim` (`Score/External.lean:1821`), the premise of
+  `accepted_is_observed` (`:1834`). Its `LineObserved sha` coupling is what a replay of these hashes would discharge.
 - The row is the card-side record the plan's C3 "Provenance" step (#32 TtLink, #15 StepCoupling, #23) replays.
 
 ## 10. Follow-up, not built: kernel-level `term_refs` (report-only)
@@ -371,37 +390,41 @@ It touches the other repo's branch, so it is listed here rather than built.
 
 **It is never the accept rule.** On 3,000 release rows, 65.6% of gold proofs reference, at kernel level, a
 premise-role constant outside W ∪ ambient500, because simp/omega/decide lemmas appear in no text span. The
-constitution does not claim kernel sufficiency for a source-level BASE (`Constitution.lean:1026-1030`, the
-`scmd-spec` package under `lean/scmd-lp/.lake/packages/scmd-spec/spec/`).
+constitution does not claim kernel sufficiency for a source-level BASE (`Certified`'s docstring, `Constitution.lean:1026-1030`, in
+the `scmd-spec` package under `lean/scmd-lp/.lake/packages/scmd-spec/spec/`, at `ed45d7f`, the rev that
+`15d48f4`'s `lake-manifest.json` pins).
 
 The Lean surface already names its row `eval.s50_kernel_cites_outside_frac` (`kernelOutsideKey`,
-`Verify.lean:1314`) and has **no
+`Verify.lean:1337`) and has **no
 Python producer**. **Do not add it to `required_measurements` until one exists.** The draft's producer test would
 refuse it, correctly.
 
 **Lean:**
-- `Scmd.Verify.KernelBaseBoundedReading` (`:1295`, explicitly NOT a claim); `Sufficient` is not claimed of an
+- `Scmd.Verify.KernelBaseBoundedReading` (`:1318`, explicitly NOT a claim); `Sufficient` is not claimed of an
   accepted candidate.
-- `kernelOutside` (`:1311`) and `kernelOutside_le` (`:1316`).
+- `kernelOutside` (`:1334`) and `kernelOutside_le` (`:1339`).
 
 ## 11. Lean theorems this branch made stale, and where the restatement stands
 
 These modelled the draft at `47b70ba`, whose `arms_by_tier` keys were `pilot40m-v6-{a0,a1,a4,a8}`. The Lean owner
-has restated them on `lean/lp2-surface` (commit `f1ad999`):
+has restated them on `lean/lp2-surface` (since commit `f1ad999`; the lines are at `15d48f4`):
 - **Restated.** The `47b70ba` statements are kept under a `_47b70ba` suffix over `s50DraftStanza47b70ba`
-  (`a0RunTier_not_in_draft_47b70ba` `Score/External.lean:1564`, `labelOf_a0_47b70ba` `:1567`,
-  `a0_handoff_refused_47b70ba` `:1611`, `a0_handoff_exit_47b70ba` `:1619`, `a0_handoff_exit_any_gates_47b70ba`
-  `:1654`; `Scmd.Pressures.headline_unresolved_under_draft_47b70ba` `Pressures.lean:795`), and the current draft
-  has `a0RunTier_in_draft` (`:1519`), `a0_handoff_label` (`:1528`), `labelOf_a0` (`:1534`), `a0_handoff_control`
-  (`:1542`), `s50Draft_a4_placeholder` (`:1475`), `s50Draft_control` (`:1479`) and `a1RunTier_in_draft` (`:1523`).
+  (`a0RunTier_not_in_draft_47b70ba` `Score/External.lean:1688`, `labelOf_a0_47b70ba` `:1691`,
+  `a0_handoff_refused_47b70ba` `:1735`, `a0_handoff_exit_47b70ba` `:1743`, `a0_handoff_exit_any_gates_47b70ba`
+  `:1778`; `Scmd.Pressures.headline_unresolved_under_draft_47b70ba` `Pressures.lean:795`), and the current draft
+  has `a0RunTier_in_draft` (`Score/External.lean:1643`), `a0_handoff_label` (`:1652`), `labelOf_a0` (`:1658`),
+  `a0_handoff_control` (`:1666`), `s50Draft_a4_placeholder` (`:1599`), `s50Draft_control` (`:1603`) and
+  `a1RunTier_in_draft` (`:1647`).
 - **The train → score boundary now holds for A0, A1 and A8** (`ScmdReal.Pipeline`): `gen1_beta_score_fails`
   (`Pipeline.lean:1038`), `a1_handoff_fails_provenance` (`:1048`) and `a8_handoff_score_fails` (`:1055`) each fail at
   the provenance check alone (the names are round 7's). `Pipeline.lean:1160-1167` cites
   `headline_unresolved_under_draft_47b70ba` by its new name.
 - **Restated too:** `Scmd.Tree.Launch.a4DraftTier` (`Tree/Launch.lean:57`) holds the placeholder string, and
   `a4_has_no_config` (`:62`) is stated over it.
-- **Modelled at `f1ad999`:** the stanza key `verify_citations`, the scorer's `eval.s50_accept_rule` refusal (§7)
-  and the tree control's `citations` / `names_sha256` refusals (§8). **Not modelled:** round 8's
+- **Modelled (since `f1ad999`):** the stanza key `verify_citations`, the scorer's `eval.s50_accept_rule` refusal
+  (§7) and the tree control's `citations` / `names_sha256` refusals (§8). **New at `15d48f4`:** the scorer's
+  base-aware draw lookup (`lookup3`, `lookupRefused`, `drawRefused`, `twoBase_lookup`; §7), and the pin of the
+  Python to this branch's `590cf20` (`wpoCommit`; §7). **Not modelled:** round 8's
   `eval.s50_bridge_reference_rule` (§7, report-only).
 
 ## 12. Verification on this branch
