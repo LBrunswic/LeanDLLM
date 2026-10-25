@@ -65,7 +65,11 @@ THE RULES IT ENFORCES AT EMISSION, each a named refusal:
     card `--host` names (fleet `config/fleet.toml`: its `CUDA_VISIBLE_DEVICES`, written into the
     file's `host_id`/`cuda_visible_devices` and checked by the supervisor); a group already drawn in
     the campaign on another card (a manifest's `draw_identity`) or already queued in `--out-dir` for
-    another card is refused. The card is recorded in the note.
+    another card is refused. The card is recorded in the note. At each read the group spans every
+    arm of the campaign, so every arm's queue for that endpoint names the same card.
+  * One run per (arm, epoch, seed): the scorer's per-target column is `<arm>.seed<s>.e<epoch>`, and the
+    trunk's own epoch-E1 checkpoint is `e29` exactly as the 1x branch's is — a draw of either beside the
+    other (on disk, or queued in `--out-dir`) is refused (WP-P1, 2026-10-25).
   * V10-g01: a v6 draw needs more than 16 GB of host RAM (the release's `bare_resolvers` pass); a host
     whose config says 16 GB or less is refused.
   * `draw_hosts`: v5e-draw/v5e-ptr read `[<--draw-stage>.thresholds].draw_hosts` from the SIGNED
@@ -333,8 +337,17 @@ def _check_draw_stage(cwd: str, draw_stage: str, machine: Any) -> Path:
     return gp
 
 
-def _queued(out_dir: Path) -> list[tuple[str, str, str]]:
-    """`(host_id, cuda_visible_devices, --out value)` of every job in every queue file in `out_dir`."""
+class Queued(NamedTuple):
+    """One job already written to a queue file in `--out-dir`: its file's card and its `--out`/`--run`."""
+
+    host: str
+    cvd: str
+    out: str
+    run: str
+
+
+def _queued(out_dir: Path) -> list[Queued]:
+    """Every job of every queue file in `out_dir` that names an `--out`."""
     got = []
     for p in sorted(out_dir.glob("*.toml")) if out_dir.is_dir() else []:
         try:
@@ -343,38 +356,66 @@ def _queued(out_dir: Path) -> list[tuple[str, str, str]]:
             continue
         for j in q.get("job", []):
             a = [str(x) for x in j.get("argv", [])]
-            for i, x in enumerate(a[:-1]):
-                if x == "--out":
-                    got.append((str(q.get("host_id", "")), str(q.get("cuda_visible_devices", "")), a[i + 1]))
+            flag = {x: a[i + 1] for i, x in enumerate(a[:-1]) if x in ("--out", "--run")}
+            if "--out" in flag:
+                got.append(Queued(str(q.get("host_id", "")), str(q.get("cuda_visible_devices", "")),
+                                  flag["--out"], flag.get("--run", "")))
     return got
 
 
+def _group_label(rel: str) -> str:
+    """The arm label a draw directory belongs to: its first path component, before any `+<ablation>`."""
+    return rel.split("/", 1)[0].split("+", 1)[0]
+
+
 def check_one_card(plan: Plan, out_dir: Path) -> None:
-    """GAP-M7-008: the (checkpoint epoch, seed) group this endpoint draws must be ONE card's — the
-    campaign's existing manifests and the queues already written to `out_dir` included."""
+    """Two things a (checkpoint epoch, seed) group must be, checked against the campaign's existing
+    manifests and the queue files already in `out_dir`:
+      * ONE card's (GAP-M7-008) — at each read the group spans every arm of the campaign (all eight);
+      * ONE run's per arm label: the scorer's per-target column is `<label>.seed<s>.e<epoch>`, so the
+        trunk's own epoch-E1 checkpoint drawn beside the 1x branch's (both `e29`) is a collision the
+        scorer refuses (WP-P1, 2026-10-25) — refused here, before a card-day is spent on it."""
     group = f"/seed{plan.seed}/epoch{plan.epoch}/"
     camp = str(plan.campaign)
     roots = [p for p in (plan.campaign / "draws", plan.campaign / "trees") if p.is_dir()]
     roots += sorted(p for p in (plan.campaign / "aux").glob("*/draws")) if (plan.campaign / "aux").is_dir() else []
+
+    def collide(where: str, run: str) -> SystemExit:
+        return _die(f"{where} draws arm {plan.label} seed {plan.seed} at epoch {plan.epoch} from run {run!r}; this "
+                    f"endpoint reads run {plan.run_id!r} at the same epoch. The per-target column "
+                    f"{plan.label}.seed{plan.seed}.e{plan.epoch} is one checkpoint's: the trunk's own epoch-"
+                    f"{plan.sched.e1} checkpoint is never drawn beside the 1x branch's")
+
     for root in roots:
         for m in sorted(root.rglob("manifest.json")):
-            if group not in f"/{m.relative_to(root).as_posix()}":
+            rel = m.relative_to(root).as_posix()
+            if group not in f"/{rel}":
                 continue
             try:
-                ident = json.loads(m.read_text("utf-8")).get("draw_identity")
+                man = json.loads(m.read_text("utf-8"))
             except (OSError, json.JSONDecodeError):
                 continue
+            ident = man.get("draw_identity")
             if ident and str(ident) != plan.identity:
                 raise _die(f"GAP-M7-008: {m.parent} (seed {plan.seed}, epoch {plan.epoch}) was drawn on "
                            f"{ident}; this queue draws the same group on {plan.identity}. A (checkpoint "
                            "epoch, seed) group's draws are one card's: emit for that card")
-    mine = str(getattr(plan.card, "cuda_visible_devices", ""))
-    for host, cvd, out in _queued(out_dir):
-        if out.startswith(camp + "/") and group in out and "/controls/" not in out and \
-                (host != plan.host_id or cvd != mine):
-            raise _die(f"GAP-M7-008: {out} (seed {plan.seed}, epoch {plan.epoch}) is already queued in "
-                       f"{out_dir} for host_id {host!r} / CUDA_VISIBLE_DEVICES {cvd!r}; this queue is for "
+            run = str((man.get("checkpoint") or {}).get("run") or "")
+            if _group_label(rel) == plan.label and run and run != plan.run_id:
+                raise collide(str(m.parent), run)
+    mine = plan.card.cuda_visible_devices
+    prefixes = [str(r) + "/" for r in (plan.campaign / "draws", plan.campaign / "trees")]
+    for q in _queued(out_dir):
+        if not (q.out.startswith(camp + "/") and group in q.out and "/controls/" not in q.out):
+            continue
+        if q.host != plan.host_id or q.cvd != mine:
+            raise _die(f"GAP-M7-008: {q.out} (seed {plan.seed}, epoch {plan.epoch}) is already queued in "
+                       f"{out_dir} for host_id {q.host!r} / CUDA_VISIBLE_DEVICES {q.cvd!r}; this queue is for "
                        f"{plan.host_id!r} / {mine!r}. A (checkpoint epoch, seed) group is one card's")
+        for pre in prefixes:
+            if q.out.startswith(pre) and _group_label(q.out[len(pre):]) == plan.label and \
+                    q.run and q.run != plan.run_id:
+                raise collide(f"a queued job ({q.out})", q.run)
 
 
 def _absent(marker: Path, out: Path, out_dir: Path) -> bool:
@@ -382,7 +423,7 @@ def _absent(marker: Path, out: Path, out_dir: Path) -> bool:
     `--out` is `out`): the once-per-view / once-per-population jobs are emitted only then."""
     if marker.exists():
         return False
-    return not any(o == str(out) for _h, _c, o in _queued(out_dir))
+    return not any(q.out == str(out) for q in _queued(out_dir))
 
 
 def resolve(a: argparse.Namespace) -> Plan:

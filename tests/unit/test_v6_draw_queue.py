@@ -213,6 +213,7 @@ def test_a5_is_drawn_ar_with_no_confidence_knob_on_all_five_slices_at_160(tmp_pa
     for j in heads:
         a = j["argv"]
         assert _flag(a, "--sampler") == "ar" and int(_flag(a, "--n")) == th["draws_per_target"]
+        assert float(_flag(a, "--temperature")) == th["sampler_temperature"]       # `ar_arms`' one pin
         for k in ("--syntax", "--max-take-per-step", "--early-exit", "--steps", "--compact", "--shared-memory"):
             assert k not in a, k
 
@@ -224,8 +225,11 @@ def test_a6_is_drawn_dv_sequentially_and_an_unbuilt_dv_view_is_refused(tmp_path)
     cfg = _cfg(tmp_path, "a6", "pilot40m-v6-dv.toml", '[data]\nview_id = "' + "d" * 64 + '"\n')
     gpu, _cpu, _ = _run(tmp_path, "--label", "a6", config=cfg, run="v6-a6-s1")
     a = next(j for j in gpu["job"] if j["id"] == "draw-a6-s1-3x-mathlib")["argv"]
-    assert _flag(a, "--sampler") == "dv" and _flag(a, "--syntax") == "l1"
-    assert int(_flag(a, "--steps")) == TIERS["pilot_v6_dv"].ly
+    th = thresholds(load_gates(DRAFT), "S50")
+    assert _flag(a, "--sampler") == "dv" and _flag(a, "--syntax") == th["sampler_syntax"] == "l1"
+    # the scorer holds a `dv_arms` job to sampler_steps / sampler_temperature / sampler_syntax (WP-P1)
+    assert int(_flag(a, "--steps")) == TIERS["pilot_v6_dv"].ly == th["sampler_steps"]
+    assert float(_flag(a, "--temperature")) == th["sampler_temperature"]
     for k in ("--max-take-per-step", "--early-exit", "--compact", "--shared-memory", "--oom-halve"):
         assert k not in a, k
 
@@ -407,3 +411,61 @@ def test_a6_defaults_to_its_own_campaign_because_controls_are_per_view(tmp_path)
     a6 = camp(_cfg(tmp_path, "a6", "pilot40m-v6-dv.toml", '[data]\nview_id = "' + "d" * 64 + '"\n'), "a6")
     a0 = camp(_cfg(tmp_path, "a0", "pilot40m-v6-none.toml"), "a0")
     assert "/data/s50_v1-dv/draws/a6/" in a6 and "/data/s50_v1/draws/a0/" in a0
+
+
+def test_the_trunk_s_epoch_29_is_never_drawn_beside_the_1x_branch_s(tmp_path):
+    """WP-P1 (2026-10-25): the scorer's per-target column is `<label>.seed<s>.e<epoch>`, and the trunk's
+    own epoch-E1 checkpoint and the 1x branch's are both `e29` — a collision it refuses. A campaign that
+    already holds (or a queue that already draws) arm a0's e29 from another run is refused."""
+    camp = tmp_path / "camp"
+    d = camp / "draws" / "a0" / "seed1" / f"epoch{S.e1}" / "mathlib"
+    d.mkdir(parents=True)
+    (d / "manifest.json").write_text(json.dumps(
+        {"draw_identity": "node1|cuda|NVIDIA GeForce RTX 4090",
+         "checkpoint": {"run": "v6-a0-s1", "step": S.e1 * S.spe, "epochs_completed": S.e1}}), "utf-8")
+    with pytest.raises(SystemExit, match=f"a0.seed1.e{S.e1}"):
+        _run(tmp_path, endpoint="1x")                       # reads v6-a0-s1-cd1x at e29
+    # another arm's e29 in the same group is the group, not a collision
+    other = tmp_path / "b"
+    d2 = other / "camp" / "draws" / "a1" / "seed1" / f"epoch{S.e1}" / "mathlib"
+    d2.mkdir(parents=True)
+    (d2 / "manifest.json").write_text(json.dumps(
+        {"draw_identity": "node1|cuda|NVIDIA GeForce RTX 4090", "checkpoint": {"run": "v6-a1-s1-cd1x"}}), "utf-8")
+    _run(other, endpoint="1x")
+    # the queued form: a hand-edited queue drawing the trunk into a0's e29 directory
+    q = tmp_path / "q2"
+    _g, _c, out = _run(tmp_path / "c", endpoint="1x", out=q)
+    for f in out.glob("*-draws.toml"):
+        f.write_text(f.read_text("utf-8").replace('"--run", "v6-a0-s1-cd1x"', '"--run", "v6-a0-s1"'), "utf-8")
+    cfg = _cfg(tmp_path / "c", "a0b", "pilot40m-v6-none.toml")
+    with pytest.raises(SystemExit, match="never drawn beside the 1x branch"):
+        _run(tmp_path / "c", "--date", "2026-10-26", config=cfg, endpoint="1x", out=out)
+
+
+def test_the_default_stages_are_the_draft_s_s50_and_s50b(tmp_path):
+    """R19 / WP-P1: [S50] is the 1x read (epochs E1) and [S50b] the 3x read (epochs E3); with no
+    `--stage` each endpoint is scored against its own."""
+    th1, th3 = (thresholds(load_gates(DRAFT), st) for st in ("S50", "S50b"))
+    assert (th1["epochs"], th3["epochs"]) == (S.e1, S.e3)
+    for ep, stage in (("1x", "S50"), ("3x", "S50b")):
+        argv = ["--config", str(_cfg(tmp_path / ep, "a0", "pilot40m-v6-none.toml")), "--run", "v6-a0-s1",
+                "--endpoint", ep, "--host", "node1", "--release", "/r", "--scmd-bench", "/b",
+                "--spec", "/b/s.toml", "--gates", str(DRAFT), "--draw-stage", "S43f", "--cwd", str(REPO),
+                "--out-dir", str(tmp_path / ep / "q"), "--campaign", str(tmp_path / ep / "camp"),
+                "--no-bridge", "--created-at", "2026-10-25T12:00:00.000Z"]
+        cpu = tomllib.loads(DQ.main(argv)[1].read_text("utf-8"))
+        sc = next(j for j in cpu["job"] if j["id"] == f"score-{stage}-mathlib")["argv"]
+        assert _flag(sc, "--stage") == stage
+
+
+def test_the_committed_v6_configs_are_accepted_as_they_ship(tmp_path):
+    """After WP-P1 the arm configs carry R19's schedule themselves: the launcher takes them unmodified,
+    and every arm the stanza labels is drawn under its own label."""
+    th = thresholds(load_gates(DRAFT), "S50")
+    for cfg, label in (("pilot40m-v6-none.toml", "a0"), ("pilot40m-v6-a1.toml", "a1"),
+                       ("pilot40m-v6-a1b.toml", "a1b"), ("pilot40m-v6-curriculum.toml", "a8"),
+                       ("ar40m-v6.toml", "a5")):
+        tier = tomllib.loads((REPO / "configs" / cfg).read_text("utf-8"))["run"]["tier"]
+        assert th["arms_by_tier"][tier] == label
+        gpu, _cpu, _ = _run(tmp_path / label, config=REPO / "configs" / cfg, run=f"v6-{label}-s1")
+        assert any(j["id"] == f"draw-{label}-s1-3x-mathlib" for j in gpu["job"])
