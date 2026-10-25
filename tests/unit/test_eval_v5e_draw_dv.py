@@ -179,8 +179,10 @@ def test_the_cli_pairs_the_dv_sampler_with_a6_and_nothing_else():
     from scmd.model.tree_sample import DEFAULT_POLICY
     assert CLI.check_sampler_args(_ns(tree_policy=DEFAULT_POLICY)) is False
     assert CLI.check_sampler_args(_ns(tree_policy=DEFAULT_POLICY, syntax="l1")) is False
+    # WP-P6: DvSampler has its own exact early exit (`--early-exit`); every OTHER flat knob is refused
+    assert CLI.check_sampler_args(_ns(tree_policy=DEFAULT_POLICY, early_exit=True)) is False
     with pytest.raises(SystemExit, match="DvSampler reads"):
-        CLI.check_sampler_args(_ns(tree_policy=DEFAULT_POLICY, early_exit=True))
+        CLI.check_sampler_args(_ns(tree_policy=DEFAULT_POLICY, compact=True))
     CLI.check_sampler_arm("dv", causal=False, tree=False, where="x", dv=True)
     with pytest.raises(SystemExit, match="non-DV"):
         CLI.check_sampler_arm("dv", causal=False, tree=False, where="x", dv=False)
@@ -238,3 +240,74 @@ def test_an_a6_campaign_is_drawn_verified_and_scored_end_to_end(src, tmp_path):
            for x in (tmp_path / "o" / "per_target.jsonl").read_text().splitlines()}
     k = targets[1][0]
     assert per[k]["lean_core.seed1.e100"] == [N, N] and per[k]["none.seed1.e100"][1] < N
+
+
+# ══ WP-P6: `v5e-draw --sampler dv --early-exit` ═══════════════════════════════════════════════════
+class SteeredDv:
+    """A REAL untrained `t_dv` model (the view's own tier), steered: +30 on each row's gold columns left
+    of `STOP` and on `<eos>` AT `STOP` (the gold's own `<eos>`, if any, steered to `<pad>`), so every row
+    is done after STOP + 1 of the canvas's 32 steps and the full loop goes on drawing the rest from the
+    real model — what the exit must skip without moving a single recorded field."""
+
+    STOP = 4
+
+    def __init__(self):
+        from scmd.model.scmd import build
+        torch.manual_seed(0)
+        self.m = build("t_dv").eval()
+        self.calls = 0
+
+    def encode_dv(self, batch):
+        from scmd.common.schemas import EOS_ID, PAD_ID
+        want = batch["proof"].clone()
+        want = torch.where(want == EOS_ID, torch.full_like(want, PAD_ID), want)
+        want[:, self.STOP] = EOS_ID
+        self.want = want
+        return self.m.encode_dv(batch)
+
+    def dv_layout(self, denc, ly):
+        return self.m.dv_layout(denc, ly)
+
+    def decode_dv(self, denc, y):
+        self.calls += 1
+        lg = self.m.decode_dv(denc, y).float()
+        upto = (torch.arange(y.shape[1]) <= self.STOP).view(1, -1, 1)
+        return lg + torch.zeros_like(lg).scatter_(-1, self.want.unsqueeze(-1), 30.0) * upto
+
+
+@pytest.mark.parametrize("temperature", [0.7, 0.0])
+def test_dv_early_exit_records_are_bitwise_the_full_loops_across_batches(src, temperature):
+    """Seven draws in batches of 3, 3, 1 on ONE generator per target (`draw_target_dv`): with
+    `--early-exit` every record — text, sha, counts, decode error — is the full loop's, and the exit
+    really fired (fewer decoder calls)."""
+    (key, row), = _targets(src)[:1]
+    out = {}
+    for ee in (False, True):
+        cfg = D.DrawConfig(n=7, batch=3, temperature=temperature, steps=int(TD.T_DV.ly))
+        smp, entry = CLI.dv_sampler(cfg, early_exit=ee)
+        m = SteeredDv()
+        recs = D.draw_target_dv(m, src, key, row, cfg, sampler=smp, tok=Tok(), name_parts=name_parts,
+                                device="cpu")
+        out[ee] = (recs, m.calls, entry)
+    (full, n_full, e_full), (fast, n_fast, e_fast) = out[False], out[True]
+    assert fast == full and len(full) == 7
+    assert all(r["n_real"] <= SteeredDv.STOP for r in full)
+    assert n_fast < n_full == 3 * int(TD.T_DV.ly)
+    # recorded in the manifest's sampler block, and out of the signature (a performance knob)
+    assert e_fast["early_exit"] is True and "early_exit" not in e_full
+    assert sampler_signature(e_fast) == sampler_signature(e_full)
+
+
+def test_dv_early_exit_below_ly_at_temperature_is_refused_before_anything_loads(tmp_path):
+    """`DvSampler` refuses the combination at `sample`; `v5e-draw` refuses it from the --config's model
+    tier alone (a TOML parse), before the view, the checkpoint or any draw is touched."""
+    cfg = str(Path(__file__).resolve().parents[2] / "configs" / "pilot40m-v6-dv.toml")
+    ly = int(TIERS["pilot_v6_dv"].ly)
+    ok = argparse.Namespace(sampler="dv", early_exit=True, temperature=0.7, steps=ly, config=cfg, set=[],
+                            gold=False, gold_corrupt=0)
+    assert CLI.check_dv_early_exit(ok) == ly
+    with pytest.raises(SystemExit, match="steps >= Ly"):
+        CLI.check_dv_early_exit(argparse.Namespace(**{**vars(ok), "steps": ly - 1}))
+    # temperature 0 draws no randomness, and without --early-exit there is nothing to check
+    assert CLI.check_dv_early_exit(argparse.Namespace(**{**vars(ok), "steps": 32, "temperature": 0.0})) == ly
+    assert CLI.check_dv_early_exit(argparse.Namespace(**{**vars(ok), "early_exit": False})) is None

@@ -431,11 +431,15 @@ def check_sampler_args(args: argparse.Namespace) -> bool:
             raise SystemExit(f"{', '.join(bad)} without --sampler tree does nothing; refused")
         if sampler == "dv":
             # A6: DvSampler reads --steps, --temperature and --syntax (the l1 grammar mapped onto
-            # the joint columns); every other ConfidenceSampler knob is refused, not ignored
-            bad = [k for k, off in _FLAT_KNOBS if k != "syntax" and getattr(args, k, off) != off]
+            # the joint columns) and — WP-P6 — --early-exit (its own exact exit,
+            # `DvSamplerConfig.early_exit`; `check_dv_early_exit` holds its budget); every other
+            # ConfidenceSampler knob is refused, not ignored
+            bad = [k for k, off in _FLAT_KNOBS
+                   if k not in ("syntax", "early_exit") and getattr(args, k, off) != off]
             if bad:
                 raise SystemExit(f"ConfidenceSampler knob(s) {bad} with --sampler dv: DvSampler reads "
-                                 "--steps, --temperature and --syntax only; refused rather than ignored")
+                                 "--steps, --temperature, --syntax and --early-exit only; refused "
+                                 "rather than ignored")
         if sampler == "ar":
             bad = [k for k, off in _FLAT_KNOBS if getattr(args, k, off) != off]
             if bad:
@@ -546,18 +550,49 @@ def ar_sampler(dcfg: Any) -> tuple[Any, dict[str, Any]]:
     return smp, entry
 
 
-def dv_sampler(dcfg: Any) -> tuple[Any, dict[str, Any]]:
+def dv_sampler(dcfg: Any, *, early_exit: bool = False) -> tuple[Any, dict[str, Any]]:
     """`(DvSampler, its manifest entry)` for an A6 job (X-083, WP-E3). The entry's class makes
     `v5e_score.sampler_signature` read `DvSampler/…`, so an A6 job is never paired with a flat one as
-    "the same sampler"; `syntax` is recorded only when the l1 grammar is on, as for a flat job."""
+    "the same sampler"; `syntax` is recorded only when the l1 grammar is on, as for a flat job.
+    `early_exit` (WP-P6, `--early-exit`: `DvSamplerConfig.early_exit`, bitwise the full loop) is
+    recorded only when on, so every earlier A6 manifest keeps its shape; it is a performance knob
+    (`v5e_score.SAMPLER_PERF_KNOBS`) and never enters the signature."""
     from scmd.model.dv_sample import DvSampler, DvSamplerConfig
 
-    smp = DvSampler(DvSamplerConfig(steps=int(dcfg.steps), temperature=float(dcfg.temperature)))
+    smp = DvSampler(DvSamplerConfig(steps=int(dcfg.steps), temperature=float(dcfg.temperature),
+                                    early_exit=bool(early_exit)))
     entry = {"class": "DvSampler", "steps": smp.cfg.steps, "temperature": smp.cfg.temperature,
              **({"syntax": dcfg.syntax} if dcfg.syntax != "off" else {}),
+             **({"early_exit": True} if smp.cfg.early_exit else {}),
              "decoder": "decode2.decode_proof_dv (numbering derived after decoding; fresh canonical "
                         "names; statement binders from the release's stmt_locals)"}
     return smp, entry
+
+
+def check_dv_early_exit(args: argparse.Namespace) -> int | None:
+    """WP-P6: `--sampler dv --early-exit` at `--temperature > 0` is exact only at `--steps >= Ly`
+    (`DvSamplerConfig.early_exit`: one take per row per step, so the generator's remaining use is
+    known without the model). `DvSampler.sample` refuses the combination too, but only once the
+    checkpoint is loaded and the first target is on the card; this refuses it from the --config's
+    model tier alone (a TOML parse, `check_l1seq_budget`'s pattern), before anything loads. Returns
+    the model's `Ly` when the flag is on and the job passes, None when the rule does not apply."""
+    if str(getattr(args, "sampler", "confidence")) != "dv" or not bool(getattr(args, "early_exit", False)):
+        return None
+    from scmd.model.scmd import TIERS
+    from scmd.train.run import RunSpec
+
+    spec = RunSpec.load(Path(args.config), list(args.set or ()))
+    tier = TIERS.get(spec.model_tier)
+    if tier is None:
+        raise SystemExit(f"--config {args.config}: model tier {spec.model_tier!r} is not registered; "
+                         "the DV early exit's budget (its Ly) cannot be read")
+    ly = int(tier.ly)
+    if float(args.temperature) > 0.0 and int(args.steps) < ly:
+        raise SystemExit(f"--sampler dv --early-exit at --temperature {float(args.temperature):g} needs "
+                         f"steps >= Ly: --steps {int(args.steps)} is below the model's Ly {ly} "
+                         f"({spec.model_tier}). Only at one take per row per step is the exit exact "
+                         f"(DvSamplerConfig.early_exit); draw with --steps {ly}, or without --early-exit")
+    return ly
 
 
 def cmd_v5e_draw(args: argparse.Namespace) -> int:
@@ -578,6 +613,9 @@ def cmd_v5e_draw(args: argparse.Namespace) -> int:
                       **confidence_knobs(args))
         # R22 / V10-02: an l1seq draw below the model's Ly is refused here, before anything loads
         check_l1seq_budget(args)
+    if is_dv and not (args.gold or args.gold_corrupt):
+        # WP-P6: the DV early exit's budget, refused before anything loads
+        check_dv_early_exit(args)
     abl = str(getattr(args, "ablation", "") or "")
     if abl and (args.gold or args.gold_corrupt or is_tree):
         raise SystemExit("--ablation deps_removed draws the MODEL with the gold slots deleted from "
@@ -701,7 +739,7 @@ def cmd_v5e_draw(args: argparse.Namespace) -> int:
                       tree=bool(getattr(model.cfg, "tree", False)),
                       where=f"checkpoint (run {args.run})", dv=bool(getattr(model.cfg, "dv", False)))
     if is_dv:
-        sampler, entry = dv_sampler(dcfg)
+        sampler, entry = dv_sampler(dcfg, early_exit=bool(getattr(args, "early_exit", False)))
         man = D.run_draws(model, ema, src, targets, dcfg, sampler=sampler, tok=tok,
                           name_parts=layer.parts, device=device, out=out,
                           manifest={**common, "checkpoint": ck, "ema": True, "sampler": entry},
@@ -1685,7 +1723,9 @@ def register(sub: Any) -> None:
     p.add_argument("--early-exit", action="store_true",
                    help="X-064: SamplerConfig.early_exit — stop a batch once every row's text up to "
                         "its first committed <eos> is final. EXACT (identical decoded draws and "
-                        "generator state); at temperature > 0 needs --max-take-per-step 1")
+                        "generator state); at temperature > 0 needs --max-take-per-step 1. Under "
+                        "--sampler dv (WP-P6) DvSamplerConfig.early_exit, exact likewise; at "
+                        "temperature > 0 needs --steps >= the model's Ly")
     p.add_argument("--ptr-first", action="store_true",
                    help="WP-J (X-087 iv): SamplerConfig.ptr_first — within each step's take budget, "
                         "positions whose choice is a pointer id are committed before content ones "
