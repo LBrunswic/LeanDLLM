@@ -217,12 +217,21 @@ def tree_proof_text(r: Mapping[str, Any]) -> str:
     return str(r["src"]).encode("utf-8")[int(r["proof_off"]):].decode("utf-8")
 
 
-def write_tree_maps(trees: str | Path, out: str | Path, *, scmd_bench: str | Path, release: str | Path,
-                    python: str | None = None, served_check: bool = True, log=print) -> dict[str, Any]:
+def write_tree_maps(trees: str | Path | Sequence[str | Path], out: str | Path, *, scmd_bench: str | Path,
+                    release: str | Path, python: str | None = None, served_check: bool = True,
+                    log=print) -> dict[str, Any]:
     """`<out>`: one line per tree row of `<trees>/*.jsonl`, `{"c", "module", "kind", "repl"[, "why"]}`,
-    the file `scmd.data.tree.build --dense-maps` reads. Returns the counts (also `<out>.meta.json`)."""
+    the file `scmd.data.tree.build --dense-maps` reads. Returns the counts (also `<out>.meta.json`).
+
+    `trees` is one dump directory or several (the v6a dump's `out/` and `out-heavy/`): their files are
+    listed by `scmd.data.tree.build.tree_files` — the build's own rule, one name order across the
+    directories, a module file in two of them refused — so the map covers exactly the rows the build
+    reads."""
+    from scmd.data.tree.build import tree_files
+
+    dirs = [trees] if isinstance(trees, (str, Path)) else list(trees)
     rows = []
-    for path in sorted(Path(trees).glob("*.jsonl")):
+    for path in tree_files(dirs):
         with open(path, encoding="utf-8") as fh:
             for line in fh:
                 r = json.loads(line)
@@ -241,7 +250,8 @@ def write_tree_maps(trees: str | Path, out: str | Path, *, scmd_bench: str | Pat
             if o.get("why"):
                 rec["why"] = o["why"]
             fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
-    meta = {"format": "scmd-tree-dense-maps/1", "trees": str(trees), "release": str(release),
+    meta = {"format": "scmd-tree-dense-maps/1",
+            "trees": str(dirs[0]) if len(dirs) == 1 else [str(d) for d in dirs], "release": str(release),
             "scmd_bench": str(scmd_bench), "served_check": served_check, "n_rows": len(rows),
             "n_renamed": n_changed, "kinds": dict(sorted(kinds.items()))}
     Path(str(out) + ".meta.json").write_text(json.dumps(meta, indent=1) + "\n", encoding="utf-8")
@@ -255,7 +265,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                                  description="R1's tree half: the compaction map, forward, over a tree dump")
     sub = ap.add_subparsers(dest="cmd", required=True)
     f = sub.add_parser("tree-maps", help="write the per-row forward substitutions for scmd.data.tree.build")
-    f.add_argument("--trees", required=True, help="the tree dump (one <module>.jsonl per module), ORIGINAL text")
+    f.add_argument("--trees", required=True, nargs="+",
+                   help="the tree dump (one <module>.jsonl per module), ORIGINAL text: one directory or "
+                        "several (v6a: out/ and out-heavy/), read as one source")
     f.add_argument("--release", required=True, help="the locals_dense (scmdb/5) release the view was built from")
     f.add_argument("--scmd-bench", required=True, help="an scmd-bench checkout with scmdb/dense_invert.py")
     f.add_argument("--out", required=True)
