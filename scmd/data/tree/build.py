@@ -3,6 +3,9 @@
     python -m scmd.data.tree.build --view /data/scmd/shards/corpus_v5e_ml_view \
         --trees /data/scmd/data/x064/full-v2/laptop/full-stripon \
         --out /data/scmd/scratch/tree-train/sidecar --jobs 4
+    # corpus v6 (R20): the dump's two directories, and the per-slice population fixture
+    python -m scmd.data.tree.build --view <v6 view> --trees <dump>/out <dump>/out-heavy \
+        --populations tests/fixtures/eval_populations_v6.json --dense-maps <maps> --out <sidecar>
 
 THREE PASSES over the tree rows (one `<module>.jsonl` per module, `posSyntaxJson` trees):
 1. every row (186,012): `canon.rewrite`, then per-slot constructor sets and subtree signatures →
@@ -29,6 +32,25 @@ THE SIDECAR (`<out>/`):
     manifest.json                   provenance, shas, counts, ledger, canvas statistics, checks
 One offsets array serves every per-node array (they share their ragged shape); shard2's own
 convention is one `.off` per array, kept here as `nodes.off`.
+
+THE POPULATION PINS (WP-M V13-07; maintainer rulings R20 and R11, 2026-10-25). `--populations` is a
+committed population fixture, and the build pins EVERY population it carries (or the subset
+`--population-keys` names): each entry must be drawn on THIS view (`view_id`), and the manifest maps
+each key to its `names_sha256` (`population_shas`), with one report block per population
+(`report.populations`). A v5e fixture carries one (`test1000`), and a sidecar pinning exactly one
+population also writes the scalar `population_sha` every pre-R20 sidecar carries (and, for
+`test1000`, the report's `test1000` keys), so a v5e rebuild reads as before; a v6 fixture carries
+one per slice (`eval_populations_v6.json`: mathlib, p2m, ns_euler, init, std — A4 is read per slice,
+R11), and there is no scalar. A fixture without a named key, with no populations, with an entry
+missing a field the pin needs, or with an entry drawn on another view is a NAMED refusal before any
+pass runs, never a KeyError (`population_pins`). `TreeShard` accepts any pinned sha
+(`scmd.data.tree.shard`).
+
+SEVERAL `--trees` DIRECTORIES (the v6a dump writes `out/` and `out-heavy/`): their `<module>.jsonl`
+files are one source, in one name order, so a single directory builds exactly as before; a module
+file present in two directories is refused (which copy is current is not the build's to guess).
+`--jobs 1` runs every pass in process (no worker pool) — the same computation, and what the unit
+tier drives `main` through.
 """
 from __future__ import annotations
 
@@ -752,16 +774,89 @@ def build_in_memory(rows: Sequence[dict], tok, *, train: Callable[[int], bool], 
     return vocab, tables, results
 
 
+#: What a population entry must carry for the build to pin it: the view it was drawn on (checked),
+#: its sha (pinned) and its members (reported). `scmd.eval.v5e_population.validate_entry` checks the
+#: rest of an entry; M2 does not import M7, so the three are restated here.
+POPULATION_FIELDS: tuple[str, ...] = ("view_id", "names_sha256", "const_ids")
+
+
+def population_pins(doc: Mapping[str, Any], view_id: str, *, keys: Sequence[str] = (),
+                    where: str = "--populations") -> dict[str, dict[str, Any]]:
+    """`{key: {"sha", "const_ids"}}` for every population of the fixture `doc` — or the `keys` named
+    — each checked to be drawn on `view_id` (WP-M V13-07; R20 / R11: a v6 sidecar pins one
+    population per slice). Every way the fixture cannot give what is asked is a NAMED `SystemExit`:
+    no populations, a named key it lacks, an entry missing a `POPULATION_FIELDS` field, an entry of
+    another view."""
+    pops = doc.get("populations")
+    if not isinstance(pops, Mapping) or not pops:
+        raise SystemExit(f"{where}: no populations in the fixture; the sidecar pins the evaluation "
+                         "populations it is built for, and there is nothing to pin")
+    want = list(keys) or sorted(pops)
+    missing = [k for k in want if k not in pops]
+    if missing:
+        raise SystemExit(f"{where} has no population {missing} (it has {sorted(pops)}); name the "
+                         "keys it carries with --population-keys, or give the fixture that has them")
+    out: dict[str, dict[str, Any]] = {}
+    for k in want:
+        e = pops[k]
+        lack = [f for f in POPULATION_FIELDS if not isinstance(e, Mapping) or f not in e]
+        if lack:
+            raise SystemExit(f"{where}: population {k!r} lacks {lack}, which the pin needs")
+        if str(e["view_id"]) != str(view_id):
+            raise SystemExit(f"{where}: population {k!r} was drawn on view {str(e['view_id'])[:16]}, "
+                             f"this view is {str(view_id)[:16]}")
+        out[k] = {"sha": str(e["names_sha256"]), "const_ids": {int(c) for c in e["const_ids"]}}
+    return out
+
+
+def tree_files(dirs: Sequence[str | Path]) -> list[Path]:
+    """Every `<module>.jsonl` of `dirs`, in ONE name order (so a single directory lists exactly as it
+    always did). Refuses a directory with no dump file, and a module file two directories both hold."""
+    seen: dict[str, Path] = {}
+    for d in dirs:
+        got = sorted(Path(d).glob("*.jsonl"))
+        if not got:
+            raise SystemExit(f"--trees {d}: no <module>.jsonl here (a tree dump directory holds one "
+                             "per module)")
+        for p in got:
+            if p.name in seen:
+                raise SystemExit(f"--trees: {p.name} is in both {seen[p.name].parent} and {p.parent}; "
+                                 "a module is dumped once — keep the copy that is current")
+            seen[p.name] = p
+    return [seen[n] for n in sorted(seen)]
+
+
+def _run_pass(jobs: int, state: dict, fn: Callable, files: Sequence[str], chunksize: int):
+    """One pass of `fn` over `files` with the worker state `state`, yielded as it completes (every
+    pass merges its parts as they arrive, so no pass holds 41k per-file results at once): a
+    `Pool(jobs)` in completion order, or — `jobs == 1` — in process, in file order, the module state
+    reset to `state` first so nothing a previous pass or build cached (a `Shard2`) leaks in."""
+    if int(jobs) == 1:
+        _G.clear()
+        _G.update(state)
+        for f in files:
+            yield fn(f)
+        return
+    with Pool(int(jobs), initializer=_init, initargs=(state,)) as pool:
+        yield from pool.imap_unordered(fn, files, chunksize=chunksize)
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--view", required=True)
-    ap.add_argument("--trees", required=True)
+    ap.add_argument("--trees", required=True, nargs="+",
+                    help="the tree dump: one or more directories of <module>.jsonl (v6a: out/ and "
+                         "out-heavy/), read as one source")
     ap.add_argument("--out", required=True)
     ap.add_argument("--k", type=int, default=VB.K_DEFAULT)
     ap.add_argument("--ln-cap", type=int, default=LN_CAP)
-    ap.add_argument("--jobs", type=int, default=4)
+    ap.add_argument("--jobs", type=int, default=4, help="worker processes; 1 runs in process")
     ap.add_argument("--populations", default=str(Path(__file__).resolve().parents[3] / "tests" / "fixtures"
-                                                 / "eval_populations_v5e.json"))
+                                                 / "eval_populations_v5e.json"),
+                    help="a committed population fixture; EVERY population in it is pinned (v6: one "
+                         "per slice), each checked to be drawn on --view")
+    ap.add_argument("--population-keys", default="",
+                    help="comma-separated: pin these populations of the fixture only (default: all)")
     ap.add_argument("--limit-files", type=int, default=0, help="development: the first N files only")
     ap.add_argument("--printer-commit", default="7121862")
     ap.add_argument("--tokenizer", default=None, help="a cst2k artifact dir (checked against the view's id)")
@@ -776,21 +871,20 @@ def main(argv=None) -> int:
     tok = view_tokenizer(sh, a.tokenizer)
     splits = json.loads((view / "splits.json").read_text(encoding="utf-8"))
     assign = splits["assignment_by_id"]
-    pops = json.loads(Path(a.populations).read_text(encoding="utf-8"))
-    t1000 = pops["populations"]["test1000"]
     view_id = sh.manifest["view"]["view_id"]
-    if t1000["view_id"] != view_id:
-        raise SystemExit(f"population drawn on view {t1000['view_id'][:16]}, this view is {view_id[:16]}")
-    test1000 = {int(c) for c in t1000["const_ids"]}
-    files = sorted(str(p) for p in Path(a.trees).glob("*.jsonl"))
+    pins = population_pins(json.loads(Path(a.populations).read_text(encoding="utf-8")), view_id,
+                           keys=[k for k in a.population_keys.split(",") if k],
+                           where=f"--populations {a.populations}")
+    tree_paths = tree_files(a.trees)
     if a.limit_files:
-        files = files[:a.limit_files]
+        tree_paths = tree_paths[:a.limit_files]
+    files = [str(p) for p in tree_paths]
     const = sh.const.tolist()
     c2i = {int(c): i for i, c in enumerate(const)}
     n_ex = len(const)
     train = np.array([train_both(assign, c) for c in const], dtype=bool)
     pool_side = np.array([test_side(assign, c) for c in const], dtype=bool)
-    in_t1000 = np.array([c in test1000 for c in const], dtype=bool)
+    in_pop = {k: np.array([c in pin["const_ids"] for c in const], dtype=bool) for k, pin in pins.items()}
     log = lambda *x: print(f"[{time.time() - t_start:7.1f}s]", *x, flush=True)  # noqa: E731
 
     dense, dense_info = (load_dense_maps(a.dense_maps) if a.dense_maps else ({}, None))
@@ -799,19 +893,17 @@ def main(argv=None) -> int:
 
     # pass 1
     st = C.SlotStats()
-    with Pool(a.jobs, initializer=_init, initargs=({"dense": dense},)) as pool:
-        for part in pool.imap_unordered(p1_file, files, chunksize=8):
-            st.merge(part)
+    for part in _run_pass(a.jobs, {"dense": dense}, p1_file, files, 8):
+        st.merge(part)
     tables, tsum = C.build_tables(st)
     log("pass 1:", dict(st.counts), {k: v for k, v in tsum.items() if k != "slot_varying_arity"})
 
     # pass 2
     kcount: collections.Counter = collections.Counter()
     catev: collections.Counter = collections.Counter()
-    with Pool(a.jobs, initializer=_init, initargs=({"tables": tables, "assign": assign, "dense": dense},)) as pool:
-        for kc, ce in pool.imap_unordered(p2_file, files, chunksize=8):
-            kcount.update(kc)
-            catev.update(ce)
+    for kc, ce in _run_pass(a.jobs, {"tables": tables, "assign": assign, "dense": dense}, p2_file, files, 8):
+        kcount.update(kc)
+        catev.update(ce)
     kind_cat = kind_categories(kcount, catev)
     kinds, slot_keys, grammar_extra, provisional = provisional_vocab(st, tables, kcount, kind_cat, a.k)
     log(f"pass 2: {len(kcount)} kinds on train rows, K={a.k}, the K-th kind has {kcount[kinds[-1]]} "
@@ -824,15 +916,14 @@ def main(argv=None) -> int:
     state = {"tables": tables, "vocab": provisional, "kinds": frozenset(kinds), "c2i": c2i,
              "view": str(view), "ln_cap": a.ln_cap, "train": train, "tokenizer": a.tokenizer, "dense": dense}
     dup = 0
-    with Pool(a.jobs, initializer=_init, initargs=(state,)) as pool:
-        for rows, oc, ol in pool.imap_unordered(p3_file, files, chunksize=4):
-            for i, packed, cls, stats, detail in rows:
-                if results[i] is not None:
-                    dup += 1
-                    continue
-                results[i] = (packed, cls, stats, detail)
-            obs_cons.update(oc)
-            obs_leaf.update(ol)
+    for rows, oc, ol in _run_pass(a.jobs, state, p3_file, files, 4):
+        for i, packed, cls, stats, detail in rows:
+            if results[i] is not None:
+                dup += 1
+                continue
+            results[i] = (packed, cls, stats, detail)
+        obs_cons.update(oc)
+        obs_leaf.update(ol)
     log("pass 3: encoded", sum(r is not None for r in results), "of", n_ex, "view rows")
     _G.update({"tables": tables, "vocab": provisional})
     for i in range(n_ex):
@@ -879,7 +970,6 @@ def main(argv=None) -> int:
     ok_rows = ledger == 0
     dec = np.bincount(ex_of, weights=(auto_a == 0).astype(np.float64), minlength=n_ex)
     led = collections.Counter(results[i][1] for i in range(n_ex))
-    t1000_rows = in_t1000
     sample_detail = collections.defaultdict(list)
     for i in range(n_ex):
         if results[i][1] != "ok" and len(sample_detail[results[i][1]]) < 5:
@@ -897,10 +987,13 @@ def main(argv=None) -> int:
         "ledger_examples": sample_detail,
         "aligned_fraction_of_joined": round(led["ok"] / max(1, n_ex - led["no_tree_row"]), 6),
         "root_escape_share": round(1 - led["ok"] / n_ex, 6),
-        "test1000": {"n": int(t1000_rows.sum()), "ok": int((ok_rows & t1000_rows).sum()),
-                     "root_escapes": [[int(const[i]), results[i][1]]
-                                      for i in np.where(~ok_rows & t1000_rows)[0]][:50],
-                     "with_escape": int((esc_rows & ok_rows & t1000_rows).sum())},
+        "populations": {k: {"n": int(rows.sum()), "ok": int((ok_rows & rows).sum()),
+                            "root_escapes": [[int(const[i]), results[i][1]]
+                                             for i in np.where(~ok_rows & rows)[0]][:50],
+                            "with_escape": int((esc_rows & ok_rows & rows).sum()),
+                            "forbidden_rows": int((bad_rows & rows).sum()),
+                            "positions": pct(lens[rows])}
+                        for k, rows in in_pop.items()},
         "escape_rows_ok": int((esc_rows & ok_rows).sum()),
         "escape_rows_ok_frac": round(float((esc_rows & ok_rows).sum()) / max(1, ok_rows.sum()), 6),
         "escape_positions_ok_rows": int((is_esc & ok_rows[ex_of]).sum()),
@@ -908,7 +1001,7 @@ def main(argv=None) -> int:
         "encode_counts": dict(agg),
         "const_leaf_rules": {L.RULES[k]: v for k, v in sorted(rule_counts.items())},
         "canvas": {"positions": pct(lens), "positions_ok_rows": pct(lens[ok_rows]),
-                   "decisions_ok_rows": pct(dec[ok_rows]), "positions_test1000": pct(lens[t1000_rows]),
+                   "decisions_ok_rows": pct(dec[ok_rows]),
                    "over_cap": int((lens > a.ln_cap).sum()),
                    "rows_over": {str(c): int((lens > c).sum()) for c in (512, 640, 768, 1024)},
                    "null0_positions": int((cons_a == VB._rt(vocab)["cons_id"]["null/0"]).sum()),
@@ -917,20 +1010,24 @@ def main(argv=None) -> int:
                      "forbidden_rows_pool": int((bad_rows & pool_side).sum()),
                      "pool_rows": int(pool_side.sum()),
                      "forbidden_rows_pool_frac": round(float((bad_rows & pool_side).sum()) / max(1, pool_side.sum()), 6),
-                     "forbidden_rows_test1000": int((bad_rows & t1000_rows).sum()),
                      "forbidden_nodes_all": int(bad.sum()), **lsum},
         "pass1": {**dict(st.counts), **{k: v for k, v in tsum.items() if k != "slot_varying_arity"},
                   "slot_varying_arity": tsum["slot_varying_arity"][:20]},
     }
+    if "test1000" in in_pop:
+        # the pre-R20 report's keys, kept where they still name a population (a v5e build)
+        t1000 = report["populations"]["test1000"]
+        report["test1000"] = {k: t1000[k] for k in ("n", "ok", "root_escapes", "with_escape")}
+        report["canvas"]["positions_test1000"] = t1000["positions"]
+        report["legality"]["forbidden_rows_test1000"] = t1000["forbidden_rows"]
     ru = resource.getrusage(resource.RUSAGE_SELF)
     rc = resource.getrusage(resource.RUSAGE_CHILDREN)
     report["cost"] = {"wall_s": round(time.time() - t_start, 1),
                       "cpu_s": round(ru.ru_utime + ru.ru_stime + rc.ru_utime + rc.ru_stime, 1),
                       "max_rss_mb_parent": round(ru.ru_maxrss / 1024, 1),
                       "max_rss_mb_child": round(rc.ru_maxrss / 1024, 1), "jobs": a.jobs}
-    tree_files = sorted(Path(a.trees).glob("*.jsonl"))
     tsha = hashlib.sha256()
-    for p in tree_files if not a.limit_files else tree_files[:a.limit_files]:
+    for p in tree_paths:
         tsha.update(p.name.encode() + b"\0" + bytes.fromhex(sha256_file(p)))
     view_files = sh.manifest["files"]
     manifest = {
@@ -939,9 +1036,14 @@ def main(argv=None) -> int:
         "view_const_sha256": view_files["examples/const.i64"],
         "view_proof_holes_sha256": view_files["examples/proof_holes.i32"],
         "splits_sha256": sha256_file(view / "splits.json"),
-        "population_sha": t1000["names_sha256"], "population_fixture_sha256": sha256_file(Path(a.populations)),
+        # R20 / R11: every pinned population's sha; the scalar only where there is ONE (a v5e build,
+        # whose readers have always read it)
+        "population_shas": {k: pin["sha"] for k, pin in pins.items()},
+        **({"population_sha": next(iter(pins.values()))["sha"]} if len(pins) == 1 else {}),
+        "population_fixture_sha256": sha256_file(Path(a.populations)),
         "tokenizer_id": sh.manifest["tokenizer"]["tokenizer_id"],
-        "tree_source": str(a.trees), "tree_source_sha": tsha.hexdigest(), "tree_files": len(files),
+        "tree_source": str(a.trees[0]) if len(a.trees) == 1 else [str(t) for t in a.trees],
+        "tree_source_sha": tsha.hexdigest(), "tree_files": len(files),
         "printer_commit": a.printer_commit, "vocab_sha": vocab_sha, "vocab_doc_sha": VB.grammar_sha(vocab),
         "K": a.k, "n_cons": vocab.n_cons, "n_slots": vocab.n_slots, "reinflate_sha": tables.sha(),
         "determined_slots_sha": hashlib.sha256(json.dumps(sorted(tables.determined.items()),
@@ -952,7 +1054,7 @@ def main(argv=None) -> int:
         "report": report,
     }
     write_manifest(out, manifest)
-    log("done", json.dumps({k: report[k] for k in ("join", "ledger", "root_escape_share", "test1000",
+    log("done", json.dumps({k: report[k] for k in ("join", "ledger", "root_escape_share", "populations",
                                                     "escape_rows_ok", "legality", "cost")},
                            ensure_ascii=False))
     return 0
