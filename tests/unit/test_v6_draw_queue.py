@@ -288,8 +288,13 @@ def test_a6_is_drawn_dv_sequentially_and_an_unbuilt_dv_view_is_refused(tmp_path)
     # the scorer holds a `dv_arms` job to sampler_steps / sampler_temperature / sampler_syntax (WP-P1)
     assert int(_flag(a, "--steps")) == TIERS["pilot_v6_dv"].ly == th["sampler_steps"]
     assert float(_flag(a, "--temperature")) == th["sampler_temperature"]
-    for k in ("--max-take-per-step", "--early-exit", "--compact", "--shared-memory", "--oom-halve"):
+    # WP-P6: DvSampler's exact early exit (exact at steps >= Ly, which the stanza pins)
+    assert "--early-exit" in a
+    for k in ("--max-take-per-step", "--compact", "--shared-memory", "--oom-halve"):
         assert k not in a, k
+    # its rate is the old no-early-exit measurement, labelled as the upper bound it now is
+    d = next(j for j in gpu["job"] if j["id"] == "draw-a6-s1-3x-mathlib")
+    assert "UPPER BOUND" in d["expected_minutes_source"] and "no early exit" in d["expected_minutes_source"]
 
 
 # ══ controls, floors, the stop clause, X-087 ════════════════════════════════════════════════════
@@ -453,6 +458,8 @@ def test_every_emitted_command_parses_under_the_real_cli_and_its_sampler_knobs_c
         seen.add(a[a.index("scmd.eval.cli") + 1])
         if a[a.index("scmd.eval.cli") + 1] == "v5e-draw":
             V.check_sampler_args(args)
+            if args.sampler == "dv" and not (args.gold or args.gold_corrupt):
+                assert V.check_dv_early_exit(args) == TIERS["pilot_v6_dv"].ly    # WP-P6: --early-exit at steps Ly
             if args.sampler == "confidence" and not (args.gold or args.gold_corrupt):
                 SamplerConfig(steps=int(args.steps), temperature=float(args.temperature), **V.confidence_knobs(args))
     assert {"v5e-draw", "v5e-verify", "v5e-score", "v5e-ptr"} <= seen
@@ -460,9 +467,10 @@ def test_every_emitted_command_parses_under_the_real_cli_and_its_sampler_knobs_c
     assert ("tree_gold_control" in seen) is (arm == "a4")
 
 
-def test_a6_defaults_to_its_own_campaign_because_controls_are_per_view(tmp_path):
-    """R11: the scorer reads `controls/<slice>/` of one campaign, so the DV view's controls cannot share
-    the text arms' campaign; without `--campaign` A6 draws into `s50_v1-dv`, A0 into `s50_v1`."""
+def test_a6_defaults_to_the_main_campaign_beside_a0(tmp_path):
+    """WP-P6: the scorer pairs arms inside ONE campaign, so A6 — a member of the S50 Holm family —
+    draws into `s50_v1` beside A0 (WP-P5 had put it in `s50_v1-dv`, where nothing could pair it); its
+    view's controls live beside the text view's, in `controls/<slice>/dv_{gold,corrupt}/` (R11)."""
     def camp(cfg, label):
         argv = ["--config", str(cfg), "--run", f"v6-{label}-s1", "--endpoint", "1x", "--host", "node1",
                 "--release", "/r", "--scmd-bench", "/b", "--spec", "/b/s.toml", "--gates", str(DRAFT),
@@ -473,7 +481,72 @@ def test_a6_defaults_to_its_own_campaign_because_controls_are_per_view(tmp_path)
         return _flag(next(j for j in q["job"] if j["id"].startswith("draw-"))["argv"], "--out")
     a6 = camp(_cfg(tmp_path, "a6", "pilot40m-v6-dv.toml", '[data]\nview_id = "' + "d" * 64 + '"\n'), "a6")
     a0 = camp(_cfg(tmp_path, "a0", "pilot40m-v6-none.toml"), "a0")
-    assert "/data/s50_v1-dv/draws/a6/" in a6 and "/data/s50_v1/draws/a0/" in a0
+    assert "/data/s50_v1/draws/a6/" in a6 and "/data/s50_v1/draws/a0/" in a0
+
+
+#: A6's config with a BUILT view (the committed one is a placeholder until A6's view exists)
+DV6 = '[data]\nview_id = "' + "d" * 64 + '"\n'
+
+
+def test_a6s_controls_are_its_views_per_slice_once_and_never_the_text_views(tmp_path):
+    """R11 for A6 (WP-P6): per drawn slice, A6's GOLD and CORRUPT controls — `v5e-draw --sampler dv
+    --gold` / `--gold-corrupt CORRUPT_K` on A6's own config (its view decodes A6's gold), CPU — into
+    `controls/<slice>/dv_{gold,corrupt}/`, each verified under the stanza's accept rule into
+    `dv_{kind}.verdicts.jsonl`, where v5e-score reads them; the slice's score waits for them; no TEXT
+    control is emitted for A6 (those are the text view's), a second endpoint's queue emits no second
+    set, and the text arms in the same campaign still emit their own."""
+    cfg = _cfg(tmp_path, "a6", "pilot40m-v6-dv.toml", DV6)
+    gpu, cpu, out = _run(tmp_path, "--label", "a6", config=cfg, run="v6-a6-s1")
+    camp = tmp_path / "camp"
+    assert _flag(next(j for j in gpu["job"] if j["id"] == "draw-a6-s1-3x-mathlib")["argv"], "--out") == \
+        str(camp / "draws" / "a6" / "seed1" / f"epoch{S.e3}" / "mathlib")
+    assert not _jobs(cpu, "ctl-") and not _jobs(cpu, "verify-ctl-")
+    for sl in SLICES:
+        sc = next(x for x in cpu["job"] if x["id"] == f"score-S50-{sl}")
+        for kind, flag in (("gold", "--gold"), ("corrupt", "--gold-corrupt")):
+            j = next(x for x in cpu["job"] if x["id"] == f"dv-ctl-{kind}-{sl}")
+            a = j["argv"]
+            assert not j["needs_gpu"] and _flag(a, "--device") == "cpu" and _flag(a, "--sampler") == "dv"
+            assert flag in a and (_flag(a, "--gold-corrupt") == str(DQ.CORRUPT_K) if kind == "corrupt" else True)
+            assert _flag(a, "--config") == str(cfg) and _flag(a, "--population-key") == sl
+            assert _flag(a, "--out") == str(camp / "controls" / sl / f"dv_{kind}")
+            v = next(x for x in cpu["job"] if x["id"] == f"verify-dv-ctl-{kind}-{sl}")
+            assert v["after"] == [f"dv-ctl-{kind}-{sl}"] and _flag(v["argv"], "--citations") == "on"
+            assert _flag(v["argv"], "--draws") == str(camp / "controls" / sl / f"dv_{kind}")
+            assert _flag(v["argv"], "--out") == str(camp / "controls" / sl / f"dv_{kind}.verdicts.jsonl")
+            assert f"verify-dv-ctl-{kind}-{sl}" in sc["after"]
+    assert "dv_gold" in gpu["note"] and "dv_corrupt" in gpu["note"]
+    _g2, cpu2, _ = _run(tmp_path, "--label", "a6", config=cfg, endpoint="1x", run="v6-a6-s1", out=out)
+    assert not _jobs(cpu2, "dv-ctl-") and not _jobs(cpu2, "ctl-")
+    # the text arm, same campaign, same out-dir: its own view's controls are not A6's, so they are emitted
+    _g3, cpu3, _ = _run(tmp_path, out=out)
+    assert _jobs(cpu3, "ctl-gold-") and not _jobs(cpu3, "dv-ctl-")
+
+
+@pytest.mark.parametrize("arm,where", [("a0", "gold/manifest.json"), ("a0", "corrupt/manifest.json"),
+                                       ("a6", "dv_gold/manifest.json"), ("a6", "dv_corrupt/manifest.json"),
+                                       ("a4", "tree_gold/control.json"), ("a4", "tree_corrupt/control.json")])
+def test_an_existing_control_of_another_view_is_refused_by_name_never_skipped(tmp_path, arm, where):
+    """A control on disk is skipped (once per (view, slice)) only when it IS this arm's view's: one
+    recorded on another view is refused by name, for the text controls (as before, now both kinds),
+    A6's (WP-P6) and the tree view's (WP-P3's note: the launcher skipped a foreign tree control.json and
+    left the refusal to the scorer). The same control on the arm's own view is skipped, not refused."""
+    cfgs = {"a0": (_cfg(tmp_path, "a0", "pilot40m-v6-none.toml"), "v6-a0-s1"),
+            "a6": (_cfg(tmp_path, "a6", "pilot40m-v6-dv.toml", DV6), "v6-a6-s1"),
+            "a4": (_cfg(tmp_path, "a4", "pilot40m-v6.toml", TREE), "v6-a0-s1")}
+    cfg, run = cfgs[arm]
+    from scmd.train.run import RunSpec
+    own = str(RunSpec.load(cfg, ["seed=1"]).resolved["data"]["view_id"])
+    f = tmp_path / "camp" / "controls" / "mathlib" / where
+    f.parent.mkdir(parents=True)
+    f.write_text(json.dumps({"view_id": "e" * 64}), "utf-8")
+    with pytest.raises(SystemExit, match=r"R11: .*" + where.split("/")[0] + r".*eeeeeeeeeeee"):
+        _run(tmp_path, "--label", arm, config=cfg, run=run)
+    f.write_text(json.dumps({"view_id": own}), "utf-8")
+    _g, cpu, _ = _run(tmp_path, "--label", arm, config=cfg, run=run, out=tmp_path / "q2")
+    prefix = {"a0": "ctl-", "a6": "dv-ctl-", "a4": "tree-ctl-"}[arm]
+    kind = "gold" if "gold" in where else "corrupt"
+    assert not any(j["id"] == f"{prefix}{kind}-mathlib" for j in cpu["job"])     # there already: skipped
 
 
 def test_the_trunk_s_epoch_29_is_never_drawn_beside_the_1x_branch_s(tmp_path):

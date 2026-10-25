@@ -32,9 +32,10 @@ WHAT IS DRAWN (the stanza — `--gates`, default the S50 draft — decides every
     and `v5e-print-trees` prints it INTO `draws/` (the scorer refuses an unprinted tree job); an AR arm
     (`run.arm = "ar"`) draws `--sampler ar` on all five slices at `draws_per_target` (X-085: AR is
     cheap), at 1x the primary slice only, as the arms it is read against; a DV arm (`ScmdConfig.dv`,
-    A6) draws `--sampler dv --syntax l1 --steps Ly` (DvSampler commits ceil(remaining / steps_left),
-    so `steps = Ly` is one position a step; it has no early exit and no take cap), and an A6 config
-    whose view is still a placeholder is refused;
+    A6) draws `--sampler dv --syntax l1 --steps Ly --early-exit` (DvSampler commits ceil(remaining /
+    steps_left), so `steps = Ly` is one position a step — the regime in which its early exit, WP-P6,
+    is exact; it has no take cap) into the SAME campaign as every other arm (the scorer pairs a6 with
+    a0 there), and an A6 config whose view is still a placeholder is refused;
   * beside the headline (flat diffusion arms): the PARALLEL-confidence companion the register asks
     for ("parallel confidence beside it"): [S43f]'s headline sampler (`--steps 32`, T 0.7) on the
     primary slice at both endpoints, `draws_per_target` — in `aux/parallel/`, a campaign-shaped
@@ -47,13 +48,16 @@ WHAT IS DRAWN (the stanza — `--gates`, default the S50 draft — decides every
     `--ptr-slots-min K` — WP-J's example values 1.5 and 1, none pre-registered) on the headline sampler
     plus one knob each, in `aux/<knob>/`;
   * the epoch-16 `v5e-ptr` (the stop clause) on the TRUNK's `stop16` checkpoint, once per arm;
-  * per (view, slice) text controls (`--gold`, `--gold-corrupt 4`, CPU) and per population floors
-    (`v5e-floor`), once: emitted only when absent on disk AND not already queued by a queue file in
-    `--out-dir` (`--controls/--floor yes|no` overrides). A tree arm's controls are its own view's
-    (R11): `tree_control_jobs` emits WP-P3's `tools/measure/tree_gold_control.py --source sidecar`
-    per drawn slice — the gold control and the corrupt one (`--corrupt CORRUPT_K`) — into
-    `controls/<slice>/tree_{gold,corrupt}/`, once (the same rule), and the slice's score waits for
-    them; the scorer leaves the tree arm UNREAD on a slice without both;
+  * per (view, slice) controls and per population floors (`v5e-floor`), once: emitted only when
+    absent on disk AND not already queued by a queue file in `--out-dir` (`--controls/--floor
+    yes|no` overrides). Each arm emits its OWN view's controls (R11, `CONTROL_DIRS`): the text view's
+    (`--gold`, `--gold-corrupt 4`, CPU) into `controls/<slice>/{gold,corrupt}/`; A6's (WP-P6: the same
+    two `v5e-draw --sampler dv` modes on A6's config) into `controls/<slice>/dv_{gold,corrupt}/`; a
+    tree arm's — `tree_control_jobs`, WP-P3's `tools/measure/tree_gold_control.py --source sidecar`,
+    gold and `--corrupt CORRUPT_K` — into `controls/<slice>/tree_{gold,corrupt}/`. The slice's score
+    waits for them, and the scorer leaves an arm UNREAD on a slice without both of its view's. A
+    control already on disk is skipped only when it records THIS arm's view; another view's is refused
+    by name, never skipped;
   * verification (`v5e-verify --citations on`, `--dense-names` left to the release: derive on a
     `locals_dense` scmdb/5, ruling R1) at each slice's family caps (`v5e_verify.FAMILY_CAPS`: P2M at
     24/64/64, R22 / V11-03 B — it needs a quiet node1), and one `v5e-score` per slice drawn here
@@ -117,6 +121,11 @@ TIMEOUT_MARGIN = 3.0
 MIN_TIMEOUT_S = 1800
 #: [S43f]'s negative control: four near misses per target (s43f_v1/controls/*/corrupt manifests)
 CORRUPT_K = 4
+#: R11: each VIEW's controls under `controls/<slice>/`: the sub-directory prefix and the file each
+#: control job writes last (`v5e-draw`'s manifest.json; `tree_gold_control.py`'s control.json). The text
+#: view serves the flat diffusion and AR arms; A6 (WP-P6, `v5e_score.DV_CONTROL_PREFIX`) and A4 have their own.
+CONTROL_DIRS: Mapping[str, tuple[str, str]] = {"l1seq": ("", "manifest.json"), "ar": ("", "manifest.json"),
+                                               "dv": ("dv_", "manifest.json"), "tree": ("tree_", "control.json")}
 #: WP-J's example pointer-knob values (doc/v6-gen1-implementation-2026-10-19.md §WP-J); NOT
 #: pre-registered, recorded per job and in the note
 PTR_TEMPERATURE = 1.5
@@ -158,11 +167,14 @@ RATES: Mapping[str, Rate] = {
     "ar": Rate(0.6112, "candidate", "l1seq's /data/scmd/data/tt_v1/draws/flat_ctl/seed1/epoch100 "
                "0.6112 s/cand (node1, ada-24g) as the bound: no ArSampler draw is measured, and it runs "
                "the same one-pass-per-position loop with an exact <eos> exit", 120.0),
-    # DvSampler at steps = Ly commits one position a step with NO early exit: the measured sequential
-    # draw without early exit is the source (4.5x l1seq's)
-    "dv": Rate(2.7737, "candidate", "/data/scmd/data/x064_draws/m0-l1seq/seed1/manifest.json "
-               "s_per_candidate 2.7737 (steps 512, one take a step, NO early exit — DvSampler has none; "
-               "200 x 32; node1, ada-24g); no DvSampler draw is measured at pilot scale", 120.0),
+    # DvSampler at steps = Ly commits one position a step. WP-P6 gave it an exact early exit (passed for
+    # every A6 draw), but no DvSampler draw is measured at pilot scale with or without it: the measured
+    # sequential draw WITHOUT early exit stays the source, as the UPPER BOUND it now is (on l1seq the
+    # exit took 2.7737 to 0.6112 s/cand; the timeout is 3x the bound)
+    "dv": Rate(2.7737, "candidate", "UPPER BOUND, no early exit: /data/scmd/data/x064_draws/m0-l1seq/seed1/"
+               "manifest.json s_per_candidate 2.7737 (steps 512, one take a step, no early exit; 200 x 32; "
+               "node1, ada-24g). A6 draws with --early-exit (WP-P6, exact), which stops each batch at its "
+               "longest proof; no DvSampler draw is measured at pilot scale", 120.0),
     "verify": Rate(0.1576, "drawn candidate", "/data/scmd/pm/orch-s43h-verify-all.log: [S43h] init_shown "
                    "seed 2 epoch 100, 160,000 draws in 25,213 s, the slowest [S43h] verify (6 REPL "
                    "workers; node1)"),
@@ -237,8 +249,11 @@ class Plan:
     x087: bool
     parallel: bool
     ptr16: bool
-    control_slices: list[str]
-    #: WP-P3: `(slice, kind)` of the tree view's controls to emit (kind `gold` | `corrupt`)
+    #: `(slice, kind)` of the controls to emit (kind `gold` | `corrupt`), once per (VIEW, slice) — R11:
+    #: the text view's (`controls/<slice>/{gold,corrupt}/`), A6's (WP-P6, `dv_{gold,corrupt}/`) and the
+    #: tree view's (WP-P3, `tree_{gold,corrupt}/control.json`); an arm emits its own view's only
+    text_controls: list[tuple[str, str]]
+    dv_controls: list[tuple[str, str]]
     tree_controls: list[tuple[str, str]]
     floor_slices: list[str]
     bridge: tuple[str, str] | None
@@ -553,14 +568,11 @@ def resolve(a: argparse.Namespace) -> Plan:
                    f"this arm is {label!r}")
     if x087 and kind != "l1seq":
         raise _die(f"X-087's draws are the flat headline sampler plus one knob; a {kind} arm has none")
-    # R11: controls are per (VIEW, slice) and the scorer reads `controls/<slice>/` of ONE campaign, so an
-    # arm on another view than the text arms' (A6's DV view) gets its own campaign by default
-    campaign = Path(a.campaign) if a.campaign else \
-        Path(hcfg.data_root) / "data" / (CAMPAIGN_DIR + ("-dv" if kind == "dv" else ""))
-    if kind == "dv":
-        notes.append(f"A6 is on its own view, so its controls and reads live in {campaign.name}, not the text "
-                     f"arms' {CAMPAIGN_DIR}: the scorer reads one view's controls per campaign (R11); pairing "
-                     "a6 against a0 across two campaigns is the scorer's to provide")
+    # WP-P6: every arm draws into ONE campaign — the scorer pairs arms inside one, and a6 is in the S50
+    # Holm family. R11's per-(view, slice) controls live side by side in it: the text view's in
+    # `controls/<slice>/{gold,corrupt}/`, A6's in `dv_{gold,corrupt}/`, the tree view's in
+    # `tree_{gold,corrupt}/` (WP-P5 had put A6 in a campaign of its own, where nothing could pair it)
+    campaign = Path(a.campaign) if a.campaign else Path(hcfg.data_root) / "data" / CAMPAIGN_DIR
     out_dir = Path(a.out_dir)
     trunk = str(a.run)
     run_id = (a.run_1x or f"{trunk}-cd1x") if a.endpoint == "1x" else trunk
@@ -569,22 +581,32 @@ def resolve(a: argparse.Namespace) -> Plan:
     def once(flag: str, marker: Path, out: Path) -> bool:
         return flag == "yes" or (flag == "auto" and _absent(marker, out, out_dir))
 
-    text_view = kind != "tree"
     drawn = [s for s, _n in slices]
-    control_slices = [s for s in drawn if text_view and once(
-        a.controls, campaign / "controls" / s / "gold" / "manifest.json", campaign / "controls" / s / "gold")]
-    if text_view:
-        for s in drawn:
-            m = campaign / "controls" / s / "gold" / "manifest.json"
-            if m.is_file():
+    # R11: controls are per (VIEW, slice) and each view's sit in their own sub-directory of
+    # `controls/<slice>/` (`CONTROL_DIRS`); an arm emits its OWN view's, once per (slice, kind). One
+    # already on disk is skipped only when it IS this arm's view's: a control recorded on another view
+    # is refused by name (the text controls did this for `gold/` alone; WP-P6 checks both kinds, A6's
+    # and — WP-P3's note — the tree view's, which the launcher used to skip and leave to the scorer)
+    cdir, marker = CONTROL_DIRS[kind]
+    for s in drawn:
+        for k in ("gold", "corrupt"):
+            m = campaign / "controls" / s / f"{cdir}{k}" / marker
+            if not m.is_file():
+                continue
+            try:
                 have = json.loads(m.read_text("utf-8")).get("view_id")
-                if have and view_id and have != view_id:
-                    raise _die(f"R11: {m.parent.parent} holds view {str(have)[:12]}'s controls; this arm's "
-                               f"view is {view_id[:12]} — controls are per (view, slice): draw this arm "
-                               "into its own --campaign")
-    # WP-P3: the tree view's controls, once per (slice, kind) as the text controls are once per slice
-    tree_controls = [(s, k) for s in drawn for k in ("gold", "corrupt") if kind == "tree" and once(
-        a.controls, campaign / "controls" / s / f"tree_{k}" / "control.json", campaign / "controls" / s / f"tree_{k}")]
+            except (OSError, json.JSONDecodeError) as exc:
+                raise _die(f"R11: {m} cannot be read ({exc}); a control on disk is skipped only once its "
+                           "view is known to be this arm's") from exc
+            if have and view_id and have != view_id:
+                raise _die(f"R11: {m.parent} holds view {str(have)[:12]}'s {cdir}{k} control; this arm's "
+                           f"view is {view_id[:12]} — controls are per (view, slice), and another view's "
+                           "never stands in: remove it, or draw into another --campaign")
+    controls = [(s, k) for s in drawn for k in ("gold", "corrupt") if once(
+        a.controls, campaign / "controls" / s / f"{cdir}{k}" / marker, campaign / "controls" / s / f"{cdir}{k}")]
+    text_controls = controls if kind in ("l1seq", "ar") else []
+    dv_controls = controls if kind == "dv" else []
+    tree_controls = controls if kind == "tree" else []
     floor_slices = [s for s in drawn if once(a.floor, campaign / "floor" / s / "floor.json",
                                              campaign / "floor" / s)]
     ptr_out = campaign / "ptr" / f"{label}.seed{int(a.seed)}.json"
@@ -625,7 +647,8 @@ def resolve(a: argparse.Namespace) -> Plan:
                 slices=slices, python=python, bench_python=bench_python, cwd=cwd, oracle=oracle,
                 tree_sidecar=tree_sidecar, x087=x087,
                 parallel=(kind == "l1seq" and a.parallel_companion == "yes"), ptr16=ptr16,
-                control_slices=control_slices, tree_controls=tree_controls, floor_slices=floor_slices,
+                text_controls=text_controls, dv_controls=dv_controls, tree_controls=tree_controls,
+                floor_slices=floor_slices,
                 bridge=bridge, r9=a.r9,
                 verify_jobs=int(a.verify_jobs), draws_only=bool(a.draws_only), card_factor=factor,
                 ptr_temperature=float(a.ptr_temperature), ptr_slots_min=int(a.ptr_slots_min), notes=notes)
@@ -680,7 +703,9 @@ def _sampler_flags(p: Plan, variant: str) -> list[str]:
     if p.kind == "ar":
         return ["--sampler", "ar", *t, "--oom-halve"]
     if p.kind == "dv":
-        return ["--sampler", "dv", "--syntax", str(th.get("sampler_syntax", "l1")), "--steps", str(p.ly), *t]
+        # WP-P6: DvSampler's exact early exit (`DvSamplerConfig.early_exit`, exact at steps >= Ly)
+        return ["--sampler", "dv", "--syntax", str(th.get("sampler_syntax", "l1")), "--steps", str(p.ly), *t,
+                "--early-exit"]
     flags = ["--sampler", "confidence", "--syntax", str(th["sampler_syntax"]),
              "--max-take-per-step", str(int(th["sampler_max_take_per_step"])), "--steps", str(p.ly), *t]
     if bool(th.get("sampler_early_exit")):
@@ -784,20 +809,33 @@ def build_jobs(p: Plan) -> tuple[list[dict], list[dict]]:
             verify_after.setdefault(sl, []).append(f"verify-{jid}")
 
     ctl: list[dict] = []
-    for sl in p.control_slices:
-        nt = _n_targets(p, sl)
-        for kind, flags in (("gold", ["--gold"]), ("corrupt", ["--gold-corrupt", str(CORRUPT_K)])):
-            d = p.campaign / "controls" / sl / kind
-            ctl.append(_job(p, f"ctl-{kind}-{sl}", f"R11 text control ({kind}) for {sl}, view of {p.tier}",
+    # R11: the text view's controls, and A6's (WP-P6) — the same two `v5e-draw` modes on the arm's own
+    # config (an A6 config decodes A6's gold, `v5e_draw.gold_text_dv`), each into its view's directory
+    flags_of = {"gold": ["--gold"], "corrupt": ["--gold-corrupt", str(CORRUPT_K)]}
+    for jp, cdir, what, todo, extra in (("ctl", "", "text", p.text_controls, []),
+                                        ("dv-ctl", CONTROL_DIRS["dv"][0], "A6 (DV view)", p.dv_controls,
+                                         ["--sampler", "dv"])):
+        for sl, kind in todo:
+            nt = _n_targets(p, sl)
+            d = p.campaign / "controls" / sl / f"{cdir}{kind}"
+            ctl.append(_job(p, f"{jp}-{kind}-{sl}", f"R11 {what} control ({kind}) for {sl}, view of {p.tier}",
                             [*py, "v5e-draw", *base, *pop, "--population-key", sl, "--release", p.release,
-                             *flags, "--device", "cpu", "--stage", p.draw_stage, "--out", str(d)],
+                             *extra, *flags_of[kind], "--device", "cpu", "--stage", p.draw_stage,
+                             "--out", str(d)],
                             gpu=False, rate="control_draw", units=nt))
-            ctl.append(_job(p, f"verify-ctl-{kind}-{sl}", f"verify the {kind} control of {sl}",
+            ctl.append(_job(p, f"verify-{jp}-{kind}-{sl}", f"verify the {what} {kind} control of {sl}",
                             [*py, "v5e-verify", *p.oracle, *_caps(sl), "--jobs", str(p.verify_jobs),
                              "--citations", "on", "--draws", str(d),
-                             "--out", str(p.campaign / "controls" / sl / f"{kind}.verdicts.jsonl")],
-                            gpu=False, rate="control_verify", units=nt, after=[f"ctl-{kind}-{sl}"]))
-            verify_after.setdefault(sl, []).append(f"verify-ctl-{kind}-{sl}")
+                             "--out", str(p.campaign / "controls" / sl / f"{cdir}{kind}.verdicts.jsonl")],
+                            gpu=False, rate="control_verify", units=nt, after=[f"{jp}-{kind}-{sl}"]))
+            verify_after.setdefault(sl, []).append(f"verify-{jp}-{kind}-{sl}")
+    if p.kind == "dv":
+        have = sorted({sl for sl, _k in p.dv_controls})
+        p.notes.append("A6's controls (R11, WP-P6): v5e-draw --sampler dv --gold / --gold-corrupt "
+                       f"{CORRUPT_K} on its own config per slice -> controls/<slice>/dv_gold/ and dv_corrupt/ "
+                       "of THIS campaign, beside the text view's"
+                       + (f", emitted for {have}" if have else ", none emitted (already on disk or queued)")
+                       + f"; without both the scorer leaves {p.label} UNREAD on that slice")
     for sl, job in tree_control_jobs(p):
         ctl.append(job)
         verify_after.setdefault(sl, []).append(job["id"])
