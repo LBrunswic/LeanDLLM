@@ -53,19 +53,36 @@ def test_every_v6a_module_prefix_has_its_family(module, family):
 def test_the_policy_bounds_the_family_table_by_the_run_s_maxima_and_refuses_p2m_by_default():
     m = VV.MemoryPolicy()                              # the [S43f] defaults 8/16/24
     assert m.caps_for("mathlib") == (8, 16, 24) and m.caps_for("init") == (4, 8, 16)
-    assert m.caps_for("p2m") == (8, 16, 24)             # the table's 24/60/64, bounded
+    assert m.caps_for("p2m") == (8, 16, 24)             # the table's 24/64/64, bounded
     assert m.too_heavy(T_MATH.module) is None and m.too_heavy(T_NS.module) is None
     why = m.too_heavy(T_P2M.module)
-    assert why and T_P2M.module in why and "60" in why
+    assert why and T_P2M.module in why and "64" in why
     assert m.too_heavy(T_DEF.module)                    # Definitions reach 62 GB too
     assert m.as_dict()["refused_families"] == ["p2m"]
     # the brief's discipline on a shared box: 6/12/16 still carries mathlib and NS/Euler
     tight = VV.MemoryPolicy(6, 12, 16)
     assert tight.caps_for("ns_euler") == (6, 12, 16) and tight.too_heavy(T_NS.module) is None
     # a free box can give P2M its own regime, and then nothing is refused
-    free = VV.MemoryPolicy(24, 60, 64)
-    assert free.too_heavy(T_P2M.module) is None and free.caps_for("p2m") == (24, 60, 64)
+    free = VV.MemoryPolicy(24, 64, 64)
+    assert free.too_heavy(T_P2M.module) is None and free.caps_for("p2m") == (24, 64, 64)
     assert free.caps_for("init") == (4, 8, 16)          # a family never gets more than its table
+
+
+def test_p2m_needs_and_is_capped_at_64_gb_the_measured_62_1_ceiling_rounded_to_r4_s_figure():
+    """R22 / WP-M V11-03 option B (2026-10-25): the P2M family's NEED and its heavy CAP are both 64 GB.
+    The v6a elab measured a per-module maxrss ceiling of 62.1 GB, twenty modules were OOM-killed at
+    the spec's 60 GB cap, and R4 ruled 64 GB for the same heavy modules in the tree dump. A need of
+    60 GB was the cap, not the need: a run at `--heavy-cap-gb 60` admitted the modules the elab saw
+    die at 60, to be bisected into `unverified` at Lean-hours of cost. It is refused up front now."""
+    assert VV.FAMILY_NEED_GB["p2m"] == 64.0 and VV.FAMILY_CAPS["p2m"] == (24, 64, 64)
+    # every other family is its measured maximum rounded up, unchanged
+    assert {f: VV.FAMILY_NEED_GB[f] for f in ("mathlib", "init", "std", "ns_euler")} == {
+        "mathlib": 2.0, "init": 1.2, "std": 1.2, "ns_euler": 7.2}
+    at60 = VV.MemoryPolicy(24, 60, 64)
+    for t in (T_P2M, T_DEF):
+        why = at60.too_heavy(t.module)
+        assert why and t.module in why and "64 GB" in why and "--heavy-cap-gb 60" in why
+    assert VV.MemoryPolicy(24, 64, 64).too_heavy(T_P2M.module) is None
 
 
 def test_a_p2m_candidate_is_refused_up_front_as_module_too_heavy_and_never_reaches_the_oracle():
@@ -80,7 +97,7 @@ def test_a_p2m_candidate_is_refused_up_front_as_module_too_heavy_and_never_reach
     assert res.counts() == {"accepted": 1, "module_too_heavy": 1}
     # with the heavy cap the family needs, the same candidate is checked
     o2 = FakeOracle()
-    res2 = VV.verify([(T_P2M, ":= rfl")], check=o2, memory=VV.MemoryPolicy(24, 60, 64))
+    res2 = VV.verify([(T_P2M, ":= rfl")], check=o2, memory=VV.MemoryPolicy(24, 64, 64))
     assert res2.counts() == {"accepted": 1} and len(o2.calls) == 1
 
 

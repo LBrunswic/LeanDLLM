@@ -45,11 +45,12 @@ multi-package release at v4.34.0 adds, each keyed on the target's module FAMILY 
 - MEMORY. A verification worker's need differs by family: the v6a elab (`_RUNINFO.json` of
   elab-0dc9add9b3ac69f4, 10,624 modules, node1) measured maxrss p99/max in GB of mathlib 1.6/2.0,
   Init and Std 1.1/1.1, NS/Euler 7.1/7.1, and P2M (with Definitions) 61.6/62.1 at the spec's 60 GB
-  heavy cap. `MemoryPolicy` gives each family its default caps (`FAMILY_CAPS`) bounded by the run's
-  own maxima (the CLI's `--cap-gb/--heavy-cap-gb/--slice-cap-gb`), and REFUSES UP FRONT, as
-  `module_too_heavy` naming the module, a candidate whose family needs more than the heavy cap
-  the run can give it (`FAMILY_NEED_GB`): a P2M module cannot be bisected into `unverified` on a
-  box that cannot give it 60 GB, it is refused before any worker starts.
+  heavy cap, where twenty modules were OOM-killed. `MemoryPolicy` gives each family its default caps
+  (`FAMILY_CAPS`) bounded by the run's own maxima (the CLI's `--cap-gb/--heavy-cap-gb/--slice-cap-gb`),
+  and REFUSES UP FRONT, as `module_too_heavy` naming the module, a candidate whose family needs more
+  than the heavy cap the run can give it (`FAMILY_NEED_GB`): a P2M module cannot be bisected into
+  `unverified` on a box that cannot give it 64 GB (R22 / WP-M V11-03 B: need and cap 64/64, R4's
+  figure for the same heavy modules), it is refused before any worker starts.
 - THE AXIOM AUDIT. `audit_command` is a `#eval` in `Lean.Elab.Command.CommandElabM`, which exists
   only where the module's import closure contains `Lean`. No Init or Std module imports it, so
   under those families the command is an elaboration error and every candidate, gold included,
@@ -382,19 +383,22 @@ def family_of_module(module: str) -> str:
 
 #: Default (cap, heavy, slice) GB per family, before the run's maxima bound them. mathlib's are the
 #: [S43f] verifier's (`bound_rowcheck`'s 8/16/24); Init/Std are a quarter-GB environment; NS/Euler
-#: measured 7.1 GB max; P2M's are the v6a spec's own elab caps (`corpora/v6a.toml [run]`
-#: elab_light_cap_gb 24 / elab_heavy_cap_gb 60 / slice_cap_gb 60, rounded to the 64 GB the brief
-#: names), the regime its modules were elaborated under.
+#: measured 7.1 GB max; P2M's light cap is the v6a spec's own elab light cap (`corpora/v6a.toml
+#: [run]` elab_light_cap_gb 24) and its heavy and slice caps are 64 GB (R22 / WP-M V11-03 option B,
+#: 2026-10-25): the spec's elab heavy cap of 60 GB is the cap twenty P2M/Definitions modules were
+#: OOM-killed at, and R4 ruled 64 GB for the same heavy modules in the tree dump.
 FAMILY_CAPS: Mapping[str, tuple[int, int, int]] = {
     "mathlib": (8, 16, 24), "init": (4, 8, 16), "std": (4, 8, 16), "ns_euler": (8, 16, 24),
-    "p2m": (24, 60, 64), "other": (8, 16, 24),
+    "p2m": (24, 64, 64), "other": (8, 16, 24),
 }
 #: The HEAVY cap a family's modules are known to need, in GB: the v6a elab's measured per-module
-#: maxrss ceiling (node1, elab-0dc9add9b3ac69f4 `_RUNINFO.json`: mathlib max 2.0, Init/Std 1.1,
-#: NS/Euler 7.1, P2M/Definitions 62.1 — twenty modules were OOM-killed at the 60 GB cap and
-#: re-run alone). A family whose need exceeds the heavy cap a run can give it is refused up front.
+#: maxrss ceiling rounded up (node1, elab-0dc9add9b3ac69f4 `_RUNINFO.json`: mathlib max 2.0,
+#: Init/Std 1.1 -> 1.2, NS/Euler 7.1 -> 7.2), and P2M/Definitions' 62.1 GB ceiling taken to R4's
+#: 64 GB (R22 / V11-03 B; until 2026-10-25 it read 60.0, the CAP the twenty modules died at, not
+#: their need, so `--heavy-cap-gb 60` admitted them). A family whose need exceeds the heavy cap a
+#: run can give it is refused up front.
 FAMILY_NEED_GB: Mapping[str, float] = {
-    "mathlib": 2.0, "init": 1.2, "std": 1.2, "ns_euler": 7.2, "p2m": 60.0, "other": 0.0,
+    "mathlib": 2.0, "init": 1.2, "std": 1.2, "ns_euler": 7.2, "p2m": 64.0, "other": 0.0,
 }
 
 

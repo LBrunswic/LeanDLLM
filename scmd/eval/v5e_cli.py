@@ -725,7 +725,8 @@ def _oracle(args: argparse.Namespace) -> tuple[Any, Any]:
     """The pins (every `expect_revs` entry checked) and the bound oracle. The three cap flags are
     the run's MAXIMA over the per-family table (`v5e_verify.MemoryPolicy`): a family whose modules
     need more than the heavy cap this run can give is refused up front as `module_too_heavy`
-    (corpus v6a's P2M under the defaults; pass `--heavy-cap-gb 60 --slice-cap-gb 64` on a free box)."""
+    (corpus v6a's P2M under the defaults; pass `--cap-gb 24 --heavy-cap-gb 64 --slice-cap-gb 64` on a
+    free box: P2M's need is 64 GB, R22 / WP-M V11-03 B)."""
     from scmd.lean import v5e_verify as VV
 
     pins = VV.check_pins(args.scmd_bench, args.spec, args.release,
@@ -1576,7 +1577,7 @@ def _oracle_args(p: argparse.ArgumentParser) -> None:
                    help="a light worker's cap, the MAXIMUM over the per-family table (MemoryPolicy)")
     p.add_argument("--heavy-cap-gb", type=int, default=16,
                    help="a heavy worker's cap, the maximum over the table; a family needing more is "
-                        "refused up front as module_too_heavy (v6a P2M needs 60)")
+                        "refused up front as module_too_heavy (v6a P2M needs 64: R22 / V11-03 B)")
     p.add_argument("--slice-cap-gb", type=int, default=24, help="the workers' slice total, the maximum")
     p.add_argument("--reserve-gb", type=int, default=12)
     p.add_argument("--audit-mode", choices=("auto", "command", "oracle"), default="auto",
