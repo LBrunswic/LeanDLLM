@@ -227,8 +227,10 @@ def test_the_rulings_of_2026_10_20_are_in_the_draft(draft):
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     assert mod.A2_RATIO_KEY == t["a2_clip_ratio_key"]
+    from scmd.train.loop import epoch_schedule      # an A0 trunk checkpoint: R19's 1x branch source
     row = mod.a2_ratio_row({"median_ratio_d_base_over_d_content": 8.4, "clip_norm": 1.0,
-                            "clip_norm_rescaled_by_median_ratio": 8.4, "run": "a0", "step": 235480})
+                            "clip_norm_rescaled_by_median_ratio": 8.4, "run": "a0",
+                            "step": epoch_schedule(552_219, 64).branch_source})
     assert row["key"] == "train.a2_clip_ratio_median" and row["measured"] == 8.4 and row["verdict"] == "report"
     assert mod.a2_ratio_row({"median_ratio_d_base_over_d_content": None})["verdict"] == "fail"
     assert t["bridge_ci_decides"] is False
