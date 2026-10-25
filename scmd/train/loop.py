@@ -358,6 +358,86 @@ def cooldown_recipe(step: int, decay_steps: int) -> dict[str, Any]:
     return {"schedule_shape": "wsd", "decay_frac": frac, "schedule_total_steps": total}
 
 
+@dataclass(frozen=True)
+class EpochSchedule:
+    """The v6 generation's schedule, every read on a WHOLE EPOCH (`epoch_schedule`)."""
+
+    n_examples: int
+    batch: int
+    spe: int                    # steps per epoch, ceil(n / batch)
+    e1: int                     # the 1x read's epoch: the v5e budget, nearest whole epoch
+    e3: int                     # the 3x read's epoch (the trunk's end)
+    c1: int                     # the 1x cooldown, in epochs
+    decay_frac: float           # c1 / e1: the trunk's and the 1x branch's WSD decay fraction
+    ckpt_every: int             # one checkpoint per epoch
+    read_1x: int                # e1 * spe: the 1x branch's last step
+    read_3x: int                # e3 * spe: the trunk's last step
+    branch_source: int          # (e1 - c1) * spe: the trunk checkpoint the 1x branch starts from
+    trunk_decay_start: int      # (e3 - 3 c1) * spe
+    stop16: int                 # 16 * spe: the stop clause's epoch-16 checkpoint
+
+    def branch_overrides(self) -> list[str]:
+        """The 1x branch's `--set` values over the arm's OWN config: both keys are schedule-tail keys
+        `ckpt.BRANCH_ALLOWED` admits, and `run.epochs = e1` makes the branch's last checkpoint
+        `epochs_completed == run_epochs`, the scorer's whole-epoch headline."""
+        return [f"run.epochs={self.e1}", f"optim.schedule_total_steps={self.read_1x}"]
+
+    def branch_source_stem(self, ckpt_dir: str | Path) -> Path:
+        return ckpt_mod.stem_for(ckpt_dir, self.branch_source)
+
+
+def epoch_schedule(n_examples: int, batch: int, *, base_steps: int = 252_300,
+                   cool: float = 1 / 15) -> EpochSchedule:
+    """R19 (the maintainer, 2026-10-25): every v6 read is a WHOLE EPOCH.
+
+    WHY. `v5e-score` selects a headline checkpoint only where `epochs_completed == run_epochs`
+    (the whole-epoch rule, ruled for [S43f]), and the stop clause reads "epoch 16". The r4 schedule
+    read at fixed steps (252,300 and 756,900, a checkpoint every 8,410), none of which is a whole
+    epoch at 8,629 steps/epoch, so no v6 arm could reach a verdict (WP-M V12-01, V12-07). The reads
+    move to epochs instead of the scorer moving to steps.
+
+    THE RULE, fixed before the v6b view's row count exists:
+      * `spe = ceil(n / batch)` — the loader's steps per epoch;
+      * `e1 = round(base_steps / spe)` — the 1x read is the epoch NEAREST the v5e `none` budget
+        (252,300 steps = its 100 epochs x 2,523), so 1x stays compute-matched to v5e within half an
+        epoch (disclosed per view);
+      * `e3 = 3 e1` — the 3x read, the trunk's end;
+      * `c1 = max(1, round(e1 / 15))` — r4's cooldown fraction (1/15), in whole epochs, and
+        `decay_frac = c1 / e1` for BOTH the trunk (which then decays over its last 3 c1 epochs) and
+        the 1x branch (r4: "the trunk's decay_frac is the branch's too");
+      * one checkpoint per epoch, so the 1x branch's source `(e1 - c1) spe`, both reads and the
+        epoch-16 stop clause are all checkpoint steps.
+    Asserted rather than trusted: `LrSchedule.decay_start` is `round(T (1 - f))`, so each schedule's
+    decay must round back onto its epoch boundary, and the branch must be `cooldown_recipe`'s.
+    """
+    n, b = int(n_examples), int(batch)
+    if n <= 0:
+        raise ValueError(f"n_examples must be positive, got {n}")
+    if b <= 0:
+        raise ValueError(f"batch must be positive, got {b}")
+    spe = -(-n // b)
+    e1 = max(1, int(math.floor(base_steps / spe + 0.5)))
+    c1 = max(1, int(math.floor(e1 * cool + 0.5)))
+    if c1 >= e1:
+        raise ValueError(f"epoch_schedule({n}, {b}): the 1x read is epoch {e1} and its cooldown is "
+                         f"{c1} epoch(s), which leaves no stable phase before the branch")
+    e3 = 3 * e1
+    frac = c1 / e1
+    s = EpochSchedule(n_examples=n, batch=b, spe=spe, e1=e1, e3=e3, c1=c1, decay_frac=frac,
+                      ckpt_every=spe, read_1x=e1 * spe, read_3x=e3 * spe,
+                      branch_source=(e1 - c1) * spe, trunk_decay_start=(e3 - 3 * c1) * spe,
+                      stop16=16 * spe)
+    for total, start in ((s.read_1x, s.branch_source), (s.read_3x, s.trunk_decay_start)):
+        got = int(round(total * (1.0 - frac)))
+        if got != start:
+            raise ValueError(f"epoch_schedule({n}, {b}): round({total} * (1 - {frac!r})) = {got} != "
+                             f"{start}; the decay does not start on its epoch boundary")
+    rec = cooldown_recipe(s.branch_source, c1 * spe)
+    if rec["schedule_total_steps"] != s.read_1x:
+        raise ValueError(f"epoch_schedule({n}, {b}): cooldown_recipe disagrees: {rec}")
+    return s
+
+
 # ══ optimizer ════════════════════════════════════════════════════════════════════════════════════
 def param_groups(model: nn.Module, *, weight_decay: float) -> list[dict[str, Any]]:
     """§8.1's `wd = 0.1`, applied to matrices only — the deviation the plan asks to be recorded.
