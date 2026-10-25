@@ -2914,6 +2914,12 @@ def build_runner(spec: RunSpec, cfg: HostConfig, *, store: metrics_mod.MetricSto
         model_cfg, tree_kw = _tree_model_config(spec, cfg)
     flops_cfg = model_cfg.matched_ar() if spec.arm == "ar" else model_cfg
     flops = flops_per_example(flops_cfg)
+    # A6 (WP-M V15-02): a DV tier reads A6's view or nothing — refused HERE, before the lease, the
+    # model and the store row (it used to be refused after all three, a store row per refusal)
+    if model_cfg.dv and spec.source != "shards":
+        raise RunError(f"model tier {spec.model_tier!r} is a DV tier (A6): it trains on A6's view "
+                       f"(data.source = 'shards'), not on data.source = {spec.source!r}, whose "
+                       "batches are not DV batches")
     # GAP-RUNS-016, before the lease and before any store row: a run whose tokenizer or model vocab
     # is not the shard's does not start.
     check_shard_vocab_contract(spec, cfg, model_cfg)
@@ -2969,10 +2975,6 @@ def build_runner(spec: RunSpec, cfg: HostConfig, *, store: metrics_mod.MetricSto
             # `GpuBusy` can name the holder — which is the only thing that message is for.
             lease.attach_run(prov.run_id)
 
-        if model_cfg.dv and spec.source != "shards":
-            raise RunError(f"model tier {spec.model_tier!r} is a DV tier (A6): it trains on A6's view "
-                           f"(data.source = 'shards'), not on data.source = {spec.source!r}, whose "
-                           "batches are not DV batches")
         if spec.source == "synthetic":
             source = SyntheticSource(model_cfg, n_examples=spec.n_examples, seed=spec.seed,
                                      device=device)

@@ -95,7 +95,7 @@ class GoldModel:
 def test_the_sampler_reproduces_the_gold_and_the_decoder_derives_the_numbering_and_the_text():
     ex = example()
     assert ex.dyn[14:] == [-1, 4, -1, 1, -1, 4, -1, 3, -1] and ex.k_pre == 4
-    b = collate_dv([ex], v_out=V_OUT, ly=12)
+    b = collate_dv([ex], v_out=V_OUT, ly=12, dynamic_size=2048)
     lay = DvLayout(*b["dv_layout"])
     s = DvSampler(DvSamplerConfig(steps=12)).sample(GoldModel(b["proof"]), b,
                                                     grammar=static_grammar())
@@ -130,7 +130,7 @@ def test_a_fresh_name_avoids_the_statements_names():
 @pytest.mark.parametrize("seed", [0, 1, 2])
 def test_an_untrained_model_samples_under_D6_and_every_draw_decodes_to_a_valid_numbering(seed):
     ex = example()
-    b = collate_dv([ex], v_out=V_OUT, ly=12)
+    b = collate_dv([ex], v_out=V_OUT, ly=12, dynamic_size=2048)
     m = build("small_v6_dv").eval()
     s = DvSampler(DvSamplerConfig(steps=6, temperature=1.0)).sample(
         m, b, grammar=static_grammar(), generator=torch.Generator().manual_seed(seed))

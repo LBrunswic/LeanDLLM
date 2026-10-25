@@ -70,19 +70,40 @@ def _stream(ex: Any, a: int, b: int, entry_of: Sequence[int]) -> dict[str, list[
     return out
 
 
+def target_binder_kind_ok(ex: Any) -> bool:
+    """WP-M V15-04: every proof use of a TARGET declaration names a declaration of a LOCAL kind (term,
+    hyp — `scmd.model.dv.LOCAL_KIND_CODES`), the only target positions `dv_encode` admits as a target
+    pointer. Any other kind (a dynamic `xa` local is of kind constant) would be a `-inf` gold column —
+    an infinite loss at the first step. `collate_dv` refuses such an example by name and
+    `scmd.train.dv_source.DvSource.example` reads its load as refused (`target_binder_kind`), counted."""
+    from scmd.model.dv import LOCAL_KIND_CODES
+
+    for p, r in enumerate(ex.rank):
+        if r != RANK_PROOF or int(ex.kind[p]) == 0 or ex.is_decl[p]:
+            continue
+        dp = int(ex.decl_of[p])
+        if int(ex.rank[dp]) == RANK_TARGET and int(ex.kind[dp]) not in LOCAL_KIND_CODES:
+            return False
+    return True
+
+
 def collate_dv(examples: Sequence[Any], *, v_out: int, ly: int | None = None,
                lt: int | None = None, lp: int | None = None,
-               dynamic_size: int | None = None) -> dict[str, Any]:
+               dynamic_size: int) -> dict[str, Any]:
     """`DvExample`s -> one A6 batch (torch tensors). `ly` pads every proof to the decoder's block
     (the `<pad>` tail is scored, §6); `lt` / `lp` are geometry CAPS (refused, never cut — the
-    producer cuts before numbering). `v_out` is the model's static vocabulary (`ScmdConfig.v_out`)."""
+    producer cuts before numbering). `v_out` is the model's static vocabulary (`ScmdConfig.v_out`).
+    `dynamic_size` is `|D|` and REQUIRED (WP-M V15-03): D7's refusal of `k > |D|` is the capacity
+    contract, so no caller may collate without stating it (`ScmdConfig.dynamic_size`)."""
     import torch
+
+    from scmd.model.dv import LOCAL_KIND_CODES
 
     if not examples:
         raise DvCollateError("an empty batch")
     rows = []
     for ex in examples:
-        if dynamic_size is not None and int(ex.k) > int(dynamic_size):
+        if int(ex.k) > int(dynamic_size):
             raise DvCollateError(f"example {getattr(ex, 'i', '?')}: k = {ex.k} > |D| = "
                                  f"{dynamic_size} (D7: dynamic_capacity is a refusal, never a cut)")
         t0, t1 = _run(ex.rank, RANK_TARGET)
@@ -161,6 +182,13 @@ def collate_dv(examples: Sequence[Any], *, v_out: int, ly: int | None = None,
                                              f"(declared at {dp}): not a declaration A6 points at")
                     cols.append(entry_base + head_entry[dp])
                 elif rk == RANK_TARGET:
+                    if int(ex.kind[dp]) not in LOCAL_KIND_CODES:
+                        raise DvCollateError(
+                            f"example {getattr(ex, 'i', '?')}: the proof use at {p} names a target "
+                            f"declaration (at {dp}) of kind {int(ex.kind[dp])}: a target pointer names a "
+                            f"statement binder of a LOCAL kind {LOCAL_KIND_CODES} (term, hyp), and any "
+                            "other is a -inf gold column (WP-M V15-04; the source refuses the load, "
+                            "`target_binder_kind`)")
                     cols.append(target_base + dp - t0)
                 else:
                     cols.append(proof_base + dp - p0)
@@ -184,4 +212,4 @@ def collate_dv(examples: Sequence[Any], *, v_out: int, ly: int | None = None,
     return out
 
 
-__all__ = ["DvCollateError", "collate_dv"]
+__all__ = ["DvCollateError", "collate_dv", "target_binder_kind_ok"]

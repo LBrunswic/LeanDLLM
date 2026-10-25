@@ -25,7 +25,7 @@ V_OUT = 2560
 def test_the_objective_is_the_1_over_t_nelbo_over_the_joint_columns_and_trains():
     rng = random.Random(2)
     b = collate_dv([example_hand()] + [example_random(rng, i=i) for i in range(5)], v_out=V_OUT,
-                   ly=10)
+                   ly=10, dynamic_size=2048)
     m = build("small_v6_dv")
     obj = DvObjective(seed=0, p_tac=0.5)
     c = obj.draw(b, t=torch.full((6,), 0.5, dtype=torch.float64))
@@ -53,7 +53,7 @@ def test_every_gold_column_is_admissible_on_the_all_mask_canvas():
     an entry pointer, a target binder, a (masked) proof binder, an allocation — has a finite logit."""
     rng = random.Random(1)
     exs = [example_hand()] + [example_random(rng, k=4 + i, i=i) for i in range(3)]
-    b = collate_dv(exs, v_out=V_OUT, ly=12)
+    b = collate_dv(exs, v_out=V_OUT, ly=12, dynamic_size=2048)
     m = build("small_v6_dv").double().eval()
     y = torch.full_like(b["proof"], MASK_ID)
     with torch.no_grad():
