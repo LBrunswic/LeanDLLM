@@ -347,6 +347,8 @@ def test_the_v6_tree_tiers_are_the_v6_tiers_plus_the_tree_fields_only():
         assert flat_of(tree) == base
         assert (tree.tree_ln, tree.tree_pe, tree.anc_bias) == (1024, "struct", False)
         assert (tree.n_core, tree.core_shown, tree.index_pool, tree.anchor) == (500, True, 1024, "late")
+        # WP-P4's R21 knob is the DV tiers' only: the tree tiers keep the shared init (None, inert)
+        assert tree.cross_att_init_std is None and base.cross_att_init_std is None
     assert TIERS["micro_v6_tree"] is MICRO_V6_TREE and TIERS["pilot_v6_tree"] is PILOT_V6_TREE
     assert supplied(PILOT_V6_TREE).expected_params() - PILOT_V6.expected_params() == \
         supplied(PILOT_TREE).expected_params() - PILOT_V5E.expected_params()
