@@ -293,6 +293,82 @@ def test_tree_gold_control_runs_the_citation_check_under_each_gold_rows_base(fix
     assert res0["citations"] == "off" and res0["accepted"] == len(rows) and res0["refused_citation"] == 0
 
 
+# ── R11's TREE CORRUPT control (WP-P3): near misses of the gold trees, none may be accepted ──────
+def test_corrupt_leaf_ids_moves_every_pointer_leaf_to_another_slot_and_nothing_else():
+    """`corrupt_leaf_ids` is `v5e_draw.corrupted_gold`'s rule on a tree's leaf ids: each pointer leaf
+    `V_out + j` goes to another REAL slot (never its own), every other leaf is untouched, the draw is
+    seeded by (draw_seed, row, variant), and a tree with no pointer leaf — or an example with one
+    slot — has nothing to move."""
+    gc = _tool("tree_gold_control")
+    v_out, k_real = 100, 3
+    ids = [-1, 5, v_out + 0, v_out + 2, 7, v_out + 0, 99]
+    out = gc.corrupt_leaf_ids(ids, v_out=v_out, k_real=k_real, k=4, draw_seed=1, row=11)
+    assert len(out) == 4
+    for v in out:
+        assert [x for i, x in enumerate(v) if i not in (2, 3, 5)] == [-1, 5, 7, 99]
+        assert all(v_out <= v[i] < v_out + k_real and v[i] != ids[i] for i in (2, 3, 5))
+    assert out == gc.corrupt_leaf_ids(ids, v_out=v_out, k_real=k_real, k=4, draw_seed=1, row=11)
+    assert out != gc.corrupt_leaf_ids(ids, v_out=v_out, k_real=k_real, k=4, draw_seed=2, row=11)
+    assert gc.corrupt_leaf_ids(ids, v_out=v_out, k_real=1, k=4, draw_seed=1, row=11) == []
+    assert gc.corrupt_leaf_ids([-1, 5, 99], v_out=v_out, k_real=3, k=4, draw_seed=1, row=11) == []
+
+
+def test_the_tree_corrupt_control_renders_near_misses_of_each_gold_tree_and_none_may_verify(fixture_sidecar):
+    """`sidecar_items(corrupt=K)`: K near misses per target whose gold tree has a pointer leaf and
+    whose example has two slots or more — each a DIFFERENT tree from the gold, under the gold row's
+    BASE — and one excluded item otherwise; `control` + `corrupt_summary` count the excluded apart,
+    pass only at 0 accepted with every near miss answered, and fail on one accepted near miss or one
+    that never reached a verdict."""
+    gc = _tool("tree_gold_control")
+    doc, tok, ta = fixture_sidecar
+    layer = SimpleNamespace(module_of=lambda c: f"M{int(c) % 3}", parts=lambda c: (("s", "Ns"), ("s", f"c{int(c)}")))
+    rows = [(f"k{r['tree']['c']}", j) for j, r in enumerate(doc["rows"])]
+    kw = dict(tree_asm=ta, tok=tok, layer=layer, bare_of=lambda c: None,
+              target_of=lambda name, c, m, parts: VV.Target(name, c, m, tuple(parts)), load_seed=20261004,
+              load_epoch=0)
+    gold = {it.target.key: it for it in gc.sidecar_items(rows, **kw)}
+    near = gc.sidecar_items(rows, **kw, corrupt=2, draw_seed=1)
+    movable = {key for key, j in rows
+               if len(ta.view.assemble(j).slot_consts) >= 2
+               and any(ta.view.layout.v_out <= x for x in ta.assemble(j)[2])}
+    assert movable and len(movable) < len(rows), "the fixture has both kinds"
+    by: dict = {}
+    for it in near:
+        by.setdefault(it.target.key, []).append(it)
+    for key, its in by.items():
+        if key in movable:
+            assert len(its) == 2 and all(it.tree is not None and it.why is None for it in its)
+            assert all(it.tree != gold[key].tree and it.base == gold[key].base for it in its)
+        else:
+            assert [it.why for it in its] == [gc.EXCLUDED_NO_POINTER]
+    first = gc.control(near, print_check=LeanStub(), verify_fn=lambda cands: VV.verify(cands, check=LeanStub()))
+    texts = sorted({r.printed for r in first["_prints"].printed})
+    stub = LeanStub(reject=set(texts))                     # the kernel rejects every near miss
+    res = gc.control(near, print_check=stub, verify_fn=lambda cands: VV.verify(cands, check=stub))
+    summ = gc.corrupt_summary(res, n_targets=len(rows), k=2, draw_seed=1)
+    assert summ["kind"] == gc.KIND_CORRUPT and summ["n_targets"] == len(rows)
+    assert summ["n_near_misses"] == 2 * len(movable) and summ["n_excluded_no_pointer"] == len(rows) - len(movable)
+    assert res["accepted"] == 0 and summ["unanswered"] == 0 and summ["pass"] is True
+    one = LeanStub(reject=set(texts[1:]))                  # one near miss verifies: the control fails
+    res1 = gc.control(near, print_check=one, verify_fn=lambda cands: VV.verify(cands, check=one))
+    assert res1["accepted"] >= 1 and gc.corrupt_summary(res1, n_targets=len(rows), k=2, draw_seed=1)["pass"] is False
+    first_scored = next(k for k, it in enumerate(near) if it.tree is not None)
+    broken = list(near)
+    broken[first_scored] = gc.GoldItem(near[first_scored].target, None, None, "render_error:X: y")
+    res2 = gc.control(broken, print_check=stub, verify_fn=lambda cands: VV.verify(cands, check=stub))
+    s2 = gc.corrupt_summary(res2, n_targets=len(rows), k=2, draw_seed=1)
+    assert s2["unanswered"] == 1 and s2["pass"] is False, "a near miss that never reached a verdict is no rejection"
+
+
+def test_corrupt_needs_the_sidecar_source(stubbed, tmp_path):
+    gcm, _, _ = stubbed
+    pop = tmp_path / "pop.json"
+    pop.write_text(json.dumps({"populations": {"test1000": {"names": ["a"], "const_ids": [0], "n": 1}}}))
+    with pytest.raises(SystemExit, match="--corrupt needs --source sidecar"):
+        gcm.main(["--source", "raw", "--raw", str(_raw(tmp_path)), "--population", str(pop), "--corrupt", "2",
+                  "--out", str(tmp_path / "o"), *ORC])
+
+
 def TP_idents(t, out=None):
     out = [] if out is None else out
     if t[0] == "node":

@@ -67,6 +67,19 @@ CORPUS v6 (WP-P3; rulings R1, R22). The verifier runs as `v5e-verify` runs on a 
   REFUSED before any Lean worker starts — a p2m slice control runs with `--heavy-cap-gb 64
   --slice-cap-gb 64`. Both policies are recorded in `control.json` and the verdict meta.
 
+THE TREE CORRUPT CONTROL (`--corrupt K`; R11: gold AND corrupt per view and slice; WP-P3). The
+negative control the gold is the positive one for, made as the flat `v5e-draw --gold-corrupt K` makes
+it (`scmd.eval.v5e_draw.corrupted_gold`): K near misses of each target's gold TREE, each pointer leaf
+moved to another of the example's slots, uniformly, seeded by `(--draw-seed, row, variant)`
+(`corrupt_leaf_ids`), rendered, printed and verified exactly as the gold trees are (the same BASE:
+the slots are BASE, so only the kernel can reject). A target whose gold tree has no pointer leaf, or
+whose example has fewer than two slots, has nothing to move — its "near miss" would be the gold — and
+is EXCLUDED and counted, never scored. `control.json` says `kind = "corrupt"` and carries
+`n_near_misses`, `n_excluded_no_pointer`, `accepted` and the near misses that never reached a verdict;
+v5e-score reads it from `controls/<slice>/tree_corrupt/control.json` as
+`eval.<stage>_tree_corrupt_accepted.<slice>`, which must be 0 (`corrupt_accepted_max`), with every
+near miss answered.
+
 NOT A GATED MEASUREMENT. Nothing here moves a `config/gates.toml` threshold or edits an `[m]` figure.
 """
 from __future__ import annotations
@@ -100,6 +113,13 @@ RELEASE = Path("/data/scmd/scratch/v5e/ml/release-b5")
 VERIFY_BENCH_S43F = Path.home() / "scmd-bench-probe"
 VERIFY_COMMIT_S43F = "9491050a752c471f15a439d74b928492c5501a27"
 CONFIG = REPO / "configs" / "pilot40m-v5e-none.toml"
+#: `control.json`'s `kind`: the positive control (every gold tree) or the negative one (`--corrupt K`)
+KIND_GOLD, KIND_CORRUPT = "gold", "corrupt"
+#: a `--corrupt` target whose gold tree has no pointer leaf to move, or whose example has fewer than
+#: two slots (`v5e_cli.EXCLUDED_NO_POINTER`'s rule for the flat control): excluded, counted
+EXCLUDED_NO_POINTER = "excluded_no_pointer"
+#: the verdicts that ANSWER a near miss (a refusal is an answer: the text was judged and not credited)
+ANSWERED = ("accepted", "rejected", "refused_text", "refused_axiom", "refused_citation")
 
 
 @dataclass(frozen=True)
@@ -246,11 +266,38 @@ def raw_items(pop: Sequence[tuple[str, int]], idx: Mapping[int, tuple[str, dict]
     return out
 
 
+def corrupt_leaf_ids(ids: Sequence[int], *, v_out: int, k_real: int, k: int, draw_seed: int,
+                     row: int) -> list[list[int]]:
+    """`k` NEAR MISSES of a gold tree's per-load leaf ids (`TreeAssembler.assemble`'s third value):
+    every POINTER leaf — an id in `[v_out, v_out + k_real)` — moved to another of the example's
+    `k_real` slots, uniformly, one `random.Random(target_seed(draw_seed, "corrupt:<row>:<variant>"))`
+    per variant over the leaves in pre-order: `scmd.eval.v5e_draw.corrupted_gold`'s rule, on the
+    tree's leaves instead of the flat proof's positions. `[]` when the tree has no pointer leaf or the
+    example fewer than two slots: there is nothing to move, and the "near miss" would be the gold."""
+    import random
+
+    from scmd.eval.v5e_draw import target_seed
+
+    if k_real < 2 or not any(v_out <= x < v_out + k_real for x in ids):
+        return []
+    out = []
+    for v in range(int(k)):
+        rng = random.Random(target_seed(draw_seed, f"corrupt:{row}:{v}"))
+        new = [int(x) for x in ids]
+        for i, x in enumerate(new):
+            if v_out <= x < v_out + k_real:
+                j = x - v_out
+                new[i] = v_out + rng.choice([s for s in range(k_real) if s != j])
+        out.append(new)
+    return out
+
+
 def sidecar_items(rows: Sequence[tuple[str, int]], *, tree_asm: Any, tok: Any, layer: Any,
                   bare_of: Callable[[int], Any], target_of: Callable[[str, int, str, Sequence], Any],
                   load_seed: int, load_epoch: int,
                   flat_text: Callable[[Any, Any], str] | None = None,
-                  citations: bool = True, ambient: Sequence[int] = ()) -> list[GoldItem]:
+                  citations: bool = True, ambient: Sequence[int] = (), corrupt: int = 0,
+                  draw_seed: int = 1) -> list[GoldItem]:
     """The gold trees as a model's would be rendered. `rows` are `(population key, view row)`
     (`scmd.eval.v5e_draw.rows_for`); `tree_asm` a `TreeAssembler` over the run's view assembler and the
     sidecar. Per target: the load `(load_seed, load_epoch)`, its per-load leaf ids, a `NameResolver`
@@ -259,7 +306,11 @@ def sidecar_items(rows: Sequence[tuple[str, int]], *, tree_asm: Any, tok: Any, l
     path's gold text at the same load, recorded for comparison (`flat_identical`). `citations`
     (S50 #20): each item carries its BASE — `v5e_verify.Base.build(target, slot_consts at the load,
     the arm's whole core, ambient)`, the BASE a model's tree for that row is verified under — so the
-    print is credited only through the citation check."""
+    print is credited only through the citation check.
+
+    `corrupt = K > 0` (the TREE CORRUPT control, module docstring): each row gives its K near misses
+    (`corrupt_leaf_ids` over the load's leaf ids, `draw_seed`), each rendered under the same BASE as
+    the gold — or ONE `EXCLUDED_NO_POINTER` item when there is nothing to move. No flat text."""
     from scmd.data.tree import render
     from scmd.lean.v5e_verify import Base
 
@@ -275,20 +326,28 @@ def sidecar_items(rows: Sequence[tuple[str, int]], *, tree_asm: Any, tok: Any, l
         names = render.NameResolver(vocab_size=lay.vocab_size, v_out=lay.v_out, self_id=va.self_id,
                                     core=list(va.arm.core), slot_consts=list(a.slot_consts), target=c,
                                     name_parts=layer.parts, bare=bare)
-        try:
-            tree = render.to_lean_json(render.to_plain(ex, vocab, tok=tok, names=names, leaf_ids=ids))
-        except Exception as e:  # noqa: BLE001 — a gold tree the renderer refuses is a counted failure
-            out.append(GoldItem(t, None, None, f"render_error:{type(e).__name__}: {str(e)[:160]}"))
-            continue
         base = (Base.build(c, list(a.slot_consts), list(va.arm.core or ()), name_parts=layer.parts,
                            ambient=ambient) if citations else None)
-        ft = None
-        if flat_text is not None:
+        variants = [list(ids)]
+        if corrupt:
+            variants = corrupt_leaf_ids(ids, v_out=int(lay.v_out), k_real=len(a.slot_consts), k=int(corrupt),
+                                        draw_seed=int(draw_seed), row=int(i))
+            if not variants:
+                out.append(GoldItem(t, None, None, EXCLUDED_NO_POINTER))
+                continue
+        for vids in variants:
             try:
-                ft = flat_text(a, bare)
-            except Exception:  # noqa: BLE001 — the flat text is a comparison, not the control
-                ft = None
-        out.append(GoldItem(t, tree, None, None, ft, base))
+                tree = render.to_lean_json(render.to_plain(ex, vocab, tok=tok, names=names, leaf_ids=vids))
+            except Exception as e:  # noqa: BLE001 — a tree the renderer refuses is a counted failure
+                out.append(GoldItem(t, None, None, f"render_error:{type(e).__name__}: {str(e)[:160]}"))
+                continue
+            ft = None
+            if flat_text is not None and not corrupt:
+                try:
+                    ft = flat_text(a, bare)
+                except Exception:  # noqa: BLE001 — the flat text is a comparison, not the control
+                    ft = None
+            out.append(GoldItem(t, tree, None, None, ft, base))
     return out
 
 
@@ -324,8 +383,10 @@ def control(items: Sequence[GoldItem], *, print_check: Callable, verify_fn: Call
         row: dict[str, Any] = {"target": str(it.target.key), "c": int(it.target.const_id),
                                "module": it.target.module}
         if it.tree is None:
-            c["render_error" if (it.why or "").startswith("render_error") else "no_gold_tree"] += 1
-            row["class"] = it.why or "no_gold_tree"
+            why = it.why or "no_gold_tree"
+            c["render_error" if why.startswith("render_error") else
+              "excluded" if why == EXCLUDED_NO_POINTER else "no_gold_tree"] += 1
+            row["class"] = why
         else:
             p = pr_of[k]
             row.update({"tree_print": p.status, "eq_p": p.eq_p, "tree_sha": p.tree_sha,
@@ -368,7 +429,8 @@ def control(items: Sequence[GoldItem], *, print_check: Callable, verify_fn: Call
             "pass": acc is not None and acc >= PASS_AT,
             "tree_print_failed": c["tree_print_failed"], "tree_print_failed_rate": failed,
             "refuse_tree_comparisons": failed is None or failed > REFUSE_PRINT_FAILED_ABOVE,
-            "no_gold_tree": c["no_gold_tree"], "render_error": c["render_error"], "printed": pr,
+            "no_gold_tree": c["no_gold_tree"], "render_error": c["render_error"], "excluded": c["excluded"],
+            "printed": pr,
             "eq_p": {"uncollapsed": {"true": c["eq_p_true"], "false": c["eq_p_false"],
                                      "rate": round(c["eq_p_true"] / pr, 6) if pr else None},
                      "mod_choice": {"true": c["eq_p_mod_choice_true"], "unknown": c["eq_p_mod_choice_unknown"],
@@ -482,6 +544,23 @@ def binaries(b: Mapping[str, Any]) -> dict[str, Any]:
                        "steps": ["kernel-mode verification (scmd.lean.v5e_verify, [S43f]'s path)"]}}
 
 
+def corrupt_summary(res: Mapping[str, Any], *, n_targets: int, k: int, draw_seed: int) -> dict[str, Any]:
+    """`control`'s result over `--corrupt` items, restated as the negative control: `n_targets` the
+    population's targets, `n_near_misses` the scored near misses (items less the excluded ones),
+    `unanswered` those that never reached a verdict (`ANSWERED`) — a render error, a print failure,
+    an unverified or too-heavy verdict — and `pass` iff none was accepted, every one was answered and
+    there was at least one (an all-excluded control is no evidence)."""
+    excluded = int(res["excluded"])
+    n = int(res["n_targets"]) - excluded
+    answered = sum(int(v) for key, v in res["verdicts"].items() if key in ANSWERED)
+    unanswered = n - answered
+    return {"kind": KIND_CORRUPT, "corrupt_k": int(k), "draw_seed": int(draw_seed), "n_targets": int(n_targets),
+            "n_near_misses": n, "n_excluded_no_pointer": excluded, "unanswered": unanswered,
+            "unverified": int(res["verdicts"].get("unverified", 0)) + int(res["verdicts"].get("module_too_heavy", 0)),
+            "accepted_rate": None, "pass_at": None, "corrupt_accepted_max": 0,
+            "pass": n > 0 and unanswered == 0 and int(res["accepted"]) == 0}
+
+
 def write_outputs(out: Path, res: dict[str, Any], b: Mapping[str, Any], doc: dict[str, Any]) -> dict[str, Any]:
     """`rows.jsonl`, `prints.jsonl` (+ meta, the tree-print pins) and `verdicts.jsonl` (+ meta, the
     verifier's pins) beside the summary; returns the summary document."""
@@ -527,6 +606,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--limit", type=int, default=0, help="N targets spread over modules (a validation sample)")
     ap.add_argument("--seed", type=int, default=20261012, help="--limit's module order")
     ap.add_argument("--out", default="", help=f"output dir (default {LEAN_OUT}/gold-control/<UTC stamp>)")
+    ap.add_argument("--corrupt", type=int, default=0,
+                    help="the TREE CORRUPT control (R11): K near misses of each gold tree (a pointer leaf "
+                         "moved to another slot), --source sidecar only; control.json kind = corrupt")
+    ap.add_argument("--draw-seed", type=int, default=1, help="--corrupt's seed (v5e-draw's --draw-seed)")
     ap.add_argument("--citations", choices=("auto", "on", "off"), default="auto",
                     help="S50 #20: verify each gold print through the citation check under its gold row's "
                          "BASE (`on`; `auto` = on for --source sidecar, the only source with a BASE) or "
@@ -537,6 +620,11 @@ def main(argv: list[str] | None = None) -> int:
     from scmd.lean import v5e_verify as VV
 
     cite = ("on" if a.source == "sidecar" else "off") if a.citations == "auto" else a.citations
+    if a.corrupt < 0:
+        raise SystemExit(f"--corrupt {a.corrupt}: K >= 1 near misses per target, or 0 for the gold control")
+    if a.corrupt and a.source != "sidecar":
+        raise SystemExit("--corrupt needs --source sidecar: a near miss moves a pointer leaf to another of "
+                         "the example's slots, and a raw syntax row has no slot assembly")
     if cite == "on" and a.source != "sidecar":
         raise SystemExit("--citations on needs --source sidecar: a raw syntax row has no BASE (no slot "
                          "assembly), so its print can only be verified under the pre-S50 rule")
@@ -585,15 +673,23 @@ def main(argv: list[str] | None = None) -> int:
                               target_of=target_of, load_seed=a.load_seed, load_epoch=a.load_epoch,
                               flat_text=lambda asm, bare: src.decode(asm.proof, asm, tok=tok, name_parts=layer.parts,
                                                                       bare=bare).text,
-                              citations=cite == "on", ambient=release_ambient(a.release))
+                              citations=cite == "on", ambient=release_ambient(a.release),
+                              corrupt=int(a.corrupt), draw_seed=int(a.draw_seed))
         info = {"sidecar_vocab_sha": sh.manifest["vocab_sha"], "sidecar_n_cons": sh.vocab.n_cons,
                 "sidecar_n_slots": sh.vocab.n_slots, "arm": src.info.get("arm"), "tokenizer": tok_where,
                 "view_id": src.shard.manifest["view"]["view_id"], "load": [a.load_seed, a.load_epoch],
                 "config": a.config, "set": list(a.set), "unresolved_holes": tree_asm.unresolved}
     refuse_too_heavy(items, b["memory"])
     res = control(items, print_check=b["print_check"], verify_fn=b["verify_fn"], reparse_fn=b["reparse_fn"])
-    out = Path(a.out or LEAN_OUT / "gold-control" / time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()))
-    doc = {"what": "gold positive control of the code-tree path: gold tree -> tree_print -> kernel-mode verify",
+    kind = KIND_CORRUPT if a.corrupt else KIND_GOLD
+    if a.corrupt:
+        res.update(corrupt_summary(res, n_targets=len(pop), k=int(a.corrupt), draw_seed=int(a.draw_seed)))
+    out = Path(a.out or LEAN_OUT / f"{kind}-control" / time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()))
+    doc = {"what": ("gold positive control of the code-tree path: gold tree -> tree_print -> kernel-mode verify"
+                    if not a.corrupt else
+                    "corrupt negative control of the code-tree path: near misses of each gold tree (a pointer "
+                    "leaf moved to another slot) -> tree_print -> kernel-mode verify; none may be accepted"),
+           "kind": kind,
            "not_gated": "Analysis only: nothing here moves a config/gates.toml threshold or edits an [m] figure.",
            "d24": "eq_p is reported uncollapsed (the oracle's) and modulo D12's choice collapse (Lean's re-parse "
                   "of each eq_p-false print, compared in Python); kernel acceptance stays the binding criterion",
@@ -605,8 +701,10 @@ def main(argv: list[str] | None = None) -> int:
     doc["wall_s"] = round(time.time() - t0, 1)
     (out / "control.json").write_text(json.dumps(doc, indent=1, sort_keys=True, default=str) + "\n", encoding="utf-8")
     VV.write_sha256_sidecar(out / "control.json")
-    print(json.dumps({k: doc[k] for k in ("n_targets", "accepted", "accepted_rate", "pass", "tree_print_failed_rate",
-                                          "refuse_tree_comparisons", "eq_p", "classes", "by_family")},
+    print(json.dumps({k: doc[k] for k in ("kind", "n_targets", "accepted", "accepted_rate", "pass",
+                                          "tree_print_failed_rate", "refuse_tree_comparisons", "eq_p", "classes",
+                                          "by_family", *(("n_near_misses", "n_excluded_no_pointer", "unanswered")
+                                                         if a.corrupt else ()))},
                      indent=1, default=str))
     print(f"-> {out}", file=sys.stderr)
     return 0
