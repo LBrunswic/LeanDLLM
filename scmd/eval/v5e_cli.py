@@ -109,16 +109,33 @@ def _layer(release: str, database_id: str) -> Any:
     return Scmdb5Layer(release, expect_database_id=database_id)
 
 
-def carry_population(entry: Mapping[str, Any], shard: Any, *, population: str = "") -> str | None:
+#: How an A6 (DV) draw carries a population drawn on A0's view (WP-P6), recorded in the job manifest.
+DV_CARRY_RULE = ("by name (WP-P6): every key a row of this view under rows_for's rule, test-side in the "
+                 "entry's own slice (tools/measure/dv_population_check.py's rule); same database")
+
+
+def carry_population(entry: Mapping[str, Any], shard: Any, *, population: str = "",
+                     dv: bool = False) -> str | None:
     """A committed population drawn on ANOTHER view is accepted only when the two views share a
     database and the population rule, re-run on THIS view (`v5e_population.draw_population` with the
     entry's own `n` and `seed`), gives the same names (`names_sha256`): the view's rows and splits are
     then the same where the rule reads them (arm 3's deep view keeps 545a1e67's `examples/*` and
     splits byte for byte). Returns the view_id the population was carried from, None when it was
-    drawn on this view; refuses anything else."""
+    drawn on this view; refuses anything else.
+
+    `dv` (WP-P6, an A6 draw): A6 is scored on the SAME per-slice populations as every v6 arm, drawn on
+    A0's view (`tests/fixtures/eval_populations_v6.json`), and its own view is another tokenizer's that
+    refuses other rows for length — so the rule re-drawn there gives other names by construction, and
+    re-drawing is the wrong test. The entry is carried BY NAME instead (`DV_CARRY_RULE`): it must name
+    its slice, share this view's database, and every key must be a row of this view under
+    `v5e_draw.rows_for`'s rule AND test-side in the entry's own slice — the check WP-P4's
+    `dv_population_check.py` runs before training, re-run at the draw. The job records the entry's
+    `names_sha256` (the sha the scorer pairs a6 against a0 by) beside its own `view_id`."""
     from scmd.eval import v5e_population as P
 
     man = shard.manifest["view"]
+    if dv and entry["view_id"] != man["view_id"]:
+        return _carry_by_name(entry, shard, population=population)
     if entry["view_id"] == man["view_id"]:
         # WPM-069 (WP-O): same view, but is it the same PARTITION? The view_id folds the [splits]
         # spec, not splits.json, so a same-count re-partition keeps it; the population records the
@@ -149,6 +166,42 @@ def carry_population(entry: Mapping[str, Any], shard: Any, *, population: str = 
     return str(entry["view_id"])
 
 
+def _carry_by_name(entry: Mapping[str, Any], shard: Any, *, population: str = "") -> str:
+    """`carry_population(dv=True)`'s rule (its docstring): returns the entry's view_id, or refuses."""
+    from scmd.eval import v5e_population as P
+
+    man = shard.manifest["view"]
+    sl = str(entry.get("slice") or "")
+    if not sl:
+        raise SystemExit(f"--population {population}: an A6 draw carries a v6 SLICE population by name; "
+                         f"this entry (view {str(entry.get('view_id'))[:16]}) names no slice")
+    if entry.get("database_id") != man["database_id"]:
+        raise SystemExit(f"--population {population} was drawn on view {entry['view_id'][:16]} of database "
+                         f"{str(entry.get('database_id'))[:16]}; this A6 view {man['view_id'][:16]} is "
+                         f"database {man['database_id'][:16]}: not carried")
+    names = [str(n) for n in entry["names"]]
+    if P.names_sha(names) != entry["names_sha256"]:
+        raise SystemExit(f"--population {population}: the {sl} entry's names do not hash to its "
+                         f"names_sha256 {str(entry['names_sha256'])[:16]}")
+    consts = shard.consts
+    cids = [int(c) for c in shard.const.tolist()]
+    nm = [str(consts[c]["name"]) for c in cids]
+    dup = Counter(nm)
+    index = {(n if dup[n] == 1 else f"{n}@{consts[c]['module']}"): c for c, n in zip(cids, nm)}
+    side = json.loads((Path(shard.dir) / "splits.json").read_text("utf-8"))["assignment_by_id"]
+    missing = [k for k in names if k not in index]
+    if missing:
+        raise SystemExit(f"--population {population} ({sl}): {len(missing)} keys are not rows of this A6 "
+                         f"view {man['view_id'][:16]}, e.g. {missing[:3]} — tools/measure/"
+                         "dv_population_check.py refuses this view before training")
+    held = [k for k in names if (side.get(str(index[k])) or {}).get(sl) != "test"]
+    if held:
+        raise SystemExit(f"--population {population}: {len(held)} keys are not test-side in its slice "
+                         f"{sl!r} on this A6 view, e.g. {held[:3]}: A6's split must reuse A0's database "
+                         "assignment (dv_pipeline.sh, `cli2 splits --reuse`)")
+    return str(entry["view_id"])
+
+
 def _keys(args: argparse.Namespace, src: Any) -> tuple[list[str], dict[str, Any]]:
     """The targets: the committed fixture (`--population`), or — a DEVELOPMENT run only — the
     population rule applied to the source's own view at `--dev-n` rows (stamped as such)."""
@@ -158,13 +211,16 @@ def _keys(args: argparse.Namespace, src: Any) -> tuple[list[str], dict[str, Any]
     if args.population:
         doc = P.load_fixture(args.population)
         e = P.population_entry(doc, pkey, where=str(args.population))
-        carried = carry_population(e, src.shard, population=str(args.population))
+        dv = bool(getattr(src, "is_dv", False))
+        carried = carry_population(e, src.shard, population=str(args.population), dv=dv)
         keys = list(e["names"])
         info = {"population": str(args.population), "population_sha": e["names_sha256"],
                 "population_key": pkey,
                 "population_final": bool(doc.get("final")), "development": False}
         if carried is not None:
             info["population_carried_from"] = carried
+            if dv:
+                info["population_carry_rule"] = DV_CARRY_RULE
     elif args.dev_n:
         d = P.draw_population(src.shard.dir, n=int(args.dev_n), seed=int(args.dev_seed))
         keys = list(d["test1000"]["names"])
@@ -431,11 +487,15 @@ def check_sampler_args(args: argparse.Namespace) -> bool:
             raise SystemExit(f"{', '.join(bad)} without --sampler tree does nothing; refused")
         if sampler == "dv":
             # A6: DvSampler reads --steps, --temperature and --syntax (the l1 grammar mapped onto
-            # the joint columns); every other ConfidenceSampler knob is refused, not ignored
-            bad = [k for k, off in _FLAT_KNOBS if k != "syntax" and getattr(args, k, off) != off]
+            # the joint columns) and — WP-P6 — --early-exit (its own exact exit,
+            # `DvSamplerConfig.early_exit`; `check_dv_early_exit` holds its budget); every other
+            # ConfidenceSampler knob is refused, not ignored
+            bad = [k for k, off in _FLAT_KNOBS
+                   if k not in ("syntax", "early_exit") and getattr(args, k, off) != off]
             if bad:
                 raise SystemExit(f"ConfidenceSampler knob(s) {bad} with --sampler dv: DvSampler reads "
-                                 "--steps, --temperature and --syntax only; refused rather than ignored")
+                                 "--steps, --temperature, --syntax and --early-exit only; refused "
+                                 "rather than ignored")
         if sampler == "ar":
             bad = [k for k, off in _FLAT_KNOBS if getattr(args, k, off) != off]
             if bad:
@@ -546,18 +606,49 @@ def ar_sampler(dcfg: Any) -> tuple[Any, dict[str, Any]]:
     return smp, entry
 
 
-def dv_sampler(dcfg: Any) -> tuple[Any, dict[str, Any]]:
+def dv_sampler(dcfg: Any, *, early_exit: bool = False) -> tuple[Any, dict[str, Any]]:
     """`(DvSampler, its manifest entry)` for an A6 job (X-083, WP-E3). The entry's class makes
     `v5e_score.sampler_signature` read `DvSampler/…`, so an A6 job is never paired with a flat one as
-    "the same sampler"; `syntax` is recorded only when the l1 grammar is on, as for a flat job."""
+    "the same sampler"; `syntax` is recorded only when the l1 grammar is on, as for a flat job.
+    `early_exit` (WP-P6, `--early-exit`: `DvSamplerConfig.early_exit`, bitwise the full loop) is
+    recorded only when on, so every earlier A6 manifest keeps its shape; it is a performance knob
+    (`v5e_score.SAMPLER_PERF_KNOBS`) and never enters the signature."""
     from scmd.model.dv_sample import DvSampler, DvSamplerConfig
 
-    smp = DvSampler(DvSamplerConfig(steps=int(dcfg.steps), temperature=float(dcfg.temperature)))
+    smp = DvSampler(DvSamplerConfig(steps=int(dcfg.steps), temperature=float(dcfg.temperature),
+                                    early_exit=bool(early_exit)))
     entry = {"class": "DvSampler", "steps": smp.cfg.steps, "temperature": smp.cfg.temperature,
              **({"syntax": dcfg.syntax} if dcfg.syntax != "off" else {}),
+             **({"early_exit": True} if smp.cfg.early_exit else {}),
              "decoder": "decode2.decode_proof_dv (numbering derived after decoding; fresh canonical "
                         "names; statement binders from the release's stmt_locals)"}
     return smp, entry
+
+
+def check_dv_early_exit(args: argparse.Namespace) -> int | None:
+    """WP-P6: `--sampler dv --early-exit` at `--temperature > 0` is exact only at `--steps >= Ly`
+    (`DvSamplerConfig.early_exit`: one take per row per step, so the generator's remaining use is
+    known without the model). `DvSampler.sample` refuses the combination too, but only once the
+    checkpoint is loaded and the first target is on the card; this refuses it from the --config's
+    model tier alone (a TOML parse, `check_l1seq_budget`'s pattern), before anything loads. Returns
+    the model's `Ly` when the flag is on and the job passes, None when the rule does not apply."""
+    if str(getattr(args, "sampler", "confidence")) != "dv" or not bool(getattr(args, "early_exit", False)):
+        return None
+    from scmd.model.scmd import TIERS
+    from scmd.train.run import RunSpec
+
+    spec = RunSpec.load(Path(args.config), list(args.set or ()))
+    tier = TIERS.get(spec.model_tier)
+    if tier is None:
+        raise SystemExit(f"--config {args.config}: model tier {spec.model_tier!r} is not registered; "
+                         "the DV early exit's budget (its Ly) cannot be read")
+    ly = int(tier.ly)
+    if float(args.temperature) > 0.0 and int(args.steps) < ly:
+        raise SystemExit(f"--sampler dv --early-exit at --temperature {float(args.temperature):g} needs "
+                         f"steps >= Ly: --steps {int(args.steps)} is below the model's Ly {ly} "
+                         f"({spec.model_tier}). Only at one take per row per step is the exit exact "
+                         f"(DvSamplerConfig.early_exit); draw with --steps {ly}, or without --early-exit")
+    return ly
 
 
 def cmd_v5e_draw(args: argparse.Namespace) -> int:
@@ -578,6 +669,9 @@ def cmd_v5e_draw(args: argparse.Namespace) -> int:
                       **confidence_knobs(args))
         # R22 / V10-02: an l1seq draw below the model's Ly is refused here, before anything loads
         check_l1seq_budget(args)
+    if is_dv and not (args.gold or args.gold_corrupt):
+        # WP-P6: the DV early exit's budget, refused before anything loads
+        check_dv_early_exit(args)
     abl = str(getattr(args, "ablation", "") or "")
     if abl and (args.gold or args.gold_corrupt or is_tree):
         raise SystemExit("--ablation deps_removed draws the MODEL with the gold slots deleted from "
@@ -657,8 +751,9 @@ def cmd_v5e_draw(args: argparse.Namespace) -> int:
                                          "text": None, "proof_sha": None, "decode_error": None,
                                          "excluded": EXCLUDED_NO_POINTER},
                                         ensure_ascii=False, sort_keys=True) + "\n")
-                # S50 #20: a flat control carries the BASE it was decoded under, as a draw does
-                bf = ({} if a is None else
+                # S50 #20: a control carries the BASE it was decoded under, as a draw does — an A6
+                # control its example's shown entries (WP-P6, `v5e_draw.dv_record_base`)
+                bf = (D.dv_record_base(src, row, dcfg) if src_dv else
                       D.base_fields(a.const_id, a.slot_consts, src.asm.arm.core, layout=src.layout,
                                     used=a.proof, load=(dcfg.load_seed, dcfg.load_epoch)))
                 for j, (t, err) in enumerate(zip(texts, errs)):
@@ -672,8 +767,7 @@ def cmd_v5e_draw(args: argparse.Namespace) -> int:
                "wall_s": round(time.time() - t0, 1),
                "identity": {"host": socket.gethostname()},
                "draws_sha256": D.write_sha256_sidecar(f)}
-        if not src_dv:
-            man["core"] = D.core_list(src)
+        man["core"] = [] if src_dv else D.core_list(src)      # A6: no core rows (R5; WP-P6)
         (out / "manifest.json").write_text(json.dumps(man, indent=1, sort_keys=True) + "\n", "utf-8")
         D.write_sha256_sidecar(out / "manifest.json")
         _log(f"{kind.upper()}: {len(targets)} targets ({n_excluded} excluded, no pointer to move) -> {f}")
@@ -701,7 +795,7 @@ def cmd_v5e_draw(args: argparse.Namespace) -> int:
                       tree=bool(getattr(model.cfg, "tree", False)),
                       where=f"checkpoint (run {args.run})", dv=bool(getattr(model.cfg, "dv", False)))
     if is_dv:
-        sampler, entry = dv_sampler(dcfg)
+        sampler, entry = dv_sampler(dcfg, early_exit=bool(getattr(args, "early_exit", False)))
         man = D.run_draws(model, ema, src, targets, dcfg, sampler=sampler, tok=tok,
                           name_parts=layer.parts, device=device, out=out,
                           manifest={**common, "checkpoint": ck, "ema": True, "sampler": entry},
@@ -860,7 +954,8 @@ class BaseResolver:
             ns = argparse.Namespace(host=self.host, config=config, set=list(sets), ablation=abl)
             _cfg, _spec, src = _source(ns)
             if getattr(src, "is_dv", False):
-                raise SystemExit(f"{where}: an A6 (DV) job has no slot BASE; verify it with --citations off")
+                raise SystemExit(f"{where}: an A6 (DV) job's BASE is recorded at draw time (WP-P6) and "
+                                 "never re-assembled; re-draw it, or verify it with --citations off")
             self._src[key] = src
         src = self._src[key]
         vid = src.shard.manifest["view"]["view_id"]
@@ -878,11 +973,21 @@ class BaseResolver:
         from scmd.eval import v5e_draw as D
         from scmd.lean import v5e_verify as VV
 
-        if any("n_alloc" in r for r in recs) or "DvSampler" in json.dumps(man.get("sampler") or {}):
-            raise SystemExit(f"{where}: an A6 (DV) job has no slot BASE; verify it with --citations off")
         need = [r for r in recs if r.get("text") is not None and "slot_consts" not in r]
         core = man.get("core")
         src = None
+        if any("n_alloc" in r or "stub_consts" in r for r in recs) or \
+                "DvSampler" in json.dumps(man.get("sampler") or {}):
+            # A6 (WP-P6): the BASE is the example's shown entries (`v5e_draw.dv_base_fields`), recorded
+            # at draw time — there is no core and no flat assembler to re-assemble it from
+            if need:
+                raise SystemExit(f"{where}: {len(need)} A6 (DV) record(s) carry no BASE (drawn before "
+                                 "WP-P6 recorded it): an A6 BASE is never re-assembled here; re-draw the "
+                                 "job, or verify it with --citations off (the old accept rule)")
+            if core:
+                raise SystemExit(f"{where}: an A6 (DV) job's manifest names a core {core[:4]}...; A6 has "
+                                 "no core rows (R5), so this is not an A6 job's manifest")
+            core = []
         if need or core is None:
             if not self.reassemble:
                 raise SystemExit(f"{where}: {len(need)} record(s) carry no slot_consts"
@@ -1319,12 +1424,17 @@ def identical_keys(entry: Mapping[str, Any]) -> list[str] | None:
     return sorted(str(e["key"]) for e in ce if e.get("stmt_identical") is True)
 
 
-def load_controls(campaign: Path, slice_key: str) -> dict[str, Any]:
+def load_controls(campaign: Path, slice_key: str, *, prefix: str = "") -> dict[str, Any]:
     """`controls/<slice>/{gold,corrupt}/` (the `v5e-draw --gold` / `--gold-corrupt K` jobs over the
     slice's population) joined to `controls/<slice>/{gold,corrupt}.verdicts.jsonl` — [S43f]'s
     layout with the SLICE where [S43f] had the arm (`controls/<arm>/…`): the v6 arms that share a
     view decode a gold proof identically, so one control per (view, slice) is the control. A kind
-    whose draws or verdicts are absent is absent from the result (the scorer fails it)."""
+    whose draws or verdicts are absent is absent from the result (the scorer fails it).
+
+    `prefix` (WP-P6): another VIEW's controls beside the text view's — `"dv_"` reads A6's,
+    `controls/<slice>/dv_{gold,corrupt}/` and `dv_{gold,corrupt}.verdicts.jsonl`
+    (`v5e_score.DV_CONTROL_PREFIX`). Each kind records the `view_id` its manifest names, which the
+    scorer matches to the arms the control gates (R11: controls are per (view, slice))."""
     from scmd.eval.v5e_draw import read_draws
     from scmd.eval.v5e_score import ACCEPTED, DECODE_ERROR, UNVERIFIED, verdict_of
     from scmd.lean.v5e_verify import read_verdicts
@@ -1332,7 +1442,7 @@ def load_controls(campaign: Path, slice_key: str) -> dict[str, Any]:
     base = Path(campaign) / "controls" / slice_key
     out: dict[str, Any] = {}
     for kind in ("gold", "corrupt"):
-        d, vf = base / kind, base / f"{kind}.verdicts.jsonl"
+        d, vf = base / f"{prefix}{kind}", base / f"{prefix}{kind}.verdicts.jsonl"
         if not (d / "draws.jsonl").is_file() or not (d / "manifest.json").is_file() or not vf.is_file():
             continue
         man = json.loads((d / "manifest.json").read_text("utf-8"))
@@ -1353,7 +1463,7 @@ def load_controls(campaign: Path, slice_key: str) -> dict[str, Any]:
         out[kind] = {**{k: int(cnt[k]) for k in ("n", "accepted", "decode_errors", "unverified",
                                                   "excluded")},
                      "population_sha": man.get("population_sha"), "gold": man.get("gold"),
-                     "source": str(d)}
+                     "view_id": man.get("view_id"), "source": str(d)}
     return out
 
 
@@ -1448,6 +1558,10 @@ def _cmd_v5e_score(args: argparse.Namespace) -> int:
     # A1 bridge's reference campaign (read when given; the stage decides whether it is required).
     if gate.get("gold_accept_frac_min") is not None:
         detail["controls"] = load_controls(camp, pkey)
+    # WP-P6: A6's view's controls (`controls/<slice>/dv_{gold,corrupt}/`), read by the scorer iff the
+    # stage has a DV arm (`v5e_score.dv_control_rows`); always loaded, absent is empty
+    from scmd.eval.v5e_score import DV_CONTROL_PREFIX
+    detail["dv_controls"] = load_controls(camp, pkey, prefix=DV_CONTROL_PREFIX)
     bref = str(getattr(args, "bridge_reference", "") or "")
     if bref:
         b = load_bridge_reference(bref, column=str(getattr(args, "bridge_reference_column", "")
@@ -1471,7 +1585,7 @@ def _cmd_v5e_score(args: argparse.Namespace) -> int:
         if j.source_dir:
             inputs += [Path(j.source_dir) / "draws.jsonl", Path(j.source_dir) / "manifest.json"]
     cbase = camp / "controls" / pkey
-    for kind in ("gold", "corrupt"):
+    for kind in ("gold", "corrupt", f"{DV_CONTROL_PREFIX}gold", f"{DV_CONTROL_PREFIX}corrupt"):
         inputs += [cbase / kind / "draws.jsonl", cbase / kind / "manifest.json",
                    cbase / f"{kind}.verdicts.jsonl"]
     inputs += [floor_p, tgc, tcc] + ([Path(bref)] if bref else [])
@@ -1485,6 +1599,10 @@ def _cmd_v5e_score(args: argparse.Namespace) -> int:
             cvf = cbase / f"{kind}.verdicts.jsonl"
             if cvf.is_file():
                 rule_files.append(verdict_rule(cvf, f"control:{kind}"))
+    for kind in ("gold", "corrupt"):          # A6's controls, under the same accept rule (WP-P6)
+        cvf = cbase / f"{DV_CONTROL_PREFIX}{kind}.verdicts.jsonl"
+        if cvf.is_file():
+            rule_files.append(verdict_rule(cvf, f"control:{DV_CONTROL_PREFIX}{kind}"))
     detail["accept_rule"] = rule_files
     try:
         rows = stage_keys(s43f_measurements(detail, gate, stage=args.stage), args.stage)
@@ -1685,7 +1803,9 @@ def register(sub: Any) -> None:
     p.add_argument("--early-exit", action="store_true",
                    help="X-064: SamplerConfig.early_exit — stop a batch once every row's text up to "
                         "its first committed <eos> is final. EXACT (identical decoded draws and "
-                        "generator state); at temperature > 0 needs --max-take-per-step 1")
+                        "generator state); at temperature > 0 needs --max-take-per-step 1. Under "
+                        "--sampler dv (WP-P6) DvSamplerConfig.early_exit, exact likewise; at "
+                        "temperature > 0 needs --steps >= the model's Ly")
     p.add_argument("--ptr-first", action="store_true",
                    help="WP-J (X-087 iv): SamplerConfig.ptr_first — within each step's take budget, "
                         "positions whose choice is a pointer id are committed before content ones "

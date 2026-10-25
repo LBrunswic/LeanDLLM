@@ -363,6 +363,38 @@ def _dv_example(src: Any, row: int, cfg: DrawConfig) -> Any:
     return src.example(int(row), seed=cfg.load_seed, epoch=cfg.load_epoch)
 
 
+def dv_base_fields(ex: Any, c: int, *, load: tuple[int, int]) -> dict[str, Any]:
+    """What an A6 draw record carries about the BASE it was drawn under (S50 #20; WP-P6), in
+    `base_fields`' shape, so `v5e-verify --citations on` reads it as it reads a flat record's:
+      * `slot_consts` — the constant of every SHOWN entry that carries a statement, in entry order: the
+        slots (gold, distractor, replacement), context/closure rows and their `%eqn`/`%ctor`
+        companions — A6's presented set (R5: the `none` arm's plan, every constant an entry);
+      * `stub_consts` — R13's stubs, recorded and NOT in the BASE. A stub is a constant a shown
+        statement or the target NAMES and no entry shows (one token, no statement); A0's BASE does not
+        admit a constant a slot's statement merely names either, so excluding stubs is A0's rule on
+        A6's presentation. Widening it is a ruling's, and the record carries what it would read;
+      * `core_consts` `{}` — A6 has no core rows (R5); the job manifest's `core` is `[]`. The
+        release's ambient constants are the verifier's (`v5e_cli.release_ambient`), as for every arm;
+      * `load` and `base` (`v5e_verify.base_digest` of target, `slot_consts`, no core).
+    `ex` is the served `DvExample` at the eval load (a refused load has none: `dv_record_base`)."""
+    from scmd.lean.v5e_verify import base_digest
+
+    shown = [int(ex.entity_const[e.head_dyn]) for e in ex.entries if not e.stub]
+    stubs = [int(ex.entity_const[e.head_dyn]) for e in ex.entries if e.stub]
+    return {"slot_consts": shown, "core_consts": {}, "load": [int(load[0]), int(load[1])],
+            "base": base_digest(int(c), shown, []), "stub_consts": stubs}
+
+
+def dv_record_base(src: Any, row: int, cfg: DrawConfig) -> dict[str, Any]:
+    """`dv_base_fields` of the row's example at the eval load, or `{}` when the producer refuses the
+    load (no example, so no BASE: such a target's records carry no text and are never verified). The
+    A6 controls (`v5e-draw --gold` / `--gold-corrupt` on an A6 config) read their BASE here."""
+    ex = _dv_example(src, row, cfg)
+    if getattr(ex, "refused", False):
+        return {}
+    return dv_base_fields(ex, int(src.shard.const[int(row)]), load=(cfg.load_seed, cfg.load_epoch))
+
+
 def draw_target_dv(model: Any, src: Any, key: str, row: int, cfg: DrawConfig, *, sampler: Any,
                    tok: Any, name_parts: Callable[[int], tuple], device: str,
                    bare_of: Callable[[int], Any] | None = None,
@@ -389,6 +421,8 @@ def draw_target_dv(model: Any, src: Any, key: str, row: int, cfg: DrawConfig, *,
                 for j in range(cfg.n)]
     bare = bare_of(c) if bare_of else None
     names = dict(stmt_names_of(int(row), ex)) if stmt_names_of else None
+    # S50 #20 (WP-P6): the BASE the draw was shown, as every flat record carries it
+    bf = dv_base_fields(ex, c, load=(cfg.load_seed, cfg.load_epoch))
     extra: dict[str, Any] = {}
     if cfg.syntax == "l1":
         extra = {"grammar": dv_static_grammar(tok, int(src.cfg.v_out)),
@@ -408,7 +442,7 @@ def draw_target_dv(model: Any, src: Any, key: str, row: int, cfg: DrawConfig, *,
             rec = {"target": key, "row": int(row), "c": c, "draw": j, "n_real": len(real),
                    "n_ptr": sum(1 for x in real if lay.entry_base <= x < lay.alloc_base),
                    "n_core": 0, "n_alloc": sum(1 for x in real if x >= lay.alloc_base),
-                   "text": None, "proof_sha": None, "decode_error": None}
+                   "text": None, "proof_sha": None, "decode_error": None, **bf}
             try:
                 d = dv_text(cols, ex, lay, tok=tok, c=c, name_parts=name_parts, stmt_names=names,
                             bare=bare)
@@ -701,9 +735,9 @@ def run_draws(model: Any, ema: Any, src: Any, targets: Sequence[tuple[str, int]]
            "identity": device_identity(device), "wall_s": round(wall, 1),
            "s_per_candidate": round(wall / max(1, len(targets) * cfg.n), 4),
            "draws_sha256": write_sha256_sidecar(f)}
-    if not getattr(src, "is_dv", False):
-        # S50 #20: the arm's whole core (what a citation may name besides the slots and the target)
-        man["core"] = core_list(src)
+    # S50 #20: the arm's whole core (what a citation may name besides the slots and the target); A6
+    # has none (R5: every constant is an entry, carried in each record's `slot_consts`; WP-P6)
+    man["core"] = [] if getattr(src, "is_dv", False) else core_list(src)
     if tree_statuses:
         man["tree_statuses"] = dict(sorted(tree_statuses.items()))
     if getattr(src, "is_dv", False):
@@ -900,7 +934,8 @@ def _pointer_emission_dv(model: Any, ema: Any, src: Any, rows: Sequence[int], *,
             "v_out": v_out, "arm_path": "dv_corruption", "rule": rule}
 
 
-__all__ = ["BASE_FIELDS", "POINTER_EMISSION_FIELDS", "base_fields", "core_list", "write_sha256_sidecar", "view_grammar", "corrupted_gold_dv", "draw_target_dv", "dv_entity_ids", "dv_static_grammar",
+__all__ = ["BASE_FIELDS", "POINTER_EMISSION_FIELDS", "base_fields", "core_list", "write_sha256_sidecar", "view_grammar", "corrupted_gold_dv", "draw_target_dv", "dv_base_fields", "dv_entity_ids", "dv_record_base",
+           "dv_static_grammar",
            "dv_stmt_names", "dv_stmt_names_of", "dv_text", "gold_text_dv", "DRAW_STEPS", "DRAW_TEMPERATURE", "DrawConfig", "DrawError", "FORMAT", "LOAD_EPOCH",
            "LOAD_SEED", "device_identity", "draw_identity", "draw_target", "gold_text",
            "pointer_emission", "proof_sha", "read_draws", "rows_for", "run_draws", "target_seed",
