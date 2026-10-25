@@ -808,6 +808,9 @@ TREE_ARMS_KEY = "tree_arms"
 #: The only source that is the control: the sidecar path renders a gold tree exactly as a model's
 #: tree is rendered (`tree_gold_control.py`'s docstring); `raw` tests tree_print + verify alone.
 TREE_CONTROL_SOURCE = "sidecar"
+#: `control.json`'s `kind` (`tree_gold_control.py`): the gold control, or the `--corrupt K` one.
+#: A gold control written before the field existed carries none, and is read as gold.
+TREE_GOLD_KIND, TREE_CORRUPT_KIND = "gold", "corrupt"
 
 
 def tree_arm_labels(jobs: Sequence[Job], gate: Mapping[str, Any]) -> list[str]:
@@ -842,6 +845,8 @@ def tree_control_rows(tc: Mapping[str, Any] | None, slice_key: str, names: Seque
         `citations` field, absent on a control written before the check);
       * not the sidecar path (`source`), or a `--limit` sample, or short of the population
         (`n_targets` != the slice's targets);
+      * a `kind = "corrupt"` control (`--corrupt K`) where the gold one belongs (a gold control
+        written before `kind` existed carries none and is read as gold);
       * one whose own print-failure refusal fired (`refuse_tree_comparisons`: more than 1% of gold
         trees could not be printed, which refuses every tree-path comparison, workload §4);
       * below the bar.
@@ -862,6 +867,37 @@ def tree_control_rows(tc: Mapping[str, Any] | None, slice_key: str, names: Seque
                      f"written by tools/measure/tree_gold_control.py --source sidecar "
                      f"--population-key {slice_key}). R11: tree arm(s) {arms_s} are UNREAD on this "
                      "slice; the text view's controls never stand in.", False)], False
+    problems = _tree_control_head(tc, slice_key, names)
+    if str(tc.get("kind") or TREE_GOLD_KIND) != TREE_GOLD_KIND:
+        problems.append(f"a {tc.get('kind')!r} control, not the gold one (controls/{slice_key}/tree_gold/)")
+    if tc.get("refuse_tree_comparisons"):
+        problems.append(f"its print-failure refusal fired (tree_print_failed_rate "
+                        f"{tc.get('tree_print_failed_rate')} > 0.01)")
+    more, unchecked = _tree_control_identity(tc, pop, gate)
+    problems += more
+    n = int(tc.get("n_targets") or 0)
+    cv = tc.get("view_id")
+    acc = int(tc.get("accepted") or 0)
+    v = None if n == 0 else round(acc / n, 6)
+    ok = not problems and v is not None and v >= gmin
+    src = (f"[m] R11, the TREE view's positive control on slice {slice_key!r}: {acc} of {n} gold "
+           f"trees accepted through render -> tree_print -> kernel-mode verify (source "
+           f"{tc.get('source')!r}, {tc.get('tree_print_failed', 0)} print failures, "
+           f"{tc.get('no_gold_tree', 0)} without a gold tree, view {str(cv)[:12]}; {tc.get('path')}). "
+           f"Gates tree arm(s) {arms_s} only.")
+    if unchecked:
+        src += (" Population identity checked by population_key and n_targets only; NOT checked: "
+                + "; ".join(unchecked) + ".")
+    if problems:
+        src += " REFUSED: " + "; ".join(problems) + "."
+    if not ok:
+        src += f" Tree arm(s) {arms_s} are UNREAD on this slice."
+    return [_row(key, v, gmin, ">=", src, ok)], ok
+
+
+def _tree_control_head(tc: Mapping[str, Any], slice_key: str, names: Sequence[str]) -> list[str]:
+    """The slice, the source, a `--limit` sample and the target count: what makes a tree control
+    THIS slice's control at all (gold and corrupt alike)."""
     problems: list[str] = []
     if str(tc.get("population_key")) != slice_key:
         problems.append(f"control of slice {tc.get('population_key')!r}, not {slice_key!r}")
@@ -875,10 +911,14 @@ def tree_control_rows(tc: Mapping[str, Any] | None, slice_key: str, names: Seque
         problems.append("zero targets")
     elif names and n != len(names):
         problems.append(f"{n} targets, not the slice's {len(names)}")
-    if tc.get("refuse_tree_comparisons"):
-        problems.append(f"its print-failure refusal fired (tree_print_failed_rate "
-                        f"{tc.get('tree_print_failed_rate')} > 0.01)")
-    # the population's identity: compared where both sides record it, and SAID where one cannot be
+    return problems
+
+
+def _tree_control_identity(tc: Mapping[str, Any], pop: Mapping[str, Any],
+                           gate: Mapping[str, Any]) -> tuple[list[str], list[str]]:
+    """`(problems, unchecked)`: the population's identity — compared where both sides record it, and
+    SAID where one cannot be — and the accept rule the control was verified under."""
+    problems: list[str] = []
     unchecked: list[str] = []
     pv, cv = pop.get("view_id"), tc.get("view_id")
     if pv and cv:
@@ -902,14 +942,56 @@ def tree_control_rows(tc: Mapping[str, Any] | None, slice_key: str, names: Seque
         problems.append(f"verified under citations={tc.get('citations')!r}, not the stanza's "
                         f"{ACCEPT_RULE_KEY} = {want_rule!r} (re-run tree_gold_control.py --source sidecar, "
                         "whose default runs the citation check)")
+    return problems, unchecked
+
+
+def tree_corrupt_rows(tc: Mapping[str, Any] | None, slice_key: str, names: Sequence[str],
+                      pop: Mapping[str, Any], gate: Mapping[str, Any],
+                      tree_arms: Sequence[str]) -> tuple[list[dict[str, Any]], bool]:
+    """R11, the other half (WP-P3): the TREE view's negative control on ONE slice, as a row
+    `eval.s43f_tree_corrupt_accepted.<slice>` — near misses of each gold tree (a pointer leaf moved to
+    another slot, `tools/measure/tree_gold_control.py --corrupt K`) accepted, bound
+    `corrupt_accepted_max` (0). Returns `(rows, valid)`; `valid` False leaves every tree arm UNREAD
+    on the slice, never the text arms. REFUSED — a validity failure, never a pass — when the control
+    is absent or the stanza pre-registers no `corrupt_accepted_max`; is not `kind = "corrupt"`; is
+    of another slice, source, view, population or accept rule, or a `--limit` sample, or short of
+    the population (as the gold control, `tree_control_rows`); scored no near miss at all; or left a
+    near miss UNANSWERED (a render error, a print failure, an unverified verdict): `accepted <= 0` is
+    evidence only over near misses the verifier judged (WP-M X3-g01's rule for the flat control)."""
+    key = f"eval.s43f_tree_corrupt_accepted.{slice_key}"
+    cmax = gate.get("corrupt_accepted_max")
+    arms_s = ", ".join(tree_arms)
+    if cmax is None:
+        return [_row(key, None, None, "<=",
+                     f"[m] REFUSED: tree arm(s) {arms_s} under a stanza that pre-registers no "
+                     "`corrupt_accepted_max`: R11's tree corrupt control has no bound to be read against, "
+                     "so the tree arm(s) are UNREAD.", False)], False
+    cmax = int(cmax)
+    if not tc:
+        return [_row(key, None, cmax, "<=",
+                     f"[m] MISSING: no tree corrupt control for slice {slice_key!r} "
+                     f"(controls/{slice_key}/tree_corrupt/control.json, or --tree-corrupt-control; "
+                     f"written by tools/measure/tree_gold_control.py --source sidecar --corrupt K "
+                     f"--population-key {slice_key}). R11: tree arm(s) {arms_s} are UNREAD on this "
+                     "slice; the text view's controls never stand in.", False)], False
+    problems = _tree_control_head(tc, slice_key, names)
+    if str(tc.get("kind")) != TREE_CORRUPT_KIND:
+        problems.append(f"a {tc.get('kind') or 'gold'!r} control, not the corrupt one (--corrupt K)")
+    nm = int(tc.get("n_near_misses") or 0)
+    if nm == 0:
+        problems.append("zero scored near misses (every target excluded: nothing to move)")
+    una = int(tc.get("unanswered") or 0)
+    if una:
+        problems.append(f"{una} near misses never reached a verdict (render errors, print failures, "
+                        "unverified): every scored near miss must be judged")
+    more, unchecked = _tree_control_identity(tc, pop, gate)
+    problems += more
     acc = int(tc.get("accepted") or 0)
-    v = None if n == 0 else round(acc / n, 6)
-    ok = not problems and v is not None and v >= gmin
-    src = (f"[m] R11, the TREE view's positive control on slice {slice_key!r}: {acc} of {n} gold "
-           f"trees accepted through render -> tree_print -> kernel-mode verify (source "
-           f"{tc.get('source')!r}, {tc.get('tree_print_failed', 0)} print failures, "
-           f"{tc.get('no_gold_tree', 0)} without a gold tree, view {str(cv)[:12]}; {tc.get('path')}). "
-           f"Gates tree arm(s) {arms_s} only.")
+    ok = not problems and acc <= cmax
+    src = (f"[m] R11, the TREE view's negative control on slice {slice_key!r}: {acc} of {nm} near misses "
+           f"accepted ({tc.get('corrupt_k')} per target, a gold pointer leaf moved to another slot; "
+           f"{tc.get('n_excluded_no_pointer', 0)} targets excluded, no pointer to move; {una} unanswered; "
+           f"view {str(tc.get('view_id'))[:12]}; {tc.get('path')}). Gates tree arm(s) {arms_s} only.")
     if unchecked:
         src += (" Population identity checked by population_key and n_targets only; NOT checked: "
                 + "; ".join(unchecked) + ".")
@@ -917,7 +999,7 @@ def tree_control_rows(tc: Mapping[str, Any] | None, slice_key: str, names: Seque
         src += " REFUSED: " + "; ".join(problems) + "."
     if not ok:
         src += f" Tree arm(s) {arms_s} are UNREAD on this slice."
-    return [_row(key, v, gmin, ">=", src, ok)], ok
+    return [_row(key, acc, cmax, "<=", src, ok)], ok
 
 
 # ══ S50 #20: the accept rule the evidence was produced under ════════════════════════════════════
@@ -1022,7 +1104,9 @@ def load_tree_control(path: str | Path) -> dict[str, Any] | None:
     keep = ("n_targets", "accepted", "accepted_rate", "pass", "tree_print_failed",
             "tree_print_failed_rate", "refuse_tree_comparisons", "no_gold_tree", "render_error",
             "printed", "source", "population_key", "population", "view_id", "limit", "host",
-            "names_sha256", "citations")
+            "names_sha256", "citations",
+            # WP-P3: the corrupt control's fields (absent on a gold control: None)
+            "kind", "corrupt_k", "n_near_misses", "n_excluded_no_pointer", "unanswered", "unverified")
     return {**{k: g.get(k) for k in keep}, "path": str(p)}
 
 
@@ -1049,6 +1133,8 @@ def s43f_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any], *,
       · `bridge`      — the A1 bridge's reference campaign (`v5e_cli.load_bridge_reference`)
       · `tree_control`— R11: the slice's TREE gold control (`load_tree_control`), read iff a tree
                         arm exists (`tree_arm_labels`)
+      · `tree_corrupt`— R11: the slice's TREE corrupt control (`load_tree_control` of the
+                        `--corrupt` control.json), read iff a tree arm exists (`tree_corrupt_rows`)
       · `provenance`  — #23: `provenance_of(every input file)`; absent = no row
       · `accept_rule` — S50 #20: `[v5e_cli.verdict_rule(file)]` over every verdict file read; read
                         iff the stanza sets `verify_citations` (`accept_rule_row`)
@@ -1277,6 +1363,14 @@ def s43f_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any], *,
                 valid[f"tree_control.{pop_key}"] = False
             for a in t_arms:
                 arm_unread.setdefault(a, []).append(f"tree_control.{pop_key}")
+        # WP-P3: the tree view's NEGATIVE control, gating the same arm(s) the same way
+        crow, cok = tree_corrupt_rows(detail.get("tree_corrupt"), pop_key, names, pop, gate, t_arms)
+        rows.extend(crow)
+        if not cok:
+            if control in t_arms:
+                valid[f"tree_corrupt.{pop_key}"] = False
+            for a in t_arms:
+                arm_unread.setdefault(a, []).append(f"tree_corrupt.{pop_key}")
 
     # ── WP-H: the bridge check (X-080) — read on the bridge slice only ──────────────────────────
     bridge_slice = str(gate.get("bridge_slice") or gate.get("primary_slice") or "mathlib")
@@ -1531,4 +1625,4 @@ __all__ = ["ACCEPTED", "ACCEPT_RULE_KEY", "CITATIONS_ON", "accept_rule_row", "BE
            "control_rows", "d7_of", "decide", "decide_single", "join", "label_jobs",
            "load_tree_control", "mean", "pass_table", "provenance_of", "provenance_row",
            "read_sha256_sidecar", "require_text_layer", "s43f_measurements", "sampler_signature",
-           "sha256_file", "tree_arm_labels", "tree_control_rows"]
+           "sha256_file", "tree_arm_labels", "tree_control_rows", "tree_corrupt_rows"]

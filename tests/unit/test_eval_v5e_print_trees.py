@@ -207,6 +207,10 @@ def test_the_real_cli_binds_the_tree_print_checkout_and_refuses_one_without_the_
     monkeypatch.setattr(TP, "oracle_binary", lambda b: {"scmd_bench": str(b), "commit": "c" * 40})
     check, binary, pdict = CLI._tree_print_check(args)
     assert check == "check" and seen["request_timeout_s"] is None and binary["scmd_bench"] == str(tmp_path)
+    # R22 (WP-P3): the print is bound under the verifier's per-family memory policy, the CLI's caps
+    # its maxima (`_memory`), so a P2M tree is never printed by a worker the run cannot size
+    m = seen["memory"]
+    assert isinstance(m, VV.MemoryPolicy) and (m.cap_gb, m.heavy_cap_gb, m.slice_cap_gb) == (8, 16, 24)
 
 
 def test_a_printed_tree_campaign_is_verified_and_scored_end_to_end(fake, tmp_path):

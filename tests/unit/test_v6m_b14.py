@@ -1,10 +1,13 @@
 """WP-M batch B14 (v6 generation 1): `scmd/model/scmd.py`'s tree/core_shown refusal, two comments.
 
-  * V13-01, the survey half. `ScmdConfig` now refuses `tree` with `core_shown`
-    (`test_model_tree.py::test_tree_with_core_shown_is_refused`). This shows the refusal moves no
-    existing build: every committed config's `run.model_tier` is a registered tier, the run adds
-    only `causal`, `dropout_dec`, `init_seed` and a tree tier's sidecar `n_cons`/`n_slots` to it
-    (`scmd.train.run`'s `build_model` call), and no registered tier carries both switches.
+  * V13-01, the survey half. `ScmdConfig` refused `tree` with `core_shown` while the tree decoder
+    skipped `core_input`; maintainer ruling R20 (2026-10-25: A4 = A0 + tree) lifted the refusal and
+    the tree decoder applies the core (`test_model_tree.py::
+    test_a_core_leaf_reads_the_showing_slots_content_in_the_tree_decoder`). The survey now pins
+    WHICH builds carry both switches: every committed config's `run.model_tier` is a registered
+    tier, the run adds only `causal`, `dropout_dec`, `init_seed` and a tree tier's sidecar
+    `n_cons`/`n_slots` to it (`scmd.train.run`'s `build_model` call), and the registered tiers with
+    both are exactly A4's v6 pair; every other tree tier a config reaches is a hidden-core v5e one.
   * X4-02 / X4-03. Two comments stated a guard the code does not hold. Each is checked against the
     code it describes, so the next drift is a red test rather than a sentence a later reader trusts.
 """
@@ -38,15 +41,19 @@ def _comment_above(anchor: str) -> str:
     return " ".join(" ".join(reversed(block)).split())
 
 
-def test_no_registered_tier_or_committed_config_combines_tree_with_core_shown():
+#: R20 (2026-10-25): the registered tiers that combine `tree` with `core_shown` — A4's v6 tiers.
+TREE_CORE_SHOWN = {"pilot_v6_tree", "micro_v6_tree"}
+
+
+def test_only_a4s_v6_tiers_combine_tree_with_core_shown():
     paths = sorted(CONFIGS.glob("*.toml"))
     assert paths, CONFIGS
     tiers = {p.name: load_toml(p)["run"]["model_tier"] for p in paths}
     assert not {n: t for n, t in tiers.items() if t not in S.TIERS}
-    assert not [t for t, c in S.TIERS.items() if c.tree and c.core_shown]
-    # the tree tiers the configs do reach are the hidden-core v5e ones
+    assert {t for t, c in S.TIERS.items() if c.tree and c.core_shown} == TREE_CORE_SHOWN
+    # the tree tiers the configs reach: the hidden-core v5e ones, and A4's v6 tier where it is
     reached = {t for t in tiers.values() if S.TIERS[t].tree}
-    assert reached and all(S.TIERS[t].n_core == 0 for t in reached), reached
+    assert reached and all(S.TIERS[t].n_core == 0 for t in reached - TREE_CORE_SHOWN), reached
 
 
 def test_the_index_pool_comment_says_what_the_contract_does():

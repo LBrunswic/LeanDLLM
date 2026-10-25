@@ -1039,7 +1039,10 @@ def _tree_render(args: argparse.Namespace, jobs: Sequence[Any]) -> tuple[Any, An
 def _tree_print_check(args: argparse.Namespace) -> tuple[Any, dict[str, Any], dict[str, Any]]:
     """`(check, oracle binary, pins)`: `tree_print.bound_tree_rowcheck` on the checkout `--scmd-bench`
     with `--spec`, pinned to `--release` (`v5e_verify.check_pins`; a checkout without the mode is
-    refused by `tree_print.require_mode`)."""
+    refused by `tree_print.require_mode`). The caps are the per-family `MemoryPolicy` `v5e-verify`
+    uses (`_memory`: `--cap-gb/--heavy-cap-gb/--slice-cap-gb` are its maxima, as the shared help
+    says): printing a tree elaborates its module as verifying does, and a family needing more than
+    the heavy cap (v6 P2M) is answered `module_too_heavy` without a worker (R22; WP-P3)."""
     from scmd.lean import tree_print as TP
     from scmd.lean import v5e_verify as VV
 
@@ -1047,7 +1050,7 @@ def _tree_print_check(args: argparse.Namespace) -> tuple[Any, dict[str, Any], di
     check = TP.bound_tree_rowcheck(pins, jobs=int(args.jobs), cap_gb=int(args.cap_gb),
                                    heavy_cap_gb=int(args.heavy_cap_gb), slice_cap_gb=int(args.slice_cap_gb),
                                    reserve_gb=int(args.reserve_gb), python=args.python or sys.executable,
-                                   request_timeout_s=args.request_timeout_s)
+                                   request_timeout_s=args.request_timeout_s, memory=_memory(args))
     return check, TP.oracle_binary(pins.scmd_bench), pins.as_dict()
 
 
@@ -1459,6 +1462,10 @@ def _cmd_v5e_score(args: argparse.Namespace) -> int:
     tgc = Path(str(getattr(args, "tree_gold_control", "") or "")
                or camp / "controls" / pkey / "tree_gold" / "control.json")
     detail["tree_control"] = load_tree_control(tgc)
+    # WP-P3: and its NEGATIVE control (`tree_gold_control.py --corrupt K`), read the same way
+    tcc = Path(str(getattr(args, "tree_corrupt_control", "") or "")
+               or camp / "controls" / pkey / "tree_corrupt" / "control.json")
+    detail["tree_corrupt"] = load_tree_control(tcc)
     inputs: list[Path] = list(vfiles)
     for j in jobs:
         if j.source_dir:
@@ -1467,7 +1474,7 @@ def _cmd_v5e_score(args: argparse.Namespace) -> int:
     for kind in ("gold", "corrupt"):
         inputs += [cbase / kind / "draws.jsonl", cbase / kind / "manifest.json",
                    cbase / f"{kind}.verdicts.jsonl"]
-    inputs += [floor_p, tgc] + ([Path(bref)] if bref else [])
+    inputs += [floor_p, tgc, tcc] + ([Path(bref)] if bref else [])
     inputs += sorted((camp / "ptr").glob("*.json")) if (camp / "ptr").is_dir() else []
     detail["provenance"] = provenance_of(inputs, root=camp)
     # S50 #20: the accept rule of every verdict file read (the stanza's `verify_citations` reads it)
@@ -1813,6 +1820,11 @@ def register(sub: Any) -> None:
                         "--source sidecar's control.json; default "
                         "<campaign>/controls/<slice>/tree_gold/control.json). A tree arm "
                         "(`tree_arms`, or a TreeSampler job) is UNREAD without a passing one")
+    p.add_argument("--tree-corrupt-control", default="",
+                   help="R11: the slice's TREE corrupt control (tools/measure/tree_gold_control.py "
+                        "--source sidecar --corrupt K's control.json; default "
+                        "<campaign>/controls/<slice>/tree_corrupt/control.json). A tree arm is UNREAD "
+                        "without one that accepts no near miss and answers every one")
     p.add_argument("--out", default="", help="default <campaign>/score")
     p.set_defaults(func=cmd_v5e_score)
 

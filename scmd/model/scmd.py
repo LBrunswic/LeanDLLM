@@ -602,14 +602,10 @@ class ScmdConfig:
                     "tree with ptr_gate: the gated head returns LOG-PROBS over [V_out + K], and a raw "
                     "constructor block concatenated to them is not one distribution. The tree's "
                     "output is raw logits; a gated tree head is a second design")
-            if self.core_shown:
-                raise ValueError(
-                    "tree with core_shown: the encoder anchors a shown core token, but "
-                    "`tree_decoder_input` never applies `core_input` (the flat `decoder_input` "
-                    "does), so a core leaf would read its static row alone — the switch "
-                    "half-applied. Whether an A4 tree tier reads a core leaf through `core_input` "
-                    "is the maintainer's design question (WP-M V13-01); until it is decided the "
-                    "pair is refused")
+            # `core_shown` is ADMITTED (maintainer ruling R20, 2026-10-25: A4 = A0 + tree): the
+            # tree decoder applies `core_input` to a core leaf exactly as the flat `decoder_input`
+            # applies it to a core token (`tree_decoder_input`). WP-M V13-01 refused the pair while
+            # the tree decoder skipped it — the switch half-applied — and the question was open.
             axes = {"tree_depth rows (MAX_DEPTH)": TREE_MAX_DEPTH,
                     "tree_child rows (MAX_CHILD)": TREE_MAX_CHILD,
                     "tree_cons rows (n_cons)": self.n_cons,
@@ -1151,6 +1147,14 @@ PILOT_TREE: Final[ScmdConfig] = replace(PILOT_V5E, tree=True, ln=TREE_LN)
 #: `[model]` table and a tier is what `tier_of_checkpoint` reads back off the weights (`tier_key`).
 PILOT_TREE_PE: Final[ScmdConfig] = replace(PILOT_TREE, tree_pe="preorder")
 PILOT_TREE_ANC: Final[ScmdConfig] = replace(PILOT_TREE, anc_bias=True)
+#: A4 on corpus v6 (X-082; maintainer ruling R20, 2026-10-25: A4 = A0 + tree): `PILOT_V6` /
+#: `MICRO_V6` — the shown ambient500 core (`n_core = 500`, `core_shown`), H = 1,024 — with the tree
+#: decoder on (`ln = 1,024`, D8) and nothing else moved, exactly as `PILOT_TREE` is `PILOT_V5E` plus
+#: the tree. The tree decoder reads a core leaf through `core_input` (`tree_decoder_input`), so the
+#: ambient core reaches the decoder as it does in A0. `n_cons` / `n_slots` are the v6 sidecar's,
+#: supplied at build (D25), as for every tree tier.
+PILOT_V6_TREE: Final[ScmdConfig] = replace(PILOT_V6, tree=True, ln=TREE_LN)
+MICRO_V6_TREE: Final[ScmdConfig] = replace(MICRO_V6, tree=True, ln=TREE_LN)
 
 TIERS: Final[Mapping[str, ScmdConfig]] = {"pilot": PILOT, "main": MAIN, "micro": MICRO,
                                           "small": SMALL, "perm": PERM,
@@ -1182,7 +1186,9 @@ TIERS: Final[Mapping[str, ScmdConfig]] = {"pilot": PILOT, "main": MAIN, "micro":
                                           "small_v6_dv": SMALL_V6_DV,
                                           "micro_tree": MICRO_TREE, "pilot_tree": PILOT_TREE,
                                           "pilot_tree_pe": PILOT_TREE_PE,
-                                          "pilot_tree_anc": PILOT_TREE_ANC}
+                                          "pilot_tree_anc": PILOT_TREE_ANC,
+                                          "pilot_v6_tree": PILOT_V6_TREE,
+                                          "micro_v6_tree": MICRO_V6_TREE}
 
 
 def tree_structure(parent_pos: Tensor, child: Tensor, canvas_mask: Tensor, *, rank: bool = False,
@@ -1859,6 +1865,12 @@ class Scmd(nn.Module):
         slot + path code; `"preorder"` adds `pos_dec` at the node's pre-order index, clamped at
         `ly - 1` (D9) — computed from the structure, never from where the node is stored.
         `rank` lets `decode_tree` pass the ranks it already computed alongside the relations.
+
+        `core_shown` (R20, 2026-10-25: A4 = A0 + tree): a CORE leaf — an id in `[V_tok, V_out)` —
+        adds `core_input`'s `ptr_in(pooled[j])` for the slot `j` showing its constant, exactly the
+        content term the flat `decoder_input` adds to a core token, and at the same point (after the
+        id's row and the pointer term, before the PE); a constructor, a token, a pointer, a pad or a
+        core leaf no slot shows keeps `x` bit for bit (`Encoder._anchor_core`'s `torch.where`).
         """
         cfg = self.cfg
         self._check_tree_batch(tb)
@@ -1874,6 +1886,9 @@ class Scmd(nn.Module):
         x = torch.where(is_cons.unsqueeze(-1), cons, x)
         if bool(is_ptr.any()):
             x = x + is_ptr.unsqueeze(-1).to(x.dtype) * self.pointer_input(enc, slot)
+        if cfg.core_shown:
+            # `leaf`, not `canvas`: a constructor position reads id 0 there, which is no core id
+            x = self.core_input(enc, leaf, x)
         if cfg.tree_pe == "struct":
             # Pad positions read row 0 of every table, whatever the collate left there: they are
             # hidden as keys and never scored, so only an index error could come from them.
@@ -2171,8 +2186,9 @@ def compile_model(model: Scmd, *, mode: str = "default") -> Scmd:
     return model
 
 
-__all__ = ["COMPILE_MODES", "Encoded", "MAIN", "MICRO_DUAL", "MICRO_TREE", "MICRO_V5E", "PERM",
-           "PILOT", "PILOT_DUAL", "PILOT_TREE", "PILOT_TREE_ANC", "PILOT_TREE_PE", "PILOT_V5E",
+__all__ = ["COMPILE_MODES", "Encoded", "MAIN", "MICRO_DUAL", "MICRO_TREE", "MICRO_V5E",
+           "MICRO_V6_TREE", "PERM", "PILOT", "PILOT_DUAL", "PILOT_TREE", "PILOT_TREE_ANC",
+           "PILOT_TREE_PE", "PILOT_V5E", "PILOT_V6_TREE",
            "PILOT_V5E_DEEP", "PILOT_V5E_E3D4", "PILOT_V5E_E4D7", "PILOT_V5E_E6D5",
            "PILOT_V5E_FOUNDATION", "PILOT_V5E_INIT_SHOWN", "PILOT_V5E_LEANCORE",
            "PILOT_V5E_LEANCORE_SHOWN", "PILOT_V5E_TOP100", "SMALL", "SMALL_V5E", "Scmd",

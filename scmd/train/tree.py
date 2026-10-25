@@ -12,9 +12,11 @@ the length buckets. `V5eSource.from_host` builds the inner source, and this modu
   * the SIDECAR (`data.tree_sidecar`, relative to `data_root` or absolute), loaded through
     `scmd.data.tree.shard.TreeShard`'s own guard — its `view_id`, the view manifest's sha, the view's
     `const.i64` and `proof_holes.i32` shas, the tokenizer id, the splits sha and the evaluation
-    population's sha (the committed `tests/fixtures/eval_populations_v5e.json`, `test1000`) must all
-    be the ones the sidecar was built on, and `verify=True` re-hashes every sidecar file against its
-    manifest (the v5e analogue: `Shard2(root, verify=True)` in `V5eSource.from_host`);
+    populations' shas must all be the ones the sidecar was built on, and `verify=True` re-hashes
+    every sidecar file against its manifest (the v5e analogue: `Shard2(root, verify=True)` in
+    `V5eSource.from_host`). THE POPULATIONS are those of the committed fixture DRAWN ON THE RUN'S
+    VIEW (`population_shas`; WP-M V13-07, R20 / R11): `eval_populations_v5e.json`'s `test1000` for
+    the v5e view, an `eval_populations_v6*.json`'s five slices for a v6 view — every one pinned;
   * the VOCABULARY (D25): `n_cons` and `n_slots` are the sidecar's `TreeVocab`'s, never a constant —
     `model_config` supplies them to the registered tree tier and `require_tree_vocab` checks the
     model against them;
@@ -48,9 +50,14 @@ from typing import Any, Final, Mapping, Sequence
 ENC_KEYS: Final[tuple[str, ...]] = ("target", "target_mask", "premise", "premise_len",
                                     "premise_mask", "premise_role", "slot_handle")
 
-#: The population whose sha the sidecar build pinned (`scmd.data.tree.build`, `population_sha`).
-POPULATION_FIXTURE: Final[str] = "tests/fixtures/eval_populations_v5e.json"
-POPULATION_KEY: Final[str] = "test1000"
+#: The committed population fixtures a tree run's VIEW is matched against (`population_shas`): the
+#: v5e one ([S43f]'s `test1000`) and every v6 one (one population per slice, `splits2.population_fixture`).
+#: WP-M V13-07: this was one module constant (the v5e file and its `test1000`), so a v6 `TreeSource`
+#: refused its own view with a population message before the sidecar's own guard ran. The flat path
+#: names its fixture and key by hand (`v5e-draw --population … --population-key …`); a training run
+#: has no such flag, and the view decides — exactly one fixture may be drawn on it.
+POPULATION_FIXTURES: Final[tuple[str, ...]] = ("tests/fixtures/eval_populations_v5e.json",
+                                               "tests/fixtures/eval_populations_v6*.json")
 
 
 class TreeError(ValueError):
@@ -77,24 +84,58 @@ def load_sidecar(cfg: Any, spec: Any, *, view: Any = None, verify: bool = False)
     if not (d / "manifest.json").is_file():
         raise TreeError(f"no scmd-tree/1 sidecar at {d} (data.tree_sidecar = "
                         f"{spec.tree_sidecar!r})")
+    shas = sorted(population_shas(view)[1].values()) if view is not None else None
     try:
-        return TreeShard(d, view=view, verify=verify,
-                         population_sha=population_sha(view) if view is not None else None)
+        return TreeShard(d, view=view, verify=verify, population_sha=shas)
     except (SidecarMismatch, OSError, ValueError) as exc:
         raise TreeError(f"sidecar {d}: {exc}") from exc
 
 
-def population_sha(view: Any) -> str:
-    """The committed evaluation population's `names_sha256`, checked to be drawn on `view`."""
+def population_fixture_files() -> list[Path]:
+    """`POPULATION_FIXTURES` resolved in the repository, in that order (a glob sorted by name)."""
     from scmd.common.paths import repo_root
 
-    doc = json.loads((repo_root() / POPULATION_FIXTURE).read_text(encoding="utf-8"))
-    pop = doc["populations"][POPULATION_KEY]
+    root = repo_root()
+    out: list[Path] = []
+    for pat in POPULATION_FIXTURES:
+        out += sorted(root.glob(pat)) if "*" in pat else ([root / pat] if (root / pat).is_file() else [])
+    return out
+
+
+def population_shas(view: Any) -> tuple[str, dict[str, str]]:
+    """`(fixture, {key: names_sha256})`: the committed population fixture drawn on `view`, every one
+    of its populations (the sidecar must pin each, `TreeShard`). Chosen BY THE VIEW (module comment
+    on `POPULATION_FIXTURES`). REFUSED as a `TreeError`: no fixture drawn on the view, two of them
+    (which one the run is scored on would be a guess), or one whose populations straddle views (a
+    fixture is re-drawn whole, so a part on another view is a stale part)."""
+    from scmd.common.paths import repo_root
+
     vid = str(view.manifest["view"]["view_id"])
-    if str(pop.get("view_id")) != vid:
-        raise TreeError(f"{POPULATION_FIXTURE}'s {POPULATION_KEY} was drawn on view "
-                        f"{str(pop.get('view_id'))[:16]}… and the run reads {vid[:16]}…")
-    return str(pop["names_sha256"])
+    root = repo_root()
+    files = population_fixture_files()
+    hits: list[tuple[str, dict[str, str]]] = []
+    for f in files:
+        rel = str(f.relative_to(root)) if f.is_relative_to(root) else str(f)
+        pops = json.loads(f.read_text(encoding="utf-8")).get("populations") or {}
+        on = {str(k): e for k, e in pops.items() if str(e.get("view_id")) == vid}
+        if not on:
+            continue
+        off = sorted(set(map(str, pops)) - set(on))
+        if off:
+            raise TreeError(f"{rel}: populations {off} were drawn on another view than the run's "
+                            f"{vid[:16]}… while {sorted(on)} were drawn on it — a fixture is re-drawn "
+                            "whole, so it is stale")
+        hits.append((rel, {k: str(e["names_sha256"]) for k, e in sorted(on.items())}))
+    if not hits:
+        raise TreeError(f"no committed population fixture was drawn on view {vid[:16]}… (read "
+                        f"{[str(f.relative_to(root)) if f.is_relative_to(root) else str(f) for f in files]}): "
+                        "the populations a tree sidecar pins are re-derived on the view the run reads "
+                        "(`cli2 splits --population-fixture`) and committed before the run")
+    if len(hits) > 1:
+        raise TreeError(f"{len(hits)} committed population fixtures were drawn on view {vid[:16]}…: "
+                        f"{[h[0] for h in hits]}; which one the run is scored on is not the loader's "
+                        "to guess")
+    return hits[0]
 
 
 def model_config(model_tier: str, vocab: Any) -> Any:
@@ -339,7 +380,8 @@ class TreeSource:
         return {**self.inner.describe(), "source": "tree", "tree_sidecar": self.sidecar,
                 "tree_format": m.get("format"), "tree_vocab_sha": m.get("vocab_sha"),
                 "tree_vocab_doc_sha": m.get("vocab_doc_sha"),
-                "tree_population_sha": m.get("population_sha"), "n_cons": self.vocab.n_cons,
+                "tree_population_sha": m.get("population_sha"),
+                "tree_population_shas": m.get("population_shas"), "n_cons": self.vocab.n_cons,
                 "n_slots": self.vocab.n_slots, "tree_policy": self.policy, "tree_ar": self.ar,
                 "tree_ln_cap": int(self.cfg.tree_ln), "self_id": self.self_id,
                 "id_classes": {"token": int(sum(self.token_class)),
@@ -442,6 +484,6 @@ def identity(cfg: Any, spec: Any, *, gate: bool = False) -> dict[str, Any]:
     return ident
 
 
-__all__ = ["ENC_KEYS", "POPULATION_FIXTURE", "TreeError", "TreeSource", "check_checkpoint_corpus",
-           "id_classes", "identity", "load_sidecar", "model_config", "population_sha", "sidecar_dir",
-           "sidecar_vocab", "tree_corpus_id", "tree_layout"]
+__all__ = ["ENC_KEYS", "POPULATION_FIXTURES", "TreeError", "TreeSource", "check_checkpoint_corpus",
+           "id_classes", "identity", "load_sidecar", "model_config", "population_fixture_files",
+           "population_shas", "sidecar_dir", "sidecar_vocab", "tree_corpus_id", "tree_layout"]

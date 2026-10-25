@@ -82,9 +82,13 @@ KNOBS = {"a1": ["data.train_families"],
          "a5": ["objective.ar_scoring", "objective.eos_terminator", "objective.pad_weight", "run.arm"],
          "a8": ["curriculum.advance", "curriculum.delta", "curriculum.enabled", "curriculum.family_rule",
                 "curriculum.metric", "curriculum.min_delta", "curriculum.patience", "curriculum.phases",
-                "curriculum.total_steps", "curriculum.watch", "eval.every_steps", "eval.limit"]}
+                "curriculum.total_steps", "curriculum.watch", "eval.every_steps", "eval.limit"],
+         # WP-P3: A4's tree keys, its pilot model tier swapped for the micro rung's (`micro_v6_tree`)
+         "a4": ["data.source", "data.tree_sidecar", "eval.enabled", "objective.eos_terminator",
+                "objective.pad_weight", "objective.tree_policy", "run.model_tier"]}
 PILOT = {"a1": ("pilot40m-v6", "pilot40m-v6-a1"), "a1b": ("pilot40m-v6", "pilot40m-v6-a1b"),
-         "a5": ("pilot40m-v6-none", "ar40m-v6"), "a8": ("pilot40m-v6", "pilot40m-v6-curriculum")}
+         "a5": ("pilot40m-v6-none", "ar40m-v6"), "a8": ("pilot40m-v6", "pilot40m-v6-curriculum"),
+         "a4": ("pilot40m-v6-none", "pilot40m-v6-tree")}
 
 
 @pytest.mark.parametrize("arm", sorted(KNOBS))
@@ -106,6 +110,11 @@ def test_each_derived_micro_arm_is_micro_a0_plus_its_pilot_arms_one_knob(configs
     if arm == "a5":
         assert (m.arm, m.ar_scoring, m.eos_terminator, m.pad_weight) == \
             (pilot.arm, pilot.ar_scoring, pilot.eos_terminator, pilot.pad_weight)
+    if arm == "a4":
+        assert (m.model_tier, pilot.model_tier) == ("micro_v6_tree", "pilot_v6_tree")
+        assert (m.source, m.tree_sidecar, m.tree_policy, m.eos_terminator, m.pad_weight) == \
+            (pilot.source, pilot.tree_sidecar, pilot.tree_policy, pilot.eos_terminator, pilot.pad_weight)
+        assert not m.eval_spec.enabled and h.ARMS["a4"].heldout is False
     if arm == "a8":
         cs, pc = m.curriculum_spec, pilot.curriculum_spec
         assert (cs.advance, cs.watch, cs.delta, cs.min_delta, cs.patience) == \
@@ -115,7 +124,7 @@ def test_each_derived_micro_arm_is_micro_a0_plus_its_pilot_arms_one_knob(configs
         assert cs.total_steps == s.read_3x and max(cs.cap_steps()) <= s.read_1x
 
 
-@pytest.mark.parametrize("arm", ["a0", "a1", "a1b", "a5", "a8"])
+@pytest.mark.parametrize("arm", ["a0", "a1", "a1b", "a5", "a8", "a4"])
 def test_the_branch_the_harness_launches_resolves_on_a_whole_epoch(configs, arm):
     """`branch_overrides()` on the arm's own micro config: its run ends at E1 x spe, a whole epoch,
     and the scorer's record rule (`epochs_completed = step // spe` when it divides) reads E1 there."""
@@ -125,13 +134,36 @@ def test_the_branch_the_harness_launches_resolves_on_a_whole_epoch(configs, arm)
     assert s.read_1x % b.steps_per_epoch == 0 and s.read_1x // b.steps_per_epoch == b.epochs
 
 
-def test_the_a4_and_a6_hooks_refuse_by_name(tmp_path):
+def test_the_a6_hook_refuses_by_name_and_a4_is_registered(tmp_path):
     h = _h()
     s = h.micro_schedule(160, 80)
-    for arm, who in (("a4", "WP-P3"), ("a6", "WP-P4")):
+    for arm, who in (("a6", "WP-P4"),):
         assert arm in h.HOOKS and arm not in h.RUNNABLE
         with pytest.raises(SystemExit, match=who):
             h.write_arm_config(tmp_path, arm, s, subset=160)
+    # WP-P3 (2026-10-25): A4 is runnable — the tree tier's micro rung, no held-out rows read
+    assert "a4" in h.RUNNABLE and "a4" not in h.HOOKS and h.ARMS["a4"].heldout is False
+
+
+def test_the_smoke_box_links_a4s_sidecar_where_its_config_reads_it(tmp_path, monkeypatch):
+    """The throwaway host's `data_root` is `<out>/box`, so A4's `data.tree_sidecar` (relative to
+    data_root, `configs/pilot40m-v6-tree.toml`'s) must be linked there to the real one — the v6 sidecar
+    the integrator builds, not tree_micro's v5e one. Before it exists the link dangles and the run's
+    `TreeSource` refuses by name ("no scmd-tree/1 sidecar at …")."""
+    import os
+    h = _h()
+    import tree_micro as T
+    for k in ("SCMD_CONFIG_DIR", "SCMD_HOST", "PYTHONNOUSERSITE", "CUDA_VISIBLE_DEVICES"):
+        monkeypatch.setenv(k, os.environ.get(k, ""))           # make_box writes os.environ; restored
+    monkeypatch.setattr(T, "DATA", tmp_path / "data")
+    rel = RunSpec.load(REPO / "configs" / "pilot40m-v6-tree.toml", ()).tree_sidecar
+    assert h.a4_sidecar_rel() == Path(rel) and not Path(rel).is_absolute()
+    monkeypatch.setattr(T, "SIDECAR_REL", T.SIDECAR_REL)       # restored after make_box rebinds it
+    monkeypatch.setattr(T, "VIEW", T.VIEW)
+    h.make_box(tmp_path / "out")
+    link = tmp_path / "out" / "box" / rel
+    assert link.is_symlink() and Path(os.readlink(link)) == (tmp_path / "data" / rel).resolve()
+    assert (tmp_path / "out" / "box" / "shards" / h.VIEW).is_symlink()
 
 
 # ── the verdicts, on records in the shape MetricStore writes ──────────────────────────────────────

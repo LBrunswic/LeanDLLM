@@ -92,6 +92,9 @@ ARM_OF_TIER: Final[Mapping[str, str]] = {
     "pilot_v6": "ambient500",
     "micro_v6": "ambient500",
     "small_v6": "ambient500",
+    # A4 on v6 (X-082, R20): the v6 tier plus the tree decoder, which reads the shown core too
+    "pilot_v6_tree": "ambient500",
+    "micro_v6_tree": "ambient500",
 }
 
 #: The v6 arm's name, and the tiers that read it.

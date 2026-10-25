@@ -111,9 +111,10 @@
 #       reference's budget, so the 3x read may be left UNREAD by a bridge that only the 1x read can
 #       calibrate. Whether [S50b] is gated by its own bridge, by [S50]'s, or by none is the signer's.
 #   (7) `arms_by_tier` names EVERY gen-1 arm's run tier: a0 none, a1, a1b, a2 contentnorm, a4 tree, a5
-#       (ar40m-v6), a6 dv, a8 curriculum. Two configs are PENDING — `pilot40m-v6-contentnorm` (A2,
-#       WP-P2's tool writes it after R8's ratio is measured) and `pilot40m-v6-tree` (A4, WP-P3) —
-#       held by an allowlist in tests/unit/test_v6_gates_draft.py that must be emptied when they land.
+#       (ar40m-v6), a6 dv, a8 curriculum. Two configs were PENDING — `pilot40m-v6-contentnorm` (A2,
+#       WP-P2's tool writes it after R8's ratio is measured) and `pilot40m-v6-tree` (A4, WP-P3, which
+#       LANDED with configs/pilot40m-v6-tree.toml, 2026-10-25) — held by an allowlist in
+#       tests/unit/test_v6_gates_draft.py that is emptied as they land.
 #       `arms`, THE ARM-VS-a0 HOLM FAMILY, is PROVISIONAL FOR THE MAINTAINER'S SIGNATURE: a1, a2, a4,
 #       a5, a6 (gen-1 priority 3) and a8 against a0. a1b is labelled and scored (its
 #       `eval.pass32_v5e_complement.a1b.seed<s>` row) but is NOT in the family: its read is A1 vs A1b
@@ -128,6 +129,14 @@
 #   (9) V12-07: the stop-clause rows are keyed by the `arms_by_tier` label the score uses (every flat
 #       v6 arm's VIEW arm is `none`, so keying by it collided), and the required rows name every
 #       arm of `arms`.
+# WP-P3, 2026-10-25 (R11's other half) — NO THRESHOLD VALUE MOVED:
+#   (10) the TREE view's CORRUPT control — tools/measure/tree_gold_control.py --source sidecar --corrupt K,
+#       the flat --gold-corrupt rule on the gold trees (a pointer leaf moved to another slot, none may
+#       verify; a target with nothing to move is excluded and counted) — read by v5e-score from
+#       controls/<slice>/tree_corrupt/control.json as `eval.<stage>_tree_corrupt_accepted.<slice>` against
+#       `corrupt_accepted_max`; absent, foreign, a --limit sample, a near miss left unanswered, or one
+#       accepted, and a4 is UNREAD on that slice. The five per-slice keys are in BOTH stanzas'
+#       `required_measurements`; `configs/pilot40m-v6-tree.toml` exists, so a4's `arms_by_tier` key is real.
 schema_version = 1
 
 [S50]
@@ -155,6 +164,12 @@ required_measurements = [
   "eval.s50_tree_gold_accept_frac.mathlib", "eval.s50_tree_gold_accept_frac.p2m",
   "eval.s50_tree_gold_accept_frac.ns_euler", "eval.s50_tree_gold_accept_frac.init",
   "eval.s50_tree_gold_accept_frac.std",
+  # R11's other half (WP-P3, 2026-10-25): the tree view's CORRUPT control per slice
+  # (tools/measure/tree_gold_control.py --source sidecar --corrupt K -> controls/<slice>/tree_corrupt/);
+  # accepting a near miss, leaving one unanswered, or absent, and a4 is UNREAD on the slice
+  "eval.s50_tree_corrupt_accepted.mathlib", "eval.s50_tree_corrupt_accepted.p2m",
+  "eval.s50_tree_corrupt_accepted.ns_euler", "eval.s50_tree_corrupt_accepted.init",
+  "eval.s50_tree_corrupt_accepted.std",
   # R8: the ratio A2's clip_norm is rescaled by, measured on an A0 trunk checkpoint before A2 launches
   "train.a2_clip_ratio_median",
   # WP-H: the A1 bridge check (X-080, ruling (9)) on the mathlib slice — a1 vs v5e `none`
@@ -221,7 +236,9 @@ AN ARM IS UNREAD, and its verdict is `undecided`, if any of the following holds:
   than `corrupt_accepted_max`, or either control is absent (`controls/<slice>/`) — controls are per
   (VIEW, slice) (R11): the text arms share the text view's set, and a4 (the tree view) is UNREAD on a
   slice unless that slice's TREE gold control (`tt.gold_control`, the renderer -> tree_print ->
-  kernel-mode verify path) also accepts at least `gold_accept_frac_min`. Which arms are tree arms
+  kernel-mode verify path) also accepts at least `gold_accept_frac_min` AND its TREE corrupt control
+  (near misses of each gold tree, a pointer leaf moved to another slot) accepts at most
+  `corrupt_accepted_max` with every near miss judged. Which arms are tree arms
   is `tree_arms` (and any arm drawn by a TreeSampler); a tree arm unread on its own control leaves
   the other arms read.
 
@@ -254,9 +271,10 @@ pooled with it.
 arms = ["a0", "a1", "a2", "a4", "a5", "a6", "a8"]
 seeds = [1]
 # each key is that config's [run].tier: a0 configs/pilot40m-v6-none.toml, a1 -a1, a1b -a1b, a5 ar40m-v6, a6 -dv,
-# a8 -curriculum; PENDING (the config lands with a later package; tests/unit/test_v6_gates_draft.py holds an
-# allowlist that must be emptied then): a2 configs/pilot40m-v6-contentnorm.toml (WP-P2's tool, after R8's ratio),
-# a4 configs/pilot40m-v6-tree.toml (WP-P3). A job recording no listed tier is REFUSED.
+# a8 -curriculum, a4 configs/pilot40m-v6-tree.toml (WP-P3, 2026-10-25; R20: A4 = A0 + tree); PENDING (the
+# config lands with a later package; tests/unit/test_v6_gates_draft.py holds an allowlist that must be emptied
+# then): a2 configs/pilot40m-v6-contentnorm.toml (WP-P2's tool, after R8's ratio). A job recording no listed
+# tier is REFUSED.
 arms_by_tier = { "pilot40m-v6-none" = "a0", "pilot40m-v6-a1" = "a1", "pilot40m-v6-a1b" = "a1b", "pilot40m-v6-contentnorm" = "a2", "pilot40m-v6-tree" = "a4", "ar40m-v6" = "a5", "pilot40m-v6-dv" = "a6", "pilot40m-v6-curriculum" = "a8" }
 control_tier = "pilot40m-v6-none"
 tree_arms = ["a4"]                                         # R11: read through the TREE view; UNREAD on a slice without that slice's passing tree gold control
@@ -321,7 +339,7 @@ bridge_tolerance = 0.02                                    # the deck's "within 
 bridge_reference = "s43f none e100"                        # [S43f]'s none, seed 1, epoch 100 — its sampler must EQUAL a1's (the scorer refuses otherwise): the l1seq re-draw (x064_draws/l1seq160/full1000) for an l1seq a1, the parallel headline (s43f_v1/score-headline) for a parallel one
 bridge_ci_decides = false                                  # R10 (2026-10-20): AS BUILT — |mean| <= bridge_tolerance decides over the statement-identical carried rows minus floor-solved targets; bridge_ci_inside is reported only (the scorer never gates on it)
 # ── R11 (2026-10-20): controls per (view, slice) — the text view's per slice above; A4's tree view its own
-control_views = { text = "controls/<slice>/{gold,corrupt} via v5e-score (eval.<stage>_gold_accept_frac.<slice>, eval.<stage>_corrupt_accepted.<slice>)", tree = "tools/measure/tree_gold_control.py --source sidecar per slice, read by tt-score (tt.gold_control)" }
+control_views = { text = "controls/<slice>/{gold,corrupt} via v5e-score (eval.<stage>_gold_accept_frac.<slice>, eval.<stage>_corrupt_accepted.<slice>)", tree = "tools/measure/tree_gold_control.py --source sidecar per slice, read by tt-score (tt.gold_control) and v5e-score (eval.<stage>_tree_gold_accept_frac.<slice>); its corrupt half --corrupt K per slice -> controls/<slice>/tree_corrupt/, read by v5e-score (eval.<stage>_tree_corrupt_accepted.<slice>)" }
 # ── R8 (2026-10-20): A2 (pad_norm = "content") — measure, then rescale; A2 launches only after the ratio is recorded
 a2_clip_norm_rule = "1.0 x median D_base/D_content on an A0 trunk checkpoint, measured before launch"
 a2_clip_norm_base = 1.0                                    # A0's clip_norm (configs/base.toml), the factor the ratio multiplies
@@ -354,6 +372,12 @@ required_measurements = [
   "eval.s50b_tree_gold_accept_frac.mathlib", "eval.s50b_tree_gold_accept_frac.p2m",
   "eval.s50b_tree_gold_accept_frac.ns_euler", "eval.s50b_tree_gold_accept_frac.init",
   "eval.s50b_tree_gold_accept_frac.std",
+  # R11's other half (WP-P3, 2026-10-25): the tree view's CORRUPT control per slice
+  # (tools/measure/tree_gold_control.py --source sidecar --corrupt K -> controls/<slice>/tree_corrupt/);
+  # accepting a near miss, leaving one unanswered, or absent, and a4 is UNREAD on the slice
+  "eval.s50b_tree_corrupt_accepted.mathlib", "eval.s50b_tree_corrupt_accepted.p2m",
+  "eval.s50b_tree_corrupt_accepted.ns_euler", "eval.s50b_tree_corrupt_accepted.init",
+  "eval.s50b_tree_corrupt_accepted.std",
   # R8: the ratio A2's clip_norm is rescaled by, measured on an A0 trunk checkpoint before A2 launches
   "train.a2_clip_ratio_median",
   # WP-H: the A1 bridge check (X-080, ruling (9)) on the mathlib slice — a1 vs v5e `none`
@@ -420,7 +444,9 @@ AN ARM IS UNREAD, and its verdict is `undecided`, if any of the following holds:
   than `corrupt_accepted_max`, or either control is absent (`controls/<slice>/`) — controls are per
   (VIEW, slice) (R11): the text arms share the text view's set, and a4 (the tree view) is UNREAD on a
   slice unless that slice's TREE gold control (`tt.gold_control`, the renderer -> tree_print ->
-  kernel-mode verify path) also accepts at least `gold_accept_frac_min`. Which arms are tree arms
+  kernel-mode verify path) also accepts at least `gold_accept_frac_min` AND its TREE corrupt control
+  (near misses of each gold tree, a pointer leaf moved to another slot) accepts at most
+  `corrupt_accepted_max` with every near miss judged. Which arms are tree arms
   is `tree_arms` (and any arm drawn by a TreeSampler); a tree arm unread on its own control leaves
   the other arms read.
 
@@ -453,9 +479,10 @@ pooled with it.
 arms = ["a0", "a1", "a2", "a4", "a5", "a6", "a8"]
 seeds = [1]
 # each key is that config's [run].tier: a0 configs/pilot40m-v6-none.toml, a1 -a1, a1b -a1b, a5 ar40m-v6, a6 -dv,
-# a8 -curriculum; PENDING (the config lands with a later package; tests/unit/test_v6_gates_draft.py holds an
-# allowlist that must be emptied then): a2 configs/pilot40m-v6-contentnorm.toml (WP-P2's tool, after R8's ratio),
-# a4 configs/pilot40m-v6-tree.toml (WP-P3). A job recording no listed tier is REFUSED.
+# a8 -curriculum, a4 configs/pilot40m-v6-tree.toml (WP-P3, 2026-10-25; R20: A4 = A0 + tree); PENDING (the
+# config lands with a later package; tests/unit/test_v6_gates_draft.py holds an allowlist that must be emptied
+# then): a2 configs/pilot40m-v6-contentnorm.toml (WP-P2's tool, after R8's ratio). A job recording no listed
+# tier is REFUSED.
 arms_by_tier = { "pilot40m-v6-none" = "a0", "pilot40m-v6-a1" = "a1", "pilot40m-v6-a1b" = "a1b", "pilot40m-v6-contentnorm" = "a2", "pilot40m-v6-tree" = "a4", "ar40m-v6" = "a5", "pilot40m-v6-dv" = "a6", "pilot40m-v6-curriculum" = "a8" }
 control_tier = "pilot40m-v6-none"
 tree_arms = ["a4"]                                         # R11: read through the TREE view; UNREAD on a slice without that slice's passing tree gold control
@@ -520,7 +547,7 @@ bridge_tolerance = 0.02                                    # the deck's "within 
 bridge_reference = "s43f none e100"                        # [S43f]'s none, seed 1, epoch 100 — its sampler must EQUAL a1's (the scorer refuses otherwise): the l1seq re-draw (x064_draws/l1seq160/full1000) for an l1seq a1, the parallel headline (s43f_v1/score-headline) for a parallel one
 bridge_ci_decides = false                                  # R10 (2026-10-20): AS BUILT — |mean| <= bridge_tolerance decides over the statement-identical carried rows minus floor-solved targets; bridge_ci_inside is reported only (the scorer never gates on it)
 # ── R11 (2026-10-20): controls per (view, slice) — the text view's per slice above; A4's tree view its own
-control_views = { text = "controls/<slice>/{gold,corrupt} via v5e-score (eval.<stage>_gold_accept_frac.<slice>, eval.<stage>_corrupt_accepted.<slice>)", tree = "tools/measure/tree_gold_control.py --source sidecar per slice, read by tt-score (tt.gold_control)" }
+control_views = { text = "controls/<slice>/{gold,corrupt} via v5e-score (eval.<stage>_gold_accept_frac.<slice>, eval.<stage>_corrupt_accepted.<slice>)", tree = "tools/measure/tree_gold_control.py --source sidecar per slice, read by tt-score (tt.gold_control) and v5e-score (eval.<stage>_tree_gold_accept_frac.<slice>); its corrupt half --corrupt K per slice -> controls/<slice>/tree_corrupt/, read by v5e-score (eval.<stage>_tree_corrupt_accepted.<slice>)" }
 # ── R8 (2026-10-20): A2 (pad_norm = "content") — measure, then rescale; A2 launches only after the ratio is recorded
 a2_clip_norm_rule = "1.0 x median D_base/D_content on an A0 trunk checkpoint, measured before launch"
 a2_clip_norm_base = 1.0                                    # A0's clip_norm (configs/base.toml), the factor the ratio multiplies

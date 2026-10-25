@@ -58,11 +58,22 @@ def _tc(**kw):
     return d
 
 
-def _detail(jobs, *, tree_control="default", arms=("a0", "a1", "a4"), **kw):
+def _tcc(**kw):
+    """R11's other half (WP-P3): the tree view's corrupt control, passing — no near miss accepted,
+    every one answered (`v5e_score.tree_corrupt_rows`; its refusals are test_eval_tree_corrupt_control.py's)."""
+    d = {"kind": "corrupt", "corrupt_k": 4, "n_targets": 40, "n_near_misses": 160, "n_excluded_no_pointer": 0,
+         "unanswered": 0, "accepted": 0, "source": "sidecar", "population_key": "mathlib",
+         "view_id": "v" * 64, "limit": None, "path": "controls/mathlib/tree_corrupt/control.json"}
+    d.update(kw)
+    return d
+
+
+def _detail(jobs, *, tree_control="default", tree_corrupt="default", arms=("a0", "a1", "a4"), **kw):
     d = {"population": {"names": NAMES, "sha": SHA, "final": True, "key": "mathlib", "view_id": "v" * 64},
          "floor": {"reachable": FLOOR, "battery": [], "n_unverified": 0}, "jobs": jobs, "conflicts": 0,
          "r9": {a: True for a in arms}, "controls": _controls(),
-         "tree_control": _tc() if tree_control == "default" else tree_control}
+         "tree_control": _tc() if tree_control == "default" else tree_control,
+         "tree_corrupt": _tcc() if tree_corrupt == "default" else tree_corrupt}
     d.update(kw)
     return d
 
@@ -100,8 +111,20 @@ def test_a_passing_tree_control_leaves_a4_read():
     r = _rows(_detail(_single_jobs()), _gate())
     assert r["eval.s43f_tree_gold_accept_frac.mathlib"]["measured"] == 1.0
     assert r["eval.s43f_tree_gold_accept_frac.mathlib"]["verdict"] == "pass"
+    assert r["eval.s43f_tree_corrupt_accepted.mathlib"]["verdict"] == "pass"
     assert r["eval.s43f_single_verdict.a4"]["measured"] == "better"
     assert r["eval.s43f_single_verdict.a1"]["measured"] == "better"
+
+
+def test_a_failing_tree_corrupt_control_leaves_a4_unread_and_a1_read():
+    """WP-P3: the tree view's NEGATIVE control gates a4 the way its gold control does — a near miss
+    accepted, or the control absent, and a4 is UNREAD; the text arm a1 is read as before."""
+    for tcc in (_tcc(accepted=1), None):
+        r = _rows(_detail(_single_jobs(), tree_corrupt=tcc), _gate())
+        assert r["eval.s43f_tree_corrupt_accepted.mathlib"]["verdict"] == "fail"
+        v4 = r["eval.s43f_single_verdict.a4"]
+        assert v4["measured"] == "undecided" and "tree_corrupt.mathlib" in v4["source"]
+        assert r["eval.s43f_single_verdict.a1"]["measured"] == "better"
 
 
 @pytest.mark.parametrize("why,tc,needle", [

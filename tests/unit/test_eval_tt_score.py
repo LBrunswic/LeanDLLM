@@ -36,8 +36,10 @@ def _manifest(arm, seed, *, epoch=100, init=None, bugs=0, printed=True, tier=Non
          "init_seed": seed if init is None else init,
          "checkpoint": {"epochs_completed": epoch, "run_epochs": 100, "run_seed": seed,
                         "run_tier": TIER[arm] if tier is None else tier},
-         "sampler": ({"class": "TreeSampler", "policy": "sequential", "temperature": 0.7,
-                      "ln": 1024, "render_safe": {"x": 1}} if tree else
+         # the TreeAr control is drawn in its own order (`preorder`: a causal tree model is refused
+         # by `TreeSampler` under any other); the tree arm under the pre-registered `sequential`
+         "sampler": ({"class": "TreeSampler", "policy": "preorder" if arm == "tree_ar" else "sequential",
+                      "temperature": 0.7, "ln": 1024, "render_safe": {"x": 1}} if tree else
                      {"class": "ConfidenceSampler", "syntax": "l1", "max_take_per_step": 1,
                       "steps": 512, "early_exit": True, "compact": True, "shared_memory": True,
                       "temperature": 0.7}),
@@ -286,6 +288,25 @@ def test_a_tree_arm_drawn_with_the_flat_sampler_is_refused():
         T.tt_measurements(_detail(jobs), PREREG)
 
 
+@pytest.mark.parametrize("arm,policy", [("tree", "frontier-random"), ("tree", None),
+                                        ("tree_ar", "sequential")])
+def test_a_tree_job_drawn_under_another_policy_than_the_pre_registered_one_is_refused(arm, policy):
+    """WP-M V13-02, ruling R22 (2026-10-25, option B+D): `tt_score.assign` refuses a tree arm's job
+    whose recorded sampler POLICY is not the pre-registered draw policy — `samplers.tree.policy`
+    (`sequential`) for the tree arm, the arm's own `tree_policy` (`preorder`) for the causal TreeAr
+    control — the way it refuses a wrong sampler CLASS: `v5e-draw --sampler tree` defaults to
+    `frontier-random`, and a K7 read on such draws was scored to a verdict with only the report-only
+    `tt.sampler_as_declared` row noticing. A job recording no policy is refused too."""
+    jobs = _campaign()
+    j = next(x for x in jobs if x.run_tier == TIER[arm])
+    smp = {k: v for k, v in j.manifest["sampler"].items() if k != "policy"}
+    j.manifest = {**j.manifest, "sampler": smp if policy is None else {**smp, "policy": policy}}
+    want = "preorder" if arm == "tree_ar" else "sequential"
+    with pytest.raises(ScoreError, match=rf"drawn under the {want!r} policy.*this job under {policy!r}"):
+        T.tt_measurements(_detail(jobs), PREREG)
+    assert T.declared_tree_policy(R, arm) == want
+
+
 # ══ report-only epochs ═══════════════════════════════════════════════════════════════════════════
 def test_report_only_epochs_never_decide():
     early = [_job(a, s, {t: (40 if a == "tree" else 0) for t in COMP}, epoch=e)
@@ -329,8 +350,10 @@ def test_report_only_inputs_absent_yield_no_row_and_present_yield_one():
     assert r["tt.sampler_as_declared"]["measured"]["tree.seed1"] == {
         "draws_per_target": {"declared": R.draws_per_target, "drawn": 40}}
     assert r["tt.sampler_as_declared"]["tol"] == "report-only"
-    # the TreeAr control is read at its own declared order (preorder), so 'sequential' differs
-    assert "policy" in r["tt.sampler_as_declared"]["measured"]["tree_ar.seed1"]
+    # the TreeAr control is read at its own declared order (preorder) — a job drawn otherwise is
+    # refused at assignment (R22), so the one difference left to report is the draw count
+    assert r["tt.sampler_as_declared"]["measured"]["tree_ar.seed1"] == {
+        "draws_per_target": {"declared": R.draws_per_target, "drawn": 40}}
 
 
 def test_pass128_needs_129_draws():

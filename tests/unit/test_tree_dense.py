@@ -131,6 +131,39 @@ def test_a_dense_map_file_loads_by_const(tmp_path):
     assert info["kinds"] == {"derived": 1, "identity": 1, "mismatch": 1}
 
 
+def test_tree_maps_reads_several_dump_directories_in_one_name_order(tmp_path, monkeypatch):
+    """`tree-maps --trees out/ out-heavy/` (the v6a dump's two directories; WP-P3): the rows of every
+    directory's files in ONE name order — the order `scmd.data.tree.build --trees` reads them in
+    (`build.tree_files`, the one rule) — and the meta names every directory. A module file in two of
+    them is refused. The forward map itself is stubbed (its checkout test is below)."""
+    def stub(rows, **kw):
+        return [{"id": r["id"], "kind": "identity", "repl": []} for r in rows]
+    monkeypatch.setattr(VD, "forward_renames", stub)
+
+    def dump(d: Path, mods):
+        d.mkdir()
+        for m in mods:
+            (d / f"{m}.jsonl").write_text(json.dumps({"id": f"gold:{m}", "c": len(m), "module": m,
+                                                      "src": "theorem t : True := trivial",
+                                                      "proof_off": 18}) + "\n", encoding="utf-8")
+        return d
+    a, b = dump(tmp_path / "out", ["M.B", "M.D"]), dump(tmp_path / "out-heavy", ["M.A", "M.CC"])
+    out = tmp_path / "maps.jsonl"
+    assert VD.main(["tree-maps", "--trees", str(a), str(b), "--release", "r", "--scmd-bench", "s",
+                    "--out", str(out)]) == 0
+    rows = [json.loads(ln) for ln in out.read_text(encoding="utf-8").splitlines()]
+    assert [r["module"] for r in rows] == ["M.A", "M.B", "M.CC", "M.D"]
+    meta = json.loads((tmp_path / "maps.jsonl.meta.json").read_text(encoding="utf-8"))
+    assert meta["trees"] == [str(a), str(b)] and meta["n_rows"] == 4
+    # one directory: the meta keeps the string it always wrote
+    VD.write_tree_maps(a, tmp_path / "one.jsonl", scmd_bench="s", release="r", log=lambda s: None)
+    assert json.loads((tmp_path / "one.jsonl.meta.json").read_text(encoding="utf-8"))["trees"] == str(a)
+    dump(tmp_path / "again", ["M.A"])
+    with pytest.raises(SystemExit, match=r"M\.A\.jsonl is in both"):
+        VD.write_tree_maps([a, b, tmp_path / "again"], tmp_path / "x.jsonl", scmd_bench="s",
+                           release="r", log=lambda s: None)
+
+
 # ── the producer, against a real scmd-bench checkout (skipped without one) ─────────────────────────
 CHECKOUTS = [Path.home() / "scmd-bench-lead" / "v6-wpd"]
 

@@ -209,6 +209,64 @@ def test_calls_are_packed_by_module_as_the_verifier_packs_them():
         assert all(mods.count(m) <= 4 for m in set(mods))
 
 
+def test_calls_hold_one_module_family_each_and_one_family_packs_as_before():
+    """The per-family memory policy (below) gives a call its family's caps, so — as `verify` packs
+    them — a call never mixes families: a P2M module never drags a mathlib batch up to 64 GB
+    workers. One family (every v5e pass) packs exactly as it did."""
+    from scmd.lean.v5e_verify import family_of_module
+
+    reqs = [{"id": i, "module": m} for i, m in enumerate(
+        ["Mathlib.A", "P2M.Sol.S_x", "Mathlib.B", "Init.Data.C", "P2M.Sol.S_y"])]
+    calls = TP.plan_calls(reqs)
+    assert all(len({family_of_module(r["module"]) for r in c}) == 1 for c in calls)
+    assert sorted(r["id"] for c in calls for r in c) == [0, 1, 2, 3, 4]
+    one = [{"id": i, "module": m} for i, m in enumerate(["A"] * 5 + ["B"] * 3 + ["C"])]
+    assert [[r["id"] for r in c] for c in TP.plan_calls(one, max_requests=6, max_per_module=4)] == \
+        [[0, 1, 2, 3], [4, 5, 6, 7, 8]]
+
+
+def test_the_bound_print_check_takes_the_verifiers_memory_policy(tmp_path, monkeypatch):
+    """R22 (P2M need/cap 64/64; WP-P5 owns `FAMILY_NEED_GB`, consumed here unchanged): with
+    `memory`, each tree_print call gets its modules' family's caps (`MemoryPolicy.caps_for`, never
+    above the run's maxima — `v5e_verify.bound_rowcheck`'s rule), and a tree whose module's family
+    needs more than the heavy cap the run can give it is answered `module_too_heavy` WITHOUT
+    starting a worker (`classify_print`: `tree_print_failed:module_too_heavy`), the print half of
+    `verify`'s up-front refusal. Without `memory` the three cap arguments go through as before."""
+    (tmp_path / TP.MODE_SOURCE).parent.mkdir(parents=True)
+    (tmp_path / TP.MODE_SOURCE).write_text("")
+    pins = SimpleNamespace(scmd_bench=str(tmp_path), spec="s", scmd_bench_commit="x")
+    seen = []
+
+    def fake_rowcheck(reqs, **kw):
+        seen.append(([r["module"] for r in reqs], kw["cap_gb"], kw["heavy_cap_gb"], kw["slice_cap_gb"]))
+        return ([{"id": r["id"], "module": r["module"], "status": "printed", "printed": ":= rfl"}
+                 for r in reqs], {"scmd_bench_commit": "x"})
+    monkeypatch.setattr(v5d_oracle, "rowcheck", fake_rowcheck)
+    small, big = VV.MemoryPolicy(6, 12, 16), VV.MemoryPolicy(24, 64, 64)
+    check = TP.bound_tree_rowcheck(pins, memory=small)
+    res, summary = check([{"id": 0, "module": "Init.Data.C"}])
+    assert seen[-1] == (["Init.Data.C"], *small.caps_for("init")) and summary["caps_gb"] == list(small.caps_for("init"))
+    res, summary = check([{"id": 2, "module": "P2M.Sol.S_x"}, {"id": 1, "module": "Mathlib.A"}])
+    assert seen[-1] == (["Mathlib.A"], *small.caps_for("mathlib"))
+    assert [r["id"] for r in res] == [2, 1], "answers in request order (check_bisect reads them so)"
+    heavy = res[0]
+    assert heavy["status"] == TP.TOO_HEAVY and "P2M.Sol.S_x" in heavy["why"]
+    assert TP.classify_print(heavy) == "tree_print_failed:module_too_heavy" and summary["module_too_heavy"] == 1
+    n = len(seen)
+    res, _ = check([{"id": 3, "module": "P2M.Sol.S_y"}])            # alone: no worker at all
+    assert len(seen) == n and res[0]["status"] == TP.TOO_HEAVY
+    TP.bound_tree_rowcheck(pins, memory=big)([{"id": 4, "module": "P2M.Sol.S_y"}])
+    assert seen[-1] == (["P2M.Sol.S_y"], *big.caps_for("p2m"))
+    TP.bound_tree_rowcheck(pins, cap_gb=5, heavy_cap_gb=7, slice_cap_gb=9)([{"id": 5, "module": "P2M.Sol.S_y"}])
+    assert seen[-1] == (["P2M.Sol.S_y"], 5, 7, 9)
+    # through print_trees: the refused tree is a named failure, never a print and never dropped
+    items = [TP.PrintItem(0, _target("t0", "P2M.Sol.S_x"), ["atom", "0"]),
+             TP.PrintItem(1, _target("t1", "Mathlib.A"), ["atom", "1"])]
+    out = TP.print_trees(items, check=TP.bound_tree_rowcheck(pins, memory=small))
+    assert out.for_item(0).failure == "tree_print_failed:module_too_heavy"
+    assert out.for_item(1).status == "printed"
+
+
 # ── the spawn path: K10's flag is inert unless asked for ────────────────────────────────────────
 def test_v5d_oracle_passes_the_request_timeout_only_when_asked(tmp_path, monkeypatch):
     bench = tmp_path / "bench"

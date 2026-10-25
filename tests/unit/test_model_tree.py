@@ -33,10 +33,14 @@ from scmd.model.encoder import ROLE_FIRST_KIND, ROLE_PAD  # noqa: E402
 from scmd.model.scmd import (  # noqa: E402
     MICRO_TREE,
     MICRO_V5E,
+    MICRO_V6,
+    MICRO_V6_TREE,
     PILOT_TREE,
     PILOT_TREE_ANC,
     PILOT_TREE_PE,
     PILOT_V5E,
+    PILOT_V6,
+    PILOT_V6_TREE,
     TIERS,
     TREE_INPUT_KEYS,
     TREE_MAX_CHILD,
@@ -208,22 +212,94 @@ def test_the_config_refuses_a_tree_knob_that_does_nothing_or_cannot_work(bad, ma
         cfg(**bad)
 
 
-def test_tree_with_core_shown_is_refused():
-    """WP-M V13-01: `core_shown` under `tree` was ACCEPTED and half-applied — the encoder anchors a
-    core token to the slot showing its constant and the flat `decoder_input` adds `core_input`, but
-    `tree_decoder_input` never did, so a tree model's core leaf read its static row alone. The pair
-    is refused until the maintainer decides whether an A4 tree tier reads a core leaf through
-    `core_input`. No registered tier or committed config combines the two (`test_v6m_b14.py`), so
-    no existing build moves."""
-    with pytest.raises(ValueError, match="tree with core_shown"):
-        cfg(n_core=4, anchor="late", core_shown=True)
-    # the natural A4 construction: a v6 tier (core shown) with PILOT_TREE's canvas
-    with pytest.raises(ValueError, match="maintainer's design question"):
-        replace(TIERS["pilot_v6"], tree=True, ln=PILOT_TREE.ln)
-    # the refusal is the PAIR's: the tree twin without the switch builds, the flat twin keeps it
-    twin = Scmd(cfg(n_core=4, anchor="late"))
-    assert twin.cfg.tree and twin.cfg.n_core == 4 and not twin.cfg.core_shown
-    assert replace(flat_of(twin.cfg), core_shown=True).core_shown
+N_CORE = 4
+
+
+def _core_models() -> tuple[Scmd, Scmd]:
+    """One set of weights with and without `core_shown` (both `anchor="late"`, `n_core = 4`), in
+    float64 so a difference of inputs is the added vector to 1e-12."""
+    on = Scmd(cfg(n_core=N_CORE, anchor="late", core_shown=True)).double().eval()
+    off = Scmd(cfg(n_core=N_CORE, anchor="late")).double().eval()
+    res = off.load_state_dict(on.state_dict(), strict=True)
+    assert res.missing_keys == [] and res.unexpected_keys == []
+    return on, off
+
+
+def _core_tree_batches(c: ScmdConfig) -> tuple[dict[str, Any], dict[str, Any], list[int], list[int]]:
+    """`enc_batch` / `tree_batch` with no stray core id, then: slot 0 SHOWS core constant 1 (it opens
+    with core id `V+1`, handle −1); in each canvas one leaf is core id `V+1` (shown) and one is
+    `V+2` (shown by no slot); no leaf points at slot 0. Returns the two leaf positions per row."""
+    bt, tb = enc_batch(c, real=5), tree_batch(c, real_slots=5)
+
+    def strip(x: Any) -> Any:
+        return torch.where((x >= c.vocab_size) & (x < c.v_out), torch.full_like(x, c.vocab_size - 1), x)
+    bt["target"], bt["premise"] = strip(bt["target"]), strip(bt["premise"])
+    bt["premise"][:, 0, 0] = c.vocab_size + 1
+    bt["slot_handle"][:, 0] = -1
+    canvas = tb["canvas"]
+    canvas = torch.where(canvas >= c.cons_base, canvas, strip(canvas))
+    # a pointer to slot 0 (the core-headed slot, handle −1) reads no index row under `core_shown`
+    # and row 0 without it (`test_model_v5e_core_shown.py`); point those leaves at slot 1 so the
+    # comparison isolates `core_input`
+    canvas = torch.where(canvas == c.v_out, torch.full_like(canvas, c.v_out + 1), canvas)
+    shown, unshown = [], []
+    for e in range(canvas.shape[0]):
+        leaves = [v for v in range(canvas.shape[1])
+                  if bool(tb["canvas_mask"][e, v]) and int(canvas[e, v]) < c.cons_base]
+        canvas[e, leaves[0]], canvas[e, leaves[1]] = c.vocab_size + 1, c.vocab_size + 2
+        shown.append(leaves[0])
+        unshown.append(leaves[1])
+    tb["canvas"] = canvas
+    return bt, tb, shown, unshown
+
+
+def test_a_core_leaf_reads_the_showing_slots_content_in_the_tree_decoder():
+    """Maintainer ruling R20 (2026-10-25): A4 = A0 + tree, so the tree decoder applies the shown
+    ambient core — `tree_with core_shown`, refused by WP-M V13-01 while `tree_decoder_input` skipped
+    `core_input`, is admitted, and a CORE LEAF's tree-decoder input gains exactly `ptr_in(pooled[0])`
+    for the slot showing its constant (the flat `decoder_input`'s term), while every other position —
+    a core leaf no slot shows, a token, a pointer, a constructor, a pad — is bit for bit the input
+    without the switch. The natural A4 construction (a v6 tier with the tree canvas) is a valid
+    config."""
+    replace(TIERS["pilot_v6"], tree=True, ln=PILOT_TREE.ln)          # no longer refused
+    on, off = _core_models()
+    c = on.cfg
+    assert c.tree and c.core_shown
+    bt, tb, shown, unshown = _core_tree_batches(c)
+    with torch.no_grad():
+        enc = encode(on, bt)
+        xa = on.tree_decoder_input(enc, tb)
+        xb = off.tree_decoder_input(replace(enc, slot_core=None), tb)
+        vec = on.ptr.ptr_in(enc.pooled)
+    assert torch.equal(enc.slot_core[:, 0], torch.full((2,), c.vocab_size + 1))
+    d = xa - xb
+    for e in range(2):
+        assert torch.allclose(d[e, shown[e]], vec[e, 0], rtol=0, atol=1e-12)
+        keep = [v for v in range(d.shape[1]) if v != shown[e]]
+        assert torch.equal(d[e, keep], torch.zeros_like(d[e, keep])), "a non-core position moved"
+        assert torch.equal(d[e, unshown[e]], torch.zeros_like(d[e, unshown[e]]))
+    assert float(vec[:, 0].abs().max()) > 0, "a zero content vector would make the check vacuous"
+    # the decoder output moves only through it: the same canvas without the shown core leaf
+    # decodes identically under the two switches
+    tb2 = dict(tb)
+    tb2["canvas"] = tb["canvas"].clone()
+    for e in range(2):
+        tb2["canvas"][e, shown[e]] = c.vocab_size - 1
+    with torch.no_grad():
+        assert torch.equal(on.decode_tree(enc, tb2), off.decode_tree(replace(enc, slot_core=None), tb2))
+        assert not torch.equal(on.decode_tree(enc, tb), off.decode_tree(replace(enc, slot_core=None), tb))
+
+
+def test_a_tree_model_without_core_shown_reads_no_core_input():
+    """The other side of R20: with the switch off (every pre-v6 tree tier), `core_input` is never
+    called — its `slot_core` precondition would raise on an `Encoded` carrying none."""
+    _, off = _core_models()
+    c = off.cfg
+    bt, tb, _s, _u = _core_tree_batches(c)
+    with torch.no_grad():
+        enc = encode(off, bt)
+        assert enc.slot_core is None
+        off.tree_decoder_input(enc, tb)
 
 
 def test_the_tree_fields_default_off_and_a_flat_model_has_no_tree_table():
@@ -263,7 +339,23 @@ def test_the_registered_tree_tiers_are_their_v5e_base_plus_the_tree_fields_only(
         SIDECAR_N_CONS + 64 + 80 + SIDECAR_N_SLOTS + 1 + 16 * 8)
 
 
-@pytest.mark.parametrize("tier", ["micro_tree", "pilot_tree", "pilot_tree_pe", "pilot_tree_anc"])
+def test_the_v6_tree_tiers_are_the_v6_tiers_plus_the_tree_fields_only():
+    """A4 on v6 (X-082; R20, 2026-10-25: A4 = A0 + tree): `pilot_v6_tree` / `micro_v6_tree` are
+    `PILOT_V6` / `MICRO_V6` — the shown ambient500 core, H = 1,024 — with the tree decoder and
+    nothing else, so the tree costs exactly what it costs on v5e and the core stays shown."""
+    for tree, base in ((MICRO_V6_TREE, MICRO_V6), (PILOT_V6_TREE, PILOT_V6)):
+        assert flat_of(tree) == base
+        assert (tree.tree_ln, tree.tree_pe, tree.anc_bias) == (1024, "struct", False)
+        assert (tree.n_core, tree.core_shown, tree.index_pool, tree.anchor) == (500, True, 1024, "late")
+        # WP-P4's R21 knob is the DV tiers' only: the tree tiers keep the shared init (None, inert)
+        assert tree.cross_att_init_std is None and base.cross_att_init_std is None
+    assert TIERS["micro_v6_tree"] is MICRO_V6_TREE and TIERS["pilot_v6_tree"] is PILOT_V6_TREE
+    assert supplied(PILOT_V6_TREE).expected_params() - PILOT_V6.expected_params() == \
+        supplied(PILOT_TREE).expected_params() - PILOT_V5E.expected_params()
+
+
+@pytest.mark.parametrize("tier", ["micro_tree", "pilot_tree", "pilot_tree_pe", "pilot_tree_anc",
+                                  "pilot_v6_tree", "micro_v6_tree"])
 def test_a_registered_tree_tier_carries_no_vocabulary_and_refuses_to_build_without_one(tier):
     """D25: `n_cons` / `n_slots` come from the sidecar's `TreeVocab`, never from a constant —
     stage 1's 586 / 2,024 did not match the built sidecar's 587 / 4,674. The registered tier is a
@@ -645,6 +737,52 @@ def test_micro_tree_pairs_with_micro_v5e_permutes_and_backpropagates():
 @pytest.mark.cpu_int
 def test_pilot_tree_builds_at_its_formula_and_has_no_K_axis():
     c = supplied(PILOT_TREE, r9_calibrate=False)
+    m = Scmd(c)
+    assert m.n_params() == c.expected_params()
+    m.assert_no_k_axis()
+
+
+@pytest.mark.cpu_int
+def test_micro_v6_tree_pairs_with_micro_v6_permutes_and_backpropagates():
+    """`micro_tree`'s checks on A4's v6 tier, whose canvas now carries core leaves the decoder reads
+    through `core_input` (R20): every shared parameter and R9's balance are `micro_v6`'s bitwise
+    (D15), and permuting the canvas STORAGE permutes the logits at `[S9]`'s fp32 bar — with real
+    core-headed slots and core leaves in the canvas, so the core term is inside the check."""
+    c = supplied(MICRO_V6_TREE)
+    flat, tree = _assert_paired(c)
+    assert tree.n_params() == c.expected_params()
+    tree.assert_no_k_axis()
+    bt = enc_batch(c, real=6)
+    bt["premise"][:, 0, 0] = c.vocab_size + 7               # slot 0 shows core constant 7
+    bt["slot_handle"][:, 0] = -1
+    tb = tree_batch(c, n=40, ln=48, real_slots=6)
+    for e in range(2):                                      # a shown and an unshown core leaf
+        leaves = [v for v in range(48) if bool(tb["canvas_mask"][e, v])
+                  and int(tb["canvas"][e, v]) < c.cons_base]
+        tb["canvas"][e, leaves[0]], tb["canvas"][e, leaves[1]] = c.vocab_size + 7, c.vocab_size + 9
+    tree.eval()
+    perm = torch.randperm(48, generator=torch.Generator().manual_seed(9))
+    with torch.no_grad():
+        enc = encode(tree, bt, q_len=48)
+        assert int((enc.slot_core == c.vocab_size + 7).sum()) == 2
+        base = tree.decode_tree(enc, tb)
+        moved = tree.decode_tree(encode(tree, bt, q_len=48), permute_storage(tb, perm))
+    real = permute_storage(tb, perm)["canvas_mask"]
+    want, got = base[:, perm][real], moved[real]
+    fin = torch.isfinite(want)
+    assert ((got[fin] - want[fin]).abs().max() / want[fin].abs().max()).item() < 1e-5
+    assert base.shape == (2, 48, c.v_out + c.k_max + c.n_cons)
+    tree.train()
+    out = tree.decode_tree(encode(tree, bt, q_len=48), tb)
+    tgt = torch.where(tb["canvas_mask"], torch.full_like(tb["canvas"], c.v_out + c.k_max + 3),
+                      torch.full_like(tb["canvas"], -100))
+    torch.nn.functional.cross_entropy(out.reshape(-1, out.shape[-1]), tgt.reshape(-1)).backward()
+    assert torch.count_nonzero(tree.tree_cons.weight.grad) > 0
+
+
+@pytest.mark.cpu_int
+def test_pilot_v6_tree_builds_at_its_formula_and_has_no_K_axis():
+    c = supplied(PILOT_V6_TREE, r9_calibrate=False)
     m = Scmd(c)
     assert m.n_params() == c.expected_params()
     m.assert_no_k_axis()

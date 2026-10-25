@@ -44,8 +44,9 @@ REFUSED OUTRIGHT (`ScoreError`), because each would otherwise be a silently mis-
 with no `run_tier` (a manifest older than this scorer, or a gold control — gold is read from
 `detail["gold"]`, never from `jobs`), one naming no pre-registered arm, one at a seed its arm does
 not declare, two jobs for one (arm, seed, epoch), a tree arm's job not drawn with `TreeSampler` or
-not rendered and printed (`require_text_layer`), and a flat arm's not drawn with the declared flat
-sampler class. Epochs 16 and 50 are REPORT-ONLY: per-arm pass@k tables and the e50 stop-for-cost
+not rendered and printed (`require_text_layer`), a tree arm's drawn under another sampler POLICY
+than the pre-registered one (`declared_tree_policy`; WP-M V13-02, ruling R22 2026-10-25), and a flat
+arm's not drawn with the declared flat sampler class. Epochs 16 and 50 are REPORT-ONLY: per-arm pass@k tables and the e50 stop-for-cost
 reading, never a decision. A job at any other epoch is listed as not read.
 """
 from __future__ import annotations
@@ -262,10 +263,25 @@ def parse_prereg(prereg: Mapping[str, Any]) -> Rules:
 
 
 # ══ assignment ═══════════════════════════════════════════════════════════════════════════════════
+def declared_tree_policy(R: Rules, arm: str) -> str | None:
+    """The draw policy a tree arm is pre-registered under: the causal TreeAr control's own
+    `tree_policy` (`preorder` — a causal tree model is refused by `TreeSampler` under any other), and
+    `samplers.tree.policy` (`sequential`) for every other tree arm. `tt.sampler_as_declared` reads the
+    same rule; `assign` refuses a job drawn otherwise."""
+    if R.arms[arm].get("causal") and "tree_policy" in R.arms[arm]:
+        return str(R.arms[arm]["tree_policy"])
+    pol = (R.samplers.get("tree") or {}).get("policy")
+    return None if pol is None else str(pol)
+
+
 def assign(jobs: Sequence[Job], R: Rules) -> dict[tuple[str, int, Any], Job]:
     """`(arm, seed, epochs_completed) -> Job`, REFUSING every job that cannot be placed (module
     docstring). The sampler class is checked here because a tree arm drawn flat, or a flat arm drawn
-    with another sampler, is not the comparison the rule was signed over."""
+    with another sampler, is not the comparison the rule was signed over — and so, for a tree arm,
+    is the sampler POLICY (WP-M V13-02, R22: `v5e-draw --sampler tree` defaults to `frontier-random`
+    while the signed rule draws `sequential`; a policy mismatch was scored to a K7/K8 verdict with only
+    the report-only `tt.sampler_as_declared` row recording it). A tree job recording no policy, or a
+    pre-registration declaring none, is refused too."""
     out: dict[tuple[str, int, Any], Job] = {}
     flat_cls = str((R.samplers.get("flat") or {}).get("class"))
     tree_cls = str((R.samplers.get("tree") or {}).get("class"))
@@ -286,6 +302,13 @@ def assign(jobs: Sequence[Job], R: Rules) -> dict[tuple[str, int, Any], Job]:
         if cls != want:
             raise ScoreError(f"{where}: arm {arm} is drawn with {want}, this job with {cls!r}")
         if arm in R.tree_arms:
+            want_pol = declared_tree_policy(R, arm)
+            got_pol = ((j.manifest or {}).get("sampler") or {}).get("policy")
+            if want_pol is None or got_pol != want_pol:
+                raise ScoreError(f"{where}: arm {arm} is pre-registered to be drawn under the {want_pol!r} "
+                                 f"policy ({PREREG_PATH} samplers.tree.policy, or the causal arm's "
+                                 f"tree_policy), this job under {got_pol!r}: not the comparison the rule "
+                                 "was signed over (R22 / WP-M V13-02; the launcher passes --tree-policy)")
             # scored on the PRINTED text: a raw tree job would read decode_error on every draw
             require_text_layer(j.manifest)
         key = (arm, int(j.seed), j.epochs_completed)
@@ -638,8 +661,8 @@ def tt_measurements(detail: Mapping[str, Any], prereg: Mapping[str, Any]) -> lis
     decl: dict[str, Any] = {}
     for (a, s), j in sorted(headline.items()):
         want_s = dict(R.samplers.get("tree" if a in R.tree_arms else "flat") or {})
-        if R.arms[a].get("causal") and "tree_policy" in R.arms[a]:
-            want_s["policy"] = R.arms[a]["tree_policy"]       # the TreeAr control's own order
+        if a in R.tree_arms:
+            want_s["policy"] = declared_tree_policy(R, a)      # the TreeAr control's own order
         have_s = (j.manifest or {}).get("sampler") or {}
         diff = {}
         for key, v in want_s.items():
@@ -668,4 +691,4 @@ def tt_measurements(detail: Mapping[str, Any], prereg: Mapping[str, Any]) -> lis
 
 
 __all__ = ["FIRES", "PREREG_PATH", "QUALIFIES", "Rules", "UNREAD", "assign", "card_ok",
-           "parse_prereg", "tt_measurements"]
+           "declared_tree_policy", "parse_prereg", "tt_measurements"]

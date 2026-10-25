@@ -312,15 +312,18 @@ def _host(root):
     return SimpleNamespace(data_root=str(root))
 
 
-def _population(monkeypatch, root, view_id, names_sha):
-    """Point `repo_root()` at `root`, holding a populations fixture whose `test1000` is drawn on
-    `view_id` — `population_sha` reads the committed v5e file through it."""
-    from scmd.train import tree as T
-    p = root / T.POPULATION_FIXTURE
+V5E_FIXTURE, V6_FIXTURE = "tests/fixtures/eval_populations_v5e.json", "tests/fixtures/eval_populations_v6.json"
+
+
+def _population(monkeypatch, root, view_id, names_sha, *, rel=V5E_FIXTURE, keys=("test1000",)):
+    """Point `repo_root()` at `root`, holding a populations fixture at `rel` whose populations `keys`
+    are drawn on `view_id` (`names_sha`: one sha for all, or a `{key: sha}` map) — `population_shas`
+    reads the committed fixtures through it."""
+    p = root / rel
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps({"populations": {T.POPULATION_KEY: {"view_id": view_id,
-                                                                "names_sha256": names_sha}}}),
-                 encoding="utf-8")
+    shas = names_sha if isinstance(names_sha, dict) else {k: names_sha for k in keys}
+    p.write_text(json.dumps({"populations": {k: {"view_id": view_id, "names_sha256": shas[k]}
+                                             for k in keys}}), encoding="utf-8")
     monkeypatch.setattr("scmd.common.paths.repo_root", lambda: root)
 
 
@@ -342,14 +345,14 @@ def test_the_sidecar_wiring_refusals(sidecar, tmp_path, monkeypatch):
         T.sidecar_vocab(host, SimpleNamespace(tree_sidecar="absent"))
     # without a view: the sidecar's own guard alone; its vocabulary is the build's
     assert T.sidecar_vocab(host, spec).sha() == T.load_sidecar(host, spec).vocab.sha()
-    # the population pin: the committed fixture's test1000 must be drawn on the run's view
+    # the population pin: a committed fixture must be drawn on the run's view (chosen BY the view)
     _population(monkeypatch, tmp_path / "repo", "W" * 64, "P" * 64)
-    with pytest.raises(T.TreeError, match="was drawn on view WWWWWWWWWWWWWWWW"):
-        T.population_sha(view)
-    with pytest.raises(T.TreeError, match="was drawn on view"):
+    with pytest.raises(T.TreeError, match="no committed population fixture was drawn on view VVVVVVVVVVVVVVVV"):
+        T.population_shas(view)
+    with pytest.raises(T.TreeError, match="no committed population fixture was drawn on view"):
         T.load_sidecar(host, spec, view=view)
     _population(monkeypatch, tmp_path / "repo2", "V" * 64, "P" * 64)
-    assert T.population_sha(view) == "P" * 64
+    assert T.population_shas(view) == ("tests/fixtures/eval_populations_v5e.json", {"test1000": "P" * 64})
     loaded = T.load_sidecar(host, spec, view=view, verify=True)
     assert loaded.vocab.sha() == T.sidecar_vocab(host, spec).sha()
     # a sidecar built for another population, or on another view, is refused as a TreeError
@@ -363,6 +366,66 @@ def test_the_sidecar_wiring_refusals(sidecar, tmp_path, monkeypatch):
     _population(monkeypatch, tmp_path / "repo4", "V" * 64, "P" * 64)
     with pytest.raises(T.TreeError, match="built on a different view"):
         T.load_sidecar(host, spec, view=other)
+
+
+def test_the_population_fixture_is_chosen_by_the_view(sidecar, tmp_path, monkeypatch):
+    """WP-M V13-07 / R20: the fixture a tree run pins is the committed one DRAWN ON ITS VIEW — the
+    v5e fixture (`test1000`) for the v5e view, the v6 fixture (one population per slice) for a v6
+    view — never a module constant, so a v6 `TreeSource` stops refusing its own view. A fixture whose
+    populations straddle two views, two fixtures drawn on one view, and none at all are refused by
+    name; and a v6 sidecar (`population_shas`, every slice pinned) loads through `load_sidecar`."""
+    from types import SimpleNamespace
+
+    from scmd.train import tree as T
+
+    out, view = sidecar
+    slices = ("init", "mathlib", "ns_euler", "p2m", "std")
+    shas = {k: k[0].upper() * 64 for k in slices}
+    root = tmp_path / "repo"
+    _population(monkeypatch, root, "A" * 64, "P" * 64)                       # v5e: another view
+    _population(monkeypatch, root, "V" * 64, shas, rel=V6_FIXTURE, keys=slices)
+    assert T.population_shas(view) == (V6_FIXTURE, shas)
+    v5e_view = SimpleNamespace(manifest={"view": {"view_id": "A" * 64}})
+    assert T.population_shas(v5e_view) == (V5E_FIXTURE, {"test1000": "P" * 64})
+    # a v6 sidecar pins every slice: it loads on its view; one missing a slice is refused
+    mp = out / "manifest.json"
+    m = json.loads(mp.read_text(encoding="utf-8"))
+    del m["population_sha"]
+    mp.write_text(json.dumps({**m, "population_shas": shas}), encoding="utf-8")
+    host, spec = _host(tmp_path), SimpleNamespace(tree_sidecar="side")
+    assert T.load_sidecar(host, spec, view=view, verify=True).population_shas() == frozenset(shas.values())
+    mp.write_text(json.dumps({**m, "population_shas": {k: v for k, v in shas.items() if k != "std"}}),
+                  encoding="utf-8")
+    with pytest.raises(T.TreeError, match="built for populations"):
+        T.load_sidecar(host, spec, view=view)
+    # refusals: a fixture straddling two views; two fixtures on one view; none
+    _population(monkeypatch, root, "V" * 64, shas, rel="tests/fixtures/eval_populations_v6b.json",
+                keys=slices)
+    with pytest.raises(T.TreeError, match="2 committed population fixtures were drawn on view VVVV"):
+        T.population_shas(view)
+    (root / "tests/fixtures/eval_populations_v6b.json").unlink()
+    doc = json.loads((root / V6_FIXTURE).read_text(encoding="utf-8"))
+    doc["populations"]["std"]["view_id"] = "W" * 64
+    (root / V6_FIXTURE).write_text(json.dumps(doc), encoding="utf-8")
+    with pytest.raises(T.TreeError, match=r"\['std'\] were drawn on another view"):
+        T.population_shas(view)
+    (root / V6_FIXTURE).unlink()
+    with pytest.raises(T.TreeError, match="no committed population fixture"):
+        T.population_shas(view)
+
+
+def test_the_committed_fixtures_are_the_ones_the_rule_reads():
+    """The rule's file list against the repository: the v5e fixture's `test1000` is drawn on the v5e
+    view, and every v6 fixture holds one population per `V6_SLICES` name, all on one view."""
+    from scmd.common.schemas import V6_SLICES
+    from scmd.train import tree as T
+
+    files = T.population_fixture_files()
+    assert files[0] == REPO / V5E_FIXTURE and REPO / V6_FIXTURE in files
+    for f in files[1:]:
+        pops = json.loads(f.read_text(encoding="utf-8"))["populations"]
+        assert sorted(pops) == sorted(V6_SLICES), f
+        assert len({e["view_id"] for e in pops.values()}) == 1, f
 
 
 def test_model_config_supplies_the_sidecars_vocabulary_and_refuses_a_flat_tier(sidecar, tmp_path):

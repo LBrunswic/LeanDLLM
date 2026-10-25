@@ -573,3 +573,164 @@ def test_prune_reaches_a_fixpoint_through_dead_children(built):
     out, why = VB.prune_unexpandable(vocab, ac, al)
     assert c not in out[s] and why["dead_child"] >= 1
     assert why["no_arity"] == why["missing_child"] == 0          # the vocab is already pruned
+
+
+# ── `build.main` end to end over a fake view (WP-M V13-07; R20, R11: population pins per slice) ────
+#
+# `main` was measure-only (V13-05): the population pin it records had no unit coverage, and the v6
+# fixture (one population per slice, no `test1000`) died in it with a raw KeyError. Here it runs over
+# the fixture rows, written one `<module>.jsonl` per module, against a stand-in for `Shard2`
+# (monkeypatched: `scmd/data/view/*.py` is frozen for the v6b build and is not touched), in process
+# (`--jobs 1`), with the repository's cst2k (the fixture's tokenizer id).
+
+
+class _MainView:
+    """What `build.main` reads off a `Shard2`: `dir`, `manifest`, `const`, `ex("proof", i)`."""
+
+    def __init__(self, d: Path, doc, view_id: str = "V" * 64):
+        d.mkdir(parents=True, exist_ok=True)
+        self.dir = d
+        self.const = np.asarray([int(r["tree"]["c"]) for r in doc["rows"]], dtype=np.int64)
+        self._proofs = [r["proof"] for r in doc["rows"]]
+        (d / "manifest.json").write_text(json.dumps({"view_id": view_id}), encoding="utf-8")
+        (d / "splits.json").write_text(json.dumps({"assignment_by_id": {
+            str(int(r["tree"]["c"])): r["assignment"] for r in doc["rows"]}}), encoding="utf-8")
+        self.manifest = {"view": {"view_id": view_id},
+                         "tokenizer": {"tokenizer_id": doc["tokenizer_id"], "artifact": None},
+                         "files": {"examples/const.i64": "a" * 64, "examples/proof_holes.i32": "b" * 64}}
+
+    def ex(self, key, i):
+        assert key == "proof"
+        return np.asarray(self._proofs[i], dtype=np.int32)
+
+
+def _write_trees(d: Path, rows, modules=None) -> Path:
+    """`rows`' tree rows as one `<module>.jsonl` per module (only `modules`, when given)."""
+    d.mkdir(parents=True, exist_ok=True)
+    by: dict[str, list] = {}
+    for r in rows:
+        by.setdefault(r["tree"]["module"], []).append(r["tree"])
+    for m, ts in by.items():
+        if modules is None or m in modules:
+            (d / f"{m}.jsonl").write_text("".join(json.dumps(t, ensure_ascii=False) + "\n" for t in ts),
+                                          encoding="utf-8")
+    return d
+
+
+def _pop_fixture(p: Path, entries: dict) -> Path:
+    p.write_text(json.dumps({"format": "scmd-v6-population/1", "populations": entries}), encoding="utf-8")
+    return p
+
+
+def _entry(cs, view_id="V" * 64, sha=None):
+    names = sorted(f"n{c}" for c in cs)
+    return {"view_id": view_id, "names": names, "const_ids": [int(c) for c in cs], "n": len(cs),
+            "names_sha256": sha or __import__("hashlib").sha256("\n".join(names).encode()).hexdigest()}
+
+
+@pytest.fixture()
+def main_view(doc, tmp_path, monkeypatch):
+    view = _MainView(tmp_path / "view", doc)
+    monkeypatch.setattr("scmd.data.view.shard2.Shard2", lambda path, **kw: view)
+    return view
+
+
+def _main(view, trees, out, pops, *extra):
+    argv = ["--view", str(view.dir), "--trees", *[str(t) for t in trees], "--out", str(out),
+            "--populations", str(pops), "--jobs", "1", *extra]
+    assert B.main(argv) == 0
+    return json.loads((Path(out) / "manifest.json").read_text(encoding="utf-8"))
+
+
+def test_build_refuses_a_population_fixture_without_its_key(doc, main_view, tmp_path):
+    """V13-07's Close-by: a fixture lacking the population the caller names is a NAMED refusal, never
+    a KeyError — and so are a fixture with no populations, an entry missing a field the pin needs, and
+    an entry drawn on another view. Each refuses before any pass runs (no tree file is read)."""
+    trees = _write_trees(tmp_path / "trees", doc["rows"])
+    cs = [int(r["tree"]["c"]) for r in doc["rows"]]
+    v6 = _pop_fixture(tmp_path / "v6.json", {"mathlib": _entry(cs[:3]), "p2m": _entry(cs[3:5])})
+    with pytest.raises(SystemExit, match=r"has no population \['test1000'\].*it has \['mathlib', 'p2m'\]"):
+        B.main(["--view", str(main_view.dir), "--trees", str(trees), "--out", str(tmp_path / "o"),
+                "--populations", str(v6), "--population-keys", "test1000", "--jobs", "1"])
+    empty = _pop_fixture(tmp_path / "empty.json", {})
+    with pytest.raises(SystemExit, match="no populations"):
+        _main(main_view, [trees], tmp_path / "o", empty)
+    lacking = _entry(cs[:3])
+    del lacking["const_ids"]
+    with pytest.raises(SystemExit, match=r"population 'mathlib' .*lacks \['const_ids'\]"):
+        _main(main_view, [trees], tmp_path / "o", _pop_fixture(tmp_path / "l.json", {"mathlib": lacking}))
+    with pytest.raises(SystemExit, match="population 'p2m' was drawn on view WWWWWWWWWWWWWWWW"):
+        _main(main_view, [trees], tmp_path / "o", _pop_fixture(
+            tmp_path / "w.json", {"mathlib": _entry(cs[:3]), "p2m": _entry(cs[3:5], "W" * 64)}))
+    assert not (tmp_path / "o").exists()
+
+
+def test_build_pins_every_population_of_the_fixture_and_reports_each(doc, main_view, tmp_path):
+    """R11 / R20: a v6 fixture (one population per slice) is pinned WHOLE — `population_shas` maps
+    each key to its `names_sha256`, the report has one block per population — and `TreeShard` accepts
+    any pinned sha, refusing one that is not. A v6 sidecar carries no scalar `population_sha` (there
+    is no one population); `--population-keys` pins a named subset."""
+    trees = _write_trees(tmp_path / "trees", doc["rows"])
+    cs = [int(r["tree"]["c"]) for r in doc["rows"]]
+    ents = {"mathlib": _entry(cs[:3]), "p2m": _entry(cs[3:5]), "std": _entry(cs[5:6])}
+    m = _main(main_view, [trees], tmp_path / "side", _pop_fixture(tmp_path / "v6.json", ents))
+    assert m["population_shas"] == {k: e["names_sha256"] for k, e in ents.items()}
+    assert "population_sha" not in m
+    rep = m["report"]["populations"]
+    assert sorted(rep) == ["mathlib", "p2m", "std"]
+    assert [rep[k]["n"] for k in ("mathlib", "p2m", "std")] == [3, 2, 1]
+    assert all(rep[k]["ok"] + len(rep[k]["root_escapes"]) == rep[k]["n"] for k in rep)
+    assert "test1000" not in m["report"] and "positions_test1000" not in m["report"]["canvas"]
+    assert m["report"]["join"]["with_tree_row"] == len(cs)
+    for k in ents:
+        TreeShard(tmp_path / "side", view=main_view, population_sha=ents[k]["names_sha256"], verify=True)
+    with pytest.raises(SidecarMismatch, match="built for populations"):
+        TreeShard(tmp_path / "side", population_sha="Q" * 64)
+    sub = _main(main_view, [trees], tmp_path / "side2", _pop_fixture(tmp_path / "v6b.json", ents),
+                "--population-keys", "p2m")
+    assert sub["population_shas"] == {"p2m": ents["p2m"]["names_sha256"]}
+
+
+def test_build_keeps_the_v5e_single_population_field(doc, main_view, tmp_path):
+    """The v5e shape (`test1000` alone) still writes the scalar `population_sha` it always wrote, and
+    the `test1000` report keys, beside `population_shas`; and a sidecar whose manifest carries ONLY
+    the scalar (every sidecar built before R20) still loads and checks its pin."""
+    trees = _write_trees(tmp_path / "trees", doc["rows"])
+    cs = [int(r["tree"]["c"]) for r in doc["rows"]]
+    e = _entry(cs[:4])
+    m = _main(main_view, [trees], tmp_path / "side", _pop_fixture(tmp_path / "v5e.json", {"test1000": e}))
+    assert m["population_sha"] == e["names_sha256"] and m["population_shas"] == {"test1000": e["names_sha256"]}
+    assert m["report"]["test1000"]["n"] == 4 and "positions_test1000" in m["report"]["canvas"]
+    assert "forbidden_rows_test1000" in m["report"]["legality"]
+    # an old manifest: no `population_shas`
+    mp = tmp_path / "side" / "manifest.json"
+    old = json.loads(mp.read_text(encoding="utf-8"))
+    del old["population_shas"]
+    mp.write_text(json.dumps(old), encoding="utf-8")
+    TreeShard(tmp_path / "side", population_sha=e["names_sha256"])
+    with pytest.raises(SidecarMismatch, match="built for population"):
+        TreeShard(tmp_path / "side", population_sha="Q" * 64)
+
+
+def test_build_reads_several_tree_directories_as_one(doc, main_view, tmp_path):
+    """`--trees out/ out-heavy/` (the v6a dump's two directories): the files of every directory, in
+    one name order, are the source — the sidecar's arrays and `tree_source_sha` are the single
+    directory's — and a module dumped in two of them is refused (which copy is current is not the
+    build's to guess), as is a directory with no dump file."""
+    mods = sorted({r["tree"]["module"] for r in doc["rows"]})
+    one = _write_trees(tmp_path / "one", doc["rows"])
+    a = _write_trees(tmp_path / "a", doc["rows"], set(mods[::2]))
+    b = _write_trees(tmp_path / "b", doc["rows"], set(mods[1::2]))
+    pops = _pop_fixture(tmp_path / "p.json", {"mathlib": _entry([int(doc["rows"][0]["tree"]["c"])])})
+    m1 = _main(main_view, [one], tmp_path / "s1", pops)
+    m2 = _main(main_view, [a, b], tmp_path / "s2", pops)
+    assert m2["tree_files"] == m1["tree_files"] == len(mods)
+    assert m2["tree_source_sha"] == m1["tree_source_sha"]
+    assert m2["tree_source"] == [str(a), str(b)] and m1["tree_source"] == str(one)
+    assert {k: v for k, v in m2["files"].items()} == m1["files"]
+    _write_trees(tmp_path / "dup", doc["rows"], {mods[0]})
+    with pytest.raises(SystemExit, match=rf"{mods[0]}\.jsonl is in both"):
+        _main(main_view, [one, tmp_path / "dup"], tmp_path / "s3", pops)
+    (tmp_path / "nothing").mkdir()
+    with pytest.raises(SystemExit, match="no <module>.jsonl"):
+        _main(main_view, [one, tmp_path / "nothing"], tmp_path / "s4", pops)
