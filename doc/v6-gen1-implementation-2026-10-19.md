@@ -1137,8 +1137,15 @@ verifier's two rulings and the draw → verify → score launcher `tools/v6_draw
   narrowed to its option spellings (the v6a release's ok gold refused: 30 → 1) plus V11-06's tokens; the
   draw → verify → score launcher `tools/v6_draw_queue.py` (per-arm samplers, controls once per view, X-087's
   draws on a0, the epoch-16 `v5e-ptr`, GAP-M7-008's one-card rule, write-once schema-2 queues).
-- **WP-P6** (running at this commit): A6 read inside the main campaign (DV-view controls per slice), a
-  DvSampler early exit, a view check on existing tree controls.
+- **WP-P6** (merged after the record's last commit; report `/data/scmd/scratch/v6/wp-p/p6/REPORT.md`): a6 is
+  read against a0 INSIDE the main campaign — `controls/<slice>/dv_{gold,corrupt}/` scored as
+  `eval.<stage>_dv_{gold_accept_frac,corrupt_accepted}.<slice>` (a failing DV control leaves only the DV arms
+  unread), an A6 draw records its BASE (the shown non-stub entries; without it `--citations on` refused every
+  A6 job) and carries A0's slice population by name (same `population_sha` as a0); the launcher draws a6
+  into the main campaign and refuses a foreign control on disk (text, DV, tree); DvSampler's exact early
+  exit (`--early-exit`, off by default, refused at T > 0 with steps < Ly; bitwise-proven). Ruling owed: A6's
+  BASE excludes R13's stubs. Also: `test_model_tree[over0]` now fails deterministically on node1 (1.17e-5
+  against its 1e-5 bar, at the base too) — for the tree-compile owner.
 
 **Open after WP-P, by owner.** *External:* the v6b view (r2); scmd-bench's links sidecar for the v6b
 release (A6's view refuses at `links-check` without it: 119 covered rows differ from v6a's). *The
