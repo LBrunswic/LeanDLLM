@@ -13,6 +13,7 @@ TWO STANZAS (R19, 2026-10-25): `[S50]` is the 1x read (each arm's cooldown branc
 """
 from __future__ import annotations
 
+import functools
 import re
 import tomllib
 from pathlib import Path
@@ -336,6 +337,54 @@ def _tier_of(arm: str) -> str:
     return {v: k for k, v in t.items()}[arm]
 
 
+#: Which checkpoint of an arm's run a campaign reads: the 1x branch's last ([S50]'s headline), the
+#: trunk's last ([S50b]'s), the trunk's epoch-16 (the stop clause's `v5e-ptr`) and the trunk's OWN
+#: epoch-E1 checkpoint (a whole epoch, never a headline: its `run_epochs` is E3).
+READ_OF_STAGE = {"S50": "1x", "S50b": "3x"}
+
+
+@functools.lru_cache(maxsize=None)
+def _checkpoint_record_json(arm: str, which: str) -> str:
+    """The checkpoint record `v5e-draw` keeps for `arm`'s `which` checkpoint, built by the REAL
+    `v5e_cli._checkpoint` from the arm's own config and a STEP — never hand-written (WP-M's probe
+    `p2_score_endpoints.py`, turned into the test: the draft's old campaign wrote
+    `{"epochs_completed": 24, "run_epochs": 24}`, a record no v6 checkpoint could have). The config is
+    the arm's tier's file; a PENDING tier (A2, A4: `PENDING_TIERS`) borrows A0's with `run.tier` set,
+    which changes nothing the record's epochs read. Only the weights load is stubbed."""
+    import argparse
+    import json
+    from types import SimpleNamespace
+    from unittest import mock
+
+    from scmd.eval import smoke
+    from scmd.eval import v5e_cli as V
+    from scmd.train.loop import epoch_schedule
+    from scmd.train.run import RunSpec
+
+    tier = _tier_of(arm)
+    cfg = _config_tiers().get(tier)
+    sets = ["seed=1"] + ([] if cfg else [f"run.tier={tier}"])
+    path = REPO / "configs" / (cfg or "pilot40m-v6-none.toml")
+    trunk = RunSpec.load(path, sets)
+    s = epoch_schedule(trunk.n_examples, trunk.micro_batch * trunk.accum_steps)
+    spec = RunSpec.load(path, sets + s.branch_overrides()) if which == "1x" else trunk
+    step = {"1x": s.read_1x, "3x": s.read_3x, "16": s.stop16, "mid": s.read_1x}[which]
+    stand_in = {"n_rows": 1, "rows_sha": "0" * 64}
+    cr = spec.train_config(tokens_per_example=1000, corpus_id="c",
+                           train_rows=stand_in if spec.train_families else None,
+                           subsample_rows=stand_in if spec.train_subsample else None).resolved()
+    meta = SimpleNamespace(config_resolved=cr, step=step, ema_decay=0.999, ema_n_updates=step,
+                           host="h", git_sha="0" * 40)
+    with mock.patch.object(smoke, "load_eval_model", lambda *a, **k: (object(), object(), meta)):
+        rec = V._checkpoint(None, argparse.Namespace(run=f"r-{arm}", step=step), spec, "cpu")[3]
+    return json.dumps(rec)
+
+
+def _checkpoint_record(arm: str, which: str) -> dict:
+    import json
+    return json.loads(_checkpoint_record_json(arm, which))
+
+
 def _tree_control(names, *, accepted=None, **kw):
     """tools/measure/tree_gold_control.py's control.json for the mathlib slice (the fields read)."""
     n = len(names)
@@ -355,14 +404,19 @@ def _verdict_meta(path, rule):
 
 def _draft_campaign(tmp_path, *, ref_sampler="l1seq/steps=512/T=0.7", ref_a1_offset=0,
                     with_controls=True, corrupt_accepts=0, sampler_of=None,
-                    tree_control="default", solved=None, rule="on", draws_base=True):
+                    tree_control="default", solved=None, rule="on", draws_base=True, ptr=True,
+                    reads=(STAGE,), stage=STAGE):
     """A synthetic one-seed v6 campaign on the mathlib slice: every labelled arm (`SOLVED`: the
     family a0/a1/a2/a4/a5/a6/a8 and the control a1b; 40 draws each, a5 and a6 under their own sampler
     classes), an
     ablated a0 job, the slice's gold/corrupt controls, a4's TREE gold control
     (`controls/mathlib/tree_gold/control.json`, R11; None = absent, a dict = that doc), a
     population fixture whose mathlib entry carries `carry_entries`, and a reference
-    per_target.jsonl for the bridge. Every job records its arm's REAL tier (`_tier_of`).
+    per_target.jsonl for the bridge. Every job records its arm's REAL tier (`_tier_of`) and the
+    checkpoint record the REAL `_checkpoint` builds for the read each stage in `reads` names
+    (`READ_OF_STAGE`, or a `which` of `_checkpoint_record` directly: "mid" is the trunk's own
+    epoch-E1 checkpoint); the jobs of several reads share one draws/ tree, as a real campaign's
+    endpoints do. `stage` is the stanza the returned argv scores.
 
     `rule` is the accept rule every verdict file's meta records (S50 #20: "on", "off", or None for
     no meta). Under "on" every draw record and verdict line carries a BASE digest (one per job), and
@@ -398,16 +452,17 @@ def _draft_campaign(tmp_path, *, ref_sampler="l1seq/steps=512/T=0.7", ref_a1_off
     camp = tmp_path / "c"
     verdicts = []
     solved_of = {**SOLVED, **(solved or {})}
-    ep = tomllib.loads(DRAFT.read_text(encoding="utf-8"))[STAGE]["thresholds"]["epochs"]
     for arm, solved in solved_of.items():
-        for abl in ((None, "deps_removed") if arm == "a0" else (None,)):
+        for read, abl in [(r, a) for r in reads for a in ((None, "deps_removed") if arm == "a0" else (None,))]:
+            ck = _checkpoint_record(arm, READ_OF_STAGE.get(read, read))
+            ep = ck["epochs_completed"]
             d = camp / "draws" / arm / "seed1" / (f"epoch{ep}" if abl is None else f"epoch{ep}-deps_removed")
             rows = []
-            bdg = (f"{arm}-{abl}".ljust(16, "0")[:16]) if rule == "on" else None
+            bdg = (f"{arm}-{abl}-{ep}".ljust(16, "0")[:16]) if rule == "on" else None
             for tname in names:
                 for j in range(40):
                     shared = rule == "on" and abl == "deps_removed"
-                    txt = f":= {arm} {None if shared else abl} {tname} {j}"
+                    txt = f":= {arm} {None if shared else abl} {ep} {tname} {j}"
                     rows.append({"target": tname, "draw": j, "text": txt, "proof_sha": proof_sha(txt),
                                  "decode_error": None,
                                  **({"base": bdg} if bdg is not None and draws_base else {})})
@@ -419,7 +474,7 @@ def _draft_campaign(tmp_path, *, ref_sampler="l1seq/steps=512/T=0.7", ref_a1_off
             _write_job(d, rows, {"arm": "none", "seed": 1, "draw_identity": "h|cuda:0|c",
                                  "population_sha": sha, "run_tier": _tier_of(arm),
                                  "sampler": _sampler_of(arm, sampler_of),
-                                 "checkpoint": {"epochs_completed": ep, "run_epochs": ep},
+                                 "checkpoint": ck,
                                  # a tree job is scored only through its printed text layer
                                  **({"printed_by": {"tool": "v5e-print-trees (synthetic)"}}
                                     if _sampler_of(arm, sampler_of).get("class") == "TreeSampler" else {}),
@@ -461,7 +516,16 @@ def _draft_campaign(tmp_path, *, ref_sampler="l1seq/steps=512/T=0.7", ref_a1_off
                                        "lean_core.seed1.e100": [40, 9]}) + "\n" for t in names))
     r9 = tmp_path / "r9.json"
     r9.write_text(json.dumps({a: True for a in solved_of if a != "a1b"}))
-    argv = ["v5e-score", "--campaign", str(camp), "--gates", str(gates), "--stage", STAGE,
+    if ptr:
+        # the stop clause: one `v5e-ptr` record per arm at its trunk's epoch-16 checkpoint, carrying
+        # what `cmd_v5e_ptr` writes — the VIEW's arm (`none` for every flat v6 arm) and the run tier
+        (camp / "ptr").mkdir()
+        for arm in solved_of:
+            (camp / "ptr" / f"{arm}.seed1.json").write_text(json.dumps(
+                {"arm": "none", "seed": 1, "run_tier": _tier_of(arm), "ratio": 0.8, "pred_share": 0.08,
+                 "gold_share": 0.1, "n_rows": 10, "n_real_masked": 100,
+                 "checkpoint": _checkpoint_record(arm, "16")}))
+    argv = ["v5e-score", "--campaign", str(camp), "--gates", str(gates), "--stage", stage,
             "--population", str(fx), "--population-key", "mathlib", "--r9", str(r9),
             "--bridge-reference", str(ref), "--bridge-reference-sampler", ref_sampler]
     return argv, names
@@ -523,8 +587,7 @@ def test_the_draft_scores_a_synthetic_one_seed_campaign_through_v5e_score(draft,
     assert any(p.endswith("draws.jsonl") for p in prov["measured"]["files"])
     required = set(draft[STAGE]["required_measurements"])
     other_slices = {k for k in required if k.split(".")[-1] in ("p2m", "ns_euler", "init", "std")}
-    not_here = {k for k in required if k.startswith("eval.s50_pointer_emission_ratio_epoch16.")
-                or k == "eval.s50_pass128"} | other_slices   # no ptr files; 40 draws < 129; one slice run
+    not_here = {"eval.s50_pass128"} | other_slices          # 40 draws < 129; one slice run
     # R11's tree control is tt-score's row and R8's ratio pad_norm_content.py's, never v5e-score's
     not_here |= {"tt.gold_control", "train.a2_clip_ratio_median"}
     assert required - not_here <= set(rows), sorted(required - not_here - set(rows))
@@ -532,6 +595,11 @@ def test_the_draft_scores_a_synthetic_one_seed_campaign_through_v5e_score(draft,
     e = t["epochs"]
     assert set(per[0]) == {"target", "floor", "a0+deps_removed.seed1.e%d" % e,
                            *(f"{a}.seed1.e{e}" for a in SOLVED)}
+    # V12-07: every arm's epoch-16 pointer row, keyed by its arms_by_tier label (every record's
+    # VIEW arm is `none`), a1b's too (reported; the stop clause names the family's)
+    for a in SOLVED:
+        assert rows[f"eval.s50_pointer_emission_ratio_epoch16.{a}.seed1"]["verdict"] == "pass", a
+    assert "eval.s50_pointer_emission_ratio_epoch16.none.seed1" not in rows
     # a1b (outside the family): scored, never decided; a5 / a6 decided under their own sampler class
     assert "eval.pass32_v5e_complement.a1b.seed1" in rows
     assert not any(k.endswith(".a1b") for k in rows if "_single_" in k)
@@ -540,6 +608,53 @@ def test_the_draft_scores_a_synthetic_one_seed_campaign_through_v5e_score(draft,
     assert "ar_arms are held to the ArSampler" in rows["eval.s50_sampler"]["source"]
     assert "dv_arms are held to the DvSampler" in rows["eval.s50_sampler"]["source"]
     assert rc == 0                                        # every validity row passes on this campaign
+
+
+def test_both_reads_score_complete_from_records_the_real_checkpoint_logic_builds(draft, tmp_path):
+    """WP-M V12-01, end to end (its probe `p2_score_endpoints.py` as a test): ONE campaign holding every
+    arm's 1x read (its cooldown branch's last checkpoint) and 3x read (its trunk's last), each job's
+    checkpoint record built by the REAL `_checkpoint` from the arm's config and a step. `--stage S50`
+    finds every arm's 1x headline and `--stage S50b` every 3x one — `runs_complete` passes under both,
+    and the two reads are two per-target columns, never a collision. Under r4's step reads the same
+    campaign read `runs_complete` 0 of 4."""
+    import json
+
+    from scmd.train.loop import epoch_schedule
+
+    s = epoch_schedule(552_219, 64)
+    t1, t3 = draft["S50"]["thresholds"], draft["S50b"]["thresholds"]
+    for arm in SOLVED:
+        r1, r3 = _checkpoint_record(arm, "1x"), _checkpoint_record(arm, "3x")
+        assert (r1["step"], r1["epochs_completed"], r1["run_epochs"]) == (s.read_1x, t1["epochs"], t1["epochs"]), arm
+        assert (r3["step"], r3["epochs_completed"], r3["run_epochs"]) == (s.read_3x, t3["epochs"], t3["epochs"]), arm
+        assert r1["run_tier"] == r3["run_tier"] == _tier_of(arm)
+    for stage in STAGES:
+        d = tmp_path / stage
+        argv, names = _draft_campaign(d, reads=STAGES, stage=stage)
+        rc, rows = _score(argv, d / "o")
+        low = stage.lower()
+        rc_row = rows[f"eval.{low}_runs_complete"]
+        assert rc_row["verdict"] == "pass" and rc_row["measured"] == len(draft[stage]["thresholds"]["arms"]), stage
+        assert rows[f"eval.{low}_draw_host"]["verdict"] == "pass", stage
+        assert rows[f"eval.{low}_single_verdict.a4"]["measured"] == "better", stage
+        assert rc == 0, (stage, sorted(k for k, r in rows.items() if r["verdict"] == "fail"))
+        per = json.loads((d / "o" / "per_target.jsonl").read_text().splitlines()[0])
+        assert {f"a0.seed1.e{t1['epochs']}", f"a0.seed1.e{t3['epochs']}"} <= set(per), stage
+
+
+def test_a_mid_trunk_epoch_is_no_headline_and_a_read_is_not_the_other_stanzas(draft, tmp_path):
+    """The trunk's OWN epoch-E1 checkpoint is a whole epoch with `run_epochs` E3, so it is neither
+    [S50]'s headline (the 1x read is the cooldown branch's) nor [S50b]'s; and each stanza reads only
+    its own read — [S50b] over a 1x-only campaign, [S50] over a 3x-only one, are runs_complete 0."""
+    cases = {("mid", "S50"): "mid", ("mid", "S50b"): "mid", ("1x", "S50b"): "S50", ("3x", "S50"): "S50b"}
+    for (tag, stage), read in cases.items():
+        d = tmp_path / f"{tag}-{stage}"
+        argv, _ = _draft_campaign(d, reads=(read,), stage=stage)
+        rc, rows = _score(argv, d / "o")
+        row = rows[f"eval.{stage.lower()}_runs_complete"]
+        assert row["measured"] == 0 and row["verdict"] == "fail" and rc == 1, (tag, stage)
+    mid = _checkpoint_record("a0", "mid")
+    assert mid["epochs_completed"] == draft["S50"]["thresholds"]["epochs"] != mid["run_epochs"]
 
 
 def test_the_bridge_refuses_unlike_samplers_and_a_miss_leaves_every_arm_unread(tmp_path):
