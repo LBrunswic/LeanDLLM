@@ -1105,3 +1105,51 @@ launch kit `tools/v6_arm_queue.py`, the smoke harness; WP-P3 A4 on v6 (per-slice
 with the shown core, the config, tree controls, tt-score policy); WP-P4 A6 (the init knob, the entry-only
 pointer row, `v5e-ptr` DV path, [S9]/[S10] DV instruments, the pipeline re-targeted at v6b); WP-P5 the
 verifier's two rulings and the draw → verify → score launcher `tools/v6_draw_queue.py`.
+
+**Phase 1–2 — the five packages, merged in the order P1 (`8bbd529`), P5 (`9d917dd`), P2 (`d9ecb0f`), P4
+(`a0b43e3`), P3 (`c1468e0`)**; the integrated full suite at `c1468e0` is 6,952 passed, 1 failed (the known
+`test_model_tree[over0]` load flake), 5 xfailed. Each package's full report is
+`/data/scmd/scratch/v6/wp-p/p<n>/REPORT.md`; what each closed:
+
+- **WP-P1 (R19):** every v6 trunk carries `epoch_schedule`'s literals (87 epochs, 750,723 steps, a checkpoint
+  every 8,629, `decay_frac` 2/29; A8's caps 5,005 / 25,024 and 50,048 / 125,120), held to it by test; every
+  arm's 1x branch admitted through the real branch check and its last checkpoint a whole-epoch headline
+  through the real `_checkpoint`. The draft is two stanzas — `[S50]` the 1x read (epoch 29) and `[S50b]` the
+  3x read (87), held identical but for the read — with every gen-1 tier in `arms_by_tier`, the Holm family
+  a0, a1, a2, a4, a5, a6, a8 (PROVISIONAL; a1b reported only), `sampler_steps = 512`, and `ar_arms` /
+  `dv_arms` beside `tree_arms` (each class held to its own sampler pins). The epoch-16 stop clause is keyed
+  by the arm label; an l1seq draw below the model's Ly is refused. [S43f]/[S43h] re-score byte-identically.
+- **WP-P2:** a heldout-curriculum run STOPS on a failed or non-finite eval (V09-01 O2); A2's config writer
+  (`pad_norm_content.py --write-config`) and its record test; the launch kit `tools/v6_arm_queue.py`
+  (pre-flight with one in-loop read, trunk → 1x branch → trunk rest, `read-preflight`); the smoke harness
+  `tools/smoke/v6_micro.py` (a0 fit on the real view: loss 3.07 → 2.20 in 20 steps, five-slice eval rows);
+  node1 admits A0/A1/A1b/A8/A5 for their pre-flights with `plan/queue/2026-10-27-node1-v6-preflights.toml`
+  and the two-sided `tests/unit/test_v6_placement.py`.
+- **WP-P3 (R20):** per-slice population pins in the tree sidecar build and `TreeShard`; the run's fixture
+  chosen by its view; several `--trees` directories; the tree decoder reads the shown core;
+  `pilot_v6_tree`/`micro_v6_tree`; `configs/pilot40m-v6-tree.toml` (A0 + eight tree keys); tree printing and
+  the tree gold control under the per-family memory policy and R1's dense names; R11's tree CORRUPT control,
+  scored per slice; tt-score refuses another tree policy.
+- **WP-P4 (R21):** `cross_att_init_std` (0.1 on DV tiers, inert elsewhere), GAP-M3-006 closed;
+  `heldout_ptr_top1_t1_entry`/`_binder`; `v5e-ptr`'s DV path; `dv-invariance` and `s10-gate --dv`;
+  `dv_pipeline.sh` on v6b (A0's database split reused, links and population checks); V15-02/03/04 closed.
+- **WP-P5 (R22):** the verifier's P2M need/cap 64 GB and a heavy cap above the slice cap refused; `native`
+  narrowed to its option spellings (the v6a release's ok gold refused: 30 → 1) plus V11-06's tokens; the
+  draw → verify → score launcher `tools/v6_draw_queue.py` (per-arm samplers, controls once per view, X-087's
+  draws on a0, the epoch-16 `v5e-ptr`, GAP-M7-008's one-card rule, write-once schema-2 queues).
+- **WP-P6** (running at this commit): A6 read inside the main campaign (DV-view controls per slice), a
+  DvSampler early exit, a view check on existing tree controls.
+
+**Open after WP-P, by owner.** *External:* the v6b view (r2); scmd-bench's links sidecar for the v6b
+release (A6's view refuses at `links-check` without it: 119 covered rows differ from v6a's). *The
+maintainer:* signing `[S50]`/`[S50b]` (draws run under `--draw-stage S43f` until then) including the
+PROVISIONAL Holm family and the a5/a6 pins; whether `[S50b]` keeps `[S50]`'s 1x-calibrated bridge; R8's A2
+measurement before A0 trains (the ratio is weight-independent, WP-P2); X-087's pointer-knob values (1.5, 1
+are WP-J's examples); A4's epoch-16 row measured through the flat decode path on a tree checkpoint; R21's
+partial toy result (4/8 seeds at 1,000 steps); A6's draw cost if the early exit does not ship. *The
+orchestrator:* placement and the pre-flight slot (node1's card is busy until the K7/K8 chain and Stage B).
+*The Lean mirror's owner* (`~/LeanDLLM-lp2`): tree tiers, the a4 tier, the Holm family, `[S50b]`, the
+tree corrupt row, tt-score's policy refusal. *Recorded only (R22 option A):* WPM-052 (`[filters] statuses`
+accepts any value; no v6 spec sets it), WPM-053 (the cst2k_v6 card keeps v5e literals; re-stamping would move
+every config hash; the tool no longer reproduces base id 758f125b), WPM-064 (view-code comments say hidden
+core / H 512; v6 shows the core at H 1,024).
