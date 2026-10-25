@@ -35,7 +35,7 @@ PENDING = {
     "pilot40m-v6-dv": "A6 (X-083): its DV view is not built (WP-P4), so its config pins a placeholder view_id",
     "micro-v6-dv": "A6's micro rung: the same unbuilt view",
     "micro-v6": "the CPU smoke rung (tools/smoke/v6_micro.py); no GPU placement is planned for it",
-    "micro-v6-tree": "A4's micro rung (WP-P3), if it lands under this name",
+    "micro-v6-a4": "A4's micro rung: tools/smoke/v6_micro.py --arm a4 writes it (micro_v6_tree, CPU smoke; no committed config)",
     "pilot40m-v6-tree": "A4 (X-082): joins with WP-P3's config and its own pre-flight",
     "pilot40m-v6-contentnorm": "A2 (X-086): its config is written from R8's measurement on A0's trunk",
 }

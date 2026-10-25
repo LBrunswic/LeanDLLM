@@ -53,10 +53,17 @@ every 5 steps on 16 rows so each window holds the `patience + 1` reads V09-05 re
 families, rule, watch, delta and patience are A8's); and A5's causal twin (`run.arm = "ar"`, natural
 AR, the diffusion knobs restored), the way `ar40m-v6.toml` derives from `-none`.
 
-HOOKS. `a4` (`micro_v6_tree`, WP-P3) and `a6` (`micro-v6-dv`, WP-P4) are registered in `HOOKS` and
-refused by name until their package adds an `ARMS` entry: a base config, whether its eval writes the
-held-out rows (`InLoopEval` refuses a tree run), and — for a source that is not `V5eSource`
-(`DvSource`) — the subset patch for that source.
+`a4` (WP-P3, 2026-10-25) is micro-a0 plus A4's tree keys read from `configs/pilot40m-v6-tree.toml`
+(source, sidecar, frontier policy, the flat objective knobs at their defaults, `[eval]` off), its
+pilot model tier swapped for the micro rung `micro_v6_tree` (`_scale_a4`); `heldout=False` (the
+in-loop eval has no tree path), and `TreeSource` builds through `V5eSource.from_host`, so the subset
+patch applies as is. Its sidecar is the config's `data.tree_sidecar`, linked into the box by
+`make_box` (`a4_sidecar_rel`) — the v6 sidecar the integrator builds after the v6b view; until then
+the run refuses by name.
+
+HOOKS. `a6` (`micro-v6-dv`, WP-P4) is registered in `HOOKS` and refused by name until its package
+adds an `ARMS` entry: a base config, whether its eval writes the held-out rows, and — for a source
+that is not `V5eSource` (`DvSource`) — the subset patch for that source.
 
 ISOLATION. `tools/smoke/tree_micro.py`'s throwaway host (`make_box`: `<out>/cfg/hosts/smokebox.toml`,
 `data_root = <out>/box`, a symlink to the real view), so no production store is written.
@@ -135,25 +142,44 @@ def _scale_a8(knob: dict[str, Any], s: Any, subset: int) -> dict[str, Any]:
                      "limit": DEFAULTS["a8_eval_limit"]}}
 
 
+def _scale_a4(knob: dict[str, Any], s: Any, subset: int) -> dict[str, Any]:
+    """A4's knob at micro scale: its tree keys as written, the PILOT model tier (`pilot_v6_tree`)
+    swapped for the micro rung (`micro_v6_tree`: `MICRO_V6` + the tree decoder), refused if the pilot
+    config ever names another tier (the swap would then be a guess)."""
+    run = dict(knob.get("run", {}))
+    if run.get("model_tier") != "pilot_v6_tree":
+        raise SystemExit(f"configs/pilot40m-v6-tree.toml's run.model_tier is {run.get('model_tier')!r}, "
+                         "not 'pilot_v6_tree': the micro rung's tier cannot be derived from it")
+    run["model_tier"] = "micro_v6_tree"
+    return {**knob, "run": run}
+
+
+def a4_sidecar_rel() -> Path:
+    """A4's `data.tree_sidecar` (relative to `data_root`), from its committed config."""
+    rel = Path(str(_knob("pilot40m-v6-tree.toml")["data"]["tree_sidecar"]))
+    if rel.is_absolute():
+        raise SystemExit(f"configs/pilot40m-v6-tree.toml's data.tree_sidecar {rel} is absolute: the "
+                         "smoke box links a path under data_root")
+    return rel
+
+
 class Arm(NamedTuple):
     pilot: str | None                                   # the pilot arm config the knob is read from
     scale: Callable[[dict, Any, int], dict] | None      # scaling of the knob to the micro run
     heldout: bool = True                                # does its in-loop eval write the five slices
 
 
-#: The runnable arms. WP-P3 / WP-P4 add `a4` / `a6` here (see HOOKS).
+#: The runnable arms. WP-P4 adds `a6` here (see HOOKS).
 ARMS: dict[str, Arm] = {
     "a0": Arm(None, None),
     "a1": Arm("pilot40m-v6-a1.toml", None),
     "a1b": Arm("pilot40m-v6-a1b.toml", _scale_a1b),
     "a8": Arm("pilot40m-v6-curriculum.toml", _scale_a8),
     "a5": Arm("ar40m-v6.toml", None),
+    "a4": Arm("pilot40m-v6-tree.toml", _scale_a4, heldout=False),
 }
 RUNNABLE = tuple(ARMS)
 HOOKS: dict[str, str] = {
-    "a4": ("WP-P3 registers A4 here: the tree tier's micro config (`micro_v6_tree`), heldout=False "
-           "(InLoopEval refuses a tree run, so `fit` reads no held-out rows), and the tree sidecar "
-           "on the v6 view; TreeSource builds through V5eSource.from_host, so the subset patch applies"),
     "a6": ("WP-P4 registers A6 here: `configs/micro-v6-dv.toml` on A6's DV view (not built yet) and a "
            "subset patch for DvSource, which does not build through V5eSource.from_host"),
 }
@@ -471,10 +497,12 @@ STAGES = {"fit": stage_fit, "kill-resume": stage_kill_resume, "branch": stage_br
 
 
 def make_box(out: Path) -> dict[str, str]:
-    """tree_micro's throwaway host, pointed at the v6 view (its `make_box` links `VIEW`)."""
+    """tree_micro's throwaway host, pointed at the v6 view (its `make_box` links `VIEW`) and at A4's
+    sidecar path (`a4_sidecar_rel`, linked to the real one under `/data/scmd`, dangling until built)."""
     import tree_micro as T
 
     T.VIEW = VIEW
+    T.SIDECAR_REL = a4_sidecar_rel()
     return T.make_box(out)
 
 
