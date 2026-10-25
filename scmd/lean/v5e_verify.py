@@ -21,13 +21,15 @@ oracle answered `alpha` to `:= sorry`, `:= by sorry`, `:= by admit`, `:= by nati
 `:= by decide +native` and `:= by exact sorryAx _ false`, exactly as it answered the gold
 `:= by decide`. Every one of those would have been scored as a proof. So:
 - `text_guard` refuses, before Lean, a proof whose identifier tokens include an escape hatch
-  (`FORBIDDEN_TOKENS`). It is a lexical over-approximation and errs toward refusing.
+  (`FORBIDDEN_TOKENS`) or that spells the `native` decide option (`NATIVE_OPTION`). It is a lexical
+  over-approximation and errs toward refusing.
 - `audit_command` appends one command after the theorem: it finds the constant the row just
   declared (public, or private as a module-system file declares it) and throws, tagged
   `AUDIT_TAG`, if `Lean.collectAxioms` reaches any axiom outside `STANDARD_AXIOMS` — the database's
   own `[targets].standard_axioms`. The oracle reports a thrown error as `elab_error` with the
   message as `detail`, which is how the refusal comes back. This is the check of record for
-  axioms; the text guard is the cheap first line and a second, independent one.
+  axioms; the text guard is the cheap first line, and for a spelling it cannot see (a positional
+  `DecideConfig.mk`, a tactic that evaluates natively under another name) the only one.
 Both refusals count as FAILURES in scoring.
 
 A FAILED WORKER IS BISECTED, NEVER SCORED. `rowcheck` gives every request of a module whose worker
@@ -45,11 +47,12 @@ multi-package release at v4.34.0 adds, each keyed on the target's module FAMILY 
 - MEMORY. A verification worker's need differs by family: the v6a elab (`_RUNINFO.json` of
   elab-0dc9add9b3ac69f4, 10,624 modules, node1) measured maxrss p99/max in GB of mathlib 1.6/2.0,
   Init and Std 1.1/1.1, NS/Euler 7.1/7.1, and P2M (with Definitions) 61.6/62.1 at the spec's 60 GB
-  heavy cap. `MemoryPolicy` gives each family its default caps (`FAMILY_CAPS`) bounded by the run's
-  own maxima (the CLI's `--cap-gb/--heavy-cap-gb/--slice-cap-gb`), and REFUSES UP FRONT, as
-  `module_too_heavy` naming the module, a candidate whose family needs more than the heavy cap
-  the run can give it (`FAMILY_NEED_GB`): a P2M module cannot be bisected into `unverified` on a
-  box that cannot give it 60 GB, it is refused before any worker starts.
+  heavy cap, where twenty modules were OOM-killed. `MemoryPolicy` gives each family its default caps
+  (`FAMILY_CAPS`) bounded by the run's own maxima (the CLI's `--cap-gb/--heavy-cap-gb/--slice-cap-gb`),
+  and REFUSES UP FRONT, as `module_too_heavy` naming the module, a candidate whose family needs more
+  than the heavy cap the run can give it (`FAMILY_NEED_GB`): a P2M module cannot be bisected into
+  `unverified` on a box that cannot give it 64 GB (R22 / WP-M V11-03 B: need and cap 64/64, R4's
+  figure for the same heavy modules), it is refused before any worker starts.
 - THE AXIOM AUDIT. `audit_command` is a `#eval` in `Lean.Elab.Command.CommandElabM`, which exists
   only where the module's import closure contains `Lean`. No Init or Std module imports it, so
   under those families the command is an elaboration error and every candidate, gold included,
@@ -112,19 +115,40 @@ STANDARD_AXIOMS: tuple[str, ...] = ("propext", "Classical.choice", "Quot.sound")
 #: The audit's error prefix, so its refusal is told apart from any other elaboration error.
 AUDIT_TAG = "SCMD_AXIOM_AUDIT"
 #: Whole identifier tokens a candidate may not contain. `sorry`/`admit`/`sorryAx` close any goal;
-#: `native_decide`, `native`, `ofReduceBool`, `ofReduceNat`, `trustCompiler` reach the compiler's
-#: axioms; `skipKernelTC` turns the kernel off; `axiom`, `opaque`, `implemented_by`, `extern` declare
-#: what a proof of a fixed statement never needs; `#exit` would stop Lean before the axiom audit runs;
-#: the `run_*`, `#eval`, `elab`, `macro` and `syntax` families run meta code or change how the text
-#: after them (the audit) parses. CALIBRATED on the release's 186,012 `ok` gold proofs (node1,
-#: 2026-10-04): one is refused, Mathlib.NumberTheory.Bertrand's `run_tac do`. Not listed, because
-#: gold proofs use them legitimately: `unsafe` (16, aesop's `(add unsafe r)`), `set_option` (4,
-#: `set_option ... in`), `prefix`/`infix` (8, field names). The audit is the check of record.
+#: `native_decide`, `ofReduceBool`, `ofReduceNat`, `trustCompiler` reach the compiler's axioms;
+#: `skipKernelTC` turns the kernel off; `axiom`, `opaque`, `implemented_by`, `extern` declare what a
+#: proof of a fixed statement never needs; `#exit` would stop Lean before the axiom audit runs; the
+#: `run_*`, `#eval`, `elab`, `macro` and `syntax` families run meta code or change how the text after
+#: them (the audit) parses. Not listed, because gold proofs use them legitimately: `unsafe` (16,
+#: aesop's `(add unsafe r)`), `set_option` (4, `set_option ... in`), `prefix`/`infix` (8, field names).
+#:
+#: `native` IS NOT A TOKEN HERE (R22 / WP-M V11-05 option B, 2026-10-25). As a bare identifier piece it
+#: refused NavierStokesAndEuler's own field (`x₁₀.native.toDomain`): 26 v6a gold proofs, one of them
+#: (const 600680) in the committed ns_euler population, whose gold control was then `refused_text` by
+#: construction. What smuggles the compiler is the decide OPTION, and that is `NATIVE_OPTION` below.
+#:
+#: CALIBRATED on the v6a release's 846,326 `ok` gold proofs (node1, 2026-10-25,
+#: `tools/measure/v6_text_guard_calib.py`): ONE is refused — Mathlib.NumberTheory.Bertrand's `run_tac
+#: do` — and per family mathlib 1 / init 0 / std 0 / ns_euler 0 / p2m 0 (the v5e-era rule refused 30
+#: there: mathlib 1, ns_euler 29 = 26 `native` pieces + 3 `0 + nativeLinear` arithmetic, V11-04). The
+#: v5e release's 186,012 gave the same single refusal (2026-10-04). The audit is the check of record.
+#:
+#: WP-M V11-06 (2026-10-25): `bv_decide`/`bv_decide?`/`bv_check` (they reach `Lean.ofReduceBool`) and
+#: `byAsSorry` (`set_option debug.byAsSorry`, reaching `sorryAx`) passed this guard, leaving the audit
+#: as their only line; 0 v6a gold proofs use them, so they are tokens now (counted in the calibration).
 FORBIDDEN_TOKENS: frozenset[str] = frozenset({
-    "sorry", "admit", "sorryAx", "native_decide", "native", "ofReduceBool", "ofReduceNat",
+    "sorry", "admit", "sorryAx", "native_decide", "ofReduceBool", "ofReduceNat",
     "trustCompiler", "skipKernelTC", "axiom", "opaque", "implemented_by", "extern",
     "#exit", "#eval", "run_cmd", "run_tac", "run_elab", "run_meta", "elab", "elab_rules",
-    "macro", "macro_rules", "syntax"})
+    "macro", "macro_rules", "syntax", "bv_decide", "bv_decide?", "bv_check", "byAsSorry"})
+#: The `native` decide option, every spelling the oracle would take as one (V11-05 B): the config item
+#: `+native` (whitespace tolerated, `«native»` too, never `0 + nativeLinear x`: the piece must END there
+#: — WP-M V11-04, the old whitespace-stripped substring check refused that arithmetic), and `native :=`
+#: as a named config item (`(native := true)`) or a `DecideConfig` field (`{ native := true }`,
+#: `{ c with native := true }`) — a WHOLE token only, so a projection `x.native` is never read as one.
+#: Anything it cannot see (a positional `DecideConfig.mk …`) reaches `Lean.ofReduceBool`, outside
+#: STANDARD_AXIOMS, and is refused by the axiom audit.
+NATIVE_OPTION = re.compile(r"\+\s*«?native»?(?![\w'!?.»])|(?<![\w'!?.«])«?native»?\s*:=")
 
 # A Lean identifier, `#`-commands included, split into its dot-separated components. Guillemets
 # keep their content whole (`«sorry»` is still `sorry`).
@@ -382,19 +406,22 @@ def family_of_module(module: str) -> str:
 
 #: Default (cap, heavy, slice) GB per family, before the run's maxima bound them. mathlib's are the
 #: [S43f] verifier's (`bound_rowcheck`'s 8/16/24); Init/Std are a quarter-GB environment; NS/Euler
-#: measured 7.1 GB max; P2M's are the v6a spec's own elab caps (`corpora/v6a.toml [run]`
-#: elab_light_cap_gb 24 / elab_heavy_cap_gb 60 / slice_cap_gb 60, rounded to the 64 GB the brief
-#: names), the regime its modules were elaborated under.
+#: measured 7.1 GB max; P2M's light cap is the v6a spec's own elab light cap (`corpora/v6a.toml
+#: [run]` elab_light_cap_gb 24) and its heavy and slice caps are 64 GB (R22 / WP-M V11-03 option B,
+#: 2026-10-25): the spec's elab heavy cap of 60 GB is the cap twenty P2M/Definitions modules were
+#: OOM-killed at, and R4 ruled 64 GB for the same heavy modules in the tree dump.
 FAMILY_CAPS: Mapping[str, tuple[int, int, int]] = {
     "mathlib": (8, 16, 24), "init": (4, 8, 16), "std": (4, 8, 16), "ns_euler": (8, 16, 24),
-    "p2m": (24, 60, 64), "other": (8, 16, 24),
+    "p2m": (24, 64, 64), "other": (8, 16, 24),
 }
 #: The HEAVY cap a family's modules are known to need, in GB: the v6a elab's measured per-module
-#: maxrss ceiling (node1, elab-0dc9add9b3ac69f4 `_RUNINFO.json`: mathlib max 2.0, Init/Std 1.1,
-#: NS/Euler 7.1, P2M/Definitions 62.1 — twenty modules were OOM-killed at the 60 GB cap and
-#: re-run alone). A family whose need exceeds the heavy cap a run can give it is refused up front.
+#: maxrss ceiling rounded up (node1, elab-0dc9add9b3ac69f4 `_RUNINFO.json`: mathlib max 2.0,
+#: Init/Std 1.1 -> 1.2, NS/Euler 7.1 -> 7.2), and P2M/Definitions' 62.1 GB ceiling taken to R4's
+#: 64 GB (R22 / V11-03 B; until 2026-10-25 it read 60.0, the CAP the twenty modules died at, not
+#: their need, so `--heavy-cap-gb 60` admitted them). A family whose need exceeds the heavy cap a
+#: run can give it is refused up front.
 FAMILY_NEED_GB: Mapping[str, float] = {
-    "mathlib": 2.0, "init": 1.2, "std": 1.2, "ns_euler": 7.2, "p2m": 60.0, "other": 0.0,
+    "mathlib": 2.0, "init": 1.2, "std": 1.2, "ns_euler": 7.2, "p2m": 64.0, "other": 0.0,
 }
 
 
@@ -410,6 +437,14 @@ class MemoryPolicy:
     slice_cap_gb: int = 24
     family_caps: Mapping[str, tuple[int, int, int]] = field(default_factory=lambda: dict(FAMILY_CAPS))
     family_need_gb: Mapping[str, float] = field(default_factory=lambda: dict(FAMILY_NEED_GB))
+
+    def __post_init__(self) -> None:
+        # WP-M V11-02: a heavy worker cannot be given more than the slice all workers share; without
+        # this, `--heavy-cap-gb 64` alone lifted the P2M refusal and ran 64 GB workers in a 24 GB slice
+        if self.heavy_cap_gb > self.slice_cap_gb:
+            raise VerifyError(f"--heavy-cap-gb {self.heavy_cap_gb} is above --slice-cap-gb "
+                              f"{self.slice_cap_gb}: a heavy worker would be killed by its own slice; "
+                              "raise the slice cap with it (P2M: --heavy-cap-gb 64 --slice-cap-gb 64)")
 
     def caps_for(self, family: str) -> tuple[int, int, int]:
         c, h, s = self.family_caps.get(family, self.family_caps["other"])
@@ -481,8 +516,9 @@ def proof_sha(text: str) -> str:
 
 # ══ the guards ═══════════════════════════════════════════════════════════════════════════════════
 def text_guard(proof: str) -> str | None:
-    """The first forbidden token in `proof`, or None. Tokens are Lean identifiers split at dots,
-    so `Lean.ofReduceBool` and `«sorry»` are caught and `sorry_free_lemma` is not."""
+    """The first forbidden token in `proof`, else the `native` option spelling (`+native` or
+    `native :=`), else `/-` for an unterminated block comment, or None. Tokens are Lean identifiers split at dots, so `Lean.ofReduceBool` and
+    `«sorry»` are caught and `sorry_free_lemma` is not."""
     for m in _IDENT.finditer(proof):
         tok = m.group(0)
         if tok.startswith("«"):
@@ -492,10 +528,15 @@ def text_guard(proof: str) -> str | None:
         for p in pieces:
             if p in FORBIDDEN_TOKENS:
                 return p
-    # `decide +native` and `(config := { native := true })` spell the option without an identifier
-    # the split above would isolate in every Lean version; the substring is refused outright.
-    if "+native" in proof.replace(" ", ""):
-        return "+native"
+    # `decide +native`, `(native := true)`, `{ native := true }`: the option, never the field `x.native`
+    # (V11-05 B) nor `0 + nativeLinear x` (V11-04); `NATIVE_OPTION`
+    m = NATIVE_OPTION.search(proof)
+    if m is not None:
+        return "+native" if m.group(0).startswith("+") else "native :="
+    # V11-06: an unterminated block comment could swallow what is appended after the proof (the
+    # `#eval` axiom audit); counted, so nesting balances (0 of 846,326 v6a gold proofs are unbalanced)
+    if proof.count("/-") > proof.count("-/"):
+        return "/-"
     return None
 
 
@@ -1076,7 +1117,8 @@ def write_verdicts(path: str | Path, result: VerifyResult, pins: Mapping[str, An
             "rowcheck_raised": result.log.raised, "summaries": result.log.summaries,
             "cpu_s": result.cpu,
             "accepted_statuses": sorted(ACCEPTED), "standard_axioms": list(STANDARD_AXIOMS),
-            "forbidden_tokens": sorted(FORBIDDEN_TOKENS), **dict(extra or {})}
+            "forbidden_tokens": sorted(FORBIDDEN_TOKENS), "native_option": NATIVE_OPTION.pattern,
+            **dict(extra or {})}
     mp = Path(str(path) + ".meta.json")
     mp.write_text(json.dumps(meta, indent=1, sort_keys=True) + "\n", encoding="utf-8")
     write_sha256_sidecar(mp)
@@ -1184,8 +1226,8 @@ def read_verdicts(paths: Iterable[str | Path]) -> tuple[VerdictMap, int, list]:
 
 
 __all__ = ["ACCEPTED", "AUDIT_MODES", "AUDIT_TAG", "CheckLog", "Checked", "FAMILIES", "FAMILY_CAPS",
-           "FAMILY_NEED_GB", "FAMILY_PREFIXES", "FORBIDDEN_TOKENS", "MemoryPolicy", "ORACLE_AUDIT_FAMILIES",
-           "OraclePins", "RewriteFn",
+           "FAMILY_NEED_GB", "FAMILY_PREFIXES", "FORBIDDEN_TOKENS", "MemoryPolicy", "NATIVE_OPTION",
+           "ORACLE_AUDIT_FAMILIES", "OraclePins", "RewriteFn",
            "SLICE", "STANDARD_AXIOMS", "Target", "VERDICTS", "V_ACCEPTED", "V_DECODE_ERROR",
            "V_MODULE_TOO_HEAVY", "V_REFUSED_AXIOM", "V_REFUSED_TEXT", "V_REJECTED", "V_UNVERIFIED",
            "VerifyError", "VerifyResult", "audit_command", "audit_mode_for", "bound_rowcheck",
