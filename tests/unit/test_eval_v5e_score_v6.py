@@ -1,11 +1,14 @@
 """`v5e-score` on v6-shaped reads (WP-M batch B11): checkpoints that are not whole epochs, the
 draw protocol a stanza pins, and the negative verifier control.
 
-A v6 checkpoint is read at a STEP (252,300 and 756,900 at 8,629 steps/epoch are 29.24 and 87.72
-epochs), so `_checkpoint` records `epochs_completed = None` for every one of them. Every place the
-scorer keyed a checkpoint by its epoch collapsed them into one (V12-02, V12-03). The [S43f]-shaped
-cases these tests also run are the inertness half: whole-epoch checkpoints keep their `e<epoch>`
-column and group, byte for byte.
+r4 read v6 at fixed STEPS (252,300 and 756,900 — 29.24 and 87.72 epochs at 8,629 steps/epoch), so
+`_checkpoint` recorded `epochs_completed = None` for every read, and every place the scorer keyed a
+checkpoint by its epoch collapsed them into one (V12-02, V12-03). R19 (2026-10-25) has since moved
+every v6 READ onto a whole epoch (`scmd.train.loop.epoch_schedule`), but a checkpoint off a whole
+epoch is still drawable (a probe, a diagnostic) and must still be told apart, so these tests keep
+r4's two step reads as their off-epoch examples — asserted off-epoch under R19's schedule. The
+[S43f]-shaped cases these tests also run are the inertness half: whole-epoch checkpoints keep their
+`e<epoch>` column and group, byte for byte.
 """
 from __future__ import annotations
 
@@ -22,8 +25,17 @@ NAMES = [f"t{i:03d}" for i in range(40)]
 FLOOR, COMP = NAMES[:4], NAMES[4:]
 SHA = "a" * 64
 NODE1 = "node1|cuda:0|NVIDIA GeForce RTX 4090"
-#: the two v6 endpoints of one arm (WP-F: the 1x branch and the 3x trunk), neither a whole epoch
+#: r4's two read steps of one arm (WP-F's 1x branch end and 3x trunk end, retired by R19): kept as
+#: OFF-EPOCH checkpoints — under R19's schedule on the encode view neither is a whole epoch
 STEP_1X, STEP_3X = 252300, 756900
+
+
+def test_the_step_examples_are_off_epoch_under_r19s_schedule():
+    from scmd.train.loop import epoch_schedule
+
+    s = epoch_schedule(552_219, 64)
+    assert STEP_1X % s.spe and STEP_3X % s.spe, "an off-epoch example landed on a whole epoch"
+    assert (s.read_1x, s.read_3x) != (STEP_1X, STEP_3X)
 
 
 def _job(arm, seed, solved, *, n=64, epoch=100, step=None, ident=NODE1, sampler=None, label=""):
@@ -209,3 +221,125 @@ def test_the_sampler_entry_defaults_are_the_draw_paths_own():
                                         "max_take_per_step": SamplerConfig.max_take_per_step}
     assert "syntax" not in DrawConfig(n=1, steps=1, temperature=0.7, batch=1, draw_seed=0,
                                       load_seed=0, load_epoch=0).as_dict()
+
+
+# ══ WP-P1: an arm whose question IS its sampler class (A5 natural AR, A6 dynamic vocabulary) ═══════
+def _entry(kind: str) -> dict:
+    """The manifest `sampler` entry the REAL draw path writes for an AR (`v5e_cli.ar_sampler`) or a
+    DV (`v5e_cli.dv_sampler`) job at [S43f]'s steps/temperature (syntax off), so the protocol is
+    tested against what a draw records, not a hand copy of it."""
+    from scmd.eval import v5e_cli as V
+    from scmd.eval.v5e_draw import DrawConfig
+
+    dcfg = DrawConfig(n=1, steps=32, temperature=0.7, batch=1, draw_seed=0, load_seed=0, load_epoch=0)
+    return dict((V.ar_sampler if kind == "ar" else V.dv_sampler)(dcfg)[1])
+
+
+AR_ENTRY, DV_ENTRY = _entry("ar"), _entry("dv")
+
+
+def _class_campaign(**samplers):
+    """[S43f]'s six headline jobs, each arm drawn under `samplers.get(arm, S43F_SAMPLER)`."""
+    return [_job(a, s, {t: 2 + (4 if a == "lean_core" else 0) for t in COMP},
+                 sampler=samplers.get(a, S43F_SAMPLER)) for s in SEEDS for a in ARMS]
+
+
+def test_ar_and_dv_arms_are_held_to_their_own_sampler_class_and_the_shared_pins():
+    """A5 is drawn by `ArSampler` (`v5e-draw --sampler ar`) and A6 by `DvSampler` (`--sampler dv`):
+    under the flat pins (a `ConfidenceSampler`) each would fail the protocol row and leave EVERY arm
+    unread. A stanza declaring `ar_arms` / `dv_arms` holds those arms to their own class, one
+    signature per class, and to the flat pins that class records: an AR draw has no step budget, so
+    only `sampler_temperature`; a DV draw `sampler_steps`, `sampler_temperature`, `sampler_syntax`.
+    The flat arms are read exactly as before."""
+    gate = _v6_gate(ar_arms=["top100"], dv_arms=["lean_core"])
+    ok = _class_campaign(top100=AR_ENTRY, lean_core=DV_ENTRY)
+    rows = _rows(_v6_detail(ok), gate)
+    assert rows["eval.s43f_sampler"]["verdict"] == "pass", rows["eval.s43f_sampler"]["source"]
+    assert rows["eval.s43f_sampler"]["measured"] == "confidence/steps=32/T=0.7"
+    src = rows["eval.s43f_sampler"]["source"]
+    assert "ArSampler" in src and "DvSampler" in src
+    assert rows["eval.s43f_d7"]["measured"] == "lean_core"
+    sp = S.sampler_protocol(ok, gate)
+    assert sp["class_pins"]["ar_arms"] == {"class": "ArSampler", "temperature": 0.7}
+    assert sp["class_pins"]["dv_arms"] == {"class": "DvSampler", "steps": 32, "temperature": 0.7}
+    # a stanza pinning the grammar holds the DV arm to it (an omitted `syntax` reads as `off`)
+    l1 = _v6_gate(ar_arms=["top100"], dv_arms=["lean_core"], sampler_syntax="off")
+    assert S.sampler_protocol(ok, l1)["class_pins"]["dv_arms"]["syntax"] == "off"
+    assert not S.sampler_protocol(ok, l1)["problems"]
+    # each refusal: another class, another temperature, another step budget, an undeclared AR arm
+    cases = {"ar_as_confidence": (gate, dict(top100=S43F_SAMPLER, lean_core=DV_ENTRY), "class"),
+             "ar_temperature": (gate, dict(top100={**AR_ENTRY, "temperature": 1.0}, lean_core=DV_ENTRY),
+                                "temperature 1.0"),
+             "dv_steps": (gate, dict(top100=AR_ENTRY, lean_core={**DV_ENTRY, "steps": 64}), "steps 64"),
+             "dv_syntax": (_v6_gate(ar_arms=["top100"], dv_arms=["lean_core"], sampler_syntax="off"),
+                           dict(top100=AR_ENTRY, lean_core={**DV_ENTRY, "syntax": "l1"}), "syntax 'l1'"),
+             "undeclared_ar": (_v6_gate(), dict(top100=AR_ENTRY), "class 'ArSampler'")}
+    for why, (g, smp, needle) in cases.items():
+        r = _rows(_v6_detail(_class_campaign(**smp)), g)
+        assert r["eval.s43f_sampler"]["verdict"] == "fail", why
+        assert needle in r["eval.s43f_sampler"]["source"], (why, r["eval.s43f_sampler"]["source"])
+        assert r["eval.s43f_d7"]["measured"] == "none", why
+    # two AR signatures among the AR arm's own jobs is a split, as for the flat arms
+    split = _class_campaign(top100=AR_ENTRY, lean_core=DV_ENTRY)
+    split[-1] = _job("top100", SEEDS[-1], {t: 2 for t in COMP}, sampler={**AR_ENTRY, "top_k": 5})
+    r = _rows(_v6_detail(split), gate)
+    assert r["eval.s43f_sampler"]["verdict"] == "fail" and "ArSampler" in r["eval.s43f_sampler"]["source"]
+
+
+def test_a_class_arm_must_be_a_labelled_arm_and_in_one_class_only():
+    with pytest.raises(S.ScoreError, match="ar_arms"):
+        S.sampler_protocol(_class_campaign(), _v6_gate(ar_arms=["a9"]))
+    with pytest.raises(S.ScoreError, match="more than one sampler class"):
+        S.sampler_protocol(_class_campaign(), _v6_gate(ar_arms=["top100"], dv_arms=["top100"]))
+    with pytest.raises(S.ScoreError, match="more than one sampler class"):
+        S.sampler_protocol(_class_campaign(), _v6_gate(ar_arms=["top100"]), tree_arms=["top100"])
+
+
+# ══ V12-07 / V12-08: the stop clause keyed by the stage's arm label, its rows under the stage ═════
+def _ptr(arm, seed, *, tier=None, epoch=16, ratio=0.8):
+    rec = {"arm": arm, "seed": seed, "ratio": ratio, "pred_share": 0.08, "gold_share": 0.1,
+           "n_rows": 10, "n_real_masked": 100, "checkpoint": {"epochs_completed": epoch, "step": 1}}
+    if tier is not None:
+        rec["run_tier"] = tier
+    return rec
+
+
+def test_the_epoch16_pointer_records_are_keyed_by_the_stages_arm_label():
+    """Every flat v6 arm's VIEW arm is `none`, so keying the stop-clause records by it (as [S43f]
+    did) let one arm's epoch-16 record overwrite another's (WP-M V12-07). Under `arms_by_tier` each
+    record is keyed by its run tier's label — the label the score uses for the arm's jobs; without a
+    table ([S43f], [S43h]) by the view's arm, exactly as before. Records at another epoch are not
+    the stop clause's."""
+    gate = {"arms_by_tier": {"t-none": "a0", "t-a1": "a1"}, "control_tier": "t-none"}
+    recs = [("ptr/a0.json", _ptr("none", 1, tier="t-none", ratio=0.7)),
+            ("ptr/a1.json", _ptr("none", 1, tier="t-a1", ratio=0.4)),
+            ("ptr/a1-e17.json", _ptr("none", 1, tier="t-a1", epoch=17))]
+    got = S.ptr16_by_label(recs, gate)
+    assert sorted(got) == [("a0", 1), ("a1", 1)]
+    assert (got[("a0", 1)]["ratio"], got[("a1", 1)]["ratio"]) == (0.7, 0.4)
+    # [S43f]'s shape: no table, keyed by the view's arm (the run tier is not read)
+    plain = S.ptr16_by_label([("p/x.json", _ptr("lean_core", 2)), ("p/y.json", _ptr("none", 2))], GATE)
+    assert sorted(plain) == [("lean_core", 2), ("none", 2)]
+    # refusals: no run tier under a table, an unmapped tier, two records for one (label, seed)
+    with pytest.raises(S.ScoreError, match="records no run_tier"):
+        S.ptr16_by_label([("p/x.json", _ptr("none", 1))], gate)
+    with pytest.raises(S.ScoreError, match="'t-other' is not in arms_by_tier"):
+        S.ptr16_by_label([("p/x.json", _ptr("none", 1, tier="t-other"))], gate)
+    with pytest.raises(S.ScoreError, match=r"two epoch-16 pointer records for a1 seed 1: p/x.json, p/y.json"):
+        S.ptr16_by_label([("p/x.json", _ptr("none", 1, tier="t-a1")), ("p/y.json", _ptr("none", 1, tier="t-a1"))], gate)
+    with pytest.raises(S.ScoreError, match="two epoch-16 pointer records for none seed 1"):
+        S.ptr16_by_label([("p/x.json", _ptr("none", 1)), ("p/y.json", _ptr("none", 1))], GATE)
+
+
+def test_the_not_measured_line_names_the_stages_row(capsys):
+    """V12-08: `pass@128 needs more than 128 draws` was printed as `eval.s43f_pass128` under every
+    stage; it names the row the stage would have emitted (`stage_keys`' rename, one rule)."""
+    from scmd.eval.v5e_cli import stage_keys
+
+    S.s43f_measurements(_detail(_campaign()), {**GATE, "test1000_population_sha": SHA}, stage="S50b")
+    out = capsys.readouterr().out
+    assert "NOT MEASURED: eval.s50b_pass128" in out and "s43f_pass128" not in out
+    S.s43f_measurements(_detail(_campaign()), {**GATE, "test1000_population_sha": SHA})
+    assert "NOT MEASURED: eval.s43f_pass128" in capsys.readouterr().out          # [S43f]: unchanged
+    for k in ("eval.s43f_x", "train.s43f_y", "eval.ambient_floor_v5e_mathlib"):
+        assert S.stage_key(k, "S50") == stage_keys([{"key": k}], "S50")[0]["key"]

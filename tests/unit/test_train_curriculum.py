@@ -161,33 +161,40 @@ def test_the_derived_steps_and_the_cumulative_family_sets():
 # ── absolute steps (r4 change #15): A8's caps are steps of the 1x budget under a 3x trunk ─────────
 def test_a_phase_boundary_may_be_an_absolute_step_and_the_decks_a8_caps_parse():
     """`floor_step` / `cap_step` (and `start_step` in schedule mode) name an optimizer step of the
-    run whatever `total_steps` is: the deck's A8 is 5,046 / 25,230 and 50,460 / 126,150 under a
-    756,900-step trunk, and the last cap is exactly half the 1x budget (252,300), which is the
-    documented rule — the 1x endpoint spends >= 50% of its budget on the full mixture."""
-    one_x, trunk = 252_300, 3 * 252_300
+    run whatever `total_steps` is: A8's boundaries are r4's 2% / 10% and 20% / 50% of the 1x budget
+    under a 3x trunk — on R19's whole-epoch schedule (`epoch_schedule`, the encode view: 1x = 250,241,
+    3x = 750,723) 5,005 / 25,024 and 50,048 / 125,120 — and the last cap is at most half the 1x
+    budget, which is the documented rule: the 1x endpoint spends >= 50% of its budget on the full
+    mixture."""
+    from scmd.train.loop import epoch_schedule
+
+    sch = epoch_schedule(552_219, 64)
+    one_x, trunk = sch.read_1x, sch.read_3x
+    assert trunk == 3 * one_x
+    f1, c1, f2, c2 = round(0.02 * one_x), round(0.10 * one_x), round(0.20 * one_x), one_x // 2
     spec = CurriculumSpec.from_mapping(_heldout(total_steps=trunk, phases=[
         {"name": "p0", "add": ["init", "std"]},
-        {"name": "p1", "add": ["mathlib"], "floor_step": 5_046, "cap_step": 25_230},
-        {"name": "p2", "add": ["flt", "ns_euler"], "floor_step": 50_460, "cap_step": 126_150}]))
-    assert spec.total_steps == 756_900
-    assert spec.floor_steps() == (0, 5_046, 50_460) and spec.cap_steps() == (0, 25_230, 126_150)
-    assert spec.cap_steps()[-1] == one_x // 2, "the full mixture holds >= 50% of the 1x budget"
-    # the same boundaries as fractions of the TRUNK would be 1/3 of what the deck means
+        {"name": "p1", "add": ["mathlib"], "floor_step": f1, "cap_step": c1},
+        {"name": "p2", "add": ["flt", "ns_euler"], "floor_step": f2, "cap_step": c2}]))
+    assert spec.total_steps == trunk
+    assert spec.floor_steps() == (0, f1, f2) and spec.cap_steps() == (0, c1, c2)
+    assert one_x - spec.cap_steps()[-1] >= one_x / 2, "the full mixture holds >= 50% of the 1x budget"
+    # the same boundaries as fractions of the TRUNK would be 3x what the deck means
     frac = CurriculumSpec.from_mapping(_heldout(total_steps=trunk, phases=[
         {"name": "p0", "add": ["init", "std"]},
         {"name": "p1", "add": ["mathlib"], "floor_frac": 0.02, "cap_frac": 0.1},
         {"name": "p2", "add": ["flt", "ns_euler"], "floor_frac": 0.2, "cap_frac": 0.5}]))
-    assert frac.cap_steps() == (0, 75_690, 378_450) != spec.cap_steps()
+    assert frac.cap_steps() == (0, round(0.1 * trunk), round(0.5 * trunk)) != spec.cap_steps()
     r = spec.resolved()["phases"][2]
-    assert (r["floor_step"], r["cap_step"], r["floor_frac"], r["cap_frac"]) == (50_460, 126_150, 0.0, 0.0)
+    assert (r["floor_step"], r["cap_step"], r["floor_frac"], r["cap_frac"]) == (f2, c2, 0.0, 0.0)
     # schedule mode takes `start_step` the same way, and the two spellings mix across phases
     sched = CurriculumSpec.from_mapping(_table(total_steps=trunk, phases=[
         {"name": "a", "add": ["init", "std"]},
-        {"name": "b", "add": ["mathlib"], "start_step": 25_230},
+        {"name": "b", "add": ["mathlib"], "start_step": c1},
         {"name": "c", "add": ["flt", "ns_euler"], "start_frac": 0.5}]))
-    assert sched.schedule_boundaries() == (25_230, 378_450)
-    assert phase_of(25_230, sched.schedule_boundaries()) == 0
-    assert phase_of(25_231, sched.schedule_boundaries()) == 1
+    assert sched.schedule_boundaries() == (c1, round(0.5 * trunk))
+    assert phase_of(c1, sched.schedule_boundaries()) == 0
+    assert phase_of(c1 + 1, sched.schedule_boundaries()) == 1
 
 
 @pytest.mark.parametrize("over, msg", [
@@ -379,7 +386,8 @@ def test_a_relative_min_delta_is_a_fraction_of_the_best_read():
 def test_a_heldout_cadence_that_cannot_fire_in_a_phase_window_is_refused():
     """V09-05: `[eval]` off is refused because every boundary would fall on its cap; the same state
     reached through the CADENCE was admitted. A8 (patience 3): the shipped 1,000 loads; A0's 5,000
-    leaves phase 1's window [5,046, 25,230) exactly patience + 1 = 4 reads, and the real `Trigger`
+    leaves phase 1's window [5,005, 25,024) (R19's re-derivation) exactly patience + 1 = 4 reads, and
+    the real `Trigger`
     fed a flat loss at that cadence fires on the 4th — the rule the guard counts; 10,000 (2 reads)
     and 50,000 (none) are refused at load, as A8's header invites `--set eval.every_steps=…`."""
     from pathlib import Path
@@ -392,7 +400,8 @@ def test_a_heldout_cadence_that_cannot_fire_in_a_phase_window_is_refused():
     t = Trigger(cs)
     fired = [adv.boundary for k in range(5000, 30000, 5000)
              if (adv := t.observe(k, {cs.metric_key(0): 1.0})) is not None]
-    assert fired == [25000] and cs.cap_steps()[1] == 25230 and cs.patience == 3
+    assert fired == [25000] and cs.floor_steps()[1] < 10000 and 25000 < cs.cap_steps()[1]
+    assert cs.patience == 3
     for every, reads in ((10000, 2), (50000, 0)):
         with pytest.raises(R.RunError, match=rf"phases\[1\] .* puts {reads} read\(s\)"):
             R.RunSpec.load(a8, [f"eval.every_steps={every}"])

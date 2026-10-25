@@ -69,19 +69,13 @@ def _gate(path: str = "", stage: str = DEFAULT_STAGE) -> dict[str, Any]:
 
 def stage_keys(rows: list[dict[str, Any]], stage: str) -> list[dict[str, Any]]:
     """The scorer's rows carry [S43f]'s key names (`eval.s43f_…`, `train.s43f_…`). Under another
-    stage they are renamed to that stage's (`eval.s43g_…`), so a report can never file one stage's
-    measurement under another's key. Identity for the default stage."""
+    stage they are renamed to that stage's (`eval.s43g_…`, `eval.s50b_…`), so a report can never
+    file one stage's measurement under another's key. Identity for the default stage. The rule is
+    `v5e_score.stage_key`'s, the one the scorer's own NOT MEASURED line uses (WP-M V12-08)."""
     if stage == DEFAULT_STAGE:
         return rows
-    low = stage.lower()
-    out = []
-    for m in rows:
-        k = str(m["key"])
-        for fam in ("eval", "train"):
-            if k.startswith(f"{fam}.s43f_"):
-                k = f"{fam}.{low}_" + k[len(f"{fam}.s43f_"):]
-        out.append({**m, "key": k})
-    return out
+    from scmd.eval.v5e_score import stage_key
+    return [{**m, "key": stage_key(str(m["key"]), stage)} for m in rows]
 
 
 def _source(args: argparse.Namespace) -> tuple[Any, Any, Any]:
@@ -365,6 +359,42 @@ def confidence_knobs(args: argparse.Namespace) -> dict[str, Any]:
             if v != getattr(SamplerConfig, k)}
 
 
+def check_l1seq_budget(args: argparse.Namespace) -> int | None:
+    """R22 / WP-M V10-02 option A: the l1seq sampler's step budget is the MODEL'S `Ly`, refused at
+    draw. Returns the model's `Ly` when the job is an l1seq model draw that passes, None when the rule
+    does not apply; raises `SystemExit` before the view, the checkpoint or any draw is touched.
+
+    l1seq is `ConfidenceSampler` with `--syntax l1 --max-take-per-step 1`: one position finalised per
+    step, so it is SEQUENTIAL only with one step per position. The loop runs exactly `--steps` steps
+    and the last takes everything left (`SamplerConfig.max_take_per_step`), so at the default
+    `--steps 32` on pilot_v6 (`Ly` 512) every proof longer than 31 tokens had its remainder committed
+    in parallel at step 32 — and the job was labelled `l1seq/steps=32` and drawn, its mismatch with
+    the stanza's `sampler_steps` found only at score time, after the campaign. The controls
+    (`--gold`, `--gold-corrupt`) decode the view's gold and run no sampler, and the tree / AR / DV
+    samplers refuse these knobs themselves (`check_sampler_args`), so the rule reads model draws by
+    the confidence sampler only. The model tier is read from the --config alone (no view, no host
+    data), so the refusal costs a TOML parse. The score-time pin stays the stanza's `sampler_steps`."""
+    if str(getattr(args, "sampler", "confidence")) != "confidence" or args.gold or args.gold_corrupt:
+        return None
+    if str(args.syntax) != "l1" or int(args.max_take_per_step) != 1:
+        return None
+    from scmd.model.scmd import TIERS
+    from scmd.train.run import RunSpec
+
+    spec = RunSpec.load(Path(args.config), list(args.set or ()))
+    tier = TIERS.get(spec.model_tier)
+    if tier is None:
+        raise SystemExit(f"--config {args.config}: model tier {spec.model_tier!r} is not registered; "
+                         "the l1seq budget (its Ly) cannot be read")
+    ly = int(tier.ly)
+    if int(args.steps) < ly:
+        raise SystemExit(f"l1seq (--syntax l1 --max-take-per-step 1) with --steps {int(args.steps)} is "
+                         f"below the model's Ly {ly} ({spec.model_tier}, --config {args.config}): the "
+                         f"last step would commit the rest of any longer proof in parallel, so the "
+                         f"draw is not sequential (R22 / WP-M V10-02). Draw with --steps {ly}.")
+    return ly
+
+
 def confidence_sampler_entry(dcfg: Any, knobs: Mapping[str, Any]) -> dict[str, Any]:
     """The manifest's `sampler` block for a `ConfidenceSampler` job: every knob it set, and — when
     `ptr_slots_min` is set — the module constant that rule reads (`PTR_SLOTS_TOPK`), so the scorer's
@@ -546,6 +576,8 @@ def cmd_v5e_draw(args: argparse.Namespace) -> int:
         # a checkpoint is loaded, not after
         SamplerConfig(steps=int(args.steps), temperature=float(args.temperature),
                       **confidence_knobs(args))
+        # R22 / V10-02: an l1seq draw below the model's Ly is refused here, before anything loads
+        check_l1seq_budget(args)
     abl = str(getattr(args, "ablation", "") or "")
     if abl and (args.gold or args.gold_corrupt or is_tree):
         raise SystemExit("--ablation deps_removed draws the MODEL with the gold slots deleted from "
@@ -1397,11 +1429,15 @@ def _cmd_v5e_score(args: argparse.Namespace) -> int:
         label_jobs(jobs, gate)
     except ScoreError as exc:
         raise SystemExit(f"v5e-score: {exc}") from exc
-    ptr16 = {}
-    for p in sorted((camp / "ptr").glob("*.json")) if (camp / "ptr").is_dir() else []:
-        r = json.loads(p.read_text("utf-8"))
-        if (r.get("checkpoint") or {}).get("epochs_completed") == 16:
-            ptr16[(str(r["arm"]), int(r["seed"]))] = r
+    # the stop clause's epoch-16 records, keyed by the label the jobs carry (V12-07: under
+    # `arms_by_tier` by the record's run tier; every flat v6 arm's view arm is `none`)
+    from scmd.eval.v5e_score import ptr16_by_label
+    ptr_recs = [(str(p.relative_to(camp)), json.loads(p.read_text("utf-8")))
+                for p in (sorted((camp / "ptr").glob("*.json")) if (camp / "ptr").is_dir() else [])]
+    try:
+        ptr16 = ptr16_by_label(ptr_recs, gate)
+    except ScoreError as exc:
+        raise SystemExit(f"v5e-score: {exc}") from exc
     r9 = json.loads(Path(args.r9).read_text("utf-8")) if args.r9 else {}
     detail = {"population": pop, "floor": floor, "jobs": jobs, "conflicts": n_conf, "ptr16": ptr16,
               "r9": r9, "continuity": (doc or {}).get("heldout600_continuity")}
@@ -1444,7 +1480,7 @@ def _cmd_v5e_score(args: argparse.Namespace) -> int:
                 rule_files.append(verdict_rule(cvf, f"control:{kind}"))
     detail["accept_rule"] = rule_files
     try:
-        rows = stage_keys(s43f_measurements(detail, gate), args.stage)
+        rows = stage_keys(s43f_measurements(detail, gate, stage=args.stage), args.stage)
     except ScoreError as exc:
         raise SystemExit(f"v5e-score: {exc}") from exc
     # The per-target table is built (and a column collision refused) BEFORE anything is written,
