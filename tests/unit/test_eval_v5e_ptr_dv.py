@@ -148,3 +148,23 @@ def test_a_dv_model_on_a_flat_source_and_a_flat_model_on_a_dv_source_are_refused
     flat_src = SimpleNamespace(is_dv=False, asm=None)
     with pytest.raises(D.DrawError, match="DV"):
         D.pointer_emission(TDD.FakeDv(), NullEma(), flat_src, rows)
+
+
+def test_an_a6_record_as_v5e_ptr_writes_it_is_keyed_by_its_arms_by_tier_label(src):
+    """WP-P1's stop-clause keying (`v5e_score.ptr16_by_label`): the CLI wraps the DV record with
+    `run_tier` (the --config's tier), `seed` and the checkpoint block, and the S50 draft's
+    `arms_by_tier` names A6's tier `a6` — so A6's epoch-16 row exists under its own label."""
+    import tomllib
+
+    from scmd.eval.v5e_score import ptr16_by_label
+
+    draft = tomllib.loads((TD.REPO / "doc" / "v6-gates-draft-2026-10-19.toml").read_text("utf-8"))
+    for stage in ("S50", "S50b"):
+        gate = draft[stage]["thresholds"]
+        tier = next(t for t, a in gate["arms_by_tier"].items() if a == "a6")
+        rec = D.pointer_emission(TDD.FakeDv(), NullEma(), src, _rows(src), seed=3, micro=4)
+        rec.update({"arm": src.info.get("arm"), "seed": 1, "run_tier": tier, "run_arm": "scmd",
+                    "checkpoint": {"epochs_completed": 16, "step": 16}})
+        got = ptr16_by_label([("ptr/a6.seed1.json", rec)], gate)
+        assert list(got) == [("a6", 1)] and got[("a6", 1)]["ratio"] == rec["ratio"]
+        assert set(D.POINTER_EMISSION_FIELDS) <= set(got[("a6", 1)])
