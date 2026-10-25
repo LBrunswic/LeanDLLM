@@ -173,6 +173,17 @@ def test_the_text_controls_never_stand_in_for_a6_and_a6s_never_for_the_text_arms
     assert _rows(_detail(_jobs()), _gate())["eval.s43f_gold_accept_frac.mathlib"]["verdict"] == "pass"
 
 
+def test_a_text_control_is_refused_as_a6s_only_where_a6s_view_is_another_view():
+    """If the DV arm's jobs record the TEXT arms' own view (no A6 view to tell apart), a text control on
+    that view is the text view's and is read; the DV controls then fail their own view check instead."""
+    jobs = _jobs()
+    jobs[2].manifest["view_id"] = TEXT_VIEW
+    r = _rows(_detail(jobs), _gate())
+    assert r["eval.s43f_gold_accept_frac.mathlib"]["verdict"] == "pass"
+    assert r["eval.s43f_dv_gold_accept_frac.mathlib"]["verdict"] == "fail"
+    assert "not the DV arms' view" in r["eval.s43f_dv_gold_accept_frac.mathlib"]["source"]
+
+
 def test_no_dv_arm_no_dv_row():
     r = _rows(_detail(_jobs(a6_dv=False), dv_controls=None), _gate(dv_arms=[]))
     assert not any(k.startswith("eval.s43f_dv_") for k in r)

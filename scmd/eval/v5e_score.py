@@ -1476,9 +1476,10 @@ def s43f_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any], *,
     d_views = views_of(jobs, d_arms)
     t_views = views_of(jobs, d_arms, inside=False)
     if gate.get("gold_accept_frac_min") is not None:
+        # (A6's view is told apart only where it IS another view than the text arms')
         crow, cok = control_rows(detail.get("controls"), pop_key, str(pop.get("sha") or ""), gate,
                                  view=t_views[0] if len(t_views) == 1 else None,
-                                 dv_view=d_views[0] if len(d_views) == 1 else None)
+                                 dv_view=d_views[0] if len(d_views) == 1 and d_views != t_views else None)
         rows.extend(crow)
         valid[f"controls.{pop_key}"] = cok
         # ── WP-M V10-03 / V12-06: the draw protocol the stanza pins, on the jobs the rule pairs.
