@@ -73,11 +73,25 @@ def contentTypeOf (p : String) : String :=
   | "wasm" => "application/wasm"
   | _ => "application/octet-stream"
 
+/-- A static path segment is safe only if, AFTER percent-decoding, it is a plain file-name component:
+non-empty, made of `[A-Za-z0-9._-]`, and not starting with `.` (so no `..`, no hidden files, and no `/` or
+`\` smuggled in as `%2f`/`%5c`). An allowlist, not a blocklist: the attack round read `/etc/hostname`
+through `..%2f` because the old check only refused a segment *equal* to `..`. -/
+def safeSegment (s : String) : Bool :=
+  !s.isEmpty && !s.startsWith "." &&
+    s.all (fun ch => ch.isAlphanum || ch == '.' || ch == '_' || ch == '-')
+
 /-- Static files: `/` ↦ `index.html`, `/static/<p>` ↦ `<web>/<p>` (also `<web>/static/<p>` when it exists),
-any other non-API path ↦ `<web>/<path>` if it is a file; `..` and absolute segments refused. -/
+any other non-API path ↦ `<web>/<path>` if it is a file. Every segment must pass `safeSegment`, and the
+canonical path must stay inside the canonical web directory. -/
 def serveStatic (web : System.FilePath) (segs : Array String) : IO Resp := do
-  if segs.any (fun s => s == ".." || s.startsWith "/" || s.contains '\\') then
+  unless segs.all safeSegment do
     return .err 400 "bad path"
+  -- Second, independent layer: the canonical path must stay inside the canonical web directory.
+  let webReal ← IO.FS.realPath web
+  let inside (p : System.FilePath) : IO Bool := do
+    let r ← IO.FS.realPath p
+    pure ((webReal.toString ++ "/").isPrefixOf r.toString)
   let rel : List String :=
     if segs.isEmpty then ["index.html"]
     else if segs[0]! == "static" then (segs.toList.drop 1)
@@ -88,9 +102,13 @@ def serveStatic (web : System.FilePath) (segs : Array String) : IO Resp := do
     let p2 := rel.foldl (fun (acc : System.FilePath) (s : String) => acc / s) (web / "static")
     [p, p2, p / "index.html"]
   for c in cands do
-    if (← c.pathExists) && !(← c.isDir) then
-      let b ← IO.FS.readBinFile c
-      return .bytes 200 (contentTypeOf c.toString) b
+    -- Nested `if`s, not `&&`: `do` lifts every `(← …)` before the test, and `realPath` throws on a
+    -- missing file.
+    if (← c.pathExists) then
+      if !(← c.isDir) then
+        if (← inside c) then
+          let b ← IO.FS.readBinFile c
+          return .bytes 200 (contentTypeOf c.toString) b
   return .err 404 s!"no such file: /{"/".intercalate segs.toList}"
 
 /-- Build the `Std.Http` response. -/
