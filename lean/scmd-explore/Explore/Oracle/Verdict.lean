@@ -53,11 +53,42 @@ def Live.input (l : Live) : Input :=
     timeoutVerdict := l.timeoutVerdict, release := l.release, pins := OraclePins.forRelease l.databaseId,
     base := l.base.map LiveBase.toBase }
 
-/-- The verdicts reached before Lean, in `semVerdictExact`'s order: `preLean` at the explorer's Unicode
-class (decode, too heavy, the guard / search scan on the text as drawn under `reject`), then the guard on the
-SENT text (`refused_text`), then — for a based candidate — the search scan on the SENT text
-(`refused_citation`). -/
+/-! ## The explorer-local stricter text guard (EXPLORER-LOCAL — not the committed verifier)
+
+The committed `Scmd.Verify.textGuardU` splits an identifier at `.` only (Python's `_IDENT`), so
+`by_elab` — a single `_IDENT` token, distinct from `elab` — slips through it. In the explorer the text
+is elaborated LIVE from anyone on the LAN, and the review demonstrated `by_elab do …` running arbitrary
+IO through that gap. This pre-check refuses, in addition to `forbiddenTokens`, any token that is a known
+metaprogramming entry point AND any token one of whose `_`-separated components is a `forbiddenTokens`
+member (so `by_elab`/`term_elab`/`…_elab` are caught). It is applied ONLY by the explorer, in
+`Live.pre`; it does NOT change `Scmd.Verify`'s semantics or the committed S50 verifier in
+`LeanDLLM-s50pkg`. **The bubblewrap sandbox, not this list, is the security boundary** — this list only
+keeps obviously-hostile text from reaching Lean at all. -/
+
+/-- Metaprogramming entry points refused as WHOLE tokens by the explorer, beyond `forbiddenTokens`. -/
+def explorerForbiddenExtra : List String :=
+  ["by_elab", "term_elab", "command_elab", "tactic_elab", "attr_elab", "run_meta", "run_elab",
+   "run_cmd", "run_tac", "declare_syntax_cat", "register_label_attr", "register_option",
+   "initialize", "builtin_initialize"]
+
+/-- The explorer's stricter guard: the committed guard first, then the whole-token extras and the
+`_`-component scan. Returns the offending token, or `none`. -/
+def explorerGuard (U : UClass) (proof : String) : Option String :=
+  match textGuardU U proof with
+  | some t => some t
+  | none =>
+    let cs := proof.toList
+    (identTokensU U (cs.length + 1) cs).find? fun t =>
+      explorerForbiddenExtra.contains t || ((t.splitOn "_").any forbiddenTokens.contains)
+
+/-- The verdicts reached before Lean, in `semVerdictExact`'s order: the explorer-local stricter guard
+(on the drawn and the sent text), then `preLean` at the explorer's Unicode class (decode, too heavy, the
+guard / search scan on the text as drawn under `reject`), then the guard on the SENT text
+(`refused_text`), then — for a based candidate — the search scan on the SENT text (`refused_citation`). -/
 def Live.pre (l : Live) : Option (Verdict × String) :=
+  match explorerGuard explorerClass l.text <|> explorerGuard explorerClass l.sent with
+  | some t => some (.refusedText, s!"forbidden token {t} (explorer-local guard)")
+  | none =>
   match preLean explorerClass l.input with
   | some .moduleTooHeavy => some (.moduleTooHeavy, s!"family {familyOf l.target.module} needs more than {l.heavyCapGB} GB")
   | some .refusedText => some (.refusedText, s!"forbidden token {(textGuardU explorerClass l.text).getD ""}")

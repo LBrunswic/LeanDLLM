@@ -82,6 +82,13 @@ def cJ (m : Std.HashMap Nat ConstInfo) (c : Nat) (extra : List (String × Json) 
 
 def idsOf (j : Json) (k : String) : Array Nat := (arrD j k).filterMap (·.getNat?.toOption)
 
+/-- `[[cid, arity], …]` pairs (the release's `equations` field): the constant id and its arity. A bare
+scalar element is read as `(cid, 0)` so a flat array degrades rather than vanishing. -/
+def pairsOf (j : Json) (k : String) : Array (Nat × Nat) := (arrD j k).filterMap fun e =>
+  match e.getArr?.toOption with
+  | some a => (a[0]?.bind (·.getNat?.toOption)).map fun c => (c, (a[1]?.bind (·.getNat?.toOption)).getD 0)
+  | none => e.getNat?.toOption.map (·, 0)
+
 /-- A render line `{text, spans:[[s,e,kind,cid|null,pos]], locals, status, …}` with names on its spans. -/
 def renderJ (db : Db) (line : Option String) : IO Json := do
   let some l := line | return .null
@@ -133,10 +140,10 @@ def rowJson (R : Releases) (ds : String) (row : Nat) : IO Ans := withDb R ds fun
   let refIds := refs.filterMap fun r => (r.getArr?.toOption).bind fun a => a[0]?.bind (·.getNat?.toOption)
   let prem := idsOf j "premises"
   let voc := idsOf j "vocabulary"
-  let eqs := idsOf j "equations"
+  let eqs := pairsOf j "equations"    -- [[cid, arity], …], not a flat id array
   let unf := idsOf j "unfolds"
   let amb := idsOf j "ambient"
-  let m ← namesOf db (#[c] ++ prem ++ refIds ++ voc ++ eqs ++ unf ++ amb)
+  let m ← namesOf db (#[c] ++ prem ++ refIds ++ voc ++ eqs.map (·.1) ++ unf ++ amb)
   let k := m.get? c
   let name := strD j "name" ((k.map ConstInfo.display).getD "")
   let module := strD j "module" ((k.bind (·.module)).getD "")
@@ -162,7 +169,8 @@ def rowJson (R : Releases) (ds : String) (row : Nat) : IO Ans := withDb R ds fun
       ("after_colon", (field? t "after_colon").getD .null), ("raw", (field? t "raw").getD .null), ("tags", (field? t "tags").getD .null)]),
     ("source", Json.mkObj [("module", .str module), ("text", optJ src), ("decl", decl)]),
     ("premises", .arr (prem.map (cJ m ·))), ("references", .arr refsJ),
-    ("vocabulary", .arr (voc.map (cJ m ·))), ("equations", .arr (eqs.map (cJ m ·))), ("unfolds", .arr (unf.map (cJ m ·))),
+    ("vocabulary", .arr (voc.map (cJ m ·))),
+    ("equations", .arr (eqs.map fun (c, ar) => cJ m c [("arity", jnat ar)])), ("unfolds", .arr (unf.map (cJ m ·))),
     ("ambient", .arr (amb.map (cJ m ·))), ("ambient_count", jnat amb.size),
     ("axioms", (field? j "axioms").getD .null), ("sufficiency", optJ suff), ("exclusion", optJ excl),
     ("view", optJ view), ("flags", (field? j "flags").getD .null), ("sizes", (field? j "sizes").getD .null),

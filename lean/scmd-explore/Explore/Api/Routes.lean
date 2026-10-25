@@ -104,6 +104,7 @@ def warmFromRow (c : Ctx) (ds : String) (j : Json) : IO Unit := do
 
 def route (c : Ctx) (jobs : Jobs) (r : Req) : IO Resp := do
   let ds := r.qD "ds" c.defaultDs
+  if r.overBody then return .err 413 "request body exceeds the 8 MB limit"
   match r.method, r.segs.toList with
   | "GET", ["api", "status"] => return .ok (← status c)
   | "GET", ["api", "search"] =>
@@ -143,8 +144,23 @@ def route (c : Ctx) (jobs : Jobs) (r : Req) : IO Resp := do
   | "GET", ["api", "noise"] =>
     let some row := r.qNat? "row" | return .err 400 "noise?row=<release row>"
     let arm := r.q? "arm"
+    -- validate `t` as a number here, so a non-numeric value is a clean 400 rather than a leaked
+    -- Python `float()` ValueError (502) from the helper
+    let tRes : Except String (Option Json) := match r.q? "t" with
+      | none => .ok none
+      | some s => match s.toNat? with
+        | some n => .ok (some (jnat n))
+        | none => match Json.parse s with
+          | .ok (j@(.num _)) => .ok (some j)
+          | _ => .error s!"t: a number in [0, 1], got {s.quote}"
+    let tField ← match tRes with
+      | .error e => return .err 400 e
+      | .ok t => pure t
+    match r.q? "canvas" with
+      | some cn => if cn != "train" && cn != "full" then return .err 400 "canvas: train or full"
+      | none => pure ()
     let p := Json.mkObj ([("row", jnat row), ("seed", jnat (r.qNatD "seed" 0))] ++
-      (match r.q? "t" with | some s => [("t", match s.toNat? with | some n => jnat n | none => (match Json.parse s with | .ok j => j | .error _ => .str s))] | none => []) ++
+      (match tField with | some t => [("t", t)] | none => []) ++
       (match arm with | some a => [("arm", .str a)] | none => []) ++
       (match r.q? "canvas" with | some s => [("canvas", .str s)] | none => []) ++
       (match r.q? "load_seed" with | some s => [("load_seed", qv s)] | none => []))

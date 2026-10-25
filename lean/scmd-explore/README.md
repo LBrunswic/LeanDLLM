@@ -69,11 +69,58 @@ These rules mirror the existing `imagegen` rules on 8090. Until then, use an ssh
 Startup work runs in the background: the v6b view (~10 s), the in-memory name index (~3 s), the index page-cache
 warm (~4.4 s), the v6 helper (~25 s until its first answer) and draw-dataset discovery. The server answers
 immediately. Memory: about 8.2 GB for the unit (server plus helper). Oracle workers run in their own
-`systemd-run --scope` units, capped at 8 GB each, at most 4 warm (LRU) and at most 2 in flight. They are
-not counted against the unit.
+`systemd-run --scope` units (each wrapping a `bwrap` jail — see Security), capped at 8 GB each
+(`MemorySwapMax=0`, `CPUQuota=200%`, `TasksMax=64`), at most 4 warm (LRU) and at most 2 in flight. They
+are not counted against the unit.
 
 Server flags are listed in the header of `Explore/Main.lean`. Logs are in `/data/scmd/explorer/logs/`:
 `access.log`, `server-8790.log`, `helper-<ds>.log` and `oracle-<ds>_<Module>.log`.
+
+## Security — live verify elaborates UNTRUSTED Lean
+
+`POST /api/verify` runs Lean on text submitted by any client. A Lean elaborator can do arbitrary IO
+(`by_elab do …`), so a "proof" is hostile code. The defence is two layers; **the sandbox, not the token
+guard, is the security boundary.**
+
+**1. The bubblewrap jail (the boundary).** Every `scmd-oracle serve` worker runs inside
+`bwrap --unshare-all` (new user / net / pid / ipc / uts / cgroup namespaces — so no network and no
+other processes), with a cleared environment (`--clearenv`, then only the worker's own env), a tmpfs
+`/tmp`, `/proc`, `/dev`, and **read-only binds of only what a worker needs**, computed by
+`oracle/resolve.py`'s `sandbox` object and applied by `Explore.Oracle.Pool.bwrapArgv`: the oracle
+binary, the Lean toolchain (`~/.elan/toolchains/leanprover--lean4---v4.34.0`, oleans + core sources),
+the synthesized core-setup dir, the one workspace tree holding every package's oleans / `.setup.json` /
+`.lean` sources (bound at both its real path and the symlinked `workspace` spelling the `.setup.json`
+import paths use), and the resolver cwd. **Everything else is absent from the mount namespace** —
+`$HOME`, `~/.ssh`, `/data`, the repo. Writes to unbound paths land on bwrap's ephemeral in-namespace
+tmpfs root and are invisible to the host and discarded when the worker exits; every host bind is
+read-only. The outer `systemd-run --user --scope` adds `MemoryMax=8G`, `MemorySwapMax=0`,
+`CPUQuota=200%`, `TasksMax=64`. Verified: a submitted `by_elab` reading `~/.ssh/...` gets
+`no such file or directory`, a write to `/home/maxbrain/...` never appears on the host, and there is no
+network — while gold proofs still verify identically (150/150 kernel parity through this launcher; the
+bwrap jail changes no oracle answer). `--die-with-parent` is deliberately NOT used: it arms
+`PR_SET_PDEATHSIG`, delivered on the spawning THREAD's exit, and the pool spawns each worker from a
+short-lived task thread — so it would kill the worker the instant it loaded. The pool owns lifecycle
+explicitly (`killWorker` SIGKILLs the group; `Pool.shutdown` on exit) and the per-worker scope + cap
+bound any orphan.
+
+**2. The explorer-local text guard (a convenience, not the boundary).** `Explore.Oracle.explorerGuard`
+refuses a candidate *before* Lean when it contains a metaprogramming entry point. It is stricter than
+the committed `Scmd.Verify.textGuardU`, which splits identifiers on `.` only (Python's `_IDENT`) and so
+lets `by_elab` — one token, distinct from `elab` — through. The explorer guard additionally refuses a
+whole-token extras list (`by_elab`, `term_elab`, `run_meta`, …) and any token one of whose
+`_`-separated components is a `forbiddenTokens` member (so `by_elab`/`…_elab` are caught). **This is
+EXPLORER-LOCAL**: it does not change `Scmd.Verify`'s semantics or the committed S50 verifier in
+`LeanDLLM-s50pkg`; it is a stricter explorer pre-check only. False positives (a lemma named
+`foo_elab`) are acceptable because it is not the boundary — the sandbox is.
+
+**3. Resource limits.** The 60 s per-request wall-clock limit kills a hung worker's process group and
+respawns lazily, returning `unverified (timeout)`; a per-module **circuit breaker** refuses a module
+for 5 min after 5 OOM/EOF/timeout respawns (`PoolConfig.maxOomRespawns`/`oomBreakerMs`), so a heavy
+proof cannot churn the pool; a request body over 8 MB is a clean `413`; `pool_full` (every warm slot
+busy) is now QUEUED up to `poolQueueMs` rather than refused.
+
+The unit still binds `127.0.0.1` only. Even with the sandbox, exposure on `0.0.0.0` wants
+authentication and the maintainer's own `ufw` action (above).
 
 ## Endpoints (all JSON; an error is `{"error": msg}` with a 4xx/5xx status)
 
@@ -155,9 +202,18 @@ Parity with Python held on every live verify.
   covers v6 only. Every other v5e feature works: rows, views, draws, assembly.
 - **The view's decoded proofs keep `_root_.` on pointer names.** Python's declaration-scope `bare` resolver is not
   ported. The text is valid Lean but differs from Python's in about 74% of pointer writes.
-- **The gold-control discrepancy.** `Array.mapFinIdx_induction` (row 27359) is recorded `rejected` in
-  `gold150/verify-auto` but is `accepted` live, by both Lean and Python. The cause is a difference in oracle pin
-  or build, not a parity bug.
+- **The gold-control discrepancy — investigated 2026-10-24, it is NOT an oracle pin/build difference.**
+  `Array.mapFinIdx_induction` (row 27359) is recorded `rejected` in `gold150/verify-auto` but accepts
+  live, by both Lean and Python. The oracle binary githash is IDENTICAL in both
+  (`exe_githash 293d5d0c…` in `oracle_env.json` equals `gold150/verify-auto/…meta.json`'s
+  `package_revs.lean4`); only the scmd-bench CHECKOUT differs (explorer `scmd-bench-explore @ af6c034`
+  vs the gold-control's `scmd-bench-lead/v6-wpd @ ac702bad`), and the `scmd-oracle serve`/`rowcheck`
+  elaborator code is the same. The real cause is the **proof TEXT**: the gold-control's recorded draw
+  (`draws.jsonl` `draw 0`) for this row is a RENAMED variant whose renaming shadows a binder
+  (`let rec go {… h₅} (… : ∀ x₁₁ h₅ h₈, …)`), which elaborates to `Function expected at h₁ …` and is
+  correctly `rejected`; the live row shows the release's served proof, which is well-formed and
+  accepts. So it is a text-dependent fact (a renamer corner case), not a verifier disagreement — the
+  pins and the elaborator agree given the same text.
 - **Unicode `\w`/`\d` classes in the Lean citation check are approximated** (`explorerClass`). The parity
   column is the check.
 - **P2M/Definitions modules (about 60 GB) are refused up front** with `module_too_heavy`.

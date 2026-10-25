@@ -104,7 +104,52 @@ def resolve(module: str, cfg: dict, check: bool = False) -> dict:
     return {"module": module, "package": package, "ci": ci, "exe": exe,
             "argv": [exe, "serve", str(setup), str(src)],
             "argv_independent": [exe, "serve", str(setup), str(src), "--independent"], "setup": str(setup), "src": str(src),
-            "cwd": str(HERE), "env": env, "env_delta": delta}
+            "cwd": str(HERE), "env": env, "env_delta": delta,
+            "sandbox": sandbox(cfg, exe, setup, src, str(HERE), env)}
+
+
+def sandbox(cfg: dict, exe: str, setup: Path, src: Path, cwd: str, env: dict) -> dict:
+    """The minimal read-only filesystem a `scmd-oracle serve` worker needs, for a bubblewrap jail
+    (`--unshare-all`, no network, no $HOME, read-only everything). The worker reads only: its own
+    binary; the Lean toolchain (its oleans and the core module sources); the synthesized core setup
+    directory; the one workspace tree that holds every package's build oleans, its `.setup.json`s and
+    its `.lean` sources (bound at BOTH the real path and the symlinked `workspace` spelling the
+    `.setup.json` `importArts` use); and its working directory. Everything else — $HOME, /data, the
+    rest of the repo, ~/.ssh — is simply not in the mount namespace, which is the security boundary
+    (the text guard is a convenience, not the boundary). The dynamic loader's own paths (/usr, /lib,
+    /etc/ld.so.*) are added by the launcher, not here, because they are host-universal. Each entry is
+    `[source, dest]`; only sources that exist are emitted. `setenv` is the FULL environment the worker
+    must see, because the jail runs `--clearenv`."""
+    ro: list[list[str]] = []
+    roots: list[str] = []         # dest dirs already covered, so nested files are not re-bound
+
+    def add(source: str | Path, dest: str | Path | None = None) -> None:
+        s = os.path.realpath(str(source))
+        d = str(dest if dest is not None else source)
+        if not os.path.exists(s):
+            return
+        if any(d == r or d.startswith(r + "/") for r in roots):
+            return                # already inside a bound directory
+        if [s, d] not in ro:
+            ro.append([s, d])
+            if os.path.isdir(s):
+                roots.append(d)
+
+    add(cfg["toolchain_dir"])
+    add(cfg["core"]["setup_dir"])
+    add(cfg["core"]["src_root"])
+    ws = cfg["workspace"]
+    wsr = os.path.realpath(ws)
+    add(wsr, wsr)
+    if ws != wsr:                 # the symlinked spelling the setup.json import paths use
+        add(wsr, ws)
+    add(exe)
+    # the module's own files, in case a future layout puts them outside the workspace tree
+    add(setup)
+    add(src)
+    add(cwd)
+    return {"ro_binds": ro, "setenv": dict(env), "cwd": cwd,
+            "tmpfs": ["/tmp"], "proc": "/proc", "dev": "/dev"}
 
 
 def main(argv: list[str]) -> int:

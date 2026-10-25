@@ -40,11 +40,33 @@ structure PoolConfig where
   memoryMax : String := "8G"
   heavyCapGB : Nat := 8
   useSystemdRun : Bool := true
+  /-- the bubblewrap binary; the jail is the security boundary (the text guard is a convenience). -/
+  bwrap : String := "/usr/bin/bwrap"
+  /-- outer systemd user-scope caps added beside `MemoryMax`. -/
+  cpuQuota : String := "200%"
+  tasksMax : Nat := 64
+  /-- a per-module OOM circuit breaker: after this many kill respawns, refuse the key for `oomBreakerMs`. -/
+  maxOomRespawns : Nat := 5
+  oomBreakerMs : Nat := 300000
+  /-- how long `acquire` waits for a warm slot to free before answering `pool_full` (queueing). -/
+  poolQueueMs : Nat := 120000
+  /-- refuse to spawn any worker with no sandbox spec — the jail is mandatory. -/
+  sandboxRequired : Bool := true
+
+/-- The read-only filesystem and the environment a worker runs under (from `resolve.py`'s `sandbox`
+object). `--unshare-all`, `--clearenv`, no `$HOME`, no network: everything outside `roBinds` is simply
+absent from the mount namespace, which is the security boundary. -/
+structure Sandbox where
+  roBinds : Array (String × String)
+  setenv : Array (String × String)
+  cwd : String
+  tmpfs : Array String := #["/tmp"]
 
 structure Resolved where
   argv : Array String
   envDelta : Array (String × Option String)
   cwd : Option String
+  sandbox : Option Sandbox := none
 
 structure Worker where
   module : String
@@ -72,11 +94,39 @@ structure Pool where
   timeouts : IO.Ref Nat
   /-- module loads in progress (at most `maxLoads` at once) -/
   loads : Std.Mutex Nat
+  /-- per-key respawn ledger `(count, windowStartMs)`: OOM/EOF/timeout kills in the current window. -/
+  oom : Std.Mutex (Std.HashMap String (Nat × Nat))
+  /-- per-key circuit breaker: the ms after which the key may be warmed again (trips on too many respawns). -/
+  breaker : Std.Mutex (Std.HashMap String Nat)
 
 def Pool.new (cfg : PoolConfig) : IO Pool := do
   IO.FS.createDirAll cfg.logDir
   return { cfg, slots := ← Std.Mutex.new {}, resolved := ← Std.Mutex.new {}, inflight := ← Std.Mutex.new 0,
-           queued := ← IO.mkRef 0, served := ← IO.mkRef 0, timeouts := ← IO.mkRef 0, loads := ← Std.Mutex.new 0 }
+           queued := ← IO.mkRef 0, served := ← IO.mkRef 0, timeouts := ← IO.mkRef 0, loads := ← Std.Mutex.new 0,
+           oom := ← Std.Mutex.new {}, breaker := ← Std.Mutex.new {} }
+
+/-- `some untilMs` when `key` is under the circuit breaker (too many OOM/timeout respawns): do not spawn. -/
+def Pool.breakerUntil (p : Pool) (key : String) : IO (Option Nat) := do
+  let now ← IO.monoMsNow
+  p.breaker.atomically do
+    match (← get).get? key with
+    | some t => if now < t then return some t else do modify (·.erase key); return none
+    | none => return none
+
+/-- Record one respawn of `key` (OOM/EOF/timeout). Returns `true` when it trips the breaker. -/
+def Pool.noteRespawn (p : Pool) (key : String) : IO Bool := do
+  let now ← IO.monoMsNow
+  let tripped ← p.oom.atomically do
+    let (n, start) := ((← get).get? key).getD (0, now)
+    -- reset the window once it is older than the breaker interval
+    let (n, start) := if now - start > p.cfg.oomBreakerMs then (0, now) else (n, start)
+    let n := n + 1
+    modify (·.insert key (n, start))
+    return decide (n ≥ p.cfg.maxOomRespawns)
+  if tripped then
+    p.breaker.atomically (modify (·.insert key (now + p.cfg.oomBreakerMs)))
+    p.oom.atomically (modify (·.erase key))
+  return tripped
 
 /-- A module the pool refuses up front: its family needs more than the worker's memory cap (P2M). -/
 def Pool.tooHeavy (p : Pool) (module : String) : Bool := Scmd.Verify.tooHeavy p.cfg.heavyCapGB module
@@ -107,33 +157,72 @@ def Pool.resolve (p : Pool) (key module : String) : IO (Except String Resolved) 
             match e.getArr?.toOption with
             | some #[k, v] => (k.getStr?.toOption).map fun k => (k, v.getStr?.toOption)
             | _ => none
+          let sandbox : Option Sandbox := (Explore.Api.field? j "sandbox").bind fun sb =>
+            let ro := (Explore.Api.arrD sb "ro_binds").filterMap fun e =>
+              match e.getArr?.toOption with
+              | some #[s, d] => match s.getStr?.toOption, d.getStr?.toOption with
+                | some s, some d => some (s, d)
+                | _, _ => none
+              | _ => none
+            let setenv := match (Explore.Api.field? sb "setenv") with
+              | some (.obj kvs) => kvs.toArray.filterMap fun ⟨k, v⟩ => (v.getStr?.toOption).map fun s => (k, s)
+              | _ => #[]
+            let tmpfs := (Explore.Api.arrD sb "tmpfs").filterMap (·.getStr?.toOption)
+            (Explore.Api.str? sb "cwd").map fun cwd =>
+              { roBinds := ro, setenv, cwd, tmpfs := if tmpfs.isEmpty then #["/tmp"] else tmpfs }
           if argv.isEmpty then pure (.error "resolve.py: no argv") else
-          pure (.ok { argv, envDelta := delta, cwd := Explore.Api.str? j "cwd" })
+          pure (.ok { argv, envDelta := delta, cwd := Explore.Api.str? j "cwd", sandbox })
     catch e => pure (.error s!"resolve.py: {e}")
   p.resolved.atomically (modify (·.insert key r))
   return r
 
-/-- `env -u K … K=V … argv` — the delta applied to the worker only, so `systemd-run --user` itself keeps the
-caller's session environment. -/
-def envWrap (r : Resolved) : Array String := Id.run do
-  let mut out := #["env"]
-  for (k, v) in r.envDelta do
-    match v with
-    | none => out := out ++ #["-u", k]
-    | some v => out := out.push s!"{k}={v}"
-  return out ++ r.argv
+/-- The bubblewrap jail around a worker's `argv`: a new user/net/pid/ipc/uts/cgroup namespace
+(`--unshare-all`), a fresh session, the dynamic loader's host-universal paths (`/usr` plus the
+`/lib`→`usr/lib` symlinks and `/etc/ld.so*`), the sandbox's own read-only binds, a tmpfs over every
+writable mount the worker needs, `/proc` and `/dev`, a cleared environment set to exactly the worker's
+env, and a cwd inside a read-only bind. Everything else — `$HOME`, `/data`, the repo, `~/.ssh` — is
+absent from the namespace, which is the boundary.
+
+`--die-with-parent` is deliberately NOT used: it arms `PR_SET_PDEATHSIG`, which Linux delivers when the
+parent THREAD exits, and the pool spawns every worker from a short-lived `IO.asTask` thread that exits
+as soon as it has read the load header — so the flag would kill the worker the instant it finishes
+loading. The pool owns worker lifecycle explicitly instead (`killWorker` SIGKILLs the process group on
+evict / timeout / EOF, `Pool.shutdown` on server exit), and each worker's own `systemd --scope` unit
+plus its `MemoryMax` cap bound an orphan if the server dies abnormally. -/
+def bwrapArgv (cfg : PoolConfig) (sb : Sandbox) (argv : Array String) : Array String := Id.run do
+  let mut out := #[cfg.bwrap, "--unshare-all", "--new-session",
+    "--ro-bind", "/usr", "/usr", "--symlink", "usr/lib", "/lib", "--symlink", "usr/lib64", "/lib64",
+    "--ro-bind-try", "/etc/ld.so.cache", "/etc/ld.so.cache",
+    "--ro-bind-try", "/etc/ld.so.conf", "/etc/ld.so.conf",
+    "--ro-bind-try", "/etc/ld.so.conf.d", "/etc/ld.so.conf.d"]
+  for (s, d) in sb.roBinds do out := out ++ #["--ro-bind", s, d]
+  for t in sb.tmpfs do out := out ++ #["--tmpfs", t]
+  out := out ++ #["--proc", "/proc", "--dev", "/dev", "--clearenv"]
+  for (k, v) in sb.setenv do out := out ++ #["--setenv", k, v]
+  out := out ++ #["--chdir", sb.cwd, "--"] ++ argv
+  return out
 
 def sanitize (m : String) : String := String.map (fun c => if c.isAlphanum || c == '.' || c == '_' then c else '_') m
 
-/-- Spawn and load one worker (blocking until its header line, or the load timeout). -/
+/-- Spawn and load one worker (blocking until its header line, or the load timeout). Every worker is
+jailed with bubblewrap; a resolution that carries no sandbox spec is refused rather than run bare. -/
 partial def Pool.spawnWorker (p : Pool) (key module : String) (niceFlag : Bool := true) : IO Worker := do
   let r ← match ← p.resolve key module with
     | .ok r => pure r
     | .error e => throw (IO.userError e)
-  let inner := envWrap r
+  let sb ← match r.sandbox with
+    | some sb => pure sb
+    | none =>
+      if p.cfg.sandboxRequired then
+        throw (IO.userError s!"{module}: refusing to spawn an un-sandboxed worker (no sandbox spec from the resolver); the bubblewrap jail is mandatory")
+      else
+        pure { roBinds := #[], setenv := r.envDelta.filterMap (fun (k, v) => v.map (k, ·)), cwd := r.cwd.getD "/" }
+  let inner := bwrapArgv p.cfg sb r.argv
   let argv := if p.cfg.useSystemdRun then
-      #["systemd-run", "--user", "--scope", "-q", "-p", s!"MemoryMax={p.cfg.memoryMax}", "-p", "MemorySwapMax=0"] ++
-        (if niceFlag then #["--nice=10", "--"] else #["--", "nice", "-n", "10"]) ++ inner
+      #["systemd-run", "--user", "--scope", "-q", "-p", s!"MemoryMax={p.cfg.memoryMax}", "-p", "MemorySwapMax=0",
+        "-p", s!"CPUQuota={p.cfg.cpuQuota}", "-p", s!"TasksMax={p.cfg.tasksMax}"] ++
+        (if niceFlag then #["--nice=10", "--"] else #["--"]) ++
+        (if niceFlag then inner else #["nice", "-n", "10"] ++ inner)
     else #["nice", "-n", "10"] ++ inner
   let log := p.cfg.logDir / s!"oracle-{sanitize key}.log"
   let proc ← spawnProc { argv, cwd := r.cwd.map System.FilePath.mk, log }
@@ -206,6 +295,7 @@ def Pool.makeRoom (p : Pool) : StateRefT (Std.HashMap String Slot) IO Bool := do
 def Pool.warm (p : Pool) (key module : String) : IO String := do
   if module.isEmpty then return "none"
   if p.tooHeavy module then return "too_heavy"
+  if (← p.breakerUntil key).isSome then return "circuit_breaker"
   p.slots.atomically do
     match (← get).get? key with
     | some (.ready _) => return "ready"
@@ -240,12 +330,28 @@ def Pool.warm (p : Pool) (key module : String) : IO String := do
           if let .ok w := r then killWorker w) t Task.Priority.dedicated
     return "loading"
 
-/-- Wait for `module`'s worker (warming it first). -/
-def Pool.acquire (p : Pool) (key module : String) : IO (Except String (Worker × Nat)) := do
+/-- Wait for `module`'s worker (warming it first). A `pool_full` — every warm slot held by a busy or
+loading worker, so none can be evicted — is QUEUED, not refused: the call waits for a slot to free and
+re-warms, up to `poolQueueMs`, and only then gives up with `pool_full`. -/
+partial def Pool.acquire (p : Pool) (key module : String) : IO (Except String (Worker × Nat)) := do
   let t0 ← IO.monoMsNow
-  let st ← p.warm key module
+  let mut st ← p.warm key module
+  if st == "pool_full" then
+    p.queued.modify (· + 1)
+    try
+      let deadline := t0 + p.cfg.poolQueueMs
+      repeat
+        if (← IO.monoMsNow) ≥ deadline then break
+        IO.sleep 50
+        st ← p.warm key module
+        if st != "pool_full" then break
+    finally p.queued.modify (· - 1)
   if st == "pool_full" then return .error "pool_full: every warm worker is busy"
   if st == "too_heavy" then return .error "module_too_heavy"
+  if st == "circuit_breaker" then
+    let untilMs := (← p.breakerUntil key).getD 0
+    let now ← IO.monoMsNow
+    return .error s!"circuit_breaker: {module} killed too many workers (OOM/timeout); refused for {(untilMs - now) / 1000}s"
   let slot ← p.slots.atomically (return (← get).get? key)
   match slot with
   | some (.ready w) => return .ok (w, 0)
@@ -305,13 +411,20 @@ def Pool.current (p : Pool) (key : String) (w : Worker) : IO Bool := do
   | some (.ready w') => return w'.proc.child.pid == w.proc.child.pid
   | _ => return false
 
-/-- Kill `key`'s worker, drop its slot and respawn it in the background. -/
+/-- Kill `key`'s worker, drop its slot and respawn it in the background — unless this respawn trips the
+per-module circuit breaker (too many OOM/EOF/timeout kills in the window), in which case the key is left
+refused for `oomBreakerMs` instead of respawned, so a heavy proof that OOM-kills its worker cannot churn
+the pool indefinitely. -/
 def Pool.restartWorker (p : Pool) (key module : String) (w : Worker) : IO Unit := do
   killWorker w
   p.slots.atomically (modify fun m => match m.get? key with
     | some (.ready w') => if w'.proc.child.pid == w.proc.child.pid then m.erase key else m
     | _ => m)
-  let _ ← IO.asTask (do IO.sleep 500; let _ ← p.warm key module; pure ()) Task.Priority.dedicated
+  if ← p.noteRespawn key then
+    let now ← IO.monoMsNow
+    p.slots.atomically (modify (·.insert key (.failed s!"circuit_breaker: {module} killed {p.cfg.maxOomRespawns} workers (OOM/timeout)" now)))
+  else
+    let _ ← IO.asTask (do IO.sleep 500; let _ ← p.warm key module; pure ()) Task.Priority.dedicated
 
 /-- Send one request line to `module`'s worker. The load is waited for OUTSIDE the in-flight gate (a module
 elaborating for minutes holds no permit); the permit is taken once the worker's own lock is held, so it

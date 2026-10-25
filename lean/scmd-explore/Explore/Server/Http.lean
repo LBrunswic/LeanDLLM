@@ -21,6 +21,8 @@ structure Req where
   query : URI.Query
   body : ByteArray
   raw : String := ""
+  /-- the body exceeded `maxBody`: a route must answer 413 rather than parse a truncated body. -/
+  overBody : Bool := false
 
 def Req.q? (r : Req) (k : String) : Option String :=
   match r.query.get k with
@@ -112,13 +114,23 @@ def blocking {α : Type} (act : IO α) : Async α := do
   | .ok a => pure a
   | .error e => throw e
 
-/-- Read a `Std.Http` request into a `Req` (body capped at `maxBody` bytes). -/
+/-- Read a `Std.Http` request into a `Req` (body capped at `maxBody` bytes). A body over the cap sets
+`overBody` (so the route answers 413) instead of letting `readAll` throw up to the framework, which
+returned a 500 with an empty body. -/
 def readReq (request : Request Body.Stream) (maxBody : Nat := 8 * 1024 * 1024) : ContextAsync Req := do
   let segs := request.line.uri.path.toDecodedSegments.filter (· != "")
   let method := toString request.line.method
-  let body : ByteArray ←
-    if method == "GET" || method == "HEAD" then pure ByteArray.empty
-    else Body.Stream.readAll request.body (some maxBody.toUInt64)
-  return { method, segs, query := request.line.uri.query, body, raw := toString request.line.uri }
+  if method == "GET" || method == "HEAD" then
+    return { method, segs, query := request.line.uri.query, body := ByteArray.empty, raw := toString request.line.uri }
+  let r ← tryCatch
+      (do let body ← Body.Stream.readAll request.body (some maxBody.toUInt64); pure (Except.ok body))
+      (fun _ => pure (Except.error ()))
+  match r with
+  | .ok body =>
+    if body.size > maxBody then
+      return { method, segs, query := request.line.uri.query, body := ByteArray.empty, raw := toString request.line.uri, overBody := true }
+    return { method, segs, query := request.line.uri.query, body, raw := toString request.line.uri }
+  | .error _ =>
+    return { method, segs, query := request.line.uri.query, body := ByteArray.empty, raw := toString request.line.uri, overBody := true }
 
 end Explore.Server

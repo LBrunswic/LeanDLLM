@@ -881,3 +881,103 @@ A headless Chrome drove the SPA through **21/21** live pages with no JS exceptio
 - **The LAN exposure has not been applied.** That means binding `0.0.0.0:8790` and adding the ufw rules for
   192.168.1.0/24 and 10.224.72.0/24. The maintainer has to take this step, and the exact commands are in
   `lean/scmd-explore/README.md`.
+
+## 7. Hardening the explorer — sandbox, guard, timeouts, review fixes (round 11, 2026-10-24)
+
+Host: node1. The live `/api/verify` elaborates **untrusted** Lean from any LAN client; the review
+`/tmp/scmd-lp-review/explore1.json` demonstrated arbitrary IO through `by_elab` (a single `_IDENT`
+token the committed guard, which splits only on `.`, does not catch), with the oracle worker running as
+the maintainer's uid under no filesystem/network isolation. This round makes the workers safe to run
+and fixes the review's other findings. Oracle side (`scmd-bench-explore` `explore/oracle-serve @
+af6c034`) is UNCHANGED.
+
+### 7.1 The bubblewrap jail — the security boundary
+
+Every `scmd-oracle serve` worker now runs inside `bwrap`, built by `Explore.Oracle.Pool.bwrapArgv`
+from a `sandbox` object `oracle/resolve.py` computes per module (the minimal read-only set):
+`--unshare-all` (new user/**net**/pid/ipc/uts/cgroup namespaces — no network, no other processes),
+`--new-session`, `--clearenv` then only the worker's own `--setenv`, `--tmpfs /tmp`, `--proc`, `--dev`,
+and `--ro-bind` only: the oracle binary; the Lean toolchain (oleans + core sources, covers `LEAN_PATH`
+and the core `src_root`); the core-setup dir; the one workspace tree (bound at both its real path and
+the symlinked `/data/scmd/lean/…/v6` spelling the `.setup.json` import paths use); the resolver cwd.
+The loader's host-universal paths (`/usr`, `/lib`→`usr/lib`, `/etc/ld.so*`) are added by `bwrapArgv`.
+Outer scope: `systemd-run --user --scope -p MemoryMax=8G -p MemorySwapMax=0 -p CPUQuota=200% -p
+TasksMax=64`.
+
+Exact argv (`--setenv` pairs elided):
+
+```
+systemd-run --user --scope -q -p MemoryMax=8G -p MemorySwapMax=0 -p CPUQuota=200% -p TasksMax=64 --nice=10 -- \
+  /usr/bin/bwrap --unshare-all --new-session \
+  --ro-bind /usr /usr --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
+  --ro-bind-try /etc/ld.so.cache /etc/ld.so.cache \
+  --ro-bind-try /etc/ld.so.conf /etc/ld.so.conf --ro-bind-try /etc/ld.so.conf.d /etc/ld.so.conf.d \
+  --ro-bind /home/maxbrain/.elan/toolchains/leanprover--lean4---v4.34.0 <same> \
+  --ro-bind /data/scmd/explorer/oracle/core-setup <same> \
+  --ro-bind /home/maxbrain/nvme/library-v4.34.0/v6 <same> \
+  --ro-bind /home/maxbrain/nvme/library-v4.34.0/v6 /data/scmd/lean/library-v4.34.0/v6 \
+  --ro-bind <oracle-exe> <same> --ro-bind <resolver-cwd> <same> \
+  --tmpfs /tmp --proc /proc --dev /dev --clearenv --setenv CI true --setenv HOME /home/maxbrain \
+  --setenv LEAN_PATH <toolchain>/lib/lean --setenv PATH … --setenv TZ UTC … \
+  --chdir <resolver-cwd> -- <oracle-exe> serve <…>.setup.json <…>.lean
+```
+
+**Allows:** reading the bound read-only paths; CPU ≤ 200%; ≤ 8 GB RAM, no swap; ≤ 64 tasks; ephemeral
+writes to its own in-namespace tmpfs root (discarded on exit, invisible to the host); exec of `/usr`
+binaries inside the jail (harmless with no net and no host FS). **Denies — verified live against the
+sandboxed worker:** `IO.FS.readFile "~/.ssh/id_ed25519"` → `no such file or directory` (not in the
+namespace); the review's `IO.getEnv "HOME"` exfil does not reproduce (`--clearenv`); `IO.FS.writeFile
+"/home/maxbrain/PWNED_EXPLORE"` → host file never created (every host bind is `--ro-bind`); any socket
+→ impossible (`--unshare-net`).
+
+`--die-with-parent` is **not** used: it arms `PR_SET_PDEATHSIG`, delivered on the spawning **thread**'s
+exit, and the pool spawns each worker from a short-lived `IO.asTask` thread that exits once it has read
+the header — so the flag killed every worker the instant it loaded (confirmed empirically). The pool
+owns lifecycle instead (`killWorker` SIGKILLs the group; `Pool.shutdown`; per-worker capped scope).
+
+**Parity (the jail changes no answer):** `gold150_parity.py`, adapted to spawn both the `serve` worker
+and the batch `rowcheck` through this launcher (batch binds its work dir read-write; serve needs none),
+reports kernel **150/150** verdicts agree with the recorded `verify-auto`, **150/150** lines agree
+serve-vs-batch, **118/118** headers agree, 0 serve_rc nonzero, `{accepted:149, rejected:1}` — the one
+rejection is the renamed `mapFinIdx` draw (§7.4). A live `/api/verify` of a gold Mathlib proof through
+the server's sandboxed pool returns `accepted`/`alpha`, `parity.agree true`.
+
+### 7.2 Explorer-local stricter guard (a convenience, not the boundary)
+
+`Explore.Oracle.explorerGuard` (`Explore/Oracle/Verdict.lean`) runs the committed
+`Scmd.Verify.textGuardU` first, then refuses a whole-token extras list (`by_elab`, `term_elab`,
+`run_meta`, `run_elab`, `run_cmd`, `run_tac`, `command_elab`, `declare_syntax_cat`, …) and any `_IDENT`
+token one of whose `_`-split components is a `forbiddenTokens` member (`by_elab` → `elab`). Applied in
+`Live.pre` to drawn and sent text. **EXPLORER-LOCAL** — does not touch `Scmd.Verify` or the committed
+S50 verifier in `LeanDLLM-s50pkg`. Verified live: `by_elab` → `refused_text`, reason `forbidden token
+by_elab (explorer-local guard)`, stage `pre_lean`.
+
+### 7.3 Timeouts / resource exhaustion
+
+Per-module **circuit breaker** (`maxOomRespawns = 5`, `oomBreakerMs = 300000`): after 5
+OOM/EOF/timeout respawns a module is refused for 5 min (`Pool.noteRespawn`/`breakerUntil`), so a heavy
+proof (the review's ~270 s / 6-OOM case) cannot churn the pool. `pool_full` is now **queued** up to
+`poolQueueMs = 120000` in `Pool.acquire` rather than refused.
+
+### 7.4 Review fixes
+
+- **Equations always empty** (`Explore/Api/Release.lean`): `equations` is `[[cid,arity],…]` pairs;
+  `idsOf` dropped them. Added `pairsOf`; `/api/row` renders each with `arity`. Row 0 →
+  `[(4,"ADEInequality.A'.eq_1",2),…]`.
+- **Body > 8 MB → clean `413` JSON** (`Explore/Server/Http.lean` `readReq` sets `overBody`; `route`
+  answers 413), was a 500 with empty body.
+- **`noise` validation** (`Explore/Api/Routes.lean`): `t` validated as a number, `canvas` as
+  `train|full` → clean `400`, never the leaked Python `float()` `ValueError`.
+- **syntax-mode axioms kernel re-check** kept unchanged.
+- **`Array.mapFinIdx_induction` — investigated, NOT an oracle pin/build difference.** Oracle githash
+  identical (`293d5d0c…`); only the scmd-bench checkout differs (`scmd-bench-explore @ af6c034` vs the
+  gold-control's `scmd-bench-lead/v6-wpd @ ac702bad`), same elaborator. Cause is the proof TEXT: the
+  gold draw for row 27359 is a RENAMED variant that shadows a binder (`let rec go {… h₅} (… : ∀ x₁₁ h₅
+  h₈, …)`) → `Function expected at h₁` → correctly `rejected`; the live row shows the served well-formed
+  proof → `accepted`. A text-dependent renamer corner case, recorded in the README known-limits.
+
+### 7.5 Checks (node1, 2026-10-24)
+
+`lake build Explore Smoke scmd-explore scmd-explore-index` clean; e2e **31/31**; headless **21/21**, no
+JS exceptions; gold150 kernel parity through the launcher **150/150**. The unit stays on `127.0.0.1`;
+`0.0.0.0` + `ufw` remains the maintainer's action.
