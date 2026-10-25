@@ -150,6 +150,38 @@ def test_the_content_norm_report_is_the_base_norm_scaled_by_the_denominator_rati
     assert "pad:w=1:content" in {s.name for s in default_schemes()}
 
 
+def test_the_content_norm_ratio_is_a_property_of_the_labels_and_the_noise_draw_not_the_weights():
+    """WP-P2 (2026-10-25), checking the claim R8's A2 rescale rests on: `D_base` and `D_content`
+    are sums of `1/t` over masked positions, selected by the gold labels' classes
+    (`position_classes(y0, ...)`) and weighted by the corruption's `t` — the model's logits never
+    enter either. So two models with different weights give BITWISE the same denominators (and so
+    the same ratio) on the same batches under the same objective seed, while their pre-clip norms
+    differ; and the ratio does move with the noise draw (the objective seed), which is why
+    `pad_norm_content.py` seeds it from `--seed + checkpoint step` and records both."""
+    from scmd.eval.graddiag import content_norm_report
+
+    steps = [[batch(20, b=3), batch(21, b=2)], [batch(22, b=3)], [batch(23, b=2), batch(24, b=3)]]
+    reps = []
+    for perturb in (0.0, 0.5):
+        m = tiny()
+        with torch.no_grad():
+            g = torch.Generator().manual_seed(7)
+            for p in m.parameters():
+                p.add_(perturb * torch.randn(p.shape, generator=g, dtype=p.dtype))
+        params = [p for _, p in named_trainable(m)]
+        reps.append(content_norm_report(m, MdlmObjective(p_tac=0.0, seed=3), steps, params,
+                                        pad_weight=0.1))
+    a, b = reps
+    assert [(r["d_base"], r["d_content"]) for r in a["per_step"]] == \
+        [(r["d_base"], r["d_content"]) for r in b["per_step"]]
+    assert a["median_ratio_d_base_over_d_content"] == b["median_ratio_d_base_over_d_content"]
+    assert a["median_grad_norm_preclip"]["base"] != b["median_grad_norm_preclip"]["base"]
+    m = tiny()
+    other = content_norm_report(m, MdlmObjective(p_tac=0.0, seed=4), steps,
+                                [p for _, p in named_trainable(m)], pad_weight=0.1)
+    assert [r["d_base"] for r in other["per_step"]] != [r["d_base"] for r in a["per_step"]]
+
+
 # ── noise scale ──────────────────────────────────────────────────────────────────────────────────
 def test_the_two_batch_estimator_recovers_a_known_trace_and_mean():
     """Per-example gradients g_i = G + ξ_i, ξ ~ N(0, σ²I) in d dims: |G|² and tr Σ = dσ² known."""

@@ -68,9 +68,5 @@ def test_the_a6_view_id_placeholder_refuses(a6):
         check_view_id(s.view_id, {"view": {"view_id": "a" * 64}}, shard=s.shard)
 
 
-def test_no_host_admits_an_a6_tier_yet():
-    import tomllib
-    tiers = {_spec(p[0]).tier for p in PAIRS}
-    for host in (CONFIGS.parent / "config" / "hosts").glob("*.toml"):
-        allowed = tomllib.loads(host.read_text(encoding="utf-8")).get("gpu", {}).get("tiers_allowed", [])
-        assert not (set(allowed) & tiers), f"{host.name} admits {sorted(set(allowed) & tiers)}"
+# `test_no_host_admits_an_a6_tier_yet` is replaced by `tests/unit/test_v6_placement.py` (WP-P2,
+# 2026-10-25), where `pilot40m-v6-dv` is PENDING (its view is not built) and so admitted by no host.

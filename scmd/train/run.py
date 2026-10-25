@@ -107,6 +107,7 @@ from __future__ import annotations
 import argparse
 import dataclasses
 import json
+import math
 import os
 import socket
 import sys
@@ -324,6 +325,18 @@ MATCHED_FIELDS: Final[tuple[str, ...]] = (
 
 class RunError(RuntimeError):
     """Every refusal in this module. Raised before anything is allocated, wherever possible."""
+
+
+class HeldoutEvalFailed(RunError):
+    """The in-loop held-out eval failed in a run whose `[curriculum].advance` is "heldout".
+
+    R22 (the maintainer, 2026-10-25), taking WP-M V09-01's option O2: there the eval is not a
+    diagnostic but the INPUT to the run's data plan, so a read that raises — or that carries a
+    non-finite row (V09-02, the same failure for this purpose) — ends the run. The rule it replaces
+    dropped the evaluator, every remaining boundary fell on its cap with nothing a reader sees, and
+    a resume rebuilt the evaluator mid-run: a mixed arm. A `RunError`, so `main()` prints the
+    sentence and exits 2 rather than burying it under a traceback.
+    """
 
 
 # ══ the hand-written FLOP count ══════════════════════════════════════════════════════════════════
@@ -2607,7 +2620,8 @@ class Runner:
             if phase_before is not None and self.trainer.stream.phase != phase_before:
                 # V6 `[curriculum]`: the stream entered a new phase at this step — in BOTH modes,
                 # and whether the boundary was the schedule's, the trigger's or a cap the trigger
-                # never saw (a dead evaluator). The record of the switch itself, beside the record
+                # never fired on (a read without the watched row; a read that FAILS now stops a
+                # heldout run instead, R22). The record of the switch itself, beside the record
                 # of the decision (`curriculum_advance`).
                 self.handle.event("curriculum_phase", {
                     "step": self.trainer.step, "phase_from": phase_before,
@@ -2684,17 +2698,39 @@ class Runner:
         dies inside the eval then shows the step it reached and an `eval_failed` event, rather than
         a gap that reads as the trainer stalling.
 
-        A FAILING EVAL DOES NOT KILL THE RUN. It is a diagnostic; losing it costs a curve, and
-        killing a 1.4-day arm over a diagnostic costs the arm. The failure is recorded as an event
-        and the evaluator is dropped so the run does not spend the cadence failing repeatedly.
+        A FAILING EVAL DOES NOT KILL THE RUN — unless the run's data plan reads it. Where it is a
+        diagnostic, losing it costs a curve, and killing a 1.4-day arm over a diagnostic costs the
+        arm: the failure is recorded as an `eval_failed` event and the evaluator is dropped so the
+        run does not spend the cadence failing repeatedly.
+
+        A HELDOUT-ADVANCE CURRICULUM IS THE EXCEPTION (R22 / WP-M V09-01 option O2, 2026-10-25).
+        There the eval is the trigger's input: dropping it would let every remaining boundary fall
+        on its cap — the state `check_curriculum` refuses statically as "the schedule mode wearing
+        the wrong name" — with nothing a reader sees, and a resume would rebuild the evaluator and
+        hand a once-dead arm back to the trigger mid-run. So the read that raises, or that carries a
+        non-finite row (V09-02: `log_eval` refuses NaN/inf, so one bad slice row was already a
+        failed read, just a partial one), writes `eval_failed` with `stops_run: true` and raises
+        `HeldoutEvalFailed`. The rows are validated BEFORE any is written, so the failed read
+        leaves no partial read in the append-only store; and the eval runs before the step's
+        checkpoint, so no checkpoint carries a trigger state past a read it missed — a `--resume`
+        re-runs from the last checkpoint and re-reads this step with the state that checkpoint saved.
         """
         if self.evaluator is None or not self.spec.eval_spec.due(self.trainer.step):
             return
+        cs = self.spec.curriculum_spec
+        feeds_plan = bool(cs.enabled and cs.advance == "heldout")
         rows_map: dict[str, float] | None = None
+        nonfinite: list[str] = []
         try:
             scored = self.evaluator.score(self.trainer.model, step=self.trainer.step,
                                           ema=getattr(self.trainer, "ema", None))
             rows = list(self.evaluator.rows(scored))
+            if feeds_plan:
+                nonfinite = [str(name) for name, value, _n in rows
+                             if value is not None and not math.isfinite(float(value))]
+                if nonfinite:
+                    raise metrics_mod.NonFiniteMetric(
+                        f"non-finite held-out row(s) {nonfinite} at step {self.trainer.step}")
             for name, value, n in rows:
                 self.handle.log_eval(name, value, step=self.trainer.step, n=n,
                                      estimator=scored["estimator"],
@@ -2707,8 +2743,20 @@ class Runner:
                                                "union": scored["populations"]["union"].get("loss")})
             rows_map = {str(name): float(value) for name, value, _n in rows if value is not None}
         except Exception as exc:  # noqa: BLE001 - a diagnostic may not take the run down
-            self.handle.event("eval_failed", {"step": self.trainer.step,
-                                              "error": f"{type(exc).__name__}: {exc}"[:500]})
+            err = f"{type(exc).__name__}: {exc}"[:500]
+            payload: dict[str, Any] = {"step": self.trainer.step, "error": err,
+                                       "stops_run": feeds_plan}
+            if nonfinite:
+                payload["nonfinite"] = nonfinite
+            self.handle.event("eval_failed", payload)
+            if feeds_plan:
+                raise HeldoutEvalFailed(
+                    f"the in-loop held-out eval failed at step {self.trainer.step} ({err}) in a run "
+                    "whose [curriculum].advance = 'heldout'. That eval is the curriculum trigger's "
+                    "input, so the run stops here rather than letting every remaining boundary "
+                    "fall on its cap (R22 / WP-M V09-01 O2). Nothing past the last checkpoint is "
+                    "kept: fix the eval and --resume, which re-reads this step from the trigger "
+                    "state that checkpoint saved.") from exc
             self.evaluator = None
         # OUTSIDE the try: the curriculum is not a diagnostic. A trigger that raised would be a
         # defect in the run's data plan, and must stop the run rather than drop the evaluator.
@@ -3613,6 +3661,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 __all__ = [
     "ARMS",
     "FlopCount",
+    "HeldoutEvalFailed",
     "MATCHED_FIELDS",
     "RunError",
     "RunPaths",
