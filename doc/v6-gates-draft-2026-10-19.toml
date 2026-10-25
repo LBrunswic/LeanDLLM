@@ -71,9 +71,9 @@
 #       of the rule (it would refuse ~65.6% of GOLD proofs: simp/omega/decide lemmas appear in no
 #       text span).
 #   (2) `arms_by_tier` keys are the REAL run tiers of configs/pilot40m-v6-{none,a1,curriculum}.toml
-#       (a0, a1, a8) and `control_tier` is A0's; a4's key stays an explicit PLACEHOLDER until
-#       configs/pilot40m-v6-tree.toml exists (tests/unit/test_v6_gates_draft.py::
-#       test_arms_by_tier_keys_are_real_tiers holds every other key to a real `run.tier`).
+#       (a0, a1, a8) and `control_tier` is A0's; a4's key was an explicit PLACEHOLDER until
+#       configs/pilot40m-v6-tree.toml existed — it does since WP-P3 (2026-10-25), and the key is its
+#       run.tier (tests/unit/test_v6_gates_draft.py::test_arms_by_tier_keys_are_real_tiers).
 #   (3) R11 is ENFORCED BY THE SCORER, not only stated: `tree_arms = ["a4"]` (and any TreeSampler job)
 #       makes v5e-score read the slice's tree gold control (controls/<slice>/tree_gold/control.json or
 #       --tree-gold-control) as `eval.s50_tree_gold_accept_frac.<slice>`; absent, foreign, a --limit
@@ -193,10 +193,10 @@ pooled with it.
 arms = ["a0", "a1", "a4", "a8"]                            # a0 = V6-A0 (the control); a1 the bridge arm (WP-H); a4 tree; a8 curriculum
 seeds = [1]
 # a0 = configs/pilot40m-v6-none.toml, a1 = configs/pilot40m-v6-a1.toml, a8 = configs/pilot40m-v6-curriculum.toml
-# (each that file's [run].tier). a4's key is a PLACEHOLDER: no v6 tree config exists (the A4 critical path —
-# tree dump -> sidecar -> configs/pilot40m-v6-tree.toml -> its gold control — is in the signing package);
-# replace the key with that file's run.tier when it lands. A job recording no listed tier is REFUSED.
-arms_by_tier = { "pilot40m-v6-none" = "a0", "pilot40m-v6-a1" = "a1", "pilot40m-v6-curriculum" = "a8", "PLACEHOLDER:pilot40m-v6-tree" = "a4" }
+# (each that file's [run].tier). a4's key is configs/pilot40m-v6-tree.toml's run.tier (WP-P3, 2026-10-25,
+# R20: A4 = A0 + tree); its sidecar is still to be built on the v6b view (the A4 critical path — tree dump
+# -> sidecar -> its gold and corrupt controls — is the integrator's RUN). A job recording no listed tier is REFUSED.
+arms_by_tier = { "pilot40m-v6-none" = "a0", "pilot40m-v6-a1" = "a1", "pilot40m-v6-curriculum" = "a8", "pilot40m-v6-tree" = "a4" }
 control_tier = "pilot40m-v6-none"
 tree_arms = ["a4"]                                         # R11: read through the TREE view; UNREAD on a slice without that slice's passing tree gold control
 tree_sampler_policy = "sequential"                         # R22 / WP-M V13-02 (2026-10-25): a tree arm is drawn by the TreeSampler under this policy (tests/fixtures/tree_train_prereg.json); another policy is REFUSED by the scorer (v5e_score.sampler_protocol), never read

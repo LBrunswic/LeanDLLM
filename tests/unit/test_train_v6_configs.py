@@ -14,7 +14,9 @@ from scmd.train import run as R
 CONFIGS = Path(__file__).resolve().parents[2] / "configs"
 V6_PILOTS = ("pilot40m-v6", "pilot40m-v6-none", "pilot40m-v6-a1", "pilot40m-v6-curriculum", "pilot40m-v6-a1b")
 #: The arms whose trunk is branched for the 1x read: the arm's OWN config with the horizon overridden.
-V6_ARMS = ("pilot40m-v6-none", "pilot40m-v6-a1", "ar40m-v6", "pilot40m-v6-curriculum", "pilot40m-v6-a1b")
+#: A4 (`pilot40m-v6-tree`, X-082 / R20) branches the same way; the tree keys are not schedule keys.
+V6_ARMS = ("pilot40m-v6-none", "pilot40m-v6-a1", "ar40m-v6", "pilot40m-v6-curriculum", "pilot40m-v6-a1b",
+           "pilot40m-v6-tree")
 V6_CONFIGS = (*V6_PILOTS, "micro-v6")
 TRUNK_STEPS, ONE_X, COOLDOWN_3X, BRANCH_STEP = 756_900, 252_300, 50_460, 235_480
 #: The built encode view (`v6a-ml-cst2k-encode`, 2026-10-20): its id and its TRAINABLE count — 556,042
@@ -276,6 +278,45 @@ def test_a1b_is_a0_with_one_knob_the_subsample_at_a1s_row_count():
             if ln.strip() and not ln.lstrip().startswith("#")]
     assert body == ['include = "pilot40m-v6.toml"', "[run]", 'tier = "pilot40m-v6-a1b"', "[data]",
                     "train_subsample = { n = 217878, seed = 20261020 }"]
+
+
+#: A4 = A0 + tree (R20): the keys `configs/pilot40m-v6-tree.toml` moves, and nothing else. The two
+#: flat-objective knobs go back to their defaults (the tree objective reads neither and refuses them
+#: set, `RunSpec.check_tree`), and the in-loop eval is off (no tree path; `_build_evaluator` refuses).
+A4_TREE_KEYS = ["data.source", "data.tree_sidecar", "eval.enabled", "objective.eos_terminator",
+                "objective.pad_weight", "objective.tree_policy", "run.model_tier", "run.tier"]
+
+
+def test_a4_is_a0_with_the_tree_keys_alone():
+    """X-082 / ruling R20 (2026-10-25): A4 includes A0 and moves exactly `A4_TREE_KEYS` — the tree
+    tier (`pilot_v6_tree`: `pilot_v6` + the tree decoder, the shown ambient500 core kept), the tree
+    source and its sidecar under `data_root`, X-067's frontier policy, A0's two flat-objective knobs
+    at their defaults, `[eval]` off — so the view, its count and split, the trunk, the micro-batch and
+    the checkpoint policy are A0's. `matched_pair_diff` reads the tree and nothing else."""
+    from scmd.model.scmd import TIERS
+    a0, a4 = _spec("pilot40m-v6-none", seed=1), _spec("pilot40m-v6-tree", seed=1)
+    x, y = _flat(a0.resolved), _flat(a4.resolved)
+    assert sorted(k for k in set(x) | set(y) if x.get(k) != y.get(k)) == A4_TREE_KEYS
+    assert (y["run.tier"], y["run.model_tier"], y["data.source"]) == ("pilot40m-v6-tree", "pilot_v6_tree", "tree")
+    assert y["data.tree_sidecar"] == "scratch/v6/tree/sidecar-v6b" and not y["data.tree_sidecar"].startswith("/")
+    assert (a4.tree_policy, a4.eos_terminator, a4.pad_weight) == ("frontier", False, 1.0)
+    assert not a4.eval_spec.enabled and a0.eval_spec.enabled
+    assert R.matched_pair_diff(a0, a4) == {
+        "model_tier": ("pilot_v6", "pilot_v6_tree"), "source": ("shards", "tree"),
+        "tree_sidecar": ("", "scratch/v6/tree/sidecar-v6b"), "eos_terminator": (True, False),
+        "pad_weight": (0.1, 1.0)}
+    assert (a4.view_id, a4.n_examples, a4.split_names, a4.shard) == (a0.view_id, a0.n_examples,
+                                                                      a0.split_names, a0.shard)
+    assert (a4.steps_per_epoch, a4.epochs, a4.total_steps, a4.schedule_steps) == \
+        (a0.steps_per_epoch, a0.epochs, a0.total_steps, a0.schedule_steps)
+    m = TIERS[a4.model_tier]
+    assert m.tree and m.core_shown and m.n_core == 500 and m.index_pool == 1024
+    # the flat values A0 carries are refused on the tree tier, not ignored
+    with pytest.raises(R.RunError, match="flat-objective knobs"):
+        _spec("pilot40m-v6-tree", seed=1, **{"objective.pad_weight": 0.1})
+    body = [ln for ln in (CONFIGS / "pilot40m-v6-tree.toml").read_text(encoding="utf-8").splitlines()
+            if ln.strip() and not ln.lstrip().startswith("#")]
+    assert body[0] == 'include = "pilot40m-v6-none.toml"', "A4 is A0 plus the tree"
 
 
 def test_a1bs_n_is_a1s_family_count_on_the_view_when_the_view_exists():

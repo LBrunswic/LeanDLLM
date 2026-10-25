@@ -96,9 +96,11 @@ def test_arms_by_tier_keys_are_real_tiers(draft):
     assert not missing, f"arms_by_tier keys no configs/*.toml run.tier sets: {missing}"
     assert t["control_tier"] in abt and PLACEHOLDER not in t["control_tier"]
     assert abt[t["control_tier"]] == "a0"
-    # the three real arms, each its own config (the deck's A0/A1/A8)
+    # the real arms, each its own config (the deck's A0/A1/A8, and A4 since WP-P3 committed
+    # configs/pilot40m-v6-tree.toml)
     assert {real[k]: tiers[k] for k in real} == {"a0": "pilot40m-v6-none.toml", "a1": "pilot40m-v6-a1.toml",
-                                                 "a8": "pilot40m-v6-curriculum.toml"}
+                                                 "a8": "pilot40m-v6-curriculum.toml",
+                                                 "a4": "pilot40m-v6-tree.toml"}
     # a4: a placeholder, explicitly, and only while no v6 tree config exists
     assert set(placeholders.values()) <= {"a4"}
     tree_cfg = [n for n in tiers.values() if n.startswith("pilot40m-v6-tree")]

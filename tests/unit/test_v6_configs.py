@@ -18,7 +18,19 @@ import pytest
 
 REPO = Path(__file__).resolve().parents[2]
 CONFIGS = REPO / "configs"
-V6_CONFIGS = sorted(p for p in CONFIGS.glob("*-v6*.toml"))
+
+
+def _is_tree(path: Path) -> bool:
+    """A code-tree config (`data.source = "tree"`): A4 (`pilot40m-v6-tree.toml`, X-082 / R20)."""
+    from scmd.common.config import resolve
+    return str((resolve(path).get("data") or {}).get("source", "")) == "tree"
+
+
+#: The FLAT v6 configs, which score the in-loop held-out eval; a tree config has no in-loop eval
+#: (`scmd.train.run._build_evaluator` refuses it on a tree source) and is held to that below instead.
+V6_ALL = sorted(p for p in CONFIGS.glob("*-v6*.toml"))
+V6_CONFIGS = [p for p in V6_ALL if not _is_tree(p)]
+V6_TREE_CONFIGS = [p for p in V6_ALL if _is_tree(p)]
 
 
 def _raw_eval_table(path: Path) -> dict:
@@ -51,6 +63,19 @@ def test_every_v6_config_sets_eval_draws_to_4_explicitly(path):
     spec = RunSpec.load(path)
     assert spec.eval_spec.enabled and spec.eval_spec.draws == 4, path.name
     assert resolve(path)["eval"]["draws"] == 4
+
+
+def test_the_v6_tree_config_is_the_one_tree_config_and_turns_the_in_loop_eval_off():
+    """A4 inherits A0's `[eval]` (draws 4, …) and sets `enabled = false`: the in-loop eval has no
+    tree path and is refused on a tree source, so the flat rule above does not apply to it — and a
+    tree config that left it on would be refused at launch, which this reads at parse time."""
+    from scmd.train.run import RunSpec
+
+    assert [p.name for p in V6_TREE_CONFIGS] == ["pilot40m-v6-tree.toml"]
+    for p in V6_TREE_CONFIGS:
+        assert _raw_eval_table(p) == {"enabled": False}, p.name
+        spec = RunSpec.load(p)
+        assert not spec.eval_spec.enabled and spec.source == "tree" and spec.eval_spec.draws == 4
 
 
 def test_the_eval_draws_default_is_still_2_so_no_committed_design_sha_moves():

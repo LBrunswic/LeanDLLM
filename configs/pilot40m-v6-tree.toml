@@ -1,0 +1,56 @@
+# A4 — tree proofs on corpus v6 (X-082; `doc/v6beta-arms-2026-10-19.md` r4; maintainer ruling R20,
+# 2026-10-25: A4 = A0 + tree). pilot-40M with the CODE-TREE DECODER on the v6 view, read against A0
+# (`pilot40m-v6-none.toml`), which this file INCLUDES and changes only where the tree arm is the tree:
+#   * `run.tier = "pilot40m-v6-tree"` and `run.model_tier = "pilot_v6_tree"`
+#     (`scmd.model.scmd.PILOT_V6_TREE`: `PILOT_V6` — the shown ambient500 core, n_core 500,
+#     `core_shown`, H 1,024 — plus the tree decoder, Ln 1,024 (D8), struct PE, and nothing else). The
+#     tree decoder reads a core LEAF through `core_input` exactly as A0's flat decoder reads a core
+#     token (R20, which lifted WP-M V13-01's refusal), so the ambient core reaches both decoders the
+#     same way. `n_cons` / `n_slots` are NOT in the tier (D25): the v6 sidecar's `TreeVocab` supplies
+#     them at build and the run wiring checks the model against them;
+#   * `data.source = "tree"` and `data.tree_sidecar`, relative to the host's `data_root` — the
+#     `scmd-tree/1` sidecar the INTEGRATOR builds on the v6b view after it lands (`python -m
+#     scmd.data.tree.build --trees <dump>/out <dump>/out-heavy --dense-maps <R1 maps> --populations
+#     tests/fixtures/eval_populations_v6.json`, once that fixture is re-derived on the v6b view). Until
+#     then the launch refuses by name: no sidecar at the path, and `TreeSource` pins every slice's
+#     population of the committed fixture drawn on the run's view (R11, `scmd.train.tree.population_shas`);
+#   * `objective.tree_policy = "frontier"` — X-067's π (D14's default, the sampler-runnable bound);
+#   * `objective.eos_terminator = false`, `objective.pad_weight = 1.0`: A0's FLAT objective knobs (one
+#     `<eos>` scored at the proof's end, the `<pad>` tail at 0.1) back at their defaults. The tree
+#     objective has no `<pad>` tail and no terminator — a tree ends structurally — and a set knob it
+#     does not read is refused (`RunSpec.check_tree`), never ignored;
+#   * `[eval] enabled = false`. The in-loop held-out eval scores flat MDLM batches and has no tree
+#     path, so `scmd.train.run._build_evaluator` REFUSES it on a tree source; X-067 ran without it.
+#     NO MIN-VALIDATION SELECTION IS NEEDED: A4's headline is read at the schedule's endpoints (the 1x
+#     branch's last epoch and the 3x trunk's), whole epochs under R19, never at a checkpoint picked
+#     by a held-out curve — so the A0 [eval] keys this file inherits (every_steps, limit, draws, …)
+#     are inert under `enabled = false`, and the S50 draft's "mathlib min-val epoch" read has no A4
+#     column. A4 is drawn by the TreeSampler under the pinned `sequential` policy (R22 / V13-02:
+#     the launcher passes `--tree-policy sequential`; a mismatch is refused at scoring).
+# Everything else is A0's, so `matched_pair_diff(A0, A4)` is the tree and nothing else
+# (`tests/unit/test_train_v6_configs.py`): the view, its trainable count and split, K- and
+# length-bucketing, micro 8 x 8, the WSD trunk and its 1x branch (the arm's own config with the
+# horizon moved, as every v6 arm), compile + flex, `init_seed_from_run`, the checkpoint policy.
+#
+# NOT YET RUNNABLE ANYWHERE, ON PURPOSE: no host's `gpu.tiers_allowed` names `pilot40m-v6-tree`
+# (placement is the orchestrator's, admission WP-P2's), and the v6 sidecar does not exist yet.
+# Unmeasured at this geometry: ms/step and peak VRAM of a v6 tree step (X-067's v5e tree step is the
+# nearest measurement).
+
+include = "pilot40m-v6-none.toml"
+
+[run]
+tier = "pilot40m-v6-tree"
+model_tier = "pilot_v6_tree"
+
+[data]
+source = "tree"
+tree_sidecar = "scratch/v6/tree/sidecar-v6b"
+
+[objective]
+tree_policy = "frontier"
+eos_terminator = false
+pad_weight = 1.0
+
+[eval]
+enabled = false
