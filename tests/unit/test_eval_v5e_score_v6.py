@@ -293,3 +293,53 @@ def test_a_class_arm_must_be_a_labelled_arm_and_in_one_class_only():
         S.sampler_protocol(_class_campaign(), _v6_gate(ar_arms=["top100"], dv_arms=["top100"]))
     with pytest.raises(S.ScoreError, match="more than one sampler class"):
         S.sampler_protocol(_class_campaign(), _v6_gate(ar_arms=["top100"]), tree_arms=["top100"])
+
+
+# ══ V12-07 / V12-08: the stop clause keyed by the stage's arm label, its rows under the stage ═════
+def _ptr(arm, seed, *, tier=None, epoch=16, ratio=0.8):
+    rec = {"arm": arm, "seed": seed, "ratio": ratio, "pred_share": 0.08, "gold_share": 0.1,
+           "n_rows": 10, "n_real_masked": 100, "checkpoint": {"epochs_completed": epoch, "step": 1}}
+    if tier is not None:
+        rec["run_tier"] = tier
+    return rec
+
+
+def test_the_epoch16_pointer_records_are_keyed_by_the_stages_arm_label():
+    """Every flat v6 arm's VIEW arm is `none`, so keying the stop-clause records by it (as [S43f]
+    did) let one arm's epoch-16 record overwrite another's (WP-M V12-07). Under `arms_by_tier` each
+    record is keyed by its run tier's label — the label the score uses for the arm's jobs; without a
+    table ([S43f], [S43h]) by the view's arm, exactly as before. Records at another epoch are not
+    the stop clause's."""
+    gate = {"arms_by_tier": {"t-none": "a0", "t-a1": "a1"}, "control_tier": "t-none"}
+    recs = [("ptr/a0.json", _ptr("none", 1, tier="t-none", ratio=0.7)),
+            ("ptr/a1.json", _ptr("none", 1, tier="t-a1", ratio=0.4)),
+            ("ptr/a1-e17.json", _ptr("none", 1, tier="t-a1", epoch=17))]
+    got = S.ptr16_by_label(recs, gate)
+    assert sorted(got) == [("a0", 1), ("a1", 1)]
+    assert (got[("a0", 1)]["ratio"], got[("a1", 1)]["ratio"]) == (0.7, 0.4)
+    # [S43f]'s shape: no table, keyed by the view's arm (the run tier is not read)
+    plain = S.ptr16_by_label([("p/x.json", _ptr("lean_core", 2)), ("p/y.json", _ptr("none", 2))], GATE)
+    assert sorted(plain) == [("lean_core", 2), ("none", 2)]
+    # refusals: no run tier under a table, an unmapped tier, two records for one (label, seed)
+    with pytest.raises(S.ScoreError, match="records no run_tier"):
+        S.ptr16_by_label([("p/x.json", _ptr("none", 1))], gate)
+    with pytest.raises(S.ScoreError, match="'t-other' is not in arms_by_tier"):
+        S.ptr16_by_label([("p/x.json", _ptr("none", 1, tier="t-other"))], gate)
+    with pytest.raises(S.ScoreError, match=r"two epoch-16 pointer records for a1 seed 1: p/x.json, p/y.json"):
+        S.ptr16_by_label([("p/x.json", _ptr("none", 1, tier="t-a1")), ("p/y.json", _ptr("none", 1, tier="t-a1"))], gate)
+    with pytest.raises(S.ScoreError, match="two epoch-16 pointer records for none seed 1"):
+        S.ptr16_by_label([("p/x.json", _ptr("none", 1)), ("p/y.json", _ptr("none", 1))], GATE)
+
+
+def test_the_not_measured_line_names_the_stages_row(capsys):
+    """V12-08: `pass@128 needs more than 128 draws` was printed as `eval.s43f_pass128` under every
+    stage; it names the row the stage would have emitted (`stage_keys`' rename, one rule)."""
+    from scmd.eval.v5e_cli import stage_keys
+
+    S.s43f_measurements(_detail(_campaign()), {**GATE, "test1000_population_sha": SHA}, stage="S50b")
+    out = capsys.readouterr().out
+    assert "NOT MEASURED: eval.s50b_pass128" in out and "s43f_pass128" not in out
+    S.s43f_measurements(_detail(_campaign()), {**GATE, "test1000_population_sha": SHA})
+    assert "NOT MEASURED: eval.s43f_pass128" in capsys.readouterr().out          # [S43f]: unchanged
+    for k in ("eval.s43f_x", "train.s43f_y", "eval.ambient_floor_v5e_mathlib"):
+        assert S.stage_key(k, "S50") == stage_keys([{"key": k}], "S50")[0]["key"]

@@ -69,19 +69,13 @@ def _gate(path: str = "", stage: str = DEFAULT_STAGE) -> dict[str, Any]:
 
 def stage_keys(rows: list[dict[str, Any]], stage: str) -> list[dict[str, Any]]:
     """The scorer's rows carry [S43f]'s key names (`eval.s43f_…`, `train.s43f_…`). Under another
-    stage they are renamed to that stage's (`eval.s43g_…`), so a report can never file one stage's
-    measurement under another's key. Identity for the default stage."""
+    stage they are renamed to that stage's (`eval.s43g_…`, `eval.s50b_…`), so a report can never
+    file one stage's measurement under another's key. Identity for the default stage. The rule is
+    `v5e_score.stage_key`'s, the one the scorer's own NOT MEASURED line uses (WP-M V12-08)."""
     if stage == DEFAULT_STAGE:
         return rows
-    low = stage.lower()
-    out = []
-    for m in rows:
-        k = str(m["key"])
-        for fam in ("eval", "train"):
-            if k.startswith(f"{fam}.s43f_"):
-                k = f"{fam}.{low}_" + k[len(f"{fam}.s43f_"):]
-        out.append({**m, "key": k})
-    return out
+    from scmd.eval.v5e_score import stage_key
+    return [{**m, "key": stage_key(str(m["key"]), stage)} for m in rows]
 
 
 def _source(args: argparse.Namespace) -> tuple[Any, Any, Any]:
@@ -1396,11 +1390,15 @@ def _cmd_v5e_score(args: argparse.Namespace) -> int:
         label_jobs(jobs, gate)
     except ScoreError as exc:
         raise SystemExit(f"v5e-score: {exc}") from exc
-    ptr16 = {}
-    for p in sorted((camp / "ptr").glob("*.json")) if (camp / "ptr").is_dir() else []:
-        r = json.loads(p.read_text("utf-8"))
-        if (r.get("checkpoint") or {}).get("epochs_completed") == 16:
-            ptr16[(str(r["arm"]), int(r["seed"]))] = r
+    # the stop clause's epoch-16 records, keyed by the label the jobs carry (V12-07: under
+    # `arms_by_tier` by the record's run tier; every flat v6 arm's view arm is `none`)
+    from scmd.eval.v5e_score import ptr16_by_label
+    ptr_recs = [(str(p.relative_to(camp)), json.loads(p.read_text("utf-8")))
+                for p in (sorted((camp / "ptr").glob("*.json")) if (camp / "ptr").is_dir() else [])]
+    try:
+        ptr16 = ptr16_by_label(ptr_recs, gate)
+    except ScoreError as exc:
+        raise SystemExit(f"v5e-score: {exc}") from exc
     r9 = json.loads(Path(args.r9).read_text("utf-8")) if args.r9 else {}
     detail = {"population": pop, "floor": floor, "jobs": jobs, "conflicts": n_conf, "ptr16": ptr16,
               "r9": r9, "continuity": (doc or {}).get("heldout600_continuity")}
@@ -1443,7 +1441,7 @@ def _cmd_v5e_score(args: argparse.Namespace) -> int:
                 rule_files.append(verdict_rule(cvf, f"control:{kind}"))
     detail["accept_rule"] = rule_files
     try:
-        rows = stage_keys(s43f_measurements(detail, gate), args.stage)
+        rows = stage_keys(s43f_measurements(detail, gate, stage=args.stage), args.stage)
     except ScoreError as exc:
         raise SystemExit(f"v5e-score: {exc}") from exc
     # The per-target table is built (and a column collision refused) BEFORE anything is written,

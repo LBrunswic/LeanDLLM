@@ -310,6 +310,68 @@ def label_jobs(jobs: Sequence[Job], gate: Mapping[str, Any]) -> str:
     return control
 
 
+#: The stanza whose key names the scorer's rows carry (`eval.s43f_…`, `train.s43f_…`); `stage_key`
+#: is the ONE rename rule (`v5e_cli.stage_keys` applies it to every row, the NOT MEASURED line below
+#: to the row it names).
+ROW_STAGE = "S43f"
+
+
+def stage_key(key: str, stage: str) -> str:
+    """`eval.s43f_x` -> `eval.<stage>_x` (and `train.` likewise); any other key, and every key under
+    `ROW_STAGE` itself, unchanged — so a report can never file one stage's measurement under
+    another's key."""
+    if stage == ROW_STAGE:
+        return key
+    low = stage.lower()
+    for fam in ("eval", "train"):
+        if key.startswith(f"{fam}.s43f_"):
+            return f"{fam}.{low}_" + key[len(f"{fam}.s43f_"):]
+    return key
+
+
+#: The checkpoint the stop clause reads (`pointer_emission_ratio_epoch16_min`): epoch 16.
+PTR_EPOCH = 16
+
+
+def ptr16_by_label(records: Sequence[tuple[str, Mapping[str, Any]]],
+                   gate: Mapping[str, Any]) -> dict[tuple[str, int], dict[str, Any]]:
+    """The stop clause's input: every `v5e-ptr` record at the epoch-16 checkpoint, keyed
+    `(label, seed)` by THE SAME RULE `label_jobs` keys a draw job (WP-M V12-07). `records` is
+    `[(where, record)]` — `where` names the file in a refusal.
+
+    Under `arms_by_tier` the label is the table's name for the record's `run_tier` (`cmd_v5e_ptr`
+    writes the --config's tier): every flat v6 arm's VIEW arm is `none`, so keying by it let one
+    arm's record silently overwrite another's and the row for each arm never existed. A record with
+    no `run_tier`, or a tier the table does not name, is REFUSED, as a job is. Without a table
+    ([S43f], [S43h]) the label is the view's `arm`, byte for byte the pre-v6 reading. Two records
+    for one `(label, seed)` are refused rather than one silently winning (the sort order of a
+    directory listing is not a pre-registration)."""
+    by_tier = {str(k): str(v) for k, v in (gate.get("arms_by_tier") or {}).items()}
+    out: dict[tuple[str, int], dict[str, Any]] = {}
+    seen: dict[tuple[str, int], str] = {}
+    for where, r in records:
+        if (r.get("checkpoint") or {}).get("epochs_completed") != PTR_EPOCH:
+            continue
+        if by_tier:
+            tier = r.get("run_tier")
+            if not tier:
+                raise ScoreError(f"{where}: the epoch-16 pointer record (view arm {r.get('arm')!r}, "
+                                 f"seed {r.get('seed')}) records no run_tier: it cannot be keyed to a "
+                                 "declared arm (re-run v5e-ptr, which records it)")
+            if str(tier) not in by_tier:
+                raise ScoreError(f"{where}: the epoch-16 pointer record's run_tier {tier!r} is not in "
+                                 f"arms_by_tier ({sorted(by_tier)})")
+            label = by_tier[str(tier)]
+        else:
+            label = str(r["arm"])
+        key = (label, int(r["seed"]))
+        if key in out:
+            raise ScoreError(f"two epoch-16 pointer records for {label} seed {key[1]}: "
+                             f"{seen[key]}, {where}")
+        out[key], seen[key] = dict(r), str(where)
+    return out
+
+
 def _label_jobs(jobs: Sequence[Job], gate: Mapping[str, Any]) -> str:
     by_tier = {str(k): str(v) for k, v in (gate.get("arms_by_tier") or {}).items()}
     control_tier = str(gate.get("control_tier") or "")
@@ -970,13 +1032,17 @@ def _row(key: str, measured: Any, target: Any, tol: Any, source: str,
     return row(key, measured, target, tol, source, ok)
 
 
-def s43f_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any]) -> list[dict[str, Any]]:
-    """`(detail, [S43f.thresholds]) -> rows`. Pure. `detail` carries:
+def s43f_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any], *,
+                      stage: str = ROW_STAGE) -> list[dict[str, Any]]:
+    """`(detail, [S43f.thresholds]) -> rows`. Pure (but for one NOT MEASURED line on stdout, which
+    names the row by `stage`'s key; the rows themselves always carry [S43f]'s names and the caller
+    renames them, `v5e_cli.stage_keys`). `detail` carries:
       · `population`  — `{"names": [...], "sha": str, "final": bool}`
       · `floor`       — `{"reachable": [...], "n_unverified": int, "battery": [...]}` or absent
       · `jobs`        — `[Job]`: every checkpoint's joined draws (headline and report-only epochs)
       · `conflicts`   — verdict conflicts over every verdict file read
-      · `ptr16`       — `{(arm, seed): pointer_emission(...)}` at the epoch-16 checkpoint
+      · `ptr16`       — `{(label, seed): pointer_emission(...)}` at the epoch-16 checkpoint,
+                        keyed as the jobs are (`ptr16_by_label`)
       · `r9`          — `{arm: bool}` R9 at construction, when supplied (not this module's to measure)
       · `continuity`  — the fixture's `heldout600 ∩ test` block
       · `controls`    — the slice's text-view gold/corrupt controls (`v5e_cli.load_controls`)
@@ -1443,7 +1509,8 @@ def s43f_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any]) -> lis
             rows.append(_row(key, got, None, "report-only",
                              f"[m] pass@{kk} on the complement at the last epoch, per arm and seed."))
         elif kk > K_HEADLINE and headline:
-            print(f"NOT MEASURED: {key} — pass@{kk} needs more than {kk} draws per target; the "
+            print(f"NOT MEASURED: {stage_key(key, stage)} — pass@{kk} needs more than {kk} draws "
+                  f"per target; the "
                   f"headline jobs carry {min(counts) if counts else 0}")
     cont = detail.get("continuity")
     if cont:
@@ -1457,6 +1524,7 @@ def s43f_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any]) -> lis
 
 
 __all__ = ["ACCEPTED", "ACCEPT_RULE_KEY", "CITATIONS_ON", "accept_rule_row", "BETTER", "BRIDGE_TOLERANCE_DECK", "DECODE_ERROR", "Job", "K_HEADLINE",
+           "PTR_EPOCH", "ROW_STAGE", "SAMPLER_CLASS_ARMS", "ptr16_by_label", "stage_key",
            "MIN_ABS_GAIN_DECK", "NONE_ARM", "REPORT_KS", "SAMPLER_PERF_KNOBS", "SHA256_SIDECAR_SUFFIX",
            "ScoreError", "TEXT_LAYER_KEY", "TIE_ARM", "TREE_ARMS_KEY", "TREE_CONTROL_SOURCE",
            "TREE_SAMPLER", "UNDECIDED", "UNVERIFIED", "WORSE", "bootstrap_ci", "bridge_check",
