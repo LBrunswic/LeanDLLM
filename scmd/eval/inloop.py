@@ -68,9 +68,17 @@ CLASS_METRICS: Final[tuple[str, ...]] = ("heldout_content_loss", "heldout_tail_l
 #: too, since v6.
 PTR_T1_METRICS: Final[tuple[str, ...]] = ("heldout_ptr_top1_t1", "heldout_ptr_slot_top1_t1",
                                           "heldout_ptr_isgold_t1")
+#: A6 ONLY (R21, 2026-10-25): `heldout_ptr_top1_t1` split by the `DvLayout` block of each position's
+#: gold — `_entry` the ENTRY (content) pointer, `_binder` the statement- and proof-binder pointers.
+#: The pooled row hides a stuck entry pointer: on the DV toy both binder pointers reach 1.0 while the
+#: entry pointer sat at chance (GAP-M3-006), so the pool read ~0.72 for a model that selected no
+#: premise. The two partition the pooled row's positions exactly. REPORT-ONLY (no gate reads them),
+#: emitted on a DV design only — a non-DV design's class rows, and its `design_sha` (no metric enters
+#: it), are what they were.
+DV_PTR_T1_METRICS: Final[tuple[str, ...]] = ("heldout_ptr_top1_t1_entry", "heldout_ptr_top1_t1_binder")
 #: The per-population rows `rows()` emits beside each `heldout_loss/<split>`: every class metric
 #: and every t = 1 pointer metric, as `<metric>/<split>` (`EvalKey` grammar, the split in the name).
-PER_POPULATION_METRICS: Final[tuple[str, ...]] = CLASS_METRICS + PTR_T1_METRICS
+PER_POPULATION_METRICS: Final[tuple[str, ...]] = CLASS_METRICS + PTR_T1_METRICS + DV_PTR_T1_METRICS
 
 
 from scmd.train.evalspec import EvalSpec  # noqa: E402 - M7 -> M5, the allowed direction
@@ -236,6 +244,9 @@ class InLoopEval:
                             # vocabulary, and `vocab_size` would score them as pointers.
                             _add_ptr_t1(ptr_by_chunk[ci], spos, dev_batch["proof"],
                                         output_vocab(model.cfg))
+                            if self.dv_empty_chunks is not None:
+                                # A6: the pooled row split by the gold's DV block (R21)
+                                _add_dv_ptr_t1(ptr_by_chunk[ci], spos, dev_batch)
                     else:
                         lt = self.objective.terms(model, dev_batch)
                         sc.add(ci, 0, loss_sum=float(lt.loss_sum), denom=float(lt.denom),
@@ -389,6 +400,27 @@ def _add_ptr_t1(acc: dict[str, float], spos: Any, proof: Any, vocab_size: int) -
     acc["isgold"] = acc.get("isgold", 0.0) + float(is_gold.sum())
 
 
+def _add_dv_ptr_t1(acc: dict[str, float], spos: Any, batch: Mapping[str, Any]) -> None:
+    """A6 (R21): `_add_ptr_t1`'s positions — CLASS_POINTER, a pointer at a declaration — split by the
+    `DvLayout` block of the gold column: an ENTRY, or a statement/proof BINDER (`target` | `proof`).
+    The hit is `_add_ptr_t1`'s `top1` (full-output argmax == gold), so `entry_top1 + binder_top1 ==
+    top1` and `entry_n + binder_n == n` per chunk. The four keys are written even when zero: their
+    presence is what marks a DV accumulator (`_class_rows`)."""
+    from scmd.model.dv import DvLayout
+    from scmd.model.objective import CLASS_POINTER
+
+    if int(spos.gold.numel()) != int(batch["proof"].numel()):
+        return  # `_add_ptr_t1`'s guard: a t = 1 draw that left a position unmasked
+    lay = DvLayout(*batch["dv_layout"])
+    gold = spos.gold
+    ptr = spos.classes == CLASS_POINTER
+    hit = spos.flat.detach().argmax(-1) == gold
+    blk = lay.classes(gold)
+    for key, sel in (("entry", ptr & blk["entry"]), ("binder", ptr & (blk["target"] | blk["proof"]))):
+        acc[f"{key}_n"] = acc.get(f"{key}_n", 0.0) + float(sel.sum())
+        acc[f"{key}_top1"] = acc.get(f"{key}_top1", 0.0) + float((hit & sel).sum())
+
+
 def _sum_over(cls_by_chunk: Sequence[Mapping[str, float]], ptr_by_chunk: Sequence[Mapping[str, float]],
               chunks: Sequence[int]) -> tuple[dict[str, float], dict[str, float]]:
     """The accumulators of `chunks`, summed key by key — the per-population aggregate is the plain
@@ -408,11 +440,17 @@ def _class_rows(cls_acc: Mapping[str, float], ptr_acc: Mapping[str, float]) -> d
         return cls_acc[m] / cls_acc[w] if cls_acc.get(w) else None
 
     n = ptr_acc.get("n", 0.0)
-    return {"heldout_content_loss": ratio("content_m", "content_w"),
-            "heldout_tail_loss": ratio("tail_m", "tail_w"),
-            "heldout_ptr_loss": ratio("ptr_m", "ptr_w"),
-            "heldout_eos_loss": ratio("eos_m", "eos_w"),
-            "heldout_contentonly_loss": ratio("contentonly_m", "contentonly_w"),
-            "heldout_ptr_top1_t1": ptr_acc["top1"] / n if n else None,
-            "heldout_ptr_slot_top1_t1": ptr_acc["slot_top1"] / n if n else None,
-            "heldout_ptr_isgold_t1": ptr_acc["isgold"] / n if n else None}
+    out = {"heldout_content_loss": ratio("content_m", "content_w"),
+           "heldout_tail_loss": ratio("tail_m", "tail_w"),
+           "heldout_ptr_loss": ratio("ptr_m", "ptr_w"),
+           "heldout_eos_loss": ratio("eos_m", "eos_w"),
+           "heldout_contentonly_loss": ratio("contentonly_m", "contentonly_w"),
+           "heldout_ptr_top1_t1": ptr_acc["top1"] / n if n else None,
+           "heldout_ptr_slot_top1_t1": ptr_acc["slot_top1"] / n if n else None,
+           "heldout_ptr_isgold_t1": ptr_acc["isgold"] / n if n else None}
+    if "entry_n" in ptr_acc:
+        # A6 only (`_add_dv_ptr_t1` wrote the keys): no key at all on a non-DV accumulator
+        for key, name in zip(("entry", "binder"), DV_PTR_T1_METRICS):
+            m = ptr_acc[f"{key}_n"]
+            out[name] = ptr_acc[f"{key}_top1"] / m if m else None
+    return out
