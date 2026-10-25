@@ -359,6 +359,42 @@ def confidence_knobs(args: argparse.Namespace) -> dict[str, Any]:
             if v != getattr(SamplerConfig, k)}
 
 
+def check_l1seq_budget(args: argparse.Namespace) -> int | None:
+    """R22 / WP-M V10-02 option A: the l1seq sampler's step budget is the MODEL'S `Ly`, refused at
+    draw. Returns the model's `Ly` when the job is an l1seq model draw that passes, None when the rule
+    does not apply; raises `SystemExit` before the view, the checkpoint or any draw is touched.
+
+    l1seq is `ConfidenceSampler` with `--syntax l1 --max-take-per-step 1`: one position finalised per
+    step, so it is SEQUENTIAL only with one step per position. The loop runs exactly `--steps` steps
+    and the last takes everything left (`SamplerConfig.max_take_per_step`), so at the default
+    `--steps 32` on pilot_v6 (`Ly` 512) every proof longer than 31 tokens had its remainder committed
+    in parallel at step 32 — and the job was labelled `l1seq/steps=32` and drawn, its mismatch with
+    the stanza's `sampler_steps` found only at score time, after the campaign. The controls
+    (`--gold`, `--gold-corrupt`) decode the view's gold and run no sampler, and the tree / AR / DV
+    samplers refuse these knobs themselves (`check_sampler_args`), so the rule reads model draws by
+    the confidence sampler only. The model tier is read from the --config alone (no view, no host
+    data), so the refusal costs a TOML parse. The score-time pin stays the stanza's `sampler_steps`."""
+    if str(getattr(args, "sampler", "confidence")) != "confidence" or args.gold or args.gold_corrupt:
+        return None
+    if str(args.syntax) != "l1" or int(args.max_take_per_step) != 1:
+        return None
+    from scmd.model.scmd import TIERS
+    from scmd.train.run import RunSpec
+
+    spec = RunSpec.load(Path(args.config), list(args.set or ()))
+    tier = TIERS.get(spec.model_tier)
+    if tier is None:
+        raise SystemExit(f"--config {args.config}: model tier {spec.model_tier!r} is not registered; "
+                         "the l1seq budget (its Ly) cannot be read")
+    ly = int(tier.ly)
+    if int(args.steps) < ly:
+        raise SystemExit(f"l1seq (--syntax l1 --max-take-per-step 1) with --steps {int(args.steps)} is "
+                         f"below the model's Ly {ly} ({spec.model_tier}, --config {args.config}): the "
+                         f"last step would commit the rest of any longer proof in parallel, so the "
+                         f"draw is not sequential (R22 / WP-M V10-02). Draw with --steps {ly}.")
+    return ly
+
+
 def confidence_sampler_entry(dcfg: Any, knobs: Mapping[str, Any]) -> dict[str, Any]:
     """The manifest's `sampler` block for a `ConfidenceSampler` job: every knob it set, and — when
     `ptr_slots_min` is set — the module constant that rule reads (`PTR_SLOTS_TOPK`), so the scorer's
@@ -540,6 +576,8 @@ def cmd_v5e_draw(args: argparse.Namespace) -> int:
         # a checkpoint is loaded, not after
         SamplerConfig(steps=int(args.steps), temperature=float(args.temperature),
                       **confidence_knobs(args))
+        # R22 / V10-02: an l1seq draw below the model's Ly is refused here, before anything loads
+        check_l1seq_budget(args)
     abl = str(getattr(args, "ablation", "") or "")
     if abl and (args.gold or args.gold_corrupt or is_tree):
         raise SystemExit("--ablation deps_removed draws the MODEL with the gold slots deleted from "
