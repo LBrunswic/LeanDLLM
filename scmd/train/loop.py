@@ -1483,6 +1483,20 @@ class Trainer:
         gen = getattr(self.loss_fn, "generator", None)
         return gen if isinstance(gen, torch.Generator) else None
 
+    def _restore_plan(self, meta: ckpt_mod.CheckpointMeta) -> None:
+        """V6 `[curriculum]`: the plan BEFORE the position, since the position's phase is read
+        against it; a phased stream refuses a meta without one, and a plain stream refuses a meta
+        with one (the config check already fired in that case — this is the belt). `resume` and
+        `branch` both call it: a heldout branch that skipped it restarted its trigger from the
+        caps and re-decided a boundary the trunk had decided (V08-01 / X3-01)."""
+        restore_plan = getattr(self.stream, "restore_plan", None)
+        if restore_plan is not None:
+            restore_plan(meta.curriculum, step=int(meta.step))
+        elif meta.curriculum is not None:
+            raise CurriculumDrift(
+                "the checkpoint carries a curriculum plan and this run's stream has no phases: "
+                "the config that wrote it declared [curriculum] and this one does not")
+
     def resume(self, stem: str | Path, *, map_location: Any = None) -> ckpt_mod.CheckpointMeta:
         """Restore tensors, RNG and data position, refusing a config that has drifted.
 
@@ -1496,16 +1510,7 @@ class Trainer:
         # `True` / `False` (a pre-CF-18 checkpoint: the masking stream restarts) / `None` (no
         # private generator) — `Runner.resume_latest` records it.
         self.objective_rng_restored = meta.rng.restore_objective(self._objective_generator())
-        # V6 `[curriculum]`: the plan BEFORE the position, since the position's phase is read
-        # against it; a phased stream refuses a meta without one, and a plain stream refuses a
-        # meta with one (the config check above already fired in that case — this is the belt).
-        restore_plan = getattr(self.stream, "restore_plan", None)
-        if restore_plan is not None:
-            restore_plan(meta.curriculum, step=int(meta.step))
-        elif meta.curriculum is not None:
-            raise CurriculumDrift(
-                "the checkpoint carries a curriculum plan and this run's stream has no phases: "
-                "the config that wrote it declared [curriculum] and this one does not")
+        self._restore_plan(meta)
         self.stream.load_position(meta.data_position)
         self.step = int(meta.step)
         self.nonfinite_streak = 0
@@ -1523,10 +1528,11 @@ class Trainer:
         `allowed` equal — see `ckpt.BRANCH_ALLOWED` for why those and no others), then
         `require_lr_prefix` (the branch's `lr(k)` equals the trunk's for every k <= s and its decay
         starts at or after s), then the usual restore of tensors, optimizer, EMA, RNG, the
-        objective's private generator and the data position — the same restore `resume` does,
-        because a branch IS the trunk's trajectory up to s. What differs is recorded, not inferred:
-        `self.lineage` names the parent run, step, stem, `.pt` sha, config hash, the admitted diff
-        and the parent's own lineage, and every checkpoint saved from here on carries it.
+        objective's private generator, the curriculum plan and the data position — the same
+        restore `resume` does, because a branch IS the trunk's trajectory up to s. What differs
+        is recorded, not inferred: `self.lineage` names the parent run, step, stem, `.pt` sha,
+        config hash, the admitted diff and the parent's own lineage, and every checkpoint saved
+        from here on carries it.
 
         A branch at s run to s + D is bitwise a straight run of the branch config from 0 to s + D
         (`tests/unit/test_train_loop.py`), which is the property that makes the trunk reusable:
@@ -1539,6 +1545,7 @@ class Trainer:
         meta = ckpt_mod.restore(loaded, model=self.model, optimizer=self.opt, ema=self.ema,
                                 rng=True)
         self.objective_rng_restored = meta.rng.restore_objective(self._objective_generator())
+        self._restore_plan(meta)
         self.stream.load_position(meta.data_position)
         self.step = int(meta.step)
         self.nonfinite_streak = 0

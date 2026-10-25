@@ -226,7 +226,8 @@ Common rules for every row (the maintainer's rulings of 2026-10-19, rounds 1–3
   gates file's two guards by `tests/unit/test_v6_gates_draft.py`). Per-slice populations and floors:
   `v5e-population --slices`, `--population-key`.
 - **Order.** A1 launches FIRST as the port calibration (bridge check: A1 vs v5e `none` on the carried
-  test1000 rows whose statement is identical — 805 of 975 — within 0.02 at p@32, or no arm is read);
+  test1000 rows whose statement is identical — 805 of 975, 793 in the scored population — within 0.02
+  at p@32, or no arm is read);
   reading priority A0, A4, A6, A8, then A1, A5, A2. A priority arm takes the next free card the moment
   its code passes the real-view CPU smoke; a code-ready lower arm fills an idle card.
 - **The shared prerequisite is GONE: the v6 ENCODE VIEW IS BUILT (2026-10-20) and every `-v6` config is

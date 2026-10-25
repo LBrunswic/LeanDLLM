@@ -117,3 +117,66 @@ def test_the_provisional_split_is_by_module_and_stable():
     a = [C.held_out(f"Mathlib.M{i}") for i in range(2000)]
     assert 0.08 < sum(a) / len(a) < 0.12
     assert a == [C.held_out(f"Mathlib.M{i}") for i in range(2000)]
+
+
+# ── the base stage's own refusals (WP-M V02-03, X4-09) ────────────────────────────────────────────
+
+def _base_inputs(tmp_path: Path) -> dict[str, str]:
+    """The files `cmd_base` reads, minimal: an empty census (the base is stood in for), a release
+    manifest and a token table."""
+    census = tmp_path / "census"
+    census.mkdir()
+    (census / "texts.jsonl").write_text("", encoding="utf-8")
+    (census / "census.json").write_text(json.dumps({"argv": [], "split": "test"}), encoding="utf-8")
+    db = tmp_path / "db"
+    db.mkdir()
+    (db / "MANIFEST.json").write_text(json.dumps({"database_id": "test"}), encoding="utf-8")
+    tokens = tmp_path / "tokens.json"
+    tokens.write_text(json.dumps({"global": [], "scoped": {}, "lean_githash": "test"}), encoding="utf-8")
+    return {"census": str(census), "db": str(db), "tokens": str(tokens), "out": str(tmp_path / "base")}
+
+
+def test_cmd_base_refuses_an_unfittable_base(tmp_path, monkeypatch):
+    """V02-03: at a floor that leaves more base rows than `v_rule` gives V (the v6a census at floor 10:
+    3,038 rows, V 2560, n_merges -478), `base` wrote the card and exited 0, and the refusal came one
+    stage later in `fit_artifact` — after a view had been built on it. Refused here, nothing written."""
+    import argparse
+
+    import cst2k_release as C
+    import scmd.tok.cst.fit as fit
+    from scmd.tok.cst.tokenizer import SELF_KEY, V_LARGE
+
+    n = V_LARGE + 478
+    keys = [SELF_KEY] + [f"w{i}" for i in range(n - 1)]
+    monkeypatch.setattr(fit, "base_symbols", lambda cen, rule: (keys, {k: "word" for k in keys}))
+    paths = _base_inputs(tmp_path)
+    a = argparse.Namespace(**paths, word_floor=10, tokens_made_by=None, dynamic_locals=False)
+    with pytest.raises(SystemExit) as hit:
+        C.cmd_base(a)
+    msg = str(hit.value)
+    assert f"{n} rows" in msg and "word floor 10" in msg and f"V = {V_LARGE}" in msg
+    assert not (Path(paths["out"]) / CARD_FILE).exists()
+
+
+def test_base_requires_an_explicit_word_floor(monkeypatch, capsys):
+    """X4-09: `--word-floor` defaulted to 10 while cst2k_v6's CARD records the ruled floor in
+    `rule.word_floor`, so a refit that omitted the flag fitted a different base with nothing said.
+    The floor is stated, never defaulted — and a stated floor reaches the stage as given."""
+    import cst2k_release as C
+
+    class _Reached(Exception):
+        pass
+
+    def cmd_base(a):
+        raise _Reached(a.word_floor)
+
+    monkeypatch.setattr(C, "cmd_base", cmd_base)
+    argv = ["cst2k_release.py", "base", "--census", "c", "--db", "d", "--tokens", "t", "--out", "o"]
+    monkeypatch.setattr(sys, "argv", argv)
+    with pytest.raises(SystemExit) as hit:
+        C.main()
+    assert hit.value.code == 2 and "--word-floor" in capsys.readouterr().err
+    monkeypatch.setattr(sys, "argv", argv + ["--word-floor", "20"])
+    with pytest.raises(_Reached) as reached:
+        C.main()
+    assert reached.value.args == (20,)

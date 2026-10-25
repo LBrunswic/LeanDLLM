@@ -293,3 +293,60 @@ def test_a_throughput_row_names_the_perf_configuration_it_was_taken_under(perf, 
     assert expect in s
     other = {"ADOPTED STACK", "UNOPTIMISED", "PARTIAL"} - {expect}
     assert not any(o in s for o in other), s
+
+
+# ── corpus v5e / v6: the `pool_own` tiers (WP-M V14-02) ────────────────────────────────────────────
+#: sha256 of `synthetic_batch(TIERS[t], examples=2, k=3, seed=0)` at b6002a9, every key in sorted
+#: order (name, dtype, shape, bytes). The legacy tiers' batches must not move by a byte, and a
+#: `pool_own` tier's existing channels must not either — `premise_own_len` is ADDED, never drawn.
+_SYNTH_SHA_AT_H = {
+    "perm": "9ad38a366c84a6c032d719ea4d2ca3b91e4ecc6af551d9f3c6b529ca3526a9cc",
+    "micro": "015d11305ab258e63b3a237d5219a9de3452b1698c8466160c5ca2bc5a0b59c1",
+    "micro_v5e": "c77b3abdd47dc0fc6a33768018b11c80d16229c59f7109d8e0daee054a0da35a",
+    "micro_v6": "6fc1b83acc16341b89c1414f889f9b474257a343eab7ac50222b9f908b6b28fb",
+}
+
+
+def _batch_sha(b) -> str:
+    import hashlib
+
+    h = hashlib.sha256()
+    for k in sorted(b):
+        t = b[k].contiguous()
+        h.update(k.encode())
+        h.update(str(t.dtype).encode())
+        h.update(str(tuple(t.shape)).encode())
+        h.update(t.cpu().numpy().tobytes())
+    return h.hexdigest()
+
+
+@pytest.mark.parametrize("tier", sorted(_SYNTH_SHA_AT_H))
+def test_a_synthetic_batch_moves_by_nothing_but_premise_own_len(tier):
+    """The golden half: every channel a batch carried before is byte-identical, and only a
+    `pool_own` tier gains `premise_own_len`."""
+    from scmd.model.cli import synthetic_batch
+    from scmd.model.scmd import TIERS
+
+    cfg = TIERS[tier]
+    b = synthetic_batch(cfg, examples=2, k=3, seed=0)
+    own = b.pop("premise_own_len", None)
+    assert _batch_sha(b) == _SYNTH_SHA_AT_H[tier]
+    assert (own is not None) == bool(cfg.pool_own)
+
+
+@pytest.mark.parametrize("tier", ["micro_v5e", "micro_v6"])
+def test_synthetic_batch_serves_a_pool_own_tier(tier):
+    """V14-02: `synthetic_batch` never wrote `premise_own_len`, so a `pool_own` encoder (every v5e /
+    v6 tier, the trunk's `pilot_v6` included) refused it — `r9-init`, `throughput` and `s9-gate`'s
+    rows could not run on the trunk tier or its AR twin. A synthetic slot is all its own statement."""
+    from scmd.model.cli import _forward, pad_slot_invariance, synthetic_batch
+
+    m = build(tier)
+    assert m.cfg.pool_own
+    b = synthetic_batch(m.cfg, examples=1, k=2)
+    assert torch.equal(b["premise_own_len"], b["premise_len"])
+    r = r9_init(m, examples=2, device="cpu")
+    assert r["ptr_mass"] == r["ptr_mass"] and r["ptr_mass"] > 0, r
+    out = _forward(build(tier, causal=True), b)
+    assert out.shape[:2] == (1, m.cfg.ly) and torch.isfinite(out).any()
+    assert pad_slot_invariance(m.double(), k_eff=2, device="cpu")["rel_err"] < 1e-9

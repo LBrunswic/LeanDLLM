@@ -233,9 +233,10 @@ def forbidden_leaves(lc: LeafCats, slot: Sequence[int], leaf_kind: Sequence[int]
 def view_tokenizer(shard: Any) -> tuple[Any, str]:
     """The tokenizer the view was encoded with — the one the leaf categories are read from — and
     where it was found. The manifest names the artifact by ABSOLUTE path (a build's worktree, which
-    may be gone); when that path is missing, this repo's cst2k card is used IF its re-derived
-    `tokenizer_id` is the one the view was encoded with — the identical check `Shard2.tokenizer`
-    makes — and refused (`LeafCatError`) otherwise.
+    may be gone); when that path is missing, this repo's committed cst2k cards (`cst2k*` under
+    `ARTIFACT_ROOT`, the default first — a v6 view's is `cst2k_v6`) are tried, and one is used IF its
+    re-derived `tokenizer_id` is the one the view was encoded with — the identical check
+    `Shard2.tokenizer` makes, never the artifact's name — and refused (`LeafCatError`) when none is.
 
     ONE resolver for training and sampling (D27): `scmd.train.tree.TreeSource` calls it directly and
     `scmd.eval.v5e_draw.view_tokenizer` (the draw path's) delegates here, so the two sides read their
@@ -247,13 +248,21 @@ def view_tokenizer(shard: Any) -> tuple[Any, str]:
     art = t.get("artifact")
     if t.get("name") != "cst2k" or (art and Path(art, "CARD.json").is_file()):
         return shard.tokenizer(), str(art or "the view's own")
+    from scmd.tok.artifacts import ARTIFACT_ROOT, CARD_FILE, TOKENIZER_FILE
     from scmd.tok.cst.tokenizer import DEFAULT_DIR, Cst2k
 
-    tok = (Cst2k.base if t.get("stage") == "base" else Cst2k.load)(DEFAULT_DIR)
-    if tok.tokenizer_id != t.get("tokenizer_id"):
-        raise LeafCatError(f"the view was encoded with cst2k {str(t.get('tokenizer_id'))[:16]} at "
-                           f"{art} (missing); this repo's card is {tok.tokenizer_id[:16]}")
-    return tok, f"{DEFAULT_DIR} (the manifest's {art} is missing; tokenizer_id matches)"
+    base = t.get("stage") == "base"
+    seen = []
+    for d in sorted(ARTIFACT_ROOT.glob("cst2k*"), key=lambda p: (p != DEFAULT_DIR, p.name)):
+        if not (d / CARD_FILE).is_file() or not (base or (d / TOKENIZER_FILE).is_file()):
+            seen.append(f"{d.name}: no {'merges' if (d / CARD_FILE).is_file() else 'card'}")
+            continue
+        tok = (Cst2k.base if base else Cst2k.load)(d)
+        if tok.tokenizer_id == t.get("tokenizer_id"):
+            return tok, f"{d} (the manifest's {art} is missing; tokenizer_id matches)"
+        seen.append(f"{d.name}: {tok.tokenizer_id[:16]}")
+    raise LeafCatError(f"the view was encoded with cst2k {str(t.get('tokenizer_id'))[:16]} at "
+                       f"{art} (missing); this repo's cards are {'; '.join(seen)}")
 
 
 __all__ = ["CATEGORY_KINDS", "FORMAT", "LeafCatError", "LeafCats", "base_classes",

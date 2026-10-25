@@ -231,9 +231,19 @@ def _checkpoint(cfg: Any, args: argparse.Namespace, spec: Any, device: str,
            "ema_n_updates": getattr(meta, "ema_n_updates", None), "model_tier": spec.model_tier,
            "train_host": getattr(meta, "host", None), "git_sha": getattr(meta, "git_sha", None),
            # which run this is, from the checkpoint's OWN resolved config (the code-tree scorer
-           # assigns arms by run tier and checks distinct_init; `tt_score`)
-           "run_seed": cr.get("seed"), "run_tier": (cr.get("run") or {}).get("tier"),
-           "init_seed": init_seed_of(cr)}
+           # assigns arms by run tier and checks distinct_init; `tt_score`). That config is
+           # `TrainConfig.resolved()`: `tier` and `seed` at top level and NO `run` table, so
+           # `run.init_seed_from_run` is not recorded and the init seed is UNKNOWN here (None) —
+           # never `init_seed_of`'s 0 for an absent table (WP-M V10-01).
+           "run_seed": cr.get("seed"), "run_tier": cr.get("tier"),
+           "init_seed": init_seed_of(cr) if "run" in cr else None}
+    # The job is labelled with the --config's tier and seed (`cmd_v5e_draw`'s `common`; the scorer
+    # assigns arms by them), so a --config naming another run than the checkpoint is REFUSED. Both
+    # are `TrainConfig` fields, recorded by every checkpoint since 2026-08-03 (V12-04).
+    for what, mine, theirs in (("tier", spec.tier, rec["run_tier"]), ("seed", spec.seed, rec["run_seed"])):
+        if theirs is not None and str(theirs) != str(mine):
+            raise SystemExit(f"run {args.run}: the checkpoint was trained as run {what} {theirs!r} "
+                             f"but the --config names {mine!r}; draw it under its own config")
     return model, ema, meta, rec
 
 
@@ -564,8 +574,9 @@ def cmd_v5e_draw(args: argparse.Namespace) -> int:
                         oom_halve=bool(getattr(args, "oom_halve", False)))
     # `run_tier` and `init_seed` say WHICH RUN drew the job — `arm` is the VIEW's D7 core arm, `none`
     # for every code-tree arm alike — so the code-tree scorer can assign it (`tt_score`). Additive:
-    # `v5e-score` reads neither. `init_seed` is the --config's here (a control loads no weights) and
-    # is replaced below by the CHECKPOINT's own, which is what the weights were built with.
+    # `v5e-score` reads neither. `init_seed` is the --config's (a control loads no weights; a model
+    # job's checkpoint must carry this --config's tier and seed, `_checkpoint`), and is replaced
+    # below only by a CHECKPOINT that records its own — none does today (`_checkpoint`).
     common = {"arm": src.info.get("arm"), "seed": int(spec.seed), "view_id": vman["view_id"], "database_id": vman["database_id"],
               "view_stage": src.shard.manifest.get("stage"), "tokenizer": tok_where,
               "core_sha256": src.info.get("core_sha256"), **pinfo, "argv": sys.argv[1:],
@@ -1183,6 +1194,24 @@ def cmd_v5e_score(args: argparse.Namespace) -> int:
         rows = stage_keys(s43f_measurements(detail, gate), args.stage)
     except ScoreError as exc:
         raise SystemExit(f"v5e-score: {exc}") from exc
+    # The per-target table is built (and a column collision refused) BEFORE anything is written,
+    # so a refused score leaves no partial directory (WP-M V12-02).
+    floor_hit = set((floor or {}).get("reachable") or [])
+    per_target: list[dict[str, Any]] = []
+    for t in pop["names"]:
+        rec: dict[str, Any] = {"target": t, "floor": t in floor_hit}
+        for j in jobs:
+            n, c = j.nc(t)
+            # keyed by the job's LABEL (its run tier's arm under `arms_by_tier`): two runs that
+            # share the view's D7 arm no longer overwrite each other's column (X-074 fix); and by
+            # its CHECKPOINT (`Job.checkpoint_key`: `e<epoch>`, or `s<step>` for a v6 read off a
+            # whole epoch), so a 1x and a 3x read of one arm are two columns (V12-02)
+            col = f"{j.label}.seed{j.seed}.{j.checkpoint_key}"
+            if col in rec:
+                raise SystemExit(f"per_target: two jobs write column {col!r} (view arms "
+                                 f"{j.arm!r}; run tiers differ only if arms_by_tier names them)")
+            rec[col] = [n, c]
+        per_target.append(rec)
     out = Path(args.out) if args.out else (camp / "score" if pkey == P.DEFAULT_KEY
                                            else camp / "score" / pkey)
     out.mkdir(parents=True, exist_ok=True)
@@ -1191,19 +1220,8 @@ def cmd_v5e_score(args: argparse.Namespace) -> int:
         shown = f"{v:.6g}" if isinstance(v, float) else str(v)
         _log(f"  {m['verdict'].upper():4s} {m['key']:58s} {shown[:40]:>40s} {m['tol']} {m['target']}")
     (out / "measurements.json").write_text(json.dumps(rows, indent=2, sort_keys=True) + "\n", "utf-8")
-    floor_hit = set((floor or {}).get("reachable") or [])
     with open(out / "per_target.jsonl", "w", encoding="utf-8") as fh:
-        for t in pop["names"]:
-            rec: dict[str, Any] = {"target": t, "floor": t in floor_hit}
-            for j in jobs:
-                n, c = j.nc(t)
-                # keyed by the job's LABEL (its run tier's arm under `arms_by_tier`): two runs that
-                # share the view's D7 arm no longer overwrite each other's column (X-074 fix)
-                col = f"{j.label}.seed{j.seed}.e{j.epochs_completed}"
-                if col in rec:
-                    raise SystemExit(f"per_target: two jobs write column {col!r} (view arms "
-                                     f"{j.arm!r}; run tiers differ only if arms_by_tier names them)")
-                rec[col] = [n, c]
+        for rec in per_target:
             fh.write(json.dumps(rec, sort_keys=True) + "\n")
     summary = {"measurements": rows, "n_jobs": len(jobs), "verdict_files": [str(p) for p in vfiles],
                "conflicts": conflicts[:50], "population_sha": pop["sha"], "population_key": pkey,

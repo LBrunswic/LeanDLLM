@@ -33,6 +33,7 @@
 | WP-J | X-087 (iv)'s sampler controls: `SamplerConfig.ptr_first` / `ptr_temperature` / `ptr_slots_min` (bitwise inert at defaults), `v5e-draw --ptr-first/--ptr-temperature/--ptr-slots-min` in the manifest's sampler block (so in `sampler_signature`); `gold_path.py` decisions for the five knobs it had not decided | `v6/wp-j-sampler` | X-087 (iv) | DONE 2026-10-20 (§WP-J below) |
 | WP-K | the maintainer's rulings of 2026-10-20 in code: R9 H = 2,048 + the contract's `index_pool` relaxation; R1 `--dense-names` default by release + the tree sidecar's original→dense leaf rename; R2 A8's config (`watch = "union"`, `delta = "relative"`); R12 `data.train_subsample` + A1b's config; R8/R10/R11 in the draft block | `v6/wp-k-rulings` | A8, A1b, A4's sidecar, A2's launch | DONE 2026-10-20 (§WP-K below) |
 | WP-F | r4 follow-ups: `ckpt.keep_all`, decision floor 0.02 + Holm, `[curriculum]` caps in steps, `[eval].draws = 4` guard, content-key loss-threshold measurement | `v6/wp-f-r4` | every arm (r4 schedule), A8, A2 | four commits merged 2026-10-19 (5cace09, 99977ff, 64001bd, 3489dfb); the threshold measurement in progress |
+| WP-M | verify every gen-1 component by execution at BASE (gen1 + WP-L re-pin + cleanup), then fix test-first what the maintainer approved at the checkpoint; no value, view code or identity moves | `v6/wp-m-harden` (13 batch branches `v6/wp-m-b01…b14`) | every arm (provenance, run length, branch, K pass) and the scored reads | DONE 2026-10-23 (§WP-M below; ledger `doc/v6-gen1-hardening-2026-10-23.md`) |
 
 Merge order into `v6/gen1`: WP-0 → WP-A → WP-C → WP-B2 → WP-B1 → WP-D. Each WP commits with the
 repo's trailers and runs `SCMD_TIERS=unit,cpu` on the files it touches plus the suites named in its brief;
@@ -234,7 +235,8 @@ assembly of a given `(epoch, row)` is bit-identical with and without the key
   `steps_per_epoch`, `epochs`, `total_steps` are A0's — budget units, not passes over the kept rows. A1 and
   A0 run the same steps under the same `optim.schedule_total_steps = 756900`, which the key REQUIRES (the
   anneal length is declared, never inferred from an `epochs` whose meaning changed). A checkpoint's
-  `epochs_completed` (eval side, `step // steps_per_epoch`) is therefore an A0-equivalent budget epoch.
+  `epochs_completed` (eval side, `step // steps_per_epoch` when the step is a whole number of epochs,
+  None otherwise) is therefore an A0-equivalent budget epoch.
 - The STREAM's epoch is one pass over the kept rows (stand-in: 226,829 rows → 3,545 steps per pass → ≈ 71
   passes in the 1× budget, ≈ 213 in the 3× trunk) and its digest covers exactly those rows.
 - `TrainConfig.train_families` records `{families, n_rows, rows_sha}` (omitted when unset, so every
@@ -306,7 +308,10 @@ is read").
   bridge-ref/none-l1seq-s1-e100.per_target.jsonl`** (+ `.meta.json`: sampler `l1seq/steps=512/T=0.7`,
   160 draws per target, 1,000 targets, the [S43f] floor's 119) — its complement pass@32 re-derives
   §4c's **0.2254** (881 targets) exactly, and the parallel file's 0.1025. Statement-identical carried
-  keys: 805, all in the reference; 703 after the v5e floor (fewer after v6's own floor). Caveats: the
+  keys: 805, all in the reference, 793 in the scored population (the bridge pairs identical ∩ the
+  scored names ∩ the reference, and 12 identical keys are not names of the provisional fixture's
+  mathlib population); 691 after the v5e floor (fewer after v6's own floor) — re-derived when the
+  fixture is final (WP-M V12-g01). Caveats: the
   re-draw ran on mixed cards (RTX 5080 / 4090, chunked) — harmless for a level comparison between two
   different models, which GAP-M7-008's one-card rule (a PAIRED difference of one checkpoint) does not
   cover; and the reference assumes a1 draws at `steps = 512` — if the v6 `Ly` decision moves the draw
@@ -1016,3 +1021,56 @@ to 6 digits — the in-loop eval is deterministic across processes.
    view code's sha moved since the build (`422073515e81…` at b3e32eb → `97736c4b58b6…`), by purely
    additive A6 modules (`allocate.py`, the DV decoder in `decode2`, `cli2 dv-dump`, one fixture field;
    no assembly change). Rule that the change is admissible, or make the code sha tolerate added modules.
+
+## WP-M — verification and hardening of generation 1 (done 2026-10-23, branch `v6/wp-m-harden`; S50 PROVISIONAL)
+
+**Verification, by execution only.** BASE `b6002a9` = gen1 `19ad2f2` + `v6/wp-l-repin` + `v6/cleanup-2026-10-21`.
+Nineteen sandboxed CPU verifiers (CUDA hidden, `/data` and every tree read-only) took the 352 work-list items of the
+moving-pieces map (Dropbox `scmd-v6a-moving-pieces-2026-10-21`) and a completeness critic's gap round: 383 coverage
+rows, 314 verified by a probe and 38 by a passing test, 17 re-verified after the two merges, 11 contradicted (each a
+finding) and 3 that need a GPU or the REPL. Reading code never counted as verifying it. 118 findings, two of them from
+the BASE baseline: the repin × cleanup merge left `test_re_pinning_n_examples_without_re_deriving_epochs_is_refused`
+red (its violating input became the admitted config), and two `test_train_v5e.py` tests compared a wall-clock field.
+After 12 duplicates merged, every blocker/major defect, guard gap, silent fallback or test gap faced three independent
+challenges (reproduce · intended or ruled · reachable by gen 1): 89 confirmed, 2 refuted, 13 for rulings. The ledger
+`doc/v6-gen1-hardening-2026-10-23.md` is generated from those records, one entry per finding with its Verify/Close-by.
+
+**Fixed: 13 batches, test-first** (each test red on a pristine BASE export for the stated reason, green here; every batch
+approved in its first round by an independent scope/identity/red-check reviewer and, for glue and core, an inertness
+reviewer; the identity fingerprint — view code_sha, both tokenizer ids, the config_hash of all 68 configs, view specs,
+fixtures, gates, hosts — is 0 of 207 keys moved, and a synthetic CPU run with a resume is bit-identical). Run driver:
+(V02-01) run provenance recorded v5e's `cst2k:e0e67e4c…` as the tokenizer of every v6 run; `tokenizer_identity` now
+resolves the artifact the view names (`cst2k:1fe53b24…`), before any gen-1 store row exists, since `tokenizer_id` is
+immutable there. (V07-02, the maintainer's decision) a run launched with neither `--stop-at-step` nor `--steps` ended at
+epochs × steps/epoch — the trunk 2,452 floor-LR steps past 756,900, an uncapped 1× branch 507,052 past 252,300; it now
+stops at `schedule_total_steps` and records the realised cap in its start event; explicit caps are unchanged.
+(V08-01) `Trainer.branch` did not restore the curriculum plan and trigger, so A8's 1× checkpoints recorded the caps
+instead of the trunk's decided boundaries; resume and branch now share one restore. (V09-05) a held-out curriculum whose
+eval cadence cannot fire patience + 1 times inside a phase window is refused (A8's 1,000 and A0's 5,000 still load).
+(V04-01) the K-bucket key ran the whole assembly for every train row at every epoch start, card leased and idle; it
+now reads the load's plan (`k_of`), the plan the assembly takes `k` from — bucketed order and sampler-index sha
+identical on 4,000 real rows in two processes, `set_epoch` 4.2–6.4 s → 1.05–1.22 s per 4,000 rows on CPU (about
+10–15 → 2.5 min per 552,219-row pass [d]); a row whose fill would raise now raises at its batch. Scoring and draw:
+(V10-01) `v5e-draw` recorded `run_tier = None` and `init_seed = 0` for every real checkpoint; it reads the
+checkpoint's own tier, never invents a seed and refuses another tier's config. (V12-02/03) step-endpoint checkpoints get
+distinct per-target columns and draw-host groups. (V10-03, approved) a headline job drawn under another sampler protocol
+than the stanza declares is UNREAD; the finding's paired-arm `load_seed`/`load_epoch` half is deferred. (X3-g01,
+approved) a corrupt control whose near misses never reached a verdict is invalid. `[S43f]`'s committed campaign
+(`/data/scmd/data/s43f_v1`) re-scores byte-identically at every scoring commit. Also: the draw/tree tokenizer falls
+back to the committed artifact only on a matching id (V02-02); `tree` with `core_shown` is refused (V13-01); four
+measurement tools that could not read v6 now can (R8's A2 clip tool, the AR throughput arm, the model CLI;
+`cst2k_release base` requires an explicit word floor); the constitution suite builds a v6 bundle and Article 13 reads
+the matching card (approved; its measure-tier run is owed); about 25 guards no test reached are pinned; comments and
+docs are corrected outside view code and `configs/`. `dv_pipeline.sh` requires a REPO containing `b41c872`, and its
+guard test runs the real script hermetically.
+
+**Open.** 13 rulings, each framed in the ledger with neutral options. V12-01 is a blocker: the scorer's whole-epoch
+headline rule selects no v6 step-endpoint checkpoint, so S50 has no headline read until it is ruled. V13-07's fix
+would move the tree sidecar's code_sha (blocked). Filed and not fixed: 39, including V15-03 (A6, for the dvwire owner;
+A6 was verify-only here) and X4-06 (`configs/base.toml` comments, not approved). Off-CPU work owed: O1 (GPU pre-flight
+of `pilot40m-v6-none` and `ar40m-v6` at full shape) and O4 (a real-seam micro-v6 smoke with resume and branch) were
+skipped by the maintainer until the trunk's launch commit, which is where the v6 tiers' host admission belongs; O2
+(real-oracle verify controls) and O3 (the encode-spec build diff, one full assemble/collate pass and WP-M's
+measure-tier tests) wait for the owner of the WP-D P2M dump.
+
+**Tests at this tip:** the full unit suite (CUDA hidden, unit + cpu) is 6,554 passed · 1 failed · 0 skipped · 5 xfailed · 136 deselected, against BASE's 6,466 passed · 4 failed · 2 skipped. The one failure is `test_model_tree.py::test_compiled_decode_tree_equals_eager_logits_and_grads_at_the_s9_bar[over0]`, the known load flake (red at BASE in the full suite too, green alone at both). BASE's three other reds are fixed (the repin × cleanup refusal test, the two wall-clock comparisons), and its two skips are now measure-tier tests that read node1's dump through the host config instead of a laptop path.

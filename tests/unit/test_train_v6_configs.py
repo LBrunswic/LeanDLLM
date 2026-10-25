@@ -87,20 +87,39 @@ def test_the_trunk_is_a_wsd_schedule_of_756900_steps_with_a_50k_cooldown_at_3x()
     assert round(TRUNK_STEPS * (1.0 - spec.decay_frac)) == TRUNK_STEPS - COOLDOWN_3X == 706_440
     assert spec.steps_per_epoch == -(-N_TRAIN // 64) == 8_629 and spec.epochs == 88
     assert spec.total_steps >= TRUNK_STEPS > (spec.epochs - 1) * spec.steps_per_epoch
-    sched = spec.lr_schedule if hasattr(spec, "lr_schedule") else None
-    if sched is not None:
-        assert sched.total_steps == TRUNK_STEPS
+    # The loop's own schedule, built from the spec's TrainConfig (a RunSpec carries no `LrSchedule`):
+    # it anneals over the trunk, not over `total_steps`, and reaches the floor at the trunk's end.
+    sched = spec.train_config(tokens_per_example=1).schedule()
+    assert (sched.shape, sched.total_steps, sched.decay_start) == ("wsd", TRUNK_STEPS, 706_440)
+    assert sched.lr(TRUNK_STEPS) == spec.floor_lr
 
 
 def test_re_pinning_n_examples_without_re_deriving_epochs_is_refused():
     """The encode view's 552,219 train-side rows give 8,629 steps/epoch, so the placeholder's 73 epochs
-    stop at 629,917 — before the WSD decay starts at 706,440. `RunSpec` refuses it; 88 covers it, and
-    88 is what the config carries since WP-L pinned it (f939043)."""
-    with pytest.raises(R.RunError, match="schedule_total_steps .756900. is longer than the run"):
-        _spec("pilot40m-v6", seed=1, **{"data.n_examples": 552_219, "run.epochs": 73})
-    spec = _spec("pilot40m-v6", seed=1)
-    assert (spec.epochs, spec.steps_per_epoch) == (88, 8_629)
+    stop at 629,917 — before the WSD decay starts at 706,440. `RunSpec` refuses it; 88 covers it.
+
+    The config already carries the re-pinned count (WP-L), so the stale input is the EPOCHS, set
+    explicitly at that count; 87 (750,723 steps) is the one-short boundary, refused through the CLI too."""
+    pin = {"data.n_examples": N_TRAIN}
+    with pytest.raises(R.RunError, match=r"schedule_total_steps .756900. is longer than the run .629917 steps"):
+        _spec("pilot40m-v6", seed=1, **pin, **{"run.epochs": 73})
+    with pytest.raises(R.RunError, match=r"schedule_total_steps .756900. is longer than the run .750723 steps"):
+        _spec("pilot40m-v6", seed=1, **pin, **{"run.epochs": 87})
+    assert R.main(["--config", str(CONFIGS / "pilot40m-v6.toml"), "--dry-run", "--set", "seed=1",
+                   "--set", "run.epochs=87"]) == 2
+    spec = _spec("pilot40m-v6", seed=1, **pin, **{"run.epochs": 88})
     assert spec.total_steps >= TRUNK_STEPS > (spec.epochs - 1) * spec.steps_per_epoch
+
+
+def test_a_warmup_not_shorter_than_the_run_is_refused_at_parse_time():
+    """`optim.warmup_steps >= total_steps` is refused by `RunSpec`, before any `LrSchedule` exists:
+    at the run's length exactly (759,352 = 88 x 8,629) and past it. The shipped 2,000 loads."""
+    total = 88 * 8_629
+    for warmup in (total, 10_000_000):
+        with pytest.raises(R.RunError, match=rf"optim.warmup_steps .{warmup}. is not shorter than the run .{total} steps"):
+            _spec("pilot40m-v6", seed=1, **{"optim.warmup_steps": warmup})
+    spec = _spec("pilot40m-v6", seed=1)
+    assert (spec.warmup_steps, spec.total_steps) == (2_000, total)
 
 
 def _cooldown_recipe(step: int, decay_steps: int) -> dict:

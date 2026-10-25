@@ -68,3 +68,36 @@ def test_the_contract_checks_the_shard_against_the_artifact_the_view_names(tmp_p
     man["view"]["spec"]["tokenizer"]["artifact"] = "scmd/tok/artifacts/does-not-exist"
     with pytest.raises(V.V5eError, match="not committed"):
         V.contract(man, T_NONE, tokenizer_key="cst2k", tier_label="t")
+
+
+def test_the_provenance_tokenizer_is_the_views(tmp_path, monkeypatch):
+    """V02-01 / X1-01: the run's recorded `tokenizer_id` — an IMMUTABLE provenance field — is the
+    artifact the VIEW names, resolved as `contract()` resolves it. Every v6 run recorded v5e's
+    `cst2k` (`e0e67e4c…`) while its view was encoded with `cst2k_v6` (`1fe53b24…`), so the store
+    named a tokenizer the run never read. The view here names the committed `cst2k_v6`."""
+    from tests.unit.test_train_v5e import T_NONE, _run_spec, _testbox, build_view
+    from scmd.data.view.shard2 import Shard2
+    from scmd.model.scmd import TIERS
+    from scmd.train import run as R
+
+    monkeypatch.setitem(TIERS, "t_v5e", T_NONE)
+    cfg = _testbox(tmp_path, monkeypatch)
+    view = build_view(cfg.shard_root / "v5e_test")
+    v6 = "scmd/tok/artifacts/cst2k_v6"
+    v6_id = V.repo_cst2k_id(v6)
+    assert v6_id != V.repo_cst2k_id(), "the two committed cst2k artifacts are two tokenizers"
+    man = json.loads((view / "manifest.json").read_text(encoding="utf-8"))
+    man["view"]["spec"]["tokenizer"]["artifact"] = v6
+    man["tokenizer"]["tokenizer_id"] = v6_id
+    (view / "manifest.json").write_text(json.dumps(man), encoding="utf-8")
+    universe, _doc = V.train_universe(view, Shard2(view), ("file", "novel_premises"))
+    spec = _run_spec(len(universe))
+    want = f"cst2k:{v6_id[:16]}"
+    assert R.build_provenance(spec, cfg).tokenizer_id == want
+    assert R.tokenizer_identity(spec, cfg) == want
+    # a source that reads no view names the committed default; a shard that is not a view is refused
+    synth = _run_spec(len(universe), source="synthetic")
+    assert R.tokenizer_identity(synth, cfg) == f"cst2k:{V.repo_cst2k_id()[:16]}"
+    (cfg.shard_root / "not_a_view").mkdir()
+    with pytest.raises(R.RunError, match="not an scmd-view/2 view"):
+        R.tokenizer_identity(_run_spec(len(universe), shard="not_a_view"), cfg)

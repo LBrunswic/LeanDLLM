@@ -89,6 +89,19 @@ class Job:
         v = self.per_target.get(key, [])
         return len(v), sum(1 for x in v if x == ACCEPTED)
 
+    @property
+    def checkpoint_key(self) -> str:
+        """The checkpoint this job was drawn from, as the scorer keys it (the per-target column,
+        the draw-host group): `e<epoch>` at a whole epoch — every [S43f]/[S43h] checkpoint, so
+        their keys are unchanged — else `s<step>` from the manifest's checkpoint record (every v6
+        read: `epochs_completed` is None off a whole epoch, `v5e_cli._checkpoint`; WP-M V12-02,
+        V12-03). A manifest that records neither reads `eNone` and so collides with every other
+        such job of its seed — refused or grouped together, never told apart by a guess."""
+        if self.epochs_completed is not None:
+            return f"e{self.epochs_completed}"
+        step = (self.manifest.get("checkpoint") or {}).get("step")
+        return "eNone" if step is None else f"s{int(step)}"
+
 
 #: the manifest key a TREE job's PRINTED layer carries (`render -> tree_print` filled each `ok`
 #: tree's `text`, or its `decode_error`: `render_error:…` / `tree_print_failed:…`)
@@ -368,9 +381,12 @@ def decide_single(gains: Mapping[str, Mapping[int, Mapping[str, float]]], keys: 
 #: The sampler-entry keys that do NOT change the distribution a draw is a sample of, and so are left
 #: out of `sampler_signature`: `early_exit` is bitwise the full loop (`SamplerConfig.early_exit`,
 #: `ArSampler`'s docstring), `compact` and `shared_memory` are "samples of the same per-row process"
-#: (`SamplerConfig.compact` / `.shared_memory`), `oom_halve` and `batch` re-batch a target whose
-#: rows are drawn per (target seed, draw index), and `sidecar` is a path. Every OTHER key is part
-#: of the signature, an unknown one included: a knob this table does not name is assumed to matter.
+#: (`SamplerConfig.compact` / `.shared_memory`), `oom_halve` and `batch` change WHICH draws a flat
+#: job realises (one generator per target, consumed per batch shape: `v5e_draw`'s module docstring;
+#: only a tree job's rows are drawn per (target seed, draw index)) but not the distribution each
+#: draw is a sample of (a halved re-take reproduces a job drawn at the halved batch, not the one
+#: requested; WP-M V10-g02), and `sidecar` is a path. Every OTHER key is part of the signature, an
+#: unknown one included: a knob this table does not name is assumed to matter.
 SAMPLER_PERF_KNOBS = frozenset({"early_exit", "compact", "shared_memory", "oom_halve", "batch",
                                 "sidecar"})
 
@@ -401,6 +417,46 @@ def sampler_signature(entry: Mapping[str, Any] | None) -> str:
         extra = "".join(f"/{k}={fmt(v)}" for k, v in sorted(e.items()))
         return f"{name}/steps={steps}/T={fmt(temp) if temp is not None else None}{extra}"
     return cls + "".join(f"/{k}={fmt(v)}" for k, v in sorted(e.items()))
+
+
+#: The stanza's sampler pins, as the manifest `sampler` entry key each one constrains. `sampler_
+#: early_exit` and `draw_batch` are pinned too but are performance knobs (`SAMPLER_PERF_KNOBS`): the
+#: distribution a draw is a sample of does not depend on them, so the protocol row does not read them.
+STANZA_SAMPLER_KEYS = (("sampler", "class"), ("sampler_steps", "steps"),
+                       ("sampler_temperature", "temperature"), ("sampler_syntax", "syntax"),
+                       ("sampler_max_take_per_step", "max_take_per_step"))
+#: What a `ConfidenceSampler` entry means by OMITTING a key: it records a knob only when it differs
+#: from the default (`v5e_draw.DrawConfig.as_dict` drops `syntax = "off"`; `v5e_cli.confidence_knobs`
+#: drops every `SamplerConfig` default). Pinned against both by test.
+SAMPLER_ENTRY_DEFAULTS = {"syntax": "off", "max_take_per_step": 0}
+
+
+def sampler_protocol(jobs: Sequence[Job], gate: Mapping[str, Any]) -> dict[str, Any]:
+    """THE DRAW PROTOCOL (WP-M V10-03, V12-06): the headline jobs the decision pairs must be drawn
+    under ONE sampler (`sampler_signature`), and each must match every sampler key the stanza pins
+    (`STANZA_SAMPLER_KEYS`). The paired gain and the bridge compare arms draw for draw; an arm drawn
+    at another temperature, syntax, take schedule or step count is another measurement, and was
+    paired and read `better` with nothing raised. `problems` non-empty is a validity failure (the
+    caller makes every arm UNREAD); a stanza that pins no `sampler` is one too."""
+    pins = {ek: gate[gk] for gk, ek in STANZA_SAMPLER_KEYS if gate.get(gk) is not None}
+    by_sig: dict[str, list[str]] = {}
+    problems: list[str] = []
+    if "class" not in pins:
+        problems.append("the stanza pins no `sampler`")
+    for j in sorted(jobs, key=lambda x: (x.label, x.seed)):
+        entry = j.manifest.get("sampler") or {}
+        by_sig.setdefault(sampler_signature(entry), []).append(f"{j.label}.seed{j.seed}")
+        for k, want in sorted(pins.items()):
+            got = entry[k] if k in entry else SAMPLER_ENTRY_DEFAULTS.get(k)
+            if got is None or (str(got) != str(want) and not (
+                    isinstance(got, (int, float)) and isinstance(want, (int, float)) and
+                    float(got) == float(want))):
+                problems.append(f"{j.label}.seed{j.seed}: {k} {got!r}, the stanza pins {want!r}")
+    if len(by_sig) > 1:
+        problems.append(f"the headline jobs were drawn under {len(by_sig)} samplers: {by_sig}")
+    if not jobs:
+        problems.append("no headline job")
+    return {"signatures": by_sig, "pins": pins, "problems": problems}
 
 
 #: The deck's bridge tolerance (r4, ruling (9): "A1's 1x endpoint vs v5e `none` on the
@@ -522,6 +578,14 @@ def control_rows(controls: Mapping[str, Any] | None, slice_key: str, pop_sha: st
         n = int(r.get("n", 0))
         if n == 0:
             problems.append("zero scored records")
+        n_de, n_unv = int(r.get("decode_errors", 0)), int(r.get("unverified", 0))
+        if kind == "corrupt" and (n_de or n_unv):
+            # WP-M X3-g01: `accepted <= corrupt_accepted_max` is evidence only over near misses the
+            # verifier ANSWERED; one that did not decode (a raising corruption is ONE record for
+            # its target) or was never answered is no rejection, and all of them would pass at 0.
+            # (The counts read as `detail` below reads them; `load_controls` always writes both.)
+            problems.append(f"{n_de} near misses did not decode and {n_unv} were never verified: "
+                            "every scored near miss must reach a verdict")
         detail = (f"{r.get('accepted', 0)} accepted of {n} ({r.get('decode_errors', 0)} decode errors, "
                   f"{r.get('unverified', 0)} unverified, {r.get('excluded', 0)} excluded: no pointer "
                   f"to move) from {r.get('source')}")
@@ -602,11 +666,13 @@ def s43f_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any]) -> lis
         # arm c with `none` AT THE SAME SEED, so the unit that must be one card's is a (checkpoint
         # epoch, seed) group: its three arms on one card, every pairing the rule makes card-internal.
         # Different groups may use different cards among `draw_hosts`.
-        groups: dict[tuple[Any, int], set[str]] = {}
+        # The group is the CHECKPOINT (`Job.checkpoint_key`): a v6 read at a step is its own group,
+        # where keying by `epochs_completed` made every non-whole-epoch read of a seed one group.
+        groups: dict[tuple[str, int], set[str]] = {}
         for j in jobs:
-            groups.setdefault((j.epochs_completed, j.seed), set()).add(j.identity)
-        split = {f"epoch{e}.seed{s}": sorted(v) for (e, s), v in sorted(groups.items(), key=str)
-                 if len(v) > 1}
+            groups.setdefault((j.checkpoint_key, j.seed), set()).add(j.identity)
+        split = {f"{'step' if c.startswith('s') else 'epoch'}{c[1:]}.seed{s}": sorted(v)
+                 for (c, s), v in sorted(groups.items(), key=str) if len(v) > 1}
         outside = sorted({j.identity for j in jobs if j.identity.split("|")[0] not in hosts})
         worst = max((len(v) for v in groups.values()), default=0)
         ok = bool(jobs) and not split and not outside
@@ -727,6 +793,22 @@ def s43f_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any]) -> lis
         crow, cok = control_rows(detail.get("controls"), pop_key, str(pop.get("sha") or ""), gate)
         rows.extend(crow)
         valid[f"controls.{pop_key}"] = cok
+        # ── WP-M V10-03 / V12-06: the draw protocol the stanza pins, on the jobs the rule pairs.
+        # A v6 row like the controls ([S43f]/[S43h] pin a sampler too, and score byte-for-byte as
+        # they did: their committed campaigns are not re-read under a new validity row).
+        sp = sampler_protocol(list(headline.values()), gate)
+        sigs = sp["signatures"]
+        valid["sampler"] = not sp["problems"]
+        rows.append(_row("eval.s43f_sampler", next(iter(sigs)) if len(sigs) == 1 else sigs,
+                         sp["pins"], "== (every pinned key; one signature)",
+                         f"[m] the sampler of every headline job ({sum(len(v) for v in sigs.values())}"
+                         f" jobs: {sigs}) against the stanza's pins {sp['pins']} — sampler, "
+                         "sampler_steps, sampler_temperature, sampler_syntax, "
+                         "sampler_max_take_per_step where declared (sampler_early_exit and "
+                         "draw_batch are performance knobs and not read). The decision pairs arms "
+                         "draw for draw, so every arm is drawn under one sampler, the pinned one."
+                         + (f" REFUSED: {'; '.join(sp['problems'])}." if sp["problems"] else ""),
+                         valid["sampler"]))
 
     # ── WP-H: the bridge check (X-080) — read on the bridge slice only ──────────────────────────
     bridge_slice = str(gate.get("bridge_slice") or gate.get("primary_slice") or "mathlib")

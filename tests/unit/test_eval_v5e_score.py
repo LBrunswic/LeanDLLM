@@ -579,6 +579,62 @@ def test_load_jobs_reads_run_arm_and_filters_by_population_sha(tmp_path):
     assert load_job(tmp_path / "draws" / "ar" / "seed1", {}).run_arm == "ar"
 
 
+def test_a_floor_from_another_population_is_refused(tmp_path):
+    """`cmd_v5e_score`'s floor check (WP-M X2-08): a floor is one population's. A `floor.json` whose
+    recorded `population_sha` is not the scored population's — a slice's population from the
+    committed fixture, or the default key's from the jobs — is refused before anything is scored,
+    whether it is found at the slice's default path or named by `--floor`."""
+    import json
+
+    from scmd.eval import v5e_population as P
+    from scmd.eval.cli import main
+
+    init = ["A.a", "B.b"]
+    pops = {"init": {"names": init, "names_sha256": P.names_sha(init), "n": 2},
+            "std": {"names": ["C.c"], "names_sha256": P.names_sha(["C.c"]), "n": 1}}
+    fixture = tmp_path / "pops.json"
+    fixture.write_text(json.dumps(P.fixture_doc_slices(pops, final=False)))
+    camp = tmp_path / "c"
+    d = camp / "draws" / "none" / "seed1"
+    d.mkdir(parents=True)
+    (d / "draws.jsonl").write_text("".join(json.dumps(
+        {"target": t, "draw": 0, "text": ":= x", "proof_sha": "p", "decode_error": None}) + "\n"
+        for t in init))
+    (d / "manifest.json").write_text(json.dumps(
+        {"arm": "none", "seed": 1, "draw_identity": "node1|cuda:0|NVIDIA GeForce RTX 4090",
+         "population_sha": pops["init"]["names_sha256"], "checkpoint": {}}))
+
+    def floor(path, sha):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"reachable": [], "battery": [], "n_unverified": 0,
+                                    "population_sha": sha}))
+        return path
+
+    def score(*extra):
+        return main(["v5e-score", "--campaign", str(camp), "--out", str(tmp_path / "o"), *extra])
+
+    slice_args = ("--population", str(fixture), "--population-key", "init")
+    # the slice's own floor path, carrying the std slice's population: refused, naming both
+    std_floor = floor(camp / "floor" / "init" / "floor.json", pops["std"]["names_sha256"])
+    with pytest.raises(SystemExit, match="a floor is one population's") as exc:
+        score(*slice_args)
+    assert str(std_floor) in str(exc.value) and pops["std"]["names_sha256"][:16] in str(exc.value)
+    assert pops["init"]["names_sha256"][:16] in str(exc.value) and "'init'" in str(exc.value)
+    # the same floor named by --floor: refused alike
+    with pytest.raises(SystemExit, match="a floor is one population's"):
+        score(*slice_args, "--floor", str(std_floor))
+    # the default key: the population is the jobs' targets, and a floor of another is refused
+    floor(camp / "floor" / "floor.json", pops["std"]["names_sha256"])
+    with pytest.raises(SystemExit, match="a floor is one population's"):
+        score()
+    # the scored population's own floor passes the check and the campaign is scored (its rows fail
+    # for want of runs, which is not this test's business)
+    own = floor(tmp_path / "own" / "floor.json", pops["init"]["names_sha256"])
+    assert not (tmp_path / "o" / "measurements.json").exists()
+    assert score(*slice_args, "--floor", str(own)) in (0, 1)
+    assert (tmp_path / "o" / "measurements.json").is_file()
+
+
 # ══ WP-H: the bridge check, the per-slice controls, deps_removed as its own label ════════════════
 def test_the_sampler_signature_names_the_two_v5e_samplers_and_ignores_performance_knobs():
     """[S43f]'s headline manifest entry and the l1seq re-draw's (x064_draws/l1seq160/full1000), as

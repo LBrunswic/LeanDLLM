@@ -31,7 +31,7 @@ export PYTHONNOUSERSITE = 1
         cloud-doctor cloud-profiles cloud-ls cloud-reap cloud-push cloud-push-lean \
         s41-measure report-S41 s42-measure report-S42 \
         s43-measure report-S43 s43c-measure report-S43c s43d-measure report-S43d \
-        s43e-measure s43e-compliance report-S43e \
+        s43e-measure s43e-compliance report-S43e v6-compliance \
         spec-register spec-check certify-contracts contracts-dashboard
 
 help:  ## show this help
@@ -185,6 +185,25 @@ s43e-compliance: ## S43e's compliance subject: the subset as the v5e view and it
 	  --out $(V5E_COMPLIANCE)/view_bundle.json
 	$(PY) tools/corpus/compliance_bundle.py --database /data/scmd/scratch/v5e/ml/release-b5 \
 	  --subset tests/fixtures/compliance_subset.json --out $(V5E_COMPLIANCE)/database_bundle.json
+
+# The compliance suite's v6 subject: the same frozen subset (77ce3837) as the v6 encode view serves it
+# (corpus_v6_ml_view, cst2k_v6) and as its release stores it, with the ambient constants that
+# release's MANIFEST declares (`boundary.ambient_constants`). The v6 pin has no Lean-dumped name table
+# and no kernel-term report yet, so this builds the two bundles only: tests/compliance reads them with
+# SCMD_COMPLIANCE_NAMES / SCMD_COMPLIANCE_TERMS at the v6 pin (WP-M V01-g01).
+V6_VIEW       ?= /data/scmd/shards/corpus_v6_ml_view
+V6_RELEASE    ?= /data/scmd-bench/releases/v6a-59a84fd0825ec6e1
+V6_COMPLIANCE ?= /data/scmd/compliance/v6a-9ba56a78
+v6-compliance: ## the compliance subject: the subset as the v6 view and its release hold it (node1)
+	mkdir -p $(V6_COMPLIANCE)
+	$(PY) -c "import json, sys; m = json.load(open(sys.argv[1])); \
+	  json.dump(sorted(m['boundary']['ambient_constants']), open(sys.argv[2], 'w'))" \
+	  $(V6_RELEASE)/MANIFEST.json $(V6_COMPLIANCE)/declared_ambient.json
+	$(PY) tools/corpus/compliance_bundle.py --view $(V6_VIEW) --database $(V6_RELEASE) \
+	  --subset tests/fixtures/compliance_subset.json --ambient $(V6_COMPLIANCE)/declared_ambient.json \
+	  --out $(V6_COMPLIANCE)/view_bundle.json
+	$(PY) tools/corpus/compliance_bundle.py --database $(V6_RELEASE) \
+	  --subset tests/fixtures/compliance_subset.json --out $(V6_COMPLIANCE)/database_bundle.json
 
 report-S43e: export SCMD_COMPLIANCE_BUNDLE := $(V5E_COMPLIANCE)/view_bundle.json
 report-S43e: export SCMD_COMPLIANCE_DATABASE_BUNDLE := $(V5E_COMPLIANCE)/database_bundle.json
