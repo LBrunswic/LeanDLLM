@@ -310,6 +310,68 @@ def label_jobs(jobs: Sequence[Job], gate: Mapping[str, Any]) -> str:
     return control
 
 
+#: The stanza whose key names the scorer's rows carry (`eval.s43f_…`, `train.s43f_…`); `stage_key`
+#: is the ONE rename rule (`v5e_cli.stage_keys` applies it to every row, the NOT MEASURED line below
+#: to the row it names).
+ROW_STAGE = "S43f"
+
+
+def stage_key(key: str, stage: str) -> str:
+    """`eval.s43f_x` -> `eval.<stage>_x` (and `train.` likewise); any other key, and every key under
+    `ROW_STAGE` itself, unchanged — so a report can never file one stage's measurement under
+    another's key."""
+    if stage == ROW_STAGE:
+        return key
+    low = stage.lower()
+    for fam in ("eval", "train"):
+        if key.startswith(f"{fam}.s43f_"):
+            return f"{fam}.{low}_" + key[len(f"{fam}.s43f_"):]
+    return key
+
+
+#: The checkpoint the stop clause reads (`pointer_emission_ratio_epoch16_min`): epoch 16.
+PTR_EPOCH = 16
+
+
+def ptr16_by_label(records: Sequence[tuple[str, Mapping[str, Any]]],
+                   gate: Mapping[str, Any]) -> dict[tuple[str, int], dict[str, Any]]:
+    """The stop clause's input: every `v5e-ptr` record at the epoch-16 checkpoint, keyed
+    `(label, seed)` by THE SAME RULE `label_jobs` keys a draw job (WP-M V12-07). `records` is
+    `[(where, record)]` — `where` names the file in a refusal.
+
+    Under `arms_by_tier` the label is the table's name for the record's `run_tier` (`cmd_v5e_ptr`
+    writes the --config's tier): every flat v6 arm's VIEW arm is `none`, so keying by it let one
+    arm's record silently overwrite another's and the row for each arm never existed. A record with
+    no `run_tier`, or a tier the table does not name, is REFUSED, as a job is. Without a table
+    ([S43f], [S43h]) the label is the view's `arm`, byte for byte the pre-v6 reading. Two records
+    for one `(label, seed)` are refused rather than one silently winning (the sort order of a
+    directory listing is not a pre-registration)."""
+    by_tier = {str(k): str(v) for k, v in (gate.get("arms_by_tier") or {}).items()}
+    out: dict[tuple[str, int], dict[str, Any]] = {}
+    seen: dict[tuple[str, int], str] = {}
+    for where, r in records:
+        if (r.get("checkpoint") or {}).get("epochs_completed") != PTR_EPOCH:
+            continue
+        if by_tier:
+            tier = r.get("run_tier")
+            if not tier:
+                raise ScoreError(f"{where}: the epoch-16 pointer record (view arm {r.get('arm')!r}, "
+                                 f"seed {r.get('seed')}) records no run_tier: it cannot be keyed to a "
+                                 "declared arm (re-run v5e-ptr, which records it)")
+            if str(tier) not in by_tier:
+                raise ScoreError(f"{where}: the epoch-16 pointer record's run_tier {tier!r} is not in "
+                                 f"arms_by_tier ({sorted(by_tier)})")
+            label = by_tier[str(tier)]
+        else:
+            label = str(r["arm"])
+        key = (label, int(r["seed"]))
+        if key in out:
+            raise ScoreError(f"two epoch-16 pointer records for {label} seed {key[1]}: "
+                             f"{seen[key]}, {where}")
+        out[key], seen[key] = dict(r), str(where)
+    return out
+
+
 def _label_jobs(jobs: Sequence[Job], gate: Mapping[str, Any]) -> str:
     by_tier = {str(k): str(v) for k, v in (gate.get("arms_by_tier") or {}).items()}
     control_tier = str(gate.get("control_tier") or "")
@@ -478,6 +540,18 @@ SAMPLER_ENTRY_DEFAULTS = {"syntax": "off", "max_take_per_step": 0}
 #: these instead (WP-P, ruling R22 / WP-M V13-02 B: a policy other than the stanza's is refused).
 STANZA_TREE_SAMPLER_KEYS = (("tree_sampler_policy", "policy"),
                             ("tree_sampler_temperature", "temperature"))
+#: Arms whose QUESTION is their sampler class (WP-P1, 2026-10-25): the stanza key that declares them,
+#: the class their jobs must be drawn by, and the flat pins (`STANZA_SAMPLER_KEYS`' stanza keys) that
+#: class RECORDS — and so is held to. The matched natural AR (A5, X-085: `v5e-draw --sampler ar`,
+#: `v5e_cli.ar_sampler`) has no step budget, syntax or take schedule; A6 (X-083: `--sampler dv`,
+#: `v5e_cli.dv_sampler`) has a step budget and the l1 grammar but no take cap. Under the flat pins
+#: either would fail the protocol row and leave EVERY arm unread; undeclared, an arm drawn by one of
+#: these classes still is (the flat pins name `ConfidenceSampler`), so a class arm is always a
+#: declared intent. A stanza declaring neither key ([S43f], [S43h]) reads exactly as before.
+SAMPLER_CLASS_ARMS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
+    ("ar_arms", "ArSampler", ("sampler_temperature",)),
+    ("dv_arms", "DvSampler", ("sampler_steps", "sampler_temperature", "sampler_syntax")),
+)
 
 
 def _pin_problems(j: Job, entry: Mapping[str, Any], pins: Mapping[str, Any],
@@ -507,9 +581,38 @@ def sampler_protocol(jobs: Sequence[Job], gate: Mapping[str, Any],
     the `TreeSampler`, under one signature among themselves, and match every tree pin the stanza
     declares (`STANZA_TREE_SAMPLER_KEYS`; `tree_sampler_policy` is the pre-registered draw policy,
     ruling R22 / V13-02). `signatures` stays the FLAT jobs' map (the row's measured value);
-    `tree_signatures` is the tree jobs'."""
+    `tree_signatures` is the tree jobs'.
+
+    SAMPLER-CLASS ARMS (WP-P1, 2026-10-25; `SAMPLER_CLASS_ARMS`). An arm in the stanza's `ar_arms`
+    (`dv_arms`) is drawn by `ArSampler` (`DvSampler`) — its question is that sampler against the
+    control, like a tree arm's — so its jobs are held to that class, to the flat pins the class
+    records, and to one signature per class (`class_signatures`, `class_pins`). A declared label
+    that names no arm of the stanza (`arms` or an `arms_by_tier` value), or an arm declared in two
+    classes (tree included), is a stanza error."""
     tree = {str(a) for a in tree_arms}
-    flat = [j for j in jobs if j.label.split("+", 1)[0] not in tree]
+    known = {str(a) for a in gate.get("arms") or ()} | \
+        {str(v) for v in (gate.get("arms_by_tier") or {}).values()}
+    classes: dict[str, tuple[str, set[str], dict[str, Any]]] = {}
+    claimed: dict[str, str] = {a: TREE_ARMS_KEY for a in tree}
+    for key, cls, gkeys in SAMPLER_CLASS_ARMS:
+        declared = {str(a) for a in (gate.get(key) or ())}
+        if not declared:
+            continue
+        bad = sorted(declared - known)
+        if bad:
+            raise ScoreError(f"{key} {bad} name no arm of the stanza ({sorted(known)})")
+        for a in sorted(declared):
+            if a in claimed:
+                raise ScoreError(f"arm {a!r} is declared in more than one sampler class "
+                                 f"({claimed[a]}, {key})")
+            claimed[a] = key
+        # the pins the stanza DECLARES among those the class records (an omitted `syntax` in a DV
+        # entry reads as the draw path's default, `SAMPLER_ENTRY_DEFAULTS`, as a flat entry's does)
+        cpins = {"class": cls, **{ek: gate[gk] for gk, ek in STANZA_SAMPLER_KEYS
+                                  if gk in gkeys and gate.get(gk) is not None}}
+        classes[key] = (cls, declared, cpins)
+    in_class = {a for _cls, d, _p in classes.values() for a in d}
+    flat = [j for j in jobs if j.label.split("+", 1)[0] not in tree | in_class]
     trees = [j for j in jobs if j.label.split("+", 1)[0] in tree]
     pins = {ek: gate[gk] for gk, ek in STANZA_SAMPLER_KEYS if gate.get(gk) is not None}
     tpins = {"class": TREE_SAMPLER,
@@ -532,10 +635,23 @@ def sampler_protocol(jobs: Sequence[Job], gate: Mapping[str, Any],
     if len(by_tsig) > 1:
         problems.append(f"the tree arms' headline jobs were drawn under {len(by_tsig)} samplers: "
                         f"{by_tsig}")
+    class_sigs: dict[str, dict[str, list[str]]] = {}
+    for key, (cls, declared, cpins) in classes.items():
+        mine = [j for j in jobs if j.label.split("+", 1)[0] in declared]
+        sigs: dict[str, list[str]] = {}
+        for j in sorted(mine, key=lambda x: (x.label, x.seed)):
+            entry = j.manifest.get("sampler") or {}
+            sigs.setdefault(sampler_signature(entry), []).append(f"{j.label}.seed{j.seed}")
+            problems += _pin_problems(j, entry, cpins, SAMPLER_ENTRY_DEFAULTS)
+        if len(sigs) > 1:
+            problems.append(f"the {key} ({cls}) headline jobs were drawn under {len(sigs)} samplers: "
+                            f"{sigs}")
+        class_sigs[key] = sigs
     if not jobs:
         problems.append("no headline job")
     return {"signatures": by_sig, "tree_signatures": by_tsig, "pins": pins, "tree_pins": tpins,
-            "problems": problems}
+            "class_signatures": class_sigs,
+            "class_pins": {k: dict(v[2]) for k, v in classes.items()}, "problems": problems}
 
 
 #: The deck's bridge tolerance (r4, ruling (9): "A1's 1x endpoint vs v5e `none` on the
@@ -916,13 +1032,17 @@ def _row(key: str, measured: Any, target: Any, tol: Any, source: str,
     return row(key, measured, target, tol, source, ok)
 
 
-def s43f_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any]) -> list[dict[str, Any]]:
-    """`(detail, [S43f.thresholds]) -> rows`. Pure. `detail` carries:
+def s43f_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any], *,
+                      stage: str = ROW_STAGE) -> list[dict[str, Any]]:
+    """`(detail, [S43f.thresholds]) -> rows`. Pure (but for one NOT MEASURED line on stdout, which
+    names the row by `stage`'s key; the rows themselves always carry [S43f]'s names and the caller
+    renames them, `v5e_cli.stage_keys`). `detail` carries:
       · `population`  — `{"names": [...], "sha": str, "final": bool}`
       · `floor`       — `{"reachable": [...], "n_unverified": int, "battery": [...]}` or absent
       · `jobs`        — `[Job]`: every checkpoint's joined draws (headline and report-only epochs)
       · `conflicts`   — verdict conflicts over every verdict file read
-      · `ptr16`       — `{(arm, seed): pointer_emission(...)}` at the epoch-16 checkpoint
+      · `ptr16`       — `{(label, seed): pointer_emission(...)}` at the epoch-16 checkpoint,
+                        keyed as the jobs are (`ptr16_by_label`)
       · `r9`          — `{arm: bool}` R9 at construction, when supplied (not this module's to measure)
       · `continuity`  — the fixture's `heldout600 ∩ test` block
       · `controls`    — the slice's text-view gold/corrupt controls (`v5e_cli.load_controls`)
@@ -1137,6 +1257,9 @@ def s43f_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any]) -> lis
                          "draw for draw, so every arm is drawn under one sampler, the pinned one."
                          + (f" Tree arm(s) are held to the TreeSampler pins {sp['tree_pins']} "
                             f"instead ({sp['tree_signatures']})." if sp["tree_signatures"] else "")
+                         + "".join(f" {k} are held to the {sp['class_pins'][k]['class']} pins "
+                                   f"{sp['class_pins'][k]} instead ({v})."
+                                   for k, v in sorted(sp["class_signatures"].items()))
                          + (f" REFUSED: {'; '.join(sp['problems'])}." if sp["problems"] else ""),
                          valid["sampler"]))
 
@@ -1386,7 +1509,8 @@ def s43f_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any]) -> lis
             rows.append(_row(key, got, None, "report-only",
                              f"[m] pass@{kk} on the complement at the last epoch, per arm and seed."))
         elif kk > K_HEADLINE and headline:
-            print(f"NOT MEASURED: {key} — pass@{kk} needs more than {kk} draws per target; the "
+            print(f"NOT MEASURED: {stage_key(key, stage)} — pass@{kk} needs more than {kk} draws "
+                  f"per target; the "
                   f"headline jobs carry {min(counts) if counts else 0}")
     cont = detail.get("continuity")
     if cont:
@@ -1400,6 +1524,7 @@ def s43f_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any]) -> lis
 
 
 __all__ = ["ACCEPTED", "ACCEPT_RULE_KEY", "CITATIONS_ON", "accept_rule_row", "BETTER", "BRIDGE_TOLERANCE_DECK", "DECODE_ERROR", "Job", "K_HEADLINE",
+           "PTR_EPOCH", "ROW_STAGE", "SAMPLER_CLASS_ARMS", "ptr16_by_label", "stage_key",
            "MIN_ABS_GAIN_DECK", "NONE_ARM", "REPORT_KS", "SAMPLER_PERF_KNOBS", "SHA256_SIDECAR_SUFFIX",
            "ScoreError", "TEXT_LAYER_KEY", "TIE_ARM", "TREE_ARMS_KEY", "TREE_CONTROL_SOURCE",
            "TREE_SAMPLER", "UNDECIDED", "UNVERIFIED", "WORSE", "bootstrap_ci", "bridge_check",

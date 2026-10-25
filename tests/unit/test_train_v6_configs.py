@@ -1,6 +1,8 @@
 """The v6 configs (`configs/pilot40m-v6.toml`, `-none`, `micro-v6.toml`): what they carry, the encode
-view they are pinned to (WP-L, 2026-10-20), and that NO host admits a v6 pilot tier yet (placement is
-the orchestrator's). Modelled on `test_train_v5e_configs.py`, which is untouched.
+view they are pinned to (WP-L, 2026-10-20), the WHOLE-EPOCH schedule every v6 read sits on (R19,
+2026-10-25: `scmd.train.loop.epoch_schedule` is the rule, the configs carry its output as literals and
+these tests hold them to it), and that NO host admits a v6 pilot tier yet (placement is the
+orchestrator's). Modelled on `test_train_v5e_configs.py`, which is untouched.
 """
 from __future__ import annotations
 
@@ -10,17 +12,31 @@ import pytest
 
 from scmd.common.schemas import V6_SLICES
 from scmd.train import run as R
+from scmd.train.loop import epoch_schedule
 
 CONFIGS = Path(__file__).resolve().parents[2] / "configs"
 V6_PILOTS = ("pilot40m-v6", "pilot40m-v6-none", "pilot40m-v6-a1", "pilot40m-v6-curriculum", "pilot40m-v6-a1b")
-#: The arms whose trunk is branched for the 1x read: the arm's OWN config with the horizon overridden.
-V6_ARMS = ("pilot40m-v6-none", "pilot40m-v6-a1", "ar40m-v6", "pilot40m-v6-curriculum", "pilot40m-v6-a1b")
+#: Every v6 TRUNK config: each carries `epoch_schedule(its n_examples, its batch)`'s trunk as literals
+#: (`test_every_v6_trunk_carries_the_epoch_schedule_of_its_own_n_examples`). A6's `n_examples` is A0's
+#: inherited figure until its view is built (`pilot40m-v6-dv.toml`), so its re-pin turns that test red
+#: until its schedule is re-derived too.
+V6_TRUNKS = (*V6_PILOTS, "ar40m-v6", "pilot40m-v6-dv")
+#: The arms whose trunk is branched for the 1x read: the arm's OWN config with
+#: `epoch_schedule(...).branch_overrides()` (R19). EXTEND HERE when an arm's config lands: WP-P2 adds
+#: A2 (`pilot40m-v6-contentnorm`), WP-P3 A4 (`pilot40m-v6-tree`).
+V6_ARMS = ("pilot40m-v6-none", "pilot40m-v6-a1", "pilot40m-v6-a1b", "ar40m-v6", "pilot40m-v6-curriculum",
+           "pilot40m-v6-dv")
 V6_CONFIGS = (*V6_PILOTS, "micro-v6")
-TRUNK_STEPS, ONE_X, COOLDOWN_3X, BRANCH_STEP = 756_900, 252_300, 50_460, 235_480
 #: The built encode view (`v6a-ml-cst2k-encode`, 2026-10-20): its id and its TRAINABLE count — 556,042
 #: rows shipped, 3,823 held out by the five slices — as `scmd.train.v5e.identity` computes it.
 VIEW_ID = "9ba56a785b214a99e39625bfe0c4b2f666e45ddd79271c0584aa8105b397fb89"
 N_TRAIN, N_SHIPPED = 552_219, 556_042
+#: R19's schedule on that view at batch 64 (8 x 8): every number below is `epoch_schedule`'s, never a
+#: literal (`tests/unit/test_train_epoch_schedule.py` pins the rule's output: 8,629 steps/epoch, 1x =
+#: epoch 29 = 250,241, 3x = epoch 87 = 750,723, cooldown 2 epochs, branch from 232,983, epoch 16 =
+#: 138,064).
+SCHED = epoch_schedule(N_TRAIN, 64)
+TRUNK_STEPS, ONE_X, BRANCH_STEP = SCHED.read_3x, SCHED.read_1x, SCHED.branch_source
 
 
 def _spec(name: str, **sets: object) -> R.RunSpec:
@@ -72,49 +88,70 @@ def test_the_pilot_scores_the_held_out_slices_in_loop_and_keeps_every_checkpoint
     ev = spec.eval_spec
     assert ev.enabled and (ev.every_steps, ev.limit, ev.draws, ev.micro_batch, ev.at_step_zero) == (5000, 1000, 4, 32, True)
     assert ev.stratified, "1,000 rows spread over the slices, not drawn from the union (r4 row 14)"
-    assert spec.ckpt_keep_all and spec.ckpt_every_steps == 8410 and spec.ckpt_keep_epochs == ()
-    assert TRUNK_STEPS % 8410 == 0 and ONE_X % 8410 == 0 and BRANCH_STEP % 8410 == 0
+    # R19: ONE CHECKPOINT PER EPOCH, every one kept — so both reads, the 1x branch's source and the
+    # epoch-16 stop clause are all checkpoint steps (r4's 8,410 put none of them on a whole epoch)
+    assert spec.ckpt_keep_all and spec.ckpt_every_steps == SCHED.spe and spec.ckpt_keep_epochs == ()
+    for step in (TRUNK_STEPS, ONE_X, BRANCH_STEP, SCHED.stop16):
+        assert step % spec.ckpt_interval == 0 and step % spec.steps_per_epoch == 0, step
     assert spec.model_tier == "pilot_v6"
 
 
-def test_the_trunk_is_a_wsd_schedule_of_756900_steps_with_a_50k_cooldown_at_3x():
-    """r4 row 1 (ruling D9): 3 x 252,300 steps, `decay_frac = 50,460 / 756,900`, and `epochs` covers
-    the trunk at the encode view's steps/epoch (552,219 rows -> 8,629 -> 88 epochs; the stand-in's
-    tally gave 73); the schedule is pinned by `schedule_total_steps`, so `epochs` only has to reach it."""
+def _batch(spec: R.RunSpec) -> int:
+    return spec.micro_batch * spec.accum_steps
+
+
+@pytest.mark.parametrize("name", V6_TRUNKS)
+def test_every_v6_trunk_carries_the_epoch_schedule_of_its_own_n_examples(name):
+    """R19 (2026-10-25): the trunk's literals ARE `epoch_schedule(data.n_examples, micro x accum)`'s —
+    `run.epochs = e3`, `optim.schedule_total_steps = e3 x spe`, `optim.decay_frac = c1 / e1` (EXACTLY,
+    as a float: the branch's decay must round back onto its epoch boundary), `ckpt.every_steps = spe`
+    (one checkpoint per epoch, all kept). Derived from the CONFIG's own count, so a re-pin of
+    `n_examples` (the v6b view; A6's own view) turns this red until the schedule moves with it."""
+    spec = _spec(name, seed=1)
+    s = epoch_schedule(spec.n_examples, _batch(spec))
+    assert spec.steps_per_epoch == s.spe
+    assert (spec.epochs, spec.schedule_total_steps) == (s.e3, s.read_3x)
+    assert spec.decay_frac == s.decay_frac, (spec.decay_frac, s.decay_frac)
+    assert spec.schedule_shape == "wsd" and spec.total_steps == spec.schedule_steps == s.read_3x
+    assert spec.ckpt_every_steps == s.ckpt_every == s.spe and spec.ckpt_keep_all
+    sched = spec.train_config(tokens_per_example=1, **_rows_kw(spec)).schedule()
+    assert (sched.shape, sched.total_steps, sched.decay_start) == ("wsd", s.read_3x, s.trunk_decay_start)
+    assert sched.lr(s.read_3x) == spec.floor_lr
+
+
+def test_the_v6a_trunk_is_87_epochs_and_its_1x_read_is_epoch_29():
+    """The encode view's numbers, read off the base config (the rule's output pinned on purpose in
+    `test_train_epoch_schedule.py`): 3 x 29 = 87 epochs = 750,723 steps, the decay over the last
+    3 x 2 = 6 epochs (from 698,949 = 81 x 8,629), the 1x read at epoch 29 = 250,241 steps — 0.82%
+    under v5e's 252,300-step budget, the nearest whole epoch to it."""
     spec = _spec("pilot40m-v6", seed=1)
-    assert spec.schedule_shape == "wsd" and spec.schedule_total_steps == TRUNK_STEPS
-    assert spec.decay_frac == pytest.approx(COOLDOWN_3X / TRUNK_STEPS, abs=1e-6)
-    assert round(TRUNK_STEPS * (1.0 - spec.decay_frac)) == TRUNK_STEPS - COOLDOWN_3X == 706_440
-    assert spec.steps_per_epoch == -(-N_TRAIN // 64) == 8_629 and spec.epochs == 88
-    assert spec.total_steps >= TRUNK_STEPS > (spec.epochs - 1) * spec.steps_per_epoch
-    # The loop's own schedule, built from the spec's TrainConfig (a RunSpec carries no `LrSchedule`):
-    # it anneals over the trunk, not over `total_steps`, and reaches the floor at the trunk's end.
-    sched = spec.train_config(tokens_per_example=1).schedule()
-    assert (sched.shape, sched.total_steps, sched.decay_start) == ("wsd", TRUNK_STEPS, 706_440)
-    assert sched.lr(TRUNK_STEPS) == spec.floor_lr
+    assert spec.steps_per_epoch == -(-N_TRAIN // 64) == SCHED.spe
+    assert spec.epochs == SCHED.e3 == 3 * SCHED.e1
+    assert SCHED.trunk_decay_start == (SCHED.e3 - 3 * SCHED.c1) * SCHED.spe
+    assert abs(ONE_X - 252_300) < SCHED.spe / 2, "1x is the whole epoch nearest v5e's budget"
+    assert round(100 * (ONE_X / 252_300 - 1), 2) == -0.82
 
 
 def test_re_pinning_n_examples_without_re_deriving_epochs_is_refused():
-    """The encode view's 552,219 train-side rows give 8,629 steps/epoch, so the placeholder's 73 epochs
-    stop at 629,917 — before the WSD decay starts at 706,440. `RunSpec` refuses it; 88 covers it.
-
-    The config already carries the re-pinned count (WP-L), so the stale input is the EPOCHS, set
-    explicitly at that count; 87 (750,723 steps) is the one-short boundary, refused through the CLI too."""
+    """A stale `run.epochs` stops the run before the schedule's end: one epoch short of the trunk
+    (e3 - 1) stops mid-cooldown, and the r4 placeholder's 73 before the decay starts at all. `RunSpec`
+    refuses both, also through the CLI; e3 covers the trunk exactly."""
     pin = {"data.n_examples": N_TRAIN}
-    with pytest.raises(R.RunError, match=r"schedule_total_steps .756900. is longer than the run .629917 steps"):
-        _spec("pilot40m-v6", seed=1, **pin, **{"run.epochs": 73})
-    with pytest.raises(R.RunError, match=r"schedule_total_steps .756900. is longer than the run .750723 steps"):
-        _spec("pilot40m-v6", seed=1, **pin, **{"run.epochs": 87})
+    for epochs in (73, SCHED.e3 - 1):
+        with pytest.raises(R.RunError, match=rf"schedule_total_steps .{TRUNK_STEPS}. is longer than "
+                                             rf"the run .{epochs * SCHED.spe} steps"):
+            _spec("pilot40m-v6", seed=1, **pin, **{"run.epochs": epochs})
+    assert 73 * SCHED.spe < SCHED.trunk_decay_start < (SCHED.e3 - 1) * SCHED.spe
     assert R.main(["--config", str(CONFIGS / "pilot40m-v6.toml"), "--dry-run", "--set", "seed=1",
-                   "--set", "run.epochs=87"]) == 2
-    spec = _spec("pilot40m-v6", seed=1, **pin, **{"run.epochs": 88})
-    assert spec.total_steps >= TRUNK_STEPS > (spec.epochs - 1) * spec.steps_per_epoch
+                   "--set", f"run.epochs={SCHED.e3 - 1}"]) == 2
+    spec = _spec("pilot40m-v6", seed=1, **pin, **{"run.epochs": SCHED.e3})
+    assert spec.total_steps == TRUNK_STEPS
 
 
 def test_a_warmup_not_shorter_than_the_run_is_refused_at_parse_time():
     """`optim.warmup_steps >= total_steps` is refused by `RunSpec`, before any `LrSchedule` exists:
-    at the run's length exactly (759,352 = 88 x 8,629) and past it. The shipped 2,000 loads."""
-    total = 88 * 8_629
+    at the run's length exactly (e3 x spe) and past it. The shipped 2,000 loads."""
+    total = SCHED.read_3x
     for warmup in (total, 10_000_000):
         with pytest.raises(R.RunError, match=rf"optim.warmup_steps .{warmup}. is not shorter than the run .{total} steps"):
             _spec("pilot40m-v6", seed=1, **{"optim.warmup_steps": warmup})
@@ -122,52 +159,114 @@ def test_a_warmup_not_shorter_than_the_run_is_refused_at_parse_time():
     assert (spec.warmup_steps, spec.total_steps) == (2_000, total)
 
 
-def _cooldown_recipe(step: int, decay_steps: int) -> dict:
-    """`scmd.train.loop.cooldown_recipe` (WP-B2, commit 8853597 on v6/gen1) when this lineage carries
-    it, else the same arithmetic in place: T' = s + D, f = D / T', round(T' (1 - f)) must be s."""
-    from scmd.train import loop as L
-    if hasattr(L, "cooldown_recipe"):
-        return L.cooldown_recipe(step, decay_steps)
-    total = step + decay_steps
-    frac = decay_steps / total
-    assert round(total * (1.0 - frac)) == step
-    return {"schedule_shape": "wsd", "decay_frac": frac, "schedule_total_steps": total}
+def _rows_kw(spec: R.RunSpec) -> dict:
+    """The view-derived row records `build_runner` passes `train_config` for A1's family filter and
+    A1b's subsample (stand-ins: the branch check compares the two sides, which carry the same)."""
+    rec = {"n_rows": 1, "rows_sha": "0" * 64}
+    return {"train_rows": rec if spec.train_families else None,
+            "subsample_rows": rec if spec.train_subsample else None}
 
 
-#: The 1x branch is the ARM'S OWN config with this one override. A shared cooldown config
-#: (`pilot40m-v6-cd1x.toml`, retired 2026-10-20) changed `run.tier`, which `TrainConfig` carries and
-#: `ckpt.BRANCH_ALLOWED` does not admit — every arm's branch was refused — and it could not carry an
-#: arm's own knob (A1's `data.train_families`). The cooldown fraction needs no override: 16,820 /
-#: 252,300 = 50,460 / 756,900 = 0.0666667, so the trunk's `decay_frac` is the branch's too.
-BRANCH_SET = {"optim.schedule_total_steps": ONE_X}
+def _branch_sets(spec: R.RunSpec) -> dict:
+    """`epoch_schedule(...).branch_overrides()` for this arm's own count, as `_spec` keywords."""
+    s = epoch_schedule(spec.n_examples, _batch(spec))
+    return dict(o.split("=", 1) for o in s.branch_overrides())
+
+
+#: The 1x branch is the ARM'S OWN config with `branch_overrides()` (R19: `run.epochs = e1` and
+#: `optim.schedule_total_steps = e1 x spe`, both schedule-tail keys `ckpt.BRANCH_ALLOWED` admits). A
+#: shared cooldown config (`pilot40m-v6-cd1x.toml`, retired 2026-10-20) changed `run.tier`, which
+#: `TrainConfig` carries and `BRANCH_ALLOWED` does not admit — every arm's branch was refused — and it
+#: could not carry an arm's own knob (A1's `data.train_families`). The cooldown fraction needs no
+#: override: the trunk's `decay_frac = c1 / e1` is the branch's too.
+BRANCH_SET = dict(o.split("=", 1) for o in SCHED.branch_overrides())
 
 
 @pytest.mark.parametrize("arm", V6_ARMS)
 def test_every_arms_1x_branch_is_its_own_config_with_the_horizon_moved_and_is_admissible(arm):
-    """`--branch-from <trunk>/ckpt/step_000235480 --stop-at-step 252300 --set
-    optim.schedule_total_steps=252300` on the arm's own config: the resolved diff is that one key,
-    `require_branchable` admits it, the LR agrees with the trunk's at every step up to the branch
-    step, and the cooldown starts exactly there."""
+    """`--branch-from <trunk>/ckpt/step_%08d(e1 - c1) x spe --stop-at-step e1 x spe --set run.epochs=e1
+    --set optim.schedule_total_steps=e1 x spe` on the arm's own config: the resolved diff is those two
+    keys, the REAL branch check admits it (`ckpt.require_branchable` on the two `TrainConfig`
+    records, then `loop.require_lr_prefix` on their schedules — `Runner.branch_from`'s pair), the LR
+    agrees with the trunk's at every step up to the branch step, and the cooldown starts exactly
+    there, on a whole epoch, as `cooldown_recipe` would place it."""
     from scmd.train import ckpt as C
     from scmd.train import loop as L
-    recipe = _cooldown_recipe(BRANCH_STEP, ONE_X - BRANCH_STEP)
-    trunk, branch = _spec(arm, seed=1), _spec(arm, seed=1, **BRANCH_SET)
+    trunk = _spec(arm, seed=1)
+    s = epoch_schedule(trunk.n_examples, _batch(trunk))
+    branch = _spec(arm, seed=1, **_branch_sets(trunk))
     a, b = _flat(trunk.resolved), _flat(branch.resolved)
-    assert sorted(k for k in set(a) | set(b) if a.get(k) != b.get(k)) == ["optim.schedule_total_steps"]
-    assert branch.schedule_total_steps == recipe["schedule_total_steps"] == ONE_X
-    assert branch.decay_frac == pytest.approx(recipe["decay_frac"], abs=5e-6)
-    assert round(ONE_X * (1.0 - branch.decay_frac)) == BRANCH_STEP
-    # the four-digit fraction the deck wrote lands one step early: the recipe's assertion is the control
-    assert round(ONE_X * (1.0 - 0.06667)) == BRANCH_STEP - 1
-    rows = {"n_rows": 1, "rows_sha": "0" * 64} if trunk.train_families else None
-    sub = {"n_rows": 1, "rows_sha": "0" * 64} if trunk.train_subsample else None
-    t_tc = trunk.train_config(tokens_per_example=100, corpus_id="c", train_rows=rows, subsample_rows=sub).resolved()
-    b_tc = branch.train_config(tokens_per_example=100, corpus_id="c", train_rows=rows, subsample_rows=sub).resolved()
+    assert sorted(k for k in set(a) | set(b) if a.get(k) != b.get(k)) == ["optim.schedule_total_steps",
+                                                                          "run.epochs"]
+    assert (branch.epochs, branch.schedule_total_steps, branch.schedule_steps) == (s.e1, s.read_1x, s.read_1x)
+    if not trunk.curriculum_spec.enabled:
+        assert branch.total_steps == s.read_1x        # under a curriculum the length is [curriculum]'s
+    recipe = L.cooldown_recipe(s.branch_source, s.read_1x - s.branch_source)
+    assert branch.schedule_total_steps == recipe["schedule_total_steps"]
+    assert branch.decay_frac == trunk.decay_frac == s.decay_frac
+    assert round(s.read_1x * (1.0 - branch.decay_frac)) == s.branch_source
+    t_tc = trunk.train_config(tokens_per_example=100, corpus_id="c", **_rows_kw(trunk)).resolved()
+    b_tc = branch.train_config(tokens_per_example=100, corpus_id="c", **_rows_kw(branch)).resolved()
     moved = {ln.strip().split(":")[0] for ln in C.require_branchable(t_tc, b_tc)}
-    assert moved <= set(C.BRANCH_ALLOWED) and "schedule_total_steps" in moved
+    assert moved <= set(C.BRANCH_ALLOWED) and {"schedule_total_steps", "epochs"} <= moved
     t_s, b_s = L.schedule_from_resolved(t_tc), L.schedule_from_resolved(b_tc)
-    L.require_lr_prefix(t_s, b_s, BRANCH_STEP)
-    assert b_s.decay_start == BRANCH_STEP and t_s.decay_start == TRUNK_STEPS - COOLDOWN_3X
+    L.require_lr_prefix(t_s, b_s, s.branch_source)
+    assert b_s.decay_start == s.branch_source and t_s.decay_start == s.trunk_decay_start
+    # the branch's source is a kept checkpoint of the trunk, named by the checkpoint stem
+    assert s.branch_source % trunk.ckpt_interval == 0 and trunk.ckpt_keep_all
+    assert s.branch_source_stem("/r/ckpt") == C.stem_for("/r/ckpt", s.branch_source)
+
+
+def _ckpt_record(monkeypatch, spec: R.RunSpec, step: int) -> dict:
+    """The record `v5e-draw` keeps of a checkpoint (`v5e_cli._checkpoint`, the REAL record logic),
+    for a checkpoint at `step` written by a run of `spec`: its `config_resolved` is the run's own
+    `TrainConfig.resolved()`, exactly as `scmd.train.loop` writes it; only the weights are stubbed."""
+    import argparse
+    from types import SimpleNamespace
+
+    from scmd.eval import smoke
+    from scmd.eval import v5e_cli as V
+
+    cr = spec.train_config(tokens_per_example=1000, corpus_id="c", **_rows_kw(spec)).resolved()
+    meta = SimpleNamespace(config_resolved=cr, step=int(step), ema_decay=0.999, ema_n_updates=int(step),
+                           host="node1", git_sha="0" * 40)
+    monkeypatch.setattr(smoke, "load_eval_model", lambda *a, **k: (object(), object(), meta))
+    return V._checkpoint(None, argparse.Namespace(run="r", step=int(step)), spec, "cpu")[3]
+
+
+@pytest.mark.parametrize("arm", V6_ARMS)
+def test_the_reads_are_the_scorers_whole_epoch_headlines_and_a_mid_trunk_epoch_is_not(monkeypatch, arm):
+    """The scorer reads a headline only where `epochs_completed == run_epochs` (the whole-epoch rule,
+    `v5e_score.s43f_measurements`; WP-M V12-01). Through the real record logic: the 1x branch's last
+    checkpoint reads `epochs_completed == run_epochs == e1`, the trunk's end `== e3`, and the trunk's
+    OWN epoch-e1 checkpoint is a whole epoch but NOT a headline (`run_epochs` e3 != e1) — a mid-trunk
+    read can never stand in for the cooldown endpoint."""
+    trunk = _spec(arm, seed=1)
+    s = epoch_schedule(trunk.n_examples, _batch(trunk))
+    branch = _spec(arm, seed=1, **_branch_sets(trunk))
+    one_x = _ckpt_record(monkeypatch, branch, s.read_1x)
+    assert (one_x["epochs_completed"], one_x["run_epochs"], one_x["steps_per_epoch"]) == (s.e1, s.e1, s.spe)
+    assert one_x["run_tier"] == trunk.tier, "the branch is the arm's own run, keyed by its own tier"
+    end = _ckpt_record(monkeypatch, trunk, s.read_3x)
+    assert (end["epochs_completed"], end["run_epochs"]) == (s.e3, s.e3)
+    mid = _ckpt_record(monkeypatch, trunk, s.read_1x)
+    assert mid["epochs_completed"] == s.e1 and mid["run_epochs"] == s.e3 != s.e1
+    # the branch's own first checkpoints (after its source) are whole epochs too, and not headlines
+    first = _ckpt_record(monkeypatch, branch, s.branch_source + s.spe)
+    assert first["epochs_completed"] == s.e1 - s.c1 + 1 and first["run_epochs"] == s.e1 != first["epochs_completed"]
+
+
+def test_the_epoch_16_stop_clause_checkpoint_is_a_whole_epoch(monkeypatch):
+    """V12-07: the stop clause reads `v5e-ptr` at the epoch-16 checkpoint and `v5e-score` keeps a
+    pointer file only where `epochs_completed == 16`. At one checkpoint per epoch the trunk's step
+    16 x spe IS a checkpoint, and its record says epoch 16 (r4's 8,410 cadence put none of its 90
+    checkpoints on a whole epoch)."""
+    spec = _spec("pilot40m-v6-none", seed=1)
+    assert SCHED.stop16 == 16 * spec.steps_per_epoch and SCHED.stop16 % spec.ckpt_interval == 0
+    rec = _ckpt_record(monkeypatch, spec, SCHED.stop16)
+    assert (rec["epochs_completed"], rec["run_epochs"]) == (16, SCHED.e3)
+    off = _ckpt_record(monkeypatch, spec, SCHED.stop16 + 1)
+    assert off["epochs_completed"] is None
 
 
 def test_a_branch_that_renames_the_tier_is_refused():
@@ -197,10 +296,12 @@ def test_a1_is_a0_with_one_knob_the_family_filter_on_the_index_stream():
     x, y = _flat(a0.resolved), _flat(a1.resolved)
     assert sorted(k for k in set(x) | set(y) if x.get(k) != y.get(k)) == ["data.train_families", "run.tier"]
     assert "train_families" not in R.MATCHED_FIELDS and R.matched_pair_diff(a0, a1) == {}
-    # the encode view's A1 count (217,878 trainable rows, A1B_N below) at 64 per step: ~74 passes over
-    # the A1 rows inside the 1x budget, against A0's ~29
-    assert -(-A1B_N // 64) == 3_405 and ONE_X / 3_405 == pytest.approx(74.1, abs=0.1)
-    assert ONE_X / a0.steps_per_epoch == pytest.approx(29.2, abs=0.1)
+    # the encode view's A1 count (217,878 trainable rows, A1B_N below) at 64 per step: ~73.5 passes
+    # over the A1 rows inside the 1x budget (~220.5 over the 3x trunk), against A0's 29 exactly (R19:
+    # the 1x read is a whole epoch of A0's population)
+    assert -(-A1B_N // 64) == 3_405 and ONE_X / 3_405 == pytest.approx(73.5, abs=0.05)
+    assert TRUNK_STEPS / 3_405 == pytest.approx(220.5, abs=0.05)
+    assert ONE_X / a0.steps_per_epoch == SCHED.e1 == 29
 
 
 def test_a8_is_a0_with_the_curriculum_table_its_tier_and_the_trigger_cadence():
@@ -223,8 +324,8 @@ def test_a8_is_a0_with_the_curriculum_table_its_tier_and_the_trigger_cadence():
     assert [cs.metric_key(p) for p in range(3)] == ["heldout_content_loss"] * 3, "the union, no slice"
     assert [sorted(cs.families_of(p)) for p in range(3)] == [
         ["init", "std"], ["init", "mathlib", "std"], ["flt", "init", "mathlib", "ns_euler", "std"]]
-    assert cs.floor_steps() == (0, 5_046, 50_460) and cs.cap_steps() == (0, 25_230, 126_150)
-    assert cs.cap_steps()[-1] == ONE_X // 2, "the full mixture holds >= 50% of the 1x budget"
+    assert cs.floor_steps() == (0, *A8_FLOORS) and cs.cap_steps() == (0, *A8_CAPS)
+    assert ONE_X - cs.cap_steps()[-1] >= ONE_X / 2, "the full mixture holds >= 50% of the 1x budget"
     assert cs.family_of_module("Definitions.Def_Foo") == "flt", "ruling R3: Definitions is in, with flt"
     assert (a8.total_steps, a8.schedule_steps) == (TRUNK_STEPS, TRUNK_STEPS)
     assert a8.eval_spec == R.RunSpec.load(CONFIGS / "pilot40m-v6.toml", ["seed=1", "eval.every_steps=1000"]).eval_spec
@@ -241,13 +342,35 @@ def test_a8_is_a0_with_the_curriculum_table_its_tier_and_the_trigger_cadence():
         assert out == [None] * 5 and (t.stall, t.best) == (0, reads[-1]), level
 
 
+#: A8's phase boundaries (r4 change #15): the r4 deck's 2% / 10% (phase 1) and 20% / 50% (phase 2) of
+#: the 1x budget, re-derived on R19's 1x (e1 x spe) — the nearest step, and the LAST cap floored, so
+#: the full mixture holds >= 50% of the budget (r4's documented rule; `scmd.train.curriculum`). On the
+#: encode view 5,005 / 25,024 and 50,048 / 125,120 (r4's were 5,046 / 25,230 and 50,460 / 126,150 of
+#: 252,300).
+A8_FLOORS = (round(0.02 * ONE_X), round(0.20 * ONE_X))
+A8_CAPS = (round(0.10 * ONE_X), ONE_X // 2)
+
+
+def test_a8s_phase_boundaries_are_r4s_fractions_of_the_epoch_aligned_1x_budget():
+    """The config's literals are the fractions above, and A8's shipped cadence (1,000) is admissible
+    under V09-05's check (>= patience + 1 reads inside every [floor, cap) window): 20 reads in phase
+    1's, 75 in phase 2's."""
+    cs = _spec("pilot40m-v6-curriculum", seed=1).curriculum_spec
+    assert (cs.floor_steps()[1:], cs.cap_steps()[1:]) == (A8_FLOORS, A8_CAPS)
+    assert (A8_FLOORS, A8_CAPS) == ((5_005, 50_048), (25_024, 125_120))
+    spec = _spec("pilot40m-v6-curriculum", seed=1)
+    reads = [sum(map(spec.eval_spec.due, range(f, c))) for f, c in zip(A8_FLOORS, A8_CAPS)]
+    assert reads == [20, 75] and min(reads) >= cs.patience + 1
+
+
 def test_a8s_1x_branch_anneals_before_the_trunk_but_never_before_its_last_boundary():
-    """The arm's own config with `optim.schedule_total_steps = 252,300` resolves (the curriculum's
-    last cap, 126,150, lies inside the branch's schedule) and is branchable (the [curriculum] table is
-    the trunk's, total_steps included); a schedule ending before the last cap is refused."""
+    """The arm's own config with the 1x `branch_overrides()` resolves (the curriculum's last cap lies
+    inside the branch's schedule) and is branchable (the [curriculum] table is the trunk's,
+    total_steps included); a schedule ending before the last cap is refused."""
     _spec("pilot40m-v6-curriculum", seed=1, **BRANCH_SET)
-    with pytest.raises(R.RunError, match="last boundary, step 126150"):
-        _spec("pilot40m-v6-curriculum", seed=1, **{"optim.schedule_total_steps": 126_149})
+    last = A8_CAPS[-1]
+    with pytest.raises(R.RunError, match=f"last boundary, step {last}"):
+        _spec("pilot40m-v6-curriculum", seed=1, **{"optim.schedule_total_steps": last - 1})
     with pytest.raises(R.RunError, match="disagree"):
         _spec("pilot40m-v6-curriculum", seed=1, **{"optim.schedule_total_steps": TRUNK_STEPS + 1})
 
@@ -344,7 +467,7 @@ def test_keep_all_prunes_nothing(tmp_path):
     d = tmp_path / "ckpt"
     d.mkdir()
     for e in range(1, 6):
-        for p in C._paths(C.stem_for(d, e * 8410)):
+        for p in C._paths(C.stem_for(d, e * SCHED.spe)):
             p.write_bytes(b"x")
         C.prune(d, keep_last=0, keep_steps=(), pin_first=0, keep_all=True)
     assert len(C.list_checkpoints(d)) == 5
