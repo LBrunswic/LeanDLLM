@@ -6,6 +6,10 @@ at signing time is the expensive way. So the two guards `tests/unit/test_harness
 `tests/unit/test_gate_key_producers.py` apply to the real file are applied to the draft here, with
 the one mechanical difference the draft exists for: the stage-rename rule (`v5e_cli.stage_keys`)
 is applied by hand, because the scanner's own copy of it covers `s43*` stages only.
+
+TWO STANZAS (R19, 2026-10-25): `[S50]` is the 1x read (each arm's cooldown branch at epoch E1) and
+`[S50b]` the 3x read (the trunk at E3); they are held identical except `title`, `epochs`,
+`checkpoint_epochs` and the row prefix, and every guard below runs on both.
 """
 from __future__ import annotations
 
@@ -18,6 +22,10 @@ import pytest
 REPO = Path(__file__).resolve().parents[2]
 DRAFT = REPO / "doc" / "v6-gates-draft-2026-10-19.toml"
 STAGE = "S50"
+#: R19: the 1x read and the 3x read, one stanza each
+STAGES = ("S50", "S50b")
+#: the only keys the two stanzas may differ in (besides the row prefix of `required_measurements`)
+READ_KEYS = {"title", "thresholds.epochs", "thresholds.checkpoint_epochs"}
 
 
 @pytest.fixture(scope="module")
@@ -25,29 +33,83 @@ def draft():
     return tomllib.loads(DRAFT.read_text(encoding="utf-8"))
 
 
-def test_the_draft_says_it_is_a_draft_and_is_shaped_like_a_stage_block(draft):
+@pytest.mark.parametrize("stage", STAGES)
+def test_the_draft_says_it_is_a_draft_and_is_shaped_like_a_stage_block(draft, stage):
     text = DRAFT.read_text(encoding="utf-8")
     assert "DRAFT" in text and "UNSIGNED" in text
-    assert "DRAFT" in draft[STAGE]["title"] and "DRAFT" in draft[STAGE]["do_not_proceed_if"]
-    b = draft[STAGE]
+    assert "DRAFT" in draft[stage]["title"] and "DRAFT" in draft[stage]["do_not_proceed_if"]
+    b = draft[stage]
     assert b["module"] == "runs" and set(b["required_tiers"]) >= {"unit", "cpu"}
     assert all(isinstance(k, str) and "." in k for k in b["required_measurements"])
     # the regex the plan-tree guard parses stage headers with would admit it once moved
-    assert re.match(r"^S[0-9]+[b-h]?$", STAGE)
+    assert re.match(r"^S[0-9]+[b-h]?$", stage)
+    # every stage-prefixed row is THIS stanza's (`v5e_cli.stage_keys` renames `eval.s43f_` to it)
+    low = stage.lower()
+    other = [k for k in b["required_measurements"]
+             if re.match(r"^(eval|train)\.s[0-9]+[a-z]?_", k) and not k.split(".", 1)[1].startswith(f"{low}_")]
+    assert not other, f"[{stage}] requires another stage's rows: {other}"
 
 
-def test_the_thresholds_are_the_decks_and_nothing_else_moved(draft):
+def _flat(d, pre=""):
+    out = {}
+    for k, v in d.items():
+        if isinstance(v, dict):
+            out.update(_flat(v, f"{pre}{k}."))
+        else:
+            out[f"{pre}{k}"] = v
+    return out
+
+
+def test_the_3x_stanza_is_the_1x_stanza_but_for_the_read(draft):
+    """R19: [S50b] (the 3x read) is [S50] (the 1x read) with `title`, `epochs`,
+    `checkpoint_epochs` and the row prefix moved, and nothing else — so a threshold, an arm, a pin or
+    a clause edited in one cannot silently stay behind in the other. The prefix moves through the
+    scorer's OWN rename (`v5e_cli.stage_keys`), which takes `S50b` as it takes `S43g`."""
+    from scmd.eval.v5e_cli import stage_keys
+
+    a, b = draft["S50"], draft["S50b"]
+    fa, fb = _flat(a), _flat(b)
+    moved = sorted(k for k in set(fa) | set(fb) if fa.get(k) != fb.get(k))
+    assert set(moved) == READ_KEYS | {"required_measurements"}, moved
+    # the required rows: [S50]'s, each renamed exactly as `v5e-score --stage S50b` renames its rows
+    as_s43f = [{"key": re.sub(r"^(eval|train)\.s50_", r"\1.s43f_", k)} for k in a["required_measurements"]]
+    assert [m["key"] for m in stage_keys(as_s43f, "S50b")] == b["required_measurements"]
+    assert [m["key"] for m in stage_keys(as_s43f, "S50")] == a["required_measurements"]
+    assert a["do_not_proceed_if"] == b["do_not_proceed_if"]
+    assert "1x" in a["title"] and "3x" in b["title"]
+
+
+def test_the_reads_are_the_configs_epoch_schedule(draft):
+    """The stanzas' `epochs` are R19's reads on the view the configs pin: [S50] = E1 (the 1x branch's
+    last epoch), [S50b] = E3 (the trunk's), `epoch_schedule(A0's n_examples, micro x accum)` — so the
+    v6b re-pin of `n_examples` turns this red until the draft moves with the configs. 16 is the stop
+    clause's checkpoint, and both reads list it."""
+    from scmd.train.loop import epoch_schedule
+    from scmd.train.run import RunSpec
+
+    a0 = RunSpec.load(REPO / "configs" / "pilot40m-v6-none.toml", ["seed=1"])
+    s = epoch_schedule(a0.n_examples, a0.micro_batch * a0.accum_steps)
+    t1, t3 = draft["S50"]["thresholds"], draft["S50b"]["thresholds"]
+    assert (t1["epochs"], t3["epochs"]) == (s.e1, s.e3) == (a0.epochs // 3, a0.epochs)
+    assert t1["checkpoint_epochs"] == [16, s.e1] and t3["checkpoint_epochs"] == [16, s.e1, s.e3]
+    assert "epochs_fallback" not in t1 and "epochs_fallback" not in t3
+
+
+@pytest.mark.parametrize("stage", STAGES)
+def test_the_thresholds_are_the_decks_and_nothing_else_moved(draft, stage):
     """l1seq primary; 160 draws at e_final; 64 at min-val; min_abs_gain 0.02 + Holm (r4); seeds [1];
-    draws >= 33."""
+    draws >= 33; l1seq's step budget = Ly (R22 / V10-02 A)."""
     from scmd.eval.v5e_score import MIN_ABS_GAIN_DECK, MIN_ABS_GAIN_R3
+    from scmd.model.scmd import TIERS
 
-    t = draft[STAGE]["thresholds"]
+    t = draft[stage]["thresholds"]
     assert t["seeds"] == [1]
     assert t["min_abs_gain"] == MIN_ABS_GAIN_DECK == 0.02 != MIN_ABS_GAIN_R3
     assert t["holm"] is True
     assert t["draws_per_target"] == 160 and t["draws_per_target_minval"] == 64
     assert t["draws_min"] == 33 and t["draws_min_pass128"] == 129
     assert t["sampler_syntax"] == "l1" and t["sampler_max_take_per_step"] == 1 and t["sampler_early_exit"]
+    assert t["sampler_steps"] == 512 == TIERS["pilot_v6"].ly, "l1seq's budget is the model's Ly"
     assert t["primary_slice"] == "mathlib"
     assert set(t["populations_sha"]) == {"mathlib", "p2m", "ns_euler", "init", "std"}
     # filled from the committed fixture (WP-L, the encode view): every slice's sha is its entry's
@@ -56,7 +118,11 @@ def test_the_thresholds_are_the_decks_and_nothing_else_moved(draft):
     fx = _json.loads((repo_root() / t["population_fixture"]).read_text(encoding="utf-8"))
     assert t["populations_sha"] == {k: e["names_sha256"] for k, e in fx["populations"].items()}
     assert t["control_tier"] in t["arms_by_tier"] and t["arms_by_tier"][t["control_tier"]] == "a0"
-    assert set(t["arms_by_tier"].values()) == set(t["arms"])
+    # every arm of the family is a labelled tier; the one labelled arm outside it is a1b, a control
+    assert set(t["arms"]) <= set(t["arms_by_tier"].values())
+    assert set(t["arms_by_tier"].values()) - set(t["arms"]) == {"a1b"}
+    assert t["arms"] == ["a0", "a1", "a2", "a4", "a5", "a6", "a8"]
+    assert (t["ar_arms"], t["dv_arms"], t["tree_arms"]) == (["a5"], ["a6"], ["a4"])
     # WP-H: the bridge (r4 ruling (9)) and the deck's control bounds
     from scmd.eval.v5e_score import BRIDGE_TOLERANCE_DECK
     assert t["bridge_tolerance"] == BRIDGE_TOLERANCE_DECK == 0.02
@@ -65,8 +131,13 @@ def test_the_thresholds_are_the_decks_and_nothing_else_moved(draft):
     assert t["gold_accept_frac_min"] == 0.99 and t["corrupt_accepted_max"] == 0
 
 
-#: how the draft marks a key that names no real run tier yet (a4's, until configs/pilot40m-v6-tree.toml)
-PLACEHOLDER = "PLACEHOLDER"
+#: The `arms_by_tier` keys whose CONFIG lands with a later work package (2026-10-25): the tier string
+#: is the brief's, the file does not exist yet. EMPTY THIS when they land — the test below fails as
+#: soon as a listed tier's config exists, naming the entry to remove.
+PENDING_TIERS: dict[str, tuple[str, str]] = {
+    "pilot40m-v6-contentnorm": ("a2", "WP-P2: configs/pilot40m-v6-contentnorm.toml, written by its tool after R8's ratio"),
+    "pilot40m-v6-tree": ("a4", "WP-P3: configs/pilot40m-v6-tree.toml"),
+}
 
 
 def _config_tiers() -> dict[str, str]:
@@ -80,32 +151,52 @@ def _config_tiers() -> dict[str, str]:
     return out
 
 
-def test_arms_by_tier_keys_are_real_tiers(draft):
-    """WP-O (2026-10-24): every key of the draft's `arms_by_tier` that is not an explicit placeholder
-    is the `run.tier` some `configs/*.toml` sets — the tier `v5e-draw` writes into a job's manifest
-    and `label_jobs` keys it by — and `control_tier` is one of those keys. The draft's first keys
-    (`pilot40m-v6-a0`, `-a8`) named no config, so A0's real jobs (`pilot40m-v6-none`) would have been
-    REFUSED at scoring (the Lean model's `a0_handoff_refused`) and A8's (`pilot40m-v6-curriculum`)
-    too. a4's key stays a PLACEHOLDER until its tree config exists, and says so."""
-    t = draft[STAGE]["thresholds"]
+@pytest.mark.parametrize("stage", STAGES)
+def test_arms_by_tier_keys_are_real_tiers(draft, stage):
+    """WP-O (2026-10-24) / WP-P1 (2026-10-25): every key of `arms_by_tier` is the `run.tier` some
+    `configs/*.toml` sets — the tier `v5e-draw` writes into a job's manifest and `label_jobs` keys
+    it by — or a PENDING tier whose config a later package commits (`PENDING_TIERS`); `control_tier`
+    is a real one. The draft's first keys (`pilot40m-v6-a0`, `-a8`) named no config, so A0's real
+    jobs (`pilot40m-v6-none`) would have been REFUSED at scoring."""
+    t = draft[stage]["thresholds"]
     tiers = _config_tiers()
     abt = {str(k): str(v) for k, v in t["arms_by_tier"].items()}
-    real = {k: v for k, v in abt.items() if PLACEHOLDER not in k}
-    placeholders = {k: v for k, v in abt.items() if PLACEHOLDER in k}
-    missing = sorted(k for k in real if k not in tiers)
-    assert not missing, f"arms_by_tier keys no configs/*.toml run.tier sets: {missing}"
-    assert t["control_tier"] in abt and PLACEHOLDER not in t["control_tier"]
-    assert abt[t["control_tier"]] == "a0"
-    # the three real arms, each its own config (the deck's A0/A1/A8)
-    assert {real[k]: tiers[k] for k in real} == {"a0": "pilot40m-v6-none.toml", "a1": "pilot40m-v6-a1.toml",
-                                                 "a8": "pilot40m-v6-curriculum.toml"}
-    # a4: a placeholder, explicitly, and only while no v6 tree config exists
-    assert set(placeholders.values()) <= {"a4"}
-    tree_cfg = [n for n in tiers.values() if n.startswith("pilot40m-v6-tree")]
-    assert bool(placeholders) == (not tree_cfg), (
-        "a v6 tree config exists: replace the a4 PLACEHOLDER key with its run.tier" if tree_cfg else
-        "a4 has no v6 tree config, so its key must be the explicit PLACEHOLDER")
+    assert not any("PLACEHOLDER" in k for k in abt), "every key is a tier string now (WP-P1)"
+    missing = sorted(k for k in abt if k not in tiers and k not in PENDING_TIERS)
+    assert not missing, f"arms_by_tier keys no configs/*.toml run.tier sets and none pending: {missing}"
+    assert t["control_tier"] in tiers and abt[t["control_tier"]] == "a0"
+    real = {k: v for k, v in abt.items() if k in tiers}
+    assert {real[k]: tiers[k] for k in real} == {
+        "a0": "pilot40m-v6-none.toml", "a1": "pilot40m-v6-a1.toml", "a1b": "pilot40m-v6-a1b.toml",
+        "a5": "ar40m-v6.toml", "a6": "pilot40m-v6-dv.toml", "a8": "pilot40m-v6-curriculum.toml"}
+    assert {abt[k] for k in PENDING_TIERS if k in abt} == {v[0] for v in PENDING_TIERS.values()}
     assert "a4" in t["tree_arms"] and set(t["tree_arms"]) <= set(t["arms"])
+
+
+def test_the_pending_tier_allowlist_empties_when_the_configs_land():
+    """The allowlist is a debt with a named owner, not a standing exception: once a pending tier's
+    config exists (WP-P2's A2, WP-P3's A4), its entry must go — this test then names it."""
+    tiers = _config_tiers()
+    landed = {k: f"{tiers[k]} ({why})" for k, (_arm, why) in PENDING_TIERS.items() if k in tiers}
+    assert not landed, f"remove from PENDING_TIERS (tests/unit/test_v6_gates_draft.py): {landed}"
+
+
+@pytest.mark.parametrize("stage", STAGES)
+def test_a_labelled_tier_outside_the_family_is_scored_and_never_decided(draft, stage):
+    """a1b (R12, the filler control) is in `arms_by_tier` and NOT in `arms`: `label_jobs` files its
+    jobs as `a1b` (no refusal), the scorer emits its pass@32 row, and the decision — the Holm family
+    of arm-vs-a0 tests — never reads it (its read is A1 vs A1b and A1b vs A0)."""
+    from scmd.eval import v5e_score as S
+
+    t = draft[stage]["thresholds"]
+    inv = {v: k for k, v in t["arms_by_tier"].items()}
+    jobs = []
+    for arm in ("a0", "a1b"):
+        j = S.Job("none", 1, t["epochs"], t["epochs"], "h|cuda:0|c", "s" * 64, {})
+        j.run_tier = inv[arm]
+        jobs.append(j)
+    assert S.label_jobs(jobs, t) == "a0" and [j.label for j in jobs] == ["a0", "a1b"]
+    assert "a1b" not in t["arms"]
 
 
 def test_the_draft_states_the_accept_rule_change_and_flags_min_abs_gain():
@@ -147,13 +238,14 @@ def test_the_rulings_of_2026_10_20_are_in_the_draft(draft):
     assert "`bridge_ci_decides`" in clause and "(VIEW, slice)" in clause
 
 
-def test_every_stop_condition_of_the_draft_names_a_live_instrument(draft):
+@pytest.mark.parametrize("stage", STAGES)
+def test_every_stop_condition_of_the_draft_names_a_live_instrument(draft, stage):
     test_names: set[str] = set()
     for p in (REPO / "tests").rglob("test_*.py"):
         test_names |= set(re.findall(r"^def (test_\w+)\(", p.read_text(encoding="utf-8"), re.MULTILINE))
-    clause = draft[STAGE]["do_not_proceed_if"]
+    clause = draft[stage]["do_not_proceed_if"]
     named = re.findall(r"`([A-Za-z_][A-Za-z0-9_]*)`", clause)
-    keys = set(draft[STAGE]["thresholds"])
+    keys = set(draft[stage]["thresholds"])
     live = [n for n in named if n in keys or n in test_names]
     assert live, f"no backticked identifier in the draft's clause resolves: {named}"
     # the four the single-run rule rests on are each named
@@ -174,7 +266,8 @@ def _producible(key: str, blob: str, templates) -> str:
     return ""
 
 
-def test_every_required_measurement_of_the_draft_has_a_producer(draft):
+@pytest.mark.parametrize("stage", STAGES)
+def test_every_required_measurement_of_the_draft_has_a_producer(draft, stage):
     """WR-79's shape, caught before signing: each key, after the stage rename to its [S43f]
     spelling (`v5e_cli.stage_keys` inverted), must clear one of the scanner's three rules."""
     from tools.measure.gate_key_producers import _TEMPLATE, _template_regex
@@ -184,9 +277,9 @@ def test_every_required_measurement_of_the_draft_has_a_producer(draft):
     blob = "\n".join(sources.values())
     templates = [(_template_regex(m.group(1)), m.group(1))
                  for s in sources.values() for m in _TEMPLATE.finditer(s)]
-    low = STAGE.lower()
+    low = stage.lower()
     missing = []
-    for key in draft[STAGE]["required_measurements"]:
+    for key in draft[stage]["required_measurements"]:
         k = key
         for fam in ("eval", "train"):
             if k.startswith(f"{fam}.{low}_"):
@@ -201,6 +294,32 @@ L1SEQ = {"class": "ConfidenceSampler", "steps": 512, "temperature": 0.7, "syntax
 #: a4 is a TREE arm (the draft's `tree_arms`): drawn by the TreeSampler under the draft's
 #: `tree_sampler_policy` (R22 / V13-02), never under the flat l1seq pins.
 TREE_SEQ = {"class": "TreeSampler", "policy": "sequential", "temperature": 0.7}
+
+
+def _class_entry(kind: str) -> dict:
+    """The manifest `sampler` entry the REAL draw path writes for a5 (`v5e-draw --sampler ar`,
+    `v5e_cli.ar_sampler`) and a6 (`--sampler dv`, `v5e_cli.dv_sampler`, at the stanza's steps and
+    grammar) — the draft's `ar_arms` / `dv_arms` hold them to these classes."""
+    from scmd.eval import v5e_cli as V
+    from scmd.eval.v5e_draw import DrawConfig
+
+    dcfg = DrawConfig(n=1, steps=0 if kind == "ar" else 512, temperature=0.7, batch=1, draw_seed=0,
+                      load_seed=0, load_epoch=0, syntax="off" if kind == "ar" else "l1")
+    return dict((V.ar_sampler if kind == "ar" else V.dv_sampler)(dcfg)[1])
+
+
+def _sampler_of(arm: str, override: dict | None = None) -> dict:
+    """Each arm's headline sampler as WP-P5's launcher draws it: a4 tree, a5 AR, a6 DV, the rest
+    l1seq — or `override[arm]`."""
+    if override and arm in override:
+        return override[arm]
+    return {"a4": TREE_SEQ}.get(arm) or (_class_entry("ar") if arm == "a5" else
+                                         _class_entry("dv") if arm == "a6" else L1SEQ)
+
+
+#: every labelled arm of the draft (`arms` and a1b, the control outside the family) and the draws of
+#: 40 it solves on every target by default: a4 is the winner, every other arm ties a0
+SOLVED = {"a0": 1, "a1": 1, "a1b": 1, "a2": 1, "a4": 4, "a5": 1, "a6": 1, "a8": 1}
 
 
 
@@ -237,7 +356,9 @@ def _verdict_meta(path, rule):
 def _draft_campaign(tmp_path, *, ref_sampler="l1seq/steps=512/T=0.7", ref_a1_offset=0,
                     with_controls=True, corrupt_accepts=0, sampler_of=None,
                     tree_control="default", solved=None, rule="on", draws_base=True):
-    """A synthetic one-seed v6 campaign on the mathlib slice: a0/a1/a4/a8 (40 draws each), an
+    """A synthetic one-seed v6 campaign on the mathlib slice: every labelled arm (`SOLVED`: the
+    family a0/a1/a2/a4/a5/a6/a8 and the control a1b; 40 draws each, a5 and a6 under their own sampler
+    classes), an
     ablated a0 job, the slice's gold/corrupt controls, a4's TREE gold control
     (`controls/mathlib/tree_gold/control.json`, R11; None = absent, a dict = that doc), a
     population fixture whose mathlib entry carries `carry_entries`, and a reference
@@ -263,7 +384,7 @@ def _draft_campaign(tmp_path, *, ref_sampler="l1seq/steps=512/T=0.7", ref_a1_off
     text, n_sub = re.subn(r'(?m)^populations_sha = \{.*\}$',
                           f'populations_sha = {{ mathlib = "{sha}", p2m = "", ns_euler = "", init = "", std = "" }}',
                           text)
-    assert n_sub == 1
+    assert n_sub == len(STAGES)
     text = text.replace('draw_hosts = ["node1"]', 'draw_hosts = ["h"]')
     gates.write_text(text, encoding="utf-8")
     # the carried mathlib entry: t000..t029 statement-identical, t030..t039 changed
@@ -276,10 +397,11 @@ def _draft_campaign(tmp_path, *, ref_sampler="l1seq/steps=512/T=0.7", ref_a1_off
                                                           "carry_entries": carry}}}))
     camp = tmp_path / "c"
     verdicts = []
-    solved_of = {"a0": 1, "a1": 1, "a4": 4, "a8": 1, **(solved or {})}
+    solved_of = {**SOLVED, **(solved or {})}
+    ep = tomllib.loads(DRAFT.read_text(encoding="utf-8"))[STAGE]["thresholds"]["epochs"]
     for arm, solved in solved_of.items():
         for abl in ((None, "deps_removed") if arm == "a0" else (None,)):
-            d = camp / "draws" / arm / "seed1" / ("epoch24" if abl is None else "epoch24-deps_removed")
+            d = camp / "draws" / arm / "seed1" / (f"epoch{ep}" if abl is None else f"epoch{ep}-deps_removed")
             rows = []
             bdg = (f"{arm}-{abl}".ljust(16, "0")[:16]) if rule == "on" else None
             for tname in names:
@@ -296,12 +418,11 @@ def _draft_campaign(tmp_path, *, ref_sampler="l1seq/steps=512/T=0.7", ref_a1_off
             # every job records the VIEW's arm as `none` (X-074's shape); the tier tells them apart
             _write_job(d, rows, {"arm": "none", "seed": 1, "draw_identity": "h|cuda:0|c",
                                  "population_sha": sha, "run_tier": _tier_of(arm),
-                                 "sampler": (sampler_of or {}).get(arm, TREE_SEQ if arm == "a4" else L1SEQ),
-                                 "checkpoint": {"epochs_completed": 24, "run_epochs": 24},
+                                 "sampler": _sampler_of(arm, sampler_of),
+                                 "checkpoint": {"epochs_completed": ep, "run_epochs": ep},
                                  # a tree job is scored only through its printed text layer
                                  **({"printed_by": {"tool": "v5e-print-trees (synthetic)"}}
-                                    if (sampler_of or {}).get(arm, TREE_SEQ if arm == "a4" else L1SEQ)
-                                    .get("class") == "TreeSampler" else {}),
+                                    if _sampler_of(arm, sampler_of).get("class") == "TreeSampler" else {}),
                                  **({"ablation": abl} if abl else {})})
     (camp / "verdicts").mkdir()
     (camp / "verdicts" / "all.jsonl").write_text("".join(json.dumps(v) + "\n" for v in verdicts))
@@ -339,7 +460,7 @@ def _draft_campaign(tmp_path, *, ref_sampler="l1seq/steps=512/T=0.7", ref_a1_off
                                        "none.seed1.e100": [40, solved_of["a1"] + ref_a1_offset],
                                        "lean_core.seed1.e100": [40, 9]}) + "\n" for t in names))
     r9 = tmp_path / "r9.json"
-    r9.write_text(json.dumps({"a0": True, "a1": True, "a4": True, "a8": True}))
+    r9.write_text(json.dumps({a: True for a in solved_of if a != "a1b"}))
     argv = ["v5e-score", "--campaign", str(camp), "--gates", str(gates), "--stage", STAGE,
             "--population", str(fx), "--population-key", "mathlib", "--r9", str(r9),
             "--bridge-reference", str(ref), "--bridge-reference-sampler", ref_sampler]
@@ -365,7 +486,7 @@ def test_the_draft_scores_a_synthetic_one_seed_campaign_through_v5e_score(draft,
     argv, names = _draft_campaign(tmp_path)
     rc, rows = _score(argv, tmp_path / "o")
     assert rows["eval.s50_population_sha"]["verdict"] == "pass"
-    assert rows["eval.s50_runs_complete"]["measured"] == 4
+    assert rows["eval.s50_runs_complete"]["measured"] == len(t["arms"]) == 7
     assert rows["eval.ambient_floor_v5e_mathlib"]["measured"] == pytest.approx(0.1)
     assert rows["eval.s50_single_verdict.a4"]["measured"] == "better"
     assert rows["eval.s50_single_verdict.a8"]["measured"] == "undecided"
@@ -408,8 +529,16 @@ def test_the_draft_scores_a_synthetic_one_seed_campaign_through_v5e_score(draft,
     not_here |= {"tt.gold_control", "train.a2_clip_ratio_median"}
     assert required - not_here <= set(rows), sorted(required - not_here - set(rows))
     per = [json.loads(l) for l in (tmp_path / "o" / "per_target.jsonl").read_text().splitlines()]
-    assert set(per[0]) == {"target", "floor", "a0.seed1.e24", "a1.seed1.e24", "a4.seed1.e24",
-                           "a8.seed1.e24", "a0+deps_removed.seed1.e24"}
+    e = t["epochs"]
+    assert set(per[0]) == {"target", "floor", "a0+deps_removed.seed1.e%d" % e,
+                           *(f"{a}.seed1.e{e}" for a in SOLVED)}
+    # a1b (outside the family): scored, never decided; a5 / a6 decided under their own sampler class
+    assert "eval.pass32_v5e_complement.a1b.seed1" in rows
+    assert not any(k.endswith(".a1b") for k in rows if "_single_" in k)
+    assert rows["eval.s50_single_p_holm.a4"]["source"].count("family of 6 ") == 1
+    assert rows["eval.s50_sampler"]["verdict"] == "pass"
+    assert "ar_arms are held to the ArSampler" in rows["eval.s50_sampler"]["source"]
+    assert "dv_arms are held to the DvSampler" in rows["eval.s50_sampler"]["source"]
     assert rc == 0                                        # every validity row passes on this campaign
 
 
@@ -504,7 +633,8 @@ def test_a_draw_or_verdict_file_that_disagrees_with_its_sha256_sidecar_leaves_ev
     argv, _ = _draft_campaign(tmp_path / "a")
     camp = tmp_path / "a" / "c"
     vf = camp / "verdicts" / "all.jsonl"
-    df = camp / "draws" / "a4" / "seed1" / "epoch24" / "draws.jsonl"
+    ep = tomllib.loads(DRAFT.read_text(encoding="utf-8"))[STAGE]["thresholds"]["epochs"]
+    df = camp / "draws" / "a4" / "seed1" / f"epoch{ep}" / "draws.jsonl"
     for f in (vf, df):
         Path(str(f) + ".sha256").write_text(hashlib.sha256(f.read_bytes()).hexdigest() + f"  {f.name}\n")
     rc, rows = _score(argv, tmp_path / "a" / "o")
