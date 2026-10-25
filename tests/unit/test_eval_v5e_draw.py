@@ -221,6 +221,7 @@ def test_pointer_emission_reads_real_positions_only(box):
     real = sum(len(src.asm.assemble(r).proof) for r in rows)
     assert rec["n_real_masked"] <= real        # the pad tail is never counted
     assert rec == D.pointer_emission(model, ema, src, rows, seed=1, micro=4)
+    assert set(D.POINTER_EMISSION_FIELDS) <= set(rec)       # the fields v5e-score reads (A6's too)
 
 
 def test_a_missing_artifact_falls_back_to_the_repo_card_only_when_the_ids_match(tmp_path):
