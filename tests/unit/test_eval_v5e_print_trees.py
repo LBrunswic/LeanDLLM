@@ -130,6 +130,9 @@ def test_a_tree_job_is_printed_once_into_a_scorable_layer(fake, tmp_path):
     assert man[TEXT_LAYER_KEY]["by"] == CLI.PRINTED_BY and man[TEXT_LAYER_KEY]["oracle"]["commit"] == "c" * 40
     assert man["printed_from"]["job"] == str(raw)
     assert man["printed_from"]["draws_sha256"] == VTP.file_sha256(raw / "draws.jsonl")
+    # #23: the printed layer's files carry write-time sha256 sidecars, as a flat job's do
+    from scmd.common.sidecar import SIDECAR_VERIFIED, sidecar_status
+    assert all(sidecar_status(out / f)[1] == SIDECAR_VERIFIED for f in ("draws.jsonl", "manifest.json"))
     assert man["sampler"]["class"] == "TreeSampler" and man["arm"] == "none"
     pc = man["print_counts"]
     assert pc["n_records"] == len(recs) == 12 * 8 + 2 and pc["n_trees_ok"] == 12 * 8 - 1 + 2

@@ -9,9 +9,9 @@
 
 WHAT IT ASKS (`doc/tree-train/proposal-sampler-eval.md` §2, §8; workload §4). If the gold proof of a
 target, AS A TREE, does not come back through the path every model tree takes — the renderer (names
-for global leaves, re-inflated wrappers), Lean's `tree_print`, then the UNCHANGED kernel-mode
-verifier (`scmd.lean.v5e_verify`, R2's path) — then no model tree's failure can be read as the
-model's. So, over the population's targets:
+for global leaves, re-inflated wrappers), Lean's `tree_print`, then the kernel-mode verifier
+(`scmd.lean.v5e_verify`, R2's path) under the accept rule a model's tree is scored by — then no model
+tree's failure can be read as the model's. So, over the population's targets:
 - `accepted_rate` = gold tree's print accepted by the kernel check / targets, PASS at >= 0.99;
 - `tree_print_failed_rate` = gold trees the oracle could not print / targets, which REFUSES every
   tree-path comparison above 0.01 (workload §4's refusal list);
@@ -19,6 +19,15 @@ model's. So, over the population's targets:
   choice collapse (D24: `mod_choice`, from Lean's re-parse of each `eq_p = false` print through
   `"mode": "syntax"`, compared by `scmd.lean.tree_print.eq_modulo_choice`); the print equal to the flat
   path's gold text at the same load; the verifier's verdict classes; the print failure classes.
+
+THE ACCEPT RULE (S50 #20, `--citations`). With `--source sidecar` (default `--citations auto` = on)
+every gold print is verified as a model's tree is: through `v5e_verify`'s citation check, under the
+gold row's BASE at the eval load (its `slot_consts`, the arm's whole core, the release's
+`ambient.jsonl` constants, the target), and its verdict is read back under that BASE's digest — so a
+print that names a constant the example did not present (a renderer or `tree_print` artifact) is
+`refused_citation` here, as it would be for the model. `--source raw` has no BASE and runs the
+pre-S50 rule. `control.json` records which rule ran (`citations`), with the population's
+`names_sha256`; v5e-score refuses a control of another rule or population.
 
 SOURCES.
 - `sidecar` (the control): the data builder's `scmd-tree/1` sidecar (`scmd.data.tree.shard.TreeShard`,
@@ -85,13 +94,17 @@ CONFIG = REPO / "configs" / "pilot40m-v5e-none.toml"
 class GoldItem:
     """One target's gold tree. `target` is a `v5e_verify.Target`; `tree` is None when the source has
     no tree for it (`why` says so); `gold_printed` is a stored print (`raw`) and `flat_text` the flat
-    path's gold text at the same load (`sidecar`), when the source has one."""
+    path's gold text at the same load (`sidecar`), when the source has one. `base` is the
+    `v5e_verify.Base` the gold row was assembled under (`sidecar` with the citation check: its slots
+    at the load, the arm's core, the release's ambient constants), None when the source has none
+    (`raw`) or the check is off: its print is then verified under the pre-S50 accept rule."""
 
     target: Any
     tree: Any
     gold_printed: str | None = None
     why: str | None = None
     flat_text: str | None = None
+    base: Any = None
 
 
 def population(path: Path, key: str) -> list[tuple[str, int]]:
@@ -224,14 +237,19 @@ def raw_items(pop: Sequence[tuple[str, int]], idx: Mapping[int, tuple[str, dict]
 def sidecar_items(rows: Sequence[tuple[str, int]], *, tree_asm: Any, tok: Any, layer: Any,
                   bare_of: Callable[[int], Any], target_of: Callable[[str, int, str, Sequence], Any],
                   load_seed: int, load_epoch: int,
-                  flat_text: Callable[[Any, Any], str] | None = None) -> list[GoldItem]:
+                  flat_text: Callable[[Any, Any], str] | None = None,
+                  citations: bool = True, ambient: Sequence[int] = ()) -> list[GoldItem]:
     """The gold trees as a model's would be rendered. `rows` are `(population key, view row)`
     (`scmd.eval.v5e_draw.rows_for`); `tree_asm` a `TreeAssembler` over the run's view assembler and the
     sidecar. Per target: the load `(load_seed, load_epoch)`, its per-load leaf ids, a `NameResolver`
     over them, `render.to_plain`, then the one JSON path (`render.to_lean_json`). A tree that cannot be
     rendered is counted (`render_error:<type>`), never dropped. `flat_text(assembled, bare)` is the flat
-    path's gold text at the same load, recorded for comparison (`flat_identical`)."""
+    path's gold text at the same load, recorded for comparison (`flat_identical`). `citations`
+    (S50 #20): each item carries its BASE — `v5e_verify.Base.build(target, slot_consts at the load,
+    the arm's whole core, ambient)`, the BASE a model's tree for that row is verified under — so the
+    print is credited only through the citation check."""
     from scmd.data.tree import render
+    from scmd.lean.v5e_verify import Base
 
     va = tree_asm.view
     lay = va.layout
@@ -250,13 +268,15 @@ def sidecar_items(rows: Sequence[tuple[str, int]], *, tree_asm: Any, tok: Any, l
         except Exception as e:  # noqa: BLE001 — a gold tree the renderer refuses is a counted failure
             out.append(GoldItem(t, None, None, f"render_error:{type(e).__name__}: {str(e)[:160]}"))
             continue
+        base = (Base.build(c, list(a.slot_consts), list(va.arm.core or ()), name_parts=layer.parts,
+                           ambient=ambient) if citations else None)
         ft = None
         if flat_text is not None:
             try:
                 ft = flat_text(a, bare)
             except Exception:  # noqa: BLE001 — the flat text is a comparison, not the control
                 ft = None
-        out.append(GoldItem(t, tree, None, None, ft))
+        out.append(GoldItem(t, tree, None, None, ft, base))
     return out
 
 
@@ -266,16 +286,22 @@ def control(items: Sequence[GoldItem], *, print_check: Callable, verify_fn: Call
     rowcheck; `verify_fn(candidates)` is `v5e_verify.verify` bound to the verifier's check;
     `reparse_fn([(target, text)])` is `tree_print.reparse_texts` bound to the tree-print checkout (D24;
     None: `mod_choice` is not measured). Stubs in tests. `_prints`/`_verify` are the raw results, for
-    `write_outputs`."""
+    `write_outputs`. S50 #20: an item with a `base` is handed to `verify_fn` as `(target, text, base)`
+    — the citation check runs on it, and its verdict is read back under that BASE's digest — and one
+    without as `(target, text)`, the pre-S50 rule. `citations` in the result says which rule ran:
+    `on` (every verified print had a BASE), `off` (none had), `mixed`."""
     from scmd.lean.tree_print import eq_modulo_choice
     from scmd.lean.v5e_verify import V_ACCEPTED, proof_sha
 
     have = [k for k, it in enumerate(items) if it.tree is not None]
     pres = print_trees([PrintItem(k, items[k].target, items[k].tree) for k in have], check=print_check)
     pr_of = {k: pres.for_item(j) for j, k in enumerate(have)}
-    cands = [(items[k].target, p.printed) for k, p in pr_of.items() if p.printed is not None]
+    cands = [((items[k].target, p.printed) if items[k].base is None else
+              (items[k].target, p.printed, items[k].base))
+             for k, p in pr_of.items() if p.printed is not None]
+    n_based = sum(1 for x in cands if len(x) > 2)
     vres = verify_fn(cands)
-    verdict = {(c.target, c.proof_sha): c for c in vres.checked}
+    verdict = {(c.target, c.proof_sha, getattr(c, "base", None)): c for c in vres.checked}
     false_eq = [(items[k].target, p.printed) for k, p in pr_of.items()
                 if p.printed is not None and p.eq_p is False]
     reparsed = reparse_fn(false_eq) if (reparse_fn is not None and false_eq) else {}
@@ -299,7 +325,7 @@ def control(items: Sequence[GoldItem], *, print_check: Callable, verify_fn: Call
                                                          "escape_error", "p_parse_error") if x in p.extra}
             else:
                 sha = proof_sha(p.printed)
-                v = verdict[(str(it.target.key), sha)]
+                v = verdict[(str(it.target.key), sha, None if it.base is None else it.base.digest)]
                 eq_mc: bool | None = True if p.eq_p else None
                 if p.eq_p is False and reparse_fn is not None:
                     rp = reparsed.get((str(it.target.key), sha))
@@ -325,6 +351,8 @@ def control(items: Sequence[GoldItem], *, print_check: Callable, verify_fn: Call
     acc, failed = rate("accepted"), rate("tree_print_failed")
     pr = c["printed"]
     return {"n_targets": n, "accepted": c["accepted"], "accepted_rate": acc, "pass_at": PASS_AT,
+            "citations": "on" if cands and n_based == len(cands) else "off" if not n_based else "mixed",
+            "n_verified_with_base": n_based, "refused_citation": c["verdict:refused_citation"],
             "pass": acc is not None and acc >= PASS_AT,
             "tree_print_failed": c["tree_print_failed"], "tree_print_failed_rate": failed,
             "refuse_tree_comparisons": failed is None or failed > REFUSE_PRINT_FAILED_ABOVE,
@@ -429,7 +457,8 @@ def write_outputs(out: Path, res: dict[str, Any], b: Mapping[str, Any], doc: dic
             # `verify` reads its workers' CPU off `VV.SLICE`'s cgroup; these workers joined another
             # (shared) slice, so that figure would be some other process's: unmeasured, never estimated
             vres.cpu["workers_s"] = None
-        VV.write_verdicts(out / "verdicts.jsonl", vres, b["v_pins"].as_dict())
+        VV.write_verdicts(out / "verdicts.jsonl", vres, b["v_pins"].as_dict(),
+                          extra={"citations": res.get("citations")})
     return {**doc, **res, "pins": {"tree_print": b["tp_pins"].as_dict(), "verify": b["v_pins"].as_dict()},
             "binaries": binaries(b), "lean_caps": b["caps"], "host": socket.gethostname()}
 
@@ -454,15 +483,28 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--limit", type=int, default=0, help="N targets spread over modules (a validation sample)")
     ap.add_argument("--seed", type=int, default=20261012, help="--limit's module order")
     ap.add_argument("--out", default="", help=f"output dir (default {LEAN_OUT}/gold-control/<UTC stamp>)")
+    ap.add_argument("--citations", choices=("auto", "on", "off"), default="auto",
+                    help="S50 #20: verify each gold print through the citation check under its gold row's "
+                         "BASE (`on`; `auto` = on for --source sidecar, the only source with a BASE) or "
+                         "under the pre-S50 accept rule (`off`; `auto` for --source raw). Recorded as "
+                         "control.json `citations`; a stanza with verify_citations = \"on\" reads only `on`")
     add_oracle_args(ap)
     a = ap.parse_args(argv)
     from scmd.lean import v5e_verify as VV
+
+    cite = ("on" if a.source == "sidecar" else "off") if a.citations == "auto" else a.citations
+    if cite == "on" and a.source != "sidecar":
+        raise SystemExit("--citations on needs --source sidecar: a raw syntax row has no BASE (no slot "
+                         "assembly), so its print can only be verified under the pre-S50 rule")
 
     t0 = time.time()
     b = bind_oracles(a)
     if a.population == "all" and a.source != "raw":
         raise SystemExit("--population all is --source raw's (every row of --raw)")
     pop = population(Path(a.population), a.population_key) if a.population != "all" else []
+    names_sha256 = None if a.population == "all" else (
+        json.loads(Path(a.population).read_text(encoding="utf-8"))["populations"][a.population_key]
+        .get("names_sha256"))
 
     def target_of(name: str, c: int, module: str, parts: Sequence) -> Any:
         return VV.Target(name, int(c), module, tuple((str(k), p) for k, p in parts))
@@ -481,7 +523,7 @@ def main(argv: list[str] | None = None) -> int:
         from scmd.data.tree.assemble import TreeAssembler
         from scmd.data.tree.shard import TreeShard
         from scmd.eval import v5e_draw as D
-        from scmd.eval.v5e_cli import _layer
+        from scmd.eval.v5e_cli import _layer, release_ambient
         from scmd.train.run import RunSpec
         from scmd.train.v5e import V5eSource
 
@@ -498,7 +540,8 @@ def main(argv: list[str] | None = None) -> int:
         items = sidecar_items(rows, tree_asm=tree_asm, tok=tok, layer=layer, bare_of=D.bare_resolvers(layer),
                               target_of=target_of, load_seed=a.load_seed, load_epoch=a.load_epoch,
                               flat_text=lambda asm, bare: src.decode(asm.proof, asm, tok=tok, name_parts=layer.parts,
-                                                                      bare=bare).text)
+                                                                      bare=bare).text,
+                              citations=cite == "on", ambient=release_ambient(a.release))
         info = {"sidecar_vocab_sha": sh.manifest["vocab_sha"], "sidecar_n_cons": sh.vocab.n_cons,
                 "sidecar_n_slots": sh.vocab.n_slots, "arm": src.info.get("arm"), "tokenizer": tok_where,
                 "view_id": src.shard.manifest["view"]["view_id"], "load": [a.load_seed, a.load_epoch],
@@ -511,10 +554,12 @@ def main(argv: list[str] | None = None) -> int:
                   "of each eq_p-false print, compared in Python); kernel acceptance stays the binding criterion",
            "source": a.source, "raw": a.raw or None, "strip_paren": bool(a.strip_paren), "sidecar": a.sidecar if a.source == "sidecar" else None,
            "population": a.population, "population_key": a.population_key, "limit": a.limit or None,
+           "names_sha256": names_sha256, "citations_requested": cite,
            "seed": a.seed if a.limit else None, **info}
     doc = write_outputs(out, res, b, doc)
     doc["wall_s"] = round(time.time() - t0, 1)
     (out / "control.json").write_text(json.dumps(doc, indent=1, sort_keys=True, default=str) + "\n", encoding="utf-8")
+    VV.write_sha256_sidecar(out / "control.json")
     print(json.dumps({k: doc[k] for k in ("n_targets", "accepted", "accepted_rate", "pass", "tree_print_failed_rate",
                                           "refuse_tree_comparisons", "eq_p", "classes", "by_family")},
                      indent=1, default=str))

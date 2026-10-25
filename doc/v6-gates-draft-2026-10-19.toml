@@ -19,7 +19,8 @@
 # arm-vs-a0 family (r4, review F3); seeds [1]; draws >= 33 (k + 1) valid per scored target
 # ("Validity" line of slide 4). Every other value below is COPIED
 # from [S43h] (the sampler temperature, the validity bounds, the bootstrap) and marked so; the arm
-# and tier NAMES are placeholders until the -v6 configs exist (WP-A).
+# and tier NAMES are placeholders until the -v6 configs exist (WP-A) — resolved for a0/a1/a8 on
+# 2026-10-24 (WP-O (2) below); a4's stays a placeholder.
 #
 # THE MAINTAINER'S RULINGS OF 2026-10-20 (doc/v6-gen1-implementation-2026-10-19.md §RULINGS), as WP-K
 # wrote them in: R8 — A2's clip is `a2_clip_norm_rule`, and the ratio it is rescaled by is a required
@@ -29,6 +30,68 @@
 # gold/corrupt controls per (VIEW, slice): the text view's per slice (controls/<slice>/, below), and
 # A4's tree view its own set per slice (tools/measure/tree_gold_control.py --source sidecar, read by
 # tt-score as `tt.gold_control`), never the text view's.
+#
+# WP-O, 2026-10-24 (the S50 signing package, doc/s50-signing-package-2026-10-24.md) — FIVE CHANGES,
+# NONE OF THEM A THRESHOLD VALUE, and one thing the signer must read before signing:
+#   (1) THE ACCEPT RULE CHANGED UNDER THIS DRAFT. Ruling #20 (2026-10-24) adds a SOURCE-LEVEL CITATION
+#       CHECK to the verifier, and `verify_citations = "on"` below pre-registers it. The check is
+#       `scmd.lean.v5e_verify.citation_verdict`, which `verify` calls on every candidate drawn with a
+#       BASE that `classify` (unchanged) answered `accepted`. It reads the oracle's `R`/`U` reference
+#       records whose UTF-8 byte span lies inside the candidate's proof as sent —
+#       `[proof_off, proof_off + len(text))` of the oracle's `src`, whatever command they sit in, so
+#       the statement, a `universe` line and the appended axiom audit never count — skips locals,
+#       classifies each by `scmd.data.view.source.occurrence_kind` (the classifier that defines W)
+#       and keeps the DENOTING kinds. A kept constant must be, by user name parts, the target, one of
+#       the record's `slot_consts`, a row of the arm's WHOLE core (the job manifest's `core`, not the
+#       record's `core_consts`) or one of the release's ambient constants (`ambient.jsonl`: 500 on
+#       v6a). An internal-detail name (`T._proof_1`, `match_N`, `S.eq_N`) is outside unless it is a
+#       slot or core row of that BASE (maintainer ruling R-LP-3, 2026-10-24). A search tactic is
+#       refused too: by its whole token before Lean, by its `T` record after. A violation is
+#       `refused_citation` — a FAILURE, never a pass, in every pass@k, gain, bridge and control row
+#       below; a result without references is `unverified`. Gold does NOT pass by construction: on
+#       [S43f]'s 1,000 gold proofs per arm it measured 996 before R-LP-3 (`S_add_two` cites its slots
+#       `S.eq_3`/`S.eq_4`) and 997 after (doc/s50-citation-check-2026-10-24.md §2), so
+#       `gold_accept_frac_min = 0.99` and `corrupt_accepted_max = 0` are read against the NEW rule,
+#       per slice. Verdict lines carry a BASE digest and the scorer looks each draw up under its own
+#       (`v5e_score.verdict_of`) — flat, control AND tree records: `v5e_draw.tree_record` writes the
+#       same `base` (`v5e_verify.base_digest` of target, slots, the arm's whole core) and the printer
+#       copies it through, so a4 is answered per BASE too; only a record drawn before S50 has no
+#       `base` and falls to the two-part key, which refuses where two BASEs disagree. ONE ROW MIXES
+#       RULES, DISCLOSED: the A1 bridge compares a1, verified under this rule, with the v5e `none`
+#       reference column, scored before S50 without it (a `per_target.jsonl` records no rule; its
+#       `.meta.json` may, as `citations`). `eval.s50_bridge_reference_rule` records both sides' rule
+#       and says when they differ; it is report-only, emitted but (like `eval.s50_accept_rule`) not
+#       in `required_measurements` — the signer decides — and the mix is not corrected. Its measured
+#       bound is the regression's `none`/epoch100 stratum (44 of 44 sampled former accepts still
+#       accepted under the check: below ~6.8% at 95%, doc/s50-citation-check-2026-10-24.md §2) —
+#       a bound, not zero. A verdict file whose meta does not record `citations = "on"`, or
+#       with a line carrying no BASE, is not this stanza's evidence: `eval.s50_accept_rule` fails,
+#       every arm is UNREAD and `v5e-score` exits 1. The S43f regression's newly-refused rate (0 of
+#       396) is reported, not tuned. The kernel-level `term_refs` reading is REPORT-ONLY and not part
+#       of the rule (it would refuse ~65.6% of GOLD proofs: simp/omega/decide lemmas appear in no
+#       text span).
+#   (2) `arms_by_tier` keys are the REAL run tiers of configs/pilot40m-v6-{none,a1,curriculum}.toml
+#       (a0, a1, a8) and `control_tier` is A0's; a4's key stays an explicit PLACEHOLDER until
+#       configs/pilot40m-v6-tree.toml exists (tests/unit/test_v6_gates_draft.py::
+#       test_arms_by_tier_keys_are_real_tiers holds every other key to a real `run.tier`).
+#   (3) R11 is ENFORCED BY THE SCORER, not only stated: `tree_arms = ["a4"]` (and any TreeSampler job)
+#       makes v5e-score read the slice's tree gold control (controls/<slice>/tree_gold/control.json or
+#       --tree-gold-control) as `eval.s50_tree_gold_accept_frac.<slice>`; absent, foreign, a --limit
+#       sample, source != sidecar, its print-failure refusal fired, or below `gold_accept_frac_min`,
+#       and A4 is UNREAD on that slice — the other arms are untouched. The five per-slice keys are
+#       added to `required_measurements`; `tt.gold_control` stays (tt-score's row; one key for five
+#       slices, so its per-slice filing is a signing question).
+#   (4) every input the scorer reads is hashed into `eval.s50_input_sha256`, checked against its
+#       write-time `<file>.sha256` sidecar when one exists (a mismatch leaves every arm UNREAD; an
+#       absent sidecar is recorded). Report-only provenance (#23), not added to the required list.
+#   (5) the R11 tree control runs the same citation check on its gold prints (each under its gold
+#       row's BASE at the draw load) and records `citations` and the population's `names_sha256`;
+#       the scorer refuses a tree control verified under another rule, or of another population.
+#   FLAGGED, NOT CHOSEN: `min_abs_gain`. This draft carries 0.02 (r4, review F3: the paired-gain seed
+#   spread); doc/v6-gen1-implementation-2026-10-19.md §WP-C (line 168) still says 0.012 (r3's LEVEL
+#   spread, `MIN_ABS_GAIN_R3`), while the same document's §WP-F says 0.02. The two cannot both be the
+#   pre-registration; which one is signed is the maintainer's, and the stale sentence is the
+#   implementation document's to correct, not this draft's.
 schema_version = 1
 
 [S50]
@@ -50,6 +113,11 @@ required_measurements = [
   # R11: A4's TREE view has its own gold control, one tt-score run per slice (its control.json's
   # population_key names the slice); the text controls above never stand in for it
   "tt.gold_control",
+  # R11 as the SCORER reads it (WP-O, #33): v5e-score's per-slice tree-control row; failing or
+  # absent, a4 is UNREAD on the slice (and only a4)
+  "eval.s50_tree_gold_accept_frac.mathlib", "eval.s50_tree_gold_accept_frac.p2m",
+  "eval.s50_tree_gold_accept_frac.ns_euler", "eval.s50_tree_gold_accept_frac.init",
+  "eval.s50_tree_gold_accept_frac.std",
   # R8: the ratio A2's clip_norm is rescaled by, measured on an A0 trunk checkpoint before A2 launches
   "train.a2_clip_ratio_median",
   # WP-H: the A1 bridge check (X-080, ruling (9)) on the mathlib slice — a1 vs v5e `none`
@@ -97,7 +165,9 @@ AN ARM IS UNREAD, and its verdict is `undecided`, if any of the following holds:
   than `corrupt_accepted_max`, or either control is absent (`controls/<slice>/`) — controls are per
   (VIEW, slice) (R11): the text arms share the text view's set, and a4 (the tree view) is UNREAD on a
   slice unless that slice's TREE gold control (`tt.gold_control`, the renderer -> tree_print ->
-  kernel-mode verify path) also accepts at least `gold_accept_frac_min`.
+  kernel-mode verify path) also accepts at least `gold_accept_frac_min`. Which arms are tree arms
+  is `tree_arms` (and any arm drawn by a TreeSampler); a tree arm unread on its own control leaves
+  the other arms read.
 
 A2 DOES NOT LAUNCH (R8) until `a2_clip_norm_rule`'s ratio is recorded: the median D_base/D_content of
 an A0 trunk checkpoint (`train.a2_clip_ratio_median`, tools/measure/pad_norm_content.py), with A2's
@@ -119,11 +189,17 @@ provisional until a0's second seed runs). The four other slices are reported bes
 pooled with it.
 """
 [S50.thresholds]
-# ── the design (DECK): one seed per arm; the arm/tier names are PLACEHOLDERS until WP-A's configs exist
+# ── the design (DECK): one seed per arm. Tier keys are the configs' real `run.tier`s (WP-O, 2026-10-24)
 arms = ["a0", "a1", "a4", "a8"]                            # a0 = V6-A0 (the control); a1 the bridge arm (WP-H); a4 tree; a8 curriculum
 seeds = [1]
-arms_by_tier = { "pilot40m-v6-a0" = "a0", "pilot40m-v6-a1" = "a1", "pilot40m-v6-a4" = "a4", "pilot40m-v6-a8" = "a8" }   # PLACEHOLDER tiers (a1's is configs/pilot40m-v6-a1.toml's real run.tier; a0's real one is pilot40m-v6-none)
-control_tier = "pilot40m-v6-a0"
+# a0 = configs/pilot40m-v6-none.toml, a1 = configs/pilot40m-v6-a1.toml, a8 = configs/pilot40m-v6-curriculum.toml
+# (each that file's [run].tier). a4's key is a PLACEHOLDER: no v6 tree config exists (the A4 critical path —
+# tree dump -> sidecar -> configs/pilot40m-v6-tree.toml -> its gold control — is in the signing package);
+# replace the key with that file's run.tier when it lands. A job recording no listed tier is REFUSED.
+arms_by_tier = { "pilot40m-v6-none" = "a0", "pilot40m-v6-a1" = "a1", "pilot40m-v6-curriculum" = "a8", "PLACEHOLDER:pilot40m-v6-tree" = "a4" }
+control_tier = "pilot40m-v6-none"
+tree_arms = ["a4"]                                         # R11: read through the TREE view; UNREAD on a slice without that slice's passing tree gold control
+tree_sampler_policy = "sequential"                         # R22 / WP-M V13-02 (2026-10-25): a tree arm is drawn by the TreeSampler under this policy (tests/fixtures/tree_train_prereg.json); another policy is REFUSED by the scorer (v5e_score.sampler_protocol), never read
 epochs = 24                                                # PLACEHOLDER: 252,300 steps x 64 over ~676k rows ~= 23.9 epochs [d]; the real value is the launch's
 checkpoint_epochs = [24]
 # ── the populations: one per slice, pinned by the committed v6 fixture (WP-A writes it)
@@ -153,7 +229,7 @@ unverified_frac_max = 0.01
 verdict_conflicts_max = 0
 pointer_emission_ratio_epoch16_min = 0.5
 # ── the decision rule (DECK r4): single-run, paired target bootstrap, Holm over the family, |gain| floor
-min_abs_gain = 0.02                                        # the largest seed-to-seed spread of a PAIRED GAIN on v5e (lean_core -0.012975 vs -0.032192 = 0.0192, rounded up; tests/fixtures/v5e_paired_gain_spread.json). r3's 0.012 was a LEVEL spread.
+min_abs_gain = 0.02                                        # the largest seed-to-seed spread of a PAIRED GAIN on v5e (lean_core -0.012975 vs -0.032192 = 0.0192, rounded up; tests/fixtures/v5e_paired_gain_spread.json). r3's 0.012 was a LEVEL spread. FLAGGED (WP-O): the implementation doc's §WP-C still says 0.012 — the signer chooses; see the header.
 holm = true                                                # Holm-Bonferroni over the arm-vs-a0 family (review F3); absent = false on every pre-v6 stanza
 decision_resamples = 10000
 decision_ci = 0.95
@@ -163,6 +239,10 @@ decision_seed = 20261004
 # [S43f] measured gold 997/1,000 and every near miss rejected, so these bounds would have passed it.
 gold_accept_frac_min = 0.99
 corrupt_accepted_max = 0
+# ── WP-O (1), ruling #20: the verifier's accept rule this stanza's evidence must be produced under —
+# `on` = the source-level citation check (v5e-verify --citations on; the header). A RULE, not a
+# threshold: v5e-score refuses verdicts whose meta says otherwise (`eval.s50_accept_rule`).
+verify_citations = "on"
 # ── WP-H: the A1 bridge check (X-080; r4 ruling (9)) — on the mathlib slice, a1 vs v5e `none`
 bridge_arm = "a1"
 bridge_slice = "mathlib"

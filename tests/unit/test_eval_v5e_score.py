@@ -752,8 +752,15 @@ def test_the_bridge_reference_loader_reads_one_column_and_refuses_a_disagreeing_
     assert C.load_bridge_reference(p, column="none.seed2.e100", sampler="x")["reference"]["t005"] == (160, 9)
     with pytest.raises(SystemExit, match="no line carries"):
         C.load_bridge_reference(p, column="none.seed9.e100", sampler="x")
+    # S50 round 8: a reference that records no accept rule is recorded under the pre-S50 rule
+    assert b["reference_rule"] == C.BRIDGE_RULE_PRE_S50 and b["reference_rule"].startswith("off ")
     (tmp_path / "per_target.jsonl.meta.json").write_text(json.dumps({"sampler": "l1seq/steps=512/T=0.7"}))
     assert C.load_bridge_reference(p)["reference_sampler"] == "l1seq/steps=512/T=0.7"
+    assert C.load_bridge_reference(p)["reference_rule"] == C.BRIDGE_RULE_PRE_S50
+    (tmp_path / "per_target.jsonl.meta.json").write_text(json.dumps({"sampler": "l1seq/steps=512/T=0.7",
+                                                                      "citations": "on"}))
+    assert C.load_bridge_reference(p)["reference_rule"] == "on"
+    (tmp_path / "per_target.jsonl.meta.json").write_text(json.dumps({"sampler": "l1seq/steps=512/T=0.7"}))
     with pytest.raises(SystemExit, match="records the reference"):
         C.load_bridge_reference(p, sampler="confidence/steps=32/T=0.7")
     assert C.identical_keys({"carry_entries": [{"key": "b", "stmt_identical": True},

@@ -48,6 +48,7 @@ def _imported_modules(stmt: str) -> set[str]:
     "import scmd.common.rng",
     "import scmd.common.config",
     "import scmd.common.log",
+    "import scmd.common.sidecar",
 ])
 def test_no_heavy_import_at_package_scope(stmt):
     got = _imported_modules(stmt)

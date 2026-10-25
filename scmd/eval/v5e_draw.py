@@ -275,7 +275,9 @@ def draw_target(model: Any, src: Any, key: str, row: int, cfg: DrawConfig, *, sa
             rec = {"target": key, "row": int(row), "c": int(a.const_id), "draw": j,
                    "n_real": len(real), "n_ptr": sum(1 for x in real if x >= lay.v_out),
                    "n_core": sum(1 for x in real if lay.vocab_size <= x < lay.v_out),
-                   "text": None, "proof_sha": None, "decode_error": None}
+                   "text": None, "proof_sha": None, "decode_error": None,
+                   **base_fields(a.const_id, a.slot_consts, src.asm.arm.core, layout=lay, used=real,
+                                 load=(cfg.load_seed, cfg.load_epoch))}
             try:
                 d = src.decode(ids, a, tok=tok, name_parts=name_parts, bare=bare)
                 rec["text"] = d.text
@@ -473,6 +475,36 @@ def corrupted_gold_dv(src: Any, row: int, cfg: DrawConfig, k: int, *, tok: Any,
     return out
 
 
+#: The keys `base_fields` adds to a flat draw record (S50 #20). Everything else in the record is
+#: what it was (`test_eval_v5e_draw_tree.py` pins the rest bitwise).
+BASE_FIELDS: tuple[str, ...] = ("slot_consts", "core_consts", "load", "base")
+
+
+def base_fields(c: int, slot_consts: Sequence[int], core: Sequence[Any] | None, *, layout: Any,
+                used: Iterable[int] = (), load: tuple[int, int] | None = None) -> dict[str, Any]:
+    """What a FLAT draw record carries about the BASE it was drawn under (S50 #20), as a tree
+    record does (`tree_record`): `slot_consts` (pointer `V_out + j`'s constant), `core_consts` (the
+    constant of every core row the draw USES, `{str(id): const}`; the arm's whole core is the job
+    manifest's `core`), `load` and `base` — `v5e_verify.base_digest` of (target, slots, the arm's
+    whole core), the verdict key's third part. The verifier's citation check reads these."""
+    from scmd.lean.v5e_verify import base_digest
+
+    V, v_out = int(layout.vocab_size), int(layout.v_out)
+    core = list(core or ())
+    ids = sorted({int(x) for x in used if V <= int(x) < v_out})
+    return {"slot_consts": [int(x) for x in slot_consts],
+            "core_consts": {str(x): (None if x - V >= len(core) or core[x - V] is None
+                                     else int(core[x - V])) for x in ids},
+            "load": None if load is None else [int(load[0]), int(load[1])],
+            "base": base_digest(int(c), slot_consts, core)}
+
+
+def core_list(src: Any) -> list[int | None]:
+    """The arm's whole core, in core-id order (`V_tok + j` is entry j), for the job manifest."""
+    arm = getattr(getattr(src, "asm", None), "arm", None)
+    return [None if x is None else int(x) for x in (getattr(arm, "core", None) or ())]
+
+
 def tree_record(tr: Mapping[str, Any], *, key: str, row: int, c: int, draw: int,
                 layout: Any, slot_consts: Sequence[int] | None = None,
                 core: Sequence[Any] | None = None,
@@ -490,7 +522,10 @@ def tree_record(tr: Mapping[str, Any], *, key: str, row: int, c: int, draw: int,
     constant), `core_consts` (the constant of every core row the tree USES, `{str(id): const}`; the
     full core map is the arm's, `core_sha256` in the manifest) and `load` (`[load_seed, load_epoch]`,
     the assembly the draw was made at). A re-assembly at another epoch draws other slots; with these
-    on the record, the printer never has to guess (`tree_names` checks a re-assembly against them)."""
+    on the record, the printer never has to guess (`tree_names` checks a re-assembly against them).
+    With them comes `base` (`v5e_verify.base_digest` of the target, the slots and the arm's whole
+    `core`, the digest `base_fields` writes on a flat record and `BaseResolver` re-derives): the
+    printer copies it through, and the scorer's `verdict_of` answers the draw under its own BASE."""
     from scmd.model.tree_sample import tree_sha
 
     t = tr["tree"]
@@ -502,10 +537,14 @@ def tree_record(tr: Mapping[str, Any], *, key: str, row: int, c: int, draw: int,
         from scmd.data.tree.types import LEAF_CONST
         used = sorted({int(x) for x, kd in zip(t["leaf_val"], t["leaf_kind"])
                        if kd == LEAF_CONST and V <= x < v_out})
+        from scmd.lean.v5e_verify import base_digest
         naming = {"slot_consts": [int(x) for x in slot_consts],
                   "core_consts": {str(x): (None if core is None or core[x - V] is None
                                            else int(core[x - V])) for x in used},
-                  "load": None if load is None else [int(load[0]), int(load[1])]}
+                  "load": None if load is None else [int(load[0]), int(load[1])],
+                  # S50 round 8: the BASE digest, exactly `base_fields`' (target, slots, the arm's
+                  # whole core), so the scorer looks a tree draw up under its own BASE (`verdict_of`)
+                  "base": base_digest(int(c), slot_consts, core or ())}
     return {**naming, "target": key, "row": int(row), "c": int(c), "draw": int(draw),
             "n_real": int(tr["n_nodes"]),
             "n_ptr": sum(1 for x in leaves if x >= layout.v_out),
@@ -661,7 +700,10 @@ def run_draws(model: Any, ema: Any, src: Any, targets: Sequence[tuple[str, int]]
            "emitted_pointer_share": (n_ptr / n_real) if n_real else None,
            "identity": device_identity(device), "wall_s": round(wall, 1),
            "s_per_candidate": round(wall / max(1, len(targets) * cfg.n), 4),
-           "draws_sha256": hashlib.sha256(f.read_bytes()).hexdigest()}
+           "draws_sha256": write_sha256_sidecar(f)}
+    if not getattr(src, "is_dv", False):
+        # S50 #20: the arm's whole core (what a citation may name besides the slots and the target)
+        man["core"] = core_list(src)
     if tree_statuses:
         man["tree_statuses"] = dict(sorted(tree_statuses.items()))
     if getattr(src, "is_dv", False):
@@ -670,7 +712,14 @@ def run_draws(model: Any, ema: Any, src: Any, targets: Sequence[tuple[str, int]]
     man["draw_identity"] = draw_identity(man["identity"])
     (out / "manifest.json").write_text(json.dumps(man, indent=1, sort_keys=True) + "\n",
                                        encoding="utf-8")
+    write_sha256_sidecar(out / "manifest.json")
     return man
+
+
+def write_sha256_sidecar(path: str | Path) -> str:
+    """`<path>.sha256` (`sha256sum` format), written by the file's writer: `v5e_verify`'s."""
+    from scmd.lean.v5e_verify import write_sha256_sidecar as _w
+    return _w(path)
 
 
 def read_draws(path: str | Path) -> Iterable[dict[str, Any]]:
@@ -755,7 +804,7 @@ def pointer_emission(model: Any, ema: Any, src: Any, rows: Sequence[int], *, see
             "rule": rule}
 
 
-__all__ = ["view_grammar", "corrupted_gold_dv", "draw_target_dv", "dv_entity_ids", "dv_static_grammar",
+__all__ = ["BASE_FIELDS", "base_fields", "core_list", "write_sha256_sidecar", "view_grammar", "corrupted_gold_dv", "draw_target_dv", "dv_entity_ids", "dv_static_grammar",
            "dv_stmt_names", "dv_stmt_names_of", "dv_text", "gold_text_dv", "DRAW_STEPS", "DRAW_TEMPERATURE", "DrawConfig", "DrawError", "FORMAT", "LOAD_EPOCH",
            "LOAD_SEED", "device_identity", "draw_identity", "draw_target", "gold_text",
            "pointer_emission", "proof_sha", "read_draws", "rows_for", "run_draws", "target_seed",

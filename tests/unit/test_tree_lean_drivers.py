@@ -66,10 +66,13 @@ class LeanStub:
     positioned tree `reparse[text]` (absent: `syntax: null`); `kernel`: `alpha`, or `type_mismatch` for a
     text in `reject`."""
 
-    def __init__(self, eq_false=(), reparse=None, reject=()):
+    def __init__(self, eq_false=(), reparse=None, reject=(), cites=None):
         self.eq_false = {TP.tree_sha(t) for t in eq_false}
         self.reparse = dict(reparse or {})
         self.reject = set(reject)
+        #: S50 #20: `kernel` answers carry `src`/`proof_off`/`refs` (the citation check reads them):
+        #: `cites[text]` = [name parts] each DENOTED once in the text (none by default)
+        self.cites = dict(cites or {})
         self.modes: list[str] = []
 
     @staticmethod
@@ -92,8 +95,10 @@ class LeanStub:
             else:
                 assert r["mode"] == "kernel"
                 text = r["proof"].split("\n")[0]
+                refs = [["R", 0, 0, len(text.encode()), "term", [list(x) for x in parts], False, "original",
+                         "ident", "", ""] for parts in self.cites.get(text, ())]
                 out.append({"id": r["id"], "status": "type_mismatch" if text in self.reject else "alpha",
-                            "detail": ""})
+                            "detail": "", "src": r["proof"], "proof_off": 0, "refs": refs, "tactics": []})
         return out, {"n_requests": len(reqs)}
 
 
@@ -244,11 +249,48 @@ def test_sidecar_items_render_every_fixture_row_through_the_assembler(fixture_si
     assert '["s", "_root_"], ["s", "Ns"]' in blob and '"[anonymous]"' not in blob
     j = next(j for j, r in enumerate(doc["rows"]) if r["feature"] == "fieldidx_const")
     assert any(i[2] == [["s", f"c{h}"]] for i in TP_idents(items[j].tree) for h in doc["rows"][j]["proof_holes"])
-    # and the control runs on them end to end
+    # and the control runs on them end to end — S50 #20: each item carries its gold row's BASE, so
+    # the prints are verified through the citation check
+    assert all(it.base is not None for it in items)
     stub = LeanStub()
     res = gc.control(items, print_check=stub, verify_fn=lambda cands: VV.verify(cands, check=stub),
                      reparse_fn=lambda xs: TP.reparse_texts(xs, check=stub))
     assert res["accepted"] == len(rows) and res["pass"] is True and res["tree_print_failed"] == 0
+    assert res["citations"] == "on" and res["n_verified_with_base"] == len(rows)
+
+
+def test_tree_gold_control_runs_the_citation_check_under_each_gold_rows_base(fixture_sidecar):
+    """The R11 tree control under the S50 accept rule (round-7 review, finding 1): every gold print is
+    handed to the verifier WITH its gold row's BASE (slots at the load, the arm's core, the release's
+    ambient), so a print that names a constant outside it is `refused_citation`, a slot it names is
+    fine, and `--citations off` (no BASE) is the old rule and says so."""
+    gc = _tool("tree_gold_control")
+    doc, tok, ta = fixture_sidecar
+    layer = SimpleNamespace(module_of=lambda c: f"M{int(c) % 3}", parts=lambda c: (("s", "Ns"), ("s", f"c{int(c)}")))
+    rows = [(f"k{r['tree']['c']}", j) for j, r in enumerate(doc["rows"])]
+    kw = dict(tree_asm=ta, tok=tok, layer=layer, bare_of=lambda c: None,
+              target_of=lambda name, c, m, parts: VV.Target(name, c, m, tuple(parts)), load_seed=20261004,
+              load_epoch=0)
+    items = gc.sidecar_items(rows, **kw, ambient=[777])
+    j = next(j for j, it in enumerate(items) if ta.view.assemble(rows[j][1]).slot_consts)
+    slot = ta.view.assemble(rows[j][1]).slot_consts[0]
+    assert items[j].base.n_slots >= 1 and items[j].base.n_ambient == 1
+    out_parts, slot_parts, amb_parts = (("s", "Ns"), ("s", "c424242")), layer.parts(slot), layer.parts(777)
+    # the print texts, as the stub's tree_print answers them (one pass with no citations)
+    first = gc.control(items, print_check=LeanStub(), verify_fn=lambda cands: VV.verify(cands, check=LeanStub()))
+    texts = [first["_prints"].for_item(k).printed for k in range(len(items))]
+    assert first["accepted"] == len(rows)
+    k0 = next(k for k in range(len(items)) if k != j and texts[k] != texts[j])
+    stub = LeanStub(cites={texts[k0]: [out_parts], texts[j]: [slot_parts, amb_parts]})
+    res = gc.control(items, print_check=stub, verify_fn=lambda cands: VV.verify(cands, check=stub))
+    by = {r["target"]: r for r in res["rows"]}
+    assert by[items[k0].target.key]["class"] == VV.V_REFUSED_CITATION       # names a constant not shown
+    assert by[items[j].target.key]["class"] == VV.V_ACCEPTED                # a slot + an ambient constant
+    assert res["citations"] == "on" and res["refused_citation"] == 1 and res["accepted"] == len(rows) - 1
+    # without a BASE (the raw source, or --citations off): the pre-S50 rule, recorded as such
+    off = gc.sidecar_items(rows, **kw, citations=False)
+    res0 = gc.control(off, print_check=stub, verify_fn=lambda cands: VV.verify(cands, check=stub))
+    assert res0["citations"] == "off" and res0["accepted"] == len(rows) and res0["refused_citation"] == 0
 
 
 def TP_idents(t, out=None):
@@ -315,6 +357,15 @@ def test_gold_control_main_raw_dry_run(stubbed, tmp_path):
                                                 "verdicts.jsonl", "verdicts.jsonl.meta.json"}
     assert json.loads((out / "verdicts.jsonl.meta.json").read_text())["cpu_s"]["workers_s"] is None
     assert set(stub.modes) <= {"tree_print", "kernel", "syntax"}
+    # S50 #20: a raw row has no BASE — the pre-S50 rule ran, and control.json and the verdict meta
+    # say so; the control's bytes get a write-time sidecar
+    assert doc["citations"] == "off" and doc["citations_requested"] == "off"
+    assert json.loads((out / "verdicts.jsonl.meta.json").read_text())["citations"] == "off"
+    from scmd.common.sidecar import SIDECAR_VERIFIED, sidecar_status
+    assert sidecar_status(out / "control.json")[1] == SIDECAR_VERIFIED
+    with pytest.raises(SystemExit, match="needs --source sidecar"):
+        gcm.main(["--source", "raw", "--raw", str(tmp_path / "raw"), "--population", str(pop),
+                  "--citations", "on", "--out", str(out), *ORC])
     with pytest.raises(SystemExit):
         gcm.main(["--source", "raw", "--raw", str(tmp_path / "raw"), "--population", str(pop), "--jobs", "5",
                   "--out", str(out), *ORC])
