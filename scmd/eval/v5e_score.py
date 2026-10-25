@@ -478,6 +478,18 @@ SAMPLER_ENTRY_DEFAULTS = {"syntax": "off", "max_take_per_step": 0}
 #: these instead (WP-P, ruling R22 / WP-M V13-02 B: a policy other than the stanza's is refused).
 STANZA_TREE_SAMPLER_KEYS = (("tree_sampler_policy", "policy"),
                             ("tree_sampler_temperature", "temperature"))
+#: Arms whose QUESTION is their sampler class (WP-P1, 2026-10-25): the stanza key that declares them,
+#: the class their jobs must be drawn by, and the flat pins (`STANZA_SAMPLER_KEYS`' stanza keys) that
+#: class RECORDS — and so is held to. The matched natural AR (A5, X-085: `v5e-draw --sampler ar`,
+#: `v5e_cli.ar_sampler`) has no step budget, syntax or take schedule; A6 (X-083: `--sampler dv`,
+#: `v5e_cli.dv_sampler`) has a step budget and the l1 grammar but no take cap. Under the flat pins
+#: either would fail the protocol row and leave EVERY arm unread; undeclared, an arm drawn by one of
+#: these classes still is (the flat pins name `ConfidenceSampler`), so a class arm is always a
+#: declared intent. A stanza declaring neither key ([S43f], [S43h]) reads exactly as before.
+SAMPLER_CLASS_ARMS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
+    ("ar_arms", "ArSampler", ("sampler_temperature",)),
+    ("dv_arms", "DvSampler", ("sampler_steps", "sampler_temperature", "sampler_syntax")),
+)
 
 
 def _pin_problems(j: Job, entry: Mapping[str, Any], pins: Mapping[str, Any],
@@ -507,9 +519,38 @@ def sampler_protocol(jobs: Sequence[Job], gate: Mapping[str, Any],
     the `TreeSampler`, under one signature among themselves, and match every tree pin the stanza
     declares (`STANZA_TREE_SAMPLER_KEYS`; `tree_sampler_policy` is the pre-registered draw policy,
     ruling R22 / V13-02). `signatures` stays the FLAT jobs' map (the row's measured value);
-    `tree_signatures` is the tree jobs'."""
+    `tree_signatures` is the tree jobs'.
+
+    SAMPLER-CLASS ARMS (WP-P1, 2026-10-25; `SAMPLER_CLASS_ARMS`). An arm in the stanza's `ar_arms`
+    (`dv_arms`) is drawn by `ArSampler` (`DvSampler`) — its question is that sampler against the
+    control, like a tree arm's — so its jobs are held to that class, to the flat pins the class
+    records, and to one signature per class (`class_signatures`, `class_pins`). A declared label
+    that names no arm of the stanza (`arms` or an `arms_by_tier` value), or an arm declared in two
+    classes (tree included), is a stanza error."""
     tree = {str(a) for a in tree_arms}
-    flat = [j for j in jobs if j.label.split("+", 1)[0] not in tree]
+    known = {str(a) for a in gate.get("arms") or ()} | \
+        {str(v) for v in (gate.get("arms_by_tier") or {}).values()}
+    classes: dict[str, tuple[str, set[str], dict[str, Any]]] = {}
+    claimed: dict[str, str] = {a: TREE_ARMS_KEY for a in tree}
+    for key, cls, gkeys in SAMPLER_CLASS_ARMS:
+        declared = {str(a) for a in (gate.get(key) or ())}
+        if not declared:
+            continue
+        bad = sorted(declared - known)
+        if bad:
+            raise ScoreError(f"{key} {bad} name no arm of the stanza ({sorted(known)})")
+        for a in sorted(declared):
+            if a in claimed:
+                raise ScoreError(f"arm {a!r} is declared in more than one sampler class "
+                                 f"({claimed[a]}, {key})")
+            claimed[a] = key
+        # the pins the stanza DECLARES among those the class records (an omitted `syntax` in a DV
+        # entry reads as the draw path's default, `SAMPLER_ENTRY_DEFAULTS`, as a flat entry's does)
+        cpins = {"class": cls, **{ek: gate[gk] for gk, ek in STANZA_SAMPLER_KEYS
+                                  if gk in gkeys and gate.get(gk) is not None}}
+        classes[key] = (cls, declared, cpins)
+    in_class = {a for _cls, d, _p in classes.values() for a in d}
+    flat = [j for j in jobs if j.label.split("+", 1)[0] not in tree | in_class]
     trees = [j for j in jobs if j.label.split("+", 1)[0] in tree]
     pins = {ek: gate[gk] for gk, ek in STANZA_SAMPLER_KEYS if gate.get(gk) is not None}
     tpins = {"class": TREE_SAMPLER,
@@ -532,10 +573,23 @@ def sampler_protocol(jobs: Sequence[Job], gate: Mapping[str, Any],
     if len(by_tsig) > 1:
         problems.append(f"the tree arms' headline jobs were drawn under {len(by_tsig)} samplers: "
                         f"{by_tsig}")
+    class_sigs: dict[str, dict[str, list[str]]] = {}
+    for key, (cls, declared, cpins) in classes.items():
+        mine = [j for j in jobs if j.label.split("+", 1)[0] in declared]
+        sigs: dict[str, list[str]] = {}
+        for j in sorted(mine, key=lambda x: (x.label, x.seed)):
+            entry = j.manifest.get("sampler") or {}
+            sigs.setdefault(sampler_signature(entry), []).append(f"{j.label}.seed{j.seed}")
+            problems += _pin_problems(j, entry, cpins, SAMPLER_ENTRY_DEFAULTS)
+        if len(sigs) > 1:
+            problems.append(f"the {key} ({cls}) headline jobs were drawn under {len(sigs)} samplers: "
+                            f"{sigs}")
+        class_sigs[key] = sigs
     if not jobs:
         problems.append("no headline job")
     return {"signatures": by_sig, "tree_signatures": by_tsig, "pins": pins, "tree_pins": tpins,
-            "problems": problems}
+            "class_signatures": class_sigs,
+            "class_pins": {k: dict(v[2]) for k, v in classes.items()}, "problems": problems}
 
 
 #: The deck's bridge tolerance (r4, ruling (9): "A1's 1x endpoint vs v5e `none` on the
@@ -1137,6 +1191,9 @@ def s43f_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any]) -> lis
                          "draw for draw, so every arm is drawn under one sampler, the pinned one."
                          + (f" Tree arm(s) are held to the TreeSampler pins {sp['tree_pins']} "
                             f"instead ({sp['tree_signatures']})." if sp["tree_signatures"] else "")
+                         + "".join(f" {k} are held to the {sp['class_pins'][k]['class']} pins "
+                                   f"{sp['class_pins'][k]} instead ({v})."
+                                   for k, v in sorted(sp["class_signatures"].items()))
                          + (f" REFUSED: {'; '.join(sp['problems'])}." if sp["problems"] else ""),
                          valid["sampler"]))
 

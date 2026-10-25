@@ -221,3 +221,75 @@ def test_the_sampler_entry_defaults_are_the_draw_paths_own():
                                         "max_take_per_step": SamplerConfig.max_take_per_step}
     assert "syntax" not in DrawConfig(n=1, steps=1, temperature=0.7, batch=1, draw_seed=0,
                                       load_seed=0, load_epoch=0).as_dict()
+
+
+# ══ WP-P1: an arm whose question IS its sampler class (A5 natural AR, A6 dynamic vocabulary) ═══════
+def _entry(kind: str) -> dict:
+    """The manifest `sampler` entry the REAL draw path writes for an AR (`v5e_cli.ar_sampler`) or a
+    DV (`v5e_cli.dv_sampler`) job at [S43f]'s steps/temperature (syntax off), so the protocol is
+    tested against what a draw records, not a hand copy of it."""
+    from scmd.eval import v5e_cli as V
+    from scmd.eval.v5e_draw import DrawConfig
+
+    dcfg = DrawConfig(n=1, steps=32, temperature=0.7, batch=1, draw_seed=0, load_seed=0, load_epoch=0)
+    return dict((V.ar_sampler if kind == "ar" else V.dv_sampler)(dcfg)[1])
+
+
+AR_ENTRY, DV_ENTRY = _entry("ar"), _entry("dv")
+
+
+def _class_campaign(**samplers):
+    """[S43f]'s six headline jobs, each arm drawn under `samplers.get(arm, S43F_SAMPLER)`."""
+    return [_job(a, s, {t: 2 + (4 if a == "lean_core" else 0) for t in COMP},
+                 sampler=samplers.get(a, S43F_SAMPLER)) for s in SEEDS for a in ARMS]
+
+
+def test_ar_and_dv_arms_are_held_to_their_own_sampler_class_and_the_shared_pins():
+    """A5 is drawn by `ArSampler` (`v5e-draw --sampler ar`) and A6 by `DvSampler` (`--sampler dv`):
+    under the flat pins (a `ConfidenceSampler`) each would fail the protocol row and leave EVERY arm
+    unread. A stanza declaring `ar_arms` / `dv_arms` holds those arms to their own class, one
+    signature per class, and to the flat pins that class records: an AR draw has no step budget, so
+    only `sampler_temperature`; a DV draw `sampler_steps`, `sampler_temperature`, `sampler_syntax`.
+    The flat arms are read exactly as before."""
+    gate = _v6_gate(ar_arms=["top100"], dv_arms=["lean_core"])
+    ok = _class_campaign(top100=AR_ENTRY, lean_core=DV_ENTRY)
+    rows = _rows(_v6_detail(ok), gate)
+    assert rows["eval.s43f_sampler"]["verdict"] == "pass", rows["eval.s43f_sampler"]["source"]
+    assert rows["eval.s43f_sampler"]["measured"] == "confidence/steps=32/T=0.7"
+    src = rows["eval.s43f_sampler"]["source"]
+    assert "ArSampler" in src and "DvSampler" in src
+    assert rows["eval.s43f_d7"]["measured"] == "lean_core"
+    sp = S.sampler_protocol(ok, gate)
+    assert sp["class_pins"]["ar_arms"] == {"class": "ArSampler", "temperature": 0.7}
+    assert sp["class_pins"]["dv_arms"] == {"class": "DvSampler", "steps": 32, "temperature": 0.7}
+    # a stanza pinning the grammar holds the DV arm to it (an omitted `syntax` reads as `off`)
+    l1 = _v6_gate(ar_arms=["top100"], dv_arms=["lean_core"], sampler_syntax="off")
+    assert S.sampler_protocol(ok, l1)["class_pins"]["dv_arms"]["syntax"] == "off"
+    assert not S.sampler_protocol(ok, l1)["problems"]
+    # each refusal: another class, another temperature, another step budget, an undeclared AR arm
+    cases = {"ar_as_confidence": (gate, dict(top100=S43F_SAMPLER, lean_core=DV_ENTRY), "class"),
+             "ar_temperature": (gate, dict(top100={**AR_ENTRY, "temperature": 1.0}, lean_core=DV_ENTRY),
+                                "temperature 1.0"),
+             "dv_steps": (gate, dict(top100=AR_ENTRY, lean_core={**DV_ENTRY, "steps": 64}), "steps 64"),
+             "dv_syntax": (_v6_gate(ar_arms=["top100"], dv_arms=["lean_core"], sampler_syntax="off"),
+                           dict(top100=AR_ENTRY, lean_core={**DV_ENTRY, "syntax": "l1"}), "syntax 'l1'"),
+             "undeclared_ar": (_v6_gate(), dict(top100=AR_ENTRY), "class 'ArSampler'")}
+    for why, (g, smp, needle) in cases.items():
+        r = _rows(_v6_detail(_class_campaign(**smp)), g)
+        assert r["eval.s43f_sampler"]["verdict"] == "fail", why
+        assert needle in r["eval.s43f_sampler"]["source"], (why, r["eval.s43f_sampler"]["source"])
+        assert r["eval.s43f_d7"]["measured"] == "none", why
+    # two AR signatures among the AR arm's own jobs is a split, as for the flat arms
+    split = _class_campaign(top100=AR_ENTRY, lean_core=DV_ENTRY)
+    split[-1] = _job("top100", SEEDS[-1], {t: 2 for t in COMP}, sampler={**AR_ENTRY, "top_k": 5})
+    r = _rows(_v6_detail(split), gate)
+    assert r["eval.s43f_sampler"]["verdict"] == "fail" and "ArSampler" in r["eval.s43f_sampler"]["source"]
+
+
+def test_a_class_arm_must_be_a_labelled_arm_and_in_one_class_only():
+    with pytest.raises(S.ScoreError, match="ar_arms"):
+        S.sampler_protocol(_class_campaign(), _v6_gate(ar_arms=["a9"]))
+    with pytest.raises(S.ScoreError, match="more than one sampler class"):
+        S.sampler_protocol(_class_campaign(), _v6_gate(ar_arms=["top100"], dv_arms=["top100"]))
+    with pytest.raises(S.ScoreError, match="more than one sampler class"):
+        S.sampler_protocol(_class_campaign(), _v6_gate(ar_arms=["top100"]), tree_arms=["top100"])
