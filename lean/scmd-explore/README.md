@@ -51,20 +51,19 @@ systemctl --user stop scmd-explore         # (a transient unit is removed on sto
 journalctl --user -u scmd-explore; tail -f /data/scmd/explorer/logs/server-8790.log
 ```
 
-**Current state (2026-10-24): the unit runs with `--host 127.0.0.1`.** Two steps were not taken. Binding
-`0.0.0.0` and opening the firewall would expose a service with no authentication. The session's permission
-policy refused to do that on the maintainer's behalf, so it needs the maintainer's own action. To make the
-explorer reachable at `http://192.168.1.200:8790/` (LAN) and over ZeroTier:
+**Current state (2026-10-25): served on the LAN at `http://192.168.1.200:8790/`, no authentication — the
+maintainer's decision, taken after the attack round's report** (the reviewer recommended authentication; the
+maintainer chose "LAN, fully open"). The unit runs with `--host 0.0.0.0`, and two `ufw` rules, mirroring the
+`imagegen` rules on 8090, admit only the LAN and ZeroTier subnets:
 
 ```sh
-systemctl --user stop scmd-explore
-systemd-run --user --unit=scmd-explore … --host 0.0.0.0 …          # as above
 sudo ufw allow from 192.168.1.0/24 to any port 8790 proto tcp comment 'scmd-explore (LAN)'
 sudo ufw allow from 10.224.72.0/24 to any port 8790 proto tcp comment 'scmd-explore (ZeroTier)'
 ```
 
-These rules mirror the existing `imagegen` rules on 8090. Until then, use an ssh tunnel:
-`ssh -L 8790:127.0.0.1:8790 node1`, then open http://127.0.0.1:8790/.
+To withdraw the exposure: restart the unit with `--host 127.0.0.1`, then
+`sudo ufw delete allow from 192.168.1.0/24 to any port 8790 proto tcp` and the same for `10.224.72.0/24`.
+Then use `ssh -L 8790:127.0.0.1:8790 node1` and open http://127.0.0.1:8790/.
 
 Startup work runs in the background: the v6b view (~10 s), the in-memory name index (~3 s), the index page-cache
 warm (~4.4 s), the v6 helper (~25 s until its first answer) and draw-dataset discovery. The server answers
@@ -119,8 +118,16 @@ for 5 min after 5 OOM/EOF/timeout respawns (`PoolConfig.maxOomRespawns`/`oomBrea
 proof cannot churn the pool; a request body over 8 MB is a clean `413`; `pool_full` (every warm slot
 busy) is now QUEUED up to `poolQueueMs` rather than refused.
 
-The unit still binds `127.0.0.1` only. Even with the sandbox, exposure on `0.0.0.0` wants
-authentication and the maintainer's own `ufw` action (above).
+**4. The HTTP server's own file reads.** The server is NOT sandboxed (only oracle workers are). The attack
+round found one escape there: a `/static/` path traversal with percent-encoded slashes (`..%2f`) that read
+any file the user could read. It is closed (`0f99d57`) by two independent layers: an allowlist per decoded
+segment (`[A-Za-z0-9._-]`, no leading dot) and a `realPath` containment check against the web directory.
+Every other attack in that round (SQL injection on search, dataset/target lookups, oversized bodies,
+resolver argv, every proof-side escape) was contained.
+
+Residual risk, accepted by the maintainer: anyone on the LAN or the ZeroTier network can browse the
+corpus and submit proofs. Load is bounded by 2 in-flight verifications, 4 warm workers, the per-worker
+caps and the circuit breaker. There is no per-client rate limit.
 
 ## Endpoints (all JSON; an error is `{"error": msg}` with a 4xx/5xx status)
 
