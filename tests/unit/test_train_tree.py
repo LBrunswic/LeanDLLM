@@ -376,7 +376,6 @@ def test_the_population_fixture_is_chosen_by_the_view(sidecar, tmp_path, monkeyp
     name; and a v6 sidecar (`population_shas`, every slice pinned) loads through `load_sidecar`."""
     from types import SimpleNamespace
 
-    from scmd.common.ids import sha256_file  # noqa: F401  (the manifest is rewritten in place below)
     from scmd.train import tree as T
 
     out, view = sidecar
