@@ -229,6 +229,14 @@ def _tree_control(names, *, accepted=None, **kw):
             "population_key": "mathlib", "view_id": "v" * 64, "limit": None, "citations": "on", **kw}
 
 
+def _tree_corrupt_control(names, *, accepted=0, **kw):
+    """`tree_gold_control.py --corrupt 2`'s control.json for the mathlib slice (WP-P3; the fields read):
+    two near misses per target, none accepted, every one answered."""
+    return {"kind": "corrupt", "corrupt_k": 2, "n_targets": len(names), "n_near_misses": 2 * len(names),
+            "n_excluded_no_pointer": 0, "unanswered": 0, "accepted": accepted, "source": "sidecar",
+            "population_key": "mathlib", "view_id": "v" * 64, "limit": None, "citations": "on", **kw}
+
+
 def _verdict_meta(path, rule):
     """`<verdicts>.meta.json` recording the accept rule (`v5e-verify`'s `citations`); None: no meta."""
     import json
@@ -238,7 +246,8 @@ def _verdict_meta(path, rule):
 
 def _draft_campaign(tmp_path, *, ref_sampler="l1seq/steps=512/T=0.7", ref_a1_offset=0,
                     with_controls=True, corrupt_accepts=0, sampler_of=None,
-                    tree_control="default", solved=None, rule="on", draws_base=True):
+                    tree_control="default", solved=None, rule="on", draws_base=True,
+                    tree_corrupt="default"):
     """A synthetic one-seed v6 campaign on the mathlib slice: a0/a1/a4/a8 (40 draws each), an
     ablated a0 job, the slice's gold/corrupt controls, a4's TREE gold control
     (`controls/mathlib/tree_gold/control.json`, R11; None = absent, a dict = that doc), a
@@ -334,6 +343,13 @@ def _draft_campaign(tmp_path, *, ref_sampler="l1seq/steps=512/T=0.7", ref_a1_off
         doc = (_tree_control(names, names_sha256=sha, citations=rule) if tree_control == "default"
                else tree_control)
         (tdir / "control.json").write_text(json.dumps(doc))
+    if tree_corrupt is not None:
+        # WP-P3: R11's other half, the tree view's corrupt control (None = absent, a dict = that doc)
+        tdir = camp / "controls" / "mathlib" / "tree_corrupt"
+        tdir.mkdir(parents=True)
+        doc = (_tree_corrupt_control(names, names_sha256=sha, citations=rule) if tree_corrupt == "default"
+               else tree_corrupt)
+        (tdir / "control.json").write_text(json.dumps(doc))
     # the reference (v5e none, as [S43f]'s per_target.jsonl writes it): 40 draws, a1's own
     # solve count + `ref_a1_offset`, its floor t000 only
     ref = tmp_path / "ref_per_target.jsonl"
@@ -397,6 +413,9 @@ def test_the_draft_scores_a_synthetic_one_seed_campaign_through_v5e_score(draft,
     # WP-O, R11 (#33): a4's tree gold control on this slice is read and passes
     assert rows["eval.s50_tree_gold_accept_frac.mathlib"]["measured"] == 1.0
     assert rows["eval.s50_tree_gold_accept_frac.mathlib"]["verdict"] == "pass"
+    # WP-P3, R11's other half: and its tree corrupt control (no near miss accepted, all answered)
+    assert rows["eval.s50_tree_corrupt_accepted.mathlib"]["measured"] == 0
+    assert rows["eval.s50_tree_corrupt_accepted.mathlib"]["verdict"] == "pass"
     # WP-O, #23: every input hashed; no sidecar was written, so none is verified and none fails
     prov = rows["eval.s50_input_sha256"]
     assert prov["verdict"] == "pass" and prov["measured"]["absent"] == prov["measured"]["n_files"] > 0
@@ -495,6 +514,35 @@ def test_a4_without_its_tree_gold_control_is_unread_and_the_text_arms_are_not(tm
         assert rc == 1, why
     assert "MISSING" in _score(_draft_campaign(tmp_path / "m2", tree_control=None)[0],
                                tmp_path / "m2" / "o")[1]["eval.s50_tree_gold_accept_frac.mathlib"]["source"]
+
+
+def test_a4_without_a_passing_tree_corrupt_control_is_unread_and_the_text_arms_are_not(tmp_path):
+    """R11's other half (WP-P3), as the scorer enforces it: A4 cannot be decided on a slice whose TREE
+    corrupt control is absent, accepted a near miss, left one unanswered, scored none, is the gold
+    control in the corrupt one's place, or is foreign — whatever the text controls and the tree gold
+    control say — and the text arms are read as before."""
+    win = {"a8": 4}
+    names = [f"t{i:03d}" for i in range(40)]
+    cases = {"absent": None,
+             "accepted": _tree_corrupt_control(names, accepted=1),
+             "unanswered": _tree_corrupt_control(names, unanswered=3),
+             "all_excluded": _tree_corrupt_control(names, n_near_misses=0, n_excluded_no_pointer=40),
+             "gold_in_its_place": _tree_corrupt_control(names, kind="gold"),
+             "foreign": _tree_corrupt_control(names, population_key="p2m"),
+             "sample": _tree_corrupt_control(names[:20], limit=20)}
+    for why, doc in cases.items():
+        d = tmp_path / why
+        argv, _ = _draft_campaign(d, tree_corrupt=doc, solved=win)
+        rc, rows = _score(argv, d / "o")
+        tr = rows["eval.s50_tree_corrupt_accepted.mathlib"]
+        assert tr["verdict"] == "fail", why
+        v4 = rows["eval.s50_single_verdict.a4"]
+        assert v4["measured"] == "undecided" and "tree_corrupt.mathlib" in v4["source"], why
+        assert rows["eval.s50_single_verdict.a8"]["measured"] == "better", why
+        assert rows["eval.s50_tree_gold_accept_frac.mathlib"]["verdict"] == "pass", why
+        assert rc == 1, why
+    assert "MISSING" in _score(_draft_campaign(tmp_path / "m2", tree_corrupt=None)[0],
+                               tmp_path / "m2" / "o")[1]["eval.s50_tree_corrupt_accepted.mathlib"]["source"]
 
 
 def test_a_draw_or_verdict_file_that_disagrees_with_its_sha256_sidecar_leaves_every_arm_unread(tmp_path):
