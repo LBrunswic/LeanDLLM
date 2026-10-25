@@ -94,3 +94,28 @@ def test_load_tree_control_keeps_the_corrupt_fields(tmp_path):
         {"kind": "corrupt", "corrupt_k": 2, "n_near_misses": 18, "n_excluded_no_pointer": 1, "unanswered": 0}
     assert got["path"] == str(p) and "rows_extra" not in got
     assert S.load_tree_control(tmp_path / "absent.json") is None
+
+
+def test_the_s50_draft_requires_the_tree_corrupt_row_on_every_slice_and_says_so():
+    """The S50 draft (`doc/v6-gates-draft-2026-10-19.toml`) requires `eval.s50_tree_corrupt_accepted`
+    on each of the five slices beside the tree gold row, its stop clause names the corrupt half of the
+    tree control, and `control_views` says where it is read. (On this base the draft has one stanza;
+    WP-P1's `[S50b]` takes the same five keys on merge — every stanza with a tree arm must.)"""
+    import tomllib
+    from pathlib import Path
+
+    from scmd.common.schemas import V6_SLICES
+
+    doc = tomllib.loads((Path(__file__).resolve().parents[2] / "doc" / "v6-gates-draft-2026-10-19.toml")
+                        .read_text(encoding="utf-8"))
+    stanzas = [k for k, b in doc.items() if isinstance(b, dict) and "required_measurements" in b
+               and (b.get("thresholds") or {}).get("tree_arms")]
+    assert stanzas
+    for st in stanzas:
+        req, low = doc[st]["required_measurements"], st.lower()
+        for sl in V6_SLICES:
+            assert f"eval.{low}_tree_corrupt_accepted.{sl}" in req, (st, sl)
+            assert f"eval.{low}_tree_gold_accept_frac.{sl}" in req, (st, sl)
+        assert "TREE corrupt control" in doc[st]["do_not_proceed_if"]
+        assert "tree_corrupt_accepted" in doc[st]["thresholds"]["control_views"]["tree"]
+        assert doc[st]["thresholds"]["corrupt_accepted_max"] == 0

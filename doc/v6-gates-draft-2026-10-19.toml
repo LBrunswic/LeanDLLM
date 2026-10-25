@@ -87,6 +87,14 @@
 #   (5) the R11 tree control runs the same citation check on its gold prints (each under its gold
 #       row's BASE at the draw load) and records `citations` and the population's `names_sha256`;
 #       the scorer refuses a tree control verified under another rule, or of another population.
+#   (6) WP-P3, 2026-10-25 (R11's other half): the TREE view's CORRUPT control —
+#       tools/measure/tree_gold_control.py --source sidecar --corrupt K, the flat --gold-corrupt rule on the
+#       gold trees (a pointer leaf moved to another slot, none may verify; a target with nothing to move is
+#       excluded and counted) — read by v5e-score from controls/<slice>/tree_corrupt/control.json as
+#       `eval.s50_tree_corrupt_accepted.<slice>` against `corrupt_accepted_max`; absent, foreign, a --limit
+#       sample, a near miss left unanswered, or one accepted, and a4 is UNREAD on that slice. The five
+#       per-slice keys are added to [S50]'s `required_measurements` (this base has no [S50b]; WP-P1's 3x
+#       stanza takes the same five on merge).
 #   FLAGGED, NOT CHOSEN: `min_abs_gain`. This draft carries 0.02 (r4, review F3: the paired-gain seed
 #   spread); doc/v6-gen1-implementation-2026-10-19.md §WP-C (line 168) still says 0.012 (r3's LEVEL
 #   spread, `MIN_ABS_GAIN_R3`), while the same document's §WP-F says 0.02. The two cannot both be the
@@ -118,6 +126,12 @@ required_measurements = [
   "eval.s50_tree_gold_accept_frac.mathlib", "eval.s50_tree_gold_accept_frac.p2m",
   "eval.s50_tree_gold_accept_frac.ns_euler", "eval.s50_tree_gold_accept_frac.init",
   "eval.s50_tree_gold_accept_frac.std",
+  # R11's other half (WP-P3, 2026-10-25): the tree view's CORRUPT control per slice
+  # (tools/measure/tree_gold_control.py --source sidecar --corrupt K -> controls/<slice>/tree_corrupt/);
+  # accepting a near miss, leaving one unanswered, or absent, and a4 is UNREAD on the slice
+  "eval.s50_tree_corrupt_accepted.mathlib", "eval.s50_tree_corrupt_accepted.p2m",
+  "eval.s50_tree_corrupt_accepted.ns_euler", "eval.s50_tree_corrupt_accepted.init",
+  "eval.s50_tree_corrupt_accepted.std",
   # R8: the ratio A2's clip_norm is rescaled by, measured on an A0 trunk checkpoint before A2 launches
   "train.a2_clip_ratio_median",
   # WP-H: the A1 bridge check (X-080, ruling (9)) on the mathlib slice — a1 vs v5e `none`
@@ -165,7 +179,9 @@ AN ARM IS UNREAD, and its verdict is `undecided`, if any of the following holds:
   than `corrupt_accepted_max`, or either control is absent (`controls/<slice>/`) — controls are per
   (VIEW, slice) (R11): the text arms share the text view's set, and a4 (the tree view) is UNREAD on a
   slice unless that slice's TREE gold control (`tt.gold_control`, the renderer -> tree_print ->
-  kernel-mode verify path) also accepts at least `gold_accept_frac_min`. Which arms are tree arms
+  kernel-mode verify path) also accepts at least `gold_accept_frac_min` AND its TREE corrupt control
+  (near misses of each gold tree, a pointer leaf moved to another slot) accepts at most
+  `corrupt_accepted_max` with every near miss judged. Which arms are tree arms
   is `tree_arms` (and any arm drawn by a TreeSampler); a tree arm unread on its own control leaves
   the other arms read.
 
@@ -250,7 +266,7 @@ bridge_tolerance = 0.02                                    # the deck's "within 
 bridge_reference = "s43f none e100"                        # [S43f]'s none, seed 1, epoch 100 — its sampler must EQUAL a1's (the scorer refuses otherwise): the l1seq re-draw (x064_draws/l1seq160/full1000) for an l1seq a1, the parallel headline (s43f_v1/score-headline) for a parallel one
 bridge_ci_decides = false                                  # R10 (2026-10-20): AS BUILT — |mean| <= bridge_tolerance decides over the statement-identical carried rows minus floor-solved targets; bridge_ci_inside is reported only (the scorer never gates on it)
 # ── R11 (2026-10-20): controls per (view, slice) — the text view's per slice above; A4's tree view its own
-control_views = { text = "controls/<slice>/{gold,corrupt} via v5e-score (eval.s50_gold_accept_frac.<slice>, eval.s50_corrupt_accepted.<slice>)", tree = "tools/measure/tree_gold_control.py --source sidecar per slice, read by tt-score (tt.gold_control)" }
+control_views = { text = "controls/<slice>/{gold,corrupt} via v5e-score (eval.s50_gold_accept_frac.<slice>, eval.s50_corrupt_accepted.<slice>)", tree = "tools/measure/tree_gold_control.py --source sidecar per slice, read by tt-score (tt.gold_control) and v5e-score (eval.s50_tree_gold_accept_frac.<slice>); its corrupt half --corrupt K per slice -> controls/<slice>/tree_corrupt/, read by v5e-score (eval.s50_tree_corrupt_accepted.<slice>)" }
 # ── R8 (2026-10-20): A2 (pad_norm = "content") — measure, then rescale; A2 launches only after the ratio is recorded
 a2_clip_norm_rule = "1.0 x median D_base/D_content on an A0 trunk checkpoint, measured before launch"
 a2_clip_norm_base = 1.0                                    # A0's clip_norm (configs/base.toml), the factor the ratio multiplies
