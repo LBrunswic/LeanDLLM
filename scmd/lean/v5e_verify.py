@@ -415,6 +415,14 @@ class MemoryPolicy:
     family_caps: Mapping[str, tuple[int, int, int]] = field(default_factory=lambda: dict(FAMILY_CAPS))
     family_need_gb: Mapping[str, float] = field(default_factory=lambda: dict(FAMILY_NEED_GB))
 
+    def __post_init__(self) -> None:
+        # WP-M V11-02: a heavy worker cannot be given more than the slice all workers share; without
+        # this, `--heavy-cap-gb 64` alone lifted the P2M refusal and ran 64 GB workers in a 24 GB slice
+        if self.heavy_cap_gb > self.slice_cap_gb:
+            raise VerifyError(f"--heavy-cap-gb {self.heavy_cap_gb} is above --slice-cap-gb "
+                              f"{self.slice_cap_gb}: a heavy worker would be killed by its own slice; "
+                              "raise the slice cap with it (P2M: --heavy-cap-gb 64 --slice-cap-gb 64)")
+
     def caps_for(self, family: str) -> tuple[int, int, int]:
         c, h, s = self.family_caps.get(family, self.family_caps["other"])
         return min(c, self.cap_gb), min(h, self.heavy_cap_gb), min(s, self.slice_cap_gb)

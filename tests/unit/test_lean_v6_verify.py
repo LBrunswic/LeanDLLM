@@ -85,6 +85,20 @@ def test_p2m_needs_and_is_capped_at_64_gb_the_measured_62_1_ceiling_rounded_to_r
     assert VV.MemoryPolicy(24, 64, 64).too_heavy(T_P2M.module) is None
 
 
+
+def test_a_heavy_cap_above_the_slice_cap_is_refused_at_construction():
+    """WP-M V11-02 (filed): `too_heavy` compared the family's need with the HEAVY cap only, so
+    `--heavy-cap-gb 64` alone (slice at its default 24) lifted the P2M refusal and handed scmd-bench
+    caps {24, 64, 24} — 64 GB workers inside a 24 GB slice, killed by the slice, bisected and recorded
+    `unverified` at Lean-hours of cost, the very thing the up-front refusal exists to avoid. scmd-bench
+    checks slice >= heavy only for a spec file's elab caps, not for rowcheck's overrides. Refused here,
+    where the run's maxima are fixed; equal caps are a legal regime (P2M's own 64/64)."""
+    with pytest.raises(VV.VerifyError, match="--heavy-cap-gb 64.*--slice-cap-gb 24"):
+        VV.MemoryPolicy(cap_gb=24, heavy_cap_gb=64, slice_cap_gb=24)
+    assert VV.MemoryPolicy(cap_gb=24, heavy_cap_gb=64, slice_cap_gb=64).too_heavy(T_P2M.module) is None
+    assert VV.MemoryPolicy(cap_gb=8, heavy_cap_gb=24, slice_cap_gb=24).caps_for("mathlib") == (8, 16, 24)
+
+
 def test_a_p2m_candidate_is_refused_up_front_as_module_too_heavy_and_never_reaches_the_oracle():
     o = FakeOracle()
     res = VV.verify([(T_P2M, ":= rfl"), (T_MATH, ":= rfl")], check=o, memory=VV.MemoryPolicy())
