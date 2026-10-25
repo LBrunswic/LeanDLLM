@@ -107,6 +107,27 @@ def test_the_narrowed_native_rule_still_refuses_every_option_and_escape_spelling
     assert VV.text_guard(proof) is not None
 
 
+
+@pytest.mark.parametrize("proof", [
+    ":= by bv_decide", ":= by bv_decide?", ":= by bv_check \"proof.lrat\"",
+    ":= by\n  set_option debug.byAsSorry true in\n  simp", ":= by simp\n/-", ":= by simp /- a /- b -/",
+])
+def test_the_guard_refuses_what_only_the_audit_used_to_catch(proof):
+    """WP-M V11-06 (filed): `bv_decide`/`bv_check` reach `Lean.ofReduceBool` and `debug.byAsSorry`
+    reaches `sorryAx`, so only the axiom audit refused them; an unterminated `/-` could swallow the
+    appended `#eval` audit. 0 of the v6a release's 846,326 ok gold proofs contain any of them
+    (`tools/measure/v6_text_guard_calib.py`), so the cheap first line now refuses them too."""
+    assert VV.text_guard(proof) is not None
+
+
+@pytest.mark.parametrize("proof", [
+    ":= by bv_omega", ":= by simp /- a remark -/", ":= by\n  /-- doc -/\n  simp", ":= by simp -- note",
+    ":= by simp /- a /- nested -/ remark -/",
+])
+def test_the_v11_06_rules_pass_balanced_comments_and_other_bitvector_tactics(proof):
+    assert VV.text_guard(proof) is None
+
+
 def test_native_is_an_option_spelling_not_a_forbidden_identifier_piece():
     """The narrowing itself (V11-05 B): the bare piece is out of the token set, the option spellings
     are the `NATIVE_OPTION` pattern, and the guard names which rule fired."""

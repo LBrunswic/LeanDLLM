@@ -132,11 +132,15 @@ AUDIT_TAG = "SCMD_AXIOM_AUDIT"
 #: do` — and per family mathlib 1 / init 0 / std 0 / ns_euler 0 / p2m 0 (the v5e-era rule refused 30
 #: there: mathlib 1, ns_euler 29 = 26 `native` pieces + 3 `0 + nativeLinear` arithmetic, V11-04). The
 #: v5e release's 186,012 gave the same single refusal (2026-10-04). The audit is the check of record.
+#:
+#: WP-M V11-06 (2026-10-25): `bv_decide`/`bv_decide?`/`bv_check` (they reach `Lean.ofReduceBool`) and
+#: `byAsSorry` (`set_option debug.byAsSorry`, reaching `sorryAx`) passed this guard, leaving the audit
+#: as their only line; 0 v6a gold proofs use them, so they are tokens now (counted in the calibration).
 FORBIDDEN_TOKENS: frozenset[str] = frozenset({
     "sorry", "admit", "sorryAx", "native_decide", "ofReduceBool", "ofReduceNat",
     "trustCompiler", "skipKernelTC", "axiom", "opaque", "implemented_by", "extern",
     "#exit", "#eval", "run_cmd", "run_tac", "run_elab", "run_meta", "elab", "elab_rules",
-    "macro", "macro_rules", "syntax"})
+    "macro", "macro_rules", "syntax", "bv_decide", "bv_decide?", "bv_check", "byAsSorry"})
 #: The `native` decide option, every spelling the oracle would take as one (V11-05 B): the config item
 #: `+native` (whitespace tolerated, `«native»` too, never `0 + nativeLinear x`: the piece must END there
 #: — WP-M V11-04, the old whitespace-stripped substring check refused that arithmetic), and `native :=`
@@ -513,7 +517,7 @@ def proof_sha(text: str) -> str:
 # ══ the guards ═══════════════════════════════════════════════════════════════════════════════════
 def text_guard(proof: str) -> str | None:
     """The first forbidden token in `proof`, else the `native` option spelling (`+native` or
-    `native :=`), or None. Tokens are Lean identifiers split at dots, so `Lean.ofReduceBool` and
+    `native :=`), else `/-` for an unterminated block comment, or None. Tokens are Lean identifiers split at dots, so `Lean.ofReduceBool` and
     `«sorry»` are caught and `sorry_free_lemma` is not."""
     for m in _IDENT.finditer(proof):
         tok = m.group(0)
@@ -529,6 +533,10 @@ def text_guard(proof: str) -> str | None:
     m = NATIVE_OPTION.search(proof)
     if m is not None:
         return "+native" if m.group(0).startswith("+") else "native :="
+    # V11-06: an unterminated block comment could swallow what is appended after the proof (the
+    # `#eval` axiom audit); counted, so nesting balances (0 of 846,326 v6a gold proofs are unbalanced)
+    if proof.count("/-") > proof.count("-/"):
+        return "/-"
     return None
 
 

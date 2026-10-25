@@ -40,7 +40,11 @@ from scmd.lean import v5e_verify as VV  # noqa: E402
 #: The text guard as it stood before 2026-10-25 (v5e calibration; `scmd/lean/v5e_verify.py` at
 #: ca3d5ef): the bare piece `native` forbidden, and `+native` refused as a whitespace-stripped
 #: substring. Frozen here so the recalibration states what moved; never used to verify anything.
-LEGACY_TOKENS = frozenset(VV.FORBIDDEN_TOKENS | {"native"})
+LEGACY_TOKENS = frozenset({
+    "sorry", "admit", "sorryAx", "native_decide", "native", "ofReduceBool", "ofReduceNat",
+    "trustCompiler", "skipKernelTC", "axiom", "opaque", "implemented_by", "extern",
+    "#exit", "#eval", "run_cmd", "run_tac", "run_elab", "run_meta", "elab", "elab_rules",
+    "macro", "macro_rules", "syntax"})
 
 
 def legacy_guard(proof: str) -> str | None:
