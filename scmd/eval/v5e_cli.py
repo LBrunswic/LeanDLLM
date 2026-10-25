@@ -1424,12 +1424,17 @@ def identical_keys(entry: Mapping[str, Any]) -> list[str] | None:
     return sorted(str(e["key"]) for e in ce if e.get("stmt_identical") is True)
 
 
-def load_controls(campaign: Path, slice_key: str) -> dict[str, Any]:
+def load_controls(campaign: Path, slice_key: str, *, prefix: str = "") -> dict[str, Any]:
     """`controls/<slice>/{gold,corrupt}/` (the `v5e-draw --gold` / `--gold-corrupt K` jobs over the
     slice's population) joined to `controls/<slice>/{gold,corrupt}.verdicts.jsonl` — [S43f]'s
     layout with the SLICE where [S43f] had the arm (`controls/<arm>/…`): the v6 arms that share a
     view decode a gold proof identically, so one control per (view, slice) is the control. A kind
-    whose draws or verdicts are absent is absent from the result (the scorer fails it)."""
+    whose draws or verdicts are absent is absent from the result (the scorer fails it).
+
+    `prefix` (WP-P6): another VIEW's controls beside the text view's — `"dv_"` reads A6's,
+    `controls/<slice>/dv_{gold,corrupt}/` and `dv_{gold,corrupt}.verdicts.jsonl`
+    (`v5e_score.DV_CONTROL_PREFIX`). Each kind records the `view_id` its manifest names, which the
+    scorer matches to the arms the control gates (R11: controls are per (view, slice))."""
     from scmd.eval.v5e_draw import read_draws
     from scmd.eval.v5e_score import ACCEPTED, DECODE_ERROR, UNVERIFIED, verdict_of
     from scmd.lean.v5e_verify import read_verdicts
@@ -1437,7 +1442,7 @@ def load_controls(campaign: Path, slice_key: str) -> dict[str, Any]:
     base = Path(campaign) / "controls" / slice_key
     out: dict[str, Any] = {}
     for kind in ("gold", "corrupt"):
-        d, vf = base / kind, base / f"{kind}.verdicts.jsonl"
+        d, vf = base / f"{prefix}{kind}", base / f"{prefix}{kind}.verdicts.jsonl"
         if not (d / "draws.jsonl").is_file() or not (d / "manifest.json").is_file() or not vf.is_file():
             continue
         man = json.loads((d / "manifest.json").read_text("utf-8"))
@@ -1458,7 +1463,7 @@ def load_controls(campaign: Path, slice_key: str) -> dict[str, Any]:
         out[kind] = {**{k: int(cnt[k]) for k in ("n", "accepted", "decode_errors", "unverified",
                                                   "excluded")},
                      "population_sha": man.get("population_sha"), "gold": man.get("gold"),
-                     "source": str(d)}
+                     "view_id": man.get("view_id"), "source": str(d)}
     return out
 
 
@@ -1553,6 +1558,10 @@ def _cmd_v5e_score(args: argparse.Namespace) -> int:
     # A1 bridge's reference campaign (read when given; the stage decides whether it is required).
     if gate.get("gold_accept_frac_min") is not None:
         detail["controls"] = load_controls(camp, pkey)
+    # WP-P6: A6's view's controls (`controls/<slice>/dv_{gold,corrupt}/`), read by the scorer iff the
+    # stage has a DV arm (`v5e_score.dv_control_rows`); always loaded, absent is empty
+    from scmd.eval.v5e_score import DV_CONTROL_PREFIX
+    detail["dv_controls"] = load_controls(camp, pkey, prefix=DV_CONTROL_PREFIX)
     bref = str(getattr(args, "bridge_reference", "") or "")
     if bref:
         b = load_bridge_reference(bref, column=str(getattr(args, "bridge_reference_column", "")
@@ -1576,7 +1585,7 @@ def _cmd_v5e_score(args: argparse.Namespace) -> int:
         if j.source_dir:
             inputs += [Path(j.source_dir) / "draws.jsonl", Path(j.source_dir) / "manifest.json"]
     cbase = camp / "controls" / pkey
-    for kind in ("gold", "corrupt"):
+    for kind in ("gold", "corrupt", f"{DV_CONTROL_PREFIX}gold", f"{DV_CONTROL_PREFIX}corrupt"):
         inputs += [cbase / kind / "draws.jsonl", cbase / kind / "manifest.json",
                    cbase / f"{kind}.verdicts.jsonl"]
     inputs += [floor_p, tgc, tcc] + ([Path(bref)] if bref else [])
@@ -1590,6 +1599,10 @@ def _cmd_v5e_score(args: argparse.Namespace) -> int:
             cvf = cbase / f"{kind}.verdicts.jsonl"
             if cvf.is_file():
                 rule_files.append(verdict_rule(cvf, f"control:{kind}"))
+    for kind in ("gold", "corrupt"):          # A6's controls, under the same accept rule (WP-P6)
+        cvf = cbase / f"{DV_CONTROL_PREFIX}{kind}.verdicts.jsonl"
+        if cvf.is_file():
+            rule_files.append(verdict_rule(cvf, f"control:{DV_CONTROL_PREFIX}{kind}"))
     detail["accept_rule"] = rule_files
     try:
         rows = stage_keys(s43f_measurements(detail, gate, stage=args.stage), args.stage)

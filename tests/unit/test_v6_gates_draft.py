@@ -321,6 +321,8 @@ def _sampler_of(arm: str, override: dict | None = None) -> dict:
                                          _class_entry("dv") if arm == "a6" else L1SEQ)
 
 
+#: WP-P6: the text view every arm but a6 is drawn on (the population fixture's), and A6's own
+TEXT_VIEW, DV_VIEW = "v" * 64, "d" * 64
 #: every labelled arm of the draft (`arms` and a1b, the control outside the family) and the draws of
 #: 40 it solves on every target by default: a4 is the winner, every other arm ties a0
 SOLVED = {"a0": 1, "a1": 1, "a1b": 1, "a2": 1, "a4": 4, "a5": 1, "a6": 1, "a8": 1}
@@ -416,14 +418,17 @@ def _verdict_meta(path, rule):
 def _draft_campaign(tmp_path, *, ref_sampler="l1seq/steps=512/T=0.7", ref_a1_offset=0,
                     with_controls=True, corrupt_accepts=0, sampler_of=None,
                     tree_control="default", solved=None, rule="on", draws_base=True, ptr=True,
-                    reads=(STAGE,), stage=STAGE, tree_corrupt="default"):
+                    reads=(STAGE,), stage=STAGE, tree_corrupt="default", dv_controls="default"):
     """A synthetic one-seed v6 campaign on the mathlib slice: every labelled arm (`SOLVED`: the
     family a0/a1/a2/a4/a5/a6/a8 and the control a1b; 40 draws each, a5 and a6 under their own sampler
     classes), an
     ablated a0 job, the slice's gold/corrupt controls, a4's TREE gold control
     (`controls/mathlib/tree_gold/control.json`, R11; None = absent, a dict = that doc), a
     population fixture whose mathlib entry carries `carry_entries`, and a reference
-    per_target.jsonl for the bridge. Every job records its arm's REAL tier (`_tier_of`) and the
+    per_target.jsonl for the bridge. WP-P6: a6 is read INSIDE this campaign — its jobs record A6's
+    view (`DV_VIEW`, every other job the text view's), and the slice carries A6's own gold/corrupt
+    controls (`controls/mathlib/dv_{gold,corrupt}/`, R11; `dv_controls=None` = absent, or a
+    `{kind: (accepted, overrides)}` map). Every job records its arm's REAL tier (`_tier_of`) and the
     checkpoint record the REAL `_checkpoint` builds for the read each stage in `reads` names
     (`READ_OF_STAGE`, or a `which` of `_checkpoint_record` directly: "mid" is the trunk's own
     epoch-E1 checkpoint); the jobs of several reads share one draws/ tree, as a real campaign's
@@ -481,8 +486,10 @@ def _draft_campaign(tmp_path, *, ref_sampler="l1seq/steps=512/T=0.7", ref_a1_off
                     v = ("accepted" if ok else "refused_citation" if (shared and j < solved) else "rejected")
                     verdicts.append({"target": tname, "proof_sha": proof_sha(txt), "verdict": v,
                                      **({"base": bdg} if bdg is not None else {})})
-            # every job records the VIEW's arm as `none` (X-074's shape); the tier tells them apart
+            # every job records the VIEW's arm as `none` (X-074's shape); the tier tells them apart,
+            # and A6's jobs its own view (WP-P6)
             _write_job(d, rows, {"arm": "none", "seed": 1, "draw_identity": "h|cuda:0|c",
+                                 "view_id": DV_VIEW if arm == "a6" else TEXT_VIEW,
                                  "population_sha": sha, "run_tier": _tier_of(arm),
                                  "sampler": _sampler_of(arm, sampler_of),
                                  "checkpoint": ck,
@@ -510,9 +517,28 @@ def _draft_campaign(tmp_path, *, ref_sampler="l1seq/steps=512/T=0.7", ref_a1_off
                 rows[-1].update(cb)
                 vs.append({"target": tname, "proof_sha": proof_sha(txt),
                            "verdict": "accepted" if acc else "rejected", **cb})
-            _write_job(cdir / kind, rows, {"gold": kind, "population_sha": sha})
+            _write_job(cdir / kind, rows, {"gold": kind, "population_sha": sha, "view_id": TEXT_VIEW})
             (cdir / f"{kind}.verdicts.jsonl").write_text("".join(json.dumps(v) + "\n" for v in vs))
             _verdict_meta(cdir / f"{kind}.verdicts.jsonl", rule)
+    if dv_controls is not None:
+        # WP-P6: A6's view's controls, as `v5e-draw --sampler dv --gold` / `--gold-corrupt 4` on A6's
+        # config write them (manifest `gold`, `view_id` A6's), verified under the stanza's rule
+        cdir = camp / "controls" / "mathlib"
+        spec = {"gold": (40, {}), "corrupt": (0, {})} if dv_controls == "default" else dv_controls
+        for kind, (n_acc, over) in spec.items():
+            rows, vs = [], []
+            for i, tname in enumerate(names):
+                txt = f"dv {kind} {tname}"
+                cb = {"base": "e" * 16} if rule == "on" else {}
+                rows.append({"target": tname, "draw": 0, "text": txt, "proof_sha": proof_sha(txt),
+                             "decode_error": None, **cb})
+                vs.append({"target": tname, "proof_sha": proof_sha(txt),
+                           "verdict": "accepted" if i < n_acc else "rejected", **cb})
+            man = {"gold": "gold" if kind == "gold" else "corrupted_gold x4", "population_sha": sha,
+                   "view_id": DV_VIEW, **over}
+            _write_job(cdir / f"dv_{kind}", rows, man)
+            (cdir / f"dv_{kind}.verdicts.jsonl").write_text("".join(json.dumps(v) + "\n" for v in vs))
+            _verdict_meta(cdir / f"dv_{kind}.verdicts.jsonl", rule)
     if tree_control is not None:
         tdir = camp / "controls" / "mathlib" / "tree_gold"
         tdir.mkdir(parents=True)
@@ -791,6 +817,40 @@ def test_a4_without_a_passing_tree_corrupt_control_is_unread_and_the_text_arms_a
                                tmp_path / "m2" / "o")[1]["eval.s50_tree_corrupt_accepted.mathlib"]["source"]
 
 
+def test_a6_is_read_against_a0_inside_the_campaign_only_through_its_own_views_controls(tmp_path):
+    """WP-P6: a6 sits in the main campaign beside a0 (WP-P5 had put it in its own, where nothing could
+    pair it) and is decided by the single-run rule against a0 — but only on a slice whose A6 gold AND
+    corrupt controls (`controls/<slice>/dv_{gold,corrupt}/`, A6's view) pass. Absent, failing, of
+    another population, or the text view's controls in their place, and a6 alone is UNREAD; the text
+    and tree arms are read as before. a6 and a8 are made winners so each has a verdict to keep."""
+    win = {"a6": 4, "a8": 4}
+    argv, names = _draft_campaign(tmp_path / "ok", solved=win)
+    rc, rows = _score(argv, tmp_path / "ok" / "o")
+    g, c = rows["eval.s50_dv_gold_accept_frac.mathlib"], rows["eval.s50_dv_corrupt_accepted.mathlib"]
+    assert (g["measured"], g["verdict"], c["measured"], c["verdict"]) == (1.0, "pass", 0, "pass")
+    assert rows["eval.s50_single_verdict.a6"]["measured"] == "better" and rc == 0
+    assert rows["eval.s50_paired_gain.a6.seed1"]["measured"] > 0
+    cases = {"absent": (None, "dv_gold.mathlib"),
+             "gold_below": ({"gold": (38, {}), "corrupt": (0, {})}, "dv_gold.mathlib"),
+             "near_miss_accepted": ({"gold": (40, {}), "corrupt": (1, {})}, "dv_corrupt.mathlib"),
+             "another_population": ({"gold": (40, {"population_sha": "e" * 64}), "corrupt": (0, {})},
+                                    "dv_gold.mathlib"),
+             "the_text_views": ({"gold": (40, {"view_id": TEXT_VIEW}), "corrupt": (0, {"view_id": TEXT_VIEW})},
+                                "dv_gold.mathlib"),
+             "gold_in_the_corrupt_place": ({"gold": (40, {}), "corrupt": (0, {"gold": "gold"})},
+                                           "dv_corrupt.mathlib")}
+    for why, (dvc, reason) in cases.items():
+        d = tmp_path / why
+        argv, _ = _draft_campaign(d, solved=win, dv_controls=dvc)
+        rc, rows = _score(argv, d / "o")
+        v6 = rows["eval.s50_single_verdict.a6"]
+        assert v6["measured"] == "undecided" and reason in v6["source"], (why, v6["source"])
+        assert rows["eval.s50_single_verdict.a8"]["measured"] == "better", why
+        assert rows["eval.s50_single_verdict.a4"]["measured"] == "better", why
+        assert rows["eval.s50_gold_accept_frac.mathlib"]["verdict"] == "pass", why
+        assert rc == 1, why
+
+
 def test_a_draw_or_verdict_file_that_disagrees_with_its_sha256_sidecar_leaves_every_arm_unread(tmp_path):
     """#23: a write-time `<file>.sha256` sidecar beside a draw or verdict file is checked; a match is
     recorded as verified in measurements.json, a mismatch (the file changed after its writer hashed
@@ -852,8 +912,16 @@ def test_s50_refuses_verdicts_not_produced_under_the_citation_check(tmp_path):
     argv, _ = _draft_campaign(tmp_path / "on")
     rc, rows = _score(argv, tmp_path / "on" / "o")
     ar = rows["eval.s50_accept_rule"]
-    assert ar["verdict"] == "pass" and ar["measured"]["by_rule"] == {"on": 3} and rc == 0
-    assert {f["role"] for f in ar["measured"]["files"].values()} == {"verdicts", "control:gold", "control:corrupt"}
+    assert ar["verdict"] == "pass" and ar["measured"]["by_rule"] == {"on": 5} and rc == 0
+    # WP-P6: A6's controls (`controls/<slice>/dv_*`) are read under the same accept rule
+    assert {f["role"] for f in ar["measured"]["files"].values()} == {
+        "verdicts", "control:gold", "control:corrupt", "control:dv_gold", "control:dv_corrupt"}
+    # ... so an A6 control verified under the old rule refuses the campaign, as any verdict file does
+    d = tmp_path / "dv_off"
+    argv, _ = _draft_campaign(d)
+    _verdict_meta(d / "c" / "controls" / "mathlib" / "dv_gold.verdicts.jsonl", "off")
+    with pytest.raises(SystemExit, match="verify_citations"):
+        main([*argv, "--out", str(d / "o")])
 
 
 def test_s50_looks_each_draw_up_under_its_own_base(tmp_path):

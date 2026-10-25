@@ -35,6 +35,11 @@ TWO ADDITIONS FOR THE v6 DRAFT (WP-O, 2026-10-24), neither of which changes a pr
     `<file>.sha256` sidecar beside it, when present, must match (`provenance_of`,
     `provenance_row`). The section "I/O helpers" below is the only code here that reads a file; it
     is a function of the file bytes and nothing else.
+AND A6 INSIDE THE MAIN CAMPAIGN (WP-P6, 2026-10-25): an arm read through A6's DV view (the stanza's
+`dv_arms`, or any arm drawn by a `DvSampler`) is UNREAD on a slice unless that slice's A6 gold AND
+corrupt controls (`controls/<slice>/dv_{gold,corrupt}/`, `dv_control_rows`) pass on A6's view — the
+tree rule, for A6's view; the text controls are refused where they are A6's. So a6 pairs with a0
+target by target in ONE campaign, as every other arm of the Holm family does.
 """
 from __future__ import annotations
 
@@ -741,15 +746,46 @@ def bridge_check(job: Job | None, bridge: Mapping[str, Any] | None, names: Seque
     return out
 
 
+def _control_problems(r: Mapping[str, Any], kind: str, pop_sha: str) -> tuple[list[str], int, str]:
+    """`(problems, n, detail)` of one `load_controls` record — what makes a gold or corrupt control
+    no evidence (another population, nothing scored, a near miss left unanswered), shared by the text
+    view's controls (`control_rows`) and A6's (`dv_control_rows`)."""
+    problems = []
+    if r.get("population_sha") != pop_sha:
+        problems.append(f"drawn over population {str(r.get('population_sha'))[:16]}, not "
+                        f"{pop_sha[:16]}")
+    n = int(r.get("n", 0))
+    if n == 0:
+        problems.append("zero scored records")
+    n_de, n_unv = int(r.get("decode_errors", 0)), int(r.get("unverified", 0))
+    if kind == "corrupt" and (n_de or n_unv):
+        # WP-M X3-g01: `accepted <= corrupt_accepted_max` is evidence only over near misses the
+        # verifier ANSWERED; one that did not decode (a raising corruption is ONE record for
+        # its target) or was never answered is no rejection, and all of them would pass at 0.
+        # (The counts read as `detail` below reads them; `load_controls` always writes both.)
+        problems.append(f"{n_de} near misses did not decode and {n_unv} were never verified: "
+                        "every scored near miss must reach a verdict")
+    detail = (f"{r.get('accepted', 0)} accepted of {n} ({r.get('decode_errors', 0)} decode errors, "
+              f"{r.get('unverified', 0)} unverified, {r.get('excluded', 0)} excluded: no pointer "
+              f"to move) from {r.get('source')}")
+    return problems, n, detail
+
+
 def control_rows(controls: Mapping[str, Any] | None, slice_key: str, pop_sha: str,
-                 gate: Mapping[str, Any]) -> tuple[list[dict[str, Any]], bool]:
+                 gate: Mapping[str, Any], *, view: str | None = None,
+                 dv_view: str | None = None) -> tuple[list[dict[str, Any]], bool]:
     """The gold (positive) and corrupt (negative) verifier controls of ONE population as rows:
     `eval.s43f_gold_accept_frac.<slice>` (gold proofs accepted over gold records, a decode error or
     an unverified gold a failure) and `eval.s43f_corrupt_accepted.<slice>` (near misses accepted;
     records with no pointer to move are EXCLUDED and counted, never scored). Bounds:
     `gold_accept_frac_min`, `corrupt_accepted_max`. Returns `(rows, valid)`: a control that is
     ABSENT, drawn over another population, or empty (a corrupt control with nothing to corrupt)
-    is a validity failure — the slice is UNREAD — never a silent pass."""
+    is a validity failure — the slice is UNREAD — never a silent pass.
+
+    R11 (WP-P6): these are the TEXT view's controls. A control recorded on A6's view (`dv_view`, the
+    DV arms' jobs' view) is refused here — A6's controls never stand in for the text arms — and one
+    recorded on another view than the text arms' (`view`, when their jobs record exactly one) too.
+    A control that records no view, or a campaign whose text arms record none, is not compared."""
     rows: list[dict[str, Any]] = []
     c = controls or {}
     ok_all = True
@@ -767,24 +803,14 @@ def control_rows(controls: Mapping[str, Any] | None, slice_key: str, pop_sha: st
                              f"draws + {kind}.verdicts.jsonl). A slice without its controls is "
                              "UNREAD, never a silent pass.", False))
             continue
-        problems = []
-        if r.get("population_sha") != pop_sha:
-            problems.append(f"drawn over population {str(r.get('population_sha'))[:16]}, not "
-                            f"{pop_sha[:16]}")
-        n = int(r.get("n", 0))
-        if n == 0:
-            problems.append("zero scored records")
-        n_de, n_unv = int(r.get("decode_errors", 0)), int(r.get("unverified", 0))
-        if kind == "corrupt" and (n_de or n_unv):
-            # WP-M X3-g01: `accepted <= corrupt_accepted_max` is evidence only over near misses the
-            # verifier ANSWERED; one that did not decode (a raising corruption is ONE record for
-            # its target) or was never answered is no rejection, and all of them would pass at 0.
-            # (The counts read as `detail` below reads them; `load_controls` always writes both.)
-            problems.append(f"{n_de} near misses did not decode and {n_unv} were never verified: "
-                            "every scored near miss must reach a verdict")
-        detail = (f"{r.get('accepted', 0)} accepted of {n} ({r.get('decode_errors', 0)} decode errors, "
-                  f"{r.get('unverified', 0)} unverified, {r.get('excluded', 0)} excluded: no pointer "
-                  f"to move) from {r.get('source')}")
+        problems, n, detail = _control_problems(r, kind, pop_sha)
+        cv = r.get("view_id")
+        if cv and dv_view and str(cv) == str(dv_view):
+            problems.append(f"recorded on view {str(cv)[:12]}, the DV arms' view: A6's controls never "
+                            f"stand in for the text arms (R11; A6's are controls/{slice_key}/dv_{kind}/)")
+        elif cv and view and str(cv) != str(view):
+            problems.append(f"recorded on view {str(cv)[:12]}, not the text arms' view {str(view)[:12]} "
+                            "(R11: a control is its view's)")
         if kind == "gold":
             v = None if n == 0 else round(int(r["accepted"]) / n, 6)
             ok = not problems and v is not None and v >= gmin
@@ -1002,6 +1028,125 @@ def tree_corrupt_rows(tc: Mapping[str, Any] | None, slice_key: str, names: Seque
     return [_row(key, acc, cmax, "<=", src, ok)], ok
 
 
+# ══ R11 for A6 (WP-P6): the DV view's own gold and corrupt controls, inside the main campaign ════════
+#: The stanza key naming the arms read through A6's view (the draft: `dv_arms = ["a6"]`; it also holds
+#: them to the DvSampler pins, `SAMPLER_CLASS_ARMS`).
+DV_ARMS_KEY = "dv_arms"
+DV_SAMPLER = "DvSampler"
+#: `controls/<slice>/<prefix><kind>/`: where A6's controls live beside the text view's
+#: (`v5e_cli.load_controls(prefix=)`), written by `v5e-draw --sampler dv --gold` / `--gold-corrupt K`
+#: on A6's config. The text view's are `controls/<slice>/{gold,corrupt}/`, the tree view's
+#: `controls/<slice>/tree_{gold,corrupt}/`.
+DV_CONTROL_PREFIX = "dv_"
+
+
+def dv_arm_labels(jobs: Sequence[Job], gate: Mapping[str, Any]) -> list[str]:
+    """The arms of `gate["arms"]` read through A6's (DV) view: those the stanza declares in `dv_arms`,
+    and — so a DV arm cannot escape its controls by not being declared — every arm whose job (headline
+    or ablated) was drawn by a `DvSampler`. A declared DV arm that is not one of the stanza's arms is
+    a stanza error. `tree_arm_labels`' rule; call after `label_jobs`."""
+    arms = [str(a) for a in gate["arms"]]
+    declared = [str(a) for a in (gate.get(DV_ARMS_KEY) or ())]
+    bad = [a for a in declared if a not in arms]
+    if bad:
+        raise ScoreError(f"{DV_ARMS_KEY} {bad} are not among the stanza's arms {arms}")
+    seen = {j.label.split("+", 1)[0] for j in jobs
+            if ((j.manifest or {}).get("sampler") or {}).get("class") == DV_SAMPLER}
+    return sorted((set(declared) | seen) & set(arms))
+
+
+def views_of(jobs: Sequence[Job], labels: Sequence[str], *, inside: bool = True) -> list[str]:
+    """The `view_id`s the jobs of `labels` (or, `inside=False`, of every OTHER label) recorded."""
+    want = set(labels)
+    return sorted({str(j.manifest["view_id"]) for j in jobs
+                   if ((j.label.split("+", 1)[0] in want) is inside) and (j.manifest or {}).get("view_id")})
+
+
+def dv_control_rows(controls: Mapping[str, Any] | None, slice_key: str, pop_sha: str,
+                    gate: Mapping[str, Any], dv_arms: Sequence[str],
+                    dv_views: Sequence[str]) -> tuple[list[dict[str, Any]], dict[str, bool]]:
+    """R11 for A6 (WP-P6): A6's view's gold (positive) and corrupt (negative) controls on ONE slice,
+    as `eval.s43f_dv_gold_accept_frac.<slice>` (>= `gold_accept_frac_min`) and
+    `eval.s43f_dv_corrupt_accepted.<slice>` (<= `corrupt_accepted_max`). `controls` is
+    `v5e_cli.load_controls(campaign, slice, prefix=DV_CONTROL_PREFIX)`: `controls/<slice>/dv_gold/` and
+    `dv_corrupt/` (the `v5e-draw --gold` / `--gold-corrupt K` jobs on A6's config, which decode A6's
+    gold through `decode2.decode_proof_dv` exactly as an A6 draw is decoded) and their verdicts.
+    Returns `(rows, {kind: valid})`; a kind not valid leaves every DV arm UNREAD on the slice (the
+    caller's `arm_unread`), never the text or tree arms. REFUSED — a validity failure, never a pass —
+    when the control is absent or the stanza pre-registers no bound for it; was drawn over another
+    population; records no view, or another view than the DV arms' jobs (`dv_views`: exactly one, or
+    the arms' own view cannot be named) — the text view's controls never stand in; is the other kind
+    (a corrupt control in the gold place, or the gold in the corrupt); scored nothing; or — the
+    corrupt one — left a near miss undecoded or unanswered (WP-M X3-g01); or is below its bar."""
+    rows: list[dict[str, Any]] = []
+    ok_by: dict[str, bool] = {}
+    c = controls or {}
+    arms_s = ", ".join(dv_arms)
+    view_problem = (None if len(dv_views) == 1 else
+                    "the DV arms' jobs record no view_id, so no control can be matched to their view"
+                    if not dv_views else
+                    f"the DV arms' jobs record {len(dv_views)} views {[v[:12] for v in dv_views]}: one "
+                    "control set cannot be theirs")
+    for kind in ("gold", "corrupt"):
+        gold = kind == "gold"
+        key = (f"eval.s43f_dv_gold_accept_frac.{slice_key}" if gold
+               else f"eval.s43f_dv_corrupt_accepted.{slice_key}")
+        bkey = "gold_accept_frac_min" if gold else "corrupt_accepted_max"
+        tol = ">=" if gold else "<="
+        d = f"controls/{slice_key}/{DV_CONTROL_PREFIX}{kind}/"
+        if gate.get(bkey) is None:
+            ok_by[kind] = False
+            rows.append(_row(key, None, None, tol,
+                             f"[m] REFUSED: DV arm(s) {arms_s} under a stanza that pre-registers no "
+                             f"`{bkey}`: R11's A6 {kind} control has no bound to be read against, so the "
+                             "DV arm(s) are UNREAD.", False))
+            continue
+        bound = float(gate[bkey]) if gold else int(gate[bkey])
+        r = c.get(kind)
+        if not r:
+            ok_by[kind] = False
+            flag = "--gold" if gold else "--gold-corrupt K"
+            rows.append(_row(key, None, bound, tol,
+                             f"[m] MISSING: no A6 {kind} control for slice {slice_key!r} ({d} draws + "
+                             f"{DV_CONTROL_PREFIX}{kind}.verdicts.jsonl; written by v5e-draw --sampler dv "
+                             f"{flag} on A6's config --population-key {slice_key}). R11: DV arm(s) "
+                             f"{arms_s} are UNREAD on this slice; the text view's controls never stand in.",
+                             False))
+            continue
+        problems, n, detail = _control_problems(r, kind, pop_sha)
+        cv = r.get("view_id")
+        if view_problem:
+            problems.append(view_problem)
+        elif not cv:
+            problems.append("the control records no view_id: it cannot be matched to the DV arms' view")
+        elif str(cv) != dv_views[0]:
+            problems.append(f"view {str(cv)[:12]}, not the DV arms' view {dv_views[0][:12]} (R11: a "
+                            "control is its view's; the text view's never stand in for A6)")
+        gk = str(r.get("gold") or "")
+        if gold and gk != "gold":
+            problems.append(f"a {gk!r} control, not the gold one ({d})")
+        if not gold and not gk.startswith("corrupted_gold"):
+            problems.append(f"a {gk!r} control, not the corrupt one (--gold-corrupt K, {d})")
+        if gold:
+            v = None if n == 0 else round(int(r.get("accepted", 0)) / n, 6)
+            ok = not problems and v is not None and v >= bound
+            what = "positive control: each target's gold proof, decoded as an A6 draw is"
+        else:
+            v = int(r.get("accepted", 0))
+            ok = not problems and v <= bound
+            what = ("negative control: near misses of each gold (an entry pointer moved to another "
+                    "shown entry), none of which may verify")
+        src = (f"[m] R11, A6's VIEW's {what}, on slice {slice_key!r}: {detail}; view {str(cv)[:12]}. "
+               f"Gates DV arm(s) {arms_s} only.")
+        if problems:
+            src += " REFUSED: " + "; ".join(problems) + "."
+        if not ok:
+            src += f" DV arm(s) {arms_s} are UNREAD on this slice."
+        ok_by[kind] = ok
+        rows.append(_row(key, v, bound, tol, src, ok))
+    return rows, ok_by
+
+
 # ══ S50 #20: the accept rule the evidence was produced under ════════════════════════════════════
 #: The stanza key that pre-registers the verifier's accept rule (the draft: `verify_citations = "on"`).
 #: Absent (every pre-S50 stanza): no row, nothing refused.
@@ -1135,6 +1280,8 @@ def s43f_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any], *,
                         arm exists (`tree_arm_labels`)
       · `tree_corrupt`— R11: the slice's TREE corrupt control (`load_tree_control` of the
                         `--corrupt` control.json), read iff a tree arm exists (`tree_corrupt_rows`)
+      · `dv_controls` — WP-P6: the slice's A6 gold/corrupt controls (`v5e_cli.load_controls(prefix=
+                        "dv_")`), read iff a DV arm exists (`dv_arm_labels`, `dv_control_rows`)
       · `provenance`  — #23: `provenance_of(every input file)`; absent = no row
       · `accept_rule` — S50 #20: `[v5e_cli.verdict_rule(file)]` over every verdict file read; read
                         iff the stanza sets `verify_citations` (`accept_rule_row`)
@@ -1323,8 +1470,15 @@ def s43f_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any], *,
     # ── WP-H: the verifier controls of THIS population (v6: one per slice) ──────────────────────
     # Declared by `gold_accept_frac_min` (the v6 draft; [S43f]/[S43h] declare no such key and are
     # unchanged). Absent, mismatched or empty controls fail validity: every arm is UNREAD.
+    # WP-P6: the arms read through A6's view, and the views each side's jobs recorded — the text
+    # controls are refused if they are A6's, and A6's are read for the DV arms below
+    d_arms = dv_arm_labels(jobs, gate)
+    d_views = views_of(jobs, d_arms)
+    t_views = views_of(jobs, d_arms, inside=False)
     if gate.get("gold_accept_frac_min") is not None:
-        crow, cok = control_rows(detail.get("controls"), pop_key, str(pop.get("sha") or ""), gate)
+        crow, cok = control_rows(detail.get("controls"), pop_key, str(pop.get("sha") or ""), gate,
+                                 view=t_views[0] if len(t_views) == 1 else None,
+                                 dv_view=d_views[0] if len(d_views) == 1 else None)
         rows.extend(crow)
         valid[f"controls.{pop_key}"] = cok
         # ── WP-M V10-03 / V12-06: the draw protocol the stanza pins, on the jobs the rule pairs.
@@ -1371,6 +1525,21 @@ def s43f_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any], *,
                 valid[f"tree_corrupt.{pop_key}"] = False
             for a in t_arms:
                 arm_unread.setdefault(a, []).append(f"tree_corrupt.{pop_key}")
+
+    # ── R11 for A6 (WP-P6): A6's view's own gold and corrupt controls — gate the DV arm(s) only ──
+    # a6 is read INSIDE the main campaign (paired with a0 target by target); its controls are its
+    # view's (`controls/<slice>/dv_{gold,corrupt}/`), never the text view's, and a DV CONTROL arm
+    # unread is every arm unread (each gain is read against it), as for the tree.
+    if d_arms:
+        drows, dok = dv_control_rows(detail.get("dv_controls"), pop_key, str(pop.get("sha") or ""), gate,
+                                     d_arms, d_views)
+        rows.extend(drows)
+        for kind, ok_k in dok.items():
+            if not ok_k:
+                if control in d_arms:
+                    valid[f"dv_{kind}.{pop_key}"] = False
+                for a in d_arms:
+                    arm_unread.setdefault(a, []).append(f"dv_{kind}.{pop_key}")
 
     # ── WP-H: the bridge check (X-080) — read on the bridge slice only ──────────────────────────
     bridge_slice = str(gate.get("bridge_slice") or gate.get("primary_slice") or "mathlib")
@@ -1625,4 +1794,5 @@ __all__ = ["ACCEPTED", "ACCEPT_RULE_KEY", "CITATIONS_ON", "accept_rule_row", "BE
            "control_rows", "d7_of", "decide", "decide_single", "join", "label_jobs",
            "load_tree_control", "mean", "pass_table", "provenance_of", "provenance_row",
            "read_sha256_sidecar", "require_text_layer", "s43f_measurements", "sampler_signature",
-           "sha256_file", "tree_arm_labels", "tree_control_rows", "tree_corrupt_rows"]
+           "sha256_file", "tree_arm_labels", "tree_control_rows", "tree_corrupt_rows",
+           "DV_ARMS_KEY", "DV_CONTROL_PREFIX", "DV_SAMPLER", "dv_arm_labels", "dv_control_rows", "views_of"]

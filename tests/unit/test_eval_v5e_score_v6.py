@@ -182,8 +182,19 @@ def _v6_gate(**kw):
             "corrupt_accepted_max": 0, **kw}
 
 
+#: WP-P6: A6's view, which a DV arm's jobs record and its own controls must name (R11)
+DV_VIEW = "d" * 64
+
+
+def _dv_control(n, accepted, kind):
+    return {**_control(n, accepted), "gold": "gold" if kind == "gold" else "corrupted_gold x4",
+            "view_id": DV_VIEW}
+
+
 def _v6_detail(jobs):
-    return _detail(jobs, controls={"gold": _control(10, 10), "corrupt": _control(10, 0)})
+    # the text view's controls, and A6's (`controls/<slice>/dv_*/`: read only where a DV arm exists)
+    return _detail(jobs, controls={"gold": _control(10, 10), "corrupt": _control(10, 0)},
+                   dv_controls={"gold": _dv_control(10, 10, "gold"), "corrupt": _dv_control(10, 0, "corrupt")})
 
 
 def test_a_job_drawn_under_another_sampler_than_the_stanza_is_unread():
@@ -239,9 +250,14 @@ AR_ENTRY, DV_ENTRY = _entry("ar"), _entry("dv")
 
 
 def _class_campaign(**samplers):
-    """[S43f]'s six headline jobs, each arm drawn under `samplers.get(arm, S43F_SAMPLER)`."""
-    return [_job(a, s, {t: 2 + (4 if a == "lean_core" else 0) for t in COMP},
+    """[S43f]'s six headline jobs, each arm drawn under `samplers.get(arm, S43F_SAMPLER)`; a DvSampler
+    job records A6's view (WP-P6: its controls are matched to it)."""
+    jobs = [_job(a, s, {t: 2 + (4 if a == "lean_core" else 0) for t in COMP},
                  sampler=samplers.get(a, S43F_SAMPLER)) for s in SEEDS for a in ARMS]
+    for j in jobs:
+        if (j.manifest.get("sampler") or {}).get("class") == "DvSampler":
+            j.manifest["view_id"] = DV_VIEW
+    return jobs
 
 
 def test_ar_and_dv_arms_are_held_to_their_own_sampler_class_and_the_shared_pins():
