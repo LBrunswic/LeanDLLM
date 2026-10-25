@@ -274,6 +274,10 @@ def test_build_runner_trains_the_tiny_dv_tier_on_a6s_view_and_the_loss_falls(run
         rows = dict((n, v) for n, v, _ in runner.evaluator.rows(scored))
         assert math.isfinite(rows["heldout_loss"]) and "heldout_content_loss" in rows
         assert {f"heldout_loss/{s}" for s in V6_SLICES} <= set(rows)
+        # R21: the pooled t = 1 pointer row is split by the gold's DV block on an A6 design
+        assert "heldout_ptr_top1_t1" in rows
+        assert {"heldout_ptr_top1_t1_entry", "heldout_ptr_top1_t1_binder"} <= set(scored["classes"])
+        assert "heldout_ptr_top1_t1_entry" in rows
     finally:
         store.close()
 

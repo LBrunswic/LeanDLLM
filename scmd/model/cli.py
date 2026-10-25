@@ -69,6 +69,13 @@ N_EXAMPLES_CORPUS_V2 = 192_836
 GPU24_MIN_VRAM_GB = 24.0
 
 DTYPES = ("fp64", "fp32", "bf16")
+#: A6's `[S9]` restated on REAL entries with their anchors (WP-P4): `dv-invariance` writes here.
+S9_DV_DIR = "s9_dv_v1"
+#: Its rows, `[S9]`'s three invariance keys under a DV prefix. REPORT-ONLY: `[S9]`'s bounds are named
+#: in each row's source, not judged against — the restatement on a different input space is a
+#: reading for the maintainer, listed report-only in the S50 draft (`doc/v6-gates-draft-2026-10-19.toml`).
+DV_S9_KEYS = ("model.dv_perm_rel_err_fp64", "model.dv_perm_rel_err_fp32",
+              "model.dv_bf16_argmax_agree")
 
 
 def _torch_dtype(name: str):
@@ -374,6 +381,193 @@ def permutation_invariance(model: Any, *, perms: int, dtype: str, device: str, s
             "argmax_agree_modulo_ties": tie_agree / agree_den if agree_den else float("nan"),
             "disagreement_top_gap_max": max(tie_gaps) if tie_gaps else 0.0,
             "disagreements": agree_den - agree_num}
+
+
+# ══ A6: [S9] on entries with their anchors (WP-P4) ═══════════════════════════════════════════════
+#: The entry-axis batch keys a permutation moves (`scmd.train.dv.collate_dv`'s `(B, K, …)` keys).
+_DV_ENTRY_KEYS = ("premise", "premise_len", "premise_mask", "entry_stub", "p_kind", "p_decl",
+                  "p_first", "p_entry")
+
+
+def permute_dv_entries(batch: dict[str, Any], perm: Any) -> dict[str, Any]:
+    """Entry `j'` of the result is entry `perm[j']` of `batch`, and EVERY reference to an entry —
+    `p_entry` (an entry body's use of another entry), `t_entry` (the target's), and the proof's entry
+    columns `[entry_base, target_base)` — is relabelled by the same bijection, so the permuted batch
+    is the same example with its entries presented in another order (`allocate`'s Q4 property makes
+    every permutation the per-load shuffle can produce one of these). Moved from
+    `tests/unit/test_model_dv.py` (WP-E2-model) so the measurement pass and the test share it."""
+    import torch
+
+    from scmd.model.dv import DvLayout
+
+    k = int(batch["premise"].shape[1])
+    perm = perm.to(batch["premise"].device)
+    inv = torch.empty(k, dtype=torch.long, device=perm.device)
+    inv[perm] = torch.arange(k, device=perm.device)
+    out = dict(batch)
+    for f in _DV_ENTRY_KEYS:
+        out[f] = batch[f][:, perm]
+
+    def relabel(e: Any) -> Any:
+        return torch.where(e >= 0, inv[e.clamp(min=0)], e)
+
+    out["p_entry"] = relabel(out["p_entry"])
+    out["t_entry"] = relabel(batch["t_entry"])
+    lay = DvLayout(*batch["dv_layout"])
+    y = batch["proof"]
+    is_e = (y >= lay.entry_base) & (y < lay.target_base)
+    out["proof"] = torch.where(is_e, lay.entry_base + inv[(y - lay.entry_base).clamp(0, k - 1)], y)
+    return out
+
+
+def dv_permutation_invariance(model: Any, batch: dict[str, Any], *, perms: int, dtype: str,
+                              device: str, seed: int = 0, relabel: bool = True) -> dict[str, Any]:
+    """`[S9]`'s structural claim under A6, measured: for `perms` seeded permutations of the batch's
+    entries (stubs included), the joint output equals the reference with the ENTRY block permuted.
+
+    The canvas is the gold proof with every third position masked (`y[:, 2::3] = <mask>`, the
+    stand-in test's), so both a masked position's prediction and a visible pointer's read-back are
+    exercised. Reported as `permutation_invariance` reports: `rel_err` (max |out − expected| over max
+    |expected|, finite entries only — the `-inf` pattern must match exactly, refused otherwise),
+    `rel_err_entries` (the entry block on its own scale), and the joint-argmax agreement with a
+    permuted argmax canonicalised back through the permutation (bf16's operational form). `relabel =
+    False` is the negative control: the proof keeps naming the OLD entry numbers, an O(1) change.
+    Same dtype rule as `permutation_invariance`: bf16 is autocast over fp32 weights."""
+    import contextlib
+
+    import torch
+
+    from scmd.common.schemas import MASK_ID
+    from scmd.model.dv import DvLayout
+
+    if not getattr(model.cfg, "dv", False):
+        raise SystemExit("dv-invariance needs a dv=True model (an A6 tier)")
+    autocast = dtype == "bf16"
+    model = model.to(device=device, dtype=torch.float32 if autocast else _torch_dtype(dtype)).eval()
+    ctx: Any = (torch.autocast(device.split(":")[0], dtype=torch.bfloat16) if autocast
+                else contextlib.nullcontext())
+    b = {key: (v.to(device) if hasattr(v, "to") else v) for key, v in batch.items()}
+    lay = DvLayout(*b["dv_layout"])
+    k = lay.k
+    e0, e1 = lay.entry_base, lay.entry_base + k
+
+    def canvas(y: Any) -> Any:
+        y = y.clone()
+        y[:, 2::3] = MASK_ID
+        return y
+
+    with torch.no_grad(), ctx:
+        ref = model.decode_dv(model.encode_dv(b), canvas(b["proof"])).to(torch.float64)
+    ref_arg = ref.argmax(-1)
+    ref_max = ref.max(-1).values
+    g = torch.Generator(device="cpu").manual_seed(int(seed) + 1)
+    worst = worst_e = 0.0
+    agree = ties = n = 0
+    for _ in range(int(perms)):
+        perm = torch.randperm(k, generator=g)
+        bp = permute_dv_entries(b, perm)
+        y = canvas(bp["proof"] if relabel else b["proof"])
+        with torch.no_grad(), ctx:
+            out = model.decode_dv(model.encode_dv(bp), y).to(torch.float64)
+        expect = ref.clone()
+        expect[..., e0:e1] = ref[..., e0:e1][..., perm.to(ref.device)]
+        fin = torch.isfinite(expect)
+        if not torch.equal(fin, torch.isfinite(out)):
+            if relabel:
+                raise SystemExit("dv-invariance: the -inf pattern moved under an entry permutation — "
+                                 "an admissibility rule reads entry ORDER, which §5.1 forbids")
+            fin = fin & torch.isfinite(out)
+        d = (out - expect).abs()
+        scale = float(expect[fin].abs().max())
+        worst = max(worst, float(d[fin].max()) / scale if scale else float(d[fin].max()))
+        fe = fin[..., e0:e1]
+        if bool(fe.any()):
+            se = float(expect[..., e0:e1][fe].abs().max())
+            de = float(d[..., e0:e1][fe].max())
+            worst_e = max(worst_e, de / se if se else de)
+        arg = out.argmax(-1)
+        pm = perm.to(arg.device)
+        canon = torch.where((arg >= e0) & (arg < e1), e0 + pm[(arg - e0).clamp(0, k - 1)], arg)
+        same = canon == ref_arg
+        agree += int(same.sum())
+        ties += int((same | (ref.gather(-1, canon.unsqueeze(-1)).squeeze(-1) == ref_max)).sum())
+        n += int(same.numel())
+    return {"dtype": dtype, "perms": int(perms), "device": device, "k": int(k),
+            "autocast": autocast, "relabel": bool(relabel), "rel_err": worst,
+            "rel_err_entries": worst_e,
+            "argmax_agree": agree / n if n else float("nan"),
+            "argmax_agree_modulo_ties": ties / n if n else float("nan"),
+            "disagreements": n - agree}
+
+
+def dv_invariance_pass(cfg_host: Any, spec: Any, *, n_rows: int, perms: int,
+                       seeds: tuple[int, ...], dtypes: tuple[str, ...], device: str,
+                       tokens: Any = None) -> dict[str, Any]:
+    """`[S9]` on REAL A6 rows: the first `n_rows` SERVED examples of the run's train universe at epoch
+    0 (`scmd.train.dv_source.calibration_rows`, the sample R9's real-row solve reads), collated by the
+    view's `DvSource` at the run's DV tier, the model `build(tier)` (the construction `[S9]` measures,
+    R9's DV solve included), `dv_permutation_invariance` per dtype, worst over `seeds`.
+
+    The source is M5's and the view M2's; imported here, inside the pass, because this is a
+    measurement CLI reading a host artifact, and `scmd.model`'s modules themselves never do."""
+    from scmd.model.scmd import TIERS, build
+    from scmd.train.dv_source import DvSource, calibration_rows
+
+    tier = str(spec.model_tier)
+    if not getattr(TIERS.get(tier), "dv", False):
+        raise SystemExit(f"dv-invariance: model tier {tier!r} is not a DV tier (A6); run the flat "
+                         "[S9] pass (`invariance` / `s9-gate`) on it instead")
+    src = DvSource.from_host(cfg_host, spec, device="cpu", tokens=tokens)
+    exs = calibration_rows(src, int(n_rows), epoch=0, scan=max(256, 8 * int(n_rows)))
+    batch = src.collate(exs)
+    model = build(tier)
+    detail: dict[str, Any] = {
+        "tier": tier, "source": "DvSource", "view_id": src.info.get("view_id"),
+        "n_rows": len(exs), "k": int(batch["premise"].shape[1]),
+        "stubs": int(batch["entry_stub"].sum()), "entries": int(batch["premise_mask"].sum()),
+        "r9": dict(model.r9_calibration), "invariance": {}}
+    for dt in dtypes:
+        runs = []
+        for sd in seeds:
+            r = dv_permutation_invariance(build(tier), batch, perms=perms, dtype=dt, device=device,
+                                          seed=int(sd))
+            r["seed"] = int(sd)
+            runs.append(r)
+        out = dict(max(runs, key=lambda r: r["rel_err"]))
+        out["seeds"] = [int(sd) for sd in seeds]
+        out["rel_err"] = max(r["rel_err"] for r in runs)
+        out["rel_err_entries"] = max(r["rel_err_entries"] for r in runs)
+        out["argmax_agree"] = min(r["argmax_agree"] for r in runs)
+        out["argmax_agree_modulo_ties"] = min(r["argmax_agree_modulo_ties"] for r in runs)
+        out["disagreements"] = sum(r["disagreements"] for r in runs)
+        detail["invariance"][dt] = out
+    return detail
+
+
+def dv_s9_measurements(detail: dict[str, Any], gate: dict[str, Any]) -> list[dict[str, Any]]:
+    """`DV_S9_KEYS`, report-only, each naming `[S9]`'s bound and whether the reading sits inside it."""
+    on = f" [{detail['host']}]" if detail.get("host") else ""
+    where = (f"{detail.get('n_rows')} real rows of view {str(detail.get('view_id'))[:16]} at tier "
+             f"{detail.get('tier')!r}")
+    rows: list[dict[str, Any]] = []
+    inv = detail.get("invariance") or {}
+    for dt, key, bound, op in (("fp64", DV_S9_KEYS[0], "perm_rel_err_fp64_max", "<="),
+                               ("fp32", DV_S9_KEYS[1], "perm_rel_err_fp32_max", "<="),
+                               ("bf16", DV_S9_KEYS[2], "bf16_argmax_agree_min", ">=")):
+        r = inv.get(dt)
+        if r is None:
+            continue
+        val = r["argmax_agree"] if dt == "bf16" else r["rel_err"]
+        lim = float(gate[bound])
+        inside = val <= lim if op == "<=" else val >= lim
+        rows.append(_row(key, val, None, "report-only",
+                         f"[m] A6's [S9] on entries with their anchors{on}: {where}, {r['perms']} "
+                         f"seeded entry permutations x seeds {r.get('seeds')}, every reference to an "
+                         f"entry relabelled by the same bijection; worst over seeds. [S9]'s "
+                         f"`{bound}` = {lim:g} is the flat model's bound, named and not judged here: "
+                         f"{'inside' if inside else 'OUTSIDE'} it ({val:.6g} {op} {lim:g} is "
+                         f"{inside}). REPORT-ONLY (WP-P4; the S50 draft)"))
+    return rows
 
 
 def pad_slot_invariance(model: Any, *, k_eff: int, device: str, seed: int = 0) -> dict[str, Any]:
@@ -1043,11 +1237,75 @@ def cmd_s9_gate(args: argparse.Namespace) -> int:
     return 1 if any(m["verdict"] == "fail" for m in rows) else 0
 
 
+def _dv_spec(args: argparse.Namespace) -> Any:
+    """The `RunSpec` of `--config` (+ `--set`, `--tier` as `run.model_tier`) for an A6 pass."""
+    from scmd.train.run import RunSpec
+
+    if not getattr(args, "config", ""):
+        raise SystemExit("an A6 pass reads a DV view through a run config: pass --config "
+                         "(configs/pilot40m-v6-dv.toml or a rung of it)")
+    sets = list(getattr(args, "set", None) or ())
+    if getattr(args, "tier", ""):
+        sets.append(f"run.model_tier={args.tier}")
+    return RunSpec.load(Path(args.config), sets)
+
+
+def _write_pass(out_dir: Path, rows: list[dict[str, Any]], detail: dict[str, Any]) -> None:
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "measurements.json").write_text(json.dumps(rows, indent=2, sort_keys=True) + "\n",
+                                               encoding="utf-8")
+    (out_dir / "SUMMARY.json").write_text(
+        json.dumps({"measurements": rows, "detail": detail}, indent=2, sort_keys=True, default=str)
+        + "\n", encoding="utf-8")
+    print(f"wrote {out_dir / 'measurements.json'}", file=sys.stderr)
+
+
+def _print_rows(rows: list[dict[str, Any]]) -> None:
+    for m in rows:
+        val = m["measured"]
+        shown = f"{val:.6g}" if isinstance(val, float) else str(val)
+        print(f"  {m['verdict'].upper():4s} {m['key']:34s} {shown[:28]:>28s} {m['tol']} {m['target']}")
+
+
+def cmd_dv_invariance(args: argparse.Namespace) -> int:
+    """`[S9]` on A6's real entries (`dv_invariance_pass`), report-only rows (`DV_S9_KEYS`)."""
+    cfg = load_host_config(args.host or None)
+    spec = _dv_spec(args)
+    t0 = time.time()
+    detail = dv_invariance_pass(cfg, spec, n_rows=int(args.rows), perms=int(args.perms),
+                                seeds=_seeds(args.seeds),
+                                dtypes=tuple(d for d in args.dtypes.split(",") if d),
+                                device=_resolve_device(args.device))
+    detail.update(host=cfg.name, hostname=socket.gethostname(), config=str(args.config),
+                  wall_s=round(time.time() - t0, 1))
+    rows = dv_s9_measurements(detail, _gate_thresholds("S9"))
+    _print_rows(rows)
+    _write_pass(Path(args.out) if args.out else Path(cfg.data_root) / "data" / S9_DV_DIR, rows, detail)
+    return 0
+
+
 def cmd_s10_gate(args: argparse.Namespace) -> int:
-    """`[S10]`'s four rows. Separate from `s9-gate` because they share no harness with it."""
+    """`[S10]`'s four rows. Separate from `s9-gate` because they share no harness with it.
+
+    `--dv` (WP-P4): A6's `[S10]` under R14 instead — `noise.dv_tactic_atomic_frac` and
+    `noise.dv_couple_atomic_frac` over a DV view's real `proof_spans` / `couple` through
+    `corrupt_coupled` (`s10_gate.dv_s10_pass`), report-only, written to `S10_DV_DIR`."""
     from scmd.model import s10_gate as g
 
     cfg = load_host_config(args.host or None)
+    if getattr(args, "dv", False):
+        spec = _dv_spec(args)
+        t0 = time.time()
+        detail = g.dv_s10_pass(cfg, spec, n_rows=int(args.rows), micro=int(args.micro),
+                               draws=int(args.draws))
+        detail.update(host=cfg.name, config=str(args.config), wall_s=round(time.time() - t0, 1))
+        rows = g.s10_dv_measurements(detail, _gate_thresholds("S10"))
+        _print_rows(rows)
+        _write_pass(Path(args.out) if args.out else Path(cfg.data_root) / "data" / g.S10_DV_DIR,
+                    rows, detail)
+        return 0
+    if getattr(args, "config", ""):
+        raise SystemExit("s10-gate --config without --dv: the four flat rows read no view")
     t0 = time.time()
     detail: dict[str, Any] = {"host": cfg.name}
     detail["nelbo"] = g.nelbo_rel_err(samples=args.samples, chunk=args.chunk)
@@ -1144,10 +1402,31 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--out", default="")
     g.set_defaults(func=cmd_s9_gate)
 
+    dvi = sub.add_parser("dv-invariance",
+                         help="A6's [S9] on real DV entries (report-only rows, model.dv_*)")
+    dvi.add_argument("--config", required=True, help="an A6 run config (its view and DV tier)")
+    dvi.add_argument("--set", action="append", default=[], help="a RunSpec override, key=value")
+    dvi.add_argument("--tier", default="", help="a DV tier (default: the config's run.model_tier)")
+    dvi.add_argument("--rows", type=int, default=8, help="served train rows at epoch 0 (one batch)")
+    dvi.add_argument("--dtypes", default=",".join(DTYPES))
+    dvi.add_argument("--perms", type=int, default=24)
+    dvi.add_argument("--seeds", default="0,1,2", help="worst case is reported, never the first")
+    dvi.add_argument("--device", default="auto")
+    dvi.add_argument("--out", default="")
+    dvi.set_defaults(func=cmd_dv_invariance)
+
     s10 = sub.add_parser("s10-gate", help="[S10]: the four declared measurements, re-run")
     s10.add_argument("--samples", type=int, default=100_000, help="NELBO Monte-Carlo draws")
     s10.add_argument("--chunk", type=int, default=2000)
     s10.add_argument("--steps", type=int, default=400, help="the overfit budget")
+    s10.add_argument("--dv", action="store_true",
+                     help="A6's [S10] under R14 on a DV view's real spans/couples (needs --config)")
+    s10.add_argument("--config", default="", help="--dv: an A6 run config")
+    s10.add_argument("--set", action="append", default=[], help="--dv: a RunSpec override")
+    s10.add_argument("--tier", default="", help="--dv: a DV tier (default: the config's)")
+    s10.add_argument("--rows", type=int, default=256, help="--dv: served train rows at epoch 0")
+    s10.add_argument("--micro", type=int, default=32, help="--dv: rows per collated batch")
+    s10.add_argument("--draws", type=int, default=12, help="--dv: corruption draws per batch")
     s10.add_argument("--out", default="")
     s10.set_defaults(func=cmd_s10_gate)
 

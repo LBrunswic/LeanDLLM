@@ -750,6 +750,15 @@ def _ar_scored_positions(model: Any, obj: Any, batch: Mapping[str, Any], v_out: 
     return flat, classes
 
 
+#: The fields `v5e-score`'s stop-clause row reads off a `v5e-ptr` record (`v5e_score`'s `ptr16`), on
+#: every path — flat, AR and A6 — so a record any of them writes is read alike; the CLI adds `arm`,
+#: `seed`, `run_tier` and the checkpoint block (whose `epochs_completed` selects the epoch-16 file).
+POINTER_EMISSION_FIELDS: tuple[str, ...] = ("n_rows", "n_real_masked", "n_pred_pointer",
+                                            "n_gold_pointer", "pred_share", "gold_share", "ratio",
+                                            "corruption_seed", "load_seed", "load_epoch", "v_out",
+                                            "arm_path", "rule")
+
+
 def pointer_emission(model: Any, ema: Any, src: Any, rows: Sequence[int], *, seed: int = LOAD_SEED,
                      micro: int = 16, load_seed: int = LOAD_SEED, load_epoch: int = LOAD_EPOCH,
                      device: str = "cpu", ar_scoring: str = "all") -> dict[str, Any]:
@@ -760,12 +769,25 @@ def pointer_emission(model: Any, ema: Any, src: Any, rows: Sequence[int], *, see
     TEACHER-FORCED under `ArObjective(scoring=ar_scoring)` on every position it scores — the
     X-074 fix (WP-C, 2026-10-19): `score_positions` refuses a causal model, so `v5e-ptr` could not
     read an AR arm's epoch-16 stop clause at all. The two paths count the same thing (joint argmax
-    over `V_out` on real positions, over gold pointers) and `rule`/`arm_path` say which ran."""
+    over `V_out` on real positions, over gold pointers) and `rule`/`arm_path` say which ran.
+
+    An A6 checkpoint (`dv=True`) on an A6 source takes the third path, `_pointer_emission_dv`; a DV
+    model on a flat source, or a flat model on a DV source, is REFUSED (neither batch fits the other
+    model)."""
     import torch
 
     from scmd.model.heads import output_vocab
     from scmd.model.objective import CLASS_CONTENT, CLASS_POINTER, ArObjective, MdlmObjective
 
+    dv_model = bool(getattr(model.cfg, "dv", False))
+    dv_src = bool(getattr(src, "is_dv", False))
+    if dv_model != dv_src:
+        raise DrawError(f"v5e-ptr: a {'DV' if dv_model else 'non-DV'} model on a "
+                        f"{'DV (A6)' if dv_src else 'non-DV'} source — an A6 checkpoint is read on "
+                        "A6's view through DvSource, and every other checkpoint on its own view")
+    if dv_model:
+        return _pointer_emission_dv(model, ema, src, rows, seed=seed, micro=micro,
+                                    load_seed=load_seed, load_epoch=load_epoch, device=device)
     causal = bool(getattr(model.cfg, "causal", False))
     obj = ArObjective(scoring=str(ar_scoring)) if causal else MdlmObjective(p_tac=0.0, seed=int(seed))
     v_out = int(output_vocab(model.cfg))
@@ -804,7 +826,81 @@ def pointer_emission(model: Any, ema: Any, src: Any, rows: Sequence[int], *, see
             "rule": rule}
 
 
-__all__ = ["BASE_FIELDS", "base_fields", "core_list", "write_sha256_sidecar", "view_grammar", "corrupted_gold_dv", "draw_target_dv", "dv_entity_ids", "dv_static_grammar",
+def _pointer_emission_dv(model: Any, ema: Any, src: Any, rows: Sequence[int], *, seed: int,
+                         micro: int, load_seed: int, load_epoch: int, device: str) -> dict[str, Any]:
+    """`pointer_emission` on an A6 checkpoint (WP-P4): each micro-batch's rows SERVED at the eval load
+    (`src.serve(rows, seed=load_seed, epoch=load_epoch)` — a refused load is COUNTED by reason, never
+    silently dropped), collated by `src.collate`, and scored under `DvObjective(p_tac=0)`'s coupled
+    corruption at `seed` (`score_positions`, R14's draw, so D6 holds on the canvas the model reads).
+
+    A POINTER is a pointer AT A DECLARATION (`DvLayout.is_pointer`: an entry, a statement binder, a
+    proof binder), the class `dv_position_classes` calls CLASS_POINTER; an ALLOCATE is content (a
+    declaration the proof writes), exactly as the in-loop eval classes it. `ratio` = #(masked real
+    positions whose joint argmax is a pointer) / #(masked real positions whose gold is one) — the
+    flat rule over A6's columns. `by_class` splits both counts by the DV block (`entry` | `binder`
+    = target or proof): the binder pointers are learnt first and the entry (content) pointer can sit
+    at chance underneath a healthy pooled ratio (GAP-M3-006, R21), so the stop clause's reader can
+    see the entry pointer on its own. A predicted pointer is attributed to the block it points INTO."""
+    from collections import Counter
+
+    import torch
+
+    from scmd.model.dv import DvLayout
+    from scmd.model.objective import CLASS_CONTENT, CLASS_POINTER, DvObjective
+
+    if bool(getattr(model.cfg, "causal", False)):
+        raise DrawError("v5e-ptr: a causal DV model does not exist (dv=True refuses causal)")
+    obj = DvObjective(p_tac=0.0, seed=int(seed))
+    v_out = int(model.cfg.v_out)
+    pred = gold = real = served_n = 0
+    by = {k: Counter() for k in ("entry", "binder")}
+    refused: Counter = Counter()
+    with ema.average_parameters(model), torch.no_grad():
+        for lo in range(0, len(rows), micro):
+            served, ref = src.serve([int(r) for r in rows[lo:lo + micro]], epoch=int(load_epoch),
+                                    seed=load_seed)
+            refused.update(ref)
+            if not served:
+                continue
+            served_n += len(served)
+            b = src.device_batch(src.collate(served), device)
+            s = obj.score_positions(model, b)
+            lay = DvLayout(*b["dv_layout"])
+            is_real = (s.classes == CLASS_CONTENT) | (s.classes == CLASS_POINTER)
+            arg = s.flat.argmax(-1)
+            p_ptr = lay.is_pointer(arg) & is_real
+            g_ptr = (s.classes == CLASS_POINTER) & is_real
+            pred += int(p_ptr.sum())
+            gold += int(g_ptr.sum())
+            real += int(is_real.sum())
+            pc, gc = lay.classes(arg), lay.classes(s.gold)
+            for key, pk, gk in (("entry", pc["entry"], gc["entry"]),
+                                ("binder", pc["target"] | pc["proof"], gc["target"] | gc["proof"])):
+                by[key]["pred"] += int((p_ptr & pk).sum())
+                by[key]["gold"] += int((g_ptr & gk).sum())
+
+    def share(n: int) -> float | None:
+        return n / real if real else None
+
+    by_class = {k: {"n_pred_pointer": c["pred"], "n_gold_pointer": c["gold"],
+                    "pred_share": share(c["pred"]), "gold_share": share(c["gold"]),
+                    "ratio": (c["pred"] / c["gold"]) if c["gold"] else None}
+                for k, c in by.items()}
+    rule = ("DvObjective(p_tac=0) coupled corruption (R14) at the eval load; real = gold class content "
+            "or pointer; a pointer is a pointer AT A DECLARATION (entry, statement binder, proof "
+            "binder; DvLayout.is_pointer — an ALLOCATE is content); ratio = #(masked real with joint "
+            "argmax a pointer) / #(masked real with gold pointer); by_class splits both by the DV "
+            "block (entry | binder = target or proof); refused loads counted, not scored; EMA weights")
+    return {"n_rows": len(rows), "n_rows_served": served_n,
+            "n_rows_refused": int(refused.get("refused", 0)), "refused": dict(sorted(refused.items())),
+            "n_real_masked": real, "n_pred_pointer": pred, "n_gold_pointer": gold,
+            "pred_share": share(pred), "gold_share": share(gold),
+            "ratio": (pred / gold) if gold else None, "by_class": by_class,
+            "corruption_seed": int(seed), "load_seed": load_seed, "load_epoch": load_epoch,
+            "v_out": v_out, "arm_path": "dv_corruption", "rule": rule}
+
+
+__all__ = ["BASE_FIELDS", "POINTER_EMISSION_FIELDS", "base_fields", "core_list", "write_sha256_sidecar", "view_grammar", "corrupted_gold_dv", "draw_target_dv", "dv_entity_ids", "dv_static_grammar",
            "dv_stmt_names", "dv_stmt_names_of", "dv_text", "gold_text_dv", "DRAW_STEPS", "DRAW_TEMPERATURE", "DrawConfig", "DrawError", "FORMAT", "LOAD_EPOCH",
            "LOAD_SEED", "device_identity", "draw_identity", "draw_target", "gold_text",
            "pointer_emission", "proof_sha", "read_draws", "rows_for", "run_draws", "target_seed",

@@ -193,6 +193,13 @@ required_measurements = [
   "eval.s50_single_p.a8", "eval.s50_single_p_holm.a8",
   # report-only
   "eval.s50_pass1", "eval.s50_pass128",
+  # report-only, A6 (WP-P4, 2026-10-25): [S9] restated on A6's REAL entries with their anchors
+  # (`python -m scmd.model.cli dv-invariance --config configs/pilot40m-v6-dv.toml`) and [S10] under
+  # R14 on its real spans/couples (`s10-gate --dv`). Each row names [S9]'s / [S10]'s bound and is not
+  # judged against it; they need A6's view (the integrator's Phase 3). The same five rows in [S50] and
+  # [S50b]: they read A6's view and its tier, not a checkpoint, so neither read moves them.
+  "model.dv_perm_rel_err_fp64", "model.dv_perm_rel_err_fp32", "model.dv_bf16_argmax_agree",
+  "noise.dv_tactic_atomic_frac", "noise.dv_couple_atomic_frac",
   # WP-H, X-087 (i): the deps_removed control on a0's checkpoint (`v5e-draw --ablation deps_removed`)
   "eval.s50_deps_removed_ratio.a0"]
 do_not_proceed_if = """
@@ -385,6 +392,13 @@ required_measurements = [
   "eval.s50b_single_p.a8", "eval.s50b_single_p_holm.a8",
   # report-only
   "eval.s50b_pass1", "eval.s50b_pass128",
+  # report-only, A6 (WP-P4, 2026-10-25): [S9] restated on A6's REAL entries with their anchors
+  # (`python -m scmd.model.cli dv-invariance --config configs/pilot40m-v6-dv.toml`) and [S10] under
+  # R14 on its real spans/couples (`s10-gate --dv`). Each row names [S9]'s / [S10]'s bound and is not
+  # judged against it; they need A6's view (the integrator's Phase 3). The same five rows in [S50] and
+  # [S50b]: they read A6's view and its tier, not a checkpoint, so neither read moves them.
+  "model.dv_perm_rel_err_fp64", "model.dv_perm_rel_err_fp32", "model.dv_bf16_argmax_agree",
+  "noise.dv_tactic_atomic_frac", "noise.dv_couple_atomic_frac",
   # WP-H, X-087 (i): the deps_removed control on a0's checkpoint (`v5e-draw --ablation deps_removed`)
   "eval.s50b_deps_removed_ratio.a0"]
 do_not_proceed_if = """
