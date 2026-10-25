@@ -1121,6 +1121,14 @@ PILOT_TREE: Final[ScmdConfig] = replace(PILOT_V5E, tree=True, ln=TREE_LN)
 #: `[model]` table and a tier is what `tier_of_checkpoint` reads back off the weights (`tier_key`).
 PILOT_TREE_PE: Final[ScmdConfig] = replace(PILOT_TREE, tree_pe="preorder")
 PILOT_TREE_ANC: Final[ScmdConfig] = replace(PILOT_TREE, anc_bias=True)
+#: A4 on corpus v6 (X-082; maintainer ruling R20, 2026-10-25: A4 = A0 + tree): `PILOT_V6` /
+#: `MICRO_V6` — the shown ambient500 core (`n_core = 500`, `core_shown`), H = 1,024 — with the tree
+#: decoder on (`ln = 1,024`, D8) and nothing else moved, exactly as `PILOT_TREE` is `PILOT_V5E` plus
+#: the tree. The tree decoder reads a core leaf through `core_input` (`tree_decoder_input`), so the
+#: ambient core reaches the decoder as it does in A0. `n_cons` / `n_slots` are the v6 sidecar's,
+#: supplied at build (D25), as for every tree tier.
+PILOT_V6_TREE: Final[ScmdConfig] = replace(PILOT_V6, tree=True, ln=TREE_LN)
+MICRO_V6_TREE: Final[ScmdConfig] = replace(MICRO_V6, tree=True, ln=TREE_LN)
 
 TIERS: Final[Mapping[str, ScmdConfig]] = {"pilot": PILOT, "main": MAIN, "micro": MICRO,
                                           "small": SMALL, "perm": PERM,
@@ -1152,7 +1160,9 @@ TIERS: Final[Mapping[str, ScmdConfig]] = {"pilot": PILOT, "main": MAIN, "micro":
                                           "small_v6_dv": SMALL_V6_DV,
                                           "micro_tree": MICRO_TREE, "pilot_tree": PILOT_TREE,
                                           "pilot_tree_pe": PILOT_TREE_PE,
-                                          "pilot_tree_anc": PILOT_TREE_ANC}
+                                          "pilot_tree_anc": PILOT_TREE_ANC,
+                                          "pilot_v6_tree": PILOT_V6_TREE,
+                                          "micro_v6_tree": MICRO_V6_TREE}
 
 
 def tree_structure(parent_pos: Tensor, child: Tensor, canvas_mask: Tensor, *, rank: bool = False,
@@ -2145,8 +2155,9 @@ def compile_model(model: Scmd, *, mode: str = "default") -> Scmd:
     return model
 
 
-__all__ = ["COMPILE_MODES", "Encoded", "MAIN", "MICRO_DUAL", "MICRO_TREE", "MICRO_V5E", "PERM",
-           "PILOT", "PILOT_DUAL", "PILOT_TREE", "PILOT_TREE_ANC", "PILOT_TREE_PE", "PILOT_V5E",
+__all__ = ["COMPILE_MODES", "Encoded", "MAIN", "MICRO_DUAL", "MICRO_TREE", "MICRO_V5E",
+           "MICRO_V6_TREE", "PERM", "PILOT", "PILOT_DUAL", "PILOT_TREE", "PILOT_TREE_ANC",
+           "PILOT_TREE_PE", "PILOT_V5E", "PILOT_V6_TREE",
            "PILOT_V5E_DEEP", "PILOT_V5E_E3D4", "PILOT_V5E_E4D7", "PILOT_V5E_E6D5",
            "PILOT_V5E_FOUNDATION", "PILOT_V5E_INIT_SHOWN", "PILOT_V5E_LEANCORE",
            "PILOT_V5E_LEANCORE_SHOWN", "PILOT_V5E_TOP100", "SMALL", "SMALL_V5E", "Scmd",

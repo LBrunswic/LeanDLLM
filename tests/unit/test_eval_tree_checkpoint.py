@@ -84,7 +84,8 @@ def test_a_tree_checkpoint_at_the_sidecar_s_587_resolves_to_its_tier():
     import test_eval_tier_of_checkpoint as TC
 
     from scmd.eval.smoke import tier_of_checkpoint, tree_shapes
-    for name in ("micro_tree", "pilot_tree", "pilot_tree_pe", "pilot_tree_anc"):
+    for name in ("micro_tree", "pilot_tree", "pilot_tree_pe", "pilot_tree_anc", "pilot_v6_tree",
+                 "micro_v6_tree"):
         c = replace(TIERS[name], n_cons=SIDECAR_N_CONS, n_slots=SIDECAR_N_SLOTS)
         assert TIERS[name].n_cons == 0                         # no registry constant (D25)
         w = TC._weights(c)

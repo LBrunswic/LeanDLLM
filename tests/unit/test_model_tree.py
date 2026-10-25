@@ -33,10 +33,14 @@ from scmd.model.encoder import ROLE_FIRST_KIND, ROLE_PAD  # noqa: E402
 from scmd.model.scmd import (  # noqa: E402
     MICRO_TREE,
     MICRO_V5E,
+    MICRO_V6,
+    MICRO_V6_TREE,
     PILOT_TREE,
     PILOT_TREE_ANC,
     PILOT_TREE_PE,
     PILOT_V5E,
+    PILOT_V6,
+    PILOT_V6_TREE,
     TIERS,
     TREE_INPUT_KEYS,
     TREE_MAX_CHILD,
@@ -335,8 +339,21 @@ def test_the_registered_tree_tiers_are_their_v5e_base_plus_the_tree_fields_only(
         SIDECAR_N_CONS + 64 + 80 + SIDECAR_N_SLOTS + 1 + 16 * 8)
 
 
+def test_the_v6_tree_tiers_are_the_v6_tiers_plus_the_tree_fields_only():
+    """A4 on v6 (X-082; R20, 2026-10-25: A4 = A0 + tree): `pilot_v6_tree` / `micro_v6_tree` are
+    `PILOT_V6` / `MICRO_V6` — the shown ambient500 core, H = 1,024 — with the tree decoder and
+    nothing else, so the tree costs exactly what it costs on v5e and the core stays shown."""
+    for tree, base in ((MICRO_V6_TREE, MICRO_V6), (PILOT_V6_TREE, PILOT_V6)):
+        assert flat_of(tree) == base
+        assert (tree.tree_ln, tree.tree_pe, tree.anc_bias) == (1024, "struct", False)
+        assert (tree.n_core, tree.core_shown, tree.index_pool, tree.anchor) == (500, True, 1024, "late")
+    assert TIERS["micro_v6_tree"] is MICRO_V6_TREE and TIERS["pilot_v6_tree"] is PILOT_V6_TREE
+    assert supplied(PILOT_V6_TREE).expected_params() - PILOT_V6.expected_params() == \
+        supplied(PILOT_TREE).expected_params() - PILOT_V5E.expected_params()
 
-@pytest.mark.parametrize("tier", ["micro_tree", "pilot_tree", "pilot_tree_pe", "pilot_tree_anc"])
+
+@pytest.mark.parametrize("tier", ["micro_tree", "pilot_tree", "pilot_tree_pe", "pilot_tree_anc",
+                                  "pilot_v6_tree", "micro_v6_tree"])
 def test_a_registered_tree_tier_carries_no_vocabulary_and_refuses_to_build_without_one(tier):
     """D25: `n_cons` / `n_slots` come from the sidecar's `TreeVocab`, never from a constant —
     stage 1's 586 / 2,024 did not match the built sidecar's 587 / 4,674. The registered tier is a
@@ -718,6 +735,52 @@ def test_micro_tree_pairs_with_micro_v5e_permutes_and_backpropagates():
 @pytest.mark.cpu_int
 def test_pilot_tree_builds_at_its_formula_and_has_no_K_axis():
     c = supplied(PILOT_TREE, r9_calibrate=False)
+    m = Scmd(c)
+    assert m.n_params() == c.expected_params()
+    m.assert_no_k_axis()
+
+
+@pytest.mark.cpu_int
+def test_micro_v6_tree_pairs_with_micro_v6_permutes_and_backpropagates():
+    """`micro_tree`'s checks on A4's v6 tier, whose canvas now carries core leaves the decoder reads
+    through `core_input` (R20): every shared parameter and R9's balance are `micro_v6`'s bitwise
+    (D15), and permuting the canvas STORAGE permutes the logits at `[S9]`'s fp32 bar — with real
+    core-headed slots and core leaves in the canvas, so the core term is inside the check."""
+    c = supplied(MICRO_V6_TREE)
+    flat, tree = _assert_paired(c)
+    assert tree.n_params() == c.expected_params()
+    tree.assert_no_k_axis()
+    bt = enc_batch(c, real=6)
+    bt["premise"][:, 0, 0] = c.vocab_size + 7               # slot 0 shows core constant 7
+    bt["slot_handle"][:, 0] = -1
+    tb = tree_batch(c, n=40, ln=48, real_slots=6)
+    for e in range(2):                                      # a shown and an unshown core leaf
+        leaves = [v for v in range(48) if bool(tb["canvas_mask"][e, v])
+                  and int(tb["canvas"][e, v]) < c.cons_base]
+        tb["canvas"][e, leaves[0]], tb["canvas"][e, leaves[1]] = c.vocab_size + 7, c.vocab_size + 9
+    tree.eval()
+    perm = torch.randperm(48, generator=torch.Generator().manual_seed(9))
+    with torch.no_grad():
+        enc = encode(tree, bt, q_len=48)
+        assert int((enc.slot_core == c.vocab_size + 7).sum()) == 2
+        base = tree.decode_tree(enc, tb)
+        moved = tree.decode_tree(encode(tree, bt, q_len=48), permute_storage(tb, perm))
+    real = permute_storage(tb, perm)["canvas_mask"]
+    want, got = base[:, perm][real], moved[real]
+    fin = torch.isfinite(want)
+    assert ((got[fin] - want[fin]).abs().max() / want[fin].abs().max()).item() < 1e-5
+    assert base.shape == (2, 48, c.v_out + c.k_max + c.n_cons)
+    tree.train()
+    out = tree.decode_tree(encode(tree, bt, q_len=48), tb)
+    tgt = torch.where(tb["canvas_mask"], torch.full_like(tb["canvas"], c.v_out + c.k_max + 3),
+                      torch.full_like(tb["canvas"], -100))
+    torch.nn.functional.cross_entropy(out.reshape(-1, out.shape[-1]), tgt.reshape(-1)).backward()
+    assert torch.count_nonzero(tree.tree_cons.weight.grad) > 0
+
+
+@pytest.mark.cpu_int
+def test_pilot_v6_tree_builds_at_its_formula_and_has_no_K_axis():
+    c = supplied(PILOT_V6_TREE, r9_calibrate=False)
     m = Scmd(c)
     assert m.n_params() == c.expected_params()
     m.assert_no_k_axis()
