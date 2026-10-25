@@ -311,3 +311,89 @@ def test_dv_early_exit_below_ly_at_temperature_is_refused_before_anything_loads(
     # temperature 0 draws no randomness, and without --early-exit there is nothing to check
     assert CLI.check_dv_early_exit(argparse.Namespace(**{**vars(ok), "steps": 32, "temperature": 0.0})) == ly
     assert CLI.check_dv_early_exit(argparse.Namespace(**{**vars(ok), "early_exit": False})) is None
+
+
+# ══ WP-P6: an A6 record carries its BASE, so `v5e-verify --citations on` reads it ═════════════════
+def _base_of(ex):
+    shown = [int(ex.entity_const[e.head_dyn]) for e in ex.entries if not e.stub]
+    stubs = [int(ex.entity_const[e.head_dyn]) for e in ex.entries if e.stub]
+    return shown, stubs
+
+
+def test_a_dv_record_carries_its_base_the_shown_non_stub_entries(src):
+    """S50 #20's BASE for A6: the target, the constant of every SHOWN entry that carries a statement
+    (`slot_consts`, entry order) — R13's stubs (named, unshown) are recorded (`stub_consts`) but are
+    NOT in it, as a constant a slot's statement merely names is not in A0's — no core rows (R5), and
+    the release's ambient list (the verifier's, as for every arm). A refused load has no example and
+    so no BASE; its records carry no text and are never sent to Lean."""
+    cfg = D.DrawConfig(n=2, batch=2, temperature=0.0, steps=32)
+    smp, _ = CLI.dv_sampler(cfg)
+    (key, row), = _targets(src)[:1]
+    ex = src.example(row, seed=cfg.load_seed, epoch=cfg.load_epoch)
+    shown, stubs = _base_of(ex)
+    assert shown and stubs, "the example shows entries and stubs, or this test reads nothing"
+    c = int(src.shard.const[row])
+    recs = D.draw_target_dv(FakeDv(), src, key, row, cfg, sampler=smp, tok=Tok(), name_parts=name_parts,
+                            device="cpu")
+    for r in recs:
+        assert r["slot_consts"] == shown and r["stub_consts"] == stubs and r["core_consts"] == {}
+        assert r["load"] == [cfg.load_seed, cfg.load_epoch] and r["base"] == VV.base_digest(c, shown, [])
+    # the controls (`v5e-draw --gold` / `--gold-corrupt` on an A6 config) carry the same, through the
+    # same function
+    assert D.dv_record_base(src, row, cfg) == {k: recs[0][k] for k in (*D.BASE_FIELDS, "stub_consts")}
+    src.capacity = 1
+    assert D.dv_record_base(src, row, cfg) == {}
+    refused = D.draw_target_dv(FakeDv(), src, key, row, cfg, sampler=smp, tok=Tok(),
+                               name_parts=name_parts, device="cpu")
+    assert all("base" not in r and r["text"] is None for r in refused)
+
+
+class _Layer:
+    database_id = "d" * 64
+
+    def module_of(self, c):
+        return MODULE
+
+    def parts(self, c):
+        return name_parts(int(c))
+
+
+def test_v5e_verify_citations_on_checks_an_a6_job_against_its_entries(src, tmp_path, monkeypatch):
+    """`v5e-verify --citations on` reads an A6 job's BASE off its records (its manifest's `core` is
+    `[]`): a decoded gold draw cites its entries and itself and is accepted; a text naming a STUB's
+    constant or one outside every entry is `refused_citation`; and an A6 record written without a
+    BASE (before WP-P6) is refused by name — re-assembly is a flat-source path, never guessed here."""
+    import test_eval_v5e_draw_base as TB
+
+    pins = VV.OraclePins("b", "c0ffee", "s", "sha", "ws", "tc", "rev", "rel", "d" * 64)
+    monkeypatch.setattr(CLI, "_oracle", lambda args: (pins, TB.RefOracle()))
+    monkeypatch.setattr(CLI, "_layer", lambda release, db: _Layer())
+    (tmp_path / "rel").mkdir()
+    targets = _targets(src)[:2]
+    cfg = D.DrawConfig(n=2, batch=2, temperature=0.0, steps=32)
+    smp, entry = CLI.dv_sampler(cfg)
+    ema = type("E", (), {"average_parameters": staticmethod(lambda m: contextlib.nullcontext())})()
+    job = tmp_path / "a6"
+    man = D.run_draws(FakeDv(), ema, src, targets, cfg, sampler=smp, tok=Tok(), name_parts=name_parts,
+                      device="cpu", out=job, manifest={"arm": "none", "view_id": TV.VID, "sampler": entry})
+    assert man["core"] == [] and json.loads((job / "manifest.json").read_text())["core"] == []
+    recs = [json.loads(x) for x in (job / "draws.jsonl").read_text().splitlines()]
+    ex = src.example(targets[0][1], seed=cfg.load_seed, epoch=cfg.load_epoch)
+    shown, stubs = _base_of(ex)
+    extra = []
+    for d, txt in enumerate((f":= _root_.C{stubs[0]}", ":= _root_.C999", f":= _root_.C{shown[-1]}")):
+        extra.append({**recs[0], "draw": 90 + d, "text": txt, "proof_sha": VV.proof_sha(txt)})
+    TB._rewrite(job, recs + extra)
+    assert CLI.cmd_v5e_verify(TB._args(tmp_path, [job])) == 0
+    lines = {ln["proof_sha"]: ln for ln in map(json.loads, (tmp_path / "verdicts.jsonl").read_text().splitlines())}
+    for r in recs:
+        assert lines[r["proof_sha"]]["verdict"] == "accepted" and lines[r["proof_sha"]]["base"] == r["base"]
+    v = [lines[x["proof_sha"]]["verdict"] for x in extra]
+    assert v == ["refused_citation", "refused_citation", "accepted"], v
+    meta = json.loads((tmp_path / "verdicts.jsonl.meta.json").read_text())
+    assert meta["citations"] == "on" and meta["citation_base"]["n_reassembled"] == 0
+    old = [{k: v for k, v in r.items() if k not in (*D.BASE_FIELDS, "stub_consts")} for r in recs]
+    TB._rewrite(job, old)
+    for kw in ({}, {"reassemble_base": True}):
+        with pytest.raises(SystemExit, match="A6"):
+            CLI.cmd_v5e_verify(TB._args(tmp_path, [job], out=str(tmp_path / "x.jsonl"), **kw))

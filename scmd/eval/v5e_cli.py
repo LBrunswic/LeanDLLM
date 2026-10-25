@@ -695,8 +695,9 @@ def cmd_v5e_draw(args: argparse.Namespace) -> int:
                                          "text": None, "proof_sha": None, "decode_error": None,
                                          "excluded": EXCLUDED_NO_POINTER},
                                         ensure_ascii=False, sort_keys=True) + "\n")
-                # S50 #20: a flat control carries the BASE it was decoded under, as a draw does
-                bf = ({} if a is None else
+                # S50 #20: a control carries the BASE it was decoded under, as a draw does — an A6
+                # control its example's shown entries (WP-P6, `v5e_draw.dv_record_base`)
+                bf = (D.dv_record_base(src, row, dcfg) if src_dv else
                       D.base_fields(a.const_id, a.slot_consts, src.asm.arm.core, layout=src.layout,
                                     used=a.proof, load=(dcfg.load_seed, dcfg.load_epoch)))
                 for j, (t, err) in enumerate(zip(texts, errs)):
@@ -710,8 +711,7 @@ def cmd_v5e_draw(args: argparse.Namespace) -> int:
                "wall_s": round(time.time() - t0, 1),
                "identity": {"host": socket.gethostname()},
                "draws_sha256": D.write_sha256_sidecar(f)}
-        if not src_dv:
-            man["core"] = D.core_list(src)
+        man["core"] = [] if src_dv else D.core_list(src)      # A6: no core rows (R5; WP-P6)
         (out / "manifest.json").write_text(json.dumps(man, indent=1, sort_keys=True) + "\n", "utf-8")
         D.write_sha256_sidecar(out / "manifest.json")
         _log(f"{kind.upper()}: {len(targets)} targets ({n_excluded} excluded, no pointer to move) -> {f}")
@@ -898,7 +898,8 @@ class BaseResolver:
             ns = argparse.Namespace(host=self.host, config=config, set=list(sets), ablation=abl)
             _cfg, _spec, src = _source(ns)
             if getattr(src, "is_dv", False):
-                raise SystemExit(f"{where}: an A6 (DV) job has no slot BASE; verify it with --citations off")
+                raise SystemExit(f"{where}: an A6 (DV) job's BASE is recorded at draw time (WP-P6) and "
+                                 "never re-assembled; re-draw it, or verify it with --citations off")
             self._src[key] = src
         src = self._src[key]
         vid = src.shard.manifest["view"]["view_id"]
@@ -916,11 +917,21 @@ class BaseResolver:
         from scmd.eval import v5e_draw as D
         from scmd.lean import v5e_verify as VV
 
-        if any("n_alloc" in r for r in recs) or "DvSampler" in json.dumps(man.get("sampler") or {}):
-            raise SystemExit(f"{where}: an A6 (DV) job has no slot BASE; verify it with --citations off")
         need = [r for r in recs if r.get("text") is not None and "slot_consts" not in r]
         core = man.get("core")
         src = None
+        if any("n_alloc" in r or "stub_consts" in r for r in recs) or \
+                "DvSampler" in json.dumps(man.get("sampler") or {}):
+            # A6 (WP-P6): the BASE is the example's shown entries (`v5e_draw.dv_base_fields`), recorded
+            # at draw time — there is no core and no flat assembler to re-assemble it from
+            if need:
+                raise SystemExit(f"{where}: {len(need)} A6 (DV) record(s) carry no BASE (drawn before "
+                                 "WP-P6 recorded it): an A6 BASE is never re-assembled here; re-draw the "
+                                 "job, or verify it with --citations off (the old accept rule)")
+            if core:
+                raise SystemExit(f"{where}: an A6 (DV) job's manifest names a core {core[:4]}...; A6 has "
+                                 "no core rows (R5), so this is not an A6 job's manifest")
+            core = []
         if need or core is None:
             if not self.reassemble:
                 raise SystemExit(f"{where}: {len(need)} record(s) carry no slot_consts"
