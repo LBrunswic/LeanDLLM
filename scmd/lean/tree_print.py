@@ -21,6 +21,10 @@ WHAT THIS MODULE DOES.
 - `bound_tree_rowcheck`: `scmd.lean.v5d_oracle.rowcheck` — the same spawn path the verifier uses —
   bound to the pinned checkout (`v5e_verify.check_pins`), refusing a checkout without the mode, and
   passing K10's per-request wall-clock limit (D21, `--request-timeout-s`) when one is asked for.
+  CORPUS v6 (R22; WP-P3): with the verifier's `MemoryPolicy`, each call gets its modules' family's
+  caps and a tree whose family needs more than the run's heavy cap (P2M: 64 GB) is answered
+  `module_too_heavy` without a worker — the print half of `verify`'s up-front refusal — and
+  `plan_calls` packs one family per call, as `verify` does.
 
 Nothing here decides a proof's verdict: a print is a TEXT, and `v5e_verify` judges texts. A print
 with `eq_p = false` is still a text (its share is reported; sampler-eval §6 Q6 is open), and a tree
@@ -42,6 +46,9 @@ FORMAT = "scmd-tree-print/1"
 #: the oracle's `tree_print` statuses (`ScmdOracle/TreePrint.lean`); only `printed` yields a text
 STATUSES: tuple[str, ...] = ("printed", "bad_tree", "escape_parse_error", "print_error", "parse_back_error")
 PRINTED = "printed"
+#: the status `bound_tree_rowcheck` answers, without a worker, for a tree whose module's family needs
+#: more memory than the run's `MemoryPolicy` can give it (`v5e_verify.V_MODULE_TOO_HEAVY`'s spelling)
+TOO_HEAVY = "module_too_heavy"
 #: the classifier prefix a failed print carries into a draw record's `decode_error`
 FAIL_PREFIX = "tree_print_failed:"
 #: the request members `tree_print` reads (`scmdb/rowcheck.py` `REQUEST_KEYS`)
@@ -292,7 +299,8 @@ def build_request(rid: Any, module: str, const: Sequence[Sequence[Any]], tree: A
 def classify_print(res: Mapping[str, Any]) -> str | None:
     """None when the oracle printed a text; else the failure class `tree_print_failed:<status>`
     (`bad_tree`, `escape_parse_error`, `print_error`, `parse_back_error`, and the driver's own `timeout` /
-    `module_failed`, which say the tree was never judged)."""
+    `module_failed`, which say the tree was never judged, and `bound_tree_rowcheck`'s `TOO_HEAVY`,
+    which says it was never sent)."""
     st = str(res.get("status", ""))
     if st == PRINTED and isinstance(res.get("printed"), str):
         return None
@@ -362,17 +370,23 @@ class PrintResult:
 
 def plan_calls(requests: list[dict], *, max_requests: int = 20000, max_per_module: int = 256) -> list[list[dict]]:
     """Requests packed into `rowcheck` calls exactly as `v5e_verify.verify` packs them: by module,
-    at most `max_per_module` of one module per call, at most `max_requests` per call, and never two
-    groups of one module in one call (so a module is elaborated once per call)."""
-    by_mod: dict[str, list[dict]] = defaultdict(list)
+    at most `max_per_module` of one module per call, at most `max_requests` per call, never two
+    groups of one module in one call (so a module is elaborated once per call), and never two module
+    FAMILIES in one call (`family_of_module`: a call's memory caps are its family's under a
+    `MemoryPolicy`, so a P2M module must not lift a mathlib batch to its caps). One family — every
+    v5e pass — packs exactly as before (modules in name order)."""
+    from scmd.lean.v5e_verify import family_of_module
+
+    by_mod: dict[tuple[str, str], list[dict]] = defaultdict(list)
     for r in requests:
-        by_mod[r["module"]].append(r)
-    groups = [rs[i:i + max_per_module] for m in sorted(by_mod)
-              for rs in [by_mod[m]] for i in range(0, len(rs), max_per_module)]
+        by_mod[(family_of_module(r["module"]), r["module"])].append(r)
+    groups = [rs[i:i + max_per_module] for fm in sorted(by_mod)
+              for rs in [by_mod[fm]] for i in range(0, len(rs), max_per_module)]
     calls: list[list[dict]] = [[]]
     for g in groups:
         if calls[-1] and (len(calls[-1]) + len(g) > max_requests
-                          or any(r["module"] == g[0]["module"] for r in calls[-1])):
+                          or any(r["module"] == g[0]["module"] for r in calls[-1])
+                          or family_of_module(calls[-1][0]["module"]) != family_of_module(g[0]["module"])):
             calls.append([])
         calls[-1].extend(g)
     return [c for c in calls if c]
@@ -449,23 +463,54 @@ def require_mode(scmd_bench: str | Path) -> None:
 def bound_tree_rowcheck(pins: Any, *, jobs: int = 2, cap_gb: int | None = 8, heavy_cap_gb: int | None = 16,
                         slice_cap_gb: int | None = 24, reserve_gb: int = 12, python: str | None = None,
                         timeout_s: float | None = None, request_timeout_s: float | None = None,
-                        max_respawns: int | None = None, slice_name: str = "scmdtreeprint.slice") -> CheckFn:
+                        max_respawns: int | None = None, slice_name: str = "scmdtreeprint.slice",
+                        memory: Any = None) -> CheckFn:
     """`v5d_oracle.rowcheck` bound to `pins` (`v5e_verify.check_pins`), as `v5e_verify.bound_rowcheck`
     binds it, plus K10's per-request limit when `request_timeout_s` is given. Its own slice, so its
-    CPU is told apart from the verifier's (`scmdv5everify.slice`)."""
+    CPU is told apart from the verifier's (`scmdv5everify.slice`).
+
+    `memory` (a `v5e_verify.MemoryPolicy`; corpus v6, R22 — the verifier's per-family table, P2M
+    need/cap 64/64, consumed here unchanged): printing a tree elaborates its module as verifying a
+    text does, so it needs the same memory. Each call's caps are its modules' family's
+    (`caps_for`, the largest over the call's families, never above the policy's maxima — the three
+    cap arguments are then ignored, as in `bound_rowcheck`), and a request whose family needs more
+    than the heavy cap this run can give it (`too_heavy`) is answered `TOO_HEAVY` with the reason and
+    no worker is started for it: a P2M module is not bisected into failures on a box that cannot give
+    it 64 GB. `classify_print` makes that `tree_print_failed:module_too_heavy`, a named failure."""
     from scmd.lean.v5d_oracle import rowcheck
+    from scmd.lean.v5e_verify import family_of_module
 
     require_mode(pins.scmd_bench)
 
     def check(reqs: list[dict]) -> tuple[list[dict], dict]:
-        res, summary = rowcheck(reqs, scmd_bench=pins.scmd_bench, spec=pins.spec, jobs=jobs, cap_gb=cap_gb,
-                                heavy_cap_gb=heavy_cap_gb, slice_cap_gb=slice_cap_gb, reserve_gb=reserve_gb,
+        caps = (cap_gb, heavy_cap_gb, slice_cap_gb)
+        order = [r["id"] for r in reqs]
+        refused: list[dict] = []
+        if memory is not None:
+            for r in reqs:
+                why = memory.too_heavy(r["module"])
+                if why is not None:
+                    refused.append({"id": r["id"], "module": r["module"], "status": TOO_HEAVY, "why": why})
+            gone = {x["id"] for x in refused}
+            reqs = [r for r in reqs if r["id"] not in gone]
+            per = ([memory.caps_for(f) for f in sorted({family_of_module(r["module"]) for r in reqs})]
+                   or [memory.caps_for("other")])
+            caps = tuple(max(c[i] for c in per) for i in range(3))
+        extra = {} if memory is None else {"caps_gb": list(caps), "module_too_heavy": len(refused)}
+        if not reqs:
+            return refused, {"scmd_bench_commit": pins.scmd_bench_commit, "n_requests": 0, **extra}
+        res, summary = rowcheck(reqs, scmd_bench=pins.scmd_bench, spec=pins.spec, jobs=jobs, cap_gb=caps[0],
+                                heavy_cap_gb=caps[1], slice_cap_gb=caps[2], reserve_gb=reserve_gb,
                                 python=python, timeout_s=timeout_s, slice_name=slice_name,
                                 request_timeout_s=request_timeout_s, max_respawns=max_respawns)
         if summary.get("scmd_bench_commit") != pins.scmd_bench_commit:
             raise TreePrintError(f"the checkout moved during the pass: {summary.get('scmd_bench_commit')} "
                                  f"!= {pins.scmd_bench_commit}")
-        return res, summary
+        if not refused:
+            return res, {**summary, **extra}
+        # `check_bisect` reads the answers in REQUEST order: the refused ones go back in place
+        by_id = {o["id"]: o for o in [*res, *refused]}
+        return [by_id[i] for i in order], {**summary, **extra}
     return check
 
 
@@ -484,7 +529,7 @@ def write_prints(path: str | Path, res: PrintResult, *, pins: Mapping[str, Any] 
     return path
 
 
-__all__ = ["CHOICE", "ESCAPE_KIND", "FAIL_PREFIX", "FORMAT", "MODE_SOURCE", "PRINTED", "PrintItem", "PrintResult",
+__all__ = ["CHOICE", "ESCAPE_KIND", "FAIL_PREFIX", "FORMAT", "MODE_SOURCE", "PRINTED", "TOO_HEAVY", "PrintItem", "PrintResult",
            "Printed", "ROOT_ESCAPE", "Reparsed", "STATUSES", "TreePrintError", "bound_tree_rowcheck", "build_request",
            "classify_print", "collapse_choice", "eq_modulo_choice", "escape", "ident", "is_escape", "name_parts",
            "oracle_binary", "oracle_json", "plan_calls", "positionless", "print_trees", "reparse_request",

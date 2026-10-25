@@ -1006,7 +1006,10 @@ def _tree_render(args: argparse.Namespace, jobs: Sequence[Any]) -> tuple[Any, An
 def _tree_print_check(args: argparse.Namespace) -> tuple[Any, dict[str, Any], dict[str, Any]]:
     """`(check, oracle binary, pins)`: `tree_print.bound_tree_rowcheck` on the checkout `--scmd-bench`
     with `--spec`, pinned to `--release` (`v5e_verify.check_pins`; a checkout without the mode is
-    refused by `tree_print.require_mode`)."""
+    refused by `tree_print.require_mode`). The caps are the per-family `MemoryPolicy` `v5e-verify`
+    uses (`_memory`: `--cap-gb/--heavy-cap-gb/--slice-cap-gb` are its maxima, as the shared help
+    says): printing a tree elaborates its module as verifying does, and a family needing more than
+    the heavy cap (v6 P2M) is answered `module_too_heavy` without a worker (R22; WP-P3)."""
     from scmd.lean import tree_print as TP
     from scmd.lean import v5e_verify as VV
 
@@ -1014,7 +1017,7 @@ def _tree_print_check(args: argparse.Namespace) -> tuple[Any, dict[str, Any], di
     check = TP.bound_tree_rowcheck(pins, jobs=int(args.jobs), cap_gb=int(args.cap_gb),
                                    heavy_cap_gb=int(args.heavy_cap_gb), slice_cap_gb=int(args.slice_cap_gb),
                                    reserve_gb=int(args.reserve_gb), python=args.python or sys.executable,
-                                   request_timeout_s=args.request_timeout_s)
+                                   request_timeout_s=args.request_timeout_s, memory=_memory(args))
     return check, TP.oracle_binary(pins.scmd_bench), pins.as_dict()
 
 
