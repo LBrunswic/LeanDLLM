@@ -95,7 +95,16 @@ tiers_allowed = ["tiny", "pilot40m", "pilot40m-v3", "ar40m", "main150m", "stretc
                  "pilot40m-v5e-e4d7", "pilot40m-v5e-e3d4", "pilot40m-v5e-e6d5", "ar40m-v5e",
                  # 2026-10-16, orchestrator 79eac270 on the maintainer's "schedule as needed" (the workload
                  # of doc/tree-train/workload-2026-10-12.md unchanged): X-068, the tree-AR control (K8), behind its own 400-step GPU smoke
-                 "pilot40m-tree-ar"]
+                 "pilot40m-tree-ar",
+                 # 2026-10-25, WP-P2 (v6 generation 1, S50): the gen-1 arms whose configs exist — A0, A1, A1b,
+                 # A8 and A5's AR twin — admitted for their 400-step GPU pre-flights
+                 # (plan/queue/2026-10-27-node1-v6-preflights.toml, emitted by tools/v6_arm_queue.py), which
+                 # measure peak VRAM with one in-loop read at [eval].micro_batch 32 (V09-04) and ms/step on
+                 # this card. tests/unit/test_v6_placement.py holds this list and the committed pre-flight
+                 # queues to each other; A4, A2 and A6 are PENDING there. Where the trunks run is the
+                 # orchestrator's placement, made from the pre-flights' read-out.
+                 "pilot40m-v6-none", "pilot40m-v6-a1", "pilot40m-v6-a1b", "pilot40m-v6-curriculum",
+                 "ar40m-v6"]
 lock_path = "/data/scmd/locks/gpu0.lock"
 # `ollama` listens on 127.0.0.1:11434 and is a LAZY GPU consumer — it allocates several GB the
 # instant anyone sends it a request. flock is advisory and cannot stop it, so the trainer polls
