@@ -1,8 +1,8 @@
 """The v6 configs (`configs/pilot40m-v6.toml`, `-none`, `micro-v6.toml`): what they carry, the encode
-view they are pinned to (WP-L, 2026-10-20), the WHOLE-EPOCH schedule every v6 read sits on (R19,
+view they are pinned to (WP-L, 2026-10-20), and the WHOLE-EPOCH schedule every v6 read sits on (R19,
 2026-10-25: `scmd.train.loop.epoch_schedule` is the rule, the configs carry its output as literals and
-these tests hold them to it), and that NO host admits a v6 pilot tier yet (placement is the
-orchestrator's). Modelled on `test_train_v5e_configs.py`, which is untouched.
+these tests hold them to it); placement and its pre-flight queue are held by `test_v6_placement.py`.
+Modelled on `test_train_v5e_configs.py`, which is untouched.
 """
 from __future__ import annotations
 
@@ -480,14 +480,9 @@ def test_the_none_arm_differs_from_the_base_in_the_run_tier_alone():
     assert b["run.tier"] == "pilot40m-v6-none" and b["run.model_tier"] == "pilot_v6"
 
 
-def test_no_host_admits_a_v6_pilot_tier_yet():
-    """Placement is the orchestrator's: the tier strings enter the host files with it."""
-    import tomllib
-    tiers = {_spec(n, seed=1).tier for n in (*V6_PILOTS, "ar40m-v6")}
-    assert "ar40m-v6" in tiers, "X-085's AR twin is a run tier no host admits either"
-    for host in (CONFIGS.parent / "config" / "hosts").glob("*.toml"):
-        allowed = tomllib.loads(host.read_text(encoding="utf-8")).get("gpu", {}).get("tiers_allowed", [])
-        assert not (set(allowed) & tiers), f"{host.name} admits {sorted(set(allowed) & tiers)}"
+# `test_no_host_admits_a_v6_pilot_tier_yet` is replaced by the two-sided placement test
+# `tests/unit/test_v6_placement.py` (WP-P2, 2026-10-25): a v6 tier a host admits has a pre-flight in
+# a committed queue for that host, and vice versa.
 
 
 def test_the_committed_ambient500_core_list_was_built_on_the_pinned_encode_view():

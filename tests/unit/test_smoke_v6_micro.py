@@ -1,0 +1,191 @@
+"""`tools/smoke/v6_micro.py` — the real-view CPU micro smoke, committed (WP-P2, 2026-10-25).
+
+The harness drives `scmd.train.run` subprocesses on the real v6 view, which no unit test does. What
+these hold is everything it DECIDES before a process starts and everything it READS after: the
+micro schedule is `epoch_schedule`'s on the micro scale (so the branch lands on a whole epoch), each
+derived arm is micro-a0 plus EXACTLY its pilot arm's one knob (read from the pilot arm's own config,
+scaled where a row count or a step count must be), the branch config the harness launches resolves,
+the verdicts read records in the shape `MetricStore` writes, and the A4/A6 hooks refuse by name.
+"""
+from __future__ import annotations
+
+import importlib.util
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+from scmd.train.loop import epoch_schedule
+from scmd.train.run import RunSpec
+
+REPO = Path(__file__).resolve().parents[2]
+TOOL = REPO / "tools" / "smoke" / "v6_micro.py"
+
+
+def _h():
+    key = "_smoke_v6_micro"
+    if key in sys.modules:
+        return sys.modules[key]
+    spec = importlib.util.spec_from_file_location(key, TOOL)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[key] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _flat(d, pre=""):
+    out = {}
+    for k, v in d.items():
+        out.update(_flat(v, f"{pre}{k}.") if isinstance(v, dict) else {f"{pre}{k}": v})
+    return out
+
+
+def _diff(a: RunSpec, b: RunSpec) -> list[str]:
+    x, y = _flat(a.resolved), _flat(b.resolved)
+    return sorted(k for k in set(x) | set(y) if x.get(k) != y.get(k))
+
+
+def test_the_micro_schedule_is_epoch_schedule_on_the_micro_scale():
+    """160 subset rows at micro 4 x accum 2 (8 per step): 20 steps/epoch; a 80-step micro budget
+    puts the 1x read at epoch 4, its cooldown at one epoch, the branch source at 60, the 3x read at
+    240 — every read a whole-epoch checkpoint, as on the pilot."""
+    h = _h()
+    s = h.micro_schedule(h.DEFAULTS["subset"], h.DEFAULTS["base_steps"])
+    assert s == epoch_schedule(160, 8, base_steps=80)
+    assert (s.spe, s.e1, s.c1, s.e3, s.branch_source, s.read_1x, s.read_3x) == (20, 4, 1, 12, 60, 80, 240)
+
+
+@pytest.fixture()
+def configs(tmp_path):
+    h = _h()
+    s = h.micro_schedule(h.DEFAULTS["subset"], h.DEFAULTS["base_steps"])
+    return h, s, {arm: h.write_arm_config(tmp_path, arm, s, subset=h.DEFAULTS["subset"])
+                  for arm in h.RUNNABLE}
+
+
+def test_micro_a0_is_micro_v6_on_the_cpu_at_the_micro_schedule(configs):
+    h, s, cfgs = configs
+    a0 = RunSpec.load(cfgs["a0"], ())
+    base = RunSpec.load(REPO / "configs" / "micro-v6.toml", ())
+    assert (a0.model_tier, a0.shard, a0.view_id, a0.split) == (base.model_tier, base.shard, base.view_id, base.split)
+    assert a0.device == "cpu" and not a0.compile_model and a0.autocast == "fp32"
+    assert (a0.n_examples, a0.micro_batch, a0.accum_steps) == (160, 4, 2)
+    assert (a0.steps_per_epoch, a0.epochs, a0.schedule_steps) == (s.spe, s.e3, s.read_3x)
+    assert (a0.schedule_shape, a0.decay_frac, a0.ckpt_every_steps, a0.ckpt_keep_all) == ("wsd", s.decay_frac, s.spe, True)
+    assert a0.eval_spec.enabled and a0.eval_spec.due(s.spe) and a0.eval_spec.due(0)
+
+
+#: what each derived micro arm adds to micro-a0, by resolved key — its pilot arm's knob (+ its tier)
+KNOBS = {"a1": ["data.train_families"],
+         "a1b": ["data.train_subsample.n", "data.train_subsample.seed"],
+         "a5": ["objective.ar_scoring", "objective.eos_terminator", "objective.pad_weight", "run.arm"],
+         "a8": ["curriculum.advance", "curriculum.delta", "curriculum.enabled", "curriculum.family_rule",
+                "curriculum.metric", "curriculum.min_delta", "curriculum.patience", "curriculum.phases",
+                "curriculum.total_steps", "curriculum.watch", "eval.every_steps", "eval.limit"]}
+PILOT = {"a1": ("pilot40m-v6", "pilot40m-v6-a1"), "a1b": ("pilot40m-v6", "pilot40m-v6-a1b"),
+         "a5": ("pilot40m-v6-none", "ar40m-v6"), "a8": ("pilot40m-v6", "pilot40m-v6-curriculum")}
+
+
+@pytest.mark.parametrize("arm", sorted(KNOBS))
+def test_each_derived_micro_arm_is_micro_a0_plus_its_pilot_arms_one_knob(configs, arm):
+    """The knob is READ from the pilot arm's own config (its raw table minus `include` and the tier),
+    so a micro arm cannot drift from its pilot: the micro diff equals the pilot diff key for key
+    (a8's [eval] keys aside: the scaled cadence and limit the micro trigger needs)."""
+    h, s, cfgs = configs
+    a0, m = RunSpec.load(cfgs["a0"], ()), RunSpec.load(cfgs[arm], ())
+    assert _diff(a0, m) == sorted([*KNOBS[arm], "run.tier"]) and m.tier == f"micro-v6-{arm}"
+    base, pilot = (RunSpec.load(REPO / "configs" / f"{n}.toml", ()) for n in PILOT[arm])
+    pilot_knob = [k for k in _diff(base, pilot) if k != "run.tier"]
+    assert [k for k in KNOBS[arm] if not k.startswith("eval.")] == [k for k in pilot_knob if not k.startswith("eval.")]
+    if arm == "a1":
+        assert m.train_families == pilot.train_families
+    if arm == "a1b":
+        n, seed = pilot.train_subsample
+        assert m.train_subsample == (round(n * 160 / pilot.n_examples), seed)
+    if arm == "a5":
+        assert (m.arm, m.ar_scoring, m.eos_terminator, m.pad_weight) == \
+            (pilot.arm, pilot.ar_scoring, pilot.eos_terminator, pilot.pad_weight)
+    if arm == "a8":
+        cs, pc = m.curriculum_spec, pilot.curriculum_spec
+        assert (cs.advance, cs.watch, cs.delta, cs.min_delta, cs.patience) == \
+            (pc.advance, pc.watch, pc.delta, pc.min_delta, pc.patience)
+        assert [p.name for p in cs.phases] == [p.name for p in pc.phases]
+        assert [sorted(cs.families_of(i)) for i in range(3)] == [sorted(pc.families_of(i)) for i in range(3)]
+        assert cs.total_steps == s.read_3x and max(cs.cap_steps()) <= s.read_1x
+
+
+@pytest.mark.parametrize("arm", ["a0", "a1", "a1b", "a5", "a8"])
+def test_the_branch_the_harness_launches_resolves_on_a_whole_epoch(configs, arm):
+    """`branch_overrides()` on the arm's own micro config: its run ends at E1 x spe, a whole epoch,
+    and the scorer's record rule (`epochs_completed = step // spe` when it divides) reads E1 there."""
+    h, s, cfgs = configs
+    b = RunSpec.load(cfgs[arm], s.branch_overrides())
+    assert (b.epochs, b.schedule_steps, b.steps_per_epoch) == (s.e1, s.read_1x, s.spe)
+    assert s.read_1x % b.steps_per_epoch == 0 and s.read_1x // b.steps_per_epoch == b.epochs
+
+
+def test_the_a4_and_a6_hooks_refuse_by_name(tmp_path):
+    h = _h()
+    s = h.micro_schedule(160, 80)
+    for arm, who in (("a4", "WP-P3"), ("a6", "WP-P4")):
+        assert arm in h.HOOKS and arm not in h.RUNNABLE
+        with pytest.raises(SystemExit, match=who):
+            h.write_arm_config(tmp_path, arm, s, subset=160)
+
+
+# ── the verdicts, on records in the shape MetricStore writes ──────────────────────────────────────
+def _steps(n, *, loss0=3.0, lr=3e-4, start=1):
+    return {i: {"kind": "step", "step": i, "loss": loss0 - 0.01 * i, "grad_norm_preclip": 1.0 + i,
+                "lr": lr, "step_ms": 900.0, "epoch": 0} for i in range(start, n + 1)}
+
+
+def _evals(steps_at, slices=("mathlib", "p2m", "ns_euler", "init", "std")):
+    out = []
+    for st in steps_at:
+        out.append({"kind": "eval", "step": st, "name": "heldout_content_loss", "value": 7.0})
+        out += [{"kind": "eval", "step": st, "name": f"heldout_content_loss/{sl}", "value": 7.0} for sl in slices]
+    return out
+
+
+def test_the_fit_verdict_needs_falling_finite_loss_and_the_five_slice_rows():
+    h = _h()
+    ok = h.fit_verdict(_steps(20), _evals([0, 20]), n=20, heldout=True)
+    assert ok["ok"] and ok["loss"]["falls"] and ok["heldout_slices"] == sorted(h.V6_SLICES)
+    assert not h.fit_verdict(_steps(20), _evals([0, 20], slices=("mathlib",)), n=20, heldout=True)["ok"]
+    flat = {i: {**r, "loss": 3.0} for i, r in _steps(20).items()}
+    assert not h.fit_verdict(flat, _evals([20]), n=20, heldout=True)["ok"]
+    assert not h.fit_verdict(_steps(19), _evals([20]), n=20, heldout=True)["ok"]
+    assert h.fit_verdict(_steps(20), [], n=20, heldout=False)["ok"], "a tree arm reads no held-out rows"
+
+
+def test_the_branch_verdict_reads_the_equal_prefix_and_the_whole_epoch_record():
+    h = _h()
+    trunk = _steps(80)
+    branch = {i: dict(r) for i, r in _steps(80).items() if i > 60}
+    for i in range(63, 81):
+        branch[i]["loss"] += 0.5                     # the cooldown has moved the weights by then
+    rec = {"step": 80, "steps_per_epoch": 20, "epochs_completed": 4, "run_epochs": 4}
+    v = h.branch_verdict(trunk, branch, source=60, end=80, record=rec)
+    assert v["ok"] and v["equal_prefix"] == 2 and v["first_step"] == 61 and v["last_step"] == 80
+    assert not h.branch_verdict(trunk, branch, source=60, end=80, record={**rec, "run_epochs": 12})["ok"]
+    branch[61]["loss"] += 1.0
+    assert not h.branch_verdict(trunk, branch, source=60, end=80, record=rec)["ok"]
+
+
+def test_the_branch_record_is_the_scorers_own(monkeypatch):
+    """`checkpoint_record` is `v5e_cli._checkpoint` itself — the record the scorer selects a headline
+    by — run on the branch's last checkpoint (here a stubbed loader's meta): `epochs_completed` is
+    `step // derived.steps_per_epoch` when it divides, `run_epochs` the config's `epochs`."""
+    from types import SimpleNamespace
+
+    from scmd.eval import smoke
+
+    h = _h()
+    cr = {"derived": {"steps_per_epoch": 20}, "epochs": 4, "tier": "micro-v6", "seed": 1}
+    spec = SimpleNamespace(model_tier="micro_v6", tier="micro-v6", seed=1)
+    for step, done in ((80, 4), (70, None)):
+        meta = SimpleNamespace(step=step, config_resolved=cr, ema_decay=0.999)
+        monkeypatch.setattr(smoke, "load_eval_model", lambda *a, _m=meta, **k: (None, None, _m))
+        rec = h.checkpoint_record(None, "r-cd1x", step, spec)
+        assert (rec["step"], rec["steps_per_epoch"], rec["epochs_completed"], rec["run_epochs"]) == (step, 20, done, 4)

@@ -1327,35 +1327,110 @@ def test_a_heldout_curriculum_advances_on_the_eval_rows_through_the_runner_hook(
         store.close()
 
 
-def test_a_dead_evaluator_leaves_the_cap_to_advance_the_phases(runbox):
-    """The brief's hazard: `_maybe_eval` drops a failing evaluator for the rest of the run. The
-    stream still enters each phase on its cap, the switch is on the record, and the one
-    `curriculum_metric_missing` event names what the trigger could not read."""
+class _Dying(_StubEval):
+    def score(self, model, *, step, ema=None):
+        raise RuntimeError("the evaluator died")
+
+
+class _NanAtSecondRead(_StubEval):
+    """V09-02's shape: one slice row of the SECOND read is NaN (e.g. a ~59-row slice under bf16)."""
+
+    def rows(self, scored):
+        rows = super().rows(scored)
+        if len(self.steps) == 2:
+            rows[1] = ("heldout_content_loss/mathlib", float("nan"), 8)
+        return rows
+
+
+class _Blind(_StubEval):
+    def rows(self, scored):
+        return [("heldout_loss", 1.0, 16)]          # WP-C's slice rows are not there
+
+
+def test_a_failed_eval_stops_a_heldout_curriculum_run_and_the_store_says_why(runbox):
+    """R22 / WP-M V09-01 option O2 (2026-10-25): in a run whose `[curriculum].advance` is
+    "heldout" the in-loop eval is an INPUT to the data plan, so a read that raises — or that
+    carries a non-finite row (V09-02, the same failure for this purpose) — ends the run with
+    `HeldoutEvalFailed`, after an `eval_failed` event naming it. The rule this replaces dropped
+    the evaluator and let every remaining boundary fall on its cap, silently, and a resume revived
+    the evaluator mid-run: a mixed arm. Stopping before the step's checkpoint means no checkpoint
+    ever carries a trigger state past a read it missed."""
     from scmd.train import metrics as M
-
-    class _Dying(_StubEval):
-        def score(self, model, *, step, ema=None):
-            raise RuntimeError("the evaluator died")
-
-    class _Blind(_StubEval):
-        def rows(self, scored):
-            return [("heldout_loss", 1.0, 16)]          # WP-C's slice rows are not there
 
     cfg, R, n = runbox
     spec = _cur_spec(n, _cur_table("heldout"), eval_on=True, model_tier="t_v5e_core")
     store = M.MetricStore.for_host(cfg)
     try:
-        for run_id, stub in (("dead", _Dying()), ("blind", _Blind())):
+        r = R.build_runner(spec, cfg, store=store, take_lease=False, supervise=False, run_id="dead")
+        r.evaluator = _Dying()
+        with pytest.raises(R.HeldoutEvalFailed, match=r"step 1 .*advance = 'heldout'"):
+            with r.handle:                          # what `cmd_run` wraps `fit` in
+                r.fit(12)
+        assert issubclass(R.HeldoutEvalFailed, R.RunError), "main() prints it and exits 2"
+        assert r.trainer.step == 1, "the first read (every_steps 1) stopped the run"
+        failed = _payloads(store, "dead", "eval_failed")
+        assert len(failed) == 1 and failed[0]["step"] == 1 and failed[0]["stops_run"] is True
+        assert "the evaluator died" in failed[0]["error"]
+        assert _payloads(store, "dead", "exception")[0]["type"] == "HeldoutEvalFailed"
+        assert not _payloads(store, "dead", "curriculum_phase")
+        assert not _payloads(store, "dead", "curriculum_advance")
+
+        r2 = R.build_runner(spec, cfg, store=store, take_lease=False, supervise=False, run_id="nan")
+        r2.evaluator = _NanAtSecondRead()
+        with pytest.raises(R.HeldoutEvalFailed, match=r"non-finite.*heldout_content_loss/mathlib"):
+            r2.fit(12)
+        assert r2.trainer.step == 2
+        failed = _payloads(store, "nan", "eval_failed")
+        assert len(failed) == 1 and failed[0]["step"] == 2 and failed[0]["stops_run"] is True
+        assert failed[0]["nonfinite"] == ["heldout_content_loss/mathlib"]
+        # The rows are validated BEFORE any is written: the failed read leaves no partial read in
+        # the append-only store (V09-02), and the good first read is untouched.
+        at = {e.step for e in store.eval_points("nan")}
+        assert at == {1}, at
+        assert len(_payloads(store, "nan", "heldout_eval")) == 1
+    finally:
+        store.close()
+
+
+def test_without_a_heldout_curriculum_a_failed_eval_is_still_only_a_diagnostic(runbox):
+    """The inert half of R22's V09-01 rule: a run whose data plan does not read the eval (here a
+    SCHEDULE curriculum with the eval on, as A1/A0 would be with a curriculum) keeps today's
+    behaviour — the failure is an `eval_failed` event, the evaluator is dropped, and the run trains
+    to its end with its phases on the schedule. A NaN row is the same today-path."""
+    from scmd.train import metrics as M
+
+    cfg, R, n = runbox
+    spec = _cur_spec(n, _cur_table("schedule"), eval_on=True, model_tier="t_v5e_core")
+    store = M.MetricStore.for_host(cfg)
+    try:
+        for run_id, stub in (("dead-s", _Dying()), ("nan-s", _NanAtSecondRead())):
             r = R.build_runner(spec, cfg, store=store, take_lease=False, supervise=False, run_id=run_id)
             r.evaluator = stub
-            r.fit(12)
-            assert [(e["step"], e["phase_to"]) for e in _payloads(store, run_id, "curriculum_phase")] == [(7, 1), (12, 2)]
-            assert r.trainer.stream.boundaries == (6, 11)
-        # Dead: no observer, so no decision is ever written — the switches above are the record.
-        assert _payloads(store, "dead", "eval_failed") and not _payloads(store, "dead", "curriculum_metric_missing")
-        assert not _payloads(store, "dead", "curriculum_advance")
-        # Blind: the observer runs and finds no slice row; it says so once, and at each cap it
-        # writes the forced decision down as "cap" rather than leaving the meta implicit.
+            assert r.fit(12) == 12
+            assert r.evaluator is None
+            failed = _payloads(store, run_id, "eval_failed")
+            assert len(failed) == 1 and failed[0]["stops_run"] is False
+            assert [(e["step"], e["phase_to"]) for e in _payloads(store, run_id, "curriculum_phase")] == [(5, 1), (9, 2)]
+    finally:
+        store.close()
+
+
+def test_a_blind_evaluator_leaves_the_cap_to_advance_the_phases(runbox):
+    """A read that SUCCEEDS but carries no slice row is not a failure: the observer runs, finds no
+    watched row, says so once (`curriculum_metric_missing`), and at each cap writes the forced
+    decision down as "cap" rather than leaving the meta implicit."""
+    from scmd.train import metrics as M
+
+    cfg, R, n = runbox
+    spec = _cur_spec(n, _cur_table("heldout"), eval_on=True, model_tier="t_v5e_core")
+    store = M.MetricStore.for_host(cfg)
+    try:
+        r = R.build_runner(spec, cfg, store=store, take_lease=False, supervise=False, run_id="blind")
+        r.evaluator = _Blind()
+        r.fit(12)
+        assert [(e["step"], e["phase_to"]) for e in _payloads(store, "blind", "curriculum_phase")] == [(7, 1), (12, 2)]
+        assert r.trainer.stream.boundaries == (6, 11)
+        assert not _payloads(store, "blind", "eval_failed")
         missing = _payloads(store, "blind", "curriculum_metric_missing")
         assert len(missing) == 1 and missing[0]["metric"] == "heldout_content_loss/init"
         assert [(e["step"], e["boundary"], e["reason"]) for e in _payloads(store, "blind", "curriculum_advance")] == \

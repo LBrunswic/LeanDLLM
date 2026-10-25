@@ -18,9 +18,18 @@ worse than no diagnostic.
 
   1. **PEAK VRAM.** `[S16]`/`[S18]`/`[S29]` pin `peak_vram_gb_max` and a run that exceeded its own
      pin is already a recorded gap (GAP-RUNS-015). So the assembled batches live on the CPU and one
-     chunk at a time is moved to the device. The extra VRAM is one eval chunk, which at the default
-     `micro_batch` is no larger than a training micro-batch — and the eval runs under `no_grad`, so
-     it carries no activation graph at all.
+     chunk at a time is moved to the device, and the eval runs under `no_grad`, so it carries no
+     activation graph at all. The extra VRAM is one eval chunk — and on the v6 configs that chunk
+     is NOT bounded by a training micro-batch (corrected 2026-10-25, WP-M V09-04, ruled option A
+     under R22). `[eval].micro_batch = 32` on every pilot-tier v6 config against
+     `optim.micro_batch = 8`, i.e. 4x the rows, and a chunk is a MEMBERSHIP-CLASS chunk
+     (`heldout.Chunk`), not K-bucketed, so it is assembled at its rows' largest K: WP-M counted 33
+     of the 1,000-row design's 34 chunks at K 128, 4,096 slot sequences per encoder forward against
+     1,024 in a training micro-batch. Whether that fits beside the trunk's resident state on the
+     25.28 GB card is UNMEASURED until the GPU pre-flight reads it: the v6 pre-flight
+     (`tools/v6_arm_queue.py preflight`) places one in-loop read inside its 400 steps, and its
+     `--read-preflight` reports the peak. Until then this paragraph's guarantee is "no activation
+     graph", not "no larger than training". (The CPU seam cannot speak to VRAM.)
 
   2. **THE TRAINING SOURCE'S EPOCH.** Assembly needs the dataset at a FIXED epoch, and the loop's
      source moves through epochs as it trains. `set_epoch` is a cheap view swap

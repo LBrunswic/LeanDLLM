@@ -75,10 +75,66 @@ def test_the_text_guard_refuses_every_escape_the_oracle_accepted(proof):
     ":= by\n  set_option backward.isDefEq.respectTransparency false in\n    rw [h]",
     ":= h.sorry_free_lemma", ":= by simp [Nat.native_like]", ":= by exact h.infix",
     ":= by decide",
+    # corpus v6a (R22 / WP-M V11-05 B, V11-04): NavierStokesAndEuler's own field `native` and its
+    # `native*` identifiers are ordinary names; 26 + 3 such gold proofs were refused, one of them (const
+    # 600680) in the committed ns_euler population, its gold control refused by construction
+    ":= by\n  apply nativeMask_comp_jets x₁₀.native.toDomain\n    (fun x₁₁ x₁₂ => (x₁₀.coordinate x₁₁ x₁₂).1)",
+    ":= by\n  exact (x₆.native.toDomain_eq h₁).trans rfl",
+    ":= by\n  funext x₁₁; exact f (nativeArgument x₂ x₃ 0 + nativeLinear x₀ x₂ x₁₁)",
+    ":= by exact f 0 + nativeLinear x", ":= by exact a +nativeArg b", ":= by exact x.native",
+    ":= by simp [native_like, x.native]", ":= by decide -native",
 ])
 def test_the_text_guard_passes_the_shapes_gold_proofs_use(proof):
-    """Calibrated on the release's 186,012 `ok` gold proofs: one refusal (`run_tac`)."""
+    """Calibrated on the v6a release's 846,326 `ok` gold proofs (`tools/measure/v6_text_guard_calib.py`):
+    one refusal (Mathlib's Bertrand `run_tac`); v5e's 186,012 gave the same one."""
     assert VV.text_guard(proof) is None
+
+
+@pytest.mark.parametrize("proof", [
+    ":= by native_decide", ":= by decide +native", ":= by decide +kernel +native",
+    ":= by decide (config := {native := true})", ":= by decide (config := { kernel := false, native := true })",
+    ":= by decide (native := true)", ":= by decide (native:=true)", ":= by decide +«native»",
+    ":= by decide («native» := true)", ":= by decide (config := { (cfg) with native := true })",
+    ":= by decide  +  native", ":= by exact Lean.ofReduceBool _ _ rfl", ":= by exact ofReduceNat _ _ rfl",
+    ":= by exact «native_decide»", ":= by exact Lean.trustCompiler",
+])
+def test_the_narrowed_native_rule_still_refuses_every_option_and_escape_spelling(proof):
+    """R22 / WP-M V11-05 option B: `native` is no longer a forbidden identifier PIECE (which refused
+    `x.native.toDomain`), only an OPTION spelling — `+native`, `native :=` (a config item or a
+    `DecideConfig` field), escapes included — beside the tokens that reach the compiler's axioms. The
+    axiom audit stays the check of record for anything a lexical guard cannot see (e.g. a positional
+    `DecideConfig.mk`): every native evaluation reaches `Lean.ofReduceBool`, outside STANDARD_AXIOMS."""
+    assert VV.text_guard(proof) is not None
+
+
+
+@pytest.mark.parametrize("proof", [
+    ":= by bv_decide", ":= by bv_decide?", ":= by bv_check \"proof.lrat\"",
+    ":= by\n  set_option debug.byAsSorry true in\n  simp", ":= by simp\n/-", ":= by simp /- a /- b -/",
+])
+def test_the_guard_refuses_what_only_the_audit_used_to_catch(proof):
+    """WP-M V11-06 (filed): `bv_decide`/`bv_check` reach `Lean.ofReduceBool` and `debug.byAsSorry`
+    reaches `sorryAx`, so only the axiom audit refused them; an unterminated `/-` could swallow the
+    appended `#eval` audit. 0 of the v6a release's 846,326 ok gold proofs contain any of them
+    (`tools/measure/v6_text_guard_calib.py`), so the cheap first line now refuses them too."""
+    assert VV.text_guard(proof) is not None
+
+
+@pytest.mark.parametrize("proof", [
+    ":= by bv_omega", ":= by simp /- a remark -/", ":= by\n  /-- doc -/\n  simp", ":= by simp -- note",
+    ":= by simp /- a /- nested -/ remark -/",
+])
+def test_the_v11_06_rules_pass_balanced_comments_and_other_bitvector_tactics(proof):
+    assert VV.text_guard(proof) is None
+
+
+def test_native_is_an_option_spelling_not_a_forbidden_identifier_piece():
+    """The narrowing itself (V11-05 B): the bare piece is out of the token set, the option spellings
+    are the `NATIVE_OPTION` pattern, and the guard names which rule fired."""
+    assert "native" not in VV.FORBIDDEN_TOKENS and "native_decide" in VV.FORBIDDEN_TOKENS
+    assert VV.text_guard(":= by decide +native") == "+native"
+    assert VV.text_guard(":= by decide (native := true)") == "native :="
+    assert VV.text_guard(":= by exact x₁₀.native.toDomain") is None
 
 
 def test_every_request_is_kernel_mode_with_no_statement_and_carries_the_audit():
