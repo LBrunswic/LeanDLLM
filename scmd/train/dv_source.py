@@ -258,10 +258,23 @@ class DvSource:
     # ── rows ─────────────────────────────────────────────────────────────────────────────────────
     def example(self, row: int, *, epoch: int | None = None, seed: Any = None) -> Any:
         """Row `row` at the bound epoch (or `epoch`), the run seed (or `seed`, a draw's load): the
-        served `DvExample`, or the refused `Allocation` (`.refused`, `.reasons`)."""
-        return self.ser.example(int(row), seed=self.seed if seed is None else seed,
-                                epoch=self.ds.epoch if epoch is None else int(epoch),
-                                capacity=self.capacity)
+        served `DvExample`, or the refused `Allocation` (`.refused`, `.reasons`).
+
+        One refusal is the TRAINER's, not the producer's (whose code is the frozen view's): a proof
+        use of a target declaration of a non-local kind (`scmd.train.dv.target_binder_kind_ok`, WP-M
+        V15-04) is read as a refused load, reason `target_binder_kind`, so every consumer —
+        `serve`'s counter, R9's real rows, the in-loop eval, the draw path — skips and counts it
+        instead of collating a `-inf` gold."""
+        from types import SimpleNamespace
+
+        from scmd.train.dv import target_binder_kind_ok
+
+        x = self.ser.example(int(row), seed=self.seed if seed is None else seed,
+                             epoch=self.ds.epoch if epoch is None else int(epoch),
+                             capacity=self.capacity)
+        if not getattr(x, "refused", False) and not target_binder_kind_ok(x):
+            return SimpleNamespace(refused=True, reasons=("target_binder_kind",), i=int(row))
+        return x
 
     def final_k(self, epoch: int, row: int) -> int:
         """The K-bucket key: the served example's ENTRY count rounded up to a power of two (at least

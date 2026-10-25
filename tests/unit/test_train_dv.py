@@ -22,7 +22,7 @@ V_OUT = 2560
 
 def test_the_hand_example_collates_to_the_columns_the_contract_implies():
     ex = example_hand()
-    b = collate_dv([ex], v_out=V_OUT, ly=10)
+    b = collate_dv([ex], v_out=V_OUT, ly=10, dynamic_size=2048)
     assert b["dv_layout"] == (V_OUT, 3, 6, 10)
     entry_base, target_base = V_OUT, V_OUT + 3
     proof_base = target_base + 6
@@ -55,18 +55,18 @@ def test_the_adapter_refuses_what_the_batch_cannot_carry():
         collate_dv([ex], v_out=V_OUT, dynamic_size=ex.k - 1)
     collate_dv([ex], v_out=V_OUT, dynamic_size=ex.k)
     with pytest.raises(DvCollateError, match="Lp"):
-        collate_dv([ex], v_out=V_OUT, lp=5)
+        collate_dv([ex], v_out=V_OUT, lp=5, dynamic_size=2048)
     with pytest.raises(DvCollateError, match="Ly"):
-        collate_dv([ex], v_out=V_OUT, ly=6)
+        collate_dv([ex], v_out=V_OUT, ly=6, dynamic_size=2048)
     ex.couple = []
     with pytest.raises(DvCollateError, match="couple"):
-        collate_dv([ex], v_out=V_OUT)
+        collate_dv([ex], v_out=V_OUT, dynamic_size=2048)
 
 
 def test_a_batch_pads_entries_streams_and_the_proof():
     rng = random.Random(1)
     exs = [example_hand()] + [example_random(rng, k=4 + i, i=i) for i in range(3)]
-    b = collate_dv(exs, v_out=V_OUT, ly=12)
+    b = collate_dv(exs, v_out=V_OUT, ly=12, dynamic_size=2048)
     assert b["dv_layout"][1] == 6 and b["premise_mask"].sum(1).tolist() == [3, 4, 5, 6]
     assert b["proof"].shape == (4, 12) and b["target"].shape == (4, 6)
     assert bool((b["premise_len"] == b["premise_mask"].long() * b["premise_len"]).all())

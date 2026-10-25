@@ -70,7 +70,8 @@ def test_the_built_module_has_exactly_the_formulas_parameters_and_no_D_axis(name
     assert not [n for n, p in m.named_parameters() if 2048 in tuple(p.shape)], (
         "R6: no parameter has a |D| axis (no per-id row)")
     m.assert_no_k_axis()
-    assert m.summary()["dv"] == {"dynamic_size": 2048, "dv_bind_layer": m.cfg.n_dec // 2}
+    assert m.summary()["dv"] == {"dynamic_size": 2048, "dv_bind_layer": m.cfg.n_dec // 2,
+                                 "cross_att_init_std": 0.1}         # R21
 
 
 @pytest.mark.cpu_int
@@ -256,48 +257,12 @@ def test_the_binder_copy_acts_only_through_a_visible_use_of_a_visible_proof_bind
 
 
 # ── [S9], restated on entries with their anchors (design note §3) ────────────────────────────────
-def _permute_entries(b, perm):
-    """Entry j' of the result is entry `perm[j']` of `b`; every reference to an entry (`p_entry`,
-    `t_entry`, the proof's entry columns) is relabelled by the same bijection."""
-    k = b["premise"].shape[1]
-    inv = torch.empty(k, dtype=torch.long)
-    inv[perm] = torch.arange(k)
-    out = dict(b)
-    for f in ("premise", "premise_len", "premise_mask", "entry_stub", "p_kind", "p_decl",
-              "p_first", "p_entry"):
-        out[f] = b[f][:, perm]
-    relabel = lambda e: torch.where(e >= 0, inv[e.clamp(min=0)], e)  # noqa: E731
-    out["p_entry"] = relabel(out["p_entry"])
-    out["t_entry"] = relabel(b["t_entry"])
-    lay = DvLayout(*b["dv_layout"])
-    y = b["proof"]
-    is_e = (y >= lay.entry_base) & (y < lay.target_base)
-    out["proof"] = torch.where(is_e, lay.entry_base + inv[(y - lay.entry_base).clamp(0, k - 1)], y)
-    return out
-
-
-def _perm_err(m, b, perms, *, relabel=True):
-    lay = DvLayout(*b["dv_layout"])
-    y = b["proof"].clone()
-    y[:, 2::3] = MASK_ID
-    with torch.no_grad():
-        ref = m.decode_dv(m.encode_dv(b), y)
-    k = lay.k
-    worst = 0.0
-    for perm in perms:
-        bp = _permute_entries(b, perm)
-        yp = bp["proof"].clone() if relabel else b["proof"].clone()
-        yp[:, 2::3] = MASK_ID
-        with torch.no_grad():
-            out = m.decode_dv(m.encode_dv(bp), yp)
-        expect = ref.clone()
-        expect[..., lay.entry_base:lay.entry_base + k] = ref[..., lay.entry_base:lay.entry_base + k][..., perm]
-        fin = torch.isfinite(expect)
-        assert torch.equal(fin, torch.isfinite(out)), "the -inf pattern moved"
-        num = (out[fin] - expect[fin]).abs().max()
-        den = expect[fin].abs().max()
-        worst = max(worst, float(num / den))
-    return worst
+#: The permutation and the measure live in `scmd.model.cli` (WP-P4), where `dv-invariance` runs them
+#: on a host view's real rows; these two tests keep the stand-in reading the unit tier always runs.
+def _perm_err(m, b, *, perms, seed=0, relabel=True):
+    from scmd.model.cli import dv_permutation_invariance
+    return dv_permutation_invariance(m, b, perms=perms, dtype="fp64", device="cpu", seed=seed,
+                                     relabel=relabel)["rel_err"]
 
 
 def test_permuting_entries_permutes_the_pointer_block_exactly_fp64(small):
@@ -306,10 +271,7 @@ def test_permuting_entries_permutes_the_pointer_block_exactly_fp64(small):
     per-load shuffle can produce one of these), the joint output equals the original with the entry
     block permuted, at fp64 within `perm_rel_err_fp64_max = 1e-12` (`config/gates.toml` [S9])."""
     b = _batch(small.cfg, [example_hand()] + [example_random(random.Random(3), k=7, i=1)])
-    k = b["premise"].shape[1]
-    g = torch.Generator().manual_seed(0)
-    perms = [torch.randperm(k, generator=g) for _ in range(24)]
-    assert _perm_err(small, b, perms) < 1e-12
+    assert _perm_err(small, b, perms=24) < 1e-12
 
 
 def test_the_permutation_test_discriminates_a_wrong_relabel_is_order_one(small):
@@ -317,6 +279,4 @@ def test_the_permutation_test_discriminates_a_wrong_relabel_is_order_one(small):
     relabelled (so the proof now names other entries) is an O(1) change — the tolerance has
     content."""
     b = _batch(small.cfg, [example_hand()])
-    k = b["premise"].shape[1]
-    perms = [torch.tensor([2, 0, 1])[:k]]
-    assert _perm_err(small, b, perms, relabel=False) > 1e-4
+    assert _perm_err(small, b, perms=4, relabel=False) > 1e-4
