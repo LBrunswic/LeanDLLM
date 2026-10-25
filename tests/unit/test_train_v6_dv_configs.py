@@ -14,7 +14,11 @@ from scmd.train import run as R
 CONFIGS = Path(__file__).resolve().parents[2] / "configs"
 #: (A6 config, its A0 rung, the A6 tier)
 PAIRS = (("pilot40m-v6-dv", "pilot40m-v6-none", "pilot_v6_dv"), ("micro-v6-dv", "micro-v6", "micro_v6_dv"))
-#: The resolved keys an A6 config differs from its A0 rung in, and nothing else.
+#: The resolved keys an A6 config differs from its A0 rung in, and nothing else. HONEST ABOUT WHAT IT
+#: CANNOT SHOW: everything the model tier switches — R5's no-core, R6's anchors, R7's |D|, R9 restated
+#: and R21's cross-attention init 0.1 (`_dv_tier`, `ScmdConfig.cross_att_init_std`) — lives in the TIER,
+#: not the config, so it all rides on the one `run.model_tier` key. No config key carries an init
+#: (`test_the_a6_tier_is_the_dv_tier_at_the_views_capacity` asserts both halves).
 A6_DIFF = ["data.shard", "data.view_id", "run.model_tier", "run.tier"]
 
 
@@ -54,9 +58,14 @@ def test_the_a6_tier_is_the_dv_tier_at_the_views_capacity(a6, a0, tier):
     from scmd.model.scmd import TIERS
     cfg = TIERS[_spec(a6).model_tier]
     cap = json.loads((CONFIGS.parent / "config" / "views" / "dv_capacity.json").read_text())
-    view = (CONFIGS.parent / "config" / "views" / "v6a-ml-cst2k-dv-encode.toml").read_text()
-    assert cfg.dv and cfg.dynamic_size == cap["dynamic_size"] == 2048 and "capacity = 2048" in view
+    for spec in ("v6a-ml-cst2k-dv-encode.toml", "v6b-ml-cst2k-dv-encode.toml"):    # v6b: WP-P4
+        view = (CONFIGS.parent / "config" / "views" / spec).read_text()
+        assert "capacity = 2048" in view, spec
+    assert cfg.dv and cfg.dynamic_size == cap["dynamic_size"] == 2048
     assert cfg.index_pool == 0 and cfg.n_core == 0 and cfg.r9_calibrate and cfg.init_std == 0.02
+    # R21: the cross-attention init is the TIER's; no config key can carry an init
+    assert cfg.cross_att_init_std == 0.1
+    assert not [k for k in _flat(_spec(a6).resolved) if "init_std" in k or "cross_att_init" in k]
 
 
 @pytest.mark.parametrize("a6", [p[0] for p in PAIRS])
@@ -74,3 +83,22 @@ def test_no_host_admits_an_a6_tier_yet():
     for host in (CONFIGS.parent / "config" / "hosts").glob("*.toml"):
         allowed = tomllib.loads(host.read_text(encoding="utf-8")).get("gpu", {}).get("tiers_allowed", [])
         assert not (set(allowed) & tiers), f"{host.name} admits {sorted(set(allowed) & tiers)}"
+
+
+@pytest.mark.measure
+def test_a6s_pinned_view_and_count_are_what_identity_and_the_dv_contract_compute_on_a6s_view():
+    """The identity check on A6's REAL view (WP-P4): `shard_identity` re-derives the trainable count
+    from the view's own splits and refuses any other `n_examples`, and the DV run contract holds (|D|,
+    the dynamic tokenizer, R13/R14). A6's view is not built yet, so on a host selecting `measure`
+    this ERRORS — the view_id placeholder or the missing shard is a refusal, never a skip (the tier
+    contract, `conftest.py`): it turns green only when the integrator's Phase 3 builds the view and
+    re-pins `data.view_id` / `data.n_examples` in `pilot40m-v6-dv.toml`."""
+    from scmd.common.paths import load_host_config
+    from scmd.model.scmd import TIERS
+
+    host = load_host_config()
+    spec = _spec("pilot40m-v6-dv")
+    ident = R.shard_identity(host, spec)
+    assert ident["n_examples"] == spec.n_examples
+    got = R.check_shard_vocab_contract(spec, host, TIERS[spec.model_tier])
+    assert got["checked"] and got["dv"]

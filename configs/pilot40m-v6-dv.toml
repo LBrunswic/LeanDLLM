@@ -6,9 +6,11 @@
 #   * run.model_tier = "pilot_v6_dv" (`scmd.model.scmd.PILOT_V6_DV`): no static core rows (R5), no
 #     index pool / η / ⟨c⟩ (D1), anchor-only entity input and a pointer over declarations + ALLOCATE
 #     (R6), |D| = 2,048 (R7, `config/views/dv_capacity.json`, provisional), R9 restated over the
-#     declaration count (WP-E3), 47,488,005 parameters [d];
-#   * data.shard / data.view_id: A6's view (`config/views/v6a-ml-cst2k-dv-encode.toml`: V-1/V-2 links,
-#     the V-3/V-4 sidecar, `[dv] capacity = 2048, stubs, couple_decl_uses`), not A0's;
+#     declaration count (WP-E3), the decoder cross-attention drawn at 0.1 (R21, closing GAP-M3-006:
+#     an init the TIER carries, so no config key shows it), 47,488,005 parameters [d];
+#   * data.shard / data.view_id: A6's view (on v6b, WP-P4: `config/views/v6b-ml-cst2k-dv-encode.toml`,
+#     built by `doc/v6-view-build-2026-10-19/pipelines/dv_pipeline.sh` on A0's design-A held-out;
+#     V-1/V-2 links, the V-3/V-4 sidecar, `[dv] capacity = 2048, stubs, couple_decl_uses`), not A0's;
 #   * the TOKENIZER, through that view's artifact: `cst2k_v6dv` (dynamic locals, R15) — `data.tokenizer`
 #     stays the key "cst2k"; the artifact is the view's, checked by `scmd.train.dv_source.dv_contract`;
 #   * the objective is `DvObjective` (R14's coupled draw over the joint columns) at A0's two P17 knobs
