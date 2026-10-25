@@ -235,7 +235,8 @@ def test_the_rulings_of_2026_10_20_are_in_the_draft(draft):
     assert row["key"] == "train.a2_clip_ratio_median" and row["measured"] == 8.4 and row["verdict"] == "report"
     assert mod.a2_ratio_row({"median_ratio_d_base_over_d_content": None})["verdict"] == "fail"
     assert t["bridge_ci_decides"] is False
-    assert set(t["control_views"]) == {"text", "tree"} and "tt.gold_control" in t["control_views"]["tree"]
+    # R11's views: the text arms', A4's tree view, and (WP-P6) A6's own
+    assert set(t["control_views"]) == {"text", "tree", "dv"} and "tt.gold_control" in t["control_views"]["tree"]
     assert "tt.gold_control" in b["required_measurements"]
     clause = b["do_not_proceed_if"]
     assert "A2 DOES NOT LAUNCH" in clause and "`a2_clip_norm_rule`" in clause

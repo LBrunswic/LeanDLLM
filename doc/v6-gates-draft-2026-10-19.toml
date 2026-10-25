@@ -137,6 +137,24 @@
 #       `corrupt_accepted_max`; absent, foreign, a --limit sample, a near miss left unanswered, or one
 #       accepted, and a4 is UNREAD on that slice. The five per-slice keys are in BOTH stanzas'
 #       `required_measurements`; `configs/pilot40m-v6-tree.toml` exists, so a4's `arms_by_tier` key is real.
+# WP-P6, 2026-10-25 (A6 read INSIDE this campaign) — NO THRESHOLD VALUE MOVED:
+#   (11) a6 is scored against a0 in the ONE campaign the scorer reads (WP-P5 had drawn it into a
+#       campaign of its own, where `v5e-score`, which pairs arms inside one, could never read it). R11
+#       holds for A6's view as for the tree's: its own gold and corrupt controls per slice,
+#       `controls/<slice>/dv_{gold,corrupt}/` (v5e-draw --sampler dv --gold / --gold-corrupt K on A6's
+#       config), read as `eval.<stage>_dv_gold_accept_frac.<slice>` and `eval.<stage>_dv_corrupt_
+#       accepted.<slice>` against `gold_accept_frac_min` / `corrupt_accepted_max`; absent, foreign
+#       (another population, another view), unanswered or failing, and a6 alone is UNREAD on that
+#       slice. The ten keys are in BOTH stanzas' `required_measurements`; `control_views` gains `dv`.
+#       a6's draws are made on A6's view over the fixture's populations, carried BY NAME (every key a
+#       row of A6's view, test-side in its slice; the job records the entry's names_sha256), so it
+#       pairs with a0 target by target; a target A6's producer refuses at the eval load is n failures.
+#       THE ACCEPT RULE (`verify_citations = "on"`) NOW BINDS A6 TOO: an A6 record carries its BASE —
+#       the target, the constants of its example's SHOWN entries that carry a statement, and the
+#       release's ambient list; R13's stubs (named, unshown) are recorded and NOT in it, A0's rule on
+#       A6's presentation (`v5e_draw.dv_base_fields`). FLAGGED, NOT CHOSEN: whether a stub belongs in
+#       A6's BASE is the signer's; the records carry what a wider BASE would read. a6 is drawn with
+#       DvSampler's exact early exit (a performance knob, outside the signature); its pins are WP-P1's.
 schema_version = 1
 
 [S50]
@@ -170,6 +188,15 @@ required_measurements = [
   "eval.s50_tree_corrupt_accepted.mathlib", "eval.s50_tree_corrupt_accepted.p2m",
   "eval.s50_tree_corrupt_accepted.ns_euler", "eval.s50_tree_corrupt_accepted.init",
   "eval.s50_tree_corrupt_accepted.std",
+  # R11 for A6 (WP-P6, 2026-10-25): A6's VIEW has its own gold and corrupt controls per slice, inside
+  # this campaign (v5e-draw --sampler dv --gold / --gold-corrupt K on A6's config -> controls/<slice>/
+  # dv_{gold,corrupt}/); failing or absent, a6 is UNREAD on the slice (and only a6)
+  "eval.s50_dv_gold_accept_frac.mathlib", "eval.s50_dv_gold_accept_frac.p2m",
+  "eval.s50_dv_gold_accept_frac.ns_euler", "eval.s50_dv_gold_accept_frac.init",
+  "eval.s50_dv_gold_accept_frac.std",
+  "eval.s50_dv_corrupt_accepted.mathlib", "eval.s50_dv_corrupt_accepted.p2m",
+  "eval.s50_dv_corrupt_accepted.ns_euler", "eval.s50_dv_corrupt_accepted.init",
+  "eval.s50_dv_corrupt_accepted.std",
   # R8: the ratio A2's clip_norm is rescaled by, measured on an A0 trunk checkpoint before A2 launches
   "train.a2_clip_ratio_median",
   # WP-H: the A1 bridge check (X-080, ruling (9)) on the mathlib slice — a1 vs v5e `none`
@@ -240,7 +267,13 @@ AN ARM IS UNREAD, and its verdict is `undecided`, if any of the following holds:
   (near misses of each gold tree, a pointer leaf moved to another slot) accepts at most
   `corrupt_accepted_max` with every near miss judged. Which arms are tree arms
   is `tree_arms` (and any arm drawn by a TreeSampler); a tree arm unread on its own control leaves
-  the other arms read.
+  the other arms read. Likewise a6 (A6's view) is UNREAD on a slice unless that slice's A6 gold
+  control (`controls/<slice>/dv_gold/`: each target's gold decoded as an A6 draw is) accepts at least
+  `gold_accept_frac_min` AND its A6 corrupt control (`dv_corrupt/`: an entry pointer moved to another
+  shown entry) accepts at most `corrupt_accepted_max` with every near miss judged, both recorded on
+  A6's view — the text view's controls never stand in for it, nor A6's for the text arms. Which arms
+  are DV arms is `dv_arms` (and any arm drawn by a DvSampler); a6 is read against a0 in the same
+  campaign, and unread on its own controls it leaves the other arms read.
 
 A2 DOES NOT LAUNCH (R8) until `a2_clip_norm_rule`'s ratio is recorded: the median D_base/D_content of
 an A0 trunk checkpoint (`train.a2_clip_ratio_median`, tools/measure/pad_norm_content.py), with A2's
@@ -339,7 +372,7 @@ bridge_tolerance = 0.02                                    # the deck's "within 
 bridge_reference = "s43f none e100"                        # [S43f]'s none, seed 1, epoch 100 — its sampler must EQUAL a1's (the scorer refuses otherwise): the l1seq re-draw (x064_draws/l1seq160/full1000) for an l1seq a1, the parallel headline (s43f_v1/score-headline) for a parallel one
 bridge_ci_decides = false                                  # R10 (2026-10-20): AS BUILT — |mean| <= bridge_tolerance decides over the statement-identical carried rows minus floor-solved targets; bridge_ci_inside is reported only (the scorer never gates on it)
 # ── R11 (2026-10-20): controls per (view, slice) — the text view's per slice above; A4's tree view its own
-control_views = { text = "controls/<slice>/{gold,corrupt} via v5e-score (eval.<stage>_gold_accept_frac.<slice>, eval.<stage>_corrupt_accepted.<slice>)", tree = "tools/measure/tree_gold_control.py --source sidecar per slice, read by tt-score (tt.gold_control) and v5e-score (eval.<stage>_tree_gold_accept_frac.<slice>); its corrupt half --corrupt K per slice -> controls/<slice>/tree_corrupt/, read by v5e-score (eval.<stage>_tree_corrupt_accepted.<slice>)" }
+control_views = { text = "controls/<slice>/{gold,corrupt} via v5e-score (eval.<stage>_gold_accept_frac.<slice>, eval.<stage>_corrupt_accepted.<slice>)", tree = "tools/measure/tree_gold_control.py --source sidecar per slice, read by tt-score (tt.gold_control) and v5e-score (eval.<stage>_tree_gold_accept_frac.<slice>); its corrupt half --corrupt K per slice -> controls/<slice>/tree_corrupt/, read by v5e-score (eval.<stage>_tree_corrupt_accepted.<slice>)", dv = "v5e-draw --sampler dv --gold / --gold-corrupt K on A6's config per slice -> controls/<slice>/dv_{gold,corrupt}/ of the SAME campaign, verified --citations on (A6's BASE: its shown non-stub entries, WP-P6), read by v5e-score (eval.<stage>_dv_gold_accept_frac.<slice>, eval.<stage>_dv_corrupt_accepted.<slice>)" }
 # ── R8 (2026-10-20): A2 (pad_norm = "content") — measure, then rescale; A2 launches only after the ratio is recorded
 a2_clip_norm_rule = "1.0 x median D_base/D_content on an A0 trunk checkpoint, measured before launch"
 a2_clip_norm_base = 1.0                                    # A0's clip_norm (configs/base.toml), the factor the ratio multiplies
@@ -378,6 +411,15 @@ required_measurements = [
   "eval.s50b_tree_corrupt_accepted.mathlib", "eval.s50b_tree_corrupt_accepted.p2m",
   "eval.s50b_tree_corrupt_accepted.ns_euler", "eval.s50b_tree_corrupt_accepted.init",
   "eval.s50b_tree_corrupt_accepted.std",
+  # R11 for A6 (WP-P6, 2026-10-25): A6's VIEW has its own gold and corrupt controls per slice, inside
+  # this campaign (v5e-draw --sampler dv --gold / --gold-corrupt K on A6's config -> controls/<slice>/
+  # dv_{gold,corrupt}/); failing or absent, a6 is UNREAD on the slice (and only a6)
+  "eval.s50b_dv_gold_accept_frac.mathlib", "eval.s50b_dv_gold_accept_frac.p2m",
+  "eval.s50b_dv_gold_accept_frac.ns_euler", "eval.s50b_dv_gold_accept_frac.init",
+  "eval.s50b_dv_gold_accept_frac.std",
+  "eval.s50b_dv_corrupt_accepted.mathlib", "eval.s50b_dv_corrupt_accepted.p2m",
+  "eval.s50b_dv_corrupt_accepted.ns_euler", "eval.s50b_dv_corrupt_accepted.init",
+  "eval.s50b_dv_corrupt_accepted.std",
   # R8: the ratio A2's clip_norm is rescaled by, measured on an A0 trunk checkpoint before A2 launches
   "train.a2_clip_ratio_median",
   # WP-H: the A1 bridge check (X-080, ruling (9)) on the mathlib slice — a1 vs v5e `none`
@@ -448,7 +490,13 @@ AN ARM IS UNREAD, and its verdict is `undecided`, if any of the following holds:
   (near misses of each gold tree, a pointer leaf moved to another slot) accepts at most
   `corrupt_accepted_max` with every near miss judged. Which arms are tree arms
   is `tree_arms` (and any arm drawn by a TreeSampler); a tree arm unread on its own control leaves
-  the other arms read.
+  the other arms read. Likewise a6 (A6's view) is UNREAD on a slice unless that slice's A6 gold
+  control (`controls/<slice>/dv_gold/`: each target's gold decoded as an A6 draw is) accepts at least
+  `gold_accept_frac_min` AND its A6 corrupt control (`dv_corrupt/`: an entry pointer moved to another
+  shown entry) accepts at most `corrupt_accepted_max` with every near miss judged, both recorded on
+  A6's view — the text view's controls never stand in for it, nor A6's for the text arms. Which arms
+  are DV arms is `dv_arms` (and any arm drawn by a DvSampler); a6 is read against a0 in the same
+  campaign, and unread on its own controls it leaves the other arms read.
 
 A2 DOES NOT LAUNCH (R8) until `a2_clip_norm_rule`'s ratio is recorded: the median D_base/D_content of
 an A0 trunk checkpoint (`train.a2_clip_ratio_median`, tools/measure/pad_norm_content.py), with A2's
@@ -547,7 +595,7 @@ bridge_tolerance = 0.02                                    # the deck's "within 
 bridge_reference = "s43f none e100"                        # [S43f]'s none, seed 1, epoch 100 — its sampler must EQUAL a1's (the scorer refuses otherwise): the l1seq re-draw (x064_draws/l1seq160/full1000) for an l1seq a1, the parallel headline (s43f_v1/score-headline) for a parallel one
 bridge_ci_decides = false                                  # R10 (2026-10-20): AS BUILT — |mean| <= bridge_tolerance decides over the statement-identical carried rows minus floor-solved targets; bridge_ci_inside is reported only (the scorer never gates on it)
 # ── R11 (2026-10-20): controls per (view, slice) — the text view's per slice above; A4's tree view its own
-control_views = { text = "controls/<slice>/{gold,corrupt} via v5e-score (eval.<stage>_gold_accept_frac.<slice>, eval.<stage>_corrupt_accepted.<slice>)", tree = "tools/measure/tree_gold_control.py --source sidecar per slice, read by tt-score (tt.gold_control) and v5e-score (eval.<stage>_tree_gold_accept_frac.<slice>); its corrupt half --corrupt K per slice -> controls/<slice>/tree_corrupt/, read by v5e-score (eval.<stage>_tree_corrupt_accepted.<slice>)" }
+control_views = { text = "controls/<slice>/{gold,corrupt} via v5e-score (eval.<stage>_gold_accept_frac.<slice>, eval.<stage>_corrupt_accepted.<slice>)", tree = "tools/measure/tree_gold_control.py --source sidecar per slice, read by tt-score (tt.gold_control) and v5e-score (eval.<stage>_tree_gold_accept_frac.<slice>); its corrupt half --corrupt K per slice -> controls/<slice>/tree_corrupt/, read by v5e-score (eval.<stage>_tree_corrupt_accepted.<slice>)", dv = "v5e-draw --sampler dv --gold / --gold-corrupt K on A6's config per slice -> controls/<slice>/dv_{gold,corrupt}/ of the SAME campaign, verified --citations on (A6's BASE: its shown non-stub entries, WP-P6), read by v5e-score (eval.<stage>_dv_gold_accept_frac.<slice>, eval.<stage>_dv_corrupt_accepted.<slice>)" }
 # ── R8 (2026-10-20): A2 (pad_norm = "content") — measure, then rescale; A2 launches only after the ratio is recorded
 a2_clip_norm_rule = "1.0 x median D_base/D_content on an A0 trunk checkpoint, measured before launch"
 a2_clip_norm_base = 1.0                                    # A0's clip_norm (configs/base.toml), the factor the ratio multiplies

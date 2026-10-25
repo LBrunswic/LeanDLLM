@@ -212,3 +212,31 @@ def test_a_target_a6s_producer_refused_is_n_failures_paired_against_a0():
     assert r["eval.s43f_paired_gain.a6.seed1"]["measured"] == pytest.approx(S.mean(list(tab.values())), abs=1e-6)
     dropped = [v for t, v in tab.items() if t not in refused]
     assert r["eval.s43f_paired_gain.a6.seed1"]["measured"] < S.mean(dropped) - 0.01
+
+
+# ══ the S50 draft requires A6's control rows on every slice, in both stanzas ═════════════════════
+def test_the_s50_draft_requires_a6s_control_rows_on_every_slice_and_says_so():
+    """Both stanzas (`[S50]`, `[S50b]`: a test holds them identical but for the read) require
+    `eval.<stage>_dv_gold_accept_frac.<slice>` and `eval.<stage>_dv_corrupt_accepted.<slice>` on all
+    five slices, as the tree rows are; `control_views` gains `dv`; the UNREAD clause names A6's
+    controls; and the DvSampler pins WP-P1 set are untouched."""
+    import tomllib
+    from pathlib import Path
+
+    from scmd.common.schemas import V6_SLICES
+
+    doc = tomllib.loads((Path(__file__).resolve().parents[2] / "doc" / "v6-gates-draft-2026-10-19.toml")
+                        .read_text(encoding="utf-8"))
+    stanzas = [k for k, b in doc.items() if isinstance(b, dict) and (b.get("thresholds") or {}).get("dv_arms")]
+    assert sorted(stanzas) == ["S50", "S50b"]
+    for st in stanzas:
+        b, t, low = doc[st], doc[st]["thresholds"], st.lower()
+        for sl in V6_SLICES:
+            assert f"eval.{low}_dv_gold_accept_frac.{sl}" in b["required_measurements"], (st, sl)
+            assert f"eval.{low}_dv_corrupt_accepted.{sl}" in b["required_measurements"], (st, sl)
+        assert set(t["control_views"]) == {"text", "tree", "dv"}
+        assert "dv_gold_accept_frac" in t["control_views"]["dv"] and "dv_corrupt_accepted" in t["control_views"]["dv"]
+        clause = b["do_not_proceed_if"]
+        assert "A6's view" in clause and "`dv_arms`" in clause and "dv_gold" in clause
+        assert t["dv_arms"] == ["a6"]
+        assert (t["sampler_steps"], t["sampler_temperature"], t["sampler_syntax"]) == (512, 0.7, "l1")
