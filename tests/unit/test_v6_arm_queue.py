@@ -158,6 +158,8 @@ def test_the_preflight_takes_one_in_loop_read_inside_its_400_steps(checkout):
         reads = [s for s in range(0, kit.PREFLIGHT_STEPS + 1) if spec.eval_spec.due(s)]
         assert reads == [kit.PREFLIGHT_EVAL_AT] and kit.PREFLIGHT_EVAL_AT < kit.PREFLIGHT_STEPS
         assert j.expected_minutes and "DESIGN CEILING" in j.expected_minutes_source
+    # the note says what a cut pre-flight needs: it is not resumable, unlike a training job
+    assert "a pre-flight has no --resume" in q.note and "rollback_run.py" in q.note
 
 
 def test_training_jobs_are_refused_without_a_stated_rate(checkout, capsys):

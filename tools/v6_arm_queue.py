@@ -327,7 +327,10 @@ def emit(args: argparse.Namespace) -> str:
                                                 " — a PLACEHOLDER: before launch, re-emit with "
                                                 "--checkout <the frozen detached checkout of the "
                                                 "integrated sha> (same command), or replace the path"),
-        f"STOP: touch {stop_file}. run_until stops a running job at {deadline} (exit 75, resumable).",
+        f"STOP: touch {stop_file}. run_until stops a running job at {deadline} (exit 75): a training "
+        "job's same argv continues it (--resume / --branch-from resume their own checkpoint); a "
+        "pre-flight has no --resume, so a cut one is re-run only after `tools/rollback_run.py --run "
+        "<id> --to-step 0` (its VRAM high-water mark is per process).",
         "needs_gpu = false on every job: the trainer takes its own GpuLease.",
         *lines])
     text = _render(name=args.name, created_at=args.created_at or utc_stamp(), until=args.until,
