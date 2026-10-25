@@ -585,14 +585,10 @@ class ScmdConfig:
                     "tree with ptr_gate: the gated head returns LOG-PROBS over [V_out + K], and a raw "
                     "constructor block concatenated to them is not one distribution. The tree's "
                     "output is raw logits; a gated tree head is a second design")
-            if self.core_shown:
-                raise ValueError(
-                    "tree with core_shown: the encoder anchors a shown core token, but "
-                    "`tree_decoder_input` never applies `core_input` (the flat `decoder_input` "
-                    "does), so a core leaf would read its static row alone — the switch "
-                    "half-applied. Whether an A4 tree tier reads a core leaf through `core_input` "
-                    "is the maintainer's design question (WP-M V13-01); until it is decided the "
-                    "pair is refused")
+            # `core_shown` is ADMITTED (maintainer ruling R20, 2026-10-25: A4 = A0 + tree): the
+            # tree decoder applies `core_input` to a core leaf exactly as the flat `decoder_input`
+            # applies it to a core token (`tree_decoder_input`). WP-M V13-01 refused the pair while
+            # the tree decoder skipped it — the switch half-applied — and the question was open.
             axes = {"tree_depth rows (MAX_DEPTH)": TREE_MAX_DEPTH,
                     "tree_child rows (MAX_CHILD)": TREE_MAX_CHILD,
                     "tree_cons rows (n_cons)": self.n_cons,
@@ -1829,6 +1825,12 @@ class Scmd(nn.Module):
         slot + path code; `"preorder"` adds `pos_dec` at the node's pre-order index, clamped at
         `ly - 1` (D9) — computed from the structure, never from where the node is stored.
         `rank` lets `decode_tree` pass the ranks it already computed alongside the relations.
+
+        `core_shown` (R20, 2026-10-25: A4 = A0 + tree): a CORE leaf — an id in `[V_tok, V_out)` —
+        adds `core_input`'s `ptr_in(pooled[j])` for the slot `j` showing its constant, exactly the
+        content term the flat `decoder_input` adds to a core token, and at the same point (after the
+        id's row and the pointer term, before the PE); a constructor, a token, a pointer, a pad or a
+        core leaf no slot shows keeps `x` bit for bit (`Encoder._anchor_core`'s `torch.where`).
         """
         cfg = self.cfg
         self._check_tree_batch(tb)
@@ -1844,6 +1846,9 @@ class Scmd(nn.Module):
         x = torch.where(is_cons.unsqueeze(-1), cons, x)
         if bool(is_ptr.any()):
             x = x + is_ptr.unsqueeze(-1).to(x.dtype) * self.pointer_input(enc, slot)
+        if cfg.core_shown:
+            # `leaf`, not `canvas`: a constructor position reads id 0 there, which is no core id
+            x = self.core_input(enc, leaf, x)
         if cfg.tree_pe == "struct":
             # Pad positions read row 0 of every table, whatever the collate left there: they are
             # hidden as keys and never scored, so only an index error could come from them.
