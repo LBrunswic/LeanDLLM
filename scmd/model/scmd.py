@@ -139,6 +139,7 @@ taken before any of it existed. With it on:
 from __future__ import annotations
 
 import math
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from typing import Any, Final
@@ -206,6 +207,10 @@ TREE_N_REL: Final[int] = 22
 #: The batch keys `decode_tree` reads (`TREE_BATCH_KEYS` minus the objective's `target_id`/`weight`).
 TREE_INPUT_KEYS: Final[tuple[str, ...]] = ("canvas", "canvas_mask", "depth", "child", "parent_cons",
                                            "slot", "path", "parent_pos")
+#: The parameters `ScmdConfig.cross_att_init_std` draws: the decoder's cross-attention matrices
+#: (`dec.<i>.cross_att.{q,kv,o}.weight`), named by the pattern GAP-M3-006's localisation control
+#: scaled (`tests/unit/test_model_dv_smoke.py`). Read in the shared draw (`Scmd._init_parameters`).
+CROSS_ATT_PARAM: Final[re.Pattern[str]] = re.compile(r"^dec\.\d+\.cross_att\.")
 
 
 @dataclass(frozen=True)
@@ -230,6 +235,15 @@ class ScmdConfig:
     #: GPT-2's value and is what the skeleton's counts were produced under; it is named here because
     #: R9's calibration is relative to the vocab logits' scale, which this sets.
     init_std: float = 0.02
+    #: The std of the decoder CROSS-ATTENTION matrices (`CROSS_ATT_PARAM`); `None` is `init_std`, which
+    #: is every tier but A6's, so their draw is the one it always was. R21 (maintainer, 2026-10-25):
+    #: 0.1 on the DV tiers only (`_dv_tier`), closing GAP-M3-006 — at 0.02 the DV toy never learns the
+    #: ENTRY (content) pointer, and the block is the cross-attention routing the target's anchor to the
+    #: query, a path R9's `(ptr_q, balance)` cannot reach (that control at x5 learned 0.84; a global
+    #: init 0.1 learned 0.67). Applied INSIDE the shared sorted-name draw: `normal_` scales one
+    #: standard-normal draw, so the generator stream, every other tensor and the global RNG are the
+    #: `None` model's bit for bit, and only the values of those matrices (and R9's solve after) move.
+    cross_att_init_std: float | None = None
     #: Disclosed deviation from the skeleton — see the module docstring. `False` reproduces its exact
     #: geometry, at the cost of making the R9 band depend on `n_enc`.
     enc_final_norm: bool = True
@@ -446,6 +460,9 @@ class ScmdConfig:
             raise ValueError(f"vocab_size {self.vocab_size} must exceed the {N_SPECIAL} specials")
         if not 0.0 <= self.dropout_dec < 1.0:
             raise ValueError(f"dropout_dec must be in [0, 1), got {self.dropout_dec}")
+        if self.cross_att_init_std is not None and not self.cross_att_init_std > 0.0:
+            raise ValueError(f"cross_att_init_std must be > 0 (None = init_std), got "
+                             f"{self.cross_att_init_std!r}")
         from scmd.model.premise_graph import resolve
         resolve(self.encoder_kind)          # loud on an unknown kind, naming the legal ones
         if self.encoder_kind == "set" and self.mp_rounds:
@@ -1081,18 +1098,27 @@ SMALL_V6: Final[ScmdConfig] = replace(SMALL_V5E, n_core=V6_N_CORE, core_shown=Tr
 #:     mass and argmax rate at t = 1 are solved to `D / (V_out + D + 4)` (`dv.dv_r9_calibrate`) —
 #:     at construction on a synthetic DV batch, and again on REAL examples before a run trains
 #:     (`scmd.train.run.build_runner`). WP-E2-model shipped it off; its smoke then needed
-#:     `init_std = 0.1` to leave the small-init pointer saddle, which the shipped 0.02 + R9 now does;
+#:     `init_std = 0.1` to leave the small-init pointer saddle, which the shipped 0.02 + R9 now does
+#:     for the BINDER pointers — not for the ENTRY (content) pointer (GAP-M3-006, below);
+#:   * `cross_att_init_std = 0.1` — R21: the decoder cross-attention drawn 5x the shipped 0.02, the
+#:     one block GAP-M3-006 localised the content saddle to (`V6_DV_CROSS_ATT_INIT_STD`);
 #:   * `dynamic_size = 2,048` — R7, PROVISIONAL (`config/views/dv_capacity.json`, re-measured on the
 #:     built encode view); `dv_bind_layer = n_dec // 2` (`scmd.model.dv.DvModule`).
 #: `k_max` keeps its v6 value and caps NOTHING under `dv`: the encoder takes the batch's own entry
 #: count (entries <= k <= |D|), and no parameter has a K axis (`k_axis_offenders`).
 V6_DV_DYNAMIC_SIZE: Final[int] = 2048
+#: R21 (maintainer, 2026-10-25; GAP-M3-006 closed): the DV tiers draw the decoder cross-attention at
+#: 0.1 (`ScmdConfig.cross_att_init_std`); `init_std` stays 0.02 and R9 still solves `(ptr_q, balance)`
+#: over the declaration count after it. A DV tier's init draw is therefore not its pre-R21 draw (the
+#: cross-attention matrices x5, R9's solve with them); its `tier_key` does not move (an init is not
+#: geometry, `scmd.eval.smoke.tier_key`). No other tier moves.
+V6_DV_CROSS_ATT_INIT_STD: Final[float] = 0.1
 
 
 def _dv_tier(c: ScmdConfig) -> ScmdConfig:
     return replace(c, n_core=0, core_shown=False, index_pool=0, anchor="none", pool_own=False,
                    n_roles=0, dv=True, dynamic_size=V6_DV_DYNAMIC_SIZE,
-                   dv_bind_layer=c.n_dec // 2)
+                   dv_bind_layer=c.n_dec // 2, cross_att_init_std=V6_DV_CROSS_ATT_INIT_STD)
 
 
 PILOT_V6_DV: Final[ScmdConfig] = _dv_tier(PILOT_V6)
@@ -1305,10 +1331,14 @@ class Scmd(nn.Module):
         and "the AR arm was constructed second" is not that flag.
         """
         gen = torch.Generator(device="cpu").manual_seed(int(self.cfg.init_seed))
-        for _, p in sorted(self.named_parameters(), key=lambda kv: kv[0]):
+        std = self.cfg.init_std
+        # R21: the cross-attention's own std, in the SAME stream (one standard-normal draw scaled),
+        # so at `None` this loop is the one it always was, and set, nothing else moves.
+        cross = std if self.cfg.cross_att_init_std is None else self.cfg.cross_att_init_std
+        for name, p in sorted(self.named_parameters(), key=lambda kv: kv[0]):
             if p.dim() >= 2:
                 with torch.no_grad():
-                    p.normal_(0.0, self.cfg.init_std, generator=gen)
+                    p.normal_(0.0, cross if CROSS_ATT_PARAM.match(name) else std, generator=gen)
         if self.sigbag is not None:
             # The global init just wrote noise over the pad row; `padding_idx` keeps its GRADIENT
             # zero but not its value. A non-zero pad row would make every padded atom position a
@@ -2002,7 +2032,8 @@ class Scmd(nn.Module):
                          "anc_bias": self.cfg.anc_bias, "cons_base": self.cfg.cons_base}}
                if self.cfg.tree else {}),
             **({"dv": {"dynamic_size": self.cfg.dynamic_size,
-                       "dv_bind_layer": self.cfg.dv_bind_layer}} if self.cfg.dv else {}),
+                       "dv_bind_layer": self.cfg.dv_bind_layer,
+                       "cross_att_init_std": self.cfg.cross_att_init_std}} if self.cfg.dv else {}),
         }
 
 

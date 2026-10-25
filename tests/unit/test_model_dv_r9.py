@@ -40,6 +40,8 @@ def test_the_exchangeable_point_is_declarations_over_the_joint_row():
 @pytest.mark.parametrize("name", ["small_v6_dv", "micro_v6_dv", "pilot_v6_dv"])
 def test_every_dv_tier_calibrates_r9_over_its_declarations(name):
     assert TIERS[name].r9_calibrate and TIERS[name].init_std == 0.02, "the shipped init is kept"
+    # R21: only the decoder cross-attention is drawn larger, and R9 solves after it
+    assert TIERS[name].cross_att_init_std == 0.1
 
 
 def test_the_construction_solve_lands_on_the_restated_target_and_inside_the_bands():

@@ -70,7 +70,8 @@ def test_the_built_module_has_exactly_the_formulas_parameters_and_no_D_axis(name
     assert not [n for n, p in m.named_parameters() if 2048 in tuple(p.shape)], (
         "R6: no parameter has a |D| axis (no per-id row)")
     m.assert_no_k_axis()
-    assert m.summary()["dv"] == {"dynamic_size": 2048, "dv_bind_layer": m.cfg.n_dec // 2}
+    assert m.summary()["dv"] == {"dynamic_size": 2048, "dv_bind_layer": m.cfg.n_dec // 2,
+                                 "cross_att_init_std": 0.1}         # R21
 
 
 @pytest.mark.cpu_int
