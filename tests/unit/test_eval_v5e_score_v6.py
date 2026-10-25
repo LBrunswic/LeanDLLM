@@ -1,11 +1,14 @@
 """`v5e-score` on v6-shaped reads (WP-M batch B11): checkpoints that are not whole epochs, the
 draw protocol a stanza pins, and the negative verifier control.
 
-A v6 checkpoint is read at a STEP (252,300 and 756,900 at 8,629 steps/epoch are 29.24 and 87.72
-epochs), so `_checkpoint` records `epochs_completed = None` for every one of them. Every place the
-scorer keyed a checkpoint by its epoch collapsed them into one (V12-02, V12-03). The [S43f]-shaped
-cases these tests also run are the inertness half: whole-epoch checkpoints keep their `e<epoch>`
-column and group, byte for byte.
+r4 read v6 at fixed STEPS (252,300 and 756,900 — 29.24 and 87.72 epochs at 8,629 steps/epoch), so
+`_checkpoint` recorded `epochs_completed = None` for every read, and every place the scorer keyed a
+checkpoint by its epoch collapsed them into one (V12-02, V12-03). R19 (2026-10-25) has since moved
+every v6 READ onto a whole epoch (`scmd.train.loop.epoch_schedule`), but a checkpoint off a whole
+epoch is still drawable (a probe, a diagnostic) and must still be told apart, so these tests keep
+r4's two step reads as their off-epoch examples — asserted off-epoch under R19's schedule. The
+[S43f]-shaped cases these tests also run are the inertness half: whole-epoch checkpoints keep their
+`e<epoch>` column and group, byte for byte.
 """
 from __future__ import annotations
 
@@ -22,8 +25,17 @@ NAMES = [f"t{i:03d}" for i in range(40)]
 FLOOR, COMP = NAMES[:4], NAMES[4:]
 SHA = "a" * 64
 NODE1 = "node1|cuda:0|NVIDIA GeForce RTX 4090"
-#: the two v6 endpoints of one arm (WP-F: the 1x branch and the 3x trunk), neither a whole epoch
+#: r4's two read steps of one arm (WP-F's 1x branch end and 3x trunk end, retired by R19): kept as
+#: OFF-EPOCH checkpoints — under R19's schedule on the encode view neither is a whole epoch
 STEP_1X, STEP_3X = 252300, 756900
+
+
+def test_the_step_examples_are_off_epoch_under_r19s_schedule():
+    from scmd.train.loop import epoch_schedule
+
+    s = epoch_schedule(552_219, 64)
+    assert STEP_1X % s.spe and STEP_3X % s.spe, "an off-epoch example landed on a whole epoch"
+    assert (s.read_1x, s.read_3x) != (STEP_1X, STEP_3X)
 
 
 def _job(arm, seed, solved, *, n=64, epoch=100, step=None, ident=NODE1, sampler=None, label=""):
