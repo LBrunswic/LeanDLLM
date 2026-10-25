@@ -8,8 +8,9 @@
 # the INDEX STREAM iterates them — the distractor pool and its frequency table, the ambient core, the
 # five held-out slices, the in-loop eval and `n_examples` stay A0's, exactly as A1's
 # `data.train_families` does. So A1 vs A1b holds the row count and moves the COMPOSITION, and A1b vs
-# A0 holds the composition and moves the REPETITION (~74 passes over the kept rows at 1x against
-# A0's ~29). The 1x read is this config with `--set optim.schedule_total_steps=252300`, like every arm.
+# A0 holds the composition and moves the REPETITION (~73.5 passes over the kept rows at 1x against
+# A0's 29 at 1x). The 1x read is this config with the 1x overrides (`--set run.epochs=29 --set
+# optim.schedule_total_steps=250241`, R19; `pilot40m-v6.toml`'s header), like every arm.
 #
 # n = 217,878 IS A1's KEPT-ROW COUNT ON THE ENCODE VIEW (`/data/scmd/shards/corpus_v6_ml_view`,
 # view_id 9ba56a78…; the mathlib + init + std rows of its 552,219-row train universe, computed by

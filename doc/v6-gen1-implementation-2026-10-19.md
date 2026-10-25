@@ -61,6 +61,10 @@ the integrator runs the full unit+cpu suite before each merge.
 | R16 | H revisited on the ENCODE view (fitted ids): index overflow at H = 1,024 is 0.08% of loads (0.0% within Lt/Lp), under the 0.1% bar | **revert to H = 1,024 by the rule** (R9's 2,048 rested on the stand-in's base-symbol count, 0.34%) | v6 tiers back to `index_pool = 1024`; the contract's "tier pool ≥ view pool" relaxation stays (harmless) |
 | R17 | Lt 1,024 / Ly 512 on the encode view: 59,116 candidates (≈ 9.6%) refused for length — 38,410 kernel-term targets (≈ 24% of term-form rows, mostly FLT statements with no faithful print), 20,627 long proofs | **keep 1,024 / 512**, disclosed | the generation excludes long term-form statements and the longest proofs; held-out slices are drawn from the same population, so reads stay consistent |
 | R18 | ~1,733 structure-instance proofs (`theorem … : S where field := …`, 0.28% of the base view) refused as `tokenizer:undeclared_word` — their field label falls below the floor-20 word floor (the cost of R-floor of 2026-10-19, diagnosed by WP-E2-data; not a view defect) | **accept the loss, disclosed** | no rule moves, no rebuild; recorded beside R17's length refusals |
+| R19 | the S50 headline and stop-clause checkpoints (WP-M V12-01 BLOCKER, V12-07): the scorer reads a headline only at a whole epoch equal to the run's epochs, and no r4 read (252,300 / 756,900, checkpoints every 8,410) is a whole epoch at 8,629 steps/epoch | **move the READS to whole epochs** (2026-10-25; the recommended "name the headline by optimizer step" was NOT taken) | `scmd.train.loop.epoch_schedule(n, batch)`: spe = ceil(n/batch); 1x = the epoch nearest v5e's 252,300-step budget; 3x = 3 × that; cooldown = round(1x/15) epochs, `decay_frac = c1/E1` for trunk and branch; one checkpoint per epoch; the 1x branch is the arm's own config `--set run.epochs=E1 --set optim.schedule_total_steps=E1·spe`. On the v6a encode view: 29 / 87 epochs, 250,241 / 750,723 steps (1x −0.82% vs v5e), branch from 232,983, epoch 16 = 138,064. Every v6 config_hash moves; the scorer's whole-epoch rule does not |
+| R20 | A4 on v6: the tree decoder never applied the shown ambient500 core, and tree + `core_shown` was refused (WP-M V13-01) | **the tree decoder applies the core** (A4 = A0 + tree); population pins per slice (R11); `scmd/data/tree/build.py` may change (V13-07) | new `pilot_v6_tree`/`micro_v6_tree` tiers; the v6 sidecar's population map per slice; the tree sidecar code_sha moves (no v6 sidecar existed) |
+| R21 | A6, GAP-M3-006: at init 0.02 the DV toy never learns the ENTRY pointer (cross-attention ×5 learned 0.84; global init 0.1 learned 0.67) | **cross-attention init 0.1 on DV tiers only**, plus an entry-only pointer row | `ScmdConfig.cross_att_init_std`; non-DV tiers bit-identical; GAP-M3-006 closes |
+| R22 | WP-M's other open rulings | **the recommended options** | non-gate launches (as every v5e arm); l1seq = 512 steps, refused at draw (V10-02 A); a heldout-advance curriculum STOPS on an eval failure (V09-01 O2); eval micro-batch 32, measured in the GPU pre-flight (V09-04 A); a tree-policy mismatch refused at scoring and the launcher pins `sequential` (V13-02 B+D); P2M verifier need/cap 64/64 (V11-03 B); `native` narrowed (V11-05 B); WPM-052/053/064 recorded outside view code (A) |
 
 ## Decisions surfaced to the maintainer by this work (not taken here)
 
@@ -1074,3 +1078,30 @@ skipped by the maintainer until the trunk's launch commit, which is where the v6
 measure-tier tests) wait for the owner of the WP-D P2M dump.
 
 **Tests at this tip:** the full unit suite (CUDA hidden, unit + cpu) is 6,554 passed · 1 failed · 0 skipped · 5 xfailed · 136 deselected, against BASE's 6,466 passed · 4 failed · 2 skipped. The one failure is `test_model_tree.py::test_compiled_decode_tree_equals_eager_logits_and_grads_at_the_s9_bar[over0]`, the known load flake (red at BASE in the full suite too, green alone at both). BASE's three other reds are fixed (the repin × cleanup refusal test, the two wall-clock comparisons), and its two skips are now measure-tier tests that read node1's dump through the host config instead of a laptop path.
+
+## WP-P — finalising generation 1 for scheduling (2026-10-25; integrator session on node1; S50 PROVISIONAL)
+
+The maintainer: "Let's finalize the code … so that those arms can be scheduled" (X-080…X-089). Rulings
+R19–R22 (table above) were taken in this session. The work is five packages on one integrated base.
+
+**Phase 0 — integration (on `v6/gen1`).** `v6/wp-o-v6b-holdout` (769e45c, WP-O's design-A held-out, the
+checkout the v6b view is being built from) fast-forwarded gen1; `v6/wp-m-harden` merged (`562861a`: four
+text conflicts — WP-N's and WP-M's fixes for the same `build_wall_s` flake collapsed to one helper, gen1's
+newer register rows kept); `v6/wp-o-s50pkg` merged (`c3ac248`) with one SEMANTIC conflict resolved in the
+merge: WP-M's draw protocol held every headline job to one sampler, and the package reads a4 through the
+tree view, which is drawn by the TreeSampler by design — `v5e_score.sampler_protocol` now holds tree arms
+to the TreeSampler pins (`tree_sampler_policy = "sequential"` in the draft, R22 / V13-02) and flat arms to
+the flat ones. `scmd/data/view` and the vendored reader stay byte-identical to 769e45c, held by
+`tests/unit/test_view_code_frozen_v6b.py` (`1b60e8a`, code_sha `0f8b29da…`), so a v6b launch reads
+`view_code_same = True` with no ruling (WPM-054 / V07-05 is moot on v6b). R19's helper
+`scmd.train.loop.epoch_schedule` (`54532e9`). Main's schema-2 queue parser (X-043) cherry-picked
+(`898502e`), with the nine orch/tt schema-1 queue records of 10-16/17 named in the cutoff test (`ca3d5ef`).
+Full suite at the merge: 6,692 passed, the known `test_model_tree[over0]` load flake, one docs test fixed.
+
+**Phase 1 — five packages** from `ca3d5ef` (briefs `/data/scmd/scratch/v6/wp-p/briefs/`): WP-P1 whole-epoch
+reads (configs, config tests, `[S50]` 1x + `[S50b]` 3x, the stop clause keyed by arm label, l1seq budget at
+draw); WP-P2 the run loop's eval rule for A8, A2's config writer, host admission for the pre-flights, the
+launch kit `tools/v6_arm_queue.py`, the smoke harness; WP-P3 A4 on v6 (per-slice population pins, tree tiers
+with the shown core, the config, tree controls, tt-score policy); WP-P4 A6 (the init knob, the entry-only
+pointer row, `v5e-ptr` DV path, [S9]/[S10] DV instruments, the pipeline re-targeted at v6b); WP-P5 the
+verifier's two rulings and the draw → verify → score launcher `tools/v6_draw_queue.py`.

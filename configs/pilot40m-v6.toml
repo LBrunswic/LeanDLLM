@@ -7,20 +7,37 @@
 # refused for length, disclosed) and R16 (H = 1,024 — 0.08% of loads overflow on the fitted ids, under
 # D1's 0.1% bar — reverting R9's 2,048); 47,744,513 parameters [d].
 #
-# THE SCHEDULE (r4 row 1, maintainer ruling D9 2026-10-19; review F4/F7): EVERY arm trains a WSD TRUNK
-# of 3 x 252,300 = 756,900 steps, read at a 1x cooldown endpoint ending at exactly step 252,300
-# (the arm's own config with `--set optim.schedule_total_steps=252300`, branched with `--branch-from <trunk step_000235480> --stop-at-step 252300`,
-# WP-B2's flags) and at the 3x end. The trunk's own cooldown is ~50k steps at 3x:
-#   decay_frac = 50,460 / 756,900 = 0.0666667 -> decay starts at round(756,900 x 0.9333333) = 706,440.
-# `epochs` makes the run's total steps cover 756,900 at the measured steps/epoch; `--stop-at-step
-# 756900` ends it there (the schedule is pinned by `schedule_total_steps`, not by `epochs`). Re-derived
-# 2026-10-20 (WP-L) against the BUILT encode view's trainable count, which `scmd.train.v5e.identity`
-# computes (every slice's train side, after the twin rule) and which the check was run to confirm:
-#   556,042 rows shipped - 3,823 held out in the five slices = 552,219 trainable
-#   -> ceil(552,219 / 64) = 8,629 steps/epoch -> 756,900 / 8,629 = 87.72 -> epochs = 88
-#   (88 x 8,629 = 759,352 >= 756,900 > 87 x 8,629 = 750,723).
-# (Superseded: review F5's stand-in tally, 665,003 rows -> 10,391 steps/epoch -> 73 epochs, counted
-# before the encode stage refused rows over Lt / Ly — R17's 59,116 — and before Definitions was in.)
+# THE SCHEDULE — R19 (the maintainer, 2026-10-25; WP-M V12-01/V12-07): EVERY READ IS A WHOLE EPOCH.
+# The scorer selects a headline only where `epochs_completed == run_epochs` (`v5e-score`'s whole-epoch
+# rule, unchanged) and the stop clause reads "epoch 16", so the reads moved onto epochs.
+# `scmd.train.loop.epoch_schedule(data.n_examples, micro x accum)` is THE RULE; this file carries its
+# output as literals, held to it by `tests/unit/test_train_v6_configs.py`. On the encode view
+# (552,219 trainable rows at 64 per step):
+#   spe = ceil(552,219 / 64) = 8,629 steps/epoch;
+#   1x  = the epoch nearest v5e's 252,300-step budget: 252,300 / 8,629 = 29.24 -> E1 = 29 epochs
+#         = 250,241 steps (-0.82% against v5e's budget, disclosed);
+#   3x  = E3 = 3 x 29 = 87 epochs = 750,723 steps: THE TRUNK (`run.epochs`, `optim.schedule_total_steps`);
+#   cooldown c1 = round(29 / 15) = 2 epochs, `decay_frac = c1 / E1 = 2 / 29` for the trunk AND the 1x
+#         branch: the trunk decays over its last 3 x 2 = 6 epochs, from round(750,723 x 27/29) =
+#         698,949 = epoch 81, to the floor at its end;
+#   one checkpoint per epoch (`ckpt.every_steps = spe`, every one kept), so the 1x branch's source,
+#         both reads and the epoch-16 stop clause (138,064) are all checkpoint steps.
+# THE 1x READ is the arm's OWN config branched off its trunk at epoch E1 - c1 = 27 (step 232,983):
+#   --set run.epochs=29 --set optim.schedule_total_steps=250241
+#   --branch-from <trunk run>/ckpt/step_00232983 --stop-at-step 250241 --run-id <arm>-cd1x
+# (`epoch_schedule(...).branch_overrides()` / `.branch_source_stem()`; the checkpoint stem is
+# `step_%08d`, `ckpt.stem_for`). Both keys are schedule-tail keys `ckpt.BRANCH_ALLOWED` admits; the
+# branch's decay starts at round(250,241 x 27/29) = 232,983, exactly the branch point, its LR equals
+# the trunk's at every earlier step (`require_lr_prefix`), and its last checkpoint records
+# `epochs_completed == run_epochs == 29` — the [S50] headline. The 3x read is the trunk's last
+# checkpoint (`epochs_completed == run_epochs == 87`, [S50b]). The trunk's own epoch-29 checkpoint is
+# NOT a headline (its `run_epochs` is 87).
+# (Superseded, r4 row 1 / ruling D9: a 756,900-step trunk with `decay_frac = 50,460 / 756,900`, read at
+# step 252,300 off a branch at 235,480, a checkpoint every 8,410 steps and `epochs = 88` — none of
+# those reads a whole epoch at 8,629 steps/epoch. Earlier still, review F5's stand-in tally gave 665,003
+# rows -> 10,391 steps/epoch -> 73 epochs, before R17's 59,116 length refusals and Definitions.)
+# THE v6b RE-PIN (later) moves `data.n_examples`; re-derive every number above from `epoch_schedule`
+# in the same commit (the config test goes red until then).
 #
 # THE ARMS. `pilot40m-v6-none.toml` (A0) and its siblings include this file and set `run.tier` and
 # `run.model_tier` and nothing else. One seed per arm; `init_seed_from_run` so the weights follow it.
@@ -42,8 +59,8 @@ tier = "pilot40m-v6"
 model_tier = "pilot_v6"
 device = "auto"
 require_cuda = true
-# 88 x 8,629 = 759,352 >= 756,900 (see the arithmetic above); the run stops at 756,900
-epochs = 88
+# E3 = 3 x E1 = 87 epochs = 750,723 steps (R19; the arithmetic above): the run ends exactly at the trunk
+epochs = 87
 init_seed_from_run = true
 
 [data]
@@ -66,10 +83,12 @@ accum_steps = 8
 peak_lr = 3e-4
 floor_lr = 3e-5
 warmup_steps = 2000
-# the WSD trunk: hold the peak, then a 50,460-step cooldown to the floor ending at step 756,900
+# the WSD trunk: hold the peak, then a 6-epoch (51,774-step) cooldown to the floor ending at step
+# 750,723; decay_frac = c1 / E1 = 2 / 29 written to full float precision (the 1x branch reuses it, and
+# its decay must round back onto step 232,983, the branch point)
 schedule_shape = "wsd"
-schedule_total_steps = 756900
-decay_frac = 0.0666667
+schedule_total_steps = 750723
+decay_frac = 0.06896551724137931
 
 [objective]
 # the [S43f] eos arm's objective, as `pilot40m-v5e.toml` ships it
@@ -102,13 +121,13 @@ at_step_zero = true
 stratified = true
 
 [ckpt]
-# every 8,410 steps (756,900 / 8,410 = 90 checkpoints; 252,300 = 30 x 8,410 and the 1x branch point
-# 235,480 = 28 x 8,410 are both checkpoint steps), and EVERY one kept: `keep_all` is the NEW
-# step-keyed switch (review F7 / r4 row 14; WP-F's implementation supersedes the minimal one on this
+# one per epoch, every 8,629 steps (R19: 87 checkpoints over the trunk; the 1x branch's source 232,983 =
+# 27 x 8,629, the epoch-16 stop clause 138,064 and both reads are all checkpoint steps), and EVERY one
+# kept: `keep_all` is the NEW step-keyed switch (review F7 / r4 row 14; WP-F's implementation supersedes the minimal one on this
 # lineage). WP-F's `check_keep_all` admits `keep_all` only beside `retain = 0` and `pin_first = 0` and no
 # `keep_epochs` (a retention window beside keep-all is a second policy that never acts), so base.toml's
 # sliding window of 16 is overridden here.
-every_steps = 8410
+every_steps = 8629
 keep_all = true
 retain = 0
 pin_first = 0

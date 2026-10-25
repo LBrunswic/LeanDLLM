@@ -606,9 +606,9 @@ class RunSpec:
     #: `ckpt.every_steps = 0` is; refused unless every named epoch's end IS a checkpoint step.
     ckpt_keep_epochs: tuple[int, ...] = ()
     #: `_OPTIONAL`, in `[ckpt]` — V6 (review F7, r4 change #14). Keep EVERY checkpoint, keyed by
-    #: step: the v6 arms are read at a 1x endpoint (step 252,300) and at 3x, and `keep_epochs`
-    #: cannot name that — "epoch" is ill-defined under `[curriculum]`, and `"all"` is a parse error
-    #: on a tuple of ints. Mutually implied with `retain = 0`: `keep_all` needs `retain = 0`,
+    #: step: the v6 arms are read at a 1x endpoint (a branch's epoch 29, R19) and at 3x, and
+    #: `keep_epochs` cannot name that — "epoch" is ill-defined under `[curriculum]`, and `"all"` is a
+    #: parse error on a tuple of ints. Mutually implied with `retain = 0`: `keep_all` needs `retain = 0`,
     #: `pin_first = 0` and no `keep_epochs` (every one of them is a second policy wearing the first's
     #: clothes), and `retain = 0` without `keep_all` is refused, so keeping everything is always a
     #: declared intent and never the accident of an empty slice (`ckpt.prune`).
@@ -837,8 +837,8 @@ class RunSpec:
         if self.schedule_total_steps > self.total_steps:
             # `epochs` is re-derived by hand when `n_examples` is re-pinned to a view, and a stale
             # one stops the run before the schedule ends — mid-cooldown, or before the WSD decay
-            # starts at all (v6a's `epochs = 73` against the encode view's ~8,625 steps/epoch
-            # stops at ~630k of a 756,900-step trunk whose decay begins at 706,440).
+            # starts at all (v6a's `epochs = 73` against the encode view's 8,629 steps/epoch stops
+            # at 629,917 of R19's 750,723-step trunk, whose decay begins at 698,949).
             raise RunError(
                 f"optim.schedule_total_steps ({self.schedule_total_steps}) is longer than the run "
                 f"({self.total_steps} steps = run.epochs {self.epochs} x {self.steps_per_epoch} "
@@ -867,9 +867,9 @@ class RunSpec:
                 "`keep_epochs` names 'epoch e' as step e × steps_per_epoch over a FIXED population, "
                 "which no step of a phased run is. Pin by step (ckpt.retain / pin_first) instead.")
         if self.schedule_total_steps and self.schedule_total_steps != cs.total_steps:
-            # The ONE shorter schedule admitted is a cooldown branch's (A8's 1x read: the arm's own
-            # config with `--set optim.schedule_total_steps=252300`, branched off the 756,900-step
-            # trunk): it anneals before the trunk's end but after the curriculum's LAST boundary can
+            # The ONE shorter schedule admitted is a cooldown branch's (A8's 1x read, R19: the arm's
+            # own config with `epoch_schedule(...).branch_overrides()` — `run.epochs = 29`,
+            # `optim.schedule_total_steps = 250241` — branched off the 750,723-step trunk): it anneals before the trunk's end but after the curriculum's LAST boundary can
             # fall (the last cap in heldout mode, the last start in schedule mode), so every phase the
             # branch can reach is the trunk's, and `[curriculum]` itself — total_steps included — is
             # unchanged, which is what lets `require_branchable` admit the branch. Longer, or shorter
