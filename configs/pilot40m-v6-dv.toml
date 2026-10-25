@@ -17,7 +17,11 @@
 # PLACEHOLDERS THAT REFUSE. `data.view_id` until A6's view is built (`check_view_id`); `data.n_examples`
 # is A0's inherited figure and is refused against A6's trainable count at launch (A6's build refuses
 # more rows than A0's: the sidecar's `aux_used_before_decl`, and the allocator's per-load refusals are
-# counted at training, not at build). No host admits the tier (placement is the orchestrator's).
+# counted at training, not at build). THE SCHEDULE IS DERIVED FROM THAT COUNT (R19): the inherited trunk
+# (`run.epochs`, `optim.schedule_total_steps`, `optim.decay_frac`, `ckpt.every_steps`) is
+# `epoch_schedule(552219, 64)`'s, A0's; pinning A6's `n_examples` re-derives it at A6's count in the same
+# commit (`tests/unit/test_train_v6_configs.py` holds every v6 trunk to its own count). No host admits
+# the tier (placement is the orchestrator's).
 include = "pilot40m-v6.toml"
 
 [run]

@@ -19,8 +19,8 @@
 # arm-vs-a0 family (r4, review F3); seeds [1]; draws >= 33 (k + 1) valid per scored target
 # ("Validity" line of slide 4). Every other value below is COPIED
 # from [S43h] (the sampler temperature, the validity bounds, the bootstrap) and marked so; the arm
-# and tier NAMES are placeholders until the -v6 configs exist (WP-A) — resolved for a0/a1/a8 on
-# 2026-10-24 (WP-O (2) below); a4's stays a placeholder.
+# and tier NAMES were placeholders until the -v6 configs existed (WP-A) — resolved for a0/a1/a8 on
+# 2026-10-24 (WP-O (2) below) and for every arm on 2026-10-25 (WP-P1 below).
 #
 # THE MAINTAINER'S RULINGS OF 2026-10-20 (doc/v6-gen1-implementation-2026-10-19.md §RULINGS), as WP-K
 # wrote them in: R8 — A2's clip is `a2_clip_norm_rule`, and the ratio it is rescaled by is a required
@@ -71,9 +71,10 @@
 #       of the rule (it would refuse ~65.6% of GOLD proofs: simp/omega/decide lemmas appear in no
 #       text span).
 #   (2) `arms_by_tier` keys are the REAL run tiers of configs/pilot40m-v6-{none,a1,curriculum}.toml
-#       (a0, a1, a8) and `control_tier` is A0's; a4's key was an explicit PLACEHOLDER until
-#       configs/pilot40m-v6-tree.toml existed — it does since WP-P3 (2026-10-25), and the key is its
-#       run.tier (tests/unit/test_v6_gates_draft.py::test_arms_by_tier_keys_are_real_tiers).
+#       (a0, a1, a8) and `control_tier` is A0's; a4's key stays an explicit PLACEHOLDER until
+#       configs/pilot40m-v6-tree.toml exists (tests/unit/test_v6_gates_draft.py::
+#       test_arms_by_tier_keys_are_real_tiers holds every other key to a real `run.tier`).
+#       [Superseded by WP-P1 (2026-10-25) below: every key is a real or a PENDING tier.]
 #   (3) R11 is ENFORCED BY THE SCORER, not only stated: `tree_arms = ["a4"]` (and any TreeSampler job)
 #       makes v5e-score read the slice's tree gold control (controls/<slice>/tree_gold/control.json or
 #       --tree-gold-control) as `eval.s50_tree_gold_accept_frac.<slice>`; absent, foreign, a --limit
@@ -87,30 +88,67 @@
 #   (5) the R11 tree control runs the same citation check on its gold prints (each under its gold
 #       row's BASE at the draw load) and records `citations` and the population's `names_sha256`;
 #       the scorer refuses a tree control verified under another rule, or of another population.
-#   (6) WP-P3, 2026-10-25 (R11's other half): the TREE view's CORRUPT control —
-#       tools/measure/tree_gold_control.py --source sidecar --corrupt K, the flat --gold-corrupt rule on the
-#       gold trees (a pointer leaf moved to another slot, none may verify; a target with nothing to move is
-#       excluded and counted) — read by v5e-score from controls/<slice>/tree_corrupt/control.json as
-#       `eval.s50_tree_corrupt_accepted.<slice>` against `corrupt_accepted_max`; absent, foreign, a --limit
-#       sample, a near miss left unanswered, or one accepted, and a4 is UNREAD on that slice. The five
-#       per-slice keys are added to [S50]'s `required_measurements` (this base has no [S50b]; WP-P1's 3x
-#       stanza takes the same five on merge).
 #   FLAGGED, NOT CHOSEN: `min_abs_gain`. This draft carries 0.02 (r4, review F3: the paired-gain seed
 #   spread); doc/v6-gen1-implementation-2026-10-19.md §WP-C (line 168) still says 0.012 (r3's LEVEL
 #   spread, `MIN_ABS_GAIN_R3`), while the same document's §WP-F says 0.02. The two cannot both be the
 #   pre-registration; which one is signed is the maintainer's, and the stale sentence is the
 #   implementation document's to correct, not this draft's.
+#
+# WP-P1, 2026-10-25 (the maintainer's rulings R19 and R22) — NO THRESHOLD VALUE MOVED:
+#   (6) R19, EVERY READ IS A WHOLE EPOCH (WP-M V12-01 BLOCKER, V12-07). The scorer selects a headline
+#       only where `epochs_completed == run_epochs` and that rule stays; the reads moved onto epochs
+#       (`scmd.train.loop.epoch_schedule`, the configs' header). TWO STANZAS, one per read: [S50] is the
+#       1x read — r4: the 1x cooldown endpoint is the PRIMARY read — `epochs = E1` (29 on the encode
+#       view: the last checkpoint of each arm's 1x cooldown branch, `run.epochs = 29`); [S50b] is the
+#       3x read, `epochs = E3` (87: the trunk's last checkpoint). They are IDENTICAL except `title`,
+#       `epochs`, `checkpoint_epochs` and the row prefix (`eval.s50b_…`, `v5e_cli.stage_keys`), which
+#       tests/unit/test_v6_gates_draft.py asserts, so they cannot drift. Score each with its own
+#       `--stage`. The trunk's own epoch-29 checkpoint is never [S50]'s headline (its `run_epochs` is
+#       87). The v6b re-pin moves E1/E3 with `data.n_examples`; the test holds both stanzas to the
+#       configs' schedule.
+#       FLAGGED, NOT CHOSEN: [S50b] carries [S50]'s BRIDGE (a1 vs v5e `none` e100, |mean| <= 0.02, or
+#       no arm is read) unchanged, as "identical" requires — at 3x that compares a1 at three times the
+#       reference's budget, so the 3x read may be left UNREAD by a bridge that only the 1x read can
+#       calibrate. Whether [S50b] is gated by its own bridge, by [S50]'s, or by none is the signer's.
+#   (7) `arms_by_tier` names EVERY gen-1 arm's run tier: a0 none, a1, a1b, a2 contentnorm, a4 tree, a5
+#       (ar40m-v6), a6 dv, a8 curriculum. Two configs were PENDING — `pilot40m-v6-contentnorm` (A2,
+#       WP-P2's tool writes it after R8's ratio is measured) and `pilot40m-v6-tree` (A4, WP-P3, which
+#       LANDED with configs/pilot40m-v6-tree.toml, 2026-10-25) — held by an allowlist in
+#       tests/unit/test_v6_gates_draft.py that is emptied as they land.
+#       `arms`, THE ARM-VS-a0 HOLM FAMILY, is PROVISIONAL FOR THE MAINTAINER'S SIGNATURE: a1, a2, a4,
+#       a5, a6 (gen-1 priority 3) and a8 against a0. a1b is labelled and scored (its
+#       `eval.pass32_v5e_complement.a1b.seed<s>` row) but is NOT in the family: its read is A1 vs A1b
+#       (composition) and A1b vs A0 (repetition), a control, never a gain over a0 (R12) — `label_jobs`
+#       files a tier whose arm is outside `arms` and the decision never reads it (tested).
+#   (8) R22 / WP-M V10-02 option A: `sampler_steps = 512` (= Ly) pins the l1seq budget; `v5e-draw`
+#       REFUSES an l1seq draw (`--syntax l1 --max-take-per-step 1`) whose `--steps` is below the
+#       model's Ly, before any draw, and the scorer's sampler row reads this pin. a5 and a6 are drawn
+#       by their own samplers (`ar_arms`, `dv_arms`: `ArSampler` held to the temperature; `DvSampler`
+#       to the steps, temperature and syntax), never by l1seq — without the two keys the first A5 or
+#       A6 job would fail the protocol row and leave every arm unread.
+#   (9) V12-07: the stop-clause rows are keyed by the `arms_by_tier` label the score uses (every flat
+#       v6 arm's VIEW arm is `none`, so keying by it collided), and the required rows name every
+#       arm of `arms`.
+# WP-P3, 2026-10-25 (R11's other half) — NO THRESHOLD VALUE MOVED:
+#   (10) the TREE view's CORRUPT control — tools/measure/tree_gold_control.py --source sidecar --corrupt K,
+#       the flat --gold-corrupt rule on the gold trees (a pointer leaf moved to another slot, none may
+#       verify; a target with nothing to move is excluded and counted) — read by v5e-score from
+#       controls/<slice>/tree_corrupt/control.json as `eval.<stage>_tree_corrupt_accepted.<slice>` against
+#       `corrupt_accepted_max`; absent, foreign, a --limit sample, a near miss left unanswered, or one
+#       accepted, and a4 is UNREAD on that slice. The five per-slice keys are in BOTH stanzas'
+#       `required_measurements`; `configs/pilot40m-v6-tree.toml` exists, so a4's `arms_by_tier` key is real.
 schema_version = 1
 
 [S50]
 module = "runs"
-title = "DRAFT (unsigned, provisional id) — the v6 generation-1 reads: one seed per arm, l1seq primary, the single-run rule on the mathlib slice, four slices reported beside it"
+title = "DRAFT (unsigned, provisional id) — the v6 generation-1 1x reads (the primary read: each arm's 1x cooldown branch at its last epoch): one seed per arm, l1seq primary, the single-run rule on the mathlib slice, four slices reported beside it"
 required_tiers = ["unit", "cpu", "lean", "measure"]
 required_measurements = [
   # validity: can each arm be read at all (every row the v5e scorer emits, under this stage's prefix)
   "eval.s50_runs_complete", "eval.s50_draw_host", "eval.s50_population_sha",
   "eval.s50_draws_min", "eval.s50_unverified_frac", "eval.s50_verdict_conflicts",
-  "eval.s50_r9_in_band.a0", "eval.s50_r9_in_band.a1", "eval.s50_r9_in_band.a4", "eval.s50_r9_in_band.a8",
+  "eval.s50_r9_in_band.a0", "eval.s50_r9_in_band.a1", "eval.s50_r9_in_band.a2", "eval.s50_r9_in_band.a4",
+  "eval.s50_r9_in_band.a5", "eval.s50_r9_in_band.a6", "eval.s50_r9_in_band.a8",
   # WP-H: the verifier controls of every slice (the deck's validity line: gold >= 0.99, corrupt 0
   # accepted), one v5e-score run per slice, each reading controls/<slice>/
   "eval.s50_gold_accept_frac.mathlib", "eval.s50_corrupt_accepted.mathlib",
@@ -137,24 +175,36 @@ required_measurements = [
   # WP-H: the A1 bridge check (X-080, ruling (9)) on the mathlib slice — a1 vs v5e `none`
   "eval.s50_bridge_n", "eval.s50_bridge_gain", "eval.s50_bridge_ci95", "eval.s50_bridge_pass",
   "eval.s50_bridge_ci_inside",
-  # the stop clause (the emitter reads the epoch-16 checkpoint file; see NOT CLAIMED below)
+  # the stop clause (the emitter reads each arm's epoch-16 checkpoint file, keyed by its arms_by_tier
+  # label — V12-07; R19 puts a checkpoint on every epoch)
   "eval.s50_pointer_emission_ratio_epoch16.a0.seed1",
   "eval.s50_pointer_emission_ratio_epoch16.a1.seed1",
+  "eval.s50_pointer_emission_ratio_epoch16.a2.seed1",
   "eval.s50_pointer_emission_ratio_epoch16.a4.seed1",
+  "eval.s50_pointer_emission_ratio_epoch16.a5.seed1",
+  "eval.s50_pointer_emission_ratio_epoch16.a6.seed1",
   "eval.s50_pointer_emission_ratio_epoch16.a8.seed1",
   # the floor and the headline on its complement, ON THE MATHLIB SLICE (the primary population)
   "eval.ambient_floor_v5e_mathlib",
   "eval.pass32_v5e_complement.a0.seed1", "eval.pass32_v5e_complement.a1.seed1",
-  "eval.pass32_v5e_complement.a4.seed1",
+  "eval.pass32_v5e_complement.a2.seed1", "eval.pass32_v5e_complement.a4.seed1",
+  "eval.pass32_v5e_complement.a5.seed1", "eval.pass32_v5e_complement.a6.seed1",
   "eval.pass32_v5e_complement.a8.seed1",
   # the decision: the SINGLE-RUN rule, one question per arm against a0
-  "eval.s50_paired_gain.a1.seed1", "eval.s50_paired_gain.a4.seed1", "eval.s50_paired_gain.a8.seed1",
+  "eval.s50_paired_gain.a1.seed1", "eval.s50_paired_gain.a2.seed1", "eval.s50_paired_gain.a4.seed1",
+  "eval.s50_paired_gain.a5.seed1", "eval.s50_paired_gain.a6.seed1", "eval.s50_paired_gain.a8.seed1",
   "eval.s50_single_gain.a1", "eval.s50_single_ci95.a1", "eval.s50_single_verdict.a1",
+  "eval.s50_single_gain.a2", "eval.s50_single_ci95.a2", "eval.s50_single_verdict.a2",
   "eval.s50_single_gain.a4", "eval.s50_single_ci95.a4", "eval.s50_single_verdict.a4",
+  "eval.s50_single_gain.a5", "eval.s50_single_ci95.a5", "eval.s50_single_verdict.a5",
+  "eval.s50_single_gain.a6", "eval.s50_single_ci95.a6", "eval.s50_single_verdict.a6",
   "eval.s50_single_gain.a8", "eval.s50_single_ci95.a8", "eval.s50_single_verdict.a8",
   # the test behind the verdict (r4, review F3): the raw two-sided bootstrap p and its Holm adjustment
   "eval.s50_single_p.a1", "eval.s50_single_p_holm.a1",
+  "eval.s50_single_p.a2", "eval.s50_single_p_holm.a2",
   "eval.s50_single_p.a4", "eval.s50_single_p_holm.a4",
+  "eval.s50_single_p.a5", "eval.s50_single_p_holm.a5",
+  "eval.s50_single_p.a6", "eval.s50_single_p_holm.a6",
   "eval.s50_single_p.a8", "eval.s50_single_p_holm.a8",
   # report-only
   "eval.s50_pass1", "eval.s50_pass128",
@@ -164,9 +214,9 @@ do_not_proceed_if = """
 DRAFT — UNSIGNED. Nothing below binds until the maintainer signs it under a stage id the
 orchestrator allocates.
 
-STOP AND RETURN TO THE MAINTAINER (a review trigger) if, at the stop-clause checkpoint, any arm's
-predicted pointer share on held-out real proof positions is below
-`pointer_emission_ratio_epoch16_min` of the gold pointer share.
+STOP AND RETURN TO THE MAINTAINER (a review trigger) if, at the epoch-16 checkpoint of its trunk
+(R19: one checkpoint per epoch), any arm's predicted pointer share on held-out real proof positions is
+below `pointer_emission_ratio_epoch16_min` of the gold pointer share.
 
 AN ARM IS UNREAD, and its verdict is `undecided`, if any of the following holds:
 - its run is missing, or short of its last epoch;
@@ -205,19 +255,34 @@ provisional until a0's second seed runs). The four other slices are reported bes
 pooled with it.
 """
 [S50.thresholds]
-# ── the design (DECK): one seed per arm. Tier keys are the configs' real `run.tier`s (WP-O, 2026-10-24)
-arms = ["a0", "a1", "a4", "a8"]                            # a0 = V6-A0 (the control); a1 the bridge arm (WP-H); a4 tree; a8 curriculum
+# ── the design (DECK): one seed per arm. Tier keys are the configs' real `run.tier`s (WP-O 2026-10-24, WP-P1 2026-10-25)
+# `arms` is the ARM-VS-a0 HOLM FAMILY — PROVISIONAL, FOR THE MAINTAINER'S SIGNATURE (header (7)): a0 = V6-A0
+# (the control); a1 the bridge arm (WP-H); a2 content-normalised pad (R8); a4 tree (R20); a5 the matched
+# natural AR (X-085); a6 dynamic vocabulary (gen-1 priority 3, R5-R7/R21); a8 curriculum. a1b is NOT a member:
+# its read is A1 vs A1b and A1b vs A0 (R12), a control — it is labelled through `arms_by_tier` and scored
+# (its pass@32 row), never a gain over a0.
+arms = ["a0", "a1", "a2", "a4", "a5", "a6", "a8"]
 seeds = [1]
-# a0 = configs/pilot40m-v6-none.toml, a1 = configs/pilot40m-v6-a1.toml, a8 = configs/pilot40m-v6-curriculum.toml
-# (each that file's [run].tier). a4's key is configs/pilot40m-v6-tree.toml's run.tier (WP-P3, 2026-10-25,
-# R20: A4 = A0 + tree); its sidecar is still to be built on the v6b view (the A4 critical path — tree dump
-# -> sidecar -> its gold and corrupt controls — is the integrator's RUN). A job recording no listed tier is REFUSED.
-arms_by_tier = { "pilot40m-v6-none" = "a0", "pilot40m-v6-a1" = "a1", "pilot40m-v6-curriculum" = "a8", "pilot40m-v6-tree" = "a4" }
+# each key is that config's [run].tier: a0 configs/pilot40m-v6-none.toml, a1 -a1, a1b -a1b, a5 ar40m-v6, a6 -dv,
+# a8 -curriculum, a4 configs/pilot40m-v6-tree.toml (WP-P3, 2026-10-25; R20: A4 = A0 + tree); PENDING (the
+# config lands with a later package; tests/unit/test_v6_gates_draft.py holds an allowlist that must be emptied
+# then): a2 configs/pilot40m-v6-contentnorm.toml (WP-P2's tool, after R8's ratio). A job recording no listed
+# tier is REFUSED.
+arms_by_tier = { "pilot40m-v6-none" = "a0", "pilot40m-v6-a1" = "a1", "pilot40m-v6-a1b" = "a1b", "pilot40m-v6-contentnorm" = "a2", "pilot40m-v6-tree" = "a4", "ar40m-v6" = "a5", "pilot40m-v6-dv" = "a6", "pilot40m-v6-curriculum" = "a8" }
 control_tier = "pilot40m-v6-none"
 tree_arms = ["a4"]                                         # R11: read through the TREE view; UNREAD on a slice without that slice's passing tree gold control
 tree_sampler_policy = "sequential"                         # R22 / WP-M V13-02 (2026-10-25): a tree arm is drawn by the TreeSampler under this policy (tests/fixtures/tree_train_prereg.json); another policy is REFUSED by the scorer (v5e_score.sampler_protocol), never read
-epochs = 24                                                # PLACEHOLDER: 252,300 steps x 64 over ~676k rows ~= 23.9 epochs [d]; the real value is the launch's
-checkpoint_epochs = [24]
+# WP-P1 (2026-10-25): the arms whose question IS their sampler class are held to it, not to the flat pins
+# (v5e_score.SAMPLER_CLASS_ARMS): a5 drawn by ArSampler (v5e-draw --sampler ar; held to sampler_temperature),
+# a6 by DvSampler (--sampler dv; held to sampler_steps, sampler_temperature, sampler_syntax). PROVISIONAL
+# with the family: which pins an AR and a DV arm share with l1seq is the signer's.
+ar_arms = ["a5"]
+dv_arms = ["a6"]
+# R19: a headline is a job with epochs_completed == run_epochs == `epochs`. [S50] = the 1x read: E1 =
+# epoch_schedule(552219, 64).e1 = 29, the last checkpoint of each arm's 1x cooldown branch (its config with
+# run.epochs = 29, optim.schedule_total_steps = 250,241); 16 is the stop clause's trunk checkpoint.
+epochs = 29
+checkpoint_epochs = [16, 29]
 # ── the populations: one per slice, pinned by the committed v6 fixture (WP-A writes it)
 population_fixture = "tests/fixtures/eval_populations_v6.json"
 # FILLED 2026-10-20 (WP-L) from the fixture as re-derived on the ENCODE view 9ba56a78… (each slice's
@@ -238,6 +303,7 @@ sampler_syntax = "l1"
 sampler_max_take_per_step = 1
 sampler_early_exit = true
 sampler_temperature = 0.7
+sampler_steps = 512                                        # R22 / WP-M V10-02 option A: the l1seq budget = Ly (512 on pilot_v6); v5e-draw REFUSES an l1seq draw below Ly, the scorer's sampler row reads this pin
 draw_batch = 32
 draw_hosts = ["node1"]                                     # PLACEHOLDER until the draw cards are allocated
 # ── validity bounds COPIED from [S43h] (not the deck's; to be confirmed at signing)
@@ -257,7 +323,7 @@ gold_accept_frac_min = 0.99
 corrupt_accepted_max = 0
 # ── WP-O (1), ruling #20: the verifier's accept rule this stanza's evidence must be produced under —
 # `on` = the source-level citation check (v5e-verify --citations on; the header). A RULE, not a
-# threshold: v5e-score refuses verdicts whose meta says otherwise (`eval.s50_accept_rule`).
+# threshold: v5e-score refuses verdicts whose meta says otherwise (`eval.<stage>_accept_rule`).
 verify_citations = "on"
 # ── WP-H: the A1 bridge check (X-080; r4 ruling (9)) — on the mathlib slice, a1 vs v5e `none`
 bridge_arm = "a1"
@@ -266,7 +332,208 @@ bridge_tolerance = 0.02                                    # the deck's "within 
 bridge_reference = "s43f none e100"                        # [S43f]'s none, seed 1, epoch 100 — its sampler must EQUAL a1's (the scorer refuses otherwise): the l1seq re-draw (x064_draws/l1seq160/full1000) for an l1seq a1, the parallel headline (s43f_v1/score-headline) for a parallel one
 bridge_ci_decides = false                                  # R10 (2026-10-20): AS BUILT — |mean| <= bridge_tolerance decides over the statement-identical carried rows minus floor-solved targets; bridge_ci_inside is reported only (the scorer never gates on it)
 # ── R11 (2026-10-20): controls per (view, slice) — the text view's per slice above; A4's tree view its own
-control_views = { text = "controls/<slice>/{gold,corrupt} via v5e-score (eval.s50_gold_accept_frac.<slice>, eval.s50_corrupt_accepted.<slice>)", tree = "tools/measure/tree_gold_control.py --source sidecar per slice, read by tt-score (tt.gold_control) and v5e-score (eval.s50_tree_gold_accept_frac.<slice>); its corrupt half --corrupt K per slice -> controls/<slice>/tree_corrupt/, read by v5e-score (eval.s50_tree_corrupt_accepted.<slice>)" }
+control_views = { text = "controls/<slice>/{gold,corrupt} via v5e-score (eval.<stage>_gold_accept_frac.<slice>, eval.<stage>_corrupt_accepted.<slice>)", tree = "tools/measure/tree_gold_control.py --source sidecar per slice, read by tt-score (tt.gold_control) and v5e-score (eval.<stage>_tree_gold_accept_frac.<slice>); its corrupt half --corrupt K per slice -> controls/<slice>/tree_corrupt/, read by v5e-score (eval.<stage>_tree_corrupt_accepted.<slice>)" }
+# ── R8 (2026-10-20): A2 (pad_norm = "content") — measure, then rescale; A2 launches only after the ratio is recorded
+a2_clip_norm_rule = "1.0 x median D_base/D_content on an A0 trunk checkpoint, measured before launch"
+a2_clip_norm_base = 1.0                                    # A0's clip_norm (configs/base.toml), the factor the ratio multiplies
+a2_clip_ratio_key = "train.a2_clip_ratio_median"           # the required row (tools/measure/pad_norm_content.py's gate_row)
+
+# ══ [S50b] — THE 3x READ (R19): [S50] verbatim except `title`, `epochs`, `checkpoint_epochs` and the row
+# prefix; generated from [S50] and held to it by tests/unit/test_v6_gates_draft.py — edit BOTH or neither.
+[S50b]
+module = "runs"
+title = "DRAFT (unsigned, provisional id) — the v6 generation-1 3x reads (each arm's trunk at its last epoch): one seed per arm, l1seq primary, the single-run rule on the mathlib slice, four slices reported beside it"
+required_tiers = ["unit", "cpu", "lean", "measure"]
+required_measurements = [
+  # validity: can each arm be read at all (every row the v5e scorer emits, under this stage's prefix)
+  "eval.s50b_runs_complete", "eval.s50b_draw_host", "eval.s50b_population_sha",
+  "eval.s50b_draws_min", "eval.s50b_unverified_frac", "eval.s50b_verdict_conflicts",
+  "eval.s50b_r9_in_band.a0", "eval.s50b_r9_in_band.a1", "eval.s50b_r9_in_band.a2", "eval.s50b_r9_in_band.a4",
+  "eval.s50b_r9_in_band.a5", "eval.s50b_r9_in_band.a6", "eval.s50b_r9_in_band.a8",
+  # WP-H: the verifier controls of every slice (the deck's validity line: gold >= 0.99, corrupt 0
+  # accepted), one v5e-score run per slice, each reading controls/<slice>/
+  "eval.s50b_gold_accept_frac.mathlib", "eval.s50b_corrupt_accepted.mathlib",
+  "eval.s50b_gold_accept_frac.p2m", "eval.s50b_corrupt_accepted.p2m",
+  "eval.s50b_gold_accept_frac.ns_euler", "eval.s50b_corrupt_accepted.ns_euler",
+  "eval.s50b_gold_accept_frac.init", "eval.s50b_corrupt_accepted.init",
+  "eval.s50b_gold_accept_frac.std", "eval.s50b_corrupt_accepted.std",
+  # R11: A4's TREE view has its own gold control, one tt-score run per slice (its control.json's
+  # population_key names the slice); the text controls above never stand in for it
+  "tt.gold_control",
+  # R11 as the SCORER reads it (WP-O, #33): v5e-score's per-slice tree-control row; failing or
+  # absent, a4 is UNREAD on the slice (and only a4)
+  "eval.s50b_tree_gold_accept_frac.mathlib", "eval.s50b_tree_gold_accept_frac.p2m",
+  "eval.s50b_tree_gold_accept_frac.ns_euler", "eval.s50b_tree_gold_accept_frac.init",
+  "eval.s50b_tree_gold_accept_frac.std",
+  # R11's other half (WP-P3, 2026-10-25): the tree view's CORRUPT control per slice
+  # (tools/measure/tree_gold_control.py --source sidecar --corrupt K -> controls/<slice>/tree_corrupt/);
+  # accepting a near miss, leaving one unanswered, or absent, and a4 is UNREAD on the slice
+  "eval.s50b_tree_corrupt_accepted.mathlib", "eval.s50b_tree_corrupt_accepted.p2m",
+  "eval.s50b_tree_corrupt_accepted.ns_euler", "eval.s50b_tree_corrupt_accepted.init",
+  "eval.s50b_tree_corrupt_accepted.std",
+  # R8: the ratio A2's clip_norm is rescaled by, measured on an A0 trunk checkpoint before A2 launches
+  "train.a2_clip_ratio_median",
+  # WP-H: the A1 bridge check (X-080, ruling (9)) on the mathlib slice — a1 vs v5e `none`
+  "eval.s50b_bridge_n", "eval.s50b_bridge_gain", "eval.s50b_bridge_ci95", "eval.s50b_bridge_pass",
+  "eval.s50b_bridge_ci_inside",
+  # the stop clause (the emitter reads each arm's epoch-16 checkpoint file, keyed by its arms_by_tier
+  # label — V12-07; R19 puts a checkpoint on every epoch)
+  "eval.s50b_pointer_emission_ratio_epoch16.a0.seed1",
+  "eval.s50b_pointer_emission_ratio_epoch16.a1.seed1",
+  "eval.s50b_pointer_emission_ratio_epoch16.a2.seed1",
+  "eval.s50b_pointer_emission_ratio_epoch16.a4.seed1",
+  "eval.s50b_pointer_emission_ratio_epoch16.a5.seed1",
+  "eval.s50b_pointer_emission_ratio_epoch16.a6.seed1",
+  "eval.s50b_pointer_emission_ratio_epoch16.a8.seed1",
+  # the floor and the headline on its complement, ON THE MATHLIB SLICE (the primary population)
+  "eval.ambient_floor_v5e_mathlib",
+  "eval.pass32_v5e_complement.a0.seed1", "eval.pass32_v5e_complement.a1.seed1",
+  "eval.pass32_v5e_complement.a2.seed1", "eval.pass32_v5e_complement.a4.seed1",
+  "eval.pass32_v5e_complement.a5.seed1", "eval.pass32_v5e_complement.a6.seed1",
+  "eval.pass32_v5e_complement.a8.seed1",
+  # the decision: the SINGLE-RUN rule, one question per arm against a0
+  "eval.s50b_paired_gain.a1.seed1", "eval.s50b_paired_gain.a2.seed1", "eval.s50b_paired_gain.a4.seed1",
+  "eval.s50b_paired_gain.a5.seed1", "eval.s50b_paired_gain.a6.seed1", "eval.s50b_paired_gain.a8.seed1",
+  "eval.s50b_single_gain.a1", "eval.s50b_single_ci95.a1", "eval.s50b_single_verdict.a1",
+  "eval.s50b_single_gain.a2", "eval.s50b_single_ci95.a2", "eval.s50b_single_verdict.a2",
+  "eval.s50b_single_gain.a4", "eval.s50b_single_ci95.a4", "eval.s50b_single_verdict.a4",
+  "eval.s50b_single_gain.a5", "eval.s50b_single_ci95.a5", "eval.s50b_single_verdict.a5",
+  "eval.s50b_single_gain.a6", "eval.s50b_single_ci95.a6", "eval.s50b_single_verdict.a6",
+  "eval.s50b_single_gain.a8", "eval.s50b_single_ci95.a8", "eval.s50b_single_verdict.a8",
+  # the test behind the verdict (r4, review F3): the raw two-sided bootstrap p and its Holm adjustment
+  "eval.s50b_single_p.a1", "eval.s50b_single_p_holm.a1",
+  "eval.s50b_single_p.a2", "eval.s50b_single_p_holm.a2",
+  "eval.s50b_single_p.a4", "eval.s50b_single_p_holm.a4",
+  "eval.s50b_single_p.a5", "eval.s50b_single_p_holm.a5",
+  "eval.s50b_single_p.a6", "eval.s50b_single_p_holm.a6",
+  "eval.s50b_single_p.a8", "eval.s50b_single_p_holm.a8",
+  # report-only
+  "eval.s50b_pass1", "eval.s50b_pass128",
+  # WP-H, X-087 (i): the deps_removed control on a0's checkpoint (`v5e-draw --ablation deps_removed`)
+  "eval.s50b_deps_removed_ratio.a0"]
+do_not_proceed_if = """
+DRAFT — UNSIGNED. Nothing below binds until the maintainer signs it under a stage id the
+orchestrator allocates.
+
+STOP AND RETURN TO THE MAINTAINER (a review trigger) if, at the epoch-16 checkpoint of its trunk
+(R19: one checkpoint per epoch), any arm's predicted pointer share on held-out real proof positions is
+below `pointer_emission_ratio_epoch16_min` of the gold pointer share.
+
+AN ARM IS UNREAD, and its verdict is `undecided`, if any of the following holds:
+- its run is missing, or short of its last epoch;
+- a (checkpoint epoch, seed) group's draws span more than one card, or any draw ran outside `draw_hosts`;
+- the population's sha is not the slice's entry in `populations_sha`;
+- a scored target has fewer than `draws_min` valid draws (`draws_min_pass128` for pass@128);
+- unverified candidates exceed `unverified_frac_max`, or more than `verdict_conflicts_max` verdicts conflict;
+- R9 at construction is outside its arm's band;
+- the slice's gold control accepts below `gold_accept_frac_min`, its corrupt control accepts more
+  than `corrupt_accepted_max`, or either control is absent (`controls/<slice>/`) — controls are per
+  (VIEW, slice) (R11): the text arms share the text view's set, and a4 (the tree view) is UNREAD on a
+  slice unless that slice's TREE gold control (`tt.gold_control`, the renderer -> tree_print ->
+  kernel-mode verify path) also accepts at least `gold_accept_frac_min` AND its TREE corrupt control
+  (near misses of each gold tree, a pointer leaf moved to another slot) accepts at most
+  `corrupt_accepted_max` with every near miss judged. Which arms are tree arms
+  is `tree_arms` (and any arm drawn by a TreeSampler); a tree arm unread on its own control leaves
+  the other arms read.
+
+A2 DOES NOT LAUNCH (R8) until `a2_clip_norm_rule`'s ratio is recorded: the median D_base/D_content of
+an A0 trunk checkpoint (`train.a2_clip_ratio_median`, tools/measure/pad_norm_content.py), with A2's
+`clip_norm` = `a2_clip_norm_base` x that ratio written into its config before its first step.
+
+NO ARM IS READ (r4, ruling (9)) unless the BRIDGE passes: a1's pass@32 on the statement-identical
+carried mathlib rows is within `bridge_tolerance` of the reference campaign `bridge_reference`'s
+(mean paired difference, the complement of both floors). A reference drawn under a different
+sampler or a different per-target draw count is REFUSED, and the arms are then unread too. The
+interval is reported beside it (`bridge_ci_inside`) and decides nothing (`bridge_ci_decides`,
+ruling R10: the bridge AS BUILT).
+
+AN ARM IS `better` (or `worse`) THAN a0 only by the single-run rule: the two-sided paired
+target-bootstrap p-value of its seed-1 pass@32 gain over a0 on the MATHLIB slice, Holm-adjusted
+over the stanza's whole arm-vs-a0 family (`holm`), is below 1 - `decision_ci` AND |mean gain| >=
+`min_abs_gain` (0.02: the largest seed-to-seed spread of a PAIRED GAIN measured on v5e, lean_core
+-0.0130 vs -0.0322, rounded up; the max of n = 2, not a variance estimate — every gen-1 read is
+provisional until a0's second seed runs). The four other slices are reported beside it and never
+pooled with it.
+"""
+[S50b.thresholds]
+# ── the design (DECK): one seed per arm. Tier keys are the configs' real `run.tier`s (WP-O 2026-10-24, WP-P1 2026-10-25)
+# `arms` is the ARM-VS-a0 HOLM FAMILY — PROVISIONAL, FOR THE MAINTAINER'S SIGNATURE (header (7)): a0 = V6-A0
+# (the control); a1 the bridge arm (WP-H); a2 content-normalised pad (R8); a4 tree (R20); a5 the matched
+# natural AR (X-085); a6 dynamic vocabulary (gen-1 priority 3, R5-R7/R21); a8 curriculum. a1b is NOT a member:
+# its read is A1 vs A1b and A1b vs A0 (R12), a control — it is labelled through `arms_by_tier` and scored
+# (its pass@32 row), never a gain over a0.
+arms = ["a0", "a1", "a2", "a4", "a5", "a6", "a8"]
+seeds = [1]
+# each key is that config's [run].tier: a0 configs/pilot40m-v6-none.toml, a1 -a1, a1b -a1b, a5 ar40m-v6, a6 -dv,
+# a8 -curriculum, a4 configs/pilot40m-v6-tree.toml (WP-P3, 2026-10-25; R20: A4 = A0 + tree); PENDING (the
+# config lands with a later package; tests/unit/test_v6_gates_draft.py holds an allowlist that must be emptied
+# then): a2 configs/pilot40m-v6-contentnorm.toml (WP-P2's tool, after R8's ratio). A job recording no listed
+# tier is REFUSED.
+arms_by_tier = { "pilot40m-v6-none" = "a0", "pilot40m-v6-a1" = "a1", "pilot40m-v6-a1b" = "a1b", "pilot40m-v6-contentnorm" = "a2", "pilot40m-v6-tree" = "a4", "ar40m-v6" = "a5", "pilot40m-v6-dv" = "a6", "pilot40m-v6-curriculum" = "a8" }
+control_tier = "pilot40m-v6-none"
+tree_arms = ["a4"]                                         # R11: read through the TREE view; UNREAD on a slice without that slice's passing tree gold control
+tree_sampler_policy = "sequential"                         # R22 / WP-M V13-02 (2026-10-25): a tree arm is drawn by the TreeSampler under this policy (tests/fixtures/tree_train_prereg.json); another policy is REFUSED by the scorer (v5e_score.sampler_protocol), never read
+# WP-P1 (2026-10-25): the arms whose question IS their sampler class are held to it, not to the flat pins
+# (v5e_score.SAMPLER_CLASS_ARMS): a5 drawn by ArSampler (v5e-draw --sampler ar; held to sampler_temperature),
+# a6 by DvSampler (--sampler dv; held to sampler_steps, sampler_temperature, sampler_syntax). PROVISIONAL
+# with the family: which pins an AR and a DV arm share with l1seq is the signer's.
+ar_arms = ["a5"]
+dv_arms = ["a6"]
+# R19: a headline is a job with epochs_completed == run_epochs == `epochs`. [S50b] = the 3x read: E3 =
+# epoch_schedule(552219, 64).e3 = 87, the trunk's last checkpoint; 16 is the stop clause's trunk checkpoint
+# and 29 the 1x read's epoch ([S50]'s; a trunk checkpoint at 29 is never a headline, its run_epochs is 87).
+epochs = 87
+checkpoint_epochs = [16, 29, 87]
+# ── the populations: one per slice, pinned by the committed v6 fixture (WP-A writes it)
+population_fixture = "tests/fixtures/eval_populations_v6.json"
+# FILLED 2026-10-20 (WP-L) from the fixture as re-derived on the ENCODE view 9ba56a78… (each slice's
+# names_sha256; n = mathlib 964 / p2m 636 / ns_euler 226 / init 1,001 / std 996). The fixture is NOT
+# final (`final = false`): finality, like this block's signature, is the orchestrator's.
+populations_sha = { mathlib = "135bf23ead101e5cce80bbfc1d19f53944a23d6e793ca20b9a58c29d1d5e8516", p2m = "6d3f7cac366b64252d846a84f5e78ef8234eda33d4d000d9060ccd0a247aa37c", ns_euler = "7ef7aa08c90107115a346caa8a3596b4bf56f9e289c746d7c96a9468d5196810", init = "e5b10f8a935304bc088ccf9ad0895d465b848657ab59b635d28182cb497f2513", std = "ffc398cce496caa35a25a35bdb6e9ee4497cafef082053c50fa4faf5266e8f31" }
+primary_slice = "mathlib"
+population_seed = 20261004
+# ── validity (DECK: 160 at e_final; 64 at min-val and on each other slice; >= 33 valid per target)
+draws_per_target = 160
+draws_per_target_minval = 64
+draws_per_target_other_slices = 64
+draws_min = 33
+draws_min_pass128 = 129
+# ── the sampler (DECK: l1seq primary); temperature COPIED from [S43h]
+sampler = "ConfidenceSampler"
+sampler_syntax = "l1"
+sampler_max_take_per_step = 1
+sampler_early_exit = true
+sampler_temperature = 0.7
+sampler_steps = 512                                        # R22 / WP-M V10-02 option A: the l1seq budget = Ly (512 on pilot_v6); v5e-draw REFUSES an l1seq draw below Ly, the scorer's sampler row reads this pin
+draw_batch = 32
+draw_hosts = ["node1"]                                     # PLACEHOLDER until the draw cards are allocated
+# ── validity bounds COPIED from [S43h] (not the deck's; to be confirmed at signing)
+unverified_frac_max = 0.01
+verdict_conflicts_max = 0
+pointer_emission_ratio_epoch16_min = 0.5
+# ── the decision rule (DECK r4): single-run, paired target bootstrap, Holm over the family, |gain| floor
+min_abs_gain = 0.02                                        # the largest seed-to-seed spread of a PAIRED GAIN on v5e (lean_core -0.012975 vs -0.032192 = 0.0192, rounded up; tests/fixtures/v5e_paired_gain_spread.json). r3's 0.012 was a LEVEL spread. FLAGGED (WP-O): the implementation doc's §WP-C still says 0.012 — the signer chooses; see the header.
+holm = true                                                # Holm-Bonferroni over the arm-vs-a0 family (review F3); absent = false on every pre-v6 stanza
+decision_resamples = 10000
+decision_ci = 0.95
+decision_seed = 20261004
+# ── WP-H: the verifier controls, per slice — the DECK's validity line (r4, A0's slide: "gold >= 0.99,
+# corrupt 0 accepted"). [S43h] declares no control bound (it ran none — the deck's own finding);
+# [S43f] measured gold 997/1,000 and every near miss rejected, so these bounds would have passed it.
+gold_accept_frac_min = 0.99
+corrupt_accepted_max = 0
+# ── WP-O (1), ruling #20: the verifier's accept rule this stanza's evidence must be produced under —
+# `on` = the source-level citation check (v5e-verify --citations on; the header). A RULE, not a
+# threshold: v5e-score refuses verdicts whose meta says otherwise (`eval.<stage>_accept_rule`).
+verify_citations = "on"
+# ── WP-H: the A1 bridge check (X-080; r4 ruling (9)) — on the mathlib slice, a1 vs v5e `none`
+bridge_arm = "a1"
+bridge_slice = "mathlib"
+bridge_tolerance = 0.02                                    # the deck's "within 0.02 at p@32" (BRIDGE_TOLERANCE_DECK); |mean| decides, the CI is reported (bridge_ci_inside)
+bridge_reference = "s43f none e100"                        # [S43f]'s none, seed 1, epoch 100 — its sampler must EQUAL a1's (the scorer refuses otherwise): the l1seq re-draw (x064_draws/l1seq160/full1000) for an l1seq a1, the parallel headline (s43f_v1/score-headline) for a parallel one
+bridge_ci_decides = false                                  # R10 (2026-10-20): AS BUILT — |mean| <= bridge_tolerance decides over the statement-identical carried rows minus floor-solved targets; bridge_ci_inside is reported only (the scorer never gates on it)
+# ── R11 (2026-10-20): controls per (view, slice) — the text view's per slice above; A4's tree view its own
+control_views = { text = "controls/<slice>/{gold,corrupt} via v5e-score (eval.<stage>_gold_accept_frac.<slice>, eval.<stage>_corrupt_accepted.<slice>)", tree = "tools/measure/tree_gold_control.py --source sidecar per slice, read by tt-score (tt.gold_control) and v5e-score (eval.<stage>_tree_gold_accept_frac.<slice>); its corrupt half --corrupt K per slice -> controls/<slice>/tree_corrupt/, read by v5e-score (eval.<stage>_tree_corrupt_accepted.<slice>)" }
 # ── R8 (2026-10-20): A2 (pad_norm = "content") — measure, then rescale; A2 launches only after the ratio is recorded
 a2_clip_norm_rule = "1.0 x median D_base/D_content on an A0 trunk checkpoint, measured before launch"
 a2_clip_norm_base = 1.0                                    # A0's clip_norm (configs/base.toml), the factor the ratio multiplies

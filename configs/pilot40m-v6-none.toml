@@ -1,7 +1,9 @@
 # pilot-40M on corpus v6a, arm A0 (`doc/v6beta-arms-2026-10-19.md` r4): the ambient500 shown core and
-# nothing else — the v6 generation's control. Everything is `pilot40m-v6.toml`'s (the WSD trunk of
-# 756,900 steps); this file sets the run tier and the model tier and nothing more (the `-none` name is
-# the v5e convention for the plain arm). Its 1x endpoint is this file branched with `--set optim.schedule_total_steps=252300`.
+# nothing else — the v6 generation's control. Everything is `pilot40m-v6.toml`'s (the WSD trunk of 87
+# epochs = 750,723 steps, R19); this file sets the run tier and the model tier and nothing more (the
+# `-none` name is the v5e convention for the plain arm). Its 1x endpoint is this file branched as
+# `pilot40m-v6.toml`'s header says (`--set run.epochs=29 --set optim.schedule_total_steps=250241`,
+# from its trunk's `step_00232983`).
 
 include = "pilot40m-v6.toml"
 
