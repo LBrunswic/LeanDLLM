@@ -406,6 +406,8 @@ def test_the_draft_scores_a_synthetic_one_seed_campaign_through_v5e_score(draft,
                 or k == "eval.s50_pass128"} | other_slices   # no ptr files; 40 draws < 129; one slice run
     # R11's tree control is tt-score's row and R8's ratio pad_norm_content.py's, never v5e-score's
     not_here |= {"tt.gold_control", "train.a2_clip_ratio_median"}
+    # A6's report-only [S9]/[S10] rows are scmd.model.cli's (dv-invariance, s10-gate --dv; WP-P4)
+    not_here |= {k for k in required if k.startswith(("model.dv_", "noise.dv_"))}
     assert required - not_here <= set(rows), sorted(required - not_here - set(rows))
     per = [json.loads(l) for l in (tmp_path / "o" / "per_target.jsonl").read_text().splitlines()]
     assert set(per[0]) == {"target", "floor", "a0.seed1.e24", "a1.seed1.e24", "a4.seed1.e24",
