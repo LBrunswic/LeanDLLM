@@ -109,16 +109,33 @@ def _layer(release: str, database_id: str) -> Any:
     return Scmdb5Layer(release, expect_database_id=database_id)
 
 
-def carry_population(entry: Mapping[str, Any], shard: Any, *, population: str = "") -> str | None:
+#: How an A6 (DV) draw carries a population drawn on A0's view (WP-P6), recorded in the job manifest.
+DV_CARRY_RULE = ("by name (WP-P6): every key a row of this view under rows_for's rule, test-side in the "
+                 "entry's own slice (tools/measure/dv_population_check.py's rule); same database")
+
+
+def carry_population(entry: Mapping[str, Any], shard: Any, *, population: str = "",
+                     dv: bool = False) -> str | None:
     """A committed population drawn on ANOTHER view is accepted only when the two views share a
     database and the population rule, re-run on THIS view (`v5e_population.draw_population` with the
     entry's own `n` and `seed`), gives the same names (`names_sha256`): the view's rows and splits are
     then the same where the rule reads them (arm 3's deep view keeps 545a1e67's `examples/*` and
     splits byte for byte). Returns the view_id the population was carried from, None when it was
-    drawn on this view; refuses anything else."""
+    drawn on this view; refuses anything else.
+
+    `dv` (WP-P6, an A6 draw): A6 is scored on the SAME per-slice populations as every v6 arm, drawn on
+    A0's view (`tests/fixtures/eval_populations_v6.json`), and its own view is another tokenizer's that
+    refuses other rows for length — so the rule re-drawn there gives other names by construction, and
+    re-drawing is the wrong test. The entry is carried BY NAME instead (`DV_CARRY_RULE`): it must name
+    its slice, share this view's database, and every key must be a row of this view under
+    `v5e_draw.rows_for`'s rule AND test-side in the entry's own slice — the check WP-P4's
+    `dv_population_check.py` runs before training, re-run at the draw. The job records the entry's
+    `names_sha256` (the sha the scorer pairs a6 against a0 by) beside its own `view_id`."""
     from scmd.eval import v5e_population as P
 
     man = shard.manifest["view"]
+    if dv and entry["view_id"] != man["view_id"]:
+        return _carry_by_name(entry, shard, population=population)
     if entry["view_id"] == man["view_id"]:
         # WPM-069 (WP-O): same view, but is it the same PARTITION? The view_id folds the [splits]
         # spec, not splits.json, so a same-count re-partition keeps it; the population records the
@@ -149,6 +166,42 @@ def carry_population(entry: Mapping[str, Any], shard: Any, *, population: str = 
     return str(entry["view_id"])
 
 
+def _carry_by_name(entry: Mapping[str, Any], shard: Any, *, population: str = "") -> str:
+    """`carry_population(dv=True)`'s rule (its docstring): returns the entry's view_id, or refuses."""
+    from scmd.eval import v5e_population as P
+
+    man = shard.manifest["view"]
+    sl = str(entry.get("slice") or "")
+    if not sl:
+        raise SystemExit(f"--population {population}: an A6 draw carries a v6 SLICE population by name; "
+                         f"this entry (view {str(entry.get('view_id'))[:16]}) names no slice")
+    if entry.get("database_id") != man["database_id"]:
+        raise SystemExit(f"--population {population} was drawn on view {entry['view_id'][:16]} of database "
+                         f"{str(entry.get('database_id'))[:16]}; this A6 view {man['view_id'][:16]} is "
+                         f"database {man['database_id'][:16]}: not carried")
+    names = [str(n) for n in entry["names"]]
+    if P.names_sha(names) != entry["names_sha256"]:
+        raise SystemExit(f"--population {population}: the {sl} entry's names do not hash to its "
+                         f"names_sha256 {str(entry['names_sha256'])[:16]}")
+    consts = shard.consts
+    cids = [int(c) for c in shard.const.tolist()]
+    nm = [str(consts[c]["name"]) for c in cids]
+    dup = Counter(nm)
+    index = {(n if dup[n] == 1 else f"{n}@{consts[c]['module']}"): c for c, n in zip(cids, nm)}
+    side = json.loads((Path(shard.dir) / "splits.json").read_text("utf-8"))["assignment_by_id"]
+    missing = [k for k in names if k not in index]
+    if missing:
+        raise SystemExit(f"--population {population} ({sl}): {len(missing)} keys are not rows of this A6 "
+                         f"view {man['view_id'][:16]}, e.g. {missing[:3]} — tools/measure/"
+                         "dv_population_check.py refuses this view before training")
+    held = [k for k in names if (side.get(str(index[k])) or {}).get(sl) != "test"]
+    if held:
+        raise SystemExit(f"--population {population}: {len(held)} keys are not test-side in its slice "
+                         f"{sl!r} on this A6 view, e.g. {held[:3]}: A6's split must reuse A0's database "
+                         "assignment (dv_pipeline.sh, `cli2 splits --reuse`)")
+    return str(entry["view_id"])
+
+
 def _keys(args: argparse.Namespace, src: Any) -> tuple[list[str], dict[str, Any]]:
     """The targets: the committed fixture (`--population`), or — a DEVELOPMENT run only — the
     population rule applied to the source's own view at `--dev-n` rows (stamped as such)."""
@@ -158,13 +211,16 @@ def _keys(args: argparse.Namespace, src: Any) -> tuple[list[str], dict[str, Any]
     if args.population:
         doc = P.load_fixture(args.population)
         e = P.population_entry(doc, pkey, where=str(args.population))
-        carried = carry_population(e, src.shard, population=str(args.population))
+        dv = bool(getattr(src, "is_dv", False))
+        carried = carry_population(e, src.shard, population=str(args.population), dv=dv)
         keys = list(e["names"])
         info = {"population": str(args.population), "population_sha": e["names_sha256"],
                 "population_key": pkey,
                 "population_final": bool(doc.get("final")), "development": False}
         if carried is not None:
             info["population_carried_from"] = carried
+            if dv:
+                info["population_carry_rule"] = DV_CARRY_RULE
     elif args.dev_n:
         d = P.draw_population(src.shard.dir, n=int(args.dev_n), seed=int(args.dev_seed))
         keys = list(d["test1000"]["names"])

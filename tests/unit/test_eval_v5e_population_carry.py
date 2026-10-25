@@ -89,3 +89,62 @@ def test_a_population_on_its_own_view_is_refused_when_the_views_splits_moved(tmp
     with pytest.raises(SystemExit, match="splits_sha256"):
         C.carry_population(e, Shard2(a))
     assert C.carry_population({k: v for k, v in e.items() if k != "splits_sha256"}, Shard2(a)) is None
+
+
+# ══ WP-P6: A6 is read on A0's populations ═════════════════════════════════════════════════════════
+def _dv_views(tmp_path):
+    """`a`, A0's v6 view, and `b`, "A6's" — the same database and rows, another view_id, and a split
+    file whose pools differ (every row test-side in its own slice), so the population RULE re-drawn
+    on `b` gives other names: what A6's own tokenizer does to the pools (it refuses other rows for
+    length), while every population key is still a row of `b`, test-side in its slice."""
+    a = build_view(tmp_path / "a", v6_slices=True)
+    b = tmp_path / "b"
+    shutil.copytree(a, b)
+    man = json.loads((b / "manifest.json").read_text())
+    man["view"]["view_id"] = "d" * 64
+    (b / "manifest.json").write_text(json.dumps(man))
+    sp = json.loads((b / "splits.json").read_text())
+    for r in P.view_rows(a):                                # every row test-side in its OWN slice
+        sp["assignment_by_id"][str(r["c"])][P.slice_of_module(r["module"])] = "test"
+    (b / "splits.json").write_text(json.dumps(sp))
+    e = P.draw_slice_populations(a, n_per_slice=2, seed=3, slices=("mathlib",))["mathlib"]
+    return a, b, e
+
+
+def test_a6_carries_a0s_slice_population_by_name_when_every_key_is_test_side_in_its_slice(tmp_path):
+    """The population RULE re-drawn on A6's view gives other names (its pools differ), so the flat
+    carry refuses; a DV draw instead carries the entry BY NAME — every key a row of A6's view, test-side
+    in the entry's own slice (`tools/measure/dv_population_check.py`'s rule) — and records the entry's
+    `names_sha256` (the sha the scorer pairs by) and where it was carried from."""
+    a, b, e = _dv_views(tmp_path)
+    with pytest.raises(SystemExit, match="not carried"):
+        C.carry_population(e, Shard2(b))
+    assert C.carry_population(e, Shard2(b), dv=True) == e["view_id"]
+    p = tmp_path / "pop.json"
+    p.write_text(json.dumps(P.fixture_doc_slices({"mathlib": e}, final=True)))
+    keys, info = C._keys(argparse.Namespace(population=str(p), population_key="mathlib", dev_n=0, limit=0),
+                         SimpleNamespace(shard=Shard2(b), is_dv=True))
+    assert keys == e["names"] and info["population_sha"] == e["names_sha256"]
+    assert info["population_carried_from"] == e["view_id"] and "test-side" in info["population_carry_rule"]
+
+
+def test_a6_refuses_a_key_its_view_lacks_or_holds_train_side_and_another_database(tmp_path):
+    from scmd.common.schemas import V6_SLICES
+
+    a, b, e = _dv_views(tmp_path)
+    c0 = str(e["const_ids"][0])
+    sp = json.loads((b / "splits.json").read_text())
+    sp["assignment_by_id"][c0] = {s: "train" for s in V6_SLICES}
+    (b / "splits.json").write_text(json.dumps(sp))
+    with pytest.raises(SystemExit, match="not test-side in its slice 'mathlib'"):
+        C.carry_population(e, Shard2(b), dv=True)
+    gone = [*e["names"][1:], "NoSuchConst"]
+    with pytest.raises(SystemExit, match="not rows of this A6 view"):
+        C.carry_population({**e, "names": gone, "names_sha256": P.names_sha(gone)}, Shard2(b), dv=True)
+    with pytest.raises(SystemExit, match="do not hash to its names_sha256"):
+        C.carry_population({**e, "names": gone}, Shard2(b), dv=True)
+    with pytest.raises(SystemExit, match="database"):
+        C.carry_population({**e, "database_id": "f" * 64}, Shard2(b), dv=True)
+    flat = P.draw_population(a, n=4, seed=3)["test1000"]           # a v5e entry names no slice
+    with pytest.raises(SystemExit, match="slice"):
+        C.carry_population(flat, Shard2(b), dv=True)
