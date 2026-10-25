@@ -191,6 +191,64 @@ def test_a4_is_drawn_tree_sequential_outside_draws_and_printed_into_draws(tmp_pa
     assert "tree_gold" in gpu["note"]
 
 
+def _tree_control_args(argv: list[str]):
+    """`argv` (a tree control job's, after its env prefix) parsed by `tools/measure/tree_gold_control.py`'s
+    OWN `main` up to its first Lean contact (`bind_oracles`, stubbed to stop there): the flags parse
+    and the tool's early refusals (--corrupt on raw, --citations, --jobs) pass."""
+    import importlib
+    gc = importlib.import_module("tools.measure.tree_gold_control")
+    i = argv.index("tools/measure/tree_gold_control.py")
+
+    class Stop(Exception):
+        pass
+    seen = {}
+
+    def bind(a):
+        seen["a"] = a
+        if not 1 <= int(a.jobs) <= gc.MAX_JOBS:
+            raise SystemExit("jobs")
+        raise Stop
+    real = gc.bind_oracles
+    gc.bind_oracles = bind
+    try:
+        with pytest.raises(Stop):
+            gc.main(argv[i + 1:])
+    finally:
+        gc.bind_oracles = real
+    return seen["a"]
+
+
+def test_a4s_tree_controls_are_wp_p3s_tool_per_slice_once_and_the_score_waits_for_them(tmp_path):
+    """R11 for the tree view (WP-P3 wired the hook): per drawn slice, the tree GOLD control and the tree
+    CORRUPT control (`--corrupt CORRUPT_K`, the flat control's K) — `tools/measure/tree_gold_control.py
+    --source sidecar` on the run's own sidecar and config, at the slice's family caps (P2M 24/64/64),
+    writing `controls/<slice>/tree_{gold,corrupt}/` where v5e-score reads them — each parsing under the
+    tool's own CLI; the slice's score runs after both; and a re-emission with the jobs already queued
+    emits none (once per view, as the text controls)."""
+    cfg = _cfg(tmp_path, "a4", "pilot40m-v6.toml", TREE)
+    gpu, cpu, out = _run(tmp_path, "--label", "a4", config=cfg)
+    camp = tmp_path / "camp"
+    for sl in SLICES:
+        for kind in ("gold", "corrupt"):
+            j = next(x for x in cpu["job"] if x["id"] == f"tree-ctl-{kind}-{sl}")
+            a = j["argv"]
+            assert "tools/measure/tree_gold_control.py" in a and not j["needs_gpu"]
+            assert _flag(a, "--source") == "sidecar" and _flag(a, "--sidecar") == "/sc/v6tree"
+            assert _flag(a, "--population-key") == sl and _flag(a, "--out") == str(camp / "controls" / sl / f"tree_{kind}")
+            assert _flag(a, "--corrupt") == (str(DQ.CORRUPT_K) if kind == "corrupt" else None)
+            from scmd.lean.v5e_verify import FAMILY_CAPS
+            assert (_flag(a, "--cap-gb"), _flag(a, "--heavy-cap-gb"), _flag(a, "--slice-cap-gb")) == \
+                tuple(str(x) for x in FAMILY_CAPS[sl])
+            ns = _tree_control_args(a)
+            assert (ns.source, ns.population_key, ns.corrupt) == ("sidecar", sl, DQ.CORRUPT_K if kind == "corrupt" else 0)
+            sc = next(x for x in cpu["job"] if x["id"] == f"score-S50-{sl}")
+            assert f"tree-ctl-{kind}-{sl}" in sc["after"]
+    assert "tree_gold" in gpu["note"] and "tree_corrupt" in gpu["note"]
+    # queued already (this --out-dir): a second endpoint's queue emits no second set
+    gpu2, cpu2, _ = _run(tmp_path, "--label", "a4", config=cfg, endpoint="1x", run="v6-a4-s1", out=out)
+    assert not _jobs(cpu2, "tree-ctl-")
+
+
 def test_a4_with_another_sidecar_or_another_policy_is_refused(tmp_path):
     cfg = _cfg(tmp_path, "a4", "pilot40m-v6.toml", TREE)
     with pytest.raises(SystemExit, match="not the sidecar the run trained with"):
@@ -387,6 +445,10 @@ def test_every_emitted_command_parses_under_the_real_cli_and_its_sampler_knobs_c
     seen = set()
     for j in gpu["job"] + cpu["job"]:
         a = j["argv"]
+        if "tools/measure/tree_gold_control.py" in a:
+            _tree_control_args(a)                   # WP-P3's tree controls parse under their own tool
+            seen.add("tree_gold_control")
+            continue
         args = ap.parse_args(a[a.index("scmd.eval.cli") + 1:])
         seen.add(a[a.index("scmd.eval.cli") + 1])
         if a[a.index("scmd.eval.cli") + 1] == "v5e-draw":
@@ -395,6 +457,7 @@ def test_every_emitted_command_parses_under_the_real_cli_and_its_sampler_knobs_c
                 SamplerConfig(steps=int(args.steps), temperature=float(args.temperature), **V.confidence_knobs(args))
     assert {"v5e-draw", "v5e-verify", "v5e-score", "v5e-ptr"} <= seen
     assert ("v5e-print-trees" in seen) is (arm == "a4")
+    assert ("tree_gold_control" in seen) is (arm == "a4")
 
 
 def test_a6_defaults_to_its_own_campaign_because_controls_are_per_view(tmp_path):

@@ -50,8 +50,10 @@ WHAT IS DRAWN (the stanza — `--gates`, default the S50 draft — decides every
   * per (view, slice) text controls (`--gold`, `--gold-corrupt 4`, CPU) and per population floors
     (`v5e-floor`), once: emitted only when absent on disk AND not already queued by a queue file in
     `--out-dir` (`--controls/--floor yes|no` overrides). A tree arm's controls are its own view's
-    (R11) — `tree_control_jobs` is the hook WP-P3's tool plugs into; it emits nothing here, and the
-    scorer leaves the tree arm UNREAD on a slice without `controls/<slice>/tree_gold/control.json`;
+    (R11): `tree_control_jobs` emits WP-P3's `tools/measure/tree_gold_control.py --source sidecar`
+    per drawn slice — the gold control and the corrupt one (`--corrupt CORRUPT_K`) — into
+    `controls/<slice>/tree_{gold,corrupt}/`, once (the same rule), and the slice's score waits for
+    them; the scorer leaves the tree arm UNREAD on a slice without both;
   * verification (`v5e-verify --citations on`, `--dense-names` left to the release: derive on a
     `locals_dense` scmdb/5, ruling R1) at each slice's family caps (`v5e_verify.FAMILY_CAPS`: P2M at
     24/64/64, R22 / V11-03 B — it needs a quiet node1), and one `v5e-score` per slice drawn here
@@ -236,6 +238,8 @@ class Plan:
     parallel: bool
     ptr16: bool
     control_slices: list[str]
+    #: WP-P3: `(slice, kind)` of the tree view's controls to emit (kind `gold` | `corrupt`)
+    tree_controls: list[tuple[str, str]]
     floor_slices: list[str]
     bridge: tuple[str, str] | None
     r9: str
@@ -578,6 +582,9 @@ def resolve(a: argparse.Namespace) -> Plan:
                     raise _die(f"R11: {m.parent.parent} holds view {str(have)[:12]}'s controls; this arm's "
                                f"view is {view_id[:12]} — controls are per (view, slice): draw this arm "
                                "into its own --campaign")
+    # WP-P3: the tree view's controls, once per (slice, kind) as the text controls are once per slice
+    tree_controls = [(s, k) for s in drawn for k in ("gold", "corrupt") if kind == "tree" and once(
+        a.controls, campaign / "controls" / s / f"tree_{k}" / "control.json", campaign / "controls" / s / f"tree_{k}")]
     floor_slices = [s for s in drawn if once(a.floor, campaign / "floor" / s / "floor.json",
                                              campaign / "floor" / s)]
     ptr_out = campaign / "ptr" / f"{label}.seed{int(a.seed)}.json"
@@ -618,7 +625,8 @@ def resolve(a: argparse.Namespace) -> Plan:
                 slices=slices, python=python, bench_python=bench_python, cwd=cwd, oracle=oracle,
                 tree_sidecar=tree_sidecar, x087=x087,
                 parallel=(kind == "l1seq" and a.parallel_companion == "yes"), ptr16=ptr16,
-                control_slices=control_slices, floor_slices=floor_slices, bridge=bridge, r9=a.r9,
+                control_slices=control_slices, tree_controls=tree_controls, floor_slices=floor_slices,
+                bridge=bridge, r9=a.r9,
                 verify_jobs=int(a.verify_jobs), draws_only=bool(a.draws_only), card_factor=factor,
                 ptr_temperature=float(a.ptr_temperature), ptr_slots_min=int(a.ptr_slots_min), notes=notes)
 
@@ -790,7 +798,9 @@ def build_jobs(p: Plan) -> tuple[list[dict], list[dict]]:
                              "--out", str(p.campaign / "controls" / sl / f"{kind}.verdicts.jsonl")],
                             gpu=False, rate="control_verify", units=nt, after=[f"ctl-{kind}-{sl}"]))
             verify_after.setdefault(sl, []).append(f"verify-ctl-{kind}-{sl}")
-    ctl += tree_control_jobs(p)
+    for sl, job in tree_control_jobs(p):
+        ctl.append(job)
+        verify_after.setdefault(sl, []).append(job["id"])
     floors = []
     for sl in p.floor_slices:
         floors.append(_job(p, f"floor-{sl}", f"the ambient floor of the {sl} population (once)",
@@ -813,17 +823,39 @@ def build_jobs(p: Plan) -> tuple[list[dict], list[dict]]:
     return gpu, ctl + floors + cpu + scores
 
 
-def tree_control_jobs(p: Plan) -> list[dict]:
-    """THE HOOK for the tree view's controls (R11: A4's gold/corrupt controls are its own, through the
-    renderer -> tree_print -> kernel-mode verify path). They are WP-P3's tool
-    (`tools/measure/tree_gold_control.py --source sidecar`), which writes
-    `controls/<slice>/tree_gold/control.json` where `v5e-score --tree-gold-control` reads it; this
-    launcher emits none and says so in the note. Return that tool's jobs here once its CLI is fixed."""
-    if p.kind == "tree":
-        p.notes.append("tree controls OWED: WP-P3's tools/measure/tree_gold_control.py --source sidecar per "
-                       "slice -> controls/<slice>/tree_gold/control.json; without it the scorer leaves "
-                       f"{p.label} UNREAD on that slice (R11)")
-    return []
+def tree_control_jobs(p: Plan) -> list[tuple[str, dict]]:
+    """`(slice, job)` for the tree view's controls (R11: A4's gold/corrupt controls are its own, through
+    the renderer -> tree_print -> kernel-mode verify path; WP-P3 wired this hook). Each is
+    `tools/measure/tree_gold_control.py --source sidecar` on the run's OWN sidecar (`p.tree_sidecar`,
+    the one it trained with) and config (its view assembler and arm: A4's view is A0's), over the slice's
+    population, at the slice's family caps (`_caps`: P2M 24/64/64, R22) with at most the tool's
+    `MAX_JOBS` workers, the dense-name policy left to the release (R1, the tool's default); the gold
+    control writes `controls/<slice>/tree_gold/control.json`, the corrupt one (`--corrupt CORRUPT_K`, the
+    flat corrupt control's K) `controls/<slice>/tree_corrupt/control.json`, where v5e-score reads them.
+    CPU jobs (Lean); the rate is WP-I's measured gold-tree print + re-parse + verify (`RATES["print"]`)."""
+    if p.kind != "tree":
+        return []
+    from tools.measure.tree_gold_control import MAX_JOBS
+
+    out: list[tuple[str, dict]] = []
+    sets = [x for s in p.sets for x in ("--set", s)]
+    for sl, kind in p.tree_controls:
+        nt = _n_targets(p, sl)
+        k = CORRUPT_K if kind == "corrupt" else 1
+        argv = [p.python, "tools/measure/tree_gold_control.py", "--source", "sidecar", "--sidecar",
+                p.tree_sidecar, "--config", p.config_arg, *sets, "--population", p.population_arg,
+                "--population-key", sl, *p.oracle, *_caps(sl), "--jobs", str(min(MAX_JOBS, p.verify_jobs)),
+                *(["--corrupt", str(CORRUPT_K)] if kind == "corrupt" else []),
+                "--out", str(p.campaign / "controls" / sl / f"tree_{kind}")]
+        out.append((sl, _job(p, f"tree-ctl-{kind}-{sl}", f"R11 TREE control ({kind}) for {sl}, view of {p.tier}"
+                             f"{' — needs 64 GB free' if sl == 'p2m' else ''}",
+                             argv, gpu=False, rate="print", units=nt * k)))
+    have = sorted({sl for sl, _k in p.tree_controls})
+    p.notes.append("tree controls (R11, WP-P3): tools/measure/tree_gold_control.py --source sidecar per slice "
+                   f"-> controls/<slice>/tree_gold/ and --corrupt {CORRUPT_K} -> controls/<slice>/tree_corrupt/"
+                   + (f", emitted for {have}" if have else ", none emitted (already on disk or queued)")
+                   + f"; without both the scorer leaves {p.label} UNREAD on that slice")
+    return out
 
 
 # ══ rendering ════════════════════════════════════════════════════════════════════════════════════
