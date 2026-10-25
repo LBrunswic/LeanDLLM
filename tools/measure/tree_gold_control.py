@@ -55,6 +55,18 @@ both are bound by `v5e_verify.check_pins` to the same release, and the commit ea
 elsewhere). Every Lean worker joins `--slice` (default `treetrain.slice`, the stage-2 grant's 24 GB)
 under `--cap-gb` each, with at most `--jobs` (≤ 4) at once.
 
+CORPUS v6 (WP-P3; rulings R1, R22). The verifier runs as `v5e-verify` runs on a v6a release:
+- the DENSE-NAME policy (`--dense-names`, default BY RELEASE — `derive` on a scmdb/5 `locals_dense`
+  release, `reject` otherwise, `scmd.lean.v5e_dense.resolve_mode`): a gold tree rendered from the
+  sidecar is in the view's SERVED names (the build renamed the dump's ORIGINAL names through R1's
+  forward map), and kernel mode injects the stored type with the original ones, so each print is
+  inverted through the compaction map before the guard and the request (`verify(rewrite=…)`);
+- the per-family MEMORY POLICY (`v5e_verify.MemoryPolicy` over `FAMILY_NEED_GB`, the CLI's caps its
+  maxima) for BOTH the print and the verdicts (`tree_print.bound_tree_rowcheck(memory=…)`); a
+  population holding a module whose family needs more than the run's heavy cap (P2M: R22's 64 GB) is
+  REFUSED before any Lean worker starts — a p2m slice control runs with `--heavy-cap-gb 64
+  --slice-cap-gb 64`. Both policies are recorded in `control.json` and the verdict meta.
+
 NOT A GATED MEASUREMENT. Nothing here moves a `config/gates.toml` threshold or edits an `[m]` figure.
 """
 from __future__ import annotations
@@ -399,13 +411,24 @@ def add_oracle_args(ap: argparse.ArgumentParser) -> None:
     ap.add_argument("--request-timeout-s", type=float, default=None,
                     help="scmd-bench's per-request limit (K10, exp/tree-print only); off by default")
     ap.add_argument("--no-reparse", action="store_true", help="skip D24's re-parse of eq_p-false prints")
+    ap.add_argument("--dense-names", choices=("reject", "derive"), default=None,
+                    help="R1, as v5e-verify: `derive` inverts the compaction map on each print before the "
+                         "kernel check, `reject` checks it as printed; DEFAULT by release (derive on a "
+                         "scmdb/5 locals_dense release, reject otherwise); the effective policy is recorded")
+    ap.add_argument("--no-served-check", action="store_true",
+                    help="--dense-names derive: do not read text/rows.jsonl to check each map's derivation")
     ap.add_argument("--python", default="")
 
 
 def bind_oracles(a: argparse.Namespace) -> dict[str, Any]:
     """`check_pins` for both checkouts against one release; the bound print / re-parse and verify
-    checks. Refuses `--jobs` outside 1..4 and a verifier checkout off the [S43f] commit."""
+    checks, under ONE per-family `MemoryPolicy` (the caps' maxima) and the release's dense-name policy
+    (module docstring, "CORPUS v6"). Refuses `--jobs` outside 1..4 and a verifier checkout off the
+    expected commit."""
+    from functools import partial
+
     from scmd.lean import tree_print as TP
+    from scmd.lean import v5e_dense as VD
     from scmd.lean import v5e_verify as VV
 
     if not 1 <= int(a.jobs) <= MAX_JOBS:
@@ -420,15 +443,34 @@ def bind_oracles(a: argparse.Namespace) -> dict[str, Any]:
     caps = {"jobs": int(a.jobs), "cap_gb": a.cap_gb, "heavy_cap_gb": a.heavy_cap_gb,
             "slice_cap_gb": a.slice_cap_gb, "reserve_gb": a.reserve_gb, "slice_name": a.slice,
             "python": a.python or sys.executable}
-    print_check = TP.bound_tree_rowcheck(tp_pins, request_timeout_s=a.request_timeout_s, **caps)
-    vcheck = VV.bound_rowcheck(v_pins, **caps)
+    memory = VV.MemoryPolicy(cap_gb=int(a.cap_gb), heavy_cap_gb=int(a.heavy_cap_gb),
+                             slice_cap_gb=int(a.slice_cap_gb))
+    dense = VD.resolve_mode(a.dense_names, a.release)
+    rewrite = (None if dense["effective"] == "reject" else
+               partial(VD.invert_candidates, scmd_bench=v_pins.scmd_bench, release=a.release,
+                       python=a.python or sys.executable, served_check=not a.no_served_check))
+    print_check = TP.bound_tree_rowcheck(tp_pins, request_timeout_s=a.request_timeout_s, memory=memory, **caps)
+    vcheck = VV.bound_rowcheck(v_pins, memory=memory, **caps)
     log = lambda m: print(m, file=sys.stderr, flush=True)  # noqa: E731
     return {"tp_pins": tp_pins, "v_pins": v_pins, "print_check": print_check,
-            "verify_fn": lambda cands: VV.verify(cands, check=vcheck, progress=log,
-                                                 audit_mode=str(getattr(a, "audit_mode", "command"))),
+            "verify_fn": lambda cands: VV.verify(cands, check=vcheck, progress=log, memory=memory,
+                                                 audit_mode=str(getattr(a, "audit_mode", "command")),
+                                                 rewrite=rewrite),
             "reparse_fn": None if a.no_reparse else (lambda xs: TP.reparse_texts(xs, check=print_check,
                                                                                   progress=log)),
-            "caps": {k: v for k, v in caps.items() if k != "python"}, "log": log}
+            "caps": {k: v for k, v in caps.items() if k != "python"}, "log": log,
+            "memory": memory, "dense": dense}
+
+
+def refuse_too_heavy(items: Sequence[GoldItem], memory: Any) -> None:
+    """R22: refuse, before any Lean worker starts, a population holding a module whose family needs
+    more than the heavy cap this run can give it (`MemoryPolicy.too_heavy`): every such print and
+    verdict would be a failure saying nothing about the tree path."""
+    heavy = sorted({why for it in items if (why := memory.too_heavy(it.target.module)) is not None})
+    if heavy:
+        raise SystemExit(f"{len(heavy)} module(s) of this population cannot be sized under the run's caps, "
+                         f"e.g. {heavy[0]}; give the family its need (R22: a p2m slice control runs with "
+                         "--heavy-cap-gb 64 --slice-cap-gb 64)")
 
 
 def binaries(b: Mapping[str, Any]) -> dict[str, Any]:
@@ -458,9 +500,11 @@ def write_outputs(out: Path, res: dict[str, Any], b: Mapping[str, Any], doc: dic
             # (shared) slice, so that figure would be some other process's: unmeasured, never estimated
             vres.cpu["workers_s"] = None
         VV.write_verdicts(out / "verdicts.jsonl", vres, b["v_pins"].as_dict(),
-                          extra={"citations": res.get("citations")})
+                          extra={"citations": res.get("citations"), "memory": b["memory"].as_dict(),
+                                 "dense_names_policy": b["dense"]})
     return {**doc, **res, "pins": {"tree_print": b["tp_pins"].as_dict(), "verify": b["v_pins"].as_dict()},
-            "binaries": binaries(b), "lean_caps": b["caps"], "host": socket.gethostname()}
+            "binaries": binaries(b), "lean_caps": b["caps"], "memory": b["memory"].as_dict(),
+            "dense_names_policy": b["dense"], "host": socket.gethostname()}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -546,6 +590,7 @@ def main(argv: list[str] | None = None) -> int:
                 "sidecar_n_slots": sh.vocab.n_slots, "arm": src.info.get("arm"), "tokenizer": tok_where,
                 "view_id": src.shard.manifest["view"]["view_id"], "load": [a.load_seed, a.load_epoch],
                 "config": a.config, "set": list(a.set), "unresolved_holes": tree_asm.unresolved}
+    refuse_too_heavy(items, b["memory"])
     res = control(items, print_check=b["print_check"], verify_fn=b["verify_fn"], reparse_fn=b["reparse_fn"])
     out = Path(a.out or LEAN_OUT / "gold-control" / time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()))
     doc = {"what": "gold positive control of the code-tree path: gold tree -> tree_print -> kernel-mode verify",

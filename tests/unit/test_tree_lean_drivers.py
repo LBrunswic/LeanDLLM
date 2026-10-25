@@ -325,7 +325,8 @@ def stubbed(monkeypatch):
     b = {"tp_pins": pins, "v_pins": pins, "print_check": stub,
          "verify_fn": lambda cands: VV.verify(cands, check=stub),
          "reparse_fn": lambda xs: TP.reparse_texts(xs, check=stub), "log": lambda m: None,
-         "caps": {"jobs": 2, "slice_name": "treetrain.slice"}}
+         "caps": {"jobs": 2, "slice_name": "treetrain.slice"},
+         "memory": VV.MemoryPolicy(), "dense": {"effective": "reject", "given": None, "release_default": "reject"}}
     seen = {}
 
     def bind(a):
@@ -369,6 +370,75 @@ def test_gold_control_main_raw_dry_run(stubbed, tmp_path):
     with pytest.raises(SystemExit):
         gcm.main(["--source", "raw", "--raw", str(tmp_path / "raw"), "--population", str(pop), "--jobs", "5",
                   "--out", str(out), *ORC])
+
+
+def test_the_control_records_its_memory_and_dense_policies_and_refuses_a_family_it_cannot_size(stubbed, tmp_path):
+    """WP-P3 (R1 / R22): `control.json` and the verdict meta record the per-family memory policy and
+    the effective dense-name policy the verifier ran under; and a population holding a module whose
+    family needs more than the run's heavy cap (P2M: 64 GB) is REFUSED before any Lean worker
+    starts, naming the module and the flags — a p2m slice control under the default caps would only
+    produce print and verify failures that say nothing about the tree path."""
+    gcm, stub, _ = stubbed
+    pop = tmp_path / "pop.json"
+    pop.write_text(json.dumps({"populations": {"test1000": {"names": ["a", "b"], "const_ids": [0, 1], "n": 2}}}))
+    out = tmp_path / "gc"
+    assert gcm.main(["--source", "raw", "--raw", str(_raw(tmp_path)), "--population", str(pop),
+                     "--out", str(out), *ORC]) == 0
+    doc = json.loads((out / "control.json").read_text())
+    assert doc["memory"] == VV.MemoryPolicy().as_dict() and doc["dense_names_policy"]["effective"] == "reject"
+    meta = json.loads((out / "verdicts.jsonl.meta.json").read_text())
+    assert meta["memory"] == doc["memory"] and meta["dense_names_policy"] == doc["dense_names_policy"]
+    raw = tmp_path / "rawp2m"
+    raw.mkdir()
+    (raw / "P2M.Sol.S_heavy.jsonl").write_text("\n".join([json.dumps({"_module": "P2M.Sol.S_heavy"}), json.dumps(
+        {"id": "gold:7", "c": 7, "const": [["s", "t7"]], "syntax": pos(SENT), "printed": ":= rfl"})]) + "\n")
+    pop7 = tmp_path / "pop7.json"
+    pop7.write_text(json.dumps({"populations": {"p2m": {"names": ["t7"], "const_ids": [7], "n": 1}}}))
+    with pytest.raises(SystemExit, match=r"P2M\.Sol\.S_heavy \(p2m\) needs .*--heavy-cap-gb"):
+        gcm.main(["--source", "raw", "--raw", str(raw), "--population", str(pop7), "--population-key", "p2m",
+                  "--out", str(tmp_path / "gc7"), *ORC])
+    assert stub.modes.count("tree_print") == 2, "the refused control started no Lean request"
+
+
+def test_bind_oracles_hands_the_memory_and_dense_policies_to_the_print_and_the_verifier(tmp_path, monkeypatch):
+    """`bind_oracles` binds the print (`tree_print.bound_tree_rowcheck`) and the verifier
+    (`v5e_verify.bound_rowcheck`, `verify`) under ONE `MemoryPolicy` built from the run's caps
+    (their maxima, as `v5e-verify`'s `_memory`), and verifies under the dense-name policy the RELEASE
+    decides (R1: `derive` on a v6a scmdb/5 `locals_dense` release, inverting the compaction map on
+    each print first; `reject` otherwise), an explicit `--dense-names` winning — as `v5e-verify`."""
+    import argparse
+    from functools import partial
+
+    from scmd.lean import v5e_dense as VD
+    gcm = importlib.import_module("tools.measure.tree_gold_control")
+    ap = argparse.ArgumentParser()
+    gcm.add_oracle_args(ap)
+    rel6, rel5 = tmp_path / "v6a", tmp_path / "v5e"
+    for d, man in ((rel6, {"format": "scmdb/5", "features": ["locals_dense"]}), (rel5, {"format": "scmdb/4"})):
+        d.mkdir()
+        (d / "MANIFEST.json").write_text(json.dumps(man))
+    pins = VV.OraclePins("bench", "c" * 40, "s", "h", "w", "tc", "m", "r", "d")
+    monkeypatch.setattr(VV, "check_pins", lambda *a, **k: pins)
+    seen: dict = {}
+    monkeypatch.setattr(TP, "bound_tree_rowcheck", lambda p, **kw: seen.__setitem__("print", kw) or "pc")
+    monkeypatch.setattr(VV, "bound_rowcheck", lambda p, **kw: seen.__setitem__("bind", kw) or "vc")
+    monkeypatch.setattr(VV, "verify", lambda cands, **kw: seen.__setitem__("verify", kw) or "res")
+    b = gcm.bind_oracles(ap.parse_args([*ORC, "--release", str(rel6), "--cap-gb", "8", "--heavy-cap-gb", "64",
+                                        "--slice-cap-gb", "64"]))
+    assert b["memory"] == VV.MemoryPolicy(8, 64, 64)
+    assert seen["print"]["memory"] is b["memory"] and seen["bind"]["memory"] is b["memory"]
+    assert b["verify_fn"]([]) == "res" and seen["verify"]["memory"] is b["memory"]
+    rw = seen["verify"]["rewrite"]
+    assert isinstance(rw, partial) and rw.func is VD.invert_candidates and rw.keywords["release"] == str(rel6)
+    assert rw.keywords["scmd_bench"] == "bench" and rw.keywords["served_check"] is True
+    assert b["dense"] == {"effective": "derive", "given": None, "release_default": "derive"}
+    b = gcm.bind_oracles(ap.parse_args([*ORC, "--release", str(rel5)]))
+    b["verify_fn"]([])
+    assert seen["verify"]["rewrite"] is None and b["dense"]["effective"] == "reject"
+    b = gcm.bind_oracles(ap.parse_args([*ORC, "--release", str(rel6), "--dense-names", "reject"]))
+    b["verify_fn"]([])
+    assert seen["verify"]["rewrite"] is None and b["dense"] == {"effective": "reject", "given": "reject",
+                                                                "release_default": None}
 
 
 def test_gold_control_population_all_takes_every_raw_row_and_counts_by_family(stubbed, tmp_path):
