@@ -1,0 +1,939 @@
+"""The v6 read, as queue files: ONE arm endpoint's draw -> verify -> score jobs on ONE host (MC-13).
+
+    python tools/v6_draw_queue.py --config configs/pilot40m-v6-none.toml --run v6-a0-s1 --endpoint 3x \\
+        --host node1 --release /data/scmd-bench/releases/v6a-59a84fd0825ec6e1 \\
+        --scmd-bench ~/scmd-bench-lead/v6-wpd --spec ~/scmd-bench-lead/v6-wpd/corpora/v6a.toml \\
+        [--seed 1] [--stage S50b] [--draw-stage S43f] [--campaign DIR] [--out-dir plan/queue]
+
+writes two schema-2 queue files (`scmd.pm.queue`), the live pattern of the Stage B pair
+(`plan/queue/2026-10-28-node1-stageb-{draws,verify}.toml`): `<date>-<host>-v6-<arm>-s<seed>-<endpoint>-
+draws.toml`, the GPU jobs in priority order, and `...-verify.toml`, the CPU jobs (Lean), each verify
+guarded on its own draw's `manifest.json` (v5e-draw writes it last), so verification runs while the
+card draws the next job. Nothing is launched; a supervisor runs each file (the launch lines are in the
+file's header). The queue files are write-once.
+
+WHAT ONE ENDPOINT IS (R19, `scmd.train.loop.epoch_schedule` over the arm config's `data.n_examples` and
+`micro_batch x accum_steps`): 1x is the `<run>-cd1x` branch's last checkpoint, step `E1·spe`, drawn
+under the branch's own overrides (`branch_overrides()`, so its config IS the branch's); 3x is the
+trunk's last, step `E3·spe`. Every draw is guarded on that checkpoint's `.done` (the write that vouches
+for it), so a queue may be launched before the run reaches its endpoint. A config whose own schedule is
+not R19's (checkpoint every `spe`, `run.epochs = E3`, `schedule_total_steps = E3·spe`, `decay_frac =
+c1/E1`) is REFUSED: its endpoint checkpoint would never exist and every job would wait to the horizon.
+
+WHAT IS DRAWN (the stanza — `--gates`, default the S50 draft — decides every count and pin):
+  * the headline per slice: the primary slice (`primary_slice`) at both endpoints with
+    `draws_per_target`; at 3x the other four slices with `draws_per_target_other_slices` (the draft's
+    64 — the register's row says 32, which is below the draft's own `draws_min` 33, so the draft wins);
+  * per arm sampler, derived from the config, never chosen: a flat diffusion arm draws l1seq (the
+    stanza's `sampler_syntax`/`sampler_max_take_per_step`/`sampler_early_exit`/`sampler_temperature`,
+    `--steps` = the model's `Ly` — R22 / V10-02 A — and the stanza's `sampler_steps` must agree); a TREE
+    arm (`ScmdConfig.tree`) draws `--sampler tree --tree-policy sequential` (R22 / V13-02: the launcher
+    pins it; a stanza `tree_sampler_policy` that disagrees is refused) into `trees/`, OUTSIDE `draws/`,
+    and `v5e-print-trees` prints it INTO `draws/` (the scorer refuses an unprinted tree job); an AR arm
+    (`run.arm = "ar"`) draws `--sampler ar` on all five slices at `draws_per_target` (X-085: AR is
+    cheap), at 1x the primary slice only, as the arms it is read against; a DV arm (`ScmdConfig.dv`,
+    A6) draws `--sampler dv --syntax l1 --steps Ly` (DvSampler commits ceil(remaining / steps_left),
+    so `steps = Ly` is one position a step; it has no early exit and no take cap), and an A6 config
+    whose view is still a placeholder is refused;
+  * beside the headline (flat diffusion arms): the PARALLEL-confidence companion the register asks
+    for ("parallel confidence beside it"): [S43f]'s headline sampler (`--steps 32`, T 0.7) on the
+    primary slice at both endpoints, `draws_per_target` — in `aux/parallel/`, a campaign-shaped
+    subtree OUTSIDE `draws/`, because a second job at the same checkpoint and tier would be "two
+    headline jobs" to the scorer;
+  * X-087 on the CONTROL arm only (`control_tier`'s label, a0), at each endpoint on the primary slice,
+    `draws_per_target_minval` draws each (> 32, so pass@32 is defined): the `--ablation deps_removed`
+    control in `draws/<arm>+deps_removed/` (the scorer reads it as its own label and emits
+    `deps_removed_ratio`), and the three pointer-knob jobs (`--ptr-first`, `--ptr-temperature T`,
+    `--ptr-slots-min K` — WP-J's example values 1.5 and 1, none pre-registered) on the headline sampler
+    plus one knob each, in `aux/<knob>/`;
+  * the epoch-16 `v5e-ptr` (the stop clause) on the TRUNK's `stop16` checkpoint, once per arm;
+  * per (view, slice) text controls (`--gold`, `--gold-corrupt 4`, CPU) and per population floors
+    (`v5e-floor`), once: emitted only when absent on disk AND not already queued by a queue file in
+    `--out-dir` (`--controls/--floor yes|no` overrides). A tree arm's controls are its own view's
+    (R11) — `tree_control_jobs` is the hook WP-P3's tool plugs into; it emits nothing here, and the
+    scorer leaves the tree arm UNREAD on a slice without `controls/<slice>/tree_gold/control.json`;
+  * verification (`v5e-verify --citations on`, `--dense-names` left to the release: derive on a
+    `locals_dense` scmdb/5, ruling R1) at each slice's family caps (`v5e_verify.FAMILY_CAPS`: P2M at
+    24/64/64, R22 / V11-03 B — it needs a quiet node1), and one `v5e-score` per slice drawn here
+    (`--stage`, default S50 for 1x and S50b for 3x — WP-P1's stanza; refused when the gates file
+    lacks it; `--gates` the draft), after this queue's verifications, writing `score-<stage>/<slice>/`.
+    The bridge reference (`--bridge-reference`, default the WP-H l1seq file) rides on the primary
+    slice's score.
+
+THE RULES IT ENFORCES AT EMISSION, each a named refusal:
+  * GAP-M7-008, one card per (checkpoint epoch, seed) group: every GPU job of the file is for the one
+    card `--host` names (fleet `config/fleet.toml`: its `CUDA_VISIBLE_DEVICES`, written into the
+    file's `host_id`/`cuda_visible_devices` and checked by the supervisor); a group already drawn in
+    the campaign on another card (a manifest's `draw_identity`) or already queued in `--out-dir` for
+    another card is refused. The card is recorded in the note.
+  * V10-g01: a v6 draw needs more than 16 GB of host RAM (the release's `bare_resolvers` pass); a host
+    whose config says 16 GB or less is refused.
+  * `draw_hosts`: v5e-draw/v5e-ptr read `[<--draw-stage>.thresholds].draw_hosts` from the SIGNED
+    `config/gates.toml` under `--cwd` (every v5e-draw, CPU controls included, reads it), so a
+    draw-stage that file lacks, or whose `draw_hosts` omit the machine, is refused here instead of at
+    the first job. Until [S50] is signed into config/gates.toml the draw stage is `--draw-stage S43f`
+    (its draw_hosts carry node1), recorded in the note; the stanza's own `draw_hosts` must carry it too.
+  * X-043: every job declares `expected_minutes` from a MEASURED rate (`RATES`, each naming the
+    manifest/log it came from and its card class) and `timeout_s` is `TIMEOUT_MARGIN` (3) x that,
+    never below `queue.TIMEOUT_FACTOR` (2). A card class with no measured rate is refused.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import os
+import socket
+import sys
+import tomllib
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, NamedTuple
+
+REPO = Path(__file__).resolve().parents[1]
+if str(REPO) not in sys.path:
+    sys.path.insert(0, str(REPO))
+
+from scmd.common.paths import load_host_config  # noqa: E402
+
+DEFAULT_GATES = "doc/v6-gates-draft-2026-10-19.toml"
+DEFAULT_POPULATION = "tests/fixtures/eval_populations_v6.json"
+#: R19: the 1x read is [S50] (the primary read, r4) and the 3x read [S50b] (WP-P1's stanza)
+DEFAULT_STAGE = {"1x": "S50", "3x": "S50b"}
+CAMPAIGN_DIR = "s50_v1"
+#: WP-H's like-for-like bridge reference for an l1seq a1 (`tools/measure/bridge_reference.py`)
+BRIDGE_REFERENCE = "/data/scmd/scratch/v6/bridge-ref/none-l1seq-s1-e100.per_target.jsonl"
+#: V10-g01 (WP-M, filed): a v6a draw holds every ok text row of the release (`bare_resolvers`); a
+#: 4-target `--gold` job was OOM-killed at 14 GB, so a host must have MORE than this
+MIN_HOST_RAM_GB = 16.0
+TIMEOUT_MARGIN = 3.0
+MIN_TIMEOUT_S = 1800
+#: [S43f]'s negative control: four near misses per target (s43f_v1/controls/*/corrupt manifests)
+CORRUPT_K = 4
+#: WP-J's example pointer-knob values (doc/v6-gen1-implementation-2026-10-19.md §WP-J); NOT
+#: pre-registered, recorded per job and in the note
+PTR_TEMPERATURE = 1.5
+PTR_SLOTS_MIN = 1
+#: [S43f]'s headline parallel-confidence step budget (the bridge's `confidence/steps=32/T=0.7`)
+PARALLEL_STEPS = 32
+#: performance knobs outside the sampler signature (`v5e_score.SAMPLER_PERF_KNOBS`); the l1seq rate
+#: below was measured with all three, so the jobs carry them
+PERF_FLAGS = ("--compact", "--shared-memory", "--oom-halve")
+GPU_ENV = ("PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True",)
+
+
+@dataclass(frozen=True)
+class Rate:
+    """A MEASURED rate (X-043): `seconds` per `unit`, plus a fixed `load_s`, and where it came from."""
+
+    seconds: float
+    unit: str
+    source: str
+    load_s: float = 0.0
+
+    def minutes(self, units: float, factor: float = 1.0) -> float:
+        return round((self.seconds * units * factor + self.load_s) / 60.0, 1)
+
+
+#: Measured on node1 (RTX 4090, card class ada-24g). The v6 pilot tier keeps v5e's geometry (Lt 1,024 /
+#: Ly 512 / Lp 256 / H 1,024, rulings R16/R17), so the v5e checkpoints' rates are the measured source.
+RATES: Mapping[str, Rate] = {
+    "l1seq": Rate(0.6112, "candidate", "/data/scmd/data/tt_v1/draws/flat_ctl/seed1/epoch100/manifest.json "
+                  "s_per_candidate 0.6112 (x066-ctl-s1, l1seq steps 512 + early exit, 1,000 x 160, wall "
+                  "97,786 s; node1, ada-24g)", 120.0),
+    "parallel": Rate(0.151, "candidate", "/data/scmd/data/s43f_v1/draws/none/seed1/epoch100/manifest.json "
+                     "s_per_candidate 0.151 (confidence steps 32, 1,000 x 160; node1, ada-24g)", 120.0),
+    "tree": Rate(0.5689, "candidate", "/data/scmd/data/tt_v1/draws/tree/seed1/epoch100/manifest.json "
+                 "s_per_candidate 0.5689 (x067-tree-s1, TreeSampler sequential, 1,000 x 160; node1, "
+                 "ada-24g)", 120.0),
+    # no ArSampler draw has been measured on a 40M checkpoint: ArSampler runs one decoder pass per
+    # position with an exact <eos> exit, the loop l1seq runs, so l1seq's measured rate is the bound
+    "ar": Rate(0.6112, "candidate", "l1seq's /data/scmd/data/tt_v1/draws/flat_ctl/seed1/epoch100 "
+               "0.6112 s/cand (node1, ada-24g) as the bound: no ArSampler draw is measured, and it runs "
+               "the same one-pass-per-position loop with an exact <eos> exit", 120.0),
+    # DvSampler at steps = Ly commits one position a step with NO early exit: the measured sequential
+    # draw without early exit is the source (4.5x l1seq's)
+    "dv": Rate(2.7737, "candidate", "/data/scmd/data/x064_draws/m0-l1seq/seed1/manifest.json "
+               "s_per_candidate 2.7737 (steps 512, one take a step, NO early exit — DvSampler has none; "
+               "200 x 32; node1, ada-24g); no DvSampler draw is measured at pilot scale", 120.0),
+    "verify": Rate(0.1576, "drawn candidate", "/data/scmd/pm/orch-s43h-verify-all.log: [S43h] init_shown "
+                   "seed 2 epoch 100, 160,000 draws in 25,213 s, the slowest [S43h] verify (6 REPL "
+                   "workers; node1)"),
+    "print": Rate(0.115, "tree", "WP-I's v6a gold tree print + re-parse + verify, 1,502 trees in 172 s "
+                  "(node1, 2026-10-20; doc/v6-gen1-implementation-2026-10-19.md §WP-I)", 60.0),
+    "floor": Rate(0.6154, "target", "/data/scmd/data/s43f_v1/floor/floor.json wall_s 615.4 for 1,000 "
+                  "targets x 15 tactics (node1)", 60.0),
+    "control_draw": Rate(0.058, "target", "/data/scmd/data/s43f_v1/controls/none/gold/manifest.json "
+                         "58 s for 1,000 targets (CPU, node1) + 120 s for the v6a release's bare_resolvers "
+                         "pass (WP-M V10-batch: 102 s on a 3-target v6 control, node1)", 120.0),
+    "control_verify": Rate(0.3622, "target", "/data/scmd/data/s43f_v1/controls/none/corrupt.verdicts.jsonl"
+                           ".meta.json wall_s 362.2 for 1,000 targets x 4 near misses (node1)", 60.0),
+    "ptr": Rate(34.0, "job", "/data/scmd/pm/orch-s43h-e16-ptr.log: s43h-init-shown-s1 v5e-ptr in 34 s "
+                "(1,000 held-out rows; node1, ada-24g) + model load", 240.0),
+    "score": Rate(6.0, "job", "/data/scmd/pm/orch-s43h-score.log: v5e-score [S43h] score-headline in 6 s "
+                  "(node1, 2026-10-17)", 240.0),
+}
+#: The card classes a draw rate is known for, and the factor that carries an ada-24g rate there:
+#: blackwell-16g measured 0.2427 s/cand on [S43f]'s parallel draws (s43f_v1/draws/top100/seed1/epoch50,
+#: ws-rtx5080-top) against node1's 0.151 (s43f_v1/draws/none/seed1/epoch100), 1.61x [d].
+CARD_FACTOR: Mapping[str, tuple[float, str]] = {
+    "ada-24g": (1.0, "measured on this class"),
+    "blackwell-16g": (1.61, "x 1.61 [d]: s43f_v1/draws/top100/seed1/epoch50 0.2427 s/cand (ws-rtx5080-top) "
+                            "over s43f_v1/draws/none/seed1/epoch100 0.151 (node1), the parallel sampler"),
+}
+GPU_RATES = ("l1seq", "parallel", "tree", "ar", "dv", "ptr")
+
+
+def _die(msg: str) -> SystemExit:
+    return SystemExit(f"v6_draw_queue: {msg}")
+
+
+@dataclass
+class Plan:
+    """Every resolved input; `build_jobs` reads nothing else."""
+
+    label: str
+    control: str
+    tier: str
+    kind: str                     # l1seq | tree | ar | dv
+    seed: int
+    endpoint: str
+    stage: str
+    draw_stage: str
+    th: Mapping[str, Any]
+    gates_arg: str
+    config_arg: str
+    sets: list[str]
+    branch_sets: list[str]
+    sched: Any
+    epoch: int
+    step: int
+    run_id: str
+    trunk_run: str
+    ly: int
+    host_id: str
+    card: Any
+    machine: Any
+    runs_root: Path
+    data_root: Path
+    campaign: Path
+    population_arg: str
+    population: Mapping[str, Any]
+    slices: list[tuple[str, int]]
+    python: str
+    bench_python: str
+    cwd: str
+    oracle: list[str]
+    release: str
+    ram_gb: float
+    tree_sidecar: str
+    x087: bool
+    parallel: bool
+    ptr16: bool
+    control_slices: list[str]
+    floor_slices: list[str]
+    bridge: tuple[str, str] | None
+    r9: str
+    verify_jobs: int
+    draws_only: bool
+    card_factor: tuple[float, str]
+    ptr_temperature: float
+    ptr_slots_min: int
+    notes: list[str] = field(default_factory=list)
+
+    @property
+    def identity(self) -> str:
+        """The `draw_identity` a v5e-draw on this card records (`v5e_draw.draw_identity`)."""
+        return f"{self.machine.hostname}|cuda|{self.card.gpu_name}"
+
+    def branch_flags(self) -> list[str]:
+        """`--set` pairs of the 1x branch's overrides (empty at 3x): its config IS the branch's."""
+        return [x for s in self.branch_sets for x in ("--set", s)]
+
+
+# ══ resolution ═══════════════════════════════════════════════════════════════════════════════════
+def _arg_path(p: str | Path, cwd: str) -> str:
+    """A path as the job's argv carries it: relative to the job's `cwd` when under it (a frozen
+    checkout re-runs it byte for byte), absolute otherwise."""
+    q = Path(p)
+    if not q.is_absolute():
+        return str(q)
+    try:
+        return str(q.relative_to(cwd))
+    except ValueError:
+        return str(q)
+
+
+def _local(p: str | Path, cwd: str) -> Path:
+    q = Path(p)
+    if q.is_absolute():
+        return q
+    for base in (Path(cwd), REPO):
+        if (base / q).exists():
+            return base / q
+    return Path(cwd) / q
+
+
+def sampler_kind(spec: Any, model_cfg: Any) -> str:
+    """The arm's sampler, from what the checkpoint IS — never a flag (`v5e_cli.check_sampler_arm`
+    refuses a mismatch a load later; this refuses nothing, it derives)."""
+    if str(spec.arm) == "ar":
+        return "ar"
+    if bool(getattr(model_cfg, "dv", False)):
+        return "dv"
+    if bool(getattr(model_cfg, "tree", False)):
+        return "tree"
+    return "l1seq"
+
+
+def check_r19(spec: Any, sched: Any, where: str) -> None:
+    """The config's own schedule is R19's, or its endpoint checkpoints never exist."""
+    opt = spec.resolved.get("optim") or {}
+    have = {"ckpt.every_steps": spec.ckpt_every_steps, "run.epochs": spec.epochs,
+            "optim.schedule_total_steps": opt.get("schedule_total_steps"),
+            "optim.decay_frac": opt.get("decay_frac")}
+    want = {"ckpt.every_steps": sched.spe, "run.epochs": sched.e3,
+            "optim.schedule_total_steps": sched.read_3x, "optim.decay_frac": sched.decay_frac}
+    bad = [f"{k} {have[k]} (R19: {want[k]})" for k in want
+           if not (have[k] is not None and math.isclose(float(have[k]), float(want[k]), rel_tol=1e-12))]
+    if bad:
+        raise _die(f"{where} is not on R19's whole-epoch schedule (epoch_schedule({sched.n_examples}, "
+                   f"{sched.batch}): spe {sched.spe}, E1 {sched.e1}, E3 {sched.e3}): " + ", ".join(bad)
+                   + " — its endpoint checkpoints would never be written (WP-P1 moves the v6 configs)")
+
+
+def _gates(path: Path, stage: str) -> Mapping[str, Any]:
+    from scmd.report.queries import load_gates, thresholds
+    if not path.is_file():
+        raise _die(f"--gates {path}: no such file")
+    th = thresholds(load_gates(path), stage)
+    if not th:
+        raise _die(f"no [{stage}.thresholds] in {path}: name the stanza this endpoint is scored "
+                   "against with --stage (the 3x read is WP-P1's [S50b])")
+    return th
+
+
+def _check_draw_stage(cwd: str, draw_stage: str, machine: Any) -> Path:
+    from scmd.report.queries import load_gates, thresholds
+    gp = Path(cwd) / "config" / "gates.toml"
+    if not gp.is_file():
+        gp = REPO / "config" / "gates.toml"
+    th = thresholds(load_gates(gp), draw_stage)
+    if not th:
+        raise _die(f"no [{draw_stage}.thresholds] in config/gates.toml ({gp}): v5e-draw and v5e-ptr read "
+                   f"`draw_hosts` from the SIGNED file's --stage stanza and refuse without one. Until "
+                   f"the stanza is signed into config/gates.toml, pass --draw-stage S43f (its draw_hosts "
+                   f"carry node1) — the note records it")
+    # `v5e_cli._device`'s rule: a stanza with no draw_hosts means node1 alone
+    hosts = [str(h) for h in (th.get("draw_hosts") or ("node1",))]
+    if machine.hostname not in hosts:
+        raise _die(f"[{draw_stage}.thresholds].draw_hosts {hosts} (config/gates.toml) does not carry "
+                   f"{machine.hostname!r}: v5e-draw would refuse CUDA there (GAP-M7-008)")
+    return gp
+
+
+def _queued(out_dir: Path) -> list[tuple[str, str, str]]:
+    """`(host_id, cuda_visible_devices, --out value)` of every job in every queue file in `out_dir`."""
+    got = []
+    for p in sorted(out_dir.glob("*.toml")) if out_dir.is_dir() else []:
+        try:
+            q = tomllib.loads(p.read_text("utf-8"))
+        except (tomllib.TOMLDecodeError, OSError):
+            continue
+        for j in q.get("job", []):
+            a = [str(x) for x in j.get("argv", [])]
+            for i, x in enumerate(a[:-1]):
+                if x == "--out":
+                    got.append((str(q.get("host_id", "")), str(q.get("cuda_visible_devices", "")), a[i + 1]))
+    return got
+
+
+def check_one_card(plan: Plan, out_dir: Path) -> None:
+    """GAP-M7-008: the (checkpoint epoch, seed) group this endpoint draws must be ONE card's — the
+    campaign's existing manifests and the queues already written to `out_dir` included."""
+    group = f"/seed{plan.seed}/epoch{plan.epoch}/"
+    camp = str(plan.campaign)
+    roots = [p for p in (plan.campaign / "draws", plan.campaign / "trees") if p.is_dir()]
+    roots += sorted(p for p in (plan.campaign / "aux").glob("*/draws")) if (plan.campaign / "aux").is_dir() else []
+    for root in roots:
+        for m in sorted(root.rglob("manifest.json")):
+            if group not in f"/{m.relative_to(root).as_posix()}":
+                continue
+            try:
+                ident = json.loads(m.read_text("utf-8")).get("draw_identity")
+            except (OSError, json.JSONDecodeError):
+                continue
+            if ident and str(ident) != plan.identity:
+                raise _die(f"GAP-M7-008: {m.parent} (seed {plan.seed}, epoch {plan.epoch}) was drawn on "
+                           f"{ident}; this queue draws the same group on {plan.identity}. A (checkpoint "
+                           "epoch, seed) group's draws are one card's: emit for that card")
+    mine = str(getattr(plan.card, "cuda_visible_devices", ""))
+    for host, cvd, out in _queued(out_dir):
+        if out.startswith(camp + "/") and group in out and "/controls/" not in out and \
+                (host != plan.host_id or cvd != mine):
+            raise _die(f"GAP-M7-008: {out} (seed {plan.seed}, epoch {plan.epoch}) is already queued in "
+                       f"{out_dir} for host_id {host!r} / CUDA_VISIBLE_DEVICES {cvd!r}; this queue is for "
+                       f"{plan.host_id!r} / {mine!r}. A (checkpoint epoch, seed) group is one card's")
+
+
+def _absent(marker: Path, out: Path, out_dir: Path) -> bool:
+    """Neither written (`marker`, the file its job writes last) nor queued (a job in `out_dir` whose
+    `--out` is `out`): the once-per-view / once-per-population jobs are emitted only then."""
+    if marker.exists():
+        return False
+    return not any(o == str(out) for _h, _c, o in _queued(out_dir))
+
+
+def resolve(a: argparse.Namespace) -> Plan:
+    from scmd.bench.fleet import FleetError, load_fleet
+    from scmd.common.schemas import V6_SLICES
+    from scmd.model.scmd import TIERS
+    from scmd.train.loop import epoch_schedule
+    from scmd.train.run import RunSpec
+
+    try:
+        fleet = load_fleet()
+        card = fleet.card(a.host)
+        machine = fleet.machine_of(a.host)
+    except FleetError as exc:
+        raise _die(f"--host {a.host}: {exc}") from exc
+    try:
+        hcfg = load_host_config(a.host)
+    except Exception as exc:  # HostConfigMissing and friends: a named refusal either way
+        raise _die(f"--host {a.host}: {exc}") from exc
+    if not float(hcfg.ram_gb or 0.0) > MIN_HOST_RAM_GB:
+        raise _die(f"--host {a.host}: config/hosts/{a.host}.toml says ram_gb = {hcfg.ram_gb}; a v6 draw needs "
+                   f"more than {MIN_HOST_RAM_GB:g} GB of host RAM (WP-M V10-g01: the release's "
+                   "bare_resolvers pass holds every ok text row; a 4-target --gold job died at 14 GB)")
+    factor = CARD_FACTOR.get(card.perf_class)
+    if factor is None:
+        raise _die(f"--host {a.host}: card class {card.perf_class!r} has no measured draw rate "
+                   f"(known: {sorted(CARD_FACTOR)}); its expected_minutes would be a design estimate (X-043)")
+    here = socket.gethostname() == machine.hostname
+    cwd = str(Path(a.cwd).resolve()) if a.cwd else (str(REPO) if here else machine.repo_dir)
+    python = a.python or machine.remote_python
+    bench_python = a.bench_python or machine.remote_python
+
+    cfg_path = Path(a.config)
+    sets = [f"seed={int(a.seed)}", *a.set]
+    spec = RunSpec.load(_local(cfg_path, cwd), sets)
+    model_cfg = TIERS.get(spec.model_tier)
+    if model_cfg is None:
+        raise _die(f"--config {a.config}: model tier {spec.model_tier!r} is not in scmd.model.scmd.TIERS")
+    kind = sampler_kind(spec, model_cfg)
+    view_id = str((spec.resolved.get("data") or {}).get("view_id") or "")
+    if view_id.startswith("placeholder"):
+        raise _die(f"--config {a.config}: data.view_id is {view_id!r} — the arm's view is not built "
+                   "(A6: the cst2k_v6dv fit and its view build), so there is nothing to draw on")
+    sched = epoch_schedule(int(spec.n_examples), int(spec.micro_batch) * int(spec.accum_steps))
+    check_r19(spec, sched, f"--config {a.config}")
+
+    stage = a.stage or DEFAULT_STAGE[a.endpoint]
+    gates_path = _local(a.gates, cwd)
+    th = _gates(gates_path, stage)
+    abt = {str(k): str(v) for k, v in (th.get("arms_by_tier") or {}).items()}
+    label = abt.get(spec.tier)
+    notes: list[str] = []
+    if a.label:
+        if label is not None and label != a.label:
+            raise _die(f"--label {a.label}: [{stage}].arms_by_tier names run tier {spec.tier!r} {label!r}")
+        if label is None:
+            notes.append(f"run tier {spec.tier!r} is NOT in [{stage}].arms_by_tier; drawn as {a.label!r}, but "
+                         "v5e-score's label_jobs refuses its jobs until the stanza names the tier")
+        label = a.label
+    if label is None:
+        raise _die(f"run tier {spec.tier!r} is not in [{stage}].arms_by_tier {sorted(abt)}: the scorer would "
+                   "refuse its jobs (label_jobs). Pass --label to draw it anyway (recorded in the note)")
+    control = abt.get(str(th.get("control_tier") or ""), "")
+    tree_sidecar = ""
+    if kind == "tree":
+        # the sidecar the run TRAINED with (`data.tree_sidecar`, resolved as training resolves it); a
+        # different `--tree-sidecar` is refused, since v5e-draw would then grow another vocabulary
+        from scmd.train.tree import TreeError, sidecar_dir
+        try:
+            trained = str(sidecar_dir(hcfg, spec))
+        except TreeError as exc:
+            raise _die(f"--config {a.config}: {exc}") from exc
+        if a.tree_sidecar and str(Path(a.tree_sidecar)) != trained:
+            raise _die(f"--tree-sidecar {a.tree_sidecar} is not the sidecar the run trained with "
+                       f"({trained}, data.tree_sidecar): a tree is drawn and printed with its run's vocabulary")
+        tree_sidecar = trained
+        pol = th.get("tree_sampler_policy")
+        if pol is not None and str(pol) != "sequential":
+            raise _die(f"[{stage}].tree_sampler_policy is {pol!r}; R22 / V13-02 pins the launcher's to "
+                       "'sequential' and the scorer refuses another, so the two must agree")
+    elif a.tree_sidecar:
+        raise _die(f"--tree-sidecar on a {kind} arm: only a tree arm reads a sidecar")
+    ly = int(model_cfg.ly)
+    if kind in ("l1seq", "dv") and th.get("sampler_steps") is not None and int(th["sampler_steps"]) != ly:
+        raise _die(f"[{stage}].sampler_steps {th['sampler_steps']} is not the model's Ly {ly}: an l1seq "
+                   "draw is sequential only at steps >= Ly (R22 / V10-02 A)")
+    hosts = [str(h) for h in (th.get("draw_hosts") or ())]
+    if hosts and machine.hostname not in hosts:
+        raise _die(f"[{stage}].draw_hosts {hosts} does not carry {machine.hostname!r}: the scorer's "
+                   "draw_host row would leave every arm UNREAD")
+    draw_stage = a.draw_stage or stage
+    gp = _check_draw_stage(cwd, draw_stage, machine)
+    if draw_stage != stage:
+        notes.append(f"draws and v5e-ptr run under --stage {draw_stage} ({gp}): its draw_hosts gate CUDA; "
+                     f"[{stage}] is scored from --gates {a.gates}")
+
+    pop_path = _local(a.population, cwd)
+    pop = json.loads(pop_path.read_text("utf-8"))
+    entries = pop.get("populations") or {}
+    shas = {str(k): str(v) for k, v in (th.get("populations_sha") or {}).items()}
+    for sl in V6_SLICES:
+        e = entries.get(sl)
+        if e is None:
+            raise _die(f"--population {a.population} has no {sl!r} entry (v5e-population --slices)")
+        if shas.get(sl) and shas[sl] != e.get("names_sha256"):
+            raise _die(f"--population {a.population}: {sl} names_sha256 {str(e.get('names_sha256'))[:16]} is "
+                       f"not [{stage}].populations_sha.{sl} {shas[sl][:16]}: the scorer reads only the pinned one")
+        if view_id and e.get("view_id") and e["view_id"] != view_id:
+            notes.append(f"population {sl} was drawn on view {str(e['view_id'])[:12]}, the arm's view is "
+                         f"{view_id[:12]}: v5e-draw carries it only if the rule re-draws the same names")
+    primary = str(th.get("primary_slice") or "mathlib")
+    n_head = int(th["draws_per_target"])
+    n_other = int(th.get("draws_per_target_other_slices", n_head))
+    if a.endpoint == "1x":
+        slices = [(primary, n_head)]
+    else:
+        slices = [(primary, n_head)] + [(s, n_head if kind == "ar" else n_other)
+                                         for s in V6_SLICES if s != primary]
+
+    x087 = {"auto": label == control, "yes": True, "no": False}[a.x087]
+    if x087 and label != control:
+        raise _die(f"X-087 reads the CONTROL arm's checkpoints ({control!r}, [{stage}].control_tier); "
+                   f"this arm is {label!r}")
+    if x087 and kind != "l1seq":
+        raise _die(f"X-087's draws are the flat headline sampler plus one knob; a {kind} arm has none")
+    # R11: controls are per (VIEW, slice) and the scorer reads `controls/<slice>/` of ONE campaign, so an
+    # arm on another view than the text arms' (A6's DV view) gets its own campaign by default
+    campaign = Path(a.campaign) if a.campaign else \
+        Path(hcfg.data_root) / "data" / (CAMPAIGN_DIR + ("-dv" if kind == "dv" else ""))
+    if kind == "dv":
+        notes.append(f"A6 is on its own view, so its controls and reads live in {campaign.name}, not the text "
+                     f"arms' {CAMPAIGN_DIR}: the scorer reads one view's controls per campaign (R11); pairing "
+                     "a6 against a0 across two campaigns is the scorer's to provide")
+    out_dir = Path(a.out_dir)
+    trunk = str(a.run)
+    run_id = (a.run_1x or f"{trunk}-cd1x") if a.endpoint == "1x" else trunk
+    epoch, step = (sched.e1, sched.read_1x) if a.endpoint == "1x" else (sched.e3, sched.read_3x)
+
+    def once(flag: str, marker: Path, out: Path) -> bool:
+        return flag == "yes" or (flag == "auto" and _absent(marker, out, out_dir))
+
+    text_view = kind != "tree"
+    drawn = [s for s, _n in slices]
+    control_slices = [s for s in drawn if text_view and once(
+        a.controls, campaign / "controls" / s / "gold" / "manifest.json", campaign / "controls" / s / "gold")]
+    if text_view:
+        for s in drawn:
+            m = campaign / "controls" / s / "gold" / "manifest.json"
+            if m.is_file():
+                have = json.loads(m.read_text("utf-8")).get("view_id")
+                if have and view_id and have != view_id:
+                    raise _die(f"R11: {m.parent.parent} holds view {str(have)[:12]}'s controls; this arm's "
+                               f"view is {view_id[:12]} — controls are per (view, slice): draw this arm "
+                               "into its own --campaign")
+    floor_slices = [s for s in drawn if once(a.floor, campaign / "floor" / s / "floor.json",
+                                             campaign / "floor" / s)]
+    ptr_out = campaign / "ptr" / f"{label}.seed{int(a.seed)}.json"
+    ptr16 = once(a.ptr16, ptr_out, ptr_out)
+    bridge = None
+    if not a.no_bridge:
+        bp = Path(a.bridge_reference)
+        if not bp.is_file():
+            raise _die(f"--bridge-reference {bp}: no such file (pass --no-bridge to score without the "
+                       "bridge rows, which leaves every arm UNREAD under the stanza's bridge rule)")
+        sig = a.bridge_reference_sampler
+        meta = Path(str(bp) + ".meta.json")
+        if not sig and meta.is_file():
+            sig = str(json.loads(meta.read_text("utf-8")).get("sampler") or "")
+        if not sig:
+            raise _die(f"--bridge-reference {bp}: name its sampler (--bridge-reference-sampler)")
+        bridge = (str(bp), sig)
+    else:
+        notes.append("NO BRIDGE: the scores carry no --bridge-reference, so under the stanza's bridge "
+                     "rule every arm is UNREAD until a re-score names one")
+    if a.draws_only:
+        notes.append("--draws-only: no verify queue; verification (and print, floor, score) is owed on a "
+                     "Lean host after the draws are pulled")
+    elif not machine.lean:
+        raise _die(f"--host {a.host}: machine {machine.name} has no Lean (fleet lean = false), so its "
+                   "verify queue cannot run there; pass --draws-only and verify on a Lean host")
+    oracle = ["--release", a.release, *(["--database-id", a.database_id] if a.database_id else []),
+              "--scmd-bench", a.scmd_bench, "--spec", a.spec, "--python", bench_python]
+    return Plan(label=label, control=control, tier=spec.tier, kind=kind, seed=int(a.seed),
+                endpoint=a.endpoint, stage=stage, draw_stage=draw_stage, th=th,
+                gates_arg=_arg_path(gates_path, cwd), config_arg=_arg_path(_local(cfg_path, cwd), cwd),
+                sets=sets, branch_sets=sched.branch_overrides() if a.endpoint == "1x" else [],
+                sched=sched, epoch=epoch, step=step, run_id=run_id, trunk_run=trunk, ly=ly,
+                host_id=a.host, card=card, machine=machine, runs_root=Path(hcfg.data_root) / "runs",
+                data_root=Path(hcfg.data_root),
+                release=a.release, ram_gb=float(hcfg.ram_gb),
+                campaign=campaign, population_arg=_arg_path(pop_path, cwd), population=pop,
+                slices=slices, python=python, bench_python=bench_python, cwd=cwd, oracle=oracle,
+                tree_sidecar=tree_sidecar, x087=x087,
+                parallel=(kind == "l1seq" and a.parallel_companion == "yes"), ptr16=ptr16,
+                control_slices=control_slices, floor_slices=floor_slices, bridge=bridge, r9=a.r9,
+                verify_jobs=int(a.verify_jobs), draws_only=bool(a.draws_only), card_factor=factor,
+                ptr_temperature=float(a.ptr_temperature), ptr_slots_min=int(a.ptr_slots_min), notes=notes)
+
+
+# ══ jobs ═════════════════════════════════════════════════════════════════════════════════════════
+def _job(p: Plan, jid: str, title: str, argv: list[str], *, gpu: bool, rate: str, units: float,
+         guard: str = "", after: Sequence[str] = (), note: str = "") -> dict[str, Any]:
+    r = RATES[rate]
+    f, why = p.card_factor if rate in GPU_RATES else (1.0, "")
+    mins = max(0.1, r.minutes(units, f))
+    src = f"{r.source}; {units:g} {r.unit}(s) x {r.seconds:g} s" + (f" {why}" if f != 1.0 else "") + \
+        (f" + {r.load_s:g} s load" if r.load_s else "")
+    env = ("/usr/bin/env", "PYTHONNOUSERSITE=1", *(GPU_ENV if gpu else ()))
+    j = {"id": jid, "title": title, "needs_gpu": gpu, "on_fail": "continue", "cwd": p.cwd,
+         "expected_minutes": mins, "expected_minutes_source": src,
+         "timeout_s": int(max(MIN_TIMEOUT_S, math.ceil(TIMEOUT_MARGIN * mins * 60))),
+         "argv": [*env, *argv]}
+    if guard:
+        j["guard"] = guard
+    if after:
+        j["after"] = list(after)
+    if note:
+        j["note"] = note
+    return j
+
+
+def _ckpt_done(p: Plan, run: str, step: int) -> str:
+    from scmd.train import ckpt as ckpt_mod
+    return "file_exists:" + str(ckpt_mod.stem_for(p.runs_root / run / "ckpt", step)) + ckpt_mod.DONE_SUFFIX
+
+
+def _n_targets(p: Plan, sl: str) -> int:
+    return len(p.population["populations"][sl]["names"])
+
+
+def _caps(sl: str) -> list[str]:
+    from scmd.lean.v5e_verify import FAMILY_CAPS
+    c, h, s = FAMILY_CAPS[sl]
+    return ["--cap-gb", str(c), "--heavy-cap-gb", str(h), "--slice-cap-gb", str(s)]
+
+
+def _sampler_flags(p: Plan, variant: str) -> list[str]:
+    th = p.th
+    if variant == "parallel":
+        return ["--sampler", "confidence", "--steps", str(PARALLEL_STEPS),
+                "--temperature", f"{float(th['sampler_temperature']):g}"]
+    t = ["--temperature", f"{float(th['sampler_temperature']):g}"]
+    if p.kind == "tree":
+        return ["--sampler", "tree", "--tree-sidecar", p.tree_sidecar, "--tree-policy", "sequential", *t,
+                "--oom-halve"]
+    if p.kind == "ar":
+        return ["--sampler", "ar", *t, "--oom-halve"]
+    if p.kind == "dv":
+        return ["--sampler", "dv", "--syntax", str(th.get("sampler_syntax", "l1")), "--steps", str(p.ly), *t]
+    flags = ["--sampler", "confidence", "--syntax", str(th["sampler_syntax"]),
+             "--max-take-per-step", str(int(th["sampler_max_take_per_step"])), "--steps", str(p.ly), *t]
+    if bool(th.get("sampler_early_exit")):
+        flags.append("--early-exit")
+    return [*flags, *PERF_FLAGS]
+
+
+class DrawSpec(NamedTuple):
+    """One draw job of the endpoint: its id suffix, where it lands under the campaign (`root/label/
+    seed<s>/epoch<E>/<slice>`), where its verdicts go, its sampler variant (`head` = the arm's own,
+    `parallel` = [S43f]'s), extra flags, the per-target count, the rate key, and whether the
+    campaign's scorer reads it (aux jobs are not)."""
+
+    jid: str
+    root: str
+    label: str
+    vroot: str
+    variant: str
+    extra: list
+    n: int
+    slice: str
+    rate: str
+    scored: bool
+
+
+def _draw_dir(p: Plan, root: str, label: str, sl: str) -> Path:
+    return p.campaign / root / label / f"seed{p.seed}" / f"epoch{p.epoch}" / sl
+
+
+def build_jobs(p: Plan) -> tuple[list[dict], list[dict]]:
+    """`(GPU jobs, CPU jobs)`, each list in file (= priority) order."""
+    py = [p.python, "-m", "scmd.eval.cli"]
+    base = ["--config", p.config_arg, *[x for s in p.sets for x in ("--set", s)]]
+    pop = ["--population", p.population_arg]
+    gpu: list[dict] = []
+    cpu: list[dict] = []
+    ep = p.endpoint
+    batch = str(int(p.th.get("draw_batch", 32)))
+    tag = f"{p.label}-s{p.seed}-{ep}"
+
+    if p.ptr16:
+        primary = p.slices[0][0]
+        argv = [*py, "v5e-ptr", *base, *pop, "--population-key", primary, "--run", p.trunk_run,
+                "--step", str(p.sched.stop16), "--device", "cuda", "--stage", p.draw_stage,
+                *(["--tree-sidecar", p.tree_sidecar] if p.kind == "tree" else []),
+                "--out", str(p.campaign / "ptr" / f"{p.label}.seed{p.seed}.json")]
+        gpu.append(_job(p, f"ptr16-{p.label}-s{p.seed}", f"epoch-16 stop clause: v5e-ptr {p.label} seed "
+                        f"{p.seed}, trunk {p.trunk_run} step {p.sched.stop16:,} ({primary} held-out rows)",
+                        argv, gpu=True, rate="ptr", units=1, guard=_ckpt_done(p, p.trunk_run, p.sched.stop16)))
+
+    draws: list[DrawSpec] = []
+    rate = {"l1seq": "l1seq", "tree": "tree", "ar": "ar", "dv": "dv"}[p.kind]
+    root = "trees" if p.kind == "tree" else "draws"
+    for sl, n in p.slices:
+        draws.append(DrawSpec(f"{tag}-{sl}", root, p.label, "verdicts", "head", [], n, sl, rate, True))
+    primary, _n = p.slices[0]
+    nx = int(p.th.get("draws_per_target_minval", 64))
+    if p.x087:
+        draws.append(DrawSpec(f"{tag}-{primary}-deps_removed", "draws", f"{p.label}+deps_removed", "verdicts",
+                              "head", ["--ablation", "deps_removed"], nx, primary, rate, True))
+    if p.parallel:
+        draws.append(DrawSpec(f"{tag}-{primary}-parallel", "aux/parallel/draws", p.label,
+                              "aux/parallel/verdicts", "parallel", [], int(p.th["draws_per_target"]),
+                              primary, "parallel", False))
+    if p.x087:
+        for knob, flags in (("ptr_first", ["--ptr-first"]),
+                            ("ptr_temperature", ["--ptr-temperature", f"{p.ptr_temperature:g}"]),
+                            ("ptr_slots_min", ["--ptr-slots-min", str(p.ptr_slots_min)])):
+            draws.append(DrawSpec(f"{tag}-{primary}-{knob}", f"aux/{knob}/draws", p.label,
+                                  f"aux/{knob}/verdicts", "head", flags, nx, primary, rate, False))
+
+    verify_after: dict[str, list[str]] = {}
+    for jid, droot, dlabel, vroot, variant, extra, n, sl, r, scored in draws:  # DrawSpec
+        out = _draw_dir(p, droot, dlabel, sl)
+        nt = _n_targets(p, sl)
+        argv = [*py, "v5e-draw", *base, *p.branch_flags(), "--run", p.run_id, "--step", str(p.step),
+                *pop, "--population-key", sl, "--release", p.release, "--n", str(n), "--batch", batch,
+                "--device", "cuda", "--stage", p.draw_stage, *_sampler_flags(p, variant), *extra,
+                "--out", str(out)]
+        what = {"head": "headline" if not extra else " ".join(extra), "parallel": "parallel companion"}[variant]
+        gpu.append(_job(p, f"draw-{jid}", f"{p.label} seed {p.seed} {ep} (epoch {p.epoch}, step {p.step:,}) "
+                        f"{sl} x {n}: {what} [{p.kind if variant != 'parallel' else 'confidence/steps=32'}]",
+                        argv, gpu=True, rate=r, units=nt * n, guard=_ckpt_done(p, p.run_id, p.step)))
+        vsrc = out
+        guard = f"file_exists:{out}/manifest.json"
+        after: list[str] = []
+        if p.kind == "tree" and droot == "trees":
+            printed = _draw_dir(p, "draws", dlabel, sl)
+            cpu.append(_job(p, f"print-{jid}", f"print {p.label} {ep} {sl}: render -> tree_print into draws/",
+                            [*py, "v5e-print-trees", *p.oracle, *_caps(sl), "--jobs", str(p.verify_jobs),
+                             "--draws", str(out), "--out", str(printed), *base, *p.branch_flags(),
+                             "--tree-sidecar", p.tree_sidecar],
+                            gpu=False, rate="print", units=nt * n, guard=guard))
+            vsrc, guard, after = printed, "", [f"print-{jid}"]
+        vout = p.campaign / vroot / dlabel / f"seed{p.seed}" / f"epoch{p.epoch}" / f"{sl}.jsonl"
+        cpu.append(_job(p, f"verify-{jid}", f"verify {jid} ({sl}{', needs 64 GB free' if sl == 'p2m' else ''})",
+                        [*py, "v5e-verify", *p.oracle, *_caps(sl), "--jobs", str(p.verify_jobs),
+                         "--citations", "on", "--draws", str(vsrc), "--out", str(vout)],
+                        gpu=False, rate="verify", units=nt * n, guard=guard, after=after))
+        if scored:
+            verify_after.setdefault(sl, []).append(f"verify-{jid}")
+
+    ctl: list[dict] = []
+    for sl in p.control_slices:
+        nt = _n_targets(p, sl)
+        for kind, flags in (("gold", ["--gold"]), ("corrupt", ["--gold-corrupt", str(CORRUPT_K)])):
+            d = p.campaign / "controls" / sl / kind
+            ctl.append(_job(p, f"ctl-{kind}-{sl}", f"R11 text control ({kind}) for {sl}, view of {p.tier}",
+                            [*py, "v5e-draw", *base, *pop, "--population-key", sl, "--release", p.release,
+                             *flags, "--device", "cpu", "--stage", p.draw_stage, "--out", str(d)],
+                            gpu=False, rate="control_draw", units=nt))
+            ctl.append(_job(p, f"verify-ctl-{kind}-{sl}", f"verify the {kind} control of {sl}",
+                            [*py, "v5e-verify", *p.oracle, *_caps(sl), "--jobs", str(p.verify_jobs),
+                             "--citations", "on", "--draws", str(d),
+                             "--out", str(p.campaign / "controls" / sl / f"{kind}.verdicts.jsonl")],
+                            gpu=False, rate="control_verify", units=nt, after=[f"ctl-{kind}-{sl}"]))
+            verify_after.setdefault(sl, []).append(f"verify-ctl-{kind}-{sl}")
+    ctl += tree_control_jobs(p)
+    floors = []
+    for sl in p.floor_slices:
+        floors.append(_job(p, f"floor-{sl}", f"the ambient floor of the {sl} population (once)",
+                           [*py, "v5e-floor", *p.oracle, *_caps(sl), "--jobs", str(p.verify_jobs),
+                            *pop, "--population-key", sl, "--out", str(p.campaign / "floor" / sl)],
+                           gpu=False, rate="floor", units=_n_targets(p, sl)))
+        verify_after.setdefault(sl, []).append(f"floor-{sl}")
+    scores = []
+    for sl, _n in p.slices:
+        bridge = (["--bridge-reference", p.bridge[0], "--bridge-reference-sampler", p.bridge[1]]
+                  if p.bridge and sl == str(p.th.get("bridge_slice", primary)) else [])
+        scores.append(_job(p, f"score-{p.stage}-{sl}", f"v5e-score [{p.stage}] on {sl} (every arm drawn so far)",
+                           [*py, "v5e-score", "--campaign", str(p.campaign), *pop, "--population-key", sl,
+                            "--gates", p.gates_arg, "--stage", p.stage, *bridge,
+                            *(["--r9", p.r9] if p.r9 else []),
+                            "--out", str(p.campaign / f"score-{p.stage.lower()}" / sl)],
+                           gpu=False, rate="score", units=1, after=verify_after.get(sl, [])))
+    if p.draws_only:
+        return gpu, []
+    return gpu, ctl + floors + cpu + scores
+
+
+def tree_control_jobs(p: Plan) -> list[dict]:
+    """THE HOOK for the tree view's controls (R11: A4's gold/corrupt controls are its own, through the
+    renderer -> tree_print -> kernel-mode verify path). They are WP-P3's tool
+    (`tools/measure/tree_gold_control.py --source sidecar`), which writes
+    `controls/<slice>/tree_gold/control.json` where `v5e-score --tree-gold-control` reads it; this
+    launcher emits none and says so in the note. Return that tool's jobs here once its CLI is fixed."""
+    if p.kind == "tree":
+        p.notes.append("tree controls OWED: WP-P3's tools/measure/tree_gold_control.py --source sidecar per "
+                       "slice -> controls/<slice>/tree_gold/control.json; without it the scorer leaves "
+                       f"{p.label} UNREAD on that slice (R11)")
+    return []
+
+
+# ══ rendering ════════════════════════════════════════════════════════════════════════════════════
+def _q(s: Any) -> str:
+    return json.dumps(s, ensure_ascii=False)
+
+
+def render(*, name: str, created: str, until: str, host_id: str, cvd: str | None, header: list[str],
+           note: str, jobs: list[dict]) -> str:
+    out = [f"# {h}" if h else "#" for h in header]
+    out += ["schema = 2", f"name = {_q(name)}", f"created_at = {_q(created)}", f"until = {_q(until)}",
+            f"host_id = {_q(host_id)}"]
+    if cvd is not None:
+        out.append(f"cuda_visible_devices = {_q(cvd)}")
+    if '"""' in note or "\\" in note:
+        raise _die("a queue note may not contain a backslash or a triple quote")
+    out += ["", f'note = """\n{note}\n"""', ""]
+    keys = ("id", "title", "needs_gpu", "timeout_s", "expected_minutes", "expected_minutes_source",
+            "on_fail", "cwd", "guard", "after", "note")
+    for j in jobs:
+        out.append("[[job]]")
+        for k in keys:
+            if k not in j:
+                continue
+            v = j[k]
+            if isinstance(v, bool):
+                out.append(f"{k} = {str(v).lower()}")
+            elif isinstance(v, (int, float)):
+                out.append(f"{k} = {v}")
+            elif isinstance(v, list):
+                out.append(f"{k} = [" + ", ".join(_q(x) for x in v) + "]")
+            else:
+                out.append(f"{k} = {_q(v)}")
+        out.append("argv = [" + ", ".join(_q(x) for x in j["argv"]) + "]")
+        out.append("")
+    return "\n".join(out)
+
+
+def _summary(p: Plan, gpu: list[dict], cpu: list[dict]) -> str:
+    s = p.sched
+    lines = [
+        f"V6 READ (tools/v6_draw_queue.py, MC-13): arm {p.label} (run tier {p.tier}, {p.kind}), seed {p.seed}, "
+        f"{p.endpoint} endpoint = run {p.run_id} step {p.step:,} (epoch {p.epoch}).",
+        f"R19 epoch_schedule({s.n_examples:,}, {s.batch}): spe {s.spe:,}, E1 {s.e1}, E3 {s.e3}, c1 {s.c1}; "
+        f"1x {s.read_1x:,} (branch from {s.branch_source:,}), 3x {s.read_3x:,}, epoch 16 = {s.stop16:,}.",
+        f"Scored as [{p.stage}] from {p.gates_arg}; draws under --stage {p.draw_stage}. Campaign {p.campaign}.",
+        f"ONE CARD (GAP-M7-008): every draw of this file is {p.identity} (host_id {p.host_id}, "
+        f"CUDA_VISIBLE_DEVICES {p.card.cuda_visible_devices or '(unmasked)'}, {p.card.perf_class}); every "
+        f"arm's (epoch {p.epoch}, seed {p.seed}) group must be drawn on this card.",
+        f"Host RAM {p.ram_gb:g} GB (> {MIN_HOST_RAM_GB:g} GB, WP-M V10-g01).",
+        "Slices: " + ", ".join(f"{sl} x {n}" for sl, n in p.slices) + f"; l1seq --steps = Ly {p.ly}.",
+        f"{len(gpu)} GPU job(s), {sum(j['expected_minutes'] for j in gpu) / 60:.1f} card-h expected; "
+        f"{len(cpu)} CPU job(s), {sum(j['expected_minutes'] for j in cpu) / 60:.1f} h expected.",
+        "Timeouts are 3x each job's expected minutes from a measured rate (X-043); on_fail = continue "
+        "everywhere (one failed job must not stop the read).",
+    ]
+    if p.x087:
+        lines.append(f"X-087 on the control arm: deps_removed + pointer knobs (--ptr-temperature "
+                     f"{p.ptr_temperature:g}, --ptr-slots-min {p.ptr_slots_min}: WP-J's example values, NOT "
+                     "pre-registered); knob jobs and the parallel companion live in aux/, outside draws/.")
+    lines += [f"NOTE: {n}" for n in p.notes]
+    return "\n".join(lines)
+
+
+def write(p: Plan, gpu: list[dict], cpu: list[dict], *, out_dir: Path, date: str, created: str,
+          until: str) -> list[Path]:
+    stem = f"{date}-{p.host_id}-v6-{p.label}-s{p.seed}-{p.endpoint}"
+    names = [(f"{stem}-draws", gpu, p.card.cuda_visible_devices)]
+    if not p.draws_only:
+        names.append((f"{stem}-verify", cpu, None))
+    paths = [out_dir / f"{n}.toml" for n, _j, _c in names]
+    for path in paths:
+        if path.exists():
+            raise _die(f"{path} exists; a queue file is write-once (name a new date or remove it)")
+    note = _summary(p, gpu, cpu)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    env = f"SCMD_HOST={p.host_id}" + (f" CUDA_VISIBLE_DEVICES={p.card.cuda_visible_devices}"
+                                       if p.card.cuda_visible_devices else "")
+    for (name, jobs, cvd), path in zip(names, paths):
+        header = [f"{name} — generated by tools/v6_draw_queue.py; do not edit by hand, re-emit.",
+                  f"from {p.cwd}:",
+                  f"launch: {env} {p.python} -m scmd.pm.supervisor run --queue {path} "
+                  f"--log {p.data_root / 'pm' / ('queue-log-' + name + '.jsonl')}",
+                  f"check:  {env} {p.python} -m scmd.pm.supervisor check --live --queue {path}"]
+        path.write_text(render(name=name, created=created, until=until, host_id=p.host_id, cvd=cvd,
+                               header=header, note=note, jobs=jobs) + "\n", "utf-8")
+    return paths
+
+
+def build_parser() -> argparse.ArgumentParser:
+    ap = argparse.ArgumentParser(prog="tools/v6_draw_queue.py", description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--config", required=True, help="the ARM's config (configs/pilot40m-v6-*.toml)")
+    ap.add_argument("--set", action="append", default=[], help="config override k=v (beside seed=)")
+    ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--run", required=True, help="the arm's TRUNK run id (the 1x branch is <run>-cd1x)")
+    ap.add_argument("--run-1x", default="", help="the 1x branch's run id (default <run>-cd1x)")
+    ap.add_argument("--endpoint", required=True, choices=("1x", "3x"))
+    ap.add_argument("--host", default=os.environ.get("SCMD_HOST") or socket.gethostname(),
+                    help="the CARD's host id (config/fleet.toml); every GPU job of the file is its")
+    ap.add_argument("--label", default="", help="the arm label when the stanza's arms_by_tier lacks the tier")
+    ap.add_argument("--stage", default="", help="the stanza scored against (default S50 for 1x, S50b for 3x)")
+    ap.add_argument("--gates", default=DEFAULT_GATES)
+    ap.add_argument("--draw-stage", default="", help="v5e-draw/v5e-ptr --stage (default --stage); must be in "
+                                                       "the signed config/gates.toml")
+    ap.add_argument("--population", default=DEFAULT_POPULATION)
+    ap.add_argument("--campaign", default="", help=f"default <host data_root>/data/{CAMPAIGN_DIR}")
+    ap.add_argument("--release", required=True)
+    ap.add_argument("--database-id", default="")
+    ap.add_argument("--scmd-bench", required=True)
+    ap.add_argument("--spec", required=True)
+    ap.add_argument("--tree-sidecar", default="")
+    ap.add_argument("--controls", choices=("auto", "yes", "no"), default="auto")
+    ap.add_argument("--floor", choices=("auto", "yes", "no"), default="auto")
+    ap.add_argument("--ptr16", choices=("auto", "yes", "no"), default="auto")
+    ap.add_argument("--x087", choices=("auto", "yes", "no"), default="auto")
+    ap.add_argument("--parallel-companion", choices=("yes", "no"), default="yes")
+    ap.add_argument("--ptr-temperature", type=float, default=PTR_TEMPERATURE)
+    ap.add_argument("--ptr-slots-min", type=int, default=PTR_SLOTS_MIN)
+    ap.add_argument("--bridge-reference", default=BRIDGE_REFERENCE)
+    ap.add_argument("--bridge-reference-sampler", default="")
+    ap.add_argument("--no-bridge", action="store_true")
+    ap.add_argument("--r9", default="", help="v5e-score --r9 {arm: bool} (R9 at construction)")
+    ap.add_argument("--verify-jobs", type=int, default=6)
+    ap.add_argument("--draws-only", action="store_true")
+    ap.add_argument("--python", default="", help="the interpreter jobs run under (default: fleet remote_python)")
+    ap.add_argument("--bench-python", default="", help="scmd-bench's interpreter (default: fleet remote_python)")
+    ap.add_argument("--cwd", default="", help="the checkout jobs run from (default: this one, on its own machine)")
+    ap.add_argument("--out-dir", default=str(REPO / "plan" / "queue"))
+    ap.add_argument("--date", default="")
+    ap.add_argument("--created-at", default="")
+    ap.add_argument("--until", default="", help="the horizon (default created + 21 days)")
+    return ap
+
+
+def main(argv: Sequence[str] | None = None) -> list[Path]:
+    from scmd.train.metrics import utc_epoch, utc_stamp
+
+    a = build_parser().parse_args(list(argv) if argv is not None else None)
+    created = a.created_at or utc_stamp()
+    until = a.until or utc_stamp(utc_epoch(created) + 21 * 86400)
+    date = a.date or created[:10]
+    plan = resolve(a)
+    out_dir = Path(a.out_dir)
+    check_one_card(plan, out_dir)
+    gpu, cpu = build_jobs(plan)
+    paths = write(plan, gpu, cpu, out_dir=out_dir, date=date, created=created, until=until)
+    for p in paths:
+        print(p)
+    return paths
+
+
+if __name__ == "__main__":
+    main()
