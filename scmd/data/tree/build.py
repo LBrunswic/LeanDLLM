@@ -152,13 +152,34 @@ def _byte_shifter(reps: Sequence[tuple[int, int, bytes]]):
     return f
 
 
+def _copy_tree(t: Any) -> Any:
+    """A deep copy of a syntax tree (nested lists and dicts of scalars), ITERATIVELY. `copy.deepcopy`
+    recurses once per level, and v6 trees are deeper than the interpreter's limit: the first v6b
+    sidecar build (2026-10-26) died here, in pass 1, on R1's dense renaming."""
+    if not isinstance(t, (list, dict)):
+        return t
+    root: Any = [] if isinstance(t, list) else {}
+    stack = [(t, root)]
+    while stack:
+        src, dst = stack.pop()
+        items = src.items() if isinstance(src, dict) else enumerate(src)
+        for k, x in items:
+            y = ([] if isinstance(x, list) else {}) if isinstance(x, (list, dict)) else x
+            if isinstance(dst, dict):
+                dst[k] = y
+            else:
+                dst.append(y)
+            if y is not x:
+                stack.append((x, y))
+    return root
+
+
 def dense_rename(r: dict, repl: Sequence[Sequence]) -> dict:
     """A NEW tree row: `repl` (`[[start, end, old, new], ...]` in code points of the row's proof text,
     `src` from the byte `proof_off`) applied to `src`, to every leaf it falls in, and to every byte
     offset in `syntax`, `refs` and `term_ranges`. Raises `leaves.Refusal("dense_map_refused")` when
     the text at a substitution is not the map's `old` (a stale map), two substitutions overlap, or one
     is not whole inside a single leaf whose spelling is its source text."""
-    import copy
     if not repl:
         return r
     off = int(r["proof_off"])
@@ -211,7 +232,7 @@ def dense_rename(r: dict, repl: Sequence[Sequence]) -> dict:
     out = dict(r)
     out["src"] = nb.decode("utf-8")
     if r.get("syntax") is not None:
-        out["syntax"] = copy.deepcopy(r["syntax"])
+        out["syntax"] = _copy_tree(r["syntax"])
         walk(out["syntax"])
     if r.get("refs") is not None:
         out["refs"] = [[*x[:2], f(x[2]), f(x[3]), *x[4:]] if len(x) >= 4 else list(x) for x in r["refs"]]
@@ -281,8 +302,15 @@ def p1_file(path: str) -> C.SlotStats:
 
 _G: dict[str, Any] = {}
 
+#: The recursion limit every pass runs under. The passes walk the syntax tree recursively (canon,
+#: leaves, render, flatten), and v6's deepest trees pass Python's default 1,000 frames; this figure is
+#: the one `flatten_example` already raised it to for its own walk, now set once per pass worker (and
+#: in process) so no pass meets a deep tree under the default (2026-10-26, the first v6b build).
+RECURSION_LIMIT = 10_000
+
 
 def _init(state: dict) -> None:
+    sys.setrecursionlimit(max(sys.getrecursionlimit(), RECURSION_LIMIT))
     _G.update(state)
 
 
@@ -385,7 +413,7 @@ def flatten_example(root: L.ENode, vocab):
             prev = u
         return v
 
-    sys.setrecursionlimit(max(sys.getrecursionlimit(), 10000))
+    sys.setrecursionlimit(max(sys.getrecursionlimit(), RECURSION_LIMIT))
     visit(root, -1, 0, -1)
     return cols, spans
 
@@ -833,7 +861,7 @@ def _run_pass(jobs: int, state: dict, fn: Callable, files: Sequence[str], chunks
     reset to `state` first so nothing a previous pass or build cached (a `Shard2`) leaks in."""
     if int(jobs) == 1:
         _G.clear()
-        _G.update(state)
+        _init(state)
         for f in files:
             yield fn(f)
         return
