@@ -537,9 +537,10 @@ def check_sampler_args(args: argparse.Namespace) -> bool:
 
 
 def check_stageb_args(args: argparse.Namespace) -> None:
-    """Stage B's draw flags (doc/stage-b-prereg-2026-10-24.md), ported for WP-S1's measurement
-    contract (M4), refused up front where they cannot mean what they say — never ignored. Every one
-    is inert at its default (`tests/unit/test_stageb_inert.py`).
+    """Stage B's draw flags (the Stage-B pre-registration, branch v6/stage-b-probes at 7972732; its
+    document is on that branch), ported for WP-S1's measurement contract (M4), refused up front where
+    they cannot mean what they say — never ignored. Every one is inert at its default
+    (`tests/unit/test_stageb_inert.py`).
 
     `--record-ids` records a canvas per draw (`v5e_draw.id_fields`) — the confidence sampler's,
     `--sampler ar`'s (X-074: `ArSampler.resolved_at` is the position index, so the fields read
