@@ -1160,3 +1160,22 @@ tree corrupt row, tt-score's policy refusal. *Recorded only (R22 option A):* WPM
 accepts any value; no v6 spec sets it), WPM-053 (the cst2k_v6 card keeps v5e literals; re-stamping would move
 every config hash; the tool no longer reproduces base id 758f125b), WPM-064 (view-code comments say hidden
 core / H 512; v6 shows the core at H 1,024).
+
+**Phase 3 — the v6b re-pin (2026-10-26).** The v6b encode view r2 was built 03:55:48Z from 769e45c (11 h 21 min;
+peak RSS 33.9 GB against v6a's 19.7 GB; r1's SIGSEGV at row ~580k did not recur on the same code and CPUs, which
+points at node1's hardware — WP-O's `diag/DIAG.md`, Memtest86+ still owed). Its manifest's `view.code_sha` is
+the freeze literal `0f8b29da…`, so `view_code_same` is true. Linked as `/data/scmd/shards/corpus_v6b_ml_view`
+(`corpus_v6_ml_view` still names v6a). WP-P7 (merged `a7974c4`; report `/data/scmd/scratch/v6/wp-p/p7/REPORT.md`)
+re-pinned every v6 config: 529,986 trainable rows (the view ships 556,042 and holds out 26,056 = 4,098 evaluated +
+21,958 `held`), `splits_sha256 687e80a6…`, `epoch_schedule(529986, 64)` = spe 8,282, 1x at epoch 30 (248,460,
+−1.52% vs v5e), 3x at 90 (745,380), branch from 231,896, epoch 16 = 132,512; A1 201,912 rows; A8's caps 4,969 /
+24,846 / 49,692 / 124,230 (its earliest trigger moves 9,000 → 8,000); quotas 235/171/65/247/282. The population
+fixture was re-derived in place (equal field for field to the build's `eval_populations_v6b.json`; the bridge's
+793 identical keys unchanged) and `ambient500.json` regenerated (byte-identical to the build's). All 10 v6 config
+hashes move, the other 61 do not. Full suite 7,004 passed + the deterministic `test_model_tree[over0]`; an a0
+real-view fit smoke on v6b ok. R1's forward tree maps were built on the v6b release from the v6a dump
+(`/data/scmd/scratch/v6/tree/v6b/tree-maps.jsonl`: 846,082 rows, 88,311 renamed, 723 underivable — refused at
+the sidecar build, as are rows whose view text differs from the tree, `respell_mismatch`). Still owed from
+WP-O's checklist: the noise basis for A8's 0.75% trigger on the v6b union (now ~54% module-drawn init/std rows)
+and a module-cluster bootstrap for the module-level slices; `doc/s50-signing-package-2026-10-24.md:90` states
+v6a's epochs.

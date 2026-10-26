@@ -215,7 +215,7 @@ Common rules for every row (the maintainer's rulings of 2026-10-19, rounds 1–3
   pre-flight, tree policy `sequential` refused otherwise, P2M verifier 64 GB, `native` narrowed). WP-M's
   hardening and the S50 signing package are merged; the view code is frozen at 769e45c, the v6b build's
   checkout (`tests/unit/test_view_code_frozen_v6b.py`), so a v6b launch reads `view_code_same = True`.
-  **The launch path, per arm:** (1) the v6b re-pin once the v6b view lands (`data.view_id`,
+  **The launch path, per arm:** (1) the v6b re-pin — DONE 2026-10-26 (WP-P7, gen1 `a7974c4`) (`data.view_id`,
   `data.n_examples`, then every schedule literal from `epoch_schedule` — a config test goes red until both
   move; A1's kept rows and A1b's `n`; the population fixture, ambient core, draft `populations_sha`);
   (2) the 400-step GPU pre-flight, `plan/queue/2026-10-27-node1-v6-preflights.toml` re-emitted with
@@ -233,10 +233,13 @@ Common rules for every row (the maintainer's rulings of 2026-10-19, rounds 1–3
   64)` is the rule and every v6 config's literals are held to it by test: spe = ceil(n/64); the 1x read is
   the epoch nearest v5e's 252,300-step budget (E1), the 3x read three times it (E3); the cooldown round(E1/15)
   epochs with `decay_frac = c1/E1` for the trunk and the 1x branch; one checkpoint per epoch (`keep_all`).
-  On the v6a encode view (552,219 rows): spe 8,629, E1 29 (250,241 steps, −0.82% vs v5e), E3 87 (750,723),
-  the 1x branch from `step_00232983` (epoch 27) with `--set run.epochs=29 --set
-  optim.schedule_total_steps=250241 --stop-at-step 250241 --run-id <arm>-cd1x`; epoch 16 = 138,064. The
-  v6b re-pin moves all of these. The branch's last checkpoint is a whole-epoch headline
+  **Pinned on the v6b encode view (WP-P7, 2026-10-26: `corpus_v6b_ml_view`, `view_id 6e3dd3e5…`, 529,986
+  trainable rows, `splits_sha256 687e80a6…`):** spe 8,282, E1 30 (248,460 steps, −1.52% vs v5e), E3 90
+  (745,380, decay from 695,688), the 1x branch from `step_00231896` (epoch 28) with `--set run.epochs=30
+  --set optim.schedule_total_steps=248460 --stop-at-step 248460 --run-id <arm>-cd1x`; epoch 16 = 132,512.
+  A1 keeps 201,912 rows (A1b's `n`), A8's caps are 4,969 / 24,846 and 49,692 / 124,230, and the in-loop
+  quotas are 235 / 171 / 65 / 247 / 282 over the evaluated pools 961 / 702 / 267 / 1,011 / 1,157. (On the
+  v6a encode view the same rule gave 8,629 / 29 / 87 — superseded.) The branch's last checkpoint is a whole-epoch headline
   (`epochs_completed == run_epochs`); the trunk's own epoch-29 checkpoint is not, and must not be drawn
   beside the branch's (the launcher refuses it). (Superseded: r4's 756,900 / 235,480 / 252,300 / every
   8,410 — no read was a whole epoch, WP-M V12-01.)
