@@ -1617,6 +1617,144 @@ def verdict_rule(path: str | Path, role: str, lines: Mapping[str, int] | None = 
             "based": int(lines.get("based", 0))}
 
 
+# ══ WP-S1: the measurement contract's inputs to v5e-score ═════════════════════════════════════════
+#: Where each view's decoded GOLD texts sit under `controls/<slice>/` (R11's per-view controls): the
+#: text view's `--gold` job, A6's `--sampler dv --gold` job, and the tree control's prints. M1's
+#: non-gold pass@32 reads an arm's draws against its OWN view's gold.
+GOLD_TEXT_SOURCES: Mapping[str, str] = {"text": "gold/draws.jsonl", "dv": "dv_gold/draws.jsonl",
+                                        "tree": "tree_gold/prints.jsonl"}
+#: the C1 companion's campaign-shaped subtree (M2), drawn by `tools/v6_draw_queue.py`
+COMPANION_DIR = ("aux", "c1")
+
+
+def load_gold_texts(path: str | Path) -> dict[str, str]:
+    """`{target: decoded gold text}` from a `--gold` draw job (`text`) or a tree control's
+    `prints.jsonl` (`printed`, status printed); {} when absent."""
+    p = Path(path)
+    if not p.is_file():
+        return {}
+    out: dict[str, str] = {}
+    for line in p.read_text("utf-8").splitlines():
+        if not line.strip():
+            continue
+        r = json.loads(line)
+        txt = r.get("text") if "text" in r else (r.get("printed") if r.get("status") == "printed" else None)
+        if txt is not None and r.get("target") is not None:
+            out.setdefault(str(r["target"]), str(txt))
+    return out
+
+
+def job_canvas(man: Mapping[str, Any]) -> int | None:
+    """The proof canvas a job drew on: its checkpoint's model tier's `Ly` (every v5e/v6 draw is on the
+    model's full canvas); None when the tier is not registered here."""
+    from scmd.model.scmd import TIERS
+    tier = TIERS.get(str((man.get("checkpoint") or {}).get("model_tier") or ""))
+    return None if tier is None or getattr(tier, "tree", False) else int(tier.ly)
+
+
+def contract_inputs(args: argparse.Namespace, camp: Path, pkey: str, pop: Mapping[str, Any],
+                    jobs: Sequence[Any], verdicts: Any, gate: Mapping[str, Any]) -> tuple[dict, list[Path]]:
+    """`(detail additions, input files)` for a stanza that declares `measurement_contract` (WP-S1):
+    the slice's strata (`--strata`, default `<campaign>/strata/<slice>.json`, refused for another
+    population; absent -> `strata_error`), A6's own strata (`strata/dv_<slice>.json`, its gold length),
+    the decoded gold texts per view (`--gold-texts` overrides the text view's), each non-ablated job's
+    `contract.JobStats` (`Job.contract`, one streaming pass over its draws), the C1 companion jobs
+    (`aux/c1/`) and the refreshed floor (`floor/<slice>/refresh/floor.json`). Nothing here runs when
+    the stanza does not declare the contract."""
+    from scmd.eval import contract as K
+    from scmd.eval import strata as ST
+    from scmd.eval.v5e_draw import read_draws
+    from scmd.eval.v5e_score import label_jobs, verdict_of
+
+    det: dict[str, Any] = {}
+    files: list[Path] = []
+    sp = Path(str(getattr(args, "strata", "") or "") or ST.strata_path(camp, pkey))
+    files.append(sp)
+    try:
+        det["strata"] = K.load_strata(sp, names_sha256=pop["sha"], slice_key=pkey)
+    except K.ContractError as exc:
+        det["strata"], det["strata_error"] = None, str(exc)
+    dvp = ST.strata_path(camp, pkey, "dv_")
+    if dvp.is_file():
+        files.append(dvp)
+        dv = K.load_strata(dvp, names_sha256=pop["sha"], slice_key=pkey)
+        det["dv_strata_gold_len"] = {t: int(r["gold_len"]) for t, r in dv["targets"].items()}
+        det["dv_vocab_size"] = dv.get("vocab_size")
+    base = camp / "controls" / pkey
+    gold_paths = {k: base / v for k, v in GOLD_TEXT_SOURCES.items()}
+    if str(getattr(args, "gold_texts", "") or ""):
+        gold_paths["text"] = Path(args.gold_texts)
+    gold = {k: load_gold_texts(p) for k, p in gold_paths.items()}
+    files += [p for p in gold_paths.values()]
+    strata = det["strata"]
+    if strata is not None:
+        for j in jobs:
+            if j.ablation is not None or not j.source_dir:
+                continue
+            kind = K.job_kind(j.manifest)
+            view = "dv" if kind == "dv" else "tree" if kind == "tree" else "text"
+            vocab = det.get("dv_vocab_size") if kind == "dv" else strata.get("vocab_size")
+            j.contract = K.job_stats(read_draws(Path(j.source_dir) / "draws.jsonl"),
+                                     verdict=lambda r: verdict_of(verdicts, r),
+                                     targets=strata["targets"], kind=kind, canvas=job_canvas(j.manifest),
+                                     vocab_size=vocab, core=list(j.manifest.get("core") or []),
+                                     gold_texts=gold[view], keep=pop["names"])
+    cdir = camp.joinpath(*COMPANION_DIR)
+    det["companion_jobs"] = []
+    if (cdir / "draws").is_dir():
+        cj = load_jobs(cdir, verdicts, population_sha=pop["sha"])
+        if cj:
+            label_jobs(cj, gate)
+            det["companion_jobs"] = cj
+            for j in cj:
+                files += [Path(j.source_dir) / "draws.jsonl", Path(j.source_dir) / "manifest.json"]
+    rp = refresh_floor_path(camp, pkey)
+    files.append(rp)
+    if rp.is_file():
+        fr = json.loads(rp.read_text("utf-8"))
+        if fr.get("population_sha") and fr["population_sha"] != pop["sha"]:
+            det["floor_refresh"] = None
+            det["floor_refresh_error"] = (f"{rp} was measured on population {str(fr['population_sha'])[:16]}, "
+                                          f"not {pop['sha'][:16]}")
+        else:
+            det["floor_refresh"] = fr
+    else:
+        det["floor_refresh"] = None
+    return det, files
+
+
+def contract_per_target(names: Sequence[str], floor_hit: set, detail: Mapping[str, Any],
+                        jobs: Sequence[Any]) -> list[dict[str, Any]]:
+    """`per_target_contract.jsonl` (WP-S1): per target its strata (bucket, gold length, twins), both
+    floors, and per job column (`per_target.jsonl`'s names) the contract's counts — `per_target.jsonl`
+    itself is untouched."""
+    strata = detail.get("strata") or {}
+    tg = strata.get("targets") or {}
+    rhit = set((detail.get("floor_refresh") or {}).get("reachable") or [])
+    out = []
+    for t in names:
+        st = tg.get(t)
+        rec: dict[str, Any] = {"target": t, "floor": t in floor_hit, "floor_refresh": t in rhit,
+                               "strata": None if st is None else {
+                                   "bucket": st["bucket"], "gold_len": st["gold_len"], "twin": st["twin"],
+                                   "module": st["module"], "n_gold_citations": len(st["gold_citations"])}}
+        for j in jobs:
+            if j.contract is None:
+                continue
+            s = j.contract.per_target.get(t)
+            if s is None:
+                continue
+            rec[f"{j.label}.seed{j.seed}.{j.checkpoint_key}"] = {
+                "n": s.n, "c": s.c, "c_nongold": None if s.c_nongold < 0 else s.c_nongold,
+                "nonterm": s.nonterm, "canvas_fill": s.canvas_fill, "eos": s.eos, "loops": s.loops,
+                "decode_errors": s.dec_err, "n_real_mean": round(sum(s.n_real) / s.n, 3) if s.n else None,
+                "nptr_mean": round(sum(s.nptr) / s.n, 3) if s.n else None,
+                "ptr_recall": round(s.rec_sum / s.rec_n, 6) if s.rec_n else None,
+                "ptr_precision": round(s.prec_sum / s.prec_n, 6) if s.prec_n else None}
+        out.append(rec)
+    return out
+
+
 def cmd_v5e_score(args: argparse.Namespace) -> int:
     """`v5e-score`; a `VerifyError` from the verdict layer (a sidecar that disagrees with its file's
     bytes, a two-part lookup two BASEs answered differently) is a refusal with its message, never a
@@ -1707,6 +1845,16 @@ def _cmd_v5e_score(args: argparse.Namespace) -> int:
                    cbase / f"{kind}.verdicts.jsonl"]
     inputs += [floor_p, tgc, tcc] + ([Path(bref)] if bref else [])
     inputs += sorted((camp / "ptr").glob("*.json")) if (camp / "ptr").is_dir() else []
+    # WP-S1: the measurement contract's inputs, read and hashed ONLY when the stanza declares it
+    from scmd.eval.v5e_score import CONTRACT_KEY
+    if gate.get(CONTRACT_KEY):
+        from scmd.eval.contract import ContractError
+        try:
+            cdet, cfiles = contract_inputs(args, camp, pkey, pop, jobs, verdicts, gate)
+        except (ScoreError, ContractError) as exc:
+            raise SystemExit(f"v5e-score: {exc}") from exc
+        detail.update(cdet)
+        inputs += cfiles
     detail["provenance"] = provenance_of(inputs, root=camp)
     # S50 #20: the accept rule of every verdict file read (the stanza's `verify_citations` reads it)
     from scmd.eval.v5e_score import ACCEPT_RULE_KEY
@@ -1754,6 +1902,11 @@ def _cmd_v5e_score(args: argparse.Namespace) -> int:
     with open(out / "per_target.jsonl", "w", encoding="utf-8") as fh:
         for rec in per_target:
             fh.write(json.dumps(rec, sort_keys=True) + "\n")
+    if gate.get(CONTRACT_KEY):
+        # WP-S1: the contract's per-target table, BESIDE per_target.jsonl (which is untouched)
+        with open(out / "per_target_contract.jsonl", "w", encoding="utf-8") as fh:
+            for rec in contract_per_target(pop["names"], floor_hit, detail, jobs):
+                fh.write(json.dumps(rec, sort_keys=True) + "\n")
     summary = {"measurements": rows, "n_jobs": len(jobs), "verdict_files": [str(p) for p in vfiles],
                "conflicts": conflicts[:50], "population_sha": pop["sha"], "population_key": pkey,
                "population_final": pop["final"], "floor": str(floor_p) if floor else None}
@@ -2081,6 +2234,13 @@ def register(sub: Any) -> None:
                         "--source sidecar --corrupt K's control.json; default "
                         "<campaign>/controls/<slice>/tree_corrupt/control.json). A tree arm is UNREAD "
                         "without one that accepts no near miss and answers every one")
+    p.add_argument("--strata", default="",
+                   help="WP-S1: the slice's v5e-strata document (default <campaign>/strata/<slice>.json); "
+                        "read only when the stanza declares measurement_contract")
+    p.add_argument("--gold-texts", default="",
+                   help="WP-S1: the decoded gold texts M1's non-gold pass@32 reads for the text view's arms "
+                        "(default <campaign>/controls/<slice>/gold/draws.jsonl; a v5e campaign: "
+                        "s43f_v1/controls/none/gold/draws.jsonl)")
     p.add_argument("--out", default="", help="default <campaign>/score")
     p.set_defaults(func=cmd_v5e_score)
 
