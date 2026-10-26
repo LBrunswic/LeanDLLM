@@ -165,27 +165,45 @@ def test_m2_and_m6_are_read_when_their_inputs_exist(tmp_path):
     (rf / "floor.json").write_text(json.dumps({"reachable": [names[3], names[4], names[5]], "battery": ["by grind"],
                                                "per_tactic": {"by grind": 3}, "population_sha": P.names_sha(names),
                                                "n_unverified": 0, "battery_name": "refresh"}))
-    # the C1 companion: a copy of a0's and a4's headline jobs under aux/c1/
-    import shutil
-    for arm in ("a0", "a4"):
+    # the C1 companion, as the queue draws it: a0's and a4's checkpoints under C1 into aux/c1/draws/, its
+    # OWN texts verified into aux/c1/verdicts/ (never the main verdicts/): a0 solves 2 of 40, a4 6
+    from scmd.eval.passk import pass_at_k
+    solved = {"a0": 2, "a4": 6}
+    for arm, k in solved.items():
         src = next((camp / "draws" / arm / "seed1").glob("epoch*[0-9]"))
         dst = camp / "aux" / "c1" / "draws" / arm / "seed1" / src.name
-        shutil.copytree(src, dst)
-        man = json.loads((dst / "manifest.json").read_text())
+        dst.mkdir(parents=True)
+        man = json.loads((src / "manifest.json").read_text())
         man["sampler"] = {"class": "ConfidenceSampler", "steps": 32, "temperature": 0.7,
                           "schedule_domain": "eligible"}
         (dst / "manifest.json").write_text(json.dumps(man))
+        rows_, vs = [], []
+        for t in names:
+            for j in range(40):
+                txt = f":= c1 {arm} {t} {j}"
+                rows_.append({"target": t, "draw": j, "text": txt, "proof_sha": proof_sha(txt),
+                              "decode_error": None, "base": "c1base0000000000"})
+                vs.append({"target": t, "proof_sha": proof_sha(txt), "base": "c1base0000000000",
+                           "verdict": "accepted" if j < k else "rejected"})
+        (dst / "draws.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows_))
+        vd = camp / "aux" / "c1" / "verdicts" / arm / "seed1" / src.name
+        vd.mkdir(parents=True)
+        (vd / "mathlib.jsonl").write_text("".join(json.dumps(v) + "\n" for v in vs))
     rc, rows = _score(argv, tmp_path / "o")
     m6 = rows["eval.s50_m6_floor_refreshed.mathlib"]["measured"]
     assert (m6["default"], m6["refreshed"], m6["union"], m6["only_refreshed"]) == (4, 3, 6, 2)
     p6 = rows["eval.s50_m6_pass32_refreshed.mathlib"]["measured"]
     assert p6["n_targets"] == 34 and p6["by_arm"]["a4.seed1"]["gain_vs_a0"]["n_targets"] == 34
     m2 = rows["eval.s50_m2_second_sampler"]["measured"]
-    assert m2["sampler"] == ["confidence/steps=32/T=0.7/domain=eligible"] or "eligible" in m2["sampler"][0]
-    assert m2["by_arm"]["a4.seed1"]["sign_agrees_with_primary"] is True
+    assert len(m2["sampler"]) == 1 and "eligible" in m2["sampler"][0]
     assert set(m2["by_arm"]) == {"a0.seed1", "a4.seed1"}
+    assert m2["by_arm"]["a4.seed1"]["pass32"] == pytest.approx(round(pass_at_k(40, 6, 32), 6))
+    assert m2["by_arm"]["a0.seed1"]["pass32"] == pytest.approx(round(pass_at_k(40, 2, 32), 6))
+    assert m2["by_arm"]["a4.seed1"]["gain_vs_a0"]["mean"] > 0
+    assert m2["by_arm"]["a4.seed1"]["sign_agrees_with_primary"] is True
     prov = rows["eval.s50_input_sha256"]["measured"]["files"]
-    assert any(p.startswith("aux/c1/") for p in prov) and any(p.endswith("refresh/floor.json") for p in prov)
+    assert any(p.startswith("aux/c1/draws/") for p in prov) and any(p.startswith("aux/c1/verdicts/") for p in prov)
+    assert any(p.endswith("refresh/floor.json") for p in prov)
     assert any(p.startswith("strata/") for p in prov)
 
 

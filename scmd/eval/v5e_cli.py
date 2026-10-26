@@ -1653,14 +1653,16 @@ def job_canvas(man: Mapping[str, Any]) -> int | None:
 
 
 def contract_inputs(args: argparse.Namespace, camp: Path, pkey: str, pop: Mapping[str, Any],
-                    jobs: Sequence[Any], verdicts: Any, gate: Mapping[str, Any]) -> tuple[dict, list[Path]]:
+                    jobs: Sequence[Any], verdicts: Any, gate: Mapping[str, Any],
+                    vfiles: Sequence[Path] = ()) -> tuple[dict, list[Path]]:
     """`(detail additions, input files)` for a stanza that declares `measurement_contract` (WP-S1):
     the slice's strata (`--strata`, default `<campaign>/strata/<slice>.json`, refused for another
     population; absent -> `strata_error`), A6's own strata (`strata/dv_<slice>.json`, its gold length),
     the decoded gold texts per view (`--gold-texts` overrides the text view's), each non-ablated job's
     `contract.JobStats` (`Job.contract`, one streaming pass over its draws), the C1 companion jobs
-    (`aux/c1/`) and the refreshed floor (`floor/<slice>/refresh/floor.json`). Nothing here runs when
-    the stanza does not declare the contract."""
+    (`aux/c1/`, joined to the campaign's verdicts AND the companion's own, `aux/c1/verdicts/**`, where
+    the queue's C1 verify writes them) and the refreshed floor (`floor/<slice>/refresh/floor.json`).
+    Nothing here runs when the stanza does not declare the contract."""
     from scmd.eval import contract as K
     from scmd.eval import strata as ST
     from scmd.eval.v5e_draw import read_draws
@@ -1702,7 +1704,15 @@ def contract_inputs(args: argparse.Namespace, camp: Path, pkey: str, pop: Mappin
     cdir = camp.joinpath(*COMPANION_DIR)
     det["companion_jobs"] = []
     if (cdir / "draws").is_dir():
-        cj = load_jobs(cdir, verdicts, population_sha=pop["sha"])
+        # the companion's verdicts sit under ITS subtree (the queue's C1 verify writes aux/c1/verdicts/);
+        # it is joined to the union of the campaign's and its own
+        cvf = sorted((cdir / "verdicts").rglob("*.jsonl")) if (cdir / "verdicts").is_dir() else []
+        cver = verdicts
+        if cvf:
+            from scmd.lean.v5e_verify import read_verdicts
+            cver = read_verdicts([*vfiles, *cvf])[0]
+            files += cvf
+        cj = load_jobs(cdir, cver, population_sha=pop["sha"])
         if cj:
             label_jobs(cj, gate)
             det["companion_jobs"] = cj
@@ -1850,7 +1860,7 @@ def _cmd_v5e_score(args: argparse.Namespace) -> int:
     if gate.get(CONTRACT_KEY):
         from scmd.eval.contract import ContractError
         try:
-            cdet, cfiles = contract_inputs(args, camp, pkey, pop, jobs, verdicts, gate)
+            cdet, cfiles = contract_inputs(args, camp, pkey, pop, jobs, verdicts, gate, vfiles)
         except (ScoreError, ContractError) as exc:
             raise SystemExit(f"v5e-score: {exc}") from exc
         detail.update(cdet)
