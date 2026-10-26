@@ -34,6 +34,18 @@ from scmd.model.scmd import MICRO_V6, PILOT_V6, SMALL_V6, TIERS, Scmd, ScmdConfi
 V, K, H, ROLES = 64, 10, 16, 5
 
 
+@pytest.fixture(autouse=True)
+def _one_thread():
+    """One intra-op thread: these models are tiny, and a 12-thread pool on node1 under a view build
+    costs them an order of magnitude (`test_train_v6_mgraph_probe` measured 30x)."""
+    n = torch.get_num_threads()
+    torch.set_num_threads(1)
+    try:
+        yield
+    finally:
+        torch.set_num_threads(n)
+
+
 def cfg(**kw: Any) -> ScmdConfig:
     base: dict[str, Any] = {"vocab_size": V, "d": 24, "h": 2, "n_enc": 1, "n_dec": 1, "lt": 12,
                             "ly": 10, "lp": 6, "k_max": K, "index_pool": H, "n_roles": ROLES,
