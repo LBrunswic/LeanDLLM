@@ -72,6 +72,11 @@ class DrawConfig:
     #: Deterministic per (target, card): the encoder's memory is a function of the example's shape
     #: (K, Lp) and the batch. Off (every [S43f] draw) keeps the manifest shape and the records.
     oom_halve: bool = False
+    #: Stage B (M4, STAGE-B-SCOPE §2.5): each flat draw also records its canvas's structure
+    #: (`id_fields`): `ids` (the canvas cut after its first `<eos>`), `n_pad_interior` (on `ids`),
+    #: the batch's `steps_taken`, and — only when an `<eos>` exists — `first_eos`, `n_eos`,
+    #: `content_after_eos` and `eos_step`. Off (every earlier draw), a record is exactly what it was.
+    record_ids: bool = False
 
     def __post_init__(self) -> None:
         from scmd.model.syntax import MODES
@@ -79,12 +84,51 @@ class DrawConfig:
             raise DrawError(f"syntax must be one of {MODES}, got {self.syntax!r}")
 
     def as_dict(self) -> dict[str, Any]:
+        """The manifest's `draw` block. Every knob added after [S43f] is recorded only when it is
+        not its default, so a job drawn without it has the manifest every earlier job has."""
         d = asdict(self)
         if d["syntax"] == "off":
             del d["syntax"]
-        if not d["oom_halve"]:
-            del d["oom_halve"]
+        for k, off in _OFF.items():
+            if d[k] == off:
+                del d[k]
         return d
+
+
+#: `DrawConfig` fields that appear in `as_dict` only when set (their off values).
+_OFF: dict[str, Any] = {"oom_halve": False, "record_ids": False}
+
+
+def id_fields(ids: Sequence[int], resolved_at: Sequence[int], steps_taken: int, *,
+              v_out: int) -> dict[str, Any]:
+    """`DrawConfig.record_ids`'s fields for one canvas, by `scmd.eval.smoke.structural_row`'s
+    definitions (one definition for the smoke dump and the draw record).
+
+    `ids` is the canvas cut after its first `<eos>` (inclusive), or the whole canvas when there is
+    none — the region every consumer decodes. `n_pad_interior` (`<pad>` strictly inside the live
+    region: what the decoder deletes without trace, a splice) is counted ON `ids`, so it is
+    recomputable from the record and a position right of the first `<eos>` never counts: no
+    consumer reads one, and under `compact` a done row's positions there are committed from a
+    constant stand-in rather than the model (and under early exit, pad-filled without a model call;
+    `SamplerConfig.early_exit` / `compact`). Present only when the canvas holds an `<eos>`:
+    `first_eos`, `n_eos` and `content_after_eos` — by definition read on the FULL canvas, right of
+    the first `<eos>`, so a MODEL quantity only for a draw run without `compact` — and `eos_step`,
+    the step the first `<eos>` was committed at (`Sampled.resolved_at`). `steps_taken` is the
+    batch's."""
+    from scmd.eval.smoke import structural_row
+
+    ids = [int(x) for x in ids]
+    row = structural_row(ids, vocab_size=int(v_out))
+    out: dict[str, Any] = {"steps_taken": int(steps_taken)}
+    if "first_eos" in row:
+        f = int(row["first_eos"])
+        out.update(first_eos=f, n_eos=int(row["n_eos"]),
+                   content_after_eos=int(row["content_after_eos"]), eos_step=int(resolved_at[f]))
+        ids = ids[:f + 1]
+        row = structural_row(ids, vocab_size=int(v_out))
+    out["n_pad_interior"] = int(row["n_pad_interior"])
+    out["ids"] = ids
+    return out
 
 
 def view_grammar(tok: Any, layout: Any, slot_consts: Sequence[int], core: Sequence[Any]) -> Any:
@@ -270,7 +314,8 @@ def draw_target(model: Any, src: Any, key: str, row: int, cfg: DrawConfig, *, sa
                                         load=(cfg.load_seed, cfg.load_epoch)))
                 j += 1
             continue
-        for ids in res.y.tolist():
+        resolved = res.resolved_at.tolist() if cfg.record_ids else None
+        for bi, ids in enumerate(res.y.tolist()):
             real = [x for x in split_at_eos(ids) if x != PAD_ID]
             rec = {"target": key, "row": int(row), "c": int(a.const_id), "draw": j,
                    "n_real": len(real), "n_ptr": sum(1 for x in real if x >= lay.v_out),
@@ -278,6 +323,8 @@ def draw_target(model: Any, src: Any, key: str, row: int, cfg: DrawConfig, *, sa
                    "text": None, "proof_sha": None, "decode_error": None,
                    **base_fields(a.const_id, a.slot_consts, src.asm.arm.core, layout=lay, used=real,
                                  load=(cfg.load_seed, cfg.load_epoch))}
+            if resolved is not None:
+                rec.update(id_fields(ids, resolved[bi], res.steps_taken, v_out=lay.v_out))
             try:
                 d = src.decode(ids, a, tok=tok, name_parts=name_parts, bare=bare)
                 rec["text"] = d.text
@@ -940,3 +987,4 @@ __all__ = ["BASE_FIELDS", "POINTER_EMISSION_FIELDS", "base_fields", "core_list",
            "LOAD_SEED", "device_identity", "draw_identity", "draw_target", "gold_text",
            "pointer_emission", "proof_sha", "read_draws", "rows_for", "run_draws", "target_seed",
            "tree_names", "tree_record"]
+__all__ += ["id_fields"]

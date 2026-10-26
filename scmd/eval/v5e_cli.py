@@ -535,6 +535,27 @@ def check_sampler_args(args: argparse.Namespace) -> bool:
     return True
 
 
+def check_stageb_args(args: argparse.Namespace) -> None:
+    """Stage B's draw flags (doc/stage-b-prereg-2026-10-24.md), ported for WP-S1's measurement
+    contract (M4), refused up front where they cannot mean what they say — never ignored. Every one
+    is inert at its default (`tests/unit/test_stageb_inert.py`).
+
+    `--record-ids` records a FLAT canvas per draw (`v5e_draw.id_fields`) — the confidence sampler's
+    and `--sampler ar`'s (X-074: `ArSampler.resolved_at` is the position index, so the fields read
+    alike). Refused under `--sampler tree` (no canvas: a tree is recorded instead) and `--sampler dv`
+    (A6's joint columns are drawn by `draw_target_dv`, which does not record them), and on the text
+    controls (`--gold`, `--gold-corrupt`), which decode the view's gold and sample nothing."""
+    sampler = str(getattr(args, "sampler", "confidence"))
+    controls = bool(getattr(args, "gold", False) or int(getattr(args, "gold_corrupt", 0) or 0))
+    if getattr(args, "record_ids", False):
+        if sampler in ("tree", "dv"):
+            raise SystemExit(f"--record-ids with --sampler {sampler}: only a flat sampler's canvas is "
+                             "recorded (tree records its tree; A6 is drawn by draw_target_dv)")
+        if controls:
+            raise SystemExit("--record-ids with --gold/--gold-corrupt: the text controls sample "
+                             "nothing, so there is no canvas to record")
+
+
 def tree_sampler(args: argparse.Namespace, src: Any, model: Any, vocab: Any,
                  dcfg: Any, tok: Any) -> tuple[Any, dict[str, Any]]:
     """`(TreeSampler, its manifest entry)` for a tree job. The layout is the source's (`IdLayout`)
@@ -673,6 +694,7 @@ def cmd_v5e_draw(args: argparse.Namespace) -> int:
 
     if args.threads:
         torch.set_num_threads(int(args.threads))
+    check_stageb_args(args)
     is_tree = check_sampler_args(args)
     is_ar = str(args.sampler) == "ar"
     is_dv = str(args.sampler) == "dv"
@@ -711,7 +733,8 @@ def cmd_v5e_draw(args: argparse.Namespace) -> int:
                         temperature=float(args.temperature), batch=int(args.batch),
                         draw_seed=int(args.draw_seed), load_seed=int(args.load_seed),
                         load_epoch=int(args.load_epoch), syntax=str(args.syntax),
-                        oom_halve=bool(getattr(args, "oom_halve", False)))
+                        oom_halve=bool(getattr(args, "oom_halve", False)),
+                        record_ids=bool(getattr(args, "record_ids", False)))
     # `run_tier` and `init_seed` say WHICH RUN drew the job — `arm` is the VIEW's D7 core arm, `none`
     # for every code-tree arm alike — so the code-tree scorer can assign it (`tt_score`). Additive:
     # `v5e-score` reads neither. `init_seed` is the --config's (a control loads no weights; a model
@@ -1814,6 +1837,11 @@ def register(sub: Any) -> None:
                         "K/V once for the replicated example (same function, not bitwise; measured)")
     p.add_argument("--oom-halve", action="store_true",
                    help="X-064: on CUDA OOM re-draw the target at half the batch (recorded per draw)")
+    p.add_argument("--record-ids", action="store_true",
+                   help="Stage B / WP-S1 (M4): each flat or AR draw also records its canvas — "
+                        "`ids` cut after the first <eos>, n_pad_interior, steps_taken, and "
+                        "first_eos / n_eos / content_after_eos / eos_step when an <eos> exists "
+                        "(v5e_draw.id_fields)")
     p.add_argument("--early-exit", action="store_true",
                    help="X-064: SamplerConfig.early_exit — stop a batch once every row's text up to "
                         "its first committed <eos> is final. EXACT (identical decoded draws and "
