@@ -1,15 +1,18 @@
-"""The committed encode spec (`config/views/v6a-ml-cst2k-encode.toml`, the view every gen-1 arm trains
-on) rebuilds the built view: built at this tree on the v6a release's first rows, every emitted example
-and every universe entry is byte-for-byte the one in `<shard_root>/corpus_v6_ml_view` (measure tier:
-it reads the release and the view). No other test builds this spec (WP-M V01-05; O3(a)).
+"""The committed encode spec of the view every gen-1 arm trains on (`config/views/v6b-ml-cst2k-encode.toml`
+since the v6b re-pin, WP-P7 — it was `v6a-ml-cst2k-encode.toml`, whose view nothing trains on any more)
+rebuilds the built view: built at this tree on the v6b release's first rows, every emitted example and
+every universe entry is byte-for-byte the one in `<shard_root>/<pilot40m-v6.toml's data.shard>` (measure
+tier: it reads the release and the view). No other test builds this spec (WP-M V01-05; O3(a)).
 
-The view's `code_sha` is NOT compared: the view was built at an earlier commit, and what this test
-pins is that the code here still produces its bytes. `SCMD_V6_ENCODE_REBUILD_ROWS` sets the release
-rows built (default 2,000, O3(a)'s figure; 600 rows took 196 s / 3.8 GB on node1's CPU).
+The view's `code_sha` is NOT compared here (`test_view_code_frozen_v6b.py` holds it): what this test
+pins is that the code here still produces the view's bytes. `SCMD_V6_ENCODE_REBUILD_ROWS` sets the
+release rows built (default 2,000, O3(a)'s figure; 600 rows took 196 s / 3.8 GB on node1's CPU);
+`SCMD_V6B_RELEASE` the release (default the v6b one, ruling D-B5).
 """
 from __future__ import annotations
 
 import os
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -17,9 +20,10 @@ import pytest
 pytestmark = pytest.mark.measure
 
 REPO = Path(__file__).resolve().parents[2]
-SPEC = REPO / "config" / "views" / "v6a-ml-cst2k-encode.toml"
-RELEASE = Path(os.environ.get("SCMD_V6A_RELEASE", "/data/scmd-bench/releases/v6a-59a84fd0825ec6e1"))
-SHARD = "corpus_v6_ml_view"
+SPEC = REPO / "config" / "views" / "v6b-ml-cst2k-encode.toml"
+RELEASE = Path(os.environ.get("SCMD_V6B_RELEASE", "/data/scmd-bench/releases-v6b/v6a-2a5b22d52b99f0da"))
+#: the view the configs pin, read from A0's base config (never restated)
+SHARD = tomllib.loads((REPO / "configs" / "pilot40m-v6.toml").read_text(encoding="utf-8"))["data"]["shard"]
 N_ROWS = int(os.environ.get("SCMD_V6_ENCODE_REBUILD_ROWS", "2000"))
 
 
@@ -41,6 +45,7 @@ def test_the_encode_spec_rebuilds_the_built_views_first_rows(host_cfg, artifact_
     spec = ViewSpec2.load(SPEC)
     old = Shard2(built)
     assert old.manifest["view"]["database_id"] == spec.database_id
+    assert old.manifest["view"]["name"] == spec.name, "the spec is the pinned view's own"
     layer = Scmdb5Layer(RELEASE, expect_database_id=spec.database_id)
     tok = load_tokenizer(spec)
     man = ViewBuilder2(layer, spec, tok, log=lambda *a: None).build(tmp_path / "v", limit=N_ROWS)

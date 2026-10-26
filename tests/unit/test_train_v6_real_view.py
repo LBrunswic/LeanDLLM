@@ -1,5 +1,6 @@
-"""The v6 training source on the REAL encode view (measure tier: it reads
-`<shard_root>/corpus_v6_ml_view`): `V5eSource.from_host` for `configs/pilot40m-v6.toml` assembles and
+"""The v6 training source on the REAL encode view (measure tier: it reads `<shard_root>/<data.shard>`
+of `configs/pilot40m-v6.toml` — corpus_v6b_ml_view since the v6b re-pin, WP-P7; read from the config,
+never restated): `V5eSource.from_host` for `configs/pilot40m-v6.toml` assembles and
 collates real rows at `pilot_v6` on the CPU, in single-K micro-batches as the K-bucketed stream serves
 them, and every batch meets the model's contract — int64 ids, the premise axis at the batch's bucket,
 pointer labels below `V_out` plus the example's real slot count (`check_v5e_batch`, which the source
@@ -20,7 +21,6 @@ import pytest
 pytestmark = pytest.mark.measure
 
 CONFIGS = Path(__file__).resolve().parents[2] / "configs"
-SHARD = "corpus_v6_ml_view"
 ROWS = os.environ.get("SCMD_V6_REAL_VIEW_ROWS", "256")
 MICRO = 8
 
@@ -30,15 +30,15 @@ def test_the_v6_source_assembles_and_collates_real_rows_at_pilot_v6(host_cfg, ar
 
     from scmd.train import run as R
     from scmd.train import v5e as V
-    root = Path(host_cfg.shard_root) / SHARD
+    spec = R.RunSpec.load(CONFIGS / "pilot40m-v6.toml", ["seed=1"])
+    root = Path(host_cfg.shard_root) / spec.shard
     for p in (root / "manifest.json", root / "splits.json"):
         if not p.is_file():
             pytest.fail(f"the `measure` tier needs {p}. A missing artifact for a SELECTED tier is a "
                         "session error, not a skip.")
     artifact_sha(root / "manifest.json")
     artifact_sha(root / "splits.json")
-    spec = R.RunSpec.load(CONFIGS / "pilot40m-v6.toml", ["seed=1"])
-    assert spec.shard == SHARD and spec.model_tier == "pilot_v6" and spec.k_bucket
+    assert spec.model_tier == "pilot_v6" and spec.k_bucket
     src = V.V5eSource.from_host(host_cfg, spec, device="cpu")
     assert src.check and src.refuse_truncation and len(src.universe) == spec.n_examples
     lay, buckets = src.layout, sorted(src.asm.buckets)
