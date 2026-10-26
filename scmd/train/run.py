@@ -421,7 +421,27 @@ def flops_per_example(cfg: Any, *, backward_multiple: float = 2.0,
         out_head=2.0 * d * v * ly + 2.0 * dd * (2 * ly + k) + 2.0 * ly * k * d,
         backward_multiple=float(backward_multiple),
     )
-    return _with_tree_head(fc, cfg, ly)
+    return _with_slot_graph(_with_tree_head(fc, cfg, ly), cfg, k)
+
+
+def _with_slot_graph(fc: FlopCount, cfg: Any, k: int) -> FlopCount:
+    """V-C3a's block (`ScmdConfig.slot_graph`) at `k` slots: Q, K, V and out, `4 · 2·k·d·64`, into
+    `enc_proj`; `QKᵀ` and `attn·V`, `2 · 2·k²·64`, into `enc_attn`. The edge-type bias, the target key
+    bias and the softmax are elementwise and not counted (PaLM's convention, `chowdhery2022palm`), and
+    neither is the mention graph's boolean reduction. Identical in the arm and its graph-blind twin.
+    Under 0.1% of a pilot example's forward FLOPs. A config without the knob is returned UNTOUCHED,
+    so every other FLOP figure is bit for bit what it was."""
+    if getattr(cfg, "slot_graph", "none") == "none":
+        return fc
+    d, k, a = int(cfg.d), int(k), _MGRAPH_D_ATTN
+    return dataclasses.replace(fc, enc_proj=fc.enc_proj + 2.0 * k * d * a * 4,
+                               enc_attn=fc.enc_attn + 4.0 * k * k * a)
+
+
+#: `scmd.model.slot_graph.D_ATTN`, restated so the FLOP count stays pure arithmetic with no torch
+#: import (`flops_per_example`'s rule); `test_model_slot_graph_wiring.py` prices the term with the
+#: model's own constant, so the two cannot drift apart.
+_MGRAPH_D_ATTN: Final[int] = 64
 
 
 def _with_tree_head(fc: FlopCount, cfg: Any, ln: int) -> FlopCount:
@@ -468,7 +488,7 @@ def real_flops_per_example(cfg: Any, *, t: int, s1: int, s2: int, k: int, ly: in
         backward_multiple=float(backward_multiple),
     )
     # A tree batch reports its node-canvas length as `ly` (`TreeSource.drain_canvases`).
-    return _with_tree_head(fc, cfg, ly)
+    return _with_slot_graph(_with_tree_head(fc, cfg, ly), cfg, k)
 
 
 # ══ the resolved run ═════════════════════════════════════════════════════════════════════════════

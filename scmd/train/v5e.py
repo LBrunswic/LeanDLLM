@@ -95,6 +95,13 @@ ARM_OF_TIER: Final[Mapping[str, str]] = {
     # A4 on v6 (X-082, R20): the v6 tier plus the tree decoder, which reads the shown core too
     "pilot_v6_tree": "ambient500",
     "micro_v6_tree": "ambient500",
+    # V-C3a on v6 (WP-S2): the v6 tier plus the mention-graph block (and its graph-blind twin); the
+    # data side is A0's — the graph is read off the ids, there is no batch channel
+    "pilot_v6_mgraph": "ambient500",
+    "pilot_v6_mgraph_attend": "ambient500",
+    "micro_v6_mgraph": "ambient500",
+    "micro_v6_mgraph_attend": "ambient500",
+    "small_v6_mgraph": "ambient500",
 }
 
 #: The v6 arm's name, and the tiers that read it.

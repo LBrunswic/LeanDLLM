@@ -122,7 +122,16 @@ def tier_key(cfg: Any) -> tuple:
             # carries no constructor count (it is the sidecar's, supplied at build), so keying on
             # it would make every tree tier read as its flat base. The mode is (tree, PE, ancestor
             # bias) — the three things the bytes do show (`tier_of_checkpoint`).
-            _tree_mode(cfg)) + _dv_mode(cfg)
+            _tree_mode(cfg)) + _dv_mode(cfg) + _mgraph_mode(cfg)
+
+
+def _mgraph_mode(cfg: Any) -> tuple:
+    """V-C3a (`ScmdConfig.slot_graph`): `(mode,)` with the block, `()` without — so every tier
+    registered before it keys exactly as it did. The bytes show it as `model/mgraph.q.weight`, and
+    the mode as `model/mgraph.edge.weight`, which only the arm builds (the twin has no edge table):
+    `pilot_v6_mgraph` and its twin are `pilot_v6` in every other component."""
+    mode = getattr(cfg, "slot_graph", "none")
+    return () if mode == "none" else (str(mode),)
 
 
 def _dv_mode(cfg: Any) -> tuple:
@@ -213,7 +222,11 @@ def tier_of_checkpoint(tensors: Any) -> str | None:
             (True, "struct" if "model/tree_depth.weight" in tensors else "preorder",
              "model/tree_anc" in tensors)
             if "model/tree_cons.weight" in tensors else ()) + (
-            (True,) if "model/dv.kind.weight" in tensors else ())
+            (True,) if "model/dv.kind.weight" in tensors else ()) + (
+            # THE V-C3a COMPONENT (WP-S2): the slot-graph block is its v6 base plus `mgraph.*`; the
+            # arm carries the edge table, the graph-blind twin does not (`_mgraph_mode`).
+            (("mention_bias" if "model/mgraph.edge.weight" in tensors else "attend"),)
+            if "model/mgraph.q.weight" in tensors else ())
     hits = [n for n, c in TIERS.items() if tier_key(c) == seen]
     return hits[0] if len(hits) == 1 else None
 

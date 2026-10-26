@@ -54,6 +54,7 @@ from torch import Tensor, nn
 
 from scmd.common.schemas import PREMISE_ID
 from scmd.model.layers import EncoderLayer, lengths_to_mask, masked_mean
+from scmd.model.slot_graph import check_mode, mention_adjacency
 
 # ══ corpus v5e: the role table's fixed rows, and the anchoring modes ═════════════════════════════
 #: With `ScmdConfig.n_roles > 0` the segment embedding becomes a ROLE table and these rows are
@@ -116,6 +117,11 @@ class Encoded:
     #: shows that core constant), −1 for every other slot. The decoder reads it to anchor a core
     #: token it is fed to the slot showing its constant. `None` when the switch is off.
     slot_core: Tensor | None = None
+    #: V-C3a (`ScmdConfig.slot_graph`), diagnostics only: `(B, K, K)` bool, the mention graph the
+    #: slot-graph block read — `slot_adj[b, i, j]` is "slot i's live tokens name slot j's constant"
+    #: (`scmd.model.slot_graph.mention_adjacency`). Nothing downstream reads it; it travels so a probe
+    #: and a test can check the graph the model saw. `None` when the switch is off.
+    slot_adj: Tensor | None = None
 
     @property
     def batch(self) -> int:
@@ -178,6 +184,13 @@ class SetEncoder(nn.Module):
     under `use_deterministic_algorithms` and traces whole under `torch.compile`. The slots' handles
     must be DISTINCT within an example (the data side's injection); a duplicate would sum two
     slots into one anchor, and nothing here can see it without a sync — the collate checks it.
+
+    V-C3a's SLOT GRAPH (`slot_graph`, WP-S2). With the switch on, `forward` takes `slot_refine`
+    (`Scmd.mgraph`, a `scmd.model.slot_graph.SlotMentionBias`) and applies it AFTER pooling and
+    BEFORE the handle table is built: the mention graph is the anchoring match itself, reduced over
+    each slot's live positions (the core-token match OR'd in under `core_shown`), and the refined
+    `pooled` is what `ptr_in` turns into the anchors, what the pointer head scores against and what
+    the decoder's `pointer_input` / `core_input` read. Off (the default), no op is added anywhere.
     """
 
     def __init__(self, *, vocab_size: int, d: int, h: int, n_layers: int, lt: int, lp: int,
@@ -185,8 +198,14 @@ class SetEncoder(nn.Module):
                  null_channel: bool = False, target_pointers: bool = False,
                  n_core: int = 0, k_max: int = 0, index_pool: int = 0, n_roles: int = 0,
                  anchor: str = "none", slot_pack: bool = False, pool_own: bool = False,
-                 core_shown: bool = False) -> None:
+                 core_shown: bool = False, slot_graph: str = "none") -> None:
         super().__init__()
+        #: V-C3a (`ScmdConfig.slot_graph`): static, a Python string, so `forward`'s branch on it is
+        #: no graph break. The block itself is the caller's (`slot_refine`), as `ptr_in` is.
+        self.slot_graph = check_mode(slot_graph)
+        if slot_graph != "none" and not (index_pool and anchor == "late"):
+            raise ValueError(f"slot_graph={slot_graph!r} reads late anchoring's own index-token "
+                             "match: it needs index_pool > 0 and anchor='late'")
         #: corpus v5e geometry (`ScmdConfig.slot_pack` / `pool_own`). Both off is the shipped
         #: encoder, bit for bit: neither adds a parameter, and off they add no tensor op.
         self.slot_pack, self.pool_own = bool(slot_pack), bool(pool_own)
@@ -314,6 +333,29 @@ class SetEncoder(nn.Module):
         a = torch.bmm(match.to(vec.dtype), vec)
         return torch.where(hit.unsqueeze(-1), x + a, x)
 
+    def _core_match(self, ids: Tensor, slot_core: Tensor) -> Tensor:
+        """`(B, L, K)` bool: position `p` holds the CORE id slot `j` opens with (`core_shown`).
+        `_anchor_core`'s one-hot, restated without the liveness mask (`mention_adjacency` applies
+        it): a non-core position compares as −2 and a slot showing no core constant carries −1."""
+        is_core = (ids >= self.vocab_tok) & (ids < self.v_out)
+        q = torch.where(is_core, ids, torch.full_like(ids, -2))
+        return q.unsqueeze(-1) == slot_core.unsqueeze(1)
+
+    def _mention_graph(self, at_t: tuple[Tensor, Tensor, Tensor, Tensor],
+                       at_p: tuple[Tensor, Tensor, Tensor, Tensor], target: Tensor,
+                       target_mask: Tensor, flat_premise: Tensor, mem_tok_mask: Tensor,
+                       premise: Tensor, premise_mask: Tensor) -> tuple[Tensor, Tensor]:
+        """V-C3a's graph `(A, T)` (`scmd.model.slot_graph.mention_adjacency`) from the SAME index
+        match late anchoring routes vectors by (`_index_positions`' third output), with the core
+        match OR'd in under `core_shown`: an edge `i -> j` is exactly a position of slot `i` that
+        anchoring would hand slot `j`'s vector."""
+        match_p, match_t = at_p[2], at_t[2]
+        if self.core_shown:
+            slot_core = self.slot_core_ids(premise, premise_mask)
+            match_p = match_p | self._core_match(flat_premise, slot_core)
+            match_t = match_t | self._core_match(target, slot_core)
+        return mention_adjacency(match_p, mem_tok_mask, premise_mask, match_t, target_mask)
+
     def _index_positions(self, ids: Tensor, shown: Tensor) -> tuple[Tensor, Tensor, Tensor,
                                                                      Tensor]:
         """For `(B, L)` ids against the REAL slots' handles `shown` `(B, K)` (−1 where padded):
@@ -412,7 +454,9 @@ class SetEncoder(nn.Module):
                 slot_handle: Tensor | None = None,
                 premise_role: Tensor | None = None,
                 slot_in: Callable[[Tensor], Tensor] | None = None,
-                premise_own_len: Tensor | None = None) -> Encoded:
+                premise_own_len: Tensor | None = None,
+                slot_refine: Callable[[Tensor, Tensor, Tensor, Tensor], Tensor] | None = None
+                ) -> Encoded:
         """`(B, Lt)`, `(B, Lt)`, `(B, K, Lp)`, `(B, K)`, `(B, K)` -> `Encoded`.
 
         Every argument is required. `target_mask` and `premise_mask` are bool with `True == real`;
@@ -484,6 +528,13 @@ class SetEncoder(nn.Module):
         if self.anchor == "late" and slot_in is None:
             raise ValueError("anchor='late' builds the handle table through the pointer head's "
                              "ptr_in, and no slot_in was given")
+        if self.slot_graph != "none" and slot_refine is None:
+            raise ValueError(f"this encoder was built with slot_graph={self.slot_graph!r} and no "
+                             "slot_refine was given: a V-C3a model encoding without its block is the "
+                             "A0 arm wearing V-C3a's name (GAP-M3-001's rule: nothing takes a default)")
+        if self.slot_graph == "none" and slot_refine is not None:
+            raise ValueError("slot_refine given to an encoder built with slot_graph='none': a model "
+                             "that silently ignores the block is a mislabeled arm")
         tok_mask = lengths_to_mask(premise_len, lp) & premise_mask.unsqueeze(-1)
         sep_at: Tensor | None = None
         bad = (premise_len > 0) != premise_mask
@@ -607,6 +658,7 @@ class SetEncoder(nn.Module):
         mem_tok_mask = flat_tok_mask.view(b, k * lp)
         n_unanchored = n_overflow = None
         slot_core = None
+        slot_adj = None
         if self.index_pool:
             # Which index-token positions name a SHOWN constant. A padded slot's handle is masked
             # to −1 here whatever the batch wrote, so padding can never anchor anything.
@@ -618,6 +670,16 @@ class SetEncoder(nn.Module):
                 # The handle table, read through the slot pass's own pooled keys (never a
                 # refiner's: that reads the target summary, and the target reads these anchors).
                 assert slot_in is not None           # checked above, before any compute
+                if self.slot_graph != "none":
+                    # V-C3a: the mention-graph block, after pooling and before the handle table,
+                    # so the anchors, the pointer key and the decoder's pointer / core inputs all
+                    # read the refined keys. It reads ids and pooled vectors only — never the
+                    # target's encoder states, which are computed from these anchors below.
+                    assert slot_refine is not None   # checked above, before any compute
+                    slot_adj, slot_tmen = self._mention_graph(
+                        at_t, at_p, target, target_mask, premise.reshape(b, k * lp),
+                        mem_tok_mask, premise, premise_mask)
+                    pooled = slot_refine(pooled, premise_mask, slot_adj, slot_tmen)
                 vec = slot_in(pooled)
                 xt = self._anchor(xt, at_t, vec)
                 xm = self._anchor(xm, at_p, vec, live=mem_tok_mask)
@@ -638,4 +700,4 @@ class SetEncoder(nn.Module):
         mem_mask = torch.cat([target_mask, mem_tok_mask], dim=1)
         return Encoded(mem=mem, mem_mask=mem_mask, pooled=pooled, slot_mask=premise_mask,
                        slot_handle=slot_handle, n_unanchored=n_unanchored,
-                       n_overflow=n_overflow, slot_core=slot_core)
+                       n_overflow=n_overflow, slot_core=slot_core, slot_adj=slot_adj)
