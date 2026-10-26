@@ -208,7 +208,7 @@ def test_an_unadmitted_tier_and_a_missing_checkout_are_refused(checkout, tmp_pat
 
 # ── the read-out ─────────────────────────────────────────────────────────────────────────────────
 def _fake_preflight(root: Path, run_id: str, *, steps: int = 400, eval_at: int | None = 300,
-                    failed: bool = False) -> Path:
+                    failed: bool = False, start_eval: bool | None = None) -> Path:
     """A run dir in the shape `MetricStore` writes (`runs/<id>/metrics.jsonl`) and run_until's
     `pm/<job>.rss.json`: step rows carry the run's high-water mark, which rises at the eval."""
     run_dir = root / "runs" / run_id
@@ -216,6 +216,9 @@ def _fake_preflight(root: Path, run_id: str, *, steps: int = 400, eval_at: int |
     recs = [{"kind": "header", "run_id": run_id},
             {"kind": "run", "run_id": run_id, "host": "testhost", "gpu_name": "NVIDIA GeForce RTX 4090",
              "tier": "pilot40m-v6-none", "config_hash": "c" * 16}]
+    if start_eval is not None:      # the trainer's start event records the run's [eval] block
+        recs.append({"kind": "event", "run_id": run_id, "seq": 0, "event": "start",
+                     "payload": {"eval": {"enabled": start_eval}}})
     for i in range(1, steps + 1):
         recs.append({"kind": "step", "run_id": run_id, "step": i, "step_ms": 1000.0 + (i % 7),
                      "vram_peak_gb": 14.0 if (eval_at is None or i <= eval_at) else 19.5})
@@ -255,3 +258,18 @@ def test_read_preflight_fails_a_preflight_that_did_not_measure_what_it_is_for(tm
     out = _kit().read_preflight(run_dir)
     assert out["verdict"] == "fail" and any(why in r for r in out["reasons"]), out
     assert _kit().main(["read-preflight", str(run_dir)]) == 1
+
+
+def test_read_preflight_of_an_arm_whose_eval_is_off_needs_no_read_and_emits_no_read_flag(tmp_path):
+    """A4 (pilot40m-v6-tree) runs with `[eval] enabled = false` — a tree arm's in-loop eval is refused
+    — so its pre-flight makes no read by design: the read-out takes `eval.enabled` from the run's
+    start event, does not fail it for the missing read, and emits the training queue's flags without
+    `--eval-s-per-read` (which `emit` requires only of an arm whose eval is on). A run whose start
+    event says nothing keeps the old rule (the "no in-loop" case above)."""
+    run_dir = _fake_preflight(tmp_path, "pilot40m-v6-tree-s1-preflight", eval_at=None, start_eval=False)
+    out = _kit().read_preflight(run_dir)
+    assert out["verdict"] == "ok", out
+    assert out["eval_enabled"] is False and out["eval_reads"] == []
+    assert "--ms-per-step 1003.0" in out["emit_flags"] and "--eval-s-per-read" not in out["emit_flags"]
+    on = _fake_preflight(tmp_path / "on", "x-preflight", eval_at=None, start_eval=True)
+    assert _kit().read_preflight(on)["verdict"] == "fail"

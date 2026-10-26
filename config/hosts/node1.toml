@@ -104,7 +104,10 @@ tiers_allowed = ["tiny", "pilot40m", "pilot40m-v3", "ar40m", "main150m", "stretc
                  # queues to each other; A4, A2 and A6 are PENDING there. Where the trunks run is the
                  # orchestrator's placement, made from the pre-flights' read-out.
                  "pilot40m-v6-none", "pilot40m-v6-a1", "pilot40m-v6-a1b", "pilot40m-v6-curriculum",
-                 "ar40m-v6"]
+                 "ar40m-v6",
+                 # A4 (X-082), 2026-10-26: its v6b tree sidecar is built (scratch/v6/tree/sidecar-v6b);
+                 # pre-flight only, like the five above
+                 "pilot40m-v6-tree"]
 lock_path = "/data/scmd/locks/gpu0.lock"
 # `ollama` listens on 127.0.0.1:11434 and is a LAZY GPU consumer — it allocates several GB the
 # instant anyone sends it a request. flock is advisory and cannot stop it, so the trainer polls

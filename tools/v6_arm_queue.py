@@ -374,6 +374,11 @@ def read_preflight(run_dir: str | Path, *, rss_log: str | Path | None = None,
 
     scan_jsonl(rec_path, on)
     run_id = run_dir.name
+    # The run's own [eval] block, from its start event: an arm whose eval is off (A4, the tree arm,
+    # whose in-loop eval is refused) makes no read by design and is not failed for it. A run whose
+    # start event says nothing is held to the read, as before.
+    start = next((p for k, p in events if k == "start"), {})
+    eval_on = bool((start.get("eval") or {}).get("enabled", True))
     reads = [{"step": int(p.get("step", -1)), "wall_s": p.get("wall_s")} for k, p in events
              if k == "heldout_eval" and int(p.get("step", 0)) > 0]
     failed = [p for k, p in events if k == "eval_failed"]
@@ -389,7 +394,7 @@ def read_preflight(run_dir: str | Path, *, rss_log: str | Path | None = None,
     reasons = []
     if last < hi:
         reasons.append(f"reached step {last}, not {hi} (the pre-flight runs {PREFLIGHT_STEPS})")
-    if not reads:
+    if eval_on and not reads:
         reasons.append("no in-loop held-out read after step 0 (V09-04: the read's VRAM is what the "
                        "pre-flight measures)")
     if failed:
@@ -404,11 +409,14 @@ def read_preflight(run_dir: str | Path, *, rss_log: str | Path | None = None,
         "tier": run.get("tier"), "config_hash": run.get("config_hash"), "last_step": last,
         "window": [lo, hi], "n_window_steps": len(ms), "median_ms_per_step": med,
         "vram_peak_gb": max(vram) if vram else None, "vram_peak_gb_before_eval": before,
-        "eval_reads": reads, "eval_failed": failed, "peak_pss_gb": pss, "rss_log": str(rss),
+        "eval_enabled": eval_on, "eval_reads": reads, "eval_failed": failed, "peak_pss_gb": pss,
+        "rss_log": str(rss),
         "verdict": "fail" if reasons else "ok", "reasons": reasons,
-        "emit_flags": (f"--ms-per-step {med} --eval-s-per-read {wall} --ms-per-step-source "
-                       f"\"{run_id} median steps {lo}-{hi} [m] {run.get('host')} "
-                       f"({run.get('gpu_name')})\"") if med is not None and wall is not None else None,
+        "emit_flags": (f"--ms-per-step {med} "
+                       + (f"--eval-s-per-read {wall} " if eval_on else "")
+                       + f"--ms-per-step-source \"{run_id} median steps {lo}-{hi} [m] "
+                         f"{run.get('host')} ({run.get('gpu_name')})\"")
+        if med is not None and (wall is not None or not eval_on) else None,
     }
     return out
 
