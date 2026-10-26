@@ -25,8 +25,11 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
-SLOTS_LIGHT = ["#2a78d6", "#eb6834", "#1baf7a"]
-SLOTS_DARK = ["#3987e5", "#d95926", "#199e70"]
+# Slot 4 added 2026-10-26 (a fourth campaign: the TRM benchmark on third). The four-colour set was run through the
+# dataviz validator on 2026-10-17 in both modes: every check PASSES; light-mode contrast WARNs for slots 3-4 (2.74:1,
+# 2.11:1), which obliges visible labels or a table view — the Gantt carries both (block text, the table view).
+SLOTS_LIGHT = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100"]
+SLOTS_DARK = ["#3987e5", "#d95926", "#199e70", "#c98500"]
 
 LABEL_W, TOP, LANE_H, BAR_H, W = 236, 52, 46, 26, 1240
 

@@ -18,10 +18,10 @@
 # Times are UTC ISO-8601. `basis` is mandatory: measured / sibling / design estimate / derived.
 
 [meta]
-generated_at = "2026-10-24T14:45:00Z"
-horizon_start = "2026-10-24T00:00:00Z"
-horizon_end   = "2026-10-31T12:00:00Z"
-now           = "2026-10-24T14:45:00Z"
+generated_at = "2026-10-26T06:00:00Z"
+horizon_start = "2026-10-26T00:00:00Z"
+horizon_end   = "2026-11-02T12:00:00Z"
+now           = "2026-10-26T06:00:00Z"
 
 [[campaign]]
 key = "treetrain"
@@ -32,6 +32,11 @@ question = "The code-tree session's workload (doc/tree-train/workload-2026-10-12
 key = "stageb"
 name = "Stage B (WP-M, science audit) — training-free probe draws on v5e checkpoints; pre-registered v6/stage-b-probes b41309a"
 question = "How reliable are the v5e results under schedule, termination, pointer, distractor and slot-count probes?"
+
+[[campaign]]
+key = "trm"
+name = "TRM Lipschitz benchmark (another project; the maintainer gave it third's two 5080s, 2026-10-25)"
+question = "Contraction regularizers on TRM's recursive operator, Sudoku-Extreme — the TRM session's design"
 
 [[lane]]
 id = "node1:0"
@@ -52,11 +57,11 @@ note = "X-075 4+7 s1 → 3+4 s1, 4+7 s2 (from third) → X-072 s2"
 [[lane]]
 id = "ws-rtx5080-third:0"
 label = "third · 5080 GPU0"
-note = "OUT OF SERVICE — abrupt stops 10-23 02:02Z, 12:01Z"
+note = "TRM benchmark (Leo, 2026-10-25); unstable host — resumable work only"
 [[lane]]
 id = "ws-rtx5080-third:1"
 label = "third · 5080 GPU1"
-note = "OUT OF SERVICE (see GPU0)"
+note = "TRM benchmark"
 [[lane]]
 id = "hyperlolipop:0"
 label = "hyperlolipop · laptop 4090"
@@ -68,33 +73,11 @@ note = "the maintainer's workstation; powers off under sustained GPU load (2026-
 [[block]]
 lane = "node1:0"
 campaign = "treetrain"
-job = "K7: X-067 s1 tree draw — completed (160,000 ok)"
-exp = "X-067"
-what = "25.3 h, 0.569 s/candidate overall"
-state = "running"
-start = "2026-10-24T00:00:00Z"
-end   = "2026-10-24T12:50:00Z"
-basis = "measured (manifest wall_s 91,023)"
-
-[[block]]
-lane = "node1:0"
-campaign = "treetrain"
-job = "K7: X-066 s1 flat draw"
-exp = "X-066"
-what = "2026-10-23-node1-k7-draws-r2"
-state = "running"
-start = "2026-10-24T12:50:00Z"
-end   = "2026-10-26T12:50:00Z"
-basis = "measured ~1.09 s/candidate (first 1.5 h) x 160,000"
-
-[[block]]
-lane = "node1:0"
-campaign = "treetrain"
 job = "K7: X-067 s2 tree draw"
 exp = "X-067"
 what = "the r2 queue's third job"
-state = "committed"
-start = "2026-10-26T12:50:00Z"
+state = "running"
+start = "2026-10-26T00:00:00Z"
 end   = "2026-10-27T14:00:00Z"
 basis = "sibling: X-067 s1's 25.3 h"
 
@@ -123,22 +106,11 @@ basis = "WP-M's estimate [d] from existing manifests"
 [[block]]
 lane = "ws-rtx4090:0"
 campaign = "treetrain"
-job = "X-068 s2 (train)"
-exp = "X-068"
-what = "98,917 / 252,300 at 14:39Z"
-state = "running"
-start = "2026-10-24T00:00:00Z"
-end   = "2026-10-25T22:00:00Z"
-basis = "measured 0.735 s/step x 153,383 left"
-
-[[block]]
-lane = "ws-rtx4090:0"
-campaign = "treetrain"
 job = "K7/K8 tail: X-066 s2 flat, then X-068 s2 (preorder)"
 exp = "X-066 / X-068"
 what = "2026-10-24-ws4090-k7-tail (2021578), chain-armed on X-068 s2's epoch 100"
-state = "committed"
-start = "2026-10-25T22:00:00Z"
+state = "running"
+start = "2026-10-26T00:00:00Z"
 end   = "2026-10-28T23:30:00Z"
 basis = "derived: ~48 h + ~25 h at the measured rates"
 
@@ -156,44 +128,22 @@ basis = "measured 693.3 ms/step (4090 pre-flight) x 252,300 ~ 48.6 h"
 [[block]]
 lane = "ws-rtx5080-top:0"
 campaign = "treetrain"
-job = "X-071 block-AR s1 (train)"
-exp = "X-071"
-what = "146,334 / 252,300 at 14:39Z"
-state = "running"
-start = "2026-10-24T00:00:00Z"
-end   = "2026-10-25T15:30:00Z"
-basis = "measured 0.847 s/step x 105,966 left"
-
-[[block]]
-lane = "ws-rtx5080-top:0"
-campaign = "treetrain"
 job = "X-071 s2, then X-072 s1 (smoke + train)"
 exp = "X-071 / X-072"
 what = "2026-10-23-top-gpu0-x071-s2-then-x072-s1 (3aa8035), chain-armed"
-state = "committed"
-start = "2026-10-25T15:30:00Z"
+state = "running"
+start = "2026-10-26T00:00:00Z"
 end   = "2026-10-31T12:00:00Z"
 basis = "derived: 0.847 s/step x 252,300 ~ 59 h each"
 
 [[block]]
 lane = "ws-rtx5080-top:1"
 campaign = "treetrain"
-job = "X-075 3+4 s1 (resumed on top from epoch 73)"
-exp = "X-075"
-what = "resumed exactly at step 184,179; 230,690 at 14:39Z"
-state = "running"
-start = "2026-10-24T04:32:00Z"
-end   = "2026-10-24T18:40:00Z"
-basis = "measured 0.668 s/step x 21,610 left"
-
-[[block]]
-lane = "ws-rtx5080-top:1"
-campaign = "treetrain"
-job = "X-075 4+7 s2 (resume from epoch 65), then X-072 s2 (smoke + train)"
+job = "X-072 s2 (train; X-075 4+7 s2 finished before it)"
 exp = "X-075 / X-072"
 what = "the same queue (ab7a938)"
-state = "committed"
-start = "2026-10-24T18:40:00Z"
+state = "running"
+start = "2026-10-26T00:00:00Z"
 end   = "2026-10-28T03:00:00Z"
 basis = "derived: 88,305 x 0.98 s + ~56 h"
 
@@ -208,17 +158,59 @@ start = "2026-10-28T03:00:00Z"
 end   = "2026-10-30T19:00:00Z"
 basis = "measured 693.3 ms/step on a 4090 x 1.313 (5080) x 252,300 ~ 64 h"
 
-[[gap]]
+[[block]]
 lane = "ws-rtx5080-third:0"
-start = "2026-10-24T00:00:00Z"
-why = "OUT OF SERVICE since 2026-10-23 12:01Z: two abrupt stops in 10 h under dual-GPU load; awaiting its owner"
+campaign = "trm"
+job = "TRM seed-1 queue (A0-A3), then seed-0 work: A3_s0 / a c1f4326 pair / A8 or A10, evals in gaps"
+exp = "TRM (outside LeanDLLM)"
+what = "orch-trm-watch.v2.sh + orch-trm-p2/p3/p4.sh on node1; checkouts cfb15be/915a7ac/c1f4326/0e972b6 on third"
+state = "running"
+start = "2026-10-26T00:00:00Z"
+end   = "2026-10-27T08:00:00Z"
+basis = "derived: the TRM session's per-arm figures (~3 h train + ~2 h post) at measured 5080 speeds"
 
-[[gap]]
+[[block]]
 lane = "ws-rtx5080-third:1"
-start = "2026-10-24T00:00:00Z"
-why = "OUT OF SERVICE (see GPU0)"
+campaign = "trm"
+job = "TRM A2_s0 (since 05:03Z), then a c1f4326 pair, then A8 or A10; evals in gaps"
+exp = "TRM (outside LeanDLLM)"
+what = "seed-2 queue COMPLETE 05:01Z; phase-2/3/4 schedulers share busy flags"
+state = "running"
+start = "2026-10-26T00:00:00Z"
+end   = "2026-10-27T03:00:00Z"
+basis = "derived: the TRM session's per-arm figures at measured 5080 speeds"
 
 [[gap]]
 lane = "hyperlolipop:0"
-start = "2026-10-24T00:00:00Z"
+start = "2026-10-26T00:00:00Z"
 why = "the maintainer's workstation (in use: 34%, 1.2 GB at 14:20Z); not given sustained GPU work"
+[[gap]]
+lane = "node1:0"
+start = "2026-10-31T12:00:00Z"
+why = "after Stage B's screen: gen-1 A0 (X-081) can start once WP-O links the v6b view (built 03:55Z today) — the integrator's and your call"
+
+[[gap]]
+lane = "ws-rtx4090:0"
+start = "2026-10-31T00:00:00Z"
+why = "after X-074 s2: Stage B overflow or gen-1 arms — no queue yet"
+
+[[gap]]
+lane = "ws-rtx5080-top:0"
+start = "2026-10-31T12:00:00Z"
+why = "after X-072 s1: no queue yet"
+
+[[gap]]
+lane = "ws-rtx5080-top:1"
+start = "2026-10-30T19:00:00Z"
+why = "after X-074 s1: no queue yet"
+
+[[gap]]
+lane = "ws-rtx5080-third:0"
+start = "2026-10-27T08:00:00Z"
+why = "TRM done [d]: X-075 3+4 s1's remainder or gen-1 work — unstable host, resumable work only; needs a decision"
+
+[[gap]]
+lane = "ws-rtx5080-third:1"
+start = "2026-10-27T03:00:00Z"
+why = "TRM done [d]: as GPU0"
+

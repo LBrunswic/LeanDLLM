@@ -1,13 +1,14 @@
-# SCMD fleet — the week ahead · 2026-10-24 (14:45Z)
+# SCMD fleet — the week ahead · 2026-10-26 (06:00Z)
 
 > *Analysis deck. Nothing here moves a `config/gates.toml` threshold, edits an `[m]` figure, or
 > emits a report. Every figure names the artifact it was reduced from.*
 
 Four sections, always in this order: **the week ahead** · **decisions that fill the gaps** · **what
-changed** · **what is not claimed**. Orchestrator session 8134b68f. Earlier decks are in git history.
+changed** · **what is not claimed**. Orchestrator session b4b5d23f, holding the role again since 2026-10-25 14:24Z
+(8134b68f's heartbeat had lapsed); its 2026-10-24 deck is in git history (`5b06fec`).
 
-**Your instructions.** **"Pending evaluations first, then you chose the next training"** (2026-10-22) · **"Finish X-075
-first"** (2026-10-23) · **"K7/K8 tail first on ws-rtx4090; X-068 at `preorder`"** (2026-10-24) · *"Schedule as needed."* · *"leverage what we have."*
+**Your instructions.** *"Pending evaluations first"* · *"Finish X-075 first"* · *"K7/K8 tail first on ws-rtx4090"* (the
+previous holder's record) · **third's two 5080s to the TRM benchmark** (2026-10-25) · **rerun the v6b view build** (2026-10-25).
 
 ---
 
@@ -15,20 +16,17 @@ first"** (2026-10-23) · **"K7/K8 tail first on ws-rtx4090; X-068 at `preorder`"
 
 <!--GANTT-->
 
-**How to read it.** Colour is the campaign. **Solid** = running now. **Tinted** = will start by itself.
-**Outlined** = proposed. **Grey** = unfilled, reason on hover.
+**How to read it.** Colour is the campaign (green, new: the TRM benchmark). **Solid** = running now. **Tinted** = will
+start by itself. **Outlined** = proposed. **Grey** = unfilled, reason on hover.
 
 **What the chart says.**
 
-- **4 of 7 cards work.** third is out of service (two abrupt stops on 10-23). hyperlolipop is your workstation.
-- **K7/K8 inputs land ~Wed 28 [d], split across both 4090s as you ruled.** node1: X-066 s1 (now) → X-067 s2 → X-068 s1.
-  ws-rtx4090, after X-068 s2 trains (~Sun 22:00Z): X-066 s2 → X-068 s2. X-067 s1 is already drawn.
-- **Stage B (WP-M's science-audit probes, ~100–150 card-h)** runs entirely on node1 from ~Wed 15:00Z (strict one-card
-  pairing, WP-M's choice), registered as **X-090**. Its queues are reviewed, regenerated at schema 2 and committed (`834a42a`), and its chain is armed. ws-rtx4090 is
-  its overflow card only. The confirmation queue follows the screen's results.
-- **X-074 (matched flat AR, the 2×2's missing cell) is queued**, at WP-M's Stage C request: s1 on top GPU1 from ~Wed 03:00Z,
-  s2 on ws-rtx4090 from ~Wed 23:30Z (preemptible for Stage B). Both are trained by ~Sat 31 [d].
-- **X-075 completes on top GPU1 ~Sun 18:40Z** (the 3+4 s1 rescue resumed exactly at its checkpoint). X-071 s1 → s2 → X-072 s1 on top GPU0.
+- **All 7 cards work** (hyperlolipop with your own jobs). No card is dark.
+- **K7/K8 draws:** node1 is drawing X-067 s2's tree draw now (X-066 s1's flat draw is done); ws-rtx4090 draws X-066 s2.
+  The 24 Oct plan's times for the rest of the K7/K8 tail and Stage B (from ~Wed) are carried unchanged.
+- **top:** X-071 s2 (GPU0) and X-072 s2 (GPU1) train; X-075 is finished.
+- **third:** TRM until ~Tue 27 Oct 03:00–08:00Z [d]; then a gap.
+- **The v6b encode view is BUILT** (03:55Z today), so gen-1's arms are no longer blocked by it — by their links and rulings.
 
 ---
 
@@ -36,43 +34,34 @@ first"** (2026-10-23) · **"K7/K8 tail first on ws-rtx4090; X-068 at `preorder`"
 
 | # | decision | fills | cost | why it is yours |
 |---|---|---|---|---|
-| 1 | **node1's CPU** during tree draws: other sessions' v6 CPU work slowed the X-067 s1 draw ~22% on 10-23 (load 40 / 32 cores). It is quiet now (load ~2). Stage B and K7 verification will each want an 8-worker REPL pool there. | node1, tree draws to ~Wed 15:00Z | hours of K7 slip | It arbitrates between sessions. |
-| 2 | **third's hardware:** two abrupt stops on 10-23 under dual-GPU load, after 10-16's four. A PSU / power-connector check, given node1's 12VHPWR history. | 2 × 5080 | — | The owner's hardware. |
-| 3 | **Tree printing for scoring:** `v5e-print-trees` exists only on `v6/wp-i-tree` (Lean v4.34). K7/K8 cannot be read without it. | blocks the read ~Wed 28 | CPU ≤ 16 h [design] | Tree-train's code. |
-| 4 | **WP-M's suggestion to report K7 by gold-length bucket** (its finding: 0.000 on all 404 targets ≥ 24 tokens under the block sampler, so a tree-vs-flat null there is unreadable). It would be report-only beside the signed rule. | — | — | A scorer extension (tree-train's) and, beyond report-only, your signature. |
-| 5 | **X-074's read** needs an explicit-pairing scorer (v5e-score can't tell X-074 from X-066), and its draws need node1 after Stage B. | ~Sat 31 onward | — | Its scorer belongs to WP-M or tree-train. |
+| 1 | **Link the v6b view and start gen-1's A0 (X-081)** — WP-O's post-build list (REPORT.md) links it and commits; then A0 needs a card and the open MC rulings | node1 from ~Sat, or third from Tue if you accept an unstable host for a resumable arm | ~2–4 card-days per seed | The integrator's merge and your rulings (MC-01…MC-15). |
+| 2 | **third after TRM (~Tue):** the X-075 3+4 s1 remainder, or a gen-1 arm | third ×2 | — | Priority between campaigns. |
+| 3 | **node1's memory**: v6b r1 died of SIGSEGV (a GPF inside python) after 7 h; r2 ran clean in 10.7 h. One-off crash, non-ECC RAM, a history of POST memory errors — a Memtest86+ pass is still owed | — | an overnight with node1 dark | Hardware, and when. |
+| 4 | Carried from the 24 Oct deck: tree printing for K7/K8 scoring (`v5e-print-trees` only on `v6/wp-i-tree`), K7 by gold-length bucket, X-074's pairing scorer | the K7/K8 read ~Wed | — | Tree-train's / WP-M's code. |
 
-**Recommendation:** 3 is now the critical path: printing must exist by ~Wed 28 or the drawn inputs wait.
+**Recommendation:** 1 — the view exists now; gen-1's critical path is the link commit and the MC rulings, not compute.
 
 ---
 
-## 3 · What changed since 23 Oct 17:15Z
+## 3 · What changed since the 24 Oct deck
 
-- **node1 CPU — WP-O's v6b encode-view build (your held-out DESIGN A, ruled today) is running since 18:14Z**, about 21 h
-  [d, v6a's measured pipeline], so it finishes ~Sun 15:00Z. It started now so that it finishes before the CPU-bound K7
-  tree draws resume (~Mon 12:50Z). Limits: MemoryMax 40 GB, CPUs 12–31, nice 10, frozen checkout `769e45c`; queue on main
-  `c923ef2`. **Freeze, relayed for gen1's integrator:** nothing may change `scmd/data/view/*.py` on the line that merges
-  WP-O until the build finishes. The view records the frozen checkout's code_sha, and gen1 must merge WP-O's view code
-  unchanged, or gate runs refuse the view (V07-05). I don't know who integrates gen1.
+- **v6b encode-view build:** r1 **died at 01:29Z Sun of SIGSEGV** (GPF inside python3.13; 7 h 15 min, 580,000 rows,
+  25.7 GB RSS, under its 40 GB cap) and sat unnoticed ~14 h while no orchestrator was live. On your "rerun now" it
+  relaunched 16:34Z (renamed queue r2, `6ab2cfe`; r1's logs kept at `logs-v6b.crash-sigsegv-2026-10-25T0129Z`) and
+  **finished clean at 03:55Z today**: build 10 h 44 min, peak RSS 33.9 GB; splits, cores, audit and probes all rc 0.
+  The crash did not repeat, which reads against a deterministic code bug. **The view-code freeze for gen-1's integrator
+  is lifted.** Output `/data/scmd/scratch/v6/view/v6b-ml-cst2k-encode` (1.9 GB) — NOT yet linked under shards.
+- **third → TRM** (another project, your ruling): 8 seed-1/2 runs (seed 2 complete 05:01Z, seed 1 on its last arms),
+  then seed-0 arms A2/A3 (915a7ac), A4/A6/A7/A9 (c1f4326), A8/A10 (0e972b6), two full-test evals; four node1-side
+  schedulers sync results to your laptop and relaunch on death. My sync watcher's v1 had two defects (synced A0 early;
+  counted missing run dirs as done) — fixed in v2 the same evening, nothing ran on a wrong card.
+- **top:** X-075 finished; X-071 s2 and X-072 s2 training. **node1:** X-066 s1's flat draw done; X-067 s2's tree draw running.
+- **No reboot** anywhere since third's 23 Oct 08:02Z.
 
-- **K7: X-067 s1's tree draw is complete** (12:50Z): 160,000 `ok`, 25.3 h, 0.569 s/candidate overall. The CPU contention
-  eased overnight. X-066 s1's flat draw follows on node1.
-- **Your rulings (≈14:40Z):** ws-rtx4090 takes the K7/K8 tail before Stage B, and X-068 is drawn at `preorder`.
-  - **ws-rtx4090:** a queue (`2021578`) draws X-066 s2 (moved off node1), then X-068 s2, chain-armed on X-068 s2's epoch 100.
-  - **node1:** `orch-k7-swap.sh` replaces the r2 queue's last job (X-066 s2) with X-068 s1. X-068 s1's checkpoint was
-    copied from ws-rtx4090, sha256 equal.
-  - **Plumbing check:** a CPU draw of X-068 s1 at `preorder` passed (4/4 `ok`, `init_seed 1`).
-- **A dead code path in my init-seed fix:** it looked for the flag at `payload.init_seed_from_run`, but the trainer writes
-  it at `payload.spec.init_seed_from_run`. The `--config` fallback kept every manifest correct (`init_seed = seed`, source
-  "config"). Fixed and tested on all four K7 runs (`4fc246e`). The running queue is unchanged.
-- **X-075 rescue:** 3+4 s1 resumed on top GPU1 exactly at step 184,179. X-068 s2 and the X-075 queue launched on schedule.
-- **WP-M → Stage B:** you set aside the v6b 7-day plan for the science audit. Stage B is placed after the K7/K8 tail. Its
-  two K7 findings are relayed as decision 4, unverified by me.
+---
 
 ## 4 · What is not claimed
 
-- **No K7/K8 result exists.** Reading it also needs tree printing, verification, the tree gold control, and X-068's two seeds.
-- **Every time after now is derived** from each run's measured rate. Tree-draw times assume node1's CPU stays near today's load (~2); at 10-23's load 40 they ran ~22% slower.
-- **The X-075 cross-host resume** landed at the exact step. Its first post-resume epoch is not separately checked.
-- **Stage B's cost** is WP-M's own derived estimate (~54 card-h for the screen). Its stratified pilot (P0b) runs first and re-prices it.
-- **The calendar is not updated:** `coloc.fourcade@gmail.com` is not reachable from this session.
+- **No K7/K8, TRM or gen-1 result is read here.**
+- **The v6b view's acceptance** is WP-O's REPORT.md to run; I report only that every step exited 0.
+- **Every time after now is derived**; the K7/K8 and Stage B times are the 24 Oct plan's.
