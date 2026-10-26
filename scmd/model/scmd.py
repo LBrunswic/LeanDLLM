@@ -448,6 +448,17 @@ class ScmdConfig:
     #: The decoder layer at whose input a proof use copies its binder's contextual state
     #: (`scmd.model.dv.DvModule`'s docstring: why `n_dec // 2`). 0: no copy (identity only).
     dv_bind_layer: int = 0
+    # ── V-C3a, the premise–premise mention graph (WP-S2, 2026-10-26; `scmd.model.slot_graph`) ────
+    #: `"none"` (the default) builds NOTHING — no module, no draw, no global-RNG advance, no op in
+    #: the forward — so every model built before it is built again bit for bit
+    #: (`tests/unit/test_model_mgraph_inert.py`, a golden taken at the branch point before it existed).
+    #: `"mention_bias"`: one attention block over the pooled slot vectors, after slot pooling and
+    #: before late anchoring, its logits biased by the mention graph the encoder reads off its own
+    #: index-token (and, under `core_shown`, core-token) match — no batch channel. `"attend"`: the
+    #: GRAPH-BLIND TWIN, the same block with no bias, which prices the added cross-slot capacity.
+    #: Needs index tokens and late anchoring; refused beside `dv`, `tree`, `dual_key`, `sig_bag`,
+    #: `gnn_mp` and target pointers.
+    slot_graph: str = "none"
 
     def __post_init__(self) -> None:
         if self.d % self.h:
@@ -506,6 +517,33 @@ class ScmdConfig:
                 f"dual_key under encoder_kind={self.encoder_kind!r} is a shape error rather than a "
                 "combination: SlotGraphRefiner concatenates a d-wide target summary with the pooled "
                 "slots and every Linear inside it is sized on d. Widening it is a second design")
+        # ── V-C3a's slot graph (WP-S2): the same rules — no knob that does nothing, no K axis ──────
+        from scmd.model.slot_graph import D_ATTN, N_EDGE_TYPES, N_HEADS, check_mode
+        check_mode(self.slot_graph)
+        if self.slot_graph != "none":
+            clash = [f"{f}={getattr(self, f)!r}" for f, off in
+                     (("dv", False), ("tree", False), ("dual_key", False), ("sig_bag", False),
+                      ("encoder_kind", "set"), ("target_pointers", False))
+                     if getattr(self, f) != off]
+            if clash:
+                raise ValueError(
+                    f"slot_graph={self.slot_graph!r} with {', '.join(clash)}: V-C3a is A0 with ONE "
+                    "change. dv drops the index tokens the graph is read from; the tree decoder, the "
+                    "dual-key / sig-bag readouts and the gnn_mp refiner each rewrite the same pooled "
+                    "keys another way; a target pointer embeds the PRE-refine key. A combined arm "
+                    "could attribute nothing — each is a second design, not a combination")
+            if not self.index_pool or self.anchor != "late":
+                raise ValueError(
+                    f"slot_graph={self.slot_graph!r} with index_pool={self.index_pool}, "
+                    f"anchor={self.anchor!r}: the mention graph is read off late anchoring's own "
+                    "index-token match and reaches the memory through its anchors, so it needs index "
+                    "tokens (index_pool > 0) and anchor='late' (the mp_rounds rule)")
+            hit = [n for n, v in (("d_attn", D_ATTN), ("heads", N_HEADS),
+                                  ("edge types", N_EDGE_TYPES)) if v == self.k_max]
+            if hit:
+                raise ValueError(
+                    f"the slot-graph block's {hit} == k_max ({self.k_max}) would give it a K-sized "
+                    "axis and `k_axis_offenders` would rightly flag it — SMALL's d=48 lesson, same rule")
         # ── corpus v5e: the same rules again — no knob that does nothing, no K-sized axis ──────
         for f in ("n_core", "index_pool", "n_roles"):
             if getattr(self, f) < 0:
@@ -756,6 +794,11 @@ class ScmdConfig:
             #: the binder copy. Nothing with a `|D|` axis (R6).
             from scmd.model.dv import DvModule
             extra += DvModule.expected_params(d, bind=self.dv_bind_layer > 0)
+        if self.slot_graph != "none":
+            #: `Scmd.mgraph` (`scmd.model.slot_graph.SlotMentionBias`): LayerNorm, Q/K/V/out at
+            #: `d_attn = 64`, and in the arm the edge table and `b_T`. Nothing with a K axis.
+            from scmd.model.slot_graph import SlotMentionBias
+            extra += SlotMentionBias.expected_params(d, mode=self.slot_graph)
         return emb + enc + dec + norms + dd + 2 * (d * key_d) + 1 + extra
 
 
@@ -1326,6 +1369,12 @@ class Scmd(nn.Module):
                 # solve reads its ALLOCATE head and anchors), off its own derived generator: no
                 # global RNG, and every shared parameter but `ptr_q` / `balance` is the twin's.
                 self.r9_calibration = self._calibrate_dv_pointer()
+        if cfg.slot_graph != "none":
+            # V-C3a (WP-S2), after the shared init AND its R9 solve, as the tree and DV modules are
+            # (D15's rule): the block draws from `derive(init_seed, "mgraph")` alone, so every
+            # shared parameter — `ptr_q` and `balance` included — is the knob-off twin's bit for
+            # bit, and its `out` is zero, so the solve taken on A0's function is this model's too.
+            self._build_mgraph()
 
     # ── construction ─────────────────────────────────────────────────────────────────────────────
     def _init_parameters(self) -> None:
@@ -1394,6 +1443,22 @@ class Scmd(nn.Module):
             self.dv = DvModule(cfg.d, bind=cfg.dv_bind_layer > 0)
         gen = torch.Generator(device="cpu").manual_seed(derive(int(cfg.init_seed), "dv"))
         self.dv.init_(gen, cfg.init_std)
+
+    def _build_mgraph(self) -> None:
+        """`scmd.model.slot_graph.SlotMentionBias` as `Scmd.mgraph`, in `cfg.slot_graph`'s mode.
+
+        Its constructor skips torch's default init (no global RNG) and draws Q, K, V N(0,
+        `init_std`) in sorted-name order from the generator handed to it — here
+        `derive(init_seed, "mgraph")` — with `out`, the edge table and `b_T` at zero. So two
+        constructions are bitwise identical, the arm and its graph-blind twin share Q/K/V/out at one
+        seed, and building either consumes exactly the global RNG its knob-off twin does."""
+        from scmd.common.rng import derive
+        from scmd.model.slot_graph import SlotMentionBias
+
+        cfg = self.cfg
+        gen = torch.Generator(device="cpu").manual_seed(derive(int(cfg.init_seed), "mgraph"))
+        self.mgraph = SlotMentionBias(cfg.d, mode=cfg.slot_graph, generator=gen,
+                                      init_std=cfg.init_std)
 
     def _calibrate_dv_pointer(self) -> dict[str, float]:
         """R9 for a DV model (`scmd.model.dv.dv_r9_calibrate`) on a seeded synthetic DV batch
@@ -1668,6 +1733,10 @@ class Scmd(nn.Module):
                              "collated for a signature arm")
         if self.sigbag is not None and slot_sig is None:
             raise ValueError("sig_bag=True requires slot_sig; the bag channel has no default")
+        if self.cfg.slot_graph != "none":
+            raise ValueError(f"slot_graph={self.cfg.slot_graph!r}: the block is built, and the "
+                             "encoder's slot_refine seam that applies it is not wired yet — a model "
+                             "that encodes without its block is the A0 arm wearing V-C3a's name")
         # The pointer head's input embedding is handed to the encoder so a TARGET pointer
         # (corpus_v5c, ruling 2) is embedded exactly as a proof pointer is; a model built with
         # `target_pointers = False` never calls it.
