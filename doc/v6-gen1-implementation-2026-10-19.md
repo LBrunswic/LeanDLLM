@@ -1232,3 +1232,33 @@ manifests record no `init_seed` (M3 reads `distinct: false` on v5e); the accept-
 A6's `dv_` strata job refuses by name until its view exists; `v5e-score` with the contract reads every job's draws
 twice (the 1,800 s timeout floor covers it). **Any draw queue emitted from gen1 before `e1369bb` must be re-emitted**
 so its jobs carry `--record-ids`, the strata job and the C1 companion (none had been placed).
+
+## WP-S2 — V-C3a, the mention graph as an encoder attention bias (the science session's package; merged `a6d3aa7`, 2026-10-26)
+
+Chosen by the maintainer on 2026-10-26 with WP-S1 (same plan). Built on `40ee9ec` by the science session (branch
+`v6/wp-s2-mgraph` @ `508e5b3`, 8 commits; report `/data/scmd/scratch/v6/science/wp-s2/REPORT.md`) and merged
+here clean on top of WP-S1. Registered as **X-091** (CODE PARTIAL), the row written from the science session's
+text. **What it adds:** `ScmdConfig.slot_graph` (`"none"` builds nothing; `"mention_bias"`; `"attend"`, the
+graph-blind twin), `scmd/model/slot_graph.SlotMentionBias` at the encoder's `slot_refine` seam after pooling and
+before late anchoring — the premise–premise mention graph read off the model's own index/core-token match, so no
+batch channel and no data or view change; tiers `pilot_v6_mgraph` (47,876,657 parameters) and
+`pilot_v6_mgraph_attend` plus micro/small rungs, in `tier_key`/`tier_of_checkpoint` and the FLOP term; the in-run
+`mgraph_*` probe (`Runner._maybe_mgraph`, an empty graph refused at start); `tools/measure/v6_mgraph_density.py`;
+`configs/pilot40m-v6-mgraph{,-attend}.toml` = A0 + `run.tier` + `run.model_tier`, both PENDING placement; the
+UNSIGNED pre-registration stub `doc/v-c3a-mgraph-prereg-2026-10-26.md` (three contrasts, the contract's read, a
+proposed kill rule, 8 OPEN defaults).
+
+**Inertness:** every pre-existing config hash unchanged; the view code frozen; the dv, tree and v5e inert goldens
+hold, and a new branch-point golden pins all tiers with the knob off; step 0 with the knob on is bitwise A0's
+(eager fp32, real R9 solve). This merge re-ran 437 tests (every file it touches, the inert goldens, the v5e and tree
+model suites minus `[over0]`, v6 configs, placement, the freeze). **v6b measurements:** every example has an edge,
+154 edges per example (density 0.0396), the target names a slot in 99.45%, a gold→gold edge in 40.56% of
+examples with ≥ 2 gold slots; in-degree AUC 0.174 gold vs others, 0.541 gold vs distractors (the stub's
+context-status exposure risk). Real-view micro smoke: fit (loss 3.405 → 1.757, `out_ratio` 0 → 0.0117),
+kill-resume bitwise over 505 tensors, branch reproduces; the twin's `bias_ratio` stays 0.
+
+**Owed:** the maintainer's signature on the stub and its 8 OPEN defaults; the GPU pre-flight (stub §8: ms/step ≤
+1.02× A0, peak VRAM with an eval and a probe read, recompiles per K bucket, step-0 equal to A0, GPU bitwise resume,
+the edge-type embedding's backward determinism) with host admission. Found, not fixed: `score_positions` returns
+fp32 for an fp64 model (the 1e-12 permutation bar holds by rounding); `tools/smoke/v6_micro.py` does not pin
+torch's thread count — 4–8× slower on a loaded node1 with bit-identical losses (WP-P's smoke matrix ran unpinned).
