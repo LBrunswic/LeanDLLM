@@ -162,13 +162,18 @@ def test_the_derived_steps_and_the_cumulative_family_sets():
 def test_a_phase_boundary_may_be_an_absolute_step_and_the_decks_a8_caps_parse():
     """`floor_step` / `cap_step` (and `start_step` in schedule mode) name an optimizer step of the
     run whatever `total_steps` is: A8's boundaries are r4's 2% / 10% and 20% / 50% of the 1x budget
-    under a 3x trunk — on R19's whole-epoch schedule (`epoch_schedule`, the encode view: 1x = 250,241,
-    3x = 750,723) 5,005 / 25,024 and 50,048 / 125,120 — and the last cap is at most half the 1x
-    budget, which is the documented rule: the 1x endpoint spends >= 50% of its budget on the full
+    under a 3x trunk — on R19's whole-epoch schedule of the view the v6 configs pin (`epoch_schedule`
+    over A0's own `data.n_examples`; the literals `configs/pilot40m-v6-curriculum.toml` carries are
+    held to the same fractions by `test_train_v6_configs.py`) — and the last cap is at most half the
+    1x budget, which is the documented rule: the 1x endpoint spends >= 50% of its budget on the full
     mixture."""
-    from scmd.train.loop import epoch_schedule
+    from pathlib import Path
 
-    sch = epoch_schedule(552_219, 64)
+    from scmd.train.loop import epoch_schedule
+    from scmd.train.run import RunSpec
+
+    a0 = RunSpec.load(Path(__file__).resolve().parents[2] / "configs" / "pilot40m-v6.toml", ["seed=1"])
+    sch = epoch_schedule(a0.n_examples, a0.micro_batch * a0.accum_steps)
     one_x, trunk = sch.read_1x, sch.read_3x
     assert trunk == 3 * one_x
     f1, c1, f2, c2 = round(0.02 * one_x), round(0.10 * one_x), round(0.20 * one_x), one_x // 2

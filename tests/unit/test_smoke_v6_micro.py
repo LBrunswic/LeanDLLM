@@ -166,6 +166,15 @@ def test_the_smoke_box_links_a4s_sidecar_where_its_config_reads_it(tmp_path, mon
     assert (tmp_path / "out" / "box" / "shards" / h.VIEW).is_symlink()
 
 
+def test_the_smoke_box_links_the_view_the_micro_config_pins():
+    """The box's shard link is `configs/micro-v6.toml`'s `data.shard` (every micro arm config
+    inherits it), read from the config — so the v6b re-pin moves the smoke onto the view it pins
+    (WP-P7), where a restated name would have kept smoking the old view."""
+    h = _h()
+    assert h.VIEW == RunSpec.load(REPO / "configs" / "micro-v6.toml", ()).shard
+    assert h.VIEW == RunSpec.load(REPO / "configs" / "pilot40m-v6.toml", ()).shard
+
+
 # ── the verdicts, on records in the shape MetricStore writes ──────────────────────────────────────
 def _steps(n, *, loss0=3.0, lr=3e-4, start=1):
     return {i: {"kind": "step", "step": i, "loss": loss0 - 0.01 * i, "grad_norm_preclip": 1.0 + i,

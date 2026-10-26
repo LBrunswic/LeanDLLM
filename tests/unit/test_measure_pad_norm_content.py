@@ -67,7 +67,8 @@ def test_pad_norm_content_builds_its_source_from_a_v6_view(host, monkeypatch):
     with pytest.raises(_Reached) as hit:
         _run(monkeypatch)
     shard, kw = hit.value.args
-    assert shard == "corpus_v6_ml_view" and kw["device"] == "cpu"
+    from scmd.train.run import RunSpec
+    assert shard == RunSpec.load(CONFIG, ()).shard and shard.startswith("corpus_v6") and kw["device"] == "cpu"
 
 
 @pytest.mark.parametrize("extra", [("--micro", "16", "--accum", "4"), ("--micro", "16"),
@@ -107,10 +108,16 @@ def test_pad_norm_content_accepts_the_configs_own_geometry(host, monkeypatch, ex
 A2_TIER = "pilot40m-v6-contentnorm"
 
 
+def _epoch1_step() -> int:
+    """A0's epoch-1 checkpoint step: one epoch of the view the config pins (`steps_per_epoch`)."""
+    from scmd.train.run import RunSpec
+    return RunSpec.load(CONFIG, ()).steps_per_epoch
+
+
 def _record(**over) -> dict:
     """A synthetic measurement record in the shape `main()` writes (the keys `--write-config`
-    reads), measured on A0's config at A0's geometry."""
-    rec = {"run": "s50-a0-s1", "step": 8_629, "epoch": 1, "config": "configs/pilot40m-v6-none.toml",
+    reads), measured on A0's config at A0's geometry, at its epoch-1 checkpoint."""
+    rec = {"run": "s50-a0-s1", "step": _epoch1_step(), "epoch": 1, "config": "configs/pilot40m-v6-none.toml",
            "host": "node1", "micro": 8, "accum": 8, "clip_norm": 1.0, "seed": 20261019,
            "wall_s": 12.0, "pad_weight": 0.1, "n_steps": 32, "n_steps_zero_content": 0,
            "tail_only_micro": 0, "median_ratio_d_base_over_d_content": 5.0371234567,
@@ -164,7 +171,7 @@ def test_write_config_writes_a2_as_a0_plus_three_keys_and_commits_the_record_bes
     assert rec_path.read_bytes() == src.read_bytes()
     text = cfg_path.read_text(encoding="utf-8")
     sha = hashlib.sha256(rec_path.read_bytes()).hexdigest()
-    assert f"# a2-record: config/measurements/a2_clip_ratio.json sha256={sha} run=s50-a0-s1 step=8629" in text
+    assert f"# a2-record: config/measurements/a2_clip_ratio.json sha256={sha} run=s50-a0-s1 step={_epoch1_step()}" in text
     body = [ln for ln in text.splitlines() if ln.strip() and not ln.lstrip().startswith("#")]
     assert body == ['include = "pilot40m-v6-none.toml"', "[run]", f'tier = "{A2_TIER}"', "[objective]",
                     'pad_norm = "content"', "[optim]", f"clip_norm = {1.0 * 5.0371234567!r}"]

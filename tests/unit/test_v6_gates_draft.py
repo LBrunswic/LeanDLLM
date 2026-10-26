@@ -29,6 +29,17 @@ STAGES = ("S50", "S50b")
 READ_KEYS = {"title", "thresholds.epochs", "thresholds.checkpoint_epochs"}
 
 
+def _a0_schedule():
+    """R19's schedule of A0's base config (`configs/pilot40m-v6.toml`): `epoch_schedule` over its OWN
+    `data.n_examples` at its micro x accum, so a re-pin of the view moves every step read here with
+    the config instead of leaving a literal behind (WP-P7)."""
+    from scmd.train.loop import epoch_schedule
+    from scmd.train.run import RunSpec
+
+    a0 = RunSpec.load(REPO / "configs" / "pilot40m-v6.toml", ["seed=1"])
+    return epoch_schedule(a0.n_examples, a0.micro_batch * a0.accum_steps)
+
+
 @pytest.fixture(scope="module")
 def draft():
     return tomllib.loads(DRAFT.read_text(encoding="utf-8"))
@@ -228,10 +239,9 @@ def test_the_rulings_of_2026_10_20_are_in_the_draft(draft):
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     assert mod.A2_RATIO_KEY == t["a2_clip_ratio_key"]
-    from scmd.train.loop import epoch_schedule      # an A0 trunk checkpoint: R19's 1x branch source
     row = mod.a2_ratio_row({"median_ratio_d_base_over_d_content": 8.4, "clip_norm": 1.0,
                             "clip_norm_rescaled_by_median_ratio": 8.4, "run": "a0",
-                            "step": epoch_schedule(552_219, 64).branch_source})
+                            "step": _a0_schedule().branch_source})   # an A0 trunk checkpoint: R19's 1x branch source
     assert row["key"] == "train.a2_clip_ratio_median" and row["measured"] == 8.4 and row["verdict"] == "report"
     assert mod.a2_ratio_row({"median_ratio_d_base_over_d_content": None})["verdict"] == "fail"
     assert t["bridge_ci_decides"] is False
@@ -669,9 +679,7 @@ def test_both_reads_score_complete_from_records_the_real_checkpoint_logic_builds
     campaign read `runs_complete` 0 of 4."""
     import json
 
-    from scmd.train.loop import epoch_schedule
-
-    s = epoch_schedule(552_219, 64)
+    s = _a0_schedule()
     t1, t3 = draft["S50"]["thresholds"], draft["S50b"]["thresholds"]
     for arm in SOLVED:
         r1, r3 = _checkpoint_record(arm, "1x"), _checkpoint_record(arm, "3x")
