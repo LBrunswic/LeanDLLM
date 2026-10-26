@@ -293,6 +293,9 @@ class Plan:
     ptr_temperature: float
     ptr_slots_min: int
     notes: list[str] = field(default_factory=list)
+    #: WP-S3: `v5e-verify --packing` for the read's verify jobs; `module` (the default) adds no flag, so a
+    #: default queue is the same bytes as before
+    verify_packing: str = "module"
 
     @property
     def identity(self) -> str:
@@ -708,10 +711,17 @@ def resolve(a: argparse.Namespace) -> Plan:
                 c1=(kind == "l1seq" and a.m2_companion in ("c1", "both")),
                 bridge=bridge, r9=a.r9,
                 verify_jobs=int(a.verify_jobs), draws_only=bool(a.draws_only), card_factor=factor,
-                ptr_temperature=float(a.ptr_temperature), ptr_slots_min=int(a.ptr_slots_min), notes=notes)
+                ptr_temperature=float(a.ptr_temperature), ptr_slots_min=int(a.ptr_slots_min), notes=notes,
+                verify_packing=str(a.verify_packing))
 
 
 # ══ jobs ═════════════════════════════════════════════════════════════════════════════════════════
+def _packing(p: Plan) -> list[str]:
+    """WP-S3: `--packing <mode>` on a verify job, or nothing for the default `module` (byte-identical
+    queues until the launcher's default is set)."""
+    return [] if p.verify_packing == "module" else ["--packing", p.verify_packing]
+
+
 def _job(p: Plan, jid: str, title: str, argv: list[str], *, gpu: bool, rate: str, units: float,
          guard: str = "", after: Sequence[str] = (), note: str = "") -> dict[str, Any]:
     r = RATES[rate]
@@ -873,7 +883,7 @@ def build_jobs(p: Plan) -> tuple[list[dict], list[dict]]:
         vout = p.campaign / vroot / dlabel / f"seed{p.seed}" / f"epoch{p.epoch}" / f"{sl}.jsonl"
         cpu.append(_job(p, f"verify-{jid}", f"verify {jid} ({sl}{', needs 64 GB free' if sl == 'p2m' else ''})",
                         [*py, "v5e-verify", *p.oracle, *_caps(sl), "--jobs", str(p.verify_jobs),
-                         "--citations", "on", "--draws", str(vsrc), "--out", str(vout)],
+                         *_packing(p), "--citations", "on", "--draws", str(vsrc), "--out", str(vout)],
                         gpu=False, rate="verify", units=nt * n, guard=guard, after=after))
         if scored or variant == "c1":
             # the C1 companion is read by the score's M2 row, so the score waits for its verdicts too
@@ -896,7 +906,7 @@ def build_jobs(p: Plan) -> tuple[list[dict], list[dict]]:
                             gpu=False, rate="control_draw", units=nt))
             ctl.append(_job(p, f"verify-{jp}-{kind}-{sl}", f"verify the {what} {kind} control of {sl}",
                             [*py, "v5e-verify", *p.oracle, *_caps(sl), "--jobs", str(p.verify_jobs),
-                             "--citations", "on", "--draws", str(d),
+                             *_packing(p), "--citations", "on", "--draws", str(d),
                              "--out", str(p.campaign / "controls" / sl / f"{cdir}{kind}.verdicts.jsonl")],
                             gpu=False, rate="control_verify", units=nt, after=[f"{jp}-{kind}-{sl}"]))
             verify_after.setdefault(sl, []).append(f"verify-{jp}-{kind}-{sl}")
@@ -1113,6 +1123,8 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--no-bridge", action="store_true")
     ap.add_argument("--r9", default="", help="v5e-score --r9 {arm: bool} (R9 at construction)")
     ap.add_argument("--verify-jobs", type=int, default=6)
+    ap.add_argument("--verify-packing", choices=("module", "heavy"), default="module",
+                    help="WP-S3: the verify jobs' `v5e-verify --packing` (`module`, the default, adds no flag)")
     ap.add_argument("--draws-only", action="store_true")
     ap.add_argument("--python", default="", help="the interpreter jobs run under (default: fleet remote_python)")
     ap.add_argument("--bench-python", default="", help="scmd-bench's interpreter (default: fleet remote_python)")
