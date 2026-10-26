@@ -1192,6 +1192,27 @@ the train rows, 587 constructors; 555,986 of 556,042 view rows encoded (555,882 
 its pre-flight makes no read by design). The pre-flight queue for all six admitted arms is re-emitted against
 the frozen checkout `~/LeanDLLM-v6-1af62f3`: `/data/scmd/scratch/v6/wp-p/launch/2026-10-27-node1-v6-preflights.toml`.
 
+
+**Phase 3 — the real-view CPU smoke matrix on v6b (2026-10-26).** `tools/smoke/v6_micro.py`, micro scale (160
+train rows, batch 8: spe 20, 1x at epoch 4 = step 80, branch from step 60), each process under a 16 GB scope, CUDA
+hidden; A0–A5 from the frozen `40ee9ec`, A4 from `1af62f3`. Outputs `/data/scmd/scratch/v6/smoke/v6b-20261026/
+<arm>/<stage>.json`, log `/data/scmd/scratch/v6/wp-p/launch/smoke-matrix.log`.
+
+| arm · stage | verdict | read | wall |
+|---|---|---|---|
+| a0 · fit | ok | loss 2.43 → 1.71 (first vs last third), five-slice `heldout_content_loss` rows | 19 min |
+| a0 · kill-resume | ok | SIGKILL after step 30, resume from 20: 465 checkpoint tensors and 80 loss rows bitwise | 1 h 44 min |
+| a0 · branch | ok | `--branch-from step_00000060` to 80: first 2 steps equal the trunk's, LR 3e-4 → 2.73e-4 → …; the branch's end reads `epochs_completed` 4 = its `run_epochs` (a whole-epoch headline) | 28 min |
+| a1 · fit | ok | loss 2.71 → 1.49 | 58 min |
+| a1b · fit | ok | loss 2.52 → 1.68 | 45 min |
+| a8 · fit | ok | loss 2.48 → 1.73 | 35 min |
+| a5 · fit | **ok on re-judging** | loss 6.59 → 3.97; the harness first failed it for missing `heldout_content_loss/<slice>` rows, but the AR estimator writes `heldout_loss/<slice>` (all five present, union 8.03 → 7.28) — a harness defect, fixed `ba1edc9` (`Arm.heldout_key`), and the run re-judged from its own records (`a5/fit.rejudged.json`) | 12 min |
+| a4 · fit | ok | loss 4.44 → 2.83 on the v6b tree sidecar (eval off by design), 4.2 s/step with 8 threads pinned | 6 min |
+
+node1 was at load 30–54 throughout (the X-067 draws and the science session's V-C3a work); the unpinned
+torch thread pool made the early stages 7.6–64 s/step (WP-S2's finding — `OMP_NUM_THREADS=8` gives bit-identical
+losses several times faster), which is why A4's run, pinned, took minutes. The frozen checkouts `40ee9ec` and
+`b2a92f0` are removed; `1af62f3` (the pre-flight queue's) is kept.
 ## WP-S1 — the measurement contract on the v6 read path (the science session's package; merged `e1369bb`, 2026-10-26)
 
 Chosen by the maintainer on 2026-10-26 (plan `~/.claude-main/plans/finalise-the-necessary-code-typed-hejlsberg.md`,
