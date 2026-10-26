@@ -85,10 +85,14 @@ KNOBS = {"a1": ["data.train_families"],
                 "curriculum.total_steps", "curriculum.watch", "eval.every_steps", "eval.limit"],
          # WP-P3: A4's tree keys, its pilot model tier swapped for the micro rung's (`micro_v6_tree`)
          "a4": ["data.source", "data.tree_sidecar", "eval.enabled", "objective.eos_terminator",
-                "objective.pad_weight", "objective.tree_policy", "run.model_tier"]}
+                "objective.pad_weight", "objective.tree_policy", "run.model_tier"],
+         # WP-S2: V-C3a and its twin, the pilot model tier swapped for the micro rung's
+         "mgraph": ["run.model_tier"], "mgraph-attend": ["run.model_tier"]}
 PILOT = {"a1": ("pilot40m-v6", "pilot40m-v6-a1"), "a1b": ("pilot40m-v6", "pilot40m-v6-a1b"),
          "a5": ("pilot40m-v6-none", "ar40m-v6"), "a8": ("pilot40m-v6", "pilot40m-v6-curriculum"),
-         "a4": ("pilot40m-v6-none", "pilot40m-v6-tree")}
+         "a4": ("pilot40m-v6-none", "pilot40m-v6-tree"),
+         "mgraph": ("pilot40m-v6-none", "pilot40m-v6-mgraph"),
+         "mgraph-attend": ("pilot40m-v6-none", "pilot40m-v6-mgraph-attend")}
 
 
 @pytest.mark.parametrize("arm", sorted(KNOBS))
@@ -115,6 +119,11 @@ def test_each_derived_micro_arm_is_micro_a0_plus_its_pilot_arms_one_knob(configs
         assert (m.source, m.tree_sidecar, m.tree_policy, m.eos_terminator, m.pad_weight) == \
             (pilot.source, pilot.tree_sidecar, pilot.tree_policy, pilot.eos_terminator, pilot.pad_weight)
         assert not m.eval_spec.enabled and h.ARMS["a4"].heldout is False
+    if arm in ("mgraph", "mgraph-attend"):
+        want = {"mgraph": ("micro_v6_mgraph", "pilot_v6_mgraph"),
+                "mgraph-attend": ("micro_v6_mgraph_attend", "pilot_v6_mgraph_attend")}[arm]
+        assert (m.model_tier, pilot.model_tier) == want
+        assert h.ARMS[arm].mgraph and h.ARMS[arm].heldout and m.eval_spec.every_steps == s.spe
     if arm == "a8":
         cs, pc = m.curriculum_spec, pilot.curriculum_spec
         assert (cs.advance, cs.watch, cs.delta, cs.min_delta, cs.patience) == \
@@ -124,7 +133,7 @@ def test_each_derived_micro_arm_is_micro_a0_plus_its_pilot_arms_one_knob(configs
         assert cs.total_steps == s.read_3x and max(cs.cap_steps()) <= s.read_1x
 
 
-@pytest.mark.parametrize("arm", ["a0", "a1", "a1b", "a5", "a8", "a4"])
+@pytest.mark.parametrize("arm", ["a0", "a1", "a1b", "a5", "a8", "a4", "mgraph", "mgraph-attend"])
 def test_the_branch_the_harness_launches_resolves_on_a_whole_epoch(configs, arm):
     """`branch_overrides()` on the arm's own micro config: its run ends at E1 x spe, a whole epoch,
     and the scorer's record rule (`epochs_completed = step // spe` when it divides) reads E1 there."""
@@ -200,6 +209,27 @@ def test_the_fit_verdict_needs_falling_finite_loss_and_the_five_slice_rows():
     assert h.fit_verdict(_steps(20), [], n=20, heldout=False)["ok"], "a tree arm reads no held-out rows"
 
 
+def _mgraph_evals(steps, out=lambda st: 0.0 if st == 0 else 0.01 * st):
+    names = ("mgraph_out_ratio", "mgraph_bias_ratio", "mgraph_edge_lift", "mgraph_edge_density",
+             "mgraph_ex_with_edge")
+    return [{"kind": "eval", "step": st, "name": n, "value": out(st) if n == "mgraph_out_ratio" else 0.5}
+            for st in steps for n in names]
+
+
+def test_the_fit_verdict_of_a_v_c3a_arm_needs_the_mgraph_rows_and_the_block_moving():
+    """V-C3a (WP-S2): the five `mgraph_*` rows at step 0 and at least one later read, the out ratio
+    exactly 0 at step 0 (the block's `out` is zero) and off 0 once training has moved it."""
+    h = _h()
+    ok = h.fit_verdict(_steps(20), _evals([0, 20]) + _mgraph_evals([0, 20]), n=20, heldout=True, mgraph=True)
+    assert ok["ok"] and ok["mgraph"]["out_ratio"] == {0: 0.0, 20: 0.2}
+    assert not h.fit_verdict(_steps(20), _evals([0, 20]), n=20, heldout=True, mgraph=True)["ok"]
+    stuck = _mgraph_evals([0, 20], out=lambda st: 0.0)
+    assert not h.fit_verdict(_steps(20), _evals([0, 20]) + stuck, n=20, heldout=True, mgraph=True)["ok"]
+    late = _mgraph_evals([20])
+    assert not h.fit_verdict(_steps(20), _evals([0, 20]) + late, n=20, heldout=True, mgraph=True)["ok"]
+    assert h.fit_verdict(_steps(20), _evals([0, 20]), n=20, heldout=True)["ok"], "a0 reads no mgraph rows"
+
+
 def test_the_branch_verdict_reads_the_equal_prefix_and_the_whole_epoch_record():
     h = _h()
     trunk = _steps(80)
@@ -230,3 +260,8 @@ def test_the_branch_record_is_the_scorers_own(monkeypatch):
         monkeypatch.setattr(smoke, "load_eval_model", lambda *a, _m=meta, **k: (None, None, _m))
         rec = h.checkpoint_record(None, "r-cd1x", step, spec)
         assert (rec["step"], rec["steps_per_epoch"], rec["epochs_completed"], rec["run_epochs"]) == (step, 20, done, 4)
+
+
+def test_the_tool_s_mgraph_rows_are_the_probe_s():
+    from scmd.train.slot_graph_probe import ROW_NAMES
+    assert _h().MGRAPH_ROWS == ROW_NAMES

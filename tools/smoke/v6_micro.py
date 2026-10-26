@@ -61,6 +61,11 @@ patch applies as is. Its sidecar is the config's `data.tree_sidecar`, linked int
 `make_box` (`a4_sidecar_rel`) — the v6 sidecar the integrator builds after the v6b view; until then
 the run refuses by name.
 
+`mgraph` and `mgraph-attend` (WP-S2, 2026-10-26) are micro-a0 plus V-C3a's one knob — the model tier,
+`pilot_v6_mgraph` / `pilot_v6_mgraph_attend` swapped for the micro rung (`_scale_mgraph`) — and their
+`fit` verdict also needs the five `mgraph_*` rows (`mgraph_verdict`): at step 0 with
+`mgraph_out_ratio` exactly 0, and off 0 at a later read.
+
 HOOKS. `a6` (`micro-v6-dv`, WP-P4) is registered in `HOOKS` and refused by name until its package
 adds an `ARMS` entry: a base config, whether its eval writes the held-out rows, and — for a source
 that is not `V5eSource` (`DvSource`) — the subset patch for that source.
@@ -156,6 +161,20 @@ def _scale_a4(knob: dict[str, Any], s: Any, subset: int) -> dict[str, Any]:
     return {**knob, "run": run}
 
 
+#: V-C3a (WP-S2): each pilot mgraph tier and its micro rung.
+MGRAPH_MICRO = {"pilot_v6_mgraph": "micro_v6_mgraph", "pilot_v6_mgraph_attend": "micro_v6_mgraph_attend"}
+
+
+def _scale_mgraph(knob: dict[str, Any], s: Any, subset: int) -> dict[str, Any]:
+    """V-C3a's knob (the model tier alone) at micro scale: the pilot tier swapped for its micro rung
+    (`MGRAPH_MICRO`: `MICRO_V6` + the block), refused if the pilot config names another tier."""
+    run = dict(knob.get("run", {}))
+    if run.get("model_tier") not in MGRAPH_MICRO or set(knob) != {"run"} or set(run) != {"model_tier"}:
+        raise SystemExit(f"a V-C3a pilot config's knob is {knob!r}: not one model tier in "
+                         f"{sorted(MGRAPH_MICRO)}, so the micro rung cannot be derived from it")
+    return {"run": {"model_tier": MGRAPH_MICRO[run["model_tier"]]}}
+
+
 def a4_sidecar_rel() -> Path:
     """A4's `data.tree_sidecar` (relative to `data_root`), from its committed config."""
     rel = Path(str(_knob("pilot40m-v6-tree.toml")["data"]["tree_sidecar"]))
@@ -169,6 +188,7 @@ class Arm(NamedTuple):
     pilot: str | None                                   # the pilot arm config the knob is read from
     scale: Callable[[dict, Any, int], dict] | None      # scaling of the knob to the micro run
     heldout: bool = True                                # does its in-loop eval write the five slices
+    mgraph: bool = False                                # V-C3a: does its run write the mgraph_* rows
 
 
 #: The runnable arms. WP-P4 adds `a6` here (see HOOKS).
@@ -179,6 +199,9 @@ ARMS: dict[str, Arm] = {
     "a8": Arm("pilot40m-v6-curriculum.toml", _scale_a8),
     "a5": Arm("ar40m-v6.toml", None),
     "a4": Arm("pilot40m-v6-tree.toml", _scale_a4, heldout=False),
+    # WP-S2: V-C3a and its graph-blind twin (the model tier alone, swapped for the micro rung)
+    "mgraph": Arm("pilot40m-v6-mgraph.toml", _scale_mgraph, mgraph=True),
+    "mgraph-attend": Arm("pilot40m-v6-mgraph-attend.toml", _scale_mgraph, mgraph=True),
 }
 RUNNABLE = tuple(ARMS)
 HOOKS: dict[str, str] = {
@@ -321,7 +344,34 @@ def _evals(recs: Sequence[dict]) -> list[dict]:
     return [r for r in recs if r.get("kind") == "eval"]
 
 
-def fit_verdict(steps: Mapping[int, dict], evals: Sequence[dict], *, n: int, heldout: bool) -> dict[str, Any]:
+#: V-C3a's five diagnostics rows (`scmd.train.slot_graph_probe.ROW_NAMES`, restated: this tool's
+#: verdicts import nothing from the run's code; `test_smoke_v6_micro.py` pins the two equal).
+MGRAPH_ROWS = ("mgraph_out_ratio", "mgraph_bias_ratio", "mgraph_edge_lift", "mgraph_edge_density",
+               "mgraph_ex_with_edge")
+
+
+def mgraph_verdict(evals: Sequence[dict]) -> tuple[list[str], dict[str, Any]]:
+    """V-C3a: every `mgraph_*` row at step 0 and at a later read; `mgraph_out_ratio` exactly 0 at step
+    0 (the block's out projection is zero) and above 0 at some later read (training moved it)."""
+    rows = [e for e in evals if str(e.get("name", "")) in MGRAPH_ROWS]
+    by_step: dict[int, set] = {}
+    for e in rows:
+        by_step.setdefault(int(e["step"]), set()).add(str(e["name"]))
+    out = {int(e["step"]): float(e["value"]) for e in rows if e["name"] == "mgraph_out_ratio"}
+    reasons = []
+    full = sorted(st for st, names in by_step.items() if names == set(MGRAPH_ROWS))
+    if 0 not in full or len(full) < 2:
+        reasons.append(f"the five mgraph_* rows at steps {full}: need step 0 and a later read")
+    if out.get(0) != 0.0:
+        reasons.append(f"mgraph_out_ratio at step 0 is {out.get(0)}, not 0.0 (the block is not inert at init)")
+    if not any(v > 0.0 for st, v in out.items() if st > 0):
+        reasons.append(f"mgraph_out_ratio never moved off 0 after step 0 ({out})")
+    return reasons, {"steps": sorted(by_step), "out_ratio": dict(sorted(out.items())),
+                     "last": {e["name"]: e["value"] for e in rows if int(e["step"]) == max(by_step, default=-1)}}
+
+
+def fit_verdict(steps: Mapping[int, dict], evals: Sequence[dict], *, n: int, heldout: bool,
+                mgraph: bool = False) -> dict[str, Any]:
     ls = [float(steps[i]["loss"]) for i in sorted(steps) if i <= n]
     third = max(1, len(ls) // 3)
     finite = bool(ls) and all(math.isfinite(x) for x in ls)
@@ -337,7 +387,12 @@ def fit_verdict(steps: Mapping[int, dict], evals: Sequence[dict], *, n: int, hel
         reasons.append(f"the loss did not fall ({first:.4f} -> {last:.4f})")
     if heldout and slices != sorted(V6_SLICES):
         reasons.append(f"heldout_content_loss/<slice> rows for {slices}, not the five slices")
+    mg: dict[str, Any] = {}
+    if mgraph:
+        why, mg = mgraph_verdict(evals)
+        reasons += why
     return {"ok": not reasons, "reasons": reasons, "steps": len(ls),
+            **({"mgraph": mg} if mgraph else {}),
             "loss": {"step1": ls[0] if ls else None, "last": ls[-1] if ls else None,
                      "mean_first_third": first, "mean_last_third": last, "falls": bool(ls) and last < first},
             "heldout_slices": slices, "eval_steps": sorted({int(e["step"]) for e in evals}),
@@ -423,7 +478,8 @@ def stage_fit(c: Ctx) -> dict[str, Any]:
     _run(c, d, "fit", ["--run-id-file", str(d / "run_id"), "--stop-at-step", str(c.a.fit_steps)])
     rid = _run_id(d / "run_id")
     recs = _records(c.box, rid)
-    v = fit_verdict(_steps(recs), _evals(recs), n=c.a.fit_steps, heldout=ARMS[c.arm].heldout)
+    v = fit_verdict(_steps(recs), _evals(recs), n=c.a.fit_steps, heldout=ARMS[c.arm].heldout,
+                    mgraph=ARMS[c.arm].mgraph)
     return {**v, "run": rid, "wall_s": round(time.time() - t0, 1), "config": str(c.cfg)}
 
 

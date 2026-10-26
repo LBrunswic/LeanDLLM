@@ -1,0 +1,12 @@
+# pilot-40M on corpus v6 (the v6b view), V-C3a's GRAPH-BLIND TWIN (WP-S2, 2026-10-26; X-091): A0
+# (`pilot40m-v6-none.toml`) with the model tier `pilot_v6_mgraph_attend` alone — the same slot-attention
+# block as `pilot40m-v6-mgraph.toml`, at the same place and the same init, with no edge-type table and no
+# target key bias (48 parameters fewer: +132,096). It prices the added CROSS-SLOT CAPACITY, so the arm
+# against the twin reads the mention graph's effect alone and the twin against A0 reads the capacity.
+# Everything else is A0's. Placement and the GPU pre-flight are the orchestrator's.
+
+include = "pilot40m-v6-none.toml"
+
+[run]
+tier = "pilot40m-v6-mgraph-attend"
+model_tier = "pilot_v6_mgraph_attend"

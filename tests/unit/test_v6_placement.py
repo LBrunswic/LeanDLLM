@@ -38,6 +38,12 @@ PENDING = {
     "micro-v6-a4": "A4's micro rung: tools/smoke/v6_micro.py --arm a4 writes it (micro_v6_tree, CPU smoke; no committed config)",
     "pilot40m-v6-tree": "A4 (X-082): joins with WP-P3's config and its own pre-flight",
     "pilot40m-v6-contentnorm": "A2 (X-086): its config is written from R8's measurement on A0's trunk",
+    "pilot40m-v6-mgraph": "V-C3a (X-091, WP-S2): CPU-smoked; its GPU pre-flight and host admission are the "
+                          "orchestrator's, after the pre-registration is signed",
+    "pilot40m-v6-mgraph-attend": "V-C3a's graph-blind twin (X-091): placed with the arm",
+    "micro-v6-mgraph": "V-C3a's micro rung: tools/smoke/v6_micro.py --arm mgraph writes it (CPU smoke; no "
+                       "committed config)",
+    "micro-v6-mgraph-attend": "the twin's micro rung: tools/smoke/v6_micro.py --arm mgraph-attend (CPU smoke)",
 }
 #: The committed v6 pre-flight queue this package placed (WP-P2 item 6).
 PREFLIGHTS = ROOT / "plan" / "queue" / "2026-10-27-node1-v6-preflights.toml"
