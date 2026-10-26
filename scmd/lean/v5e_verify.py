@@ -106,7 +106,7 @@ import tomllib
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Iterable, Mapping, Sequence
+from typing import Any, Callable, Final, Iterable, Mapping, Sequence
 
 #: The oracle's verdicts this verifier credits. Everything else is a failure.
 ACCEPTED: frozenset[str] = frozenset({"exact", "alpha"})
@@ -794,11 +794,68 @@ class VerifyResult:
         return out
 
 
+#: How `verify` packs module chunks into `rowcheck` calls (WP-S3, 2026-10-26). In EVERY mode a chunk is
+#: at most `max_per_module` requests of one module (so its worker's 3w+600 s budget is unchanged), a call
+#: holds ONE family (`bound_rowcheck` gives it that family's caps), at most one chunk of a module, and at
+#: most `max_requests` requests; and the verdicts are emitted in the `module` plan's order, so a verdict
+#: file's bytes do not depend on the mode. Only WHICH chunks share a call differs:
+#:   * `module` (the default, unchanged): chunks in (family, module) order, a new call whenever the next
+#:     chunk's module is already in the current call. A module with k chunks fills k consecutive calls,
+#:     and since a call ends with its slowest module, a slow module's 256-chunk runs alone on one worker
+#:     while the other job slots idle — measured on the K7 campaign's tree/seed1 verify (102,216 distinct,
+#:     653 modules, 107 calls): ~70 min per call through CategoryTheory.Yoneda, Combinatorics.*,
+#:     Computability.RE and Data.Ordmap.Ordset against ~2 min elsewhere.
+#:   * `heavy`: first-fit decreasing by chunk size — each chunk, largest first (ties in `module` order),
+#:     joins the first call of its family that holds no chunk of its module and has room. Big chunks of
+#:     DIFFERENT modules share calls, so their slow stretches overlap across the job's worker slots, and
+#:     the number of calls falls to about the largest module's chunk count.
+#: Calls stay strictly sequential in both modes: more calls in flight would multiply workers past what
+#: the shared worker slice admits by its current usage (not by reservation), and CPU contention can push a
+#: candidate near its worker budget into a timeout — a verdict change, so it is not offered here.
+PACKINGS: Final[tuple[str, ...]] = ("module", "heavy")
+
+
+def plan_calls(reqs: Sequence[dict], *, max_requests: int = 20000, max_per_module: int = 256,
+               packing: str = "module") -> tuple[list[list[dict]], list[list[dict]]]:
+    """`(groups, calls)`: the module chunks in (family, module) order — the order `verify` EMITS its
+    verdicts in, whatever the mode — and the `rowcheck` calls `packing` builds from them (`PACKINGS`)."""
+    if packing not in PACKINGS:
+        raise VerifyError(f"packing {packing!r} must be one of {PACKINGS}")
+    by_mod: dict[tuple[str, str], list[dict]] = defaultdict(list)
+    for r in reqs:
+        by_mod[(family_of_module(r["module"]), r["module"])].append(r)
+    groups = [rs[i:i + max_per_module] for fm in sorted(by_mod)
+              for rs in [by_mod[fm]] for i in range(0, len(rs), max_per_module)]
+    if packing == "module":
+        calls: list[list[dict]] = [[]]
+        for g in groups:
+            if calls[-1] and (len(calls[-1]) + len(g) > max_requests
+                              or any(r["module"] == g[0]["module"] for r in calls[-1])
+                              or family_of_module(calls[-1][0]["module"]) != family_of_module(g[0]["module"])):
+                calls.append([])
+            calls[-1].extend(g)
+        return groups, [c for c in calls if c]
+    # heavy: first-fit decreasing; a call is (family, its modules, its requests)
+    packed: list[tuple[str, set[str], list[dict]]] = []
+    for gi in sorted(range(len(groups)), key=lambda i: (-len(groups[i]), i)):
+        g = groups[gi]
+        fam, mod = family_of_module(g[0]["module"]), g[0]["module"]
+        for cf, mods, rs in packed:
+            if cf == fam and mod not in mods and len(rs) + len(g) <= max_requests:
+                mods.add(mod)
+                rs.extend(g)
+                break
+        else:
+            packed.append((fam, {mod}, list(g)))
+    return groups, [rs for _f, _m, rs in packed]
+
+
 def verify(candidates: Iterable[tuple], *, check: CheckFn, sep: str = SEP,
            audit: bool = True, guard: bool = True, max_requests: int = 20000,
            max_per_module: int = 256, timeout_verdict: str = "unverified",
            progress: Callable[[str], None] | None = None, memory: MemoryPolicy | None = None,
-           audit_mode: str = "command", rewrite: RewriteFn | None = None) -> VerifyResult:
+           audit_mode: str = "command", rewrite: RewriteFn | None = None,
+           packing: str = "module") -> VerifyResult:
     """Check every distinct (target, text) once. `check` is a `rowcheck` bound to its checkout,
     spec and caps (`bound_rowcheck`). Requests are packed into calls by module, at most
     `max_requests` per call, so a module is elaborated once per call however many candidates it
@@ -817,7 +874,12 @@ def verify(candidates: Iterable[tuple], *, check: CheckFn, sep: str = SEP,
     S50 #20: a candidate is `(target, text)` or `(target, text, base)`. With a `Base` it is credited
     only through the citation check (`citation_verdict`) and its verdict is keyed by the base's
     digest; a search-tactic token refuses it before Lean. One (target, text) under several bases is
-    sent to Lean ONCE and judged per base."""
+    sent to Lean ONCE and judged per base.
+
+    WP-S3: `packing` (`PACKINGS`, `plan_calls`) chooses which module chunks share a call; the verdicts
+    are emitted in the `module` plan's order in every mode, so the verdict file is the same bytes."""
+    if packing not in PACKINGS:
+        raise VerifyError(f"packing {packing!r} must be one of {PACKINGS}")
     if timeout_verdict not in TIMEOUT_VERDICTS:
         raise VerifyError(f"timeout_verdict {timeout_verdict!r} must be one of {TIMEOUT_VERDICTS}")
     if audit_mode not in AUDIT_MODES:
@@ -875,39 +937,36 @@ def verify(candidates: Iterable[tuple], *, check: CheckFn, sep: str = SEP,
         mode = audit_mode_for(family_of_module(tgt.module), audit_mode)
         meta[rid] = (tgt, text, mode, info, sent)
         reqs.append(build_request(rid, tgt, sent, sep=sep, audit=audit, audit_mode=mode))
-    by_mod: dict[tuple[str, str], list[dict]] = defaultdict(list)
-    for r in reqs:
-        by_mod[(family_of_module(r["module"]), r["module"])].append(r)
-    groups = [rs[i:i + max_per_module] for fm in sorted(by_mod)
-              for rs in [by_mod[fm]] for i in range(0, len(rs), max_per_module)]
-    calls: list[list[dict]] = [[]]
-    for g in groups:
-        if calls[-1] and (len(calls[-1]) + len(g) > max_requests
-                          or any(r["module"] == g[0]["module"] for r in calls[-1])
-                          or family_of_module(calls[-1][0]["module"]) != family_of_module(g[0]["module"])):
-            calls.append([])
-        calls[-1].extend(g)
+    groups, calls = plan_calls(reqs, max_requests=max_requests, max_per_module=max_per_module,
+                               packing=packing)
     log = CheckLog()
     import resource
     cpu0 = slice_cpu_s()
     ch0 = resource.getrusage(resource.RUSAGE_CHILDREN)
-    for i, call in enumerate(c for c in calls if c):
+    answers: dict[Any, dict] = {}
+    for i, call in enumerate(calls):
         if progress:
             progress(f"rowcheck call {i + 1}/{len(calls)}: {len(call)} requests, "
                      f"{len({r['module'] for r in call})} modules "
-                     f"({family_of_module(call[0]['module'])})")
+                     f"({family_of_module(call[0]['module'])})"
+                     + ("" if packing == "module" else f" [{packing}]"))
         for o in check_bisect(call, check, log=log):
-            tgt, text, mode, info, sent = meta[int(o["id"])]
-            v, why = classify(o, timeout_verdict=timeout_verdict, audit_mode=mode)
-            for dg, base in bases[(tgt.key, text)].items():
-                vb, whyb, ci = v, why, None
-                if base is not None and v == V_ACCEPTED:
-                    vb, whyb, ci = citation_verdict(o, sent, base)
-                checked.append(Checked(tgt.key, tgt.const_id, tgt.module, proof_sha(text), vb, whyb,
-                                       str(o.get("status")), rewrite=info, base=dg,
-                                       cites=None if ci is None else ci.cites,
-                                       cites_outside=(None if ci is None
-                                                      else ci.outside[:CITES_OUTSIDE_MAX])))
+            answers[o["id"]] = o
+    # emitted in the `module` plan's order (`groups` flattened) whatever the packing: under `module`
+    # that IS the call order, so the file is byte-identical to the pre-WP-S3 one
+    for r in (r for g in groups for r in g):
+        o = answers[r["id"]]
+        tgt, text, mode, info, sent = meta[int(o["id"])]
+        v, why = classify(o, timeout_verdict=timeout_verdict, audit_mode=mode)
+        for dg, base in bases[(tgt.key, text)].items():
+            vb, whyb, ci = v, why, None
+            if base is not None and v == V_ACCEPTED:
+                vb, whyb, ci = citation_verdict(o, sent, base)
+            checked.append(Checked(tgt.key, tgt.const_id, tgt.module, proof_sha(text), vb, whyb,
+                                   str(o.get("status")), rewrite=info, base=dg,
+                                   cites=None if ci is None else ci.cites,
+                                   cites_outside=(None if ci is None
+                                                  else ci.outside[:CITES_OUTSIDE_MAX])))
     cpu1 = slice_cpu_s()
     ch1 = resource.getrusage(resource.RUSAGE_CHILDREN)
     # A slice that did not exist before the first call had used nothing; one this process cannot
