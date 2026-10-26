@@ -28,7 +28,7 @@ resamples, seed 20261004, 95%) — the resampler the decision rule uses, read he
 
 Example:
     python tools/measure/v6_strata.py --per-target <camp>/score/mathlib/per_target.jsonl \\
-        --view /data/scmd/shards/corpus_v6_ml_view --control a0.seed1.e24 \\
+        --view /data/scmd/shards/corpus_v6b_ml_view --control a0.seed1.e30 \\
         --ambient config/views/cores/ambient500.json --out <camp>/score/mathlib/strata.json
 """
 from __future__ import annotations

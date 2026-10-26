@@ -1,7 +1,7 @@
 """The v6 read, as queue files: ONE arm endpoint's draw -> verify -> score jobs on ONE host (MC-13).
 
     python tools/v6_draw_queue.py --config configs/pilot40m-v6-none.toml --run v6-a0-s1 --endpoint 3x \\
-        --host node1 --release /data/scmd-bench/releases/v6a-59a84fd0825ec6e1 \\
+        --host node1 --release /data/scmd-bench/releases-v6b/v6a-2a5b22d52b99f0da \\
         --scmd-bench ~/scmd-bench-lead/v6-wpd --spec ~/scmd-bench-lead/v6-wpd/corpora/v6a.toml \\
         [--seed 1] [--stage S50b] [--draw-stage S43f] [--campaign DIR] [--out-dir plan/queue]
 
