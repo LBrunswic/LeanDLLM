@@ -1,4 +1,4 @@
-# SCMD fleet — the week ahead · 2026-10-26 (06:00Z)
+# SCMD fleet — the week ahead · 2026-10-26 (07:45Z)
 
 > *Analysis deck. Nothing here moves a `config/gates.toml` threshold, edits an `[m]` figure, or
 > emits a report. Every figure names the artifact it was reduced from.*
@@ -8,7 +8,7 @@ changed** · **what is not claimed**. Orchestrator session b4b5d23f, holding the
 (8134b68f's heartbeat had lapsed); its 2026-10-24 deck is in git history (`5b06fec`).
 
 **Your instructions.** *"Pending evaluations first"* · *"Finish X-075 first"* · *"K7/K8 tail first on ws-rtx4090"* (the
-previous holder's record) · **third's two 5080s to the TRM benchmark** (2026-10-25) · **rerun the v6b view build** (2026-10-25).
+previous holder's record) · **third's two 5080s to the TRM benchmark** (2026-10-25) · **rerun the v6b view build** (2026-10-25) · **close v5e before v6: get the K7/K8 tree scores** (2026-10-26).
 
 ---
 
@@ -26,6 +26,8 @@ start by itself. **Outlined** = proposed. **Grey** = unfilled, reason on hover.
   The 24 Oct plan's times for the rest of the K7/K8 tail and Stage B (from ~Wed) are carried unchanged.
 - **top:** X-071 s2 (GPU0) and X-072 s2 (GPU1) train; X-075 is finished.
 - **third:** TRM until ~Tue 27 Oct 03:00–08:00Z [d]; then a gap.
+- **K7/K8 tree scoring runs on node1's CPU** (since 06:28Z): print → verify → printer check, serial, as each draw lands;
+  scores stay UNREAD until all 6 (arm, seed) jobs are verified — ~Thu 29 Oct [d, from the 24 Oct draw plan].
 - **The v6b encode view is BUILT** (03:55Z today), so gen-1's arms are no longer blocked by it — by their links and rulings.
 
 ---
@@ -37,13 +39,20 @@ start by itself. **Outlined** = proposed. **Grey** = unfilled, reason on hover.
 | 1 | **Link the v6b view and start gen-1's A0 (X-081)** — WP-O's post-build list (REPORT.md) links it and commits; then A0 needs a card and the open MC rulings | node1 from ~Sat, or third from Tue if you accept an unstable host for a resumable arm | ~2–4 card-days per seed | The integrator's merge and your rulings (MC-01…MC-15). |
 | 2 | **third after TRM (~Tue):** the X-075 3+4 s1 remainder, or a gen-1 arm | third ×2 | — | Priority between campaigns. |
 | 3 | **node1's memory**: v6b r1 died of SIGSEGV (a GPF inside python) after 7 h; r2 ran clean in 10.7 h. One-off crash, non-ECC RAM, a history of POST memory errors — a Memtest86+ pass is still owed | — | an overnight with node1 dark | Hardware, and when. |
-| 4 | Carried from the 24 Oct deck: tree printing for K7/K8 scoring (`v5e-print-trees` only on `v6/wp-i-tree`), K7 by gold-length bucket, X-074's pairing scorer | the K7/K8 read ~Wed | — | Tree-train's / WP-M's code. |
 
 **Recommendation:** 1 — the view exists now; gen-1's critical path is the link commit and the MC rulings, not compute.
 
 ---
 
 ## 3 · What changed since the 24 Oct deck
+
+- **K7/K8 scoring pipeline BUILT and LAUNCHED (2026-10-26).** On your directive, WP-M (science session) built
+  `k7_pipeline.sh` (sha256 `67cac3d8…`; printer scmd-bench `exp/tree-print` 67cd1bf = the gold control's; verifier
+  release-b5 / db `0b031c70…`, `--timeout-verdict rejected`; floor and gold control the prereg's, not recomputed),
+  tested it end to end on an 8-target subset, and I launched it 06:28Z through a serial driver
+  (`/data/scmd/pm/k7pipe/orch-k7-chain.sh`; print and verify never overlap, ~30–40 GB each). The ws-rtx4090 jobs
+  (X-066 s2, X-068 s2) are copied to node1 by hand as they land. Ride-alongs (WP-M, report-only): K7 by gold-length
+  bucket; X-074's pairing scorer.
 
 - **v6b encode-view build:** r1 **died at 01:29Z Sun of SIGSEGV** (GPF inside python3.13; 7 h 15 min, 580,000 rows,
   25.7 GB RSS, under its 40 GB cap) and sat unnoticed ~14 h while no orchestrator was live. On your "rerun now" it
@@ -62,6 +71,6 @@ start by itself. **Outlined** = proposed. **Grey** = unfilled, reason on hover.
 
 ## 4 · What is not claimed
 
-- **No K7/K8, TRM or gen-1 result is read here.**
+- **No K7/K8, TRM or gen-1 result is read here.** The K7/K8 scoring's own `runs_complete` gate keeps it UNREAD until 6/6.
 - **The v6b view's acceptance** is WP-O's REPORT.md to run; I report only that every step exited 0.
 - **Every time after now is derived**; the K7/K8 and Stage B times are the 24 Oct plan's.

@@ -27,13 +27,13 @@ p.part.result > .k{color:#7ee787}
 p.part.status > span:last-child{color:#d2a8ff;font-weight:600}
 nav.toc{columns:3;font-size:13px;margin:8px 0 0} nav.toc a{color:#9ecbff;text-decoration:none}
 .gantt-wrap{margin:6px -10px 4px}
-</style></head><body><div id="deck"><section id="scmd-fleet--the-week-ahead--2026-10-26-0600z" class="level1">
-<h1>SCMD fleet — the week ahead · 2026-10-26 (06:00Z)</h1>
+</style></head><body><div id="deck"><section id="scmd-fleet--the-week-ahead--2026-10-26-0745z" class="level1">
+<h1>SCMD fleet — the week ahead · 2026-10-26 (07:45Z)</h1>
 <blockquote>
 <p><em>Analysis deck. Nothing here moves a <code>config/gates.toml</code> threshold, edits an <code>[m]</code> figure, or emits a report. Every figure names the artifact it was reduced from.</em></p>
 </blockquote>
 <p>Four sections, always in this order: <strong>the week ahead</strong> · <strong>decisions that fill the gaps</strong> · <strong>what changed</strong> · <strong>what is not claimed</strong>. Orchestrator session b4b5d23f, holding the role again since 2026-10-25 14:24Z (8134b68f's heartbeat had lapsed); its 2026-10-24 deck is in git history (<code>5b06fec</code>).</p>
-<p><strong>Your instructions.</strong> <em>"Pending evaluations first"</em> · <em>"Finish X-075 first"</em> · <em>"K7/K8 tail first on ws-rtx4090"</em> (the previous holder's record) · <strong>third's two 5080s to the TRM benchmark</strong> (2026-10-25) · <strong>rerun the v6b view build</strong> (2026-10-25).</p>
+<p><strong>Your instructions.</strong> <em>"Pending evaluations first"</em> · <em>"Finish X-075 first"</em> · <em>"K7/K8 tail first on ws-rtx4090"</em> (the previous holder's record) · <strong>third's two 5080s to the TRM benchmark</strong> (2026-10-25) · <strong>rerun the v6b view build</strong> (2026-10-25) · <strong>close v5e before v6: get the K7/K8 tree scores</strong> (2026-10-26).</p>
 <hr />
 <section id="1--the-week-ahead--every-gpu-seven-days" class="level2">
 <h2>1 · The week ahead — every GPU, seven days</h2>
@@ -87,6 +87,7 @@ document.querySelectorAll('.gantt [data-tip]').forEach(g=>{
 <li><strong>K7/K8 draws:</strong> node1 is drawing X-067 s2's tree draw now (X-066 s1's flat draw is done); ws-rtx4090 draws X-066 s2. The 24 Oct plan's times for the rest of the K7/K8 tail and Stage B (from ~Wed) are carried unchanged.</li>
 <li><strong>top:</strong> X-071 s2 (GPU0) and X-072 s2 (GPU1) train; X-075 is finished.</li>
 <li><strong>third:</strong> TRM until ~Tue 27 Oct 03:00–08:00Z [d]; then a gap.</li>
+<li><strong>K7/K8 tree scoring runs on node1's CPU</strong> (since 06:28Z): print → verify → printer check, serial, as each draw lands; scores stay UNREAD until all 6 (arm, seed) jobs are verified — ~Thu 29 Oct [d, from the 24 Oct draw plan].</li>
 <li><strong>The v6b encode view is BUILT</strong> (03:55Z today), so gen-1's arms are no longer blocked by it — by their links and rulings.</li>
 </ul>
 <hr />
@@ -125,13 +126,6 @@ document.querySelectorAll('.gantt [data-tip]').forEach(g=>{
 <td>an overnight with node1 dark</td>
 <td>Hardware, and when.</td>
 </tr>
-<tr>
-<td>4</td>
-<td>Carried from the 24 Oct deck: tree printing for K7/K8 scoring (<code>v5e-print-trees</code> only on <code>v6/wp-i-tree</code>), K7 by gold-length bucket, X-074's pairing scorer</td>
-<td>the K7/K8 read ~Wed</td>
-<td>—</td>
-<td>Tree-train's / WP-M's code.</td>
-</tr>
 </tbody>
 </table>
 <p><strong>Recommendation:</strong> 1 — the view exists now; gen-1's critical path is the link commit and the MC rulings, not compute.</p>
@@ -140,17 +134,18 @@ document.querySelectorAll('.gantt [data-tip]').forEach(g=>{
 <section id="3--what-changed-since-the-24-oct-deck" class="level2">
 <h2>3 · What changed since the 24 Oct deck</h2>
 <ul>
-<li><strong>v6b encode-view build:</strong> r1 <strong>died at 01:29Z Sun of SIGSEGV</strong> (GPF inside python3.13; 7 h 15 min, 580,000 rows, 25.7 GB RSS, under its 40 GB cap) and sat unnoticed ~14 h while no orchestrator was live. On your "rerun now" it relaunched 16:34Z (renamed queue r2, <code>6ab2cfe</code>; r1's logs kept at <code>logs-v6b.crash-sigsegv-2026-10-25T0129Z</code>) and <strong>finished clean at 03:55Z today</strong>: build 10 h 44 min, peak RSS 33.9 GB; splits, cores, audit and probes all rc 0. The crash did not repeat, which reads against a deterministic code bug. <strong>The view-code freeze for gen-1's integrator is lifted.</strong> Output <code>/data/scmd/scratch/v6/view/v6b-ml-cst2k-encode</code> (1.9 GB) — NOT yet linked under shards.</li>
-<li><strong>third → TRM</strong> (another project, your ruling): 8 seed-1/2 runs (seed 2 complete 05:01Z, seed 1 on its last arms), then seed-0 arms A2/A3 (915a7ac), A4/A6/A7/A9 (c1f4326), A8/A10 (0e972b6), two full-test evals; four node1-side schedulers sync results to your laptop and relaunch on death. My sync watcher's v1 had two defects (synced A0 early; counted missing run dirs as done) — fixed in v2 the same evening, nothing ran on a wrong card.</li>
-<li><strong>top:</strong> X-075 finished; X-071 s2 and X-072 s2 training. <strong>node1:</strong> X-066 s1's flat draw done; X-067 s2's tree draw running.</li>
-<li><strong>No reboot</strong> anywhere since third's 23 Oct 08:02Z.</li>
+<li><p><strong>K7/K8 scoring pipeline BUILT and LAUNCHED (2026-10-26).</strong> On your directive, WP-M (science session) built <code>k7_pipeline.sh</code> (sha256 <code>67cac3d8…</code>; printer scmd-bench <code>exp/tree-print</code> 67cd1bf = the gold control's; verifier release-b5 / db <code>0b031c70…</code>, <code>--timeout-verdict rejected</code>; floor and gold control the prereg's, not recomputed), tested it end to end on an 8-target subset, and I launched it 06:28Z through a serial driver (<code>/data/scmd/pm/k7pipe/orch-k7-chain.sh</code>; print and verify never overlap, ~30–40 GB each). The ws-rtx4090 jobs (X-066 s2, X-068 s2) are copied to node1 by hand as they land. Ride-alongs (WP-M, report-only): K7 by gold-length bucket; X-074's pairing scorer.</p></li>
+<li><p><strong>v6b encode-view build:</strong> r1 <strong>died at 01:29Z Sun of SIGSEGV</strong> (GPF inside python3.13; 7 h 15 min, 580,000 rows, 25.7 GB RSS, under its 40 GB cap) and sat unnoticed ~14 h while no orchestrator was live. On your "rerun now" it relaunched 16:34Z (renamed queue r2, <code>6ab2cfe</code>; r1's logs kept at <code>logs-v6b.crash-sigsegv-2026-10-25T0129Z</code>) and <strong>finished clean at 03:55Z today</strong>: build 10 h 44 min, peak RSS 33.9 GB; splits, cores, audit and probes all rc 0. The crash did not repeat, which reads against a deterministic code bug. <strong>The view-code freeze for gen-1's integrator is lifted.</strong> Output <code>/data/scmd/scratch/v6/view/v6b-ml-cst2k-encode</code> (1.9 GB) — NOT yet linked under shards.</p></li>
+<li><p><strong>third → TRM</strong> (another project, your ruling): 8 seed-1/2 runs (seed 2 complete 05:01Z, seed 1 on its last arms), then seed-0 arms A2/A3 (915a7ac), A4/A6/A7/A9 (c1f4326), A8/A10 (0e972b6), two full-test evals; four node1-side schedulers sync results to your laptop and relaunch on death. My sync watcher's v1 had two defects (synced A0 early; counted missing run dirs as done) — fixed in v2 the same evening, nothing ran on a wrong card.</p></li>
+<li><p><strong>top:</strong> X-075 finished; X-071 s2 and X-072 s2 training. <strong>node1:</strong> X-066 s1's flat draw done; X-067 s2's tree draw running.</p></li>
+<li><p><strong>No reboot</strong> anywhere since third's 23 Oct 08:02Z.</p></li>
 </ul>
 <hr />
 </section>
 <section id="4--what-is-not-claimed" class="level2">
 <h2>4 · What is not claimed</h2>
 <ul>
-<li><strong>No K7/K8, TRM or gen-1 result is read here.</strong></li>
+<li><strong>No K7/K8, TRM or gen-1 result is read here.</strong> The K7/K8 scoring's own <code>runs_complete</code> gate keeps it UNREAD until 6/6.</li>
 <li><strong>The v6b view's acceptance</strong> is WP-O's REPORT.md to run; I report only that every step exited 0.</li>
 <li><strong>Every time after now is derived</strong>; the K7/K8 and Stage B times are the 24 Oct plan's.</li>
 </ul>
