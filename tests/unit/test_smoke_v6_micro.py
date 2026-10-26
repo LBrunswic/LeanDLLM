@@ -190,12 +190,26 @@ def _steps(n, *, loss0=3.0, lr=3e-4, start=1):
                 "lr": lr, "step_ms": 900.0, "epoch": 0} for i in range(start, n + 1)}
 
 
-def _evals(steps_at, slices=("mathlib", "p2m", "ns_euler", "init", "std")):
+def _evals(steps_at, slices=("mathlib", "p2m", "ns_euler", "init", "std"), key="heldout_content_loss"):
     out = []
     for st in steps_at:
-        out.append({"kind": "eval", "step": st, "name": "heldout_content_loss", "value": 7.0})
-        out += [{"kind": "eval", "step": st, "name": f"heldout_content_loss/{sl}", "value": 7.0} for sl in slices]
+        out.append({"kind": "eval", "step": st, "name": key, "value": 7.0})
+        out += [{"kind": "eval", "step": st, "name": f"{key}/{sl}", "value": 7.0} for sl in slices]
     return out
+
+
+def test_the_ar_arm_s_fit_reads_its_own_estimators_five_slice_rows():
+    """A5 (the AR twin) scores held-out rows with the AR estimator (`ar_nll_allpos_v1`), which writes
+    `heldout_loss/<slice>` and no class split — the class rows (`heldout_content_loss/...`) are the
+    diffusion estimator's. The v6b smoke matrix (2026-10-26) failed a5's fit for the missing content
+    rows while its eval wrote all five `heldout_loss/<slice>` rows: the harness, not the arm."""
+    h = _h()
+    assert h.ARMS["a5"].heldout_key == "heldout_loss" and h.ARMS["a0"].heldout_key == "heldout_content_loss"
+    ar = _evals([0, 20], key="heldout_loss")
+    assert h.fit_verdict(_steps(20), ar, n=20, heldout=True, heldout_key="heldout_loss")["ok"]
+    assert not h.fit_verdict(_steps(20), ar, n=20, heldout=True)["ok"], "a diffusion arm needs the content rows"
+    assert not h.fit_verdict(_steps(20), _evals([0, 20], key="heldout_loss", slices=("mathlib",)), n=20,
+                             heldout=True, heldout_key="heldout_loss")["ok"]
 
 
 def test_the_fit_verdict_needs_falling_finite_loss_and_the_five_slice_rows():

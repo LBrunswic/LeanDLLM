@@ -188,6 +188,9 @@ class Arm(NamedTuple):
     pilot: str | None                                   # the pilot arm config the knob is read from
     scale: Callable[[dict, Any, int], dict] | None      # scaling of the knob to the micro run
     heldout: bool = True                                # does its in-loop eval write the five slices
+    #: which per-slice row its eval writes: the class split (`heldout_content_loss/<slice>`) is the
+    #: diffusion estimator's; the AR twin's estimator (`ar_nll_allpos_v1`) writes `heldout_loss/<slice>`
+    heldout_key: str = "heldout_content_loss"
     mgraph: bool = False                                # V-C3a: does its run write the mgraph_* rows
 
 
@@ -197,7 +200,7 @@ ARMS: dict[str, Arm] = {
     "a1": Arm("pilot40m-v6-a1.toml", None),
     "a1b": Arm("pilot40m-v6-a1b.toml", _scale_a1b),
     "a8": Arm("pilot40m-v6-curriculum.toml", _scale_a8),
-    "a5": Arm("ar40m-v6.toml", None),
+    "a5": Arm("ar40m-v6.toml", None, heldout_key="heldout_loss"),
     "a4": Arm("pilot40m-v6-tree.toml", _scale_a4, heldout=False),
     # WP-S2: V-C3a and its graph-blind twin (the model tier alone, swapped for the micro rung)
     "mgraph": Arm("pilot40m-v6-mgraph.toml", _scale_mgraph, mgraph=True),
@@ -371,13 +374,13 @@ def mgraph_verdict(evals: Sequence[dict]) -> tuple[list[str], dict[str, Any]]:
 
 
 def fit_verdict(steps: Mapping[int, dict], evals: Sequence[dict], *, n: int, heldout: bool,
-                mgraph: bool = False) -> dict[str, Any]:
+                mgraph: bool = False, heldout_key: str = "heldout_content_loss") -> dict[str, Any]:
     ls = [float(steps[i]["loss"]) for i in sorted(steps) if i <= n]
     third = max(1, len(ls) // 3)
     finite = bool(ls) and all(math.isfinite(x) for x in ls)
     first, last = (statistics.fmean(ls[:third]), statistics.fmean(ls[-third:])) if ls else (None, None)
     slices = sorted({str(e["name"]).split("/", 1)[1] for e in evals
-                     if str(e.get("name", "")).startswith("heldout_content_loss/")})
+                     if str(e.get("name", "")).startswith(f"{heldout_key}/")})
     reasons = []
     if sorted(steps)[-1:] != [n]:
         reasons.append(f"the run reached step {max(steps) if steps else 0}, not {n}")
@@ -386,7 +389,7 @@ def fit_verdict(steps: Mapping[int, dict], evals: Sequence[dict], *, n: int, hel
     elif not last < first:
         reasons.append(f"the loss did not fall ({first:.4f} -> {last:.4f})")
     if heldout and slices != sorted(V6_SLICES):
-        reasons.append(f"heldout_content_loss/<slice> rows for {slices}, not the five slices")
+        reasons.append(f"{heldout_key}/<slice> rows for {slices}, not the five slices")
     mg: dict[str, Any] = {}
     if mgraph:
         why, mg = mgraph_verdict(evals)
@@ -479,6 +482,7 @@ def stage_fit(c: Ctx) -> dict[str, Any]:
     rid = _run_id(d / "run_id")
     recs = _records(c.box, rid)
     v = fit_verdict(_steps(recs), _evals(recs), n=c.a.fit_steps, heldout=ARMS[c.arm].heldout,
+                    heldout_key=ARMS[c.arm].heldout_key,
                     mgraph=ARMS[c.arm].mgraph)
     return {**v, "run": rid, "wall_s": round(time.time() - t0, 1), "config": str(c.cfg)}
 
