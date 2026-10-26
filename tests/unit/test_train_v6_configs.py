@@ -573,6 +573,34 @@ def test_the_none_arm_differs_from_the_base_in_the_run_tier_alone():
 # a committed queue for that host, and vice versa.
 
 
+def test_the_v6_population_fixture_is_drawn_on_the_pinned_view_and_partition():
+    """`tests/fixtures/eval_populations_v6.json` re-derived IN PLACE on the v6b view (WP-P7;
+    `doc/v6b-holdout-2026-10-24.md` §4): every slice's population names the view the configs pin, its
+    database and its `splits.json` sha, and its `n` is that slice's evaluated pool — so the pinned
+    in-loop quotas and the scored populations are one population. The tree rule
+    (`scmd.train.tree.population_shas`, R11: the committed fixture DRAWN ON THE RUN'S VIEW) resolves
+    it for the pinned view, one names_sha256 per slice; the v6a view has no fixture any more, which is
+    refused by name (nothing trains on v6a)."""
+    import json
+    from types import SimpleNamespace
+
+    from scmd.train import tree as T
+    path = CONFIGS.parent / "tests" / "fixtures" / "eval_populations_v6.json"
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    pops = doc["populations"]
+    assert set(pops) == set(V6_SLICES) and doc.get("design") == "A" and doc["final"] is False
+    for sl, e in pops.items():
+        assert (e["view_id"], e["database_id"], e["splits_sha256"], e["view_stage"]) == \
+            (VIEW_ID, DATABASE_ID, SPLITS_SHA, "encode"), sl
+        assert e["n"] == len(e["names"]) == len(e["const_ids"]) == POOLS[sl], sl
+    rel, shas = T.population_shas(SimpleNamespace(manifest={"view": {"view_id": VIEW_ID}}))
+    assert rel == "tests/fixtures/eval_populations_v6.json"
+    assert shas == {sl: pops[sl]["names_sha256"] for sl in sorted(V6_SLICES)}
+    v6a = "9ba56a785b214a99e39625bfe0c4b2f666e45ddd79271c0584aa8105b397fb89"
+    with pytest.raises(T.TreeError, match="no committed population fixture was drawn on view 9ba56a785b214a99"):
+        T.population_shas(SimpleNamespace(manifest={"view": {"view_id": v6a}}))
+
+
 def test_the_committed_ambient500_core_list_was_built_on_the_pinned_encode_view():
     """`config/views/cores/ambient500.json` (`cli2 cores --recipe ambient500` on the v6b view, WP-P7
     2026-10-26 — byte-identical to the v6b build's own `cores-v6b/ambient500.json`; WP-A's v6a list,

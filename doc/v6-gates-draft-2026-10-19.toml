@@ -161,6 +161,12 @@
 #       E3 = 90: [S50] `epochs = 30`, `checkpoint_epochs = [16, 30]`; [S50b] `epochs = 90`,
 #       `checkpoint_epochs = [16, 30, 90]` (the v6a view's were 29 / 87). The stop clause's checkpoint
 #       stays epoch 16 (now step 132,512). tests/unit/test_v6_gates_draft.py holds both to the configs.
+#   (13) THE POPULATIONS FOLLOW THE FIXTURE. tests/fixtures/eval_populations_v6.json is re-derived in place
+#       on the v6b view (`splits2.population_fixture` over its splits.json, field for field the build's
+#       eval_populations_v6b.json, plus `carry` and `final = false` as WP-L's), so both stanzas'
+#       `populations_sha` are its names_sha256 (n = mathlib 961 / p2m 702 / ns_euler 267 / init 1,011 / std 1,157; ns_euler, init and std drawn by
+#       whole module under design A, mathlib and p2m carried). The bridge's population is unchanged: the
+#       same 793 statement-identical carried keys in the mathlib slice.
 schema_version = 1
 
 [S50]
@@ -332,10 +338,11 @@ epochs = 30
 checkpoint_epochs = [16, 30]
 # ── the populations: one per slice, pinned by the committed v6 fixture (WP-A writes it)
 population_fixture = "tests/fixtures/eval_populations_v6.json"
-# FILLED 2026-10-20 (WP-L) from the fixture as re-derived on the ENCODE view 9ba56a78… (each slice's
-# names_sha256; n = mathlib 964 / p2m 636 / ns_euler 226 / init 1,001 / std 996). The fixture is NOT
-# final (`final = false`): finality, like this block's signature, is the orchestrator's.
-populations_sha = { mathlib = "135bf23ead101e5cce80bbfc1d19f53944a23d6e793ca20b9a58c29d1d5e8516", p2m = "6d3f7cac366b64252d846a84f5e78ef8234eda33d4d000d9060ccd0a247aa37c", ns_euler = "7ef7aa08c90107115a346caa8a3596b4bf56f9e289c746d7c96a9468d5196810", init = "e5b10f8a935304bc088ccf9ad0895d465b848657ab59b635d28182cb497f2513", std = "ffc398cce496caa35a25a35bdb6e9ee4497cafef082053c50fa4faf5266e8f31" }
+# RE-FILLED 2026-10-26 (WP-P7) from the fixture as re-derived IN PLACE on the v6b encode view 6e3dd3e5…
+# (design-A held-out; each slice's names_sha256; n = mathlib 961 / p2m 702 / ns_euler 267 / init 1,011 / std 1,157). WP-L's
+# v6a figures (964 / 636 / 226 / 1,001 / 996 on 9ba56a78…) are superseded. The fixture is NOT final
+# (`final = false`): finality, like this block's signature, is the orchestrator's.
+populations_sha = { mathlib = "46a1009360f2f2abc972e9fd51424000430e7368bb52f8a12362c4e82f006bc3", p2m = "a39b5ed632419bd777a749a113517441cb0d9afa098ea1e90b68708cff3fdfc5", ns_euler = "32f465c908c762050582e9e229831226406c30f66e3bd0cc7459fd44dd8234a4", init = "8d19a8e3b7c4ac69a0dbe1d08b9009954b90d186af74d97b67a34201c93fc456", std = "be441ee9c741ddebf9d52a1b6c1dfa67d59f5d45f166fb20d4a94ee2b2ababfe" }
 primary_slice = "mathlib"
 population_seed = 20261004
 # ── validity (DECK: 160 at e_final; 64 at min-val and on each other slice; >= 33 valid per target)
@@ -556,10 +563,11 @@ epochs = 90
 checkpoint_epochs = [16, 30, 90]
 # ── the populations: one per slice, pinned by the committed v6 fixture (WP-A writes it)
 population_fixture = "tests/fixtures/eval_populations_v6.json"
-# FILLED 2026-10-20 (WP-L) from the fixture as re-derived on the ENCODE view 9ba56a78… (each slice's
-# names_sha256; n = mathlib 964 / p2m 636 / ns_euler 226 / init 1,001 / std 996). The fixture is NOT
-# final (`final = false`): finality, like this block's signature, is the orchestrator's.
-populations_sha = { mathlib = "135bf23ead101e5cce80bbfc1d19f53944a23d6e793ca20b9a58c29d1d5e8516", p2m = "6d3f7cac366b64252d846a84f5e78ef8234eda33d4d000d9060ccd0a247aa37c", ns_euler = "7ef7aa08c90107115a346caa8a3596b4bf56f9e289c746d7c96a9468d5196810", init = "e5b10f8a935304bc088ccf9ad0895d465b848657ab59b635d28182cb497f2513", std = "ffc398cce496caa35a25a35bdb6e9ee4497cafef082053c50fa4faf5266e8f31" }
+# RE-FILLED 2026-10-26 (WP-P7) from the fixture as re-derived IN PLACE on the v6b encode view 6e3dd3e5…
+# (design-A held-out; each slice's names_sha256; n = mathlib 961 / p2m 702 / ns_euler 267 / init 1,011 / std 1,157). WP-L's
+# v6a figures (964 / 636 / 226 / 1,001 / 996 on 9ba56a78…) are superseded. The fixture is NOT final
+# (`final = false`): finality, like this block's signature, is the orchestrator's.
+populations_sha = { mathlib = "46a1009360f2f2abc972e9fd51424000430e7368bb52f8a12362c4e82f006bc3", p2m = "a39b5ed632419bd777a749a113517441cb0d9afa098ea1e90b68708cff3fdfc5", ns_euler = "32f465c908c762050582e9e229831226406c30f66e3bd0cc7459fd44dd8234a4", init = "8d19a8e3b7c4ac69a0dbe1d08b9009954b90d186af74d97b67a34201c93fc456", std = "be441ee9c741ddebf9d52a1b6c1dfa67d59f5d45f166fb20d4a94ee2b2ababfe" }
 primary_slice = "mathlib"
 population_seed = 20261004
 # ── validity (DECK: 160 at e_final; 64 at min-val and on each other slice; >= 33 valid per target)

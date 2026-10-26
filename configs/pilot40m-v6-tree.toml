@@ -9,11 +9,12 @@
 #     same way. `n_cons` / `n_slots` are NOT in the tier (D25): the v6 sidecar's `TreeVocab` supplies
 #     them at build and the run wiring checks the model against them;
 #   * `data.source = "tree"` and `data.tree_sidecar`, relative to the host's `data_root` — the
-#     `scmd-tree/1` sidecar the INTEGRATOR builds on the v6b view after it lands (`python -m
-#     scmd.data.tree.build --trees <dump>/out <dump>/out-heavy --dense-maps <R1 maps> --populations
-#     tests/fixtures/eval_populations_v6.json`, once that fixture is re-derived on the v6b view). Until
-#     then the launch refuses by name: no sidecar at the path, and `TreeSource` pins every slice's
-#     population of the committed fixture drawn on the run's view (R11, `scmd.train.tree.population_shas`);
+#     `scmd-tree/1` sidecar the INTEGRATOR builds on the v6b view (`python -m scmd.data.tree.build
+#     --trees <dump>/out <dump>/out-heavy --dense-maps <R1 maps> --populations
+#     tests/fixtures/eval_populations_v6.json` — the view landed 2026-10-26 and the fixture is re-derived
+#     on it, WP-P7, so `population_shas` resolves it for this view). Until the sidecar exists the launch
+#     refuses by name: no sidecar at the path; and `TreeSource` pins every slice's population of the
+#     committed fixture drawn on the run's view (R11, `scmd.train.tree.population_shas`);
 #   * `objective.tree_policy = "frontier"` — X-067's π (D14's default, the sampler-runnable bound);
 #   * `objective.eos_terminator = false`, `objective.pad_weight = 1.0`: A0's FLAT objective knobs (one
 #     `<eos>` scored at the proof's end, the `<pad>` tail at 0.1) back at their defaults. The tree
