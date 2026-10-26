@@ -27,7 +27,7 @@ V6_TRUNKS = (*V6_PILOTS, "ar40m-v6", "pilot40m-v6-dv")
 #: A2 (`pilot40m-v6-contentnorm`); A4 (`pilot40m-v6-tree`, WP-P3) has landed — the tree keys are not
 #: schedule keys, so its branch is A0's.
 V6_ARMS = ("pilot40m-v6-none", "pilot40m-v6-a1", "pilot40m-v6-a1b", "ar40m-v6", "pilot40m-v6-curriculum",
-           "pilot40m-v6-dv", "pilot40m-v6-tree")
+           "pilot40m-v6-dv", "pilot40m-v6-tree", "pilot40m-v6-mgraph", "pilot40m-v6-mgraph-attend")
 V6_CONFIGS = (*V6_PILOTS, "micro-v6")
 #: The built v6b encode view (`v6b-ml-cst2k-encode`, 2026-10-26 03:55Z, frozen checkout 769e45c,
 #: design-A held-out; `doc/v6b-holdout-2026-10-24.md`): the shard name every v6 config pins, its id,
@@ -566,6 +566,39 @@ def test_the_none_arm_differs_from_the_base_in_the_run_tier_alone():
     b = _flat(_spec("pilot40m-v6-none", seed=1).resolved)
     assert sorted(k for k in set(a) | set(b) if a.get(k) != b.get(k)) == ["run.tier"]
     assert b["run.tier"] == "pilot40m-v6-none" and b["run.model_tier"] == "pilot_v6"
+
+
+#: V-C3a (WP-S2, 2026-10-26; X-091): the arm and its graph-blind twin, each A0 with the model tier alone.
+MGRAPH = {"pilot40m-v6-mgraph": "pilot_v6_mgraph", "pilot40m-v6-mgraph-attend": "pilot_v6_mgraph_attend"}
+
+
+@pytest.mark.parametrize("arm", sorted(MGRAPH))
+def test_the_v_c3a_arms_are_a0_with_the_model_tier_alone(arm):
+    """`include = "pilot40m-v6-none.toml"` plus `run.tier` and `run.model_tier` and nothing else: the
+    resolved diff against A0 is the two run keys, `matched_pair_diff` reads the model tier alone, and
+    the model tier is A0's with `slot_graph` the one field moved. The twin against the arm differs in
+    the same two keys."""
+    from dataclasses import fields
+
+    from scmd.model.scmd import TIERS
+    a0, arm_spec = _spec("pilot40m-v6-none", seed=1), _spec(arm, seed=1)
+    x, y = _flat(a0.resolved), _flat(arm_spec.resolved)
+    assert sorted(k for k in set(x) | set(y) if x.get(k) != y.get(k)) == ["run.model_tier", "run.tier"]
+    assert (y["run.tier"], y["run.model_tier"]) == (arm, MGRAPH[arm])
+    assert R.matched_pair_diff(a0, arm_spec) == {"model_tier": ("pilot_v6", MGRAPH[arm])}
+    m, base = TIERS[MGRAPH[arm]], TIERS["pilot_v6"]
+    assert [f.name for f in fields(m) if getattr(m, f.name) != getattr(base, f.name)] == ["slot_graph"]
+    assert (arm_spec.view_id, arm_spec.n_examples, arm_spec.split_names, arm_spec.eval_spec) == \
+        (a0.view_id, a0.n_examples, a0.split_names, a0.eval_spec)
+    assert (arm_spec.steps_per_epoch, arm_spec.epochs, arm_spec.total_steps, arm_spec.schedule_steps) == \
+        (a0.steps_per_epoch, a0.epochs, a0.total_steps, a0.schedule_steps)
+    assert arm_spec.eval_spec.every_steps > 0, "the mgraph probe reads at the eval cadence"
+    body = [ln for ln in (CONFIGS / f"{arm}.toml").read_text(encoding="utf-8").splitlines()
+            if ln.strip() and not ln.lstrip().startswith("#")]
+    assert body == ['include = "pilot40m-v6-none.toml"', "[run]", f'tier = "{arm}"',
+                    f'model_tier = "{MGRAPH[arm]}"']
+    twin, arm_ = _spec("pilot40m-v6-mgraph-attend", seed=1), _spec("pilot40m-v6-mgraph", seed=1)
+    assert R.matched_pair_diff(arm_, twin) == {"model_tier": ("pilot_v6_mgraph", "pilot_v6_mgraph_attend")}
 
 
 # `test_no_host_admits_a_v6_pilot_tier_yet` is replaced by the two-sided placement test

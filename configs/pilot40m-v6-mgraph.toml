@@ -1,0 +1,17 @@
+# pilot-40M on corpus v6 (the v6b view), arm V-C3a (WP-S2, 2026-10-26; register row X-091; the science
+# audit 2026-10-24 §2.2/§2.4/§3.4): A0 (`pilot40m-v6-none.toml`) with ONE change — the model tier
+# `pilot_v6_mgraph`, `pilot_v6` plus the premise-premise MENTION-GRAPH block (`scmd.model.slot_graph`):
+# one attention block over the pooled slot vectors, after slot pooling and before late anchoring, its
+# logits biased per head by the directed mention edge type and a key bias on the slots the target names.
+# The graph is read off the model's own index-token / core-token match — no batch channel, so the data
+# side, the schedule (R19: 1x at epoch 30 = 248,460 steps, 3x at 90), the eval and the checkpoints are
+# A0's. +132,144 parameters (0.277%), < 0.1% of the FLOPs; the block's out projection is zero, so step 0
+# is A0's function at the same seed. Its 1x read is this file branched as `pilot40m-v6.toml`'s header
+# says. The mgraph_* diagnostics are logged at [eval].every_steps (`Runner._maybe_mgraph`). Placement and
+# the GPU pre-flight are the orchestrator's (PENDING in `tests/unit/test_v6_placement.py`).
+
+include = "pilot40m-v6-none.toml"
+
+[run]
+tier = "pilot40m-v6-mgraph"
+model_tier = "pilot_v6_mgraph"

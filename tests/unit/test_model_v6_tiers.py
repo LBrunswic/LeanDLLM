@@ -24,6 +24,11 @@ V6 = {"pilot_v6": (PILOT_V6, PILOT_V5E), "micro_v6": (MICRO_V6, MICRO_V5E), "sma
 #: A4 on v6 (X-082, R20 2026-10-25): the v6 tier plus the tree decoder (`test_model_tree.py` pins the
 #: pairing); they read the ambient500 arm too, so `V6_TIERS` holds them
 V6_TREE = {"pilot_v6_tree": (PILOT_V6_TREE, PILOT_V6), "micro_v6_tree": (MICRO_V6_TREE, MICRO_V6)}
+#: V-C3a on v6 (WP-S2, 2026-10-26): the v6 tier plus the mention-graph block and its graph-blind twin
+#: (`test_model_slot_graph_wiring.py` pins the pairing); they read the ambient500 arm, so `V6_TIERS`
+#: holds them too
+V6_MGRAPH = ("pilot_v6_mgraph", "pilot_v6_mgraph_attend", "micro_v6_mgraph", "micro_v6_mgraph_attend",
+             "small_v6_mgraph")
 
 
 def _differing(a, b) -> list[str]:
@@ -146,7 +151,7 @@ def test_r9s_exchangeable_mass_on_the_v6_output_space():
 def test_the_v6_tiers_name_the_ambient500_arm_and_its_list_is_a_core_list_of_500_when_committed():
     for name in (*V6, *V6_TREE):
         assert V.arm_of(name) == V.V6_ARM == "ambient500"
-    assert V.V6_TIERS == frozenset(V6) | frozenset(V6_TREE)
+    assert V.V6_TIERS == frozenset(V6) | frozenset(V6_TREE) | frozenset(V6_MGRAPH)
     assert "ambient500" not in V.CORE_LIST_OF_ARM, "the arm's own file is its list"
     p = V.committed_cores_root() / "ambient500.json"
     if p.is_file():

@@ -421,7 +421,27 @@ def flops_per_example(cfg: Any, *, backward_multiple: float = 2.0,
         out_head=2.0 * d * v * ly + 2.0 * dd * (2 * ly + k) + 2.0 * ly * k * d,
         backward_multiple=float(backward_multiple),
     )
-    return _with_tree_head(fc, cfg, ly)
+    return _with_slot_graph(_with_tree_head(fc, cfg, ly), cfg, k)
+
+
+def _with_slot_graph(fc: FlopCount, cfg: Any, k: int) -> FlopCount:
+    """V-C3a's block (`ScmdConfig.slot_graph`) at `k` slots: Q, K, V and out, `4 · 2·k·d·64`, into
+    `enc_proj`; `QKᵀ` and `attn·V`, `2 · 2·k²·64`, into `enc_attn`. The edge-type bias, the target key
+    bias and the softmax are elementwise and not counted (PaLM's convention, `chowdhery2022palm`), and
+    neither is the mention graph's boolean reduction. Identical in the arm and its graph-blind twin.
+    Under 0.1% of a pilot example's forward FLOPs. A config without the knob is returned UNTOUCHED,
+    so every other FLOP figure is bit for bit what it was."""
+    if getattr(cfg, "slot_graph", "none") == "none":
+        return fc
+    d, k, a = int(cfg.d), int(k), _MGRAPH_D_ATTN
+    return dataclasses.replace(fc, enc_proj=fc.enc_proj + 2.0 * k * d * a * 4,
+                               enc_attn=fc.enc_attn + 4.0 * k * k * a)
+
+
+#: `scmd.model.slot_graph.D_ATTN`, restated so the FLOP count stays pure arithmetic with no torch
+#: import (`flops_per_example`'s rule); `test_model_slot_graph_wiring.py` prices the term with the
+#: model's own constant, so the two cannot drift apart.
+_MGRAPH_D_ATTN: Final[int] = 64
 
 
 def _with_tree_head(fc: FlopCount, cfg: Any, ln: int) -> FlopCount:
@@ -468,7 +488,7 @@ def real_flops_per_example(cfg: Any, *, t: int, s1: int, s2: int, k: int, ly: in
         backward_multiple=float(backward_multiple),
     )
     # A tree batch reports its node-canvas length as `ly` (`TreeSource.drain_canvases`).
-    return _with_tree_head(fc, cfg, ly)
+    return _with_slot_graph(_with_tree_head(fc, cfg, ly), cfg, k)
 
 
 # ══ the resolved run ═════════════════════════════════════════════════════════════════════════════
@@ -2513,6 +2533,11 @@ class Runner:
     #: holding rather than at the first cadence hit hours in.
     evaluator: Any = None
     n_evals: int = 0
+    #: V-C3a (`ScmdConfig.slot_graph`): `scmd.train.slot_graph_probe.MgraphProbe` over a fixed
+    #: train-row batch, or None for every other model. Read at the run's start (an empty graph is
+    #: refused), at step 0 and at `[eval].every_steps` (`_maybe_mgraph`).
+    mgraph_probe: Any = None
+    mgraph_started: bool = False
     #: V6 `[curriculum]`, heldout mode: the `curriculum_metric_missing` event is written once.
     curriculum_missing_warned: bool = False
 
@@ -2604,6 +2629,12 @@ class Runner:
     def fit(self, n_steps: int) -> int:
         """`n_steps` optimizer steps, logged and checkpointed. Returns the step reached."""
         target = self.trainer.step + int(n_steps)
+        if self.mgraph_probe is not None and not self.mgraph_started:
+            # V-C3a: the probe reads the graph BEFORE anything is spent — at step 0 of a fresh run
+            # (and logs that read), and at a resume's or a branch's first step (the check only) —
+            # so an arm whose graph is empty is refused rather than trained as A0 plus capacity.
+            self.mgraph_started = True
+            self._maybe_mgraph(start=True)
         if self.trainer.step == 0 and not getattr(self, "_step_zero_evaluated", False):
             # `[eval].at_step_zero` (default true): the held-out read of the INITIALISED model.
             # `_maybe_eval` used to run only after a step, so `due(0)` was never asked and no run
@@ -2648,6 +2679,7 @@ class Runner:
             self.n_logged += 1
             self._ptr_guard(out)
             self._maybe_eval()
+            self._maybe_mgraph()
             if self.trainer.step % self.spec.ckpt_interval == 0:
                 self.checkpoint()
         return self.trainer.step
@@ -2765,6 +2797,51 @@ class Runner:
         # "improvement" (R2's 0.75% is relative to the best read so far).
         if rows_map is not None and self.trainer.step > 0:
             self._curriculum_observe(rows_map)
+
+    def _maybe_mgraph(self, *, start: bool = False) -> None:
+        """V-C3a's diagnostics (`scmd.train.slot_graph_probe`): the five `mgraph_*` rows through
+        `log_eval`, at step 0 and every `[eval].every_steps` (the in-loop eval's cadence, read even
+        when that eval is off; 0 = step 0 only), AFTER `_maybe_eval` and before the step's checkpoint.
+
+        The probe draws no RNG, encodes a fixed batch through a COPY of the source, eagerly, under
+        `no_grad`, and restores the model's mode — so a run's trajectory is the same with or without
+        it (`tests/unit/test_train_v6_mgraph_probe.py`). At `start` it is a GATE: an empty graph, or
+        a probe that cannot run, raises `RunError` before anything is spent. After the start it is a
+        diagnostic, as `_maybe_eval`'s rows are: a failure is an `mgraph_probe_failed` event and the
+        probe is dropped. A resume's start reads the graph and logs nothing — the rows at the
+        checkpoint's step were written before the run stopped, and the store is append-only."""
+        if self.mgraph_probe is None:
+            return
+        from scmd.train.slot_graph_probe import ROW_NAMES, ProbeError, check_not_empty
+        step = self.trainer.step
+        every = int(self.spec.eval_spec.every_steps)
+        due = step == 0 or (every > 0 and step % every == 0)
+        if not (start or due):
+            return
+        try:
+            rows, stats = self.mgraph_probe.read(self.trainer.model)
+            if start:
+                check_not_empty(stats, step=step)
+            if not due or (start and step > 0):
+                return
+            for name in ROW_NAMES:
+                self.handle.log_eval(name, rows[name], step=step, n=int(stats["examples"]),
+                                     extra={"in_loop": True, "probe": "mgraph",
+                                            "probe_rows": len(self.mgraph_probe.rows),
+                                            "edges": stats["edges"]})
+        except ProbeError as exc:
+            if start:
+                raise RunError(f"V-C3a mention-graph probe: {exc}") from exc
+            self._mgraph_failed(exc)
+        except Exception as exc:  # noqa: BLE001 - after the start, a diagnostic may not take the run down
+            if start:
+                raise
+            self._mgraph_failed(exc)
+
+    def _mgraph_failed(self, exc: BaseException) -> None:
+        self.handle.event("mgraph_probe_failed", {"step": self.trainer.step,
+                                                  "error": f"{type(exc).__name__}: {exc}"[:500]})
+        self.mgraph_probe = None
 
     def _curriculum_observe(self, rows: Mapping[str, float]) -> None:
         """V6 `[curriculum]`, heldout mode: feed the eval's rows to the trigger and record what it
@@ -3125,6 +3202,13 @@ def build_runner(spec: RunSpec, cfg: HostConfig, *, store: metrics_mod.MetricSto
                         flops_cfg=flops_cfg)
         runner.evaluator = _build_evaluator(spec, cfg, source, device)
         runner._drain_shapes()                      # the eval's batches are not a training step
+        if model_cfg.slot_graph != "none":
+            # V-C3a: the fixed probe batch, chosen now (no RNG); `fit` reads it before step 1.
+            from scmd.train.slot_graph_probe import MgraphProbe, ProbeError
+            try:
+                runner.mgraph_probe = MgraphProbe(source)
+            except ProbeError as exc:
+                raise RunError(f"V-C3a mention-graph probe: {exc}") from exc
         handle.event("start", {
             "spec": spec.as_dict(), "device": device, "card": card, "n_params": n_params,
             # `--branch-from`: the trunk stem this run continues, or None. The lineage itself is
@@ -3159,6 +3243,12 @@ def build_runner(spec: RunSpec, cfg: HostConfig, *, store: metrics_mod.MetricSto
             # A6 (WP-E3): R9's DV solve on real examples; absent (not null) for every other run, so
             # their start events keep their shape.
             **({"r9_dv": r9_dv} if r9_dv is not None else {}),
+            # V-C3a: the probe's batch (absent for every other run, so their start events keep
+            # their shape).
+            **({"mgraph_probe": {"mode": model_cfg.slot_graph, "rows": len(runner.mgraph_probe.rows),
+                                 "chunk": runner.mgraph_probe.chunk,
+                                 "every_steps": int(spec.eval_spec.every_steps)}}
+               if runner.mgraph_probe is not None else {}),
             "flops_per_example": flops.as_dict(),
             "cpu_affinity": list(daemon_mod.pin_cpus(spec.trainer_cpus)),
             "cpu_affinity_requested": spec.trainer_cpus,

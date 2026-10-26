@@ -80,6 +80,12 @@ def _weights(cfg) -> dict[str, _T]:
     # widths and positional tables).
     if getattr(cfg, "dv", False):
         t["model/dv.kind.weight"] = _T(4, cfg.d)
+    # V-C3a (`ScmdConfig.slot_graph`, WP-S2): the slot-graph block, `mgraph.*`; only the arm builds
+    # the edge table, so it is what separates `pilot_v6_mgraph` from its graph-blind twin.
+    if getattr(cfg, "slot_graph", "none") != "none":
+        t["model/mgraph.q.weight"] = _T(64, cfg.d)
+        if cfg.slot_graph == "mention_bias":
+            t["model/mgraph.edge.weight"] = _T(5, 8)
     t["ema/encoder.emb.weight"] = _T(cfg.vocab_size + cfg.n_core, cfg.d)   # ignored: not `model/`
     return t
 

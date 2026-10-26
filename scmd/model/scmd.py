@@ -448,6 +448,17 @@ class ScmdConfig:
     #: The decoder layer at whose input a proof use copies its binder's contextual state
     #: (`scmd.model.dv.DvModule`'s docstring: why `n_dec // 2`). 0: no copy (identity only).
     dv_bind_layer: int = 0
+    # ── V-C3a, the premise–premise mention graph (WP-S2, 2026-10-26; `scmd.model.slot_graph`) ────
+    #: `"none"` (the default) builds NOTHING — no module, no draw, no global-RNG advance, no op in
+    #: the forward — so every model built before it is built again bit for bit
+    #: (`tests/unit/test_model_mgraph_inert.py`, a golden taken at the branch point before it existed).
+    #: `"mention_bias"`: one attention block over the pooled slot vectors, after slot pooling and
+    #: before late anchoring, its logits biased by the mention graph the encoder reads off its own
+    #: index-token (and, under `core_shown`, core-token) match — no batch channel. `"attend"`: the
+    #: GRAPH-BLIND TWIN, the same block with no bias, which prices the added cross-slot capacity.
+    #: Needs index tokens and late anchoring; refused beside `dv`, `tree`, `dual_key`, `sig_bag`,
+    #: `gnn_mp` and target pointers.
+    slot_graph: str = "none"
 
     def __post_init__(self) -> None:
         if self.d % self.h:
@@ -506,6 +517,33 @@ class ScmdConfig:
                 f"dual_key under encoder_kind={self.encoder_kind!r} is a shape error rather than a "
                 "combination: SlotGraphRefiner concatenates a d-wide target summary with the pooled "
                 "slots and every Linear inside it is sized on d. Widening it is a second design")
+        # ── V-C3a's slot graph (WP-S2): the same rules — no knob that does nothing, no K axis ──────
+        from scmd.model.slot_graph import D_ATTN, N_EDGE_TYPES, N_HEADS, check_mode
+        check_mode(self.slot_graph)
+        if self.slot_graph != "none":
+            clash = [f"{f}={getattr(self, f)!r}" for f, off in
+                     (("dv", False), ("tree", False), ("dual_key", False), ("sig_bag", False),
+                      ("encoder_kind", "set"), ("target_pointers", False))
+                     if getattr(self, f) != off]
+            if clash:
+                raise ValueError(
+                    f"slot_graph={self.slot_graph!r} with {', '.join(clash)}: V-C3a is A0 with ONE "
+                    "change. dv drops the index tokens the graph is read from; the tree decoder, the "
+                    "dual-key / sig-bag readouts and the gnn_mp refiner each rewrite the same pooled "
+                    "keys another way; a target pointer embeds the PRE-refine key. A combined arm "
+                    "could attribute nothing — each is a second design, not a combination")
+            if not self.index_pool or self.anchor != "late":
+                raise ValueError(
+                    f"slot_graph={self.slot_graph!r} with index_pool={self.index_pool}, "
+                    f"anchor={self.anchor!r}: the mention graph is read off late anchoring's own "
+                    "index-token match and reaches the memory through its anchors, so it needs index "
+                    "tokens (index_pool > 0) and anchor='late' (the mp_rounds rule)")
+            hit = [n for n, v in (("d_attn", D_ATTN), ("heads", N_HEADS),
+                                  ("edge types", N_EDGE_TYPES)) if v == self.k_max]
+            if hit:
+                raise ValueError(
+                    f"the slot-graph block's {hit} == k_max ({self.k_max}) would give it a K-sized "
+                    "axis and `k_axis_offenders` would rightly flag it — SMALL's d=48 lesson, same rule")
         # ── corpus v5e: the same rules again — no knob that does nothing, no K-sized axis ──────
         for f in ("n_core", "index_pool", "n_roles"):
             if getattr(self, f) < 0:
@@ -756,6 +794,11 @@ class ScmdConfig:
             #: the binder copy. Nothing with a `|D|` axis (R6).
             from scmd.model.dv import DvModule
             extra += DvModule.expected_params(d, bind=self.dv_bind_layer > 0)
+        if self.slot_graph != "none":
+            #: `Scmd.mgraph` (`scmd.model.slot_graph.SlotMentionBias`): LayerNorm, Q/K/V/out at
+            #: `d_attn = 64`, and in the arm the edge table and `b_T`. Nothing with a K axis.
+            from scmd.model.slot_graph import SlotMentionBias
+            extra += SlotMentionBias.expected_params(d, mode=self.slot_graph)
         return emb + enc + dec + norms + dd + 2 * (d * key_d) + 1 + extra
 
 
@@ -1155,6 +1198,18 @@ PILOT_TREE_ANC: Final[ScmdConfig] = replace(PILOT_TREE, anc_bias=True)
 #: supplied at build (D25), as for every tree tier.
 PILOT_V6_TREE: Final[ScmdConfig] = replace(PILOT_V6, tree=True, ln=TREE_LN)
 MICRO_V6_TREE: Final[ScmdConfig] = replace(MICRO_V6, tree=True, ln=TREE_LN)
+#: V-C3a on corpus v6 (WP-S2, 2026-10-26; `scmd.model.slot_graph`): A0's tiers with the mention-graph
+#: block and NOTHING else moved, so `matched_pair_diff` against A0 reads the model tier alone. The arm
+#: (`"mention_bias"`) is +132,144 parameters at the pilot (0.277% of 47,744,513 -> 47,876,657) and
+#: +66,096 at the micro; the graph-blind twin (`"attend"`) builds no edge table and no `b_T`, 48
+#: fewer. Every shared tensor is A0's at one `init_seed` (the block is drawn from
+#: `derive(init_seed, "mgraph")` after R9), and the block's `out` is zero, so step 0 is A0. The
+#: small rung exists for the structural tests; it has no twin.
+PILOT_V6_MGRAPH: Final[ScmdConfig] = replace(PILOT_V6, slot_graph="mention_bias")
+PILOT_V6_MGRAPH_ATTEND: Final[ScmdConfig] = replace(PILOT_V6, slot_graph="attend")
+MICRO_V6_MGRAPH: Final[ScmdConfig] = replace(MICRO_V6, slot_graph="mention_bias")
+MICRO_V6_MGRAPH_ATTEND: Final[ScmdConfig] = replace(MICRO_V6, slot_graph="attend")
+SMALL_V6_MGRAPH: Final[ScmdConfig] = replace(SMALL_V6, slot_graph="mention_bias")
 
 TIERS: Final[Mapping[str, ScmdConfig]] = {"pilot": PILOT, "main": MAIN, "micro": MICRO,
                                           "small": SMALL, "perm": PERM,
@@ -1188,7 +1243,12 @@ TIERS: Final[Mapping[str, ScmdConfig]] = {"pilot": PILOT, "main": MAIN, "micro":
                                           "pilot_tree_pe": PILOT_TREE_PE,
                                           "pilot_tree_anc": PILOT_TREE_ANC,
                                           "pilot_v6_tree": PILOT_V6_TREE,
-                                          "micro_v6_tree": MICRO_V6_TREE}
+                                          "micro_v6_tree": MICRO_V6_TREE,
+                                          "pilot_v6_mgraph": PILOT_V6_MGRAPH,
+                                          "pilot_v6_mgraph_attend": PILOT_V6_MGRAPH_ATTEND,
+                                          "micro_v6_mgraph": MICRO_V6_MGRAPH,
+                                          "micro_v6_mgraph_attend": MICRO_V6_MGRAPH_ATTEND,
+                                          "small_v6_mgraph": SMALL_V6_MGRAPH}
 
 
 def tree_structure(parent_pos: Tensor, child: Tensor, canvas_mask: Tensor, *, rank: bool = False,
@@ -1266,6 +1326,14 @@ def tree_structure(parent_pos: Tensor, child: Tensor, canvas_mask: Tensor, *, ra
     return out
 
 
+def _identity_refine(pooled: Tensor, slot_mask: Tensor, adj: Tensor, tmen: Tensor) -> Tensor:
+    """V-C3a's block as it is at init, for R9's solve only (`Scmd._slot_refine`): its `out`
+    projection is zero, so `pooled + Δ` IS `pooled` (Δ is ±0.0 exactly). The solve runs inside
+    `_init_parameters`, before `_build_mgraph` draws the block (D15's rule), and is therefore taken
+    on A0's function — which is this model's function at step 0."""
+    return pooled
+
+
 class Scmd(nn.Module):
     """§5's architecture. `forward` returns `(B, Ly, V + K)` logits over the augmented output space.
 
@@ -1289,7 +1357,8 @@ class Scmd(nn.Module):
                                   n_core=cfg.n_core, k_max=cfg.k_max,
                                   index_pool=cfg.index_pool, n_roles=cfg.n_roles,
                                   anchor=cfg.anchor, slot_pack=cfg.slot_pack,
-                                  pool_own=cfg.pool_own, core_shown=cfg.core_shown)
+                                  pool_own=cfg.pool_own, core_shown=cfg.core_shown,
+                                  slot_graph=cfg.slot_graph)
         self.pos_dec = nn.Embedding(cfg.ly, cfg.d)
         self.dec = nn.ModuleList([DecoderLayer(cfg.d, cfg.h, causal=cfg.causal,
                                                dropout=cfg.dropout_dec)
@@ -1308,6 +1377,11 @@ class Scmd(nn.Module):
         #: docstring — and set only through `use_flex_cross_attention`, which checks that this torch
         #: can actually provide the kernel before it says yes.
         self.flex_cross_attention: bool = False
+        if cfg.slot_graph != "none":
+            #: V-C3a: True until `_build_mgraph` has run. R9's solve (inside `_init_parameters`)
+            #: encodes BEFORE the block exists, and `_slot_refine` hands it the identity then — the
+            #: block's `out` is zero at init, so the model IS that function at that point.
+            self._mgraph_pending = True
         self._init_parameters()
         if cfg.tree:
             # AFTER `_init_parameters` and its R9 solve, deliberately (D15): built earlier, the
@@ -1326,6 +1400,12 @@ class Scmd(nn.Module):
                 # solve reads its ALLOCATE head and anchors), off its own derived generator: no
                 # global RNG, and every shared parameter but `ptr_q` / `balance` is the twin's.
                 self.r9_calibration = self._calibrate_dv_pointer()
+        if cfg.slot_graph != "none":
+            # V-C3a (WP-S2), after the shared init AND its R9 solve, as the tree and DV modules are
+            # (D15's rule): the block draws from `derive(init_seed, "mgraph")` alone, so every
+            # shared parameter — `ptr_q` and `balance` included — is the knob-off twin's bit for
+            # bit, and its `out` is zero, so the solve taken on A0's function is this model's too.
+            self._build_mgraph()
 
     # ── construction ─────────────────────────────────────────────────────────────────────────────
     def _init_parameters(self) -> None:
@@ -1394,6 +1474,33 @@ class Scmd(nn.Module):
             self.dv = DvModule(cfg.d, bind=cfg.dv_bind_layer > 0)
         gen = torch.Generator(device="cpu").manual_seed(derive(int(cfg.init_seed), "dv"))
         self.dv.init_(gen, cfg.init_std)
+
+    def _build_mgraph(self) -> None:
+        """`scmd.model.slot_graph.SlotMentionBias` as `Scmd.mgraph`, in `cfg.slot_graph`'s mode.
+
+        Its constructor skips torch's default init (no global RNG) and draws Q, K, V N(0,
+        `init_std`) in sorted-name order from the generator handed to it — here
+        `derive(init_seed, "mgraph")` — with `out`, the edge table and `b_T` at zero. So two
+        constructions are bitwise identical, the arm and its graph-blind twin share Q/K/V/out at one
+        seed, and building either consumes exactly the global RNG its knob-off twin does."""
+        from scmd.common.rng import derive
+        from scmd.model.slot_graph import SlotMentionBias
+
+        cfg = self.cfg
+        gen = torch.Generator(device="cpu").manual_seed(derive(int(cfg.init_seed), "mgraph"))
+        self.mgraph = SlotMentionBias(cfg.d, mode=cfg.slot_graph, generator=gen,
+                                      init_std=cfg.init_std)
+        self._mgraph_pending = False
+
+    def _slot_refine(self) -> Any:
+        """What `Scmd.encode` hands the encoder as `slot_refine`: None with the knob off, the block
+        with it on — and, only during construction (R9's solve runs before `_build_mgraph`), the
+        identity, which is the block's exact function at init (its `out` is zero)."""
+        if self.cfg.slot_graph == "none":
+            return None
+        if self._mgraph_pending:
+            return _identity_refine
+        return self.mgraph
 
     def _calibrate_dv_pointer(self) -> dict[str, float]:
         """R9 for a DV model (`scmd.model.dv.dv_r9_calibrate`) on a seeded synthetic DV batch
@@ -1674,7 +1781,8 @@ class Scmd(nn.Module):
         enc = self.encoder(target, target_mask, premise, premise_len, premise_mask,
                            target_ptr_embed=self.ptr.input_embedding,
                            slot_handle=slot_handle, premise_role=premise_role,
-                           slot_in=self.ptr.ptr_in, premise_own_len=premise_own_len)
+                           slot_in=self.ptr.ptr_in, premise_own_len=premise_own_len,
+                           slot_refine=self._slot_refine())
         if self.refiner is not None or self.sigbag is not None:
             pooled = enc.pooled
             # The target summary: masked mean over the target's own encoder states — arithmetic on
@@ -2187,7 +2295,8 @@ def compile_model(model: Scmd, *, mode: str = "default") -> Scmd:
 
 
 __all__ = ["COMPILE_MODES", "Encoded", "MAIN", "MICRO_DUAL", "MICRO_TREE", "MICRO_V5E",
-           "MICRO_V6_TREE", "PERM", "PILOT", "PILOT_DUAL", "PILOT_TREE", "PILOT_TREE_ANC",
+           "MICRO_V6_MGRAPH", "MICRO_V6_MGRAPH_ATTEND", "MICRO_V6_TREE", "PERM",
+           "PILOT_V6_MGRAPH", "PILOT_V6_MGRAPH_ATTEND", "SMALL_V6_MGRAPH", "PILOT", "PILOT_DUAL", "PILOT_TREE", "PILOT_TREE_ANC",
            "PILOT_TREE_PE", "PILOT_V5E", "PILOT_V6_TREE",
            "PILOT_V5E_DEEP", "PILOT_V5E_E3D4", "PILOT_V5E_E4D7", "PILOT_V5E_E6D5",
            "PILOT_V5E_FOUNDATION", "PILOT_V5E_INIT_SHOWN", "PILOT_V5E_LEANCORE",
