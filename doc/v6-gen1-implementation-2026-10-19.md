@@ -1179,3 +1179,15 @@ the sidecar build, as are rows whose view text differs from the tree, `respell_m
 WP-O's checklist: the noise basis for A8's 0.75% trigger on the v6b union (now ~54% module-drawn init/std rows)
 and a module-cluster bootstrap for the module-level slices; `doc/s50-signing-package-2026-10-24.md:90` states
 v6a's epochs.
+
+**Phase 3, A4 (2026-10-26).** The first v6b tree sidecar build (from `40ee9ec`) died in pass 1 with
+`RecursionError`: `dense_rename` (R1's forward renaming, never run over a full dump before v6) deep-copied
+each renamed tree recursively and a v6 tree is deeper than the default limit. Fixed in `b2a92f0` (an iterative
+copy, and the module's existing 10,000-frame limit set in every pass worker). The rebuild from `b2a92f0` took
+32 min at 4 workers: 846,246 dump rows, 723 `dense_refused`, 164 `no_syntax` in pass 1; K = 500 kinds over
+the train rows, 587 constructors; 555,986 of 556,042 view rows encoded (555,882 ok, 104 `no_syntax`, 56
+`no_tree_row` — the four excluded Definitions modules); each evaluated population whole (init 1,011, mathlib
+961, ns_euler 267, p2m 702, std 1,157), no root escape. node1 admits `pilot40m-v6-tree` for its pre-flight
+(`1af62f3`), and `read-preflight` now takes a run's eval switch from its start event (A4's eval is off, so
+its pre-flight makes no read by design). The pre-flight queue for all six admitted arms is re-emitted against
+the frozen checkout `~/LeanDLLM-v6-1af62f3`: `/data/scmd/scratch/v6/wp-p/launch/2026-10-27-node1-v6-preflights.toml`.
