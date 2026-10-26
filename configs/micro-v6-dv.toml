@@ -2,7 +2,7 @@
 # model tier (`scmd.model.scmd.MICRO_V6_DV`, 7,418,373 parameters [d]) on A6's own view. The same four
 # differences from its A0 rung as `pilot40m-v6-dv.toml` (model tier, shard, view, and the tokenizer
 # through the view's `cst2k_v6dv` artifact) — not a one-knob arm (R5) — and the same refusing
-# placeholders.
+# placeholders (the view_id; the inherited v6b `n_examples` and `splits_sha256`, checked against A6's view).
 include = "micro-v6.toml"
 
 [run]

@@ -461,8 +461,11 @@ def test_no_committed_config_but_a1b_and_the_search_tier_declares_train_subsampl
         sub = resolve(path)["data"].get("train_subsample")
         if sub is not None:
             declared[path.name] = sub
-    assert {k: v for k, v in declared.items() if v} == {
-        "pilot40m-v6-a1b.toml": {"n": 217878, "seed": 20261020}}
+    # n is A1's kept-row count on the view the v6 configs pin (201,912 on v6b; v6a's 217,878), held
+    # to the view by `test_train_v6_configs.py`; restating it here would be a second literal to move
+    assert {k for k, v in declared.items() if v} == {"pilot40m-v6-a1b.toml"}
+    assert set(declared["pilot40m-v6-a1b.toml"]) == {"n", "seed"}
+    assert declared["pilot40m-v6-a1b.toml"]["seed"] == 20261020 and declared["pilot40m-v6-a1b.toml"]["n"] >= 1
     assert set(k for k, v in declared.items() if not v) <= {"micro.toml", "micro-node1.toml"}
     spec = _spec("configs/pilot40m.toml")
     assert spec.train_subsample == ()

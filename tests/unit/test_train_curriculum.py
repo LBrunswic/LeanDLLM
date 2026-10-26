@@ -391,10 +391,10 @@ def test_a_relative_min_delta_is_a_fraction_of_the_best_read():
 def test_a_heldout_cadence_that_cannot_fire_in_a_phase_window_is_refused():
     """V09-05: `[eval]` off is refused because every boundary would fall on its cap; the same state
     reached through the CADENCE was admitted. A8 (patience 3): the shipped 1,000 loads; A0's 5,000
-    leaves phase 1's window [5,005, 25,024) (R19's re-derivation) exactly patience + 1 = 4 reads, and
-    the real `Trigger`
-    fed a flat loss at that cadence fires on the 4th — the rule the guard counts; 10,000 (2 reads)
-    and 50,000 (none) are refused at load, as A8's header invites `--set eval.every_steps=…`."""
+    leaves phase 1's window (R19's re-derivation on the pinned view: [4,969, 24,846) on v6b, [5,005,
+    25,024) on v6a) exactly patience + 1 = 4 reads, and the real `Trigger` fed a flat loss at that
+    cadence fires on the 4th (20,000 on v6b, 25,000 on v6a) — the rule the guard counts; 10,000 (2
+    reads) and 50,000 (none) are refused at load, as A8's header invites `--set eval.every_steps=…`."""
     from pathlib import Path
 
     from scmd.train import run as R
@@ -405,8 +405,9 @@ def test_a_heldout_cadence_that_cannot_fire_in_a_phase_window_is_refused():
     t = Trigger(cs)
     fired = [adv.boundary for k in range(5000, 30000, 5000)
              if (adv := t.observe(k, {cs.metric_key(0): 1.0})) is not None]
-    assert fired == [25000] and cs.floor_steps()[1] < 10000 and 25000 < cs.cap_steps()[1]
-    assert cs.patience == 3
+    window = [k for k in range(5000, cs.cap_steps()[1], 5000) if k >= cs.floor_steps()[1]]
+    assert cs.patience == 3 and len(window) == cs.patience + 1
+    assert fired == [window[cs.patience]] and cs.floor_steps()[1] < 10000
     for every, reads in ((10000, 2), (50000, 0)):
         with pytest.raises(R.RunError, match=rf"phases\[1\] .* puts {reads} read\(s\)"):
             R.RunSpec.load(a8, [f"eval.every_steps={every}"])

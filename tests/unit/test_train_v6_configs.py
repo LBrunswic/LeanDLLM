@@ -1,5 +1,6 @@
 """The v6 configs (`configs/pilot40m-v6.toml`, `-none`, `micro-v6.toml`): what they carry, the encode
-view they are pinned to (WP-L, 2026-10-20), and the WHOLE-EPOCH schedule every v6 read sits on (R19,
+view they are pinned to (the v6b view, design-A held-out — WP-P7, 2026-10-26; v6a's was WP-L's,
+2026-10-20), and the WHOLE-EPOCH schedule every v6 read sits on (R19,
 2026-10-25: `scmd.train.loop.epoch_schedule` is the rule, the configs carry its output as literals and
 these tests hold them to it); placement and its pre-flight queue are held by `test_v6_placement.py`.
 Modelled on `test_train_v5e_configs.py`, which is untouched.
@@ -28,14 +29,29 @@ V6_TRUNKS = (*V6_PILOTS, "ar40m-v6", "pilot40m-v6-dv")
 V6_ARMS = ("pilot40m-v6-none", "pilot40m-v6-a1", "pilot40m-v6-a1b", "ar40m-v6", "pilot40m-v6-curriculum",
            "pilot40m-v6-dv", "pilot40m-v6-tree")
 V6_CONFIGS = (*V6_PILOTS, "micro-v6")
-#: The built encode view (`v6a-ml-cst2k-encode`, 2026-10-20): its id and its TRAINABLE count — 556,042
-#: rows shipped, 3,823 held out by the five slices — as `scmd.train.v5e.identity` computes it.
-VIEW_ID = "9ba56a785b214a99e39625bfe0c4b2f666e45ddd79271c0584aa8105b397fb89"
-N_TRAIN, N_SHIPPED = 552_219, 556_042
+#: The built v6b encode view (`v6b-ml-cst2k-encode`, 2026-10-26 03:55Z, frozen checkout 769e45c,
+#: design-A held-out; `doc/v6b-holdout-2026-10-24.md`): the shard name every v6 config pins, its id,
+#: and its TRAINABLE count — 556,042 rows shipped, 26,056 not train-side in every slice (4,098
+#: evaluated + 21,958 `held`) — as `scmd.train.v5e.identity` computes it (RUN on node1 2026-10-26: it
+#: refuses v6a's 552,219 with "yields 529986 trainable examples"). v6a's view (`corpus_v6_ml_view`,
+#: 9ba56a78…, 552,219) trains nothing any more.
+SHARD = "corpus_v6b_ml_view"
+VIEW_ID = "6e3dd3e541f3c2bdc8c7221096874c79c4787cbd4eee2ea28ab5da9ae62a1812"
+#: the release it is built on (v6b, `/data/scmd-bench/releases-v6b/v6a-2a5b22d52b99f0da`; ruling D-B5)
+DATABASE_ID = "2a5b22d52b99f0dadc4458cf4f33143cab55ffb7ea58bf360c96de3c8df7003a"
+N_TRAIN, N_SHIPPED = 529_986, 556_042
+#: WPM-069 (WP-O, `doc/v6b-holdout-2026-10-24.md` §6): the held-out partition by its bytes — the
+#: sha256 of that view's `splits.json` (`scmd-view-splits/4`), which `identity` checks at every launch
+#: that pins it, gate or not.
+SPLITS_SHA = "687e80a6caaa195c364430835e38eec189727034627fd135ed02de28c2f06ed2"
+#: The five slices' EVALUATED pool sizes on that view (`split_indices(side="test")` per slice; the
+#: database-run figures `doc/v6b-holdout-2026-10-24.md` §10 accepted), re-derived from the view by the
+#: host-gated identity test below and equal to the population fixture's `n` per slice.
+POOLS = {"mathlib": 961, "p2m": 702, "ns_euler": 267, "init": 1_011, "std": 1_157}
 #: R19's schedule on that view at batch 64 (8 x 8): every number below is `epoch_schedule`'s, never a
-#: literal (`tests/unit/test_train_epoch_schedule.py` pins the rule's output: 8,629 steps/epoch, 1x =
-#: epoch 29 = 250,241, 3x = epoch 87 = 750,723, cooldown 2 epochs, branch from 232,983, epoch 16 =
-#: 138,064).
+#: literal (`tests/unit/test_train_epoch_schedule.py` pins the rule's output on the view: 8,282
+#: steps/epoch — ceil(529,986 / 64), 529,986 being 8,281 x 64 + 2 — 1x = epoch 30 = 248,460, 3x = epoch
+#: 90 = 745,380, cooldown 2 epochs, branch from 231,896, epoch 16 = 132,512).
 SCHED = epoch_schedule(N_TRAIN, 64)
 TRUNK_STEPS, ONE_X, BRANCH_STEP = SCHED.read_3x, SCHED.read_1x, SCHED.branch_source
 
@@ -49,18 +65,20 @@ def test_every_v6_config_carries_the_v6_data_contract(name):
     spec = _spec(name, seed=1)
     assert spec.tokenizer == "cst2k" and spec.k_bucket and spec.len_bucket
     assert spec.split_names == V6_SLICES and spec.split == ",".join(V6_SLICES)
-    assert spec.shard == "corpus_v6_ml_view" and spec.model_tier.endswith("_v6")
+    assert spec.shard == SHARD and spec.model_tier.endswith("_v6")
     assert spec.init_seed_from_run is True
     assert spec.eos_terminator and spec.pad_weight == 0.1
 
 
 @pytest.mark.parametrize("name", V6_CONFIGS)
 def test_every_v6_config_is_pinned_to_the_encode_view(name):
-    """`data.view_id` is the built encode view's and `data.n_examples` its trainable count; a view
-    with another id is refused by `check_view_id` (the pin is a check, not a label)."""
+    """`data.view_id` is the built encode view's, `data.n_examples` its trainable count and
+    `data.splits_sha256` its held-out partition's bytes (WPM-069; `doc/v6b-holdout-2026-10-24.md` §6:
+    "every v6b config pins it"); a view with another id is refused by `check_view_id` (the pin is a
+    check, not a label)."""
     from scmd.train.v5e import V5eError, check_view_id
     spec = _spec(name, seed=1)
-    assert (spec.view_id, spec.n_examples) == (VIEW_ID, N_TRAIN)
+    assert (spec.view_id, spec.n_examples, spec.splits_sha256) == (VIEW_ID, N_TRAIN, SPLITS_SHA)
     assert check_view_id(spec.view_id, {"view": {"view_id": VIEW_ID}}, shard=spec.shard) == VIEW_ID
     with pytest.raises(V5eError):
         check_view_id(spec.view_id, {"view": {"view_id": "a" * 64}}, shard=spec.shard)
@@ -68,7 +86,10 @@ def test_every_v6_config_is_pinned_to_the_encode_view(name):
 
 def test_the_pinned_count_is_what_identity_computes_on_the_view_when_it_exists():
     """The identity check itself, on the real view: `identity` re-derives the trainable count from
-    the view's splits and refuses any other `n_examples`. Skipped where the view is not present."""
+    the view's splits and refuses any other `n_examples`; the pinned `splits_sha256` is the live
+    `splits.json`'s (a moved one is refused); the view code is the build's (`view_code_same`, so a
+    gate launch is not refused for code drift — the v6b FREEZE, `test_view_code_frozen_v6b.py`); and
+    the five evaluated pools are `POOLS`. Skipped where the view is not present."""
     from scmd.common.paths import load_host_config
     from scmd.train import v5e as V
     try:
@@ -80,8 +101,21 @@ def test_the_pinned_count_is_what_identity_computes_on_the_view_when_it_exists()
         pytest.skip(f"{spec.shard} is not built on {host.name}")
     ident = V.identity(host, spec)
     assert (ident["view_id"], ident["n_examples"], ident["shard_n_examples"]) == (VIEW_ID, N_TRAIN, N_SHIPPED)
+    assert ident["database_id"] == DATABASE_ID
+    assert (ident["splits_sha"], ident["splits_sha_pinned"]) == (SPLITS_SHA, True)
+    assert ident["view_code_same"] and ident["view_stage"] == "encode"
+    assert V.identity(host, spec, gate=True)["n_examples"] == N_TRAIN, "a gate launch is admitted"
     with pytest.raises(V.V5eError, match=f"yields {N_TRAIN} trainable"):
         V.identity(host, _spec("pilot40m-v6", seed=1, **{"data.n_examples": N_TRAIN + 1}))
+    with pytest.raises(V.V5eError, match="the held-out partition moved"):
+        V.identity(host, _spec("pilot40m-v6", seed=1, **{"data.splits_sha256": "0" * 64}))
+    from scmd.data.splits import split_indices
+    from scmd.data.view.shard2 import Shard2
+    root = Path(host.shard_root) / spec.shard
+    shard = Shard2(root)
+    asg = V.load_splits(root)["assignment_by_id"]
+    decls = [str(c) for c in shard.const.tolist()]
+    assert {sl: len(split_indices(decls, asg, side="test", splits=(sl,))) for sl in V6_SLICES} == POOLS
 
 
 def test_the_pilot_scores_the_held_out_slices_in_loop_and_keeps_every_checkpoint():
@@ -89,6 +123,13 @@ def test_the_pilot_scores_the_held_out_slices_in_loop_and_keeps_every_checkpoint
     ev = spec.eval_spec
     assert ev.enabled and (ev.every_steps, ev.limit, ev.draws, ev.micro_batch, ev.at_step_zero) == (5000, 1000, 4, 32, True)
     assert ev.stratified, "1,000 rows spread over the slices, not drawn from the union (r4 row 14)"
+    # `doc/v6b-holdout-2026-10-24.md` §5: the quotas PINNED, computed once on the built view as
+    # `stratified_limits(1000, evaluated pools)` — so a pool that shrinks is refused at design time
+    # instead of silently re-spreading the 1,000 rows. The pinned table draws exactly the design the
+    # unpinned stratified one would on this view (`heldout_design` takes the same quotas either way).
+    from scmd.eval.heldout import stratified_limits
+    assert dict(ev.limit_per_split) == stratified_limits(ev.limit, POOLS)
+    assert [k for k, _ in ev.limit_per_split] == list(V6_SLICES) and sum(v for _, v in ev.limit_per_split) == ev.limit
     # R19: ONE CHECKPOINT PER EPOCH, every one kept — so both reads, the 1x branch's source and the
     # epoch-16 stop clause are all checkpoint steps (r4's 8,410 put none of them on a whole epoch)
     assert spec.ckpt_keep_all and spec.ckpt_every_steps == SCHED.spe and spec.ckpt_keep_epochs == ()
@@ -120,17 +161,18 @@ def test_every_v6_trunk_carries_the_epoch_schedule_of_its_own_n_examples(name):
     assert sched.lr(s.read_3x) == spec.floor_lr
 
 
-def test_the_v6a_trunk_is_87_epochs_and_its_1x_read_is_epoch_29():
-    """The encode view's numbers, read off the base config (the rule's output pinned on purpose in
-    `test_train_epoch_schedule.py`): 3 x 29 = 87 epochs = 750,723 steps, the decay over the last
-    3 x 2 = 6 epochs (from 698,949 = 81 x 8,629), the 1x read at epoch 29 = 250,241 steps — 0.82%
-    under v5e's 252,300-step budget, the nearest whole epoch to it."""
+def test_the_v6b_trunk_is_90_epochs_and_its_1x_read_is_epoch_30():
+    """The v6b view's numbers, read off the base config (the rule's output pinned on purpose in
+    `test_train_epoch_schedule.py`): 3 x 30 = 90 epochs = 745,380 steps, the decay over the last
+    3 x 2 = 6 epochs (from 695,688 = 84 x 8,282), the 1x read at epoch 30 = 248,460 steps — 1.52%
+    under v5e's 252,300-step budget, the nearest whole epoch to it (252,300 / 8,282 = 30.46). v6a's
+    were 87 / 29 epochs at 8,629 steps/epoch, -0.82%."""
     spec = _spec("pilot40m-v6", seed=1)
     assert spec.steps_per_epoch == -(-N_TRAIN // 64) == SCHED.spe
-    assert spec.epochs == SCHED.e3 == 3 * SCHED.e1
+    assert spec.epochs == SCHED.e3 == 3 * SCHED.e1 == 90
     assert SCHED.trunk_decay_start == (SCHED.e3 - 3 * SCHED.c1) * SCHED.spe
     assert abs(ONE_X - 252_300) < SCHED.spe / 2, "1x is the whole epoch nearest v5e's budget"
-    assert round(100 * (ONE_X / 252_300 - 1), 2) == -0.82
+    assert round(100 * (ONE_X / 252_300 - 1), 2) == -1.52
 
 
 def test_re_pinning_n_examples_without_re_deriving_epochs_is_refused():
@@ -289,7 +331,7 @@ def test_a1_is_a0_with_one_knob_the_family_filter_on_the_index_stream():
     a0, a1 = _spec("pilot40m-v6-none", seed=1), _spec("pilot40m-v6-a1", seed=1)
     assert a1.train_families == ("mathlib", "init", "std") and a0.train_families == ()
     assert (a1.shard, a1.view_id, a1.n_examples) == (a0.shard, a0.view_id, a0.n_examples)
-    assert a1.shard == "corpus_v6_ml_view"
+    assert a1.shard == SHARD and a1.splits_sha256 == a0.splits_sha256 == SPLITS_SHA
     assert (a1.steps_per_epoch, a1.epochs, a1.total_steps, a1.schedule_steps) == \
         (a0.steps_per_epoch, a0.epochs, a0.total_steps, a0.schedule_steps)
     assert a1.schedule_steps == TRUNK_STEPS
@@ -297,12 +339,13 @@ def test_a1_is_a0_with_one_knob_the_family_filter_on_the_index_stream():
     x, y = _flat(a0.resolved), _flat(a1.resolved)
     assert sorted(k for k in set(x) | set(y) if x.get(k) != y.get(k)) == ["data.train_families", "run.tier"]
     assert "train_families" not in R.MATCHED_FIELDS and R.matched_pair_diff(a0, a1) == {}
-    # the encode view's A1 count (217,878 trainable rows, A1B_N below) at 64 per step: ~73.5 passes
-    # over the A1 rows inside the 1x budget (~220.5 over the 3x trunk), against A0's 29 exactly (R19:
-    # the 1x read is a whole epoch of A0's population)
-    assert -(-A1B_N // 64) == 3_405 and ONE_X / 3_405 == pytest.approx(73.5, abs=0.05)
-    assert TRUNK_STEPS / 3_405 == pytest.approx(220.5, abs=0.05)
-    assert ONE_X / a0.steps_per_epoch == SCHED.e1 == 29
+    # the v6b view's A1 count (201,912 trainable rows, A1B_N below) at 64 per step: ~78.75 passes
+    # over the A1 rows inside the 1x budget (~236.25 over the 3x trunk), against A0's 30 exactly (R19:
+    # the 1x read is a whole epoch of A0's population). v6a's: 217,878 -> 3,405 -> ~73.5 / ~220.5.
+    a1_pass = -(-A1B_N // 64)
+    assert a1_pass == 3_155 and ONE_X / a1_pass == pytest.approx(78.75, abs=0.005)
+    assert TRUNK_STEPS / a1_pass == pytest.approx(236.25, abs=0.005)
+    assert ONE_X / a0.steps_per_epoch == SCHED.e1 == 30
 
 
 def test_a8_is_a0_with_the_curriculum_table_its_tier_and_the_trigger_cadence():
@@ -330,10 +373,13 @@ def test_a8_is_a0_with_the_curriculum_table_its_tier_and_the_trigger_cadence():
     assert cs.family_of_module("Definitions.Def_Foo") == "flt", "ruling R3: Definitions is in, with flt"
     assert (a8.total_steps, a8.schedule_steps) == (TRUNK_STEPS, TRUNK_STEPS)
     assert a8.eval_spec == R.RunSpec.load(CONFIGS / "pilot40m-v6.toml", ["seed=1", "eval.every_steps=1000"]).eval_spec
-    # the phase-1 window holds 20 reads at 1,000 (4 at A0's 5,000): the earliest trigger is step 9,000
+    # the phase-1 window holds 20 reads at 1,000 (4 at A0's 5,000): the earliest trigger is the first
+    # read at or past the floor (the phase's best) plus `patience` stalls — step 8,000 on v6b, whose
+    # floor 4,969 admits the 5,000 read (9,000 on v6a, whose floor 5,005 did not)
     t = Trigger(cs)
     fired = [t.observe(s, {"heldout_content_loss": 2.0}) for s in range(1000, 26000, 1000)]
-    assert [a.boundary for a in fired if a is not None] == [9000]
+    first = -(-A8_FLOORS[0] // 1000) * 1000
+    assert [a.boundary for a in fired if a is not None] == [first + cs.patience * 1000] == [8000]
     # relative, not absolute: 0.6% below the best is a stall, 0.8% an improvement, at any loss level
     for level in (2.5, 1.2):
         t = Trigger(cs)
@@ -346,8 +392,8 @@ def test_a8_is_a0_with_the_curriculum_table_its_tier_and_the_trigger_cadence():
 #: A8's phase boundaries (r4 change #15): the r4 deck's 2% / 10% (phase 1) and 20% / 50% (phase 2) of
 #: the 1x budget, re-derived on R19's 1x (e1 x spe) — the nearest step, and the LAST cap floored, so
 #: the full mixture holds >= 50% of the budget (r4's documented rule; `scmd.train.curriculum`). On the
-#: encode view 5,005 / 25,024 and 50,048 / 125,120 (r4's were 5,046 / 25,230 and 50,460 / 126,150 of
-#: 252,300).
+#: v6b view 4,969 / 24,846 and 49,692 / 124,230 of 248,460 (v6a's were 5,005 / 25,024 and 50,048 /
+#: 125,120 of 250,241; r4's 5,046 / 25,230 and 50,460 / 126,150 of 252,300).
 A8_FLOORS = (round(0.02 * ONE_X), round(0.20 * ONE_X))
 A8_CAPS = (round(0.10 * ONE_X), ONE_X // 2)
 
@@ -358,7 +404,7 @@ def test_a8s_phase_boundaries_are_r4s_fractions_of_the_epoch_aligned_1x_budget()
     1's, 75 in phase 2's."""
     cs = _spec("pilot40m-v6-curriculum", seed=1).curriculum_spec
     assert (cs.floor_steps()[1:], cs.cap_steps()[1:]) == (A8_FLOORS, A8_CAPS)
-    assert (A8_FLOORS, A8_CAPS) == ((5_005, 50_048), (25_024, 125_120))
+    assert (A8_FLOORS, A8_CAPS) == ((4_969, 49_692), (24_846, 124_230))
     spec = _spec("pilot40m-v6-curriculum", seed=1)
     reads = [sum(map(spec.eval_spec.due, range(f, c))) for f, c in zip(A8_FLOORS, A8_CAPS)]
     assert reads == [20, 75] and min(reads) >= cs.patience + 1
@@ -376,15 +422,17 @@ def test_a8s_1x_branch_anneals_before_the_trunk_but_never_before_its_last_bounda
         _spec("pilot40m-v6-curriculum", seed=1, **{"optim.schedule_total_steps": TRUNK_STEPS + 1})
 
 
-#: A1's kept-row count on the ENCODE view (re-pinned 2026-10-20, WP-L; the stand-in's was 226,829)
-A1B_N, A1B_SEED = 217_878, 20_261_020
+#: A1's kept-row count on the v6b view (`family_rows` over `identity`'s train universe, RUN on node1
+#: 2026-10-26, WP-P7; WP-O's dry run measured 201,912 on the same rule). v6a's was 217,878 (WP-L), the
+#: stand-in's 226,829.
+A1B_N, A1B_SEED = 201_912, 20_261_020
 
 
 def test_a1b_is_a0_with_one_knob_the_subsample_at_a1s_row_count():
     """X-088 / ruling R12: A1b = `pilot40m-v6.toml` + `data.train_subsample = {n, seed}` + `run.tier`;
     the resolved diff against A0 is exactly those two keys, `matched_pair_diff` is {} (the arm's
-    knob), the step counts are A0's, and n is A1's kept-row count on the ENCODE view (217,878; the
-    stand-in's 226,829 until 2026-10-20) — checked against the view itself by the next test."""
+    knob), the step counts are A0's, and n is A1's kept-row count on the v6b view (201,912; v6a's
+    217,878, the stand-in's 226,829) — checked against the view itself by the next test."""
     a0, a1b = _spec("pilot40m-v6-none", seed=1), _spec("pilot40m-v6-a1b", seed=1)
     assert a1b.train_subsample == (A1B_N, A1B_SEED) and a0.train_subsample == ()
     assert a1b.train_families == () and not a1b.curriculum_spec.enabled
@@ -399,7 +447,7 @@ def test_a1b_is_a0_with_one_knob_the_subsample_at_a1s_row_count():
     body = [ln for ln in (CONFIGS / "pilot40m-v6-a1b.toml").read_text(encoding="utf-8").splitlines()
             if ln.strip() and not ln.lstrip().startswith("#")]
     assert body == ['include = "pilot40m-v6.toml"', "[run]", 'tier = "pilot40m-v6-a1b"', "[data]",
-                    "train_subsample = { n = 217878, seed = 20261020 }"]
+                    f"train_subsample = {{ n = {A1B_N}, seed = {A1B_SEED} }}"]
 
 
 #: A4 = A0 + tree (R20): the keys `configs/pilot40m-v6-tree.toml` moves, and nothing else. The two
@@ -443,8 +491,8 @@ def test_a4_is_a0_with_the_tree_keys_alone():
 
 def test_a1bs_n_is_a1s_family_count_on_the_view_when_the_view_exists():
     """The re-pin guard: n must be A1's kept-row count on the view the config names. Skipped until
-    `<shard_root>/corpus_v6_ml_view/manifest.json` exists; once it does, this goes red until the
-    config's n is A1's count there (in the commit that pins the view's id and n_examples)."""
+    `<shard_root>/<data.shard>/manifest.json` exists; once it does, this goes red until the config's
+    n is A1's count there (in the commit that pins the view's id and n_examples)."""
     from scmd.common.paths import load_host_config
     try:
         host = load_host_config()
@@ -526,9 +574,11 @@ def test_the_none_arm_differs_from_the_base_in_the_run_tier_alone():
 
 
 def test_the_committed_ambient500_core_list_was_built_on_the_pinned_encode_view():
-    """`config/views/cores/ambient500.json` (WP-A's, from the encode view's `cli2 cores`; committed
-    2026-10-20 by WP-L): the arm the v6 tiers name, 500 constants, built from the SAME view the configs
-    pin (its train side), 413 of them in the view's constants and 87 kept as unused core rows —
+    """`config/views/cores/ambient500.json` (`cli2 cores --recipe ambient500` on the v6b view, WP-P7
+    2026-10-26 — byte-identical to the v6b build's own `cores-v6b/ambient500.json`; WP-A's v6a list,
+    committed by WP-L, held the same 500 constants): the arm the v6 tiers name, 500 constants, built
+    from the SAME view the configs pin (its train side, on the same database — `resolve_arm` refuses a
+    list from another), 413 of them in the view's constants and 87 kept as unused core rows —
     `resolve_arm` reports, never drops, a name the view lacks."""
     import json
     from scmd.data.view.core import Core
@@ -537,6 +587,7 @@ def test_the_committed_ambient500_core_list_was_built_on_the_pinned_encode_view(
     assert Core.load(path).arm == "ambient500" and len(Core.load(path)) == 500
     spec = _spec("pilot40m-v6", seed=1)
     assert doc["source"]["view_id"] == spec.view_id == VIEW_ID
+    assert doc["source"]["database_id"] == DATABASE_ID
     assert doc["source"]["split"] == spec.split and doc["source"]["side"] == "train"
     assert doc["n_train_rows"] == N_TRAIN
     assert (doc["n_in_view_consts"], doc["n_unresolved"], len(doc["unresolved"])) == (413, 87, 87)

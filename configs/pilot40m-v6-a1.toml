@@ -1,9 +1,9 @@
-# pilot-40M on corpus v6a, arm A1 (`doc/v6beta-arms-2026-10-19.md` r4; X-080): the bridge arm — A0's
+# pilot-40M on corpus v6 (the v6b view), arm A1 (`doc/v6beta-arms-2026-10-19.md` r4; X-080): the bridge arm — A0's
 # trunk, trained on the Mathlib + Init + Std rows of A0's view ONLY.
 #
 # ONE KNOB (WP-G, 2026-10-20). A1 is `pilot40m-v6.toml` (A0's base) with `data.train_families` set and
-# nothing else: the same shard `corpus_v6_ml_view`, the same view_id, the same
-# `n_examples`, the same 87-epoch (750,723-step) WSD trunk and the same in-loop eval. The key restricts the rows
+# nothing else: the same shard `corpus_v6b_ml_view`, the same view_id, `n_examples` and
+# `splits_sha256`, the same 90-epoch (745,380-step) WSD trunk and the same in-loop eval. The key restricts the rows
 # the INDEX STREAM iterates (`scmd.train.curriculum.family_rows`, the `module_root_v1` rule); the
 # source's universe — the distractor pool and its frequency table, the ambient core's resolution —
 # and the five held-out slices stay A0's, so the assembly of a given (epoch, row) is bit-identical in
@@ -19,12 +19,12 @@
 #
 # STEPS. `n_examples` is the VIEW's trainable count, so `steps_per_epoch`, `epochs` and `total_steps`
 # are A0's (budget units) and the LR anneals over A0's `schedule_total_steps`; the STREAM's epoch is
-# one pass over the kept rows. Measured on the ENCODE view (2026-10-20, WP-L; `family_rows` over
-# `identity`'s train universe): A1 keeps 217,878 of the 552,219 trainable rows, i.e.
-# ceil(217,878 / 64) = 3,405 steps per pass, so the 1x budget (R19: 29 epochs of A0's population =
-# 250,241 steps) is ≈ 73.5 passes over the A1 rows (≈ 220.5 over the 3x trunk's 750,723) against A0's 29
-# at 1x. (r4's 252,300-step budget gave ≈ 74; the stand-in view had 226,829 -> 3,545 -> ≈ 71.) Nothing
-# in this file moved with the count. The 1x cooldown branch of A1's trunk is THIS config with the 1x
+# one pass over the kept rows. Measured on the v6b view (2026-10-26, WP-P7; `family_rows` over
+# `identity`'s train universe): A1 keeps 201,912 of the 529,986 trainable rows, i.e.
+# ceil(201,912 / 64) = 3,155 steps per pass, so the 1x budget (R19: 30 epochs of A0's population =
+# 248,460 steps) is ≈ 78.75 passes over the A1 rows (≈ 236.25 over the 3x trunk's 745,380) against A0's
+# 30 at 1x. (The v6a view: 217,878 of 552,219 -> 3,405 -> ≈ 73.5 at its 250,241-step 1x; r4's 252,300
+# gave ≈ 74; the stand-in view had 226,829 -> 3,545 -> ≈ 71.) Nothing in this file moved with the count. The 1x cooldown branch of A1's trunk is THIS config with the 1x
 # overrides (`pilot40m-v6.toml`'s header), so it carries the same `data.train_families` (the trunk's
 # TrainConfig records it, and `require_branchable` refuses a branch that drops it).
 

@@ -155,6 +155,12 @@
 #       A6's presentation (`v5e_draw.dv_base_fields`). FLAGGED, NOT CHOSEN: whether a stub belongs in
 #       A6's BASE is the signer's; the records carry what a wider BASE would read. a6 is drawn with
 #       DvSampler's exact early exit (a performance knob, outside the signature); its pins are WP-P1's.
+# WP-P7, 2026-10-26 (the v6b re-pin, `doc/v6b-holdout-2026-10-24.md` §4) — NO THRESHOLD VALUE MOVED:
+#   (12) THE READS FOLLOW THE CONFIGS' SCHEDULE. Every v6 config now pins the v6b encode view (6e3dd3e5…,
+#       529,986 trainable rows), so `epoch_schedule(529986, 64)` gives 8,282 steps/epoch, E1 = 30 and
+#       E3 = 90: [S50] `epochs = 30`, `checkpoint_epochs = [16, 30]`; [S50b] `epochs = 90`,
+#       `checkpoint_epochs = [16, 30, 90]` (the v6a view's were 29 / 87). The stop clause's checkpoint
+#       stays epoch 16 (now step 132,512). tests/unit/test_v6_gates_draft.py holds both to the configs.
 schema_version = 1
 
 [S50]
@@ -319,10 +325,11 @@ tree_sampler_policy = "sequential"                         # R22 / WP-M V13-02 (
 ar_arms = ["a5"]
 dv_arms = ["a6"]
 # R19: a headline is a job with epochs_completed == run_epochs == `epochs`. [S50] = the 1x read: E1 =
-# epoch_schedule(552219, 64).e1 = 29, the last checkpoint of each arm's 1x cooldown branch (its config with
-# run.epochs = 29, optim.schedule_total_steps = 250,241); 16 is the stop clause's trunk checkpoint.
-epochs = 29
-checkpoint_epochs = [16, 29]
+# epoch_schedule(529986, 64).e1 = 30 (the v6b view), the last checkpoint of each arm's 1x cooldown branch
+# (its config with run.epochs = 30, optim.schedule_total_steps = 248,460); 16 is the stop clause's trunk
+# checkpoint.
+epochs = 30
+checkpoint_epochs = [16, 30]
 # ── the populations: one per slice, pinned by the committed v6 fixture (WP-A writes it)
 population_fixture = "tests/fixtures/eval_populations_v6.json"
 # FILLED 2026-10-20 (WP-L) from the fixture as re-derived on the ENCODE view 9ba56a78… (each slice's
@@ -542,10 +549,11 @@ tree_sampler_policy = "sequential"                         # R22 / WP-M V13-02 (
 ar_arms = ["a5"]
 dv_arms = ["a6"]
 # R19: a headline is a job with epochs_completed == run_epochs == `epochs`. [S50b] = the 3x read: E3 =
-# epoch_schedule(552219, 64).e3 = 87, the trunk's last checkpoint; 16 is the stop clause's trunk checkpoint
-# and 29 the 1x read's epoch ([S50]'s; a trunk checkpoint at 29 is never a headline, its run_epochs is 87).
-epochs = 87
-checkpoint_epochs = [16, 29, 87]
+# epoch_schedule(529986, 64).e3 = 90 (the v6b view), the trunk's last checkpoint; 16 is the stop clause's
+# trunk checkpoint and 30 the 1x read's epoch ([S50]'s; a trunk checkpoint at 30 is never a headline, its
+# run_epochs is 90).
+epochs = 90
+checkpoint_epochs = [16, 30, 90]
 # ── the populations: one per slice, pinned by the committed v6 fixture (WP-A writes it)
 population_fixture = "tests/fixtures/eval_populations_v6.json"
 # FILLED 2026-10-20 (WP-L) from the fixture as re-derived on the ENCODE view 9ba56a78… (each slice's
