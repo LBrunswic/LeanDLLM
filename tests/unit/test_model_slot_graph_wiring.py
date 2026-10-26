@@ -292,3 +292,26 @@ def test_the_flop_term_is_added_only_with_the_knob_and_is_under_a_tenth_of_a_per
             r1 = real_flops_per_example(on, t=300, s1=4000, s2=200_000, k=40, ly=64)
             assert r1.forward - r0.forward == 2.0 * 40 * d * a * 4 + 4.0 * 40 * 40 * a
     assert flops_per_example(PILOT_V6) == flops_per_example(replace(PILOT_V6))
+
+
+@pytest.mark.cpu_int
+def test_the_pilot_arm_carries_a0_s_r9_solve_and_global_rng_and_its_own_count(fixture_sha):
+    """`pilot_v6_mgraph` built as A0's trunk tier is (`test_model_tree_inert.pilot_fingerprint`, one
+    thread): its R9 record is the inert golden's `pilot_v6` record to 1e-12 — the solve runs on A0's
+    function, before the block exists — the global RNG ends where A0's does, and the count is the
+    formula's 47,876,657. (~30 s on node1.)"""
+    import json
+    from pathlib import Path
+
+    from test_model_tree_inert import R9_FIELDS, pilot_fingerprint
+    golden = Path(__file__).resolve().parents[2] / "tests" / "fixtures" / "model_mgraph_inert_golden.json"
+    fixture_sha(golden)
+    want = json.loads(golden.read_text(encoding="utf-8"))["pilot_v6"]
+    got = pilot_fingerprint(TIERS["pilot_v6_mgraph"])
+    assert got["n_params"] == 47_876_657 == TIERS["pilot_v6_mgraph"].expected_params()
+    for f in R9_FIELDS:
+        assert got["r9"][f] == pytest.approx(want["r9"][f], rel=1e-12, abs=1e-15), f
+    assert got["rng_after_sha256"] == want["rng_after_sha256"]
+    shared = {k for k, *_ in want["keys"]}
+    assert shared < {k for k, *_ in got["keys"]}
+    assert all(k.startswith("mgraph.") for k in {k for k, *_ in got["keys"]} - shared)
