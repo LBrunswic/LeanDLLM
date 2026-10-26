@@ -261,3 +261,16 @@ def test_provenance_hashes_the_contracts_inputs_only_when_it_is_declared(tmp_pat
     f1 = [p.replace(str(tmp_path / "on"), "<root>") for p in rows1["eval.s50_input_sha256"]["measured"]["files"]]
     assert not any(p.startswith("strata/") for p in f0) and any(p.startswith("strata/") for p in f1)
     assert set(f0) <= set(f1)
+
+
+def test_with_no_headline_job_every_contract_row_says_so(tmp_path):
+    """Found by WP-S1's v6b dry run (a micro trunk checkpoint, short of the stanza's epochs): with no
+    headline job the contract rows are n/a — M3 read `distinct: True` over an empty set and M6 an empty
+    `by_arm` mapping, both looking like results."""
+    argv, names = GD._draft_campaign(tmp_path, reads=("mid",))
+    rc, rows = _score(argv, tmp_path / "o")
+    assert rows["eval.s50_runs_complete"]["measured"] == 0
+    for k in ("eval.s50_m1_pass32.mathlib", "eval.s50_m1_nongold.mathlib", "eval.s50_m4_diag.mathlib",
+              "eval.s50_m3_distinct_init", "eval.s50_m1_gain_8plus.a4"):
+        assert str(rows[k]["measured"]).startswith("n/a: no headline job"), (k, rows[k]["measured"])
+    assert rows["eval.s50_m6_pass32_refreshed.mathlib"]["measured"]["by_arm"].startswith("n/a: no headline job")

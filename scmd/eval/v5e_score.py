@@ -1269,6 +1269,9 @@ def _row(key: str, measured: Any, target: Any, tol: Any, source: str,
 #: The stanza key that turns the contract on (its value names the contract's version, `"s1/1"`); absent
 #: on every stanza before v6, which then emits none of these rows and reads no new input.
 CONTRACT_KEY = "measurement_contract"
+#: what a contract row reads when no job is a headline (its run short of the stanza's epochs): the
+#: rows are about the headline read, so they are n/a — never an empty mapping that looks like a result
+NO_HEADLINE = "n/a: no headline job (no run is complete at the stanza's epochs)"
 
 
 def _pass_mean(job: Job, keys: Sequence[str], k: int = K_HEADLINE) -> float | str:
@@ -1323,7 +1326,7 @@ def contract_rows(detail: Mapping[str, Any], gate: Mapping[str, Any], *, headlin
             m1p[f"seed{s}"], m1n[f"seed{s}"] = p, n
             glen = ({a: dict(dv_len) for a, js in st.items() if js.kind == "dv"} if dv_len else None)
             m4[f"seed{s}"] = K.m4_rows(st, strata, comp, gold_len=glen)
-        none_yet = "n/a: no headline job carries contract statistics"
+        none_yet = NO_HEADLINE
         rows.append(_row(f"eval.s43f_m1_pass32.{pop_key}", m1p or none_yet, None, "report-only",
                          f"{head}: pass@32 over the {len(comp)} complement targets per gold-length bucket "
                          f"(1-7, 8-15, 16-23, >=24, 8+) x novelty (D0 / NEAR1 twin and non-twin against the "
@@ -1348,8 +1351,8 @@ def contract_rows(detail: Mapping[str, Any], gate: Mapping[str, Any], *, headlin
     for a in arms:
         if a == control:
             continue
-        val = (no_strata if strata is None else g8.get(a) if a in g8 else
-               f"n/a: no contract statistics for {control if control not in st0 else a}")
+        val = (no_strata if strata is None else g8.get(a) if a in g8 else NO_HEADLINE if not st0 else
+               f"n/a: no headline job of {control if control not in st0 else a} carries contract statistics")
         rows.append(_row(f"eval.s43f_m1_gain_8plus.{a}", val, None, "report-only",
                          f"{head}: the SHADOW PRIMARY — arm {a}'s paired pass@32 gain over {control} on the "
                          f"complement's 8+-token targets, seed {s0}, its bootstrap p and the Holm adjustment "
@@ -1386,13 +1389,19 @@ def contract_rows(detail: Mapping[str, Any], gate: Mapping[str, Any], *, headlin
                      "pass@32 on the complement and on its 8+ targets, the paired gain over the control "
                      "under C1, and whether its sign agrees with the primary sampler's."))
     # ── M3: distinct initialisation, and the run-level rule ──────────────────────────────────────
-    di = K.distinct_init_row([{"label": j.label, "seed": j.seed, "init_seed": j.init_seed}
-                              for j in headline.values()])
-    rows.append(_row("eval.s43f_m3_distinct_init", di, "distinct init_seed per seed", "report-only",
-                     f"{head}: the init_seed each headline job records, per arm and seed; "
-                     + ("one seed per arm, so distinctness holds VACUOUSLY — the run-level rule needs a "
-                        "second seed" if di["vacuous"] else "distinct across every arm's seeds: "
-                        f"{di['distinct']}") + f"; init_seed == seed (init_seed_from_run): {di['init_seed_is_seed']}."))
+    if not headline:
+        # no headline job: nothing to compare (an empty set is not "distinct"), said so
+        rows.append(_row("eval.s43f_m3_distinct_init", NO_HEADLINE, "distinct init_seed per seed",
+                         "report-only", f"{head}: the init_seed each headline job records — {NO_HEADLINE}."))
+    else:
+        di = K.distinct_init_row([{"label": j.label, "seed": j.seed, "init_seed": j.init_seed}
+                                  for j in headline.values()])
+        rows.append(_row("eval.s43f_m3_distinct_init", di, "distinct init_seed per seed", "report-only",
+                         f"{head}: the init_seed each headline job records, per arm and seed; "
+                         + ("one seed per arm, so distinctness holds VACUOUSLY — the run-level rule needs a "
+                            "second seed" if di["vacuous"] else "distinct across every arm's seeds: "
+                            f"{di['distinct']}") + f"; init_seed == seed (init_seed_from_run): "
+                         f"{di['init_seed_is_seed']}."))
     if len(seeds) >= 2:
         for a in arms:
             if a == control:
@@ -1441,7 +1450,7 @@ def contract_rows(detail: Mapping[str, Any], gate: Mapping[str, Any], *, headlin
                          f"{head}: the refreshed battery ({fr.get('battery')}) beside GAP-M7-007's; the "
                          "decision's complement is unchanged (the default floor's)."))
         comp2 = [t for t in names if t not in union]
-        m6: dict[str, Any] = {"n_targets": len(comp2), "by_arm": {}}
+        m6: dict[str, Any] = {"n_targets": len(comp2), "by_arm": {} if headline else NO_HEADLINE}
         for (a, s), j in sorted(headline.items()):
             r6: dict[str, Any] = {"pass32": _pass_mean(j, comp2)}
             c = headline.get((control, s))
