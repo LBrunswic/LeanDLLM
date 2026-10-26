@@ -57,12 +57,21 @@ def write_strata(camp: Path, names, sha, *, slice_key="mathlib", missing=False):
     p.write_text(json.dumps(doc))
 
 
-def set_stanza(argv, extra: str):
-    """Add `extra` (TOML lines) to BOTH stanzas' thresholds of the campaign's gates file."""
+def set_stanza(argv, *, contract: bool, stratum: str | None = None, cluster: str | None = None):
+    """Edit BOTH stanzas of the campaign's gates copy (the draft, which declares the contract since
+    WP-S1's C9): drop the contract's three keys (`contract=False`: the stanza as it was before), or set
+    `decision_stratum` / `cluster_slices`."""
     g = Path(argv[argv.index("--gates") + 1])
     text = g.read_text(encoding="utf-8")
-    text, n = re.subn(r"(?m)^(\[S50b?\.thresholds\]\n)", lambda m: m.group(1) + extra + "\n", text)
-    assert n == 2
+    keys = ("measurement_contract", "decision_stratum", "cluster_slices")
+    for k in keys:
+        assert len(re.findall(rf"(?m)^{k} = ", text)) == 2, k
+    if not contract:
+        text = re.sub(r"(?m)^(measurement_contract|decision_stratum|cluster_slices) = .*\n", "", text)
+    if stratum is not None:
+        text = re.sub(r'(?m)^decision_stratum = .*$', f'decision_stratum = "{stratum}"', text)
+    if cluster is not None:
+        text = re.sub(r'(?m)^cluster_slices = .*$', f"cluster_slices = {cluster}", text)
     g.write_text(text, encoding="utf-8")
 
 
@@ -82,21 +91,15 @@ def a4_flat_on_short(argv, names):
     vf.write_text("\n".join(out) + "\n")
 
 
-def campaign(tmp_path, *, contract=True, stratum=None, strata=True, extra=""):
-    argv, names = GD._draft_campaign(tmp_path)
+def campaign(tmp_path, *, contract=True, stratum=None, strata=True, cluster=None):
+    """The draft's synthetic campaign WITHOUT its default contract inputs (each test writes its own),
+    the strata written here (three modules), and a4 tied to a0 on the 1-7 bucket."""
+    argv, names = GD._draft_campaign(tmp_path, contract=False)
     camp = Path(argv[argv.index("--campaign") + 1])
     from scmd.eval import v5e_population as P
     write_strata(camp, names, P.names_sha(names), missing=not strata)
     a4_flat_on_short(argv, names)
-    lines = []
-    if contract:
-        lines.append('measurement_contract = "s1/1"')
-    if stratum:
-        lines.append(f'decision_stratum = "{stratum}"')
-    if extra:
-        lines.append(extra)
-    if lines:
-        set_stanza(argv, "\n".join(lines))
+    set_stanza(argv, contract=contract, stratum=stratum, cluster=cluster)
     return argv, names, camp
 
 
@@ -208,13 +211,13 @@ def test_m2_and_m6_are_read_when_their_inputs_exist(tmp_path):
 
 
 def test_the_cluster_bootstrap_is_emitted_on_a_cluster_slice(tmp_path):
-    argv, names, _ = campaign(tmp_path, extra='cluster_slices = ["mathlib"]')
+    argv, names, _ = campaign(tmp_path, cluster='["mathlib"]')
     rc, rows = _score(argv, tmp_path / "o")
     cg = rows["eval.s50_cluster_gain.mathlib"]["measured"]
     assert cg["a4"]["n_clusters"] == 3 and cg["a4"]["n_targets"] == 36
     argv2, _, _ = campaign(tmp_path / "b")
     _rc, rows2 = _score(argv2, tmp_path / "b" / "o")
-    assert "eval.s50_cluster_gain.mathlib" not in rows2       # mathlib is not a cluster slice by default
+    assert "eval.s50_cluster_gain.mathlib" not in rows2       # mathlib is not one of the draft's cluster slices
 
 
 def test_switching_to_8plus_moves_only_the_decision_rows(tmp_path):
