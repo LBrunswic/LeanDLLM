@@ -31,9 +31,14 @@ STEP_1X, STEP_3X = 252300, 756900
 
 
 def test_the_step_examples_are_off_epoch_under_r19s_schedule():
-    from scmd.train.loop import epoch_schedule
+    """On the schedule of the view the v6 configs pin (A0's own `n_examples`, WP-P7)."""
+    from pathlib import Path
 
-    s = epoch_schedule(552_219, 64)
+    from scmd.train.loop import epoch_schedule
+    from scmd.train.run import RunSpec
+
+    a0 = RunSpec.load(Path(__file__).resolve().parents[2] / "configs" / "pilot40m-v6.toml", ["seed=1"])
+    s = epoch_schedule(a0.n_examples, a0.micro_batch * a0.accum_steps)
     assert STEP_1X % s.spe and STEP_3X % s.spe, "an off-epoch example landed on a whole epoch"
     assert (s.read_1x, s.read_3x) != (STEP_1X, STEP_3X)
 

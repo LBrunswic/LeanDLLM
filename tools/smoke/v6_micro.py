@@ -32,11 +32,11 @@ THE MICRO SCALE IS `epoch_schedule`'s (R19). The branch is on an EPOCH boundary 
 at micro 4 x accum 2 that is 20 steps/epoch) and `epoch_schedule(subset, 8, base_steps=80)` gives
 E1 = 4, c1 = 1, E3 = 12: the trunk config carries `run.epochs = E3`, `optim.schedule_total_steps =
 E3 spe` (WSD), `decay_frac = c1/E1` and one checkpoint per epoch (kept), exactly the pilot's R19
-shape at 1/431 of its epoch. The CPU keys are WP-L's (`run.device = cpu`, no compile / flex,
+shape on a 20-step epoch. The CPU keys are WP-L's (`run.device = cpu`, no compile / flex,
 `fp32`, warmup 10, micro 4 x accum 2).
 
 THE ONE OVERRIDE (`_train`). `data.n_examples` is checked against the view's trainable count
-(552,219) by `v5e.identity`, deliberately; a micro epoch needs it to be the subset. The worker
+(`micro-v6.toml`'s pin) by `v5e.identity`, deliberately; a micro epoch needs it to be the subset. The worker
 wraps two functions and then calls `scmd.train.run.main` unchanged: `V5eSource.from_host` (the
 source's STREAM universe becomes a seeded `--subset`-row sample of the train universe — the
 distractor pool, the ambient core and the held-out slices stay the view's, as in
@@ -91,7 +91,9 @@ for p in (REPO, REPO / "tools" / "smoke"):
     if str(p) not in sys.path:
         sys.path.insert(0, str(p))
 
-VIEW = "corpus_v6_ml_view"
+#: The view the box links: `configs/micro-v6.toml`'s `data.shard` — the shard the micro arm configs
+#: inherit — read from the config, never restated, so the v6b re-pin (WP-P7) moves it with the pin.
+VIEW = tomllib.loads((REPO / "configs" / "micro-v6.toml").read_text(encoding="utf-8"))["data"]["shard"]
 V6_SLICES = ("mathlib", "p2m", "ns_euler", "init", "std")
 #: WP-L's CPU keys (every one a key micro-v6.toml already resolves).
 CPU = {"run": {"device": "cpu"}, "perf": {"compile_model": False, "flex_cross_attention": False},

@@ -1,6 +1,6 @@
 schema = 2
 name = "2026-10-27-node1-v6-preflights"
-created_at = "2026-10-25T18:30:00.000Z"
+created_at = "2026-10-26T05:30:00.000Z"
 until = "2026-11-10T00:00:00.000Z"
 host_id = "node1"
 cuda_visible_devices = "0"
@@ -12,7 +12,9 @@ READ-OUT, per job: python tools/v6_arm_queue.py read-preflight /data/scmd/runs/<
 
 PLACEMENT IS THE ORCHESTRATOR'S: node1 admits the five tiers from this commit (tests/unit/test_v6_placement.py holds the host file and this queue to each other); the slot (after the K7/K8 chain and Stage B, beside the v6b view build's CPU) is chosen at launch.
 
-Emitted by `tools/v6_arm_queue.py emit` (configs resolved from /home/maxbrain/LeanDLLM-v6-wp-p2 at ff49eef (the checkout is a PLACEHOLDER)); every step number is scmd.train.loop.epoch_schedule's over the resolved data.n_examples and micro_batch x accum_steps (R19). Do not hand-edit a number: re-emit.
+Re-emitted 2026-10-26 (WP-P7) after the v6b re-pin: every v6 config now pins the v6b encode view (corpus_v6b_ml_view, view_id 6e3dd3e5…, 529,986 trainable rows, data.splits_sha256 687e80a6…, the in-loop quotas pinned), so each pre-flight trains and reads on v6b; the jobs' argv are unchanged.
+
+Emitted by `tools/v6_arm_queue.py emit` (configs resolved from /home/maxbrain/LeanDLLM-v6-wp-p7 at 7ad8e5d (the checkout is a PLACEHOLDER)); every step number is scmd.train.loop.epoch_schedule's over the resolved data.n_examples and micro_batch x accum_steps (R19). Do not hand-edit a number: re-emit.
 cwd = /home/maxbrain/LeanDLLM-v6-gen1-FROZEN for every job — a PLACEHOLDER: before launch, re-emit with --checkout <the frozen detached checkout of the integrated sha> (same command), or replace the path
 STOP: touch /data/scmd/pm/v6-train.STOP. run_until stops a running job at 2026-11-10T00:00:00.000Z (exit 75): a training job's same argv continues it (--resume / --branch-from resume their own checkpoint); a pre-flight has no --resume, so a cut one is re-run only after `tools/rollback_run.py --run <id> --to-step 0` (its VRAM high-water mark is per process).
 needs_gpu = false on every job: the trainer takes its own GpuLease.

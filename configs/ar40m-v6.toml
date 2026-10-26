@@ -2,7 +2,7 @@
 # (`pilot40m-v6-none.toml`, which this file includes) with `run.arm = "ar"`: `build("pilot_v6",
 # causal=True)`, i.e. `PILOT_V6.matched_ar()` — the same 2+9 model with the ambient500 SHOWN core
 # (`n_core = 500`, `core_shown`, `anchor = "late"`), the same parameter count, the same view, slices,
-# batch, WSD trunk (87 epochs = 750,723 steps, R19), checkpoints, in-loop eval design and
+# batch, WSD trunk (90 epochs = 745,380 steps on the v6b view, R19), checkpoints, in-loop eval design and
 # `init_seed_from_run`. The AR twin is the RUN tier `ar40m-v6`, as X-074's is `ar40m-v5e`: no model
 # tier is registered, because `causal` is the only structural difference and `build` applies it.
 #

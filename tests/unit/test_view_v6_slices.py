@@ -387,9 +387,13 @@ def test_cli2_splits_slices_then_reuse_writes_a_fixture_that_re_derives(tmp_path
 def test_the_committed_v6_fixture_re_derives_from_the_encode_views_splits(host_cfg, artifact_sha):
     """`tests/fixtures/eval_populations_v6.json` is `population_fixture` of the encode view's own
     splits.json (sha256 included): every population, entry for entry, and the carry record beside
-    them. Measure tier — it reads `<shard_root>/corpus_v6_ml_view` (V03-02; WP-M O3(d))."""
+    them. Measure tier — it reads `<shard_root>/<the v6 configs' data.shard>` (V03-02; WP-M O3(d)): the
+    v6b view since WP-P7, where the fixture was re-derived in place."""
     import hashlib
-    root = Path(host_cfg.shard_root) / "corpus_v6_ml_view"
+    import tomllib
+    shard = tomllib.loads((Path(__file__).resolve().parents[2] / "configs" / "pilot40m-v6.toml")
+                          .read_text(encoding="utf-8"))["data"]["shard"]
+    root = Path(host_cfg.shard_root) / shard
     for p in (root / "manifest.json", root / "splits.json"):
         if not p.is_file():
             pytest.fail(f"the `measure` tier needs {p}. A missing artifact for a SELECTED tier is a "

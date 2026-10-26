@@ -28,9 +28,18 @@ from tools import v6_draw_queue as DQ  # noqa: E402
 
 DRAFT = REPO / "doc/v6-gates-draft-2026-10-19.toml"
 SLICES = ("mathlib", "p2m", "ns_euler", "init", "std")
-S = epoch_schedule(552_219, 64)
-#: what WP-P1 writes into the v6 configs (R19); the base still ships the r4 numbers, so each test
-#: config states them on top of the committed arm config
+
+def _a0_schedule():
+    """R19's schedule of A0's base config: `epoch_schedule` over its OWN `data.n_examples` at its micro
+    x accum (`tools/v6_draw_queue.py` derives it the same way), so a re-pin of the view moves it."""
+    from scmd.train.run import RunSpec
+    a0 = RunSpec.load(REPO / "configs" / "pilot40m-v6.toml", ["seed=1"])
+    return epoch_schedule(a0.n_examples, a0.micro_batch * a0.accum_steps)
+
+
+S = _a0_schedule()
+#: R19's trunk literals (WP-P1 writes them into every v6 config), stated again on top of the committed
+#: arm config: an identity there, and the one place a test config could drift from them
 R19 = f"""
 [run]
 epochs = {S.e3}

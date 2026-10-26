@@ -1,4 +1,4 @@
-# pilot-40M on corpus v6a, arm A8 (`doc/v6beta-arms-2026-10-19.md` r4; X-084): a cumulative,
+# pilot-40M on corpus v6 (the v6b view), arm A8 (`doc/v6beta-arms-2026-10-19.md` r4; X-084): a cumulative,
 # dependency-ordered curriculum over A0's view at A0's compute — Init + Std, then + Mathlib, then
 # + FLT (P2M, Definitions, Theorems) + NS/Euler. `pilot40m-v6.toml` (A0's base) with the
 # `[curriculum]` table, its run tier and the in-loop eval cadence the trigger needs; nothing else.
@@ -14,39 +14,43 @@
 # delta (the table's original default) 0.0075 would mean 0.61% at the v5e endpoint's 1.23 and ~0.3%
 # early in training at ~2.5, i.e. a different rule at every loss level.
 #
-# BOUNDARIES IN ABSOLUTE STEPS (r4 change #15), RE-DERIVED ON R19's EPOCHS (2026-10-25). The trunk is
-# A0's 87 epochs = 750,723 steps and the arm is READ at the 1x cooldown endpoint, epoch 29 = step
-# 250,241 (the arm's own config with `--set run.epochs=29 --set optim.schedule_total_steps=250241`,
-# branched from its trunk's `step_00232983`; `pilot40m-v6.toml`'s header), so the floors/caps are steps
-# of the 1x budget, at r4's fractions of it: phase 1 (-> + Mathlib) floor 5,005 / cap 25,024 (2% / 10%
-# of 250,241, nearest step), phase 2 (-> + FLT + NS/Euler) floor 50,048 / cap 125,120 (20% / 50%, the
-# last cap floored). The last cap is at most half the 1x budget, so the 1x read is of a model that spent
-# >= 50% of its budget (125,121 of 250,241 steps) on the full mixture every other arm saw from step 1.
-# (r4's were 5,046 / 25,230 and 50,460 / 126,150 of a 252,300-step 1x; `tests/unit/
-# test_train_v6_configs.py` re-derives these from `epoch_schedule`.)
-# `[curriculum].total_steps` = `optim.schedule_total_steps` = 750,723 (`check_curriculum` refuses a
+# BOUNDARIES IN ABSOLUTE STEPS (r4 change #15), RE-DERIVED ON R19's EPOCHS (2026-10-25) OF THE v6b VIEW
+# (2026-10-26, WP-P7). The trunk is A0's 90 epochs = 745,380 steps and the arm is READ at the 1x cooldown
+# endpoint, epoch 30 = step 248,460 (the arm's own config with `--set run.epochs=30 --set
+# optim.schedule_total_steps=248460`, branched from its trunk's `step_00231896`; `pilot40m-v6.toml`'s
+# header), so the floors/caps are steps of the 1x budget, at r4's fractions of it: phase 1 (-> + Mathlib)
+# floor 4,969 / cap 24,846 (2% / 10% of 248,460, nearest step), phase 2 (-> + FLT + NS/Euler) floor
+# 49,692 / cap 124,230 (20% / 50%, the last cap floored). The last cap is at most half the 1x budget, so
+# the 1x read is of a model that spent >= 50% of its budget (124,230 of 248,460 steps) on the full
+# mixture every other arm saw from step 1. (v6a's were 5,005 / 25,024 and 50,048 / 125,120 of 250,241;
+# r4's 5,046 / 25,230 and 50,460 / 126,150 of a 252,300-step 1x; `tests/unit/test_train_v6_configs.py`
+# re-derives these from `epoch_schedule`.)
+# `[curriculum].total_steps` = `optim.schedule_total_steps` = 745,380 (`check_curriculum` refuses a
 # disagreement; the 1x branch's shorter schedule is the one admitted exception); under a curriculum
 # `run.epochs` no longer sets the run's length, but it is still the epoch count the checkpoint records
-# as `run_epochs` (87 on the trunk, 29 on the 1x branch), which the scorer's whole-epoch rule reads.
+# as `run_epochs` (90 on the trunk, 30 on the 1x branch), which the scorer's whole-epoch rule reads.
 # DEFINITIONS (18,241 usable rows) is IN, train-only (ruling R3): its module root maps to `flt` under
 # `module_root_v1`, so it enters with the third phase.
 #
 # THE EVAL CADENCE — one value for the run, and the choice is 1,000 steps (A0 reads every 5,000).
-# The trigger needs reads INSIDE the phase-1 window (floor 5,005 -> cap 25,024, 20,019 steps): at 5,000
-# that window holds 4 reads (10k, 15k, 20k, 25k), so "best + 3 stalls" could first fire at 25,000 —
-# 24 steps before the cap — and the rule would be the schedule wearing the trigger's name; at 1,000 it
-# holds 20 reads and the earliest firing is ~9,000. It also fixes what "three consecutive reads" MEANS: three reads
+# The trigger needs reads INSIDE the phase-1 window (floor 4,969 -> cap 24,846, 19,877 steps): at 5,000
+# that window holds 4 reads (5k, 10k, 15k, 20k), so "best + 3 stalls" could first fire at 20,000 and the
+# rule would be the schedule wearing the trigger's name; at 1,000 it holds 20 reads and the earliest
+# firing is 8,000 (the 5,000 read is the phase's first best, then three stalls; v6a's floor 5,005 made it
+# 9,000). It also fixes what "three consecutive reads" MEANS: three reads
 # 1,000 steps apart is the window the deck's rule was written for. COST: a read is priced at ~2 min for
 # 1,000 rows per slice and 4 t-draws (the deck's design; `[eval] limit = 1000` as inherited spreads 1,000
 # rows over all five slices instead — MC-03, open), so 1,000-step reads add ~13-18% to the wall-clock (the r4 review's
-# pricing for P1), and [eval].every_steps is one value for the whole run: ~751 reads ~ 25 h over the
-# 750,723-step trunk against ~5 h at A0's 5,000. Accepted here because (a) the in-loop eval never
+# pricing for P1), and [eval].every_steps is one value for the whole run: ~745 reads ~ 25 h over the
+# 745,380-step trunk against ~5 h at A0's 5,000. Accepted here because (a) the in-loop eval never
 # touches the training RNG or the optimizer (A8 trains the same steps as A0), and (b) the alternative —
 # a phase-keyed cadence that drops to 5,000 once the last boundary is decided — does not exist in the
 # loop and is a code change, not a config choice. The orchestrator may override the cadence with
 # `--set eval.every_steps=…` at launch; the 1x read and the 3x read are unaffected either way.
 #
-# The view pin is A0's (`data.view_id`, `data.n_examples` = 552,219; pinned 2026-10-20, WP-L).
+# The view pin is A0's (`data.view_id`, `data.n_examples` = 529,986, `data.splits_sha256`: the v6b view,
+# re-pinned 2026-10-26, WP-P7), and so are the pinned in-loop quotas: the union the trigger watches is
+# A0's 1,000-row design (`[eval] limit_per_split`, 235 / 171 / 65 / 247 / 282).
 
 include = "pilot40m-v6.toml"
 
@@ -59,7 +63,7 @@ every_steps = 1000
 [curriculum]
 enabled = true
 family_rule = "module_root_v1"
-total_steps = 750723
+total_steps = 745380
 advance = "heldout"
 metric = "heldout_content_loss"
 watch = "union"
@@ -74,11 +78,11 @@ add = ["init", "std"]
 [[curriculum.phases]]
 name = "mathlib"
 add = ["mathlib"]
-floor_step = 5005
-cap_step = 25024
+floor_step = 4969
+cap_step = 24846
 
 [[curriculum.phases]]
 name = "flt_ns"
 add = ["flt", "ns_euler"]
-floor_step = 50048
-cap_step = 125120
+floor_step = 49692
+cap_step = 124230

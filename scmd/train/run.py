@@ -619,7 +619,7 @@ class RunSpec:
     #: `ckpt.every_steps = 0` is; refused unless every named epoch's end IS a checkpoint step.
     ckpt_keep_epochs: tuple[int, ...] = ()
     #: `_OPTIONAL`, in `[ckpt]` — V6 (review F7, r4 change #14). Keep EVERY checkpoint, keyed by
-    #: step: the v6 arms are read at a 1x endpoint (a branch's epoch 29, R19) and at 3x, and
+    #: step: the v6 arms are read at a 1x endpoint (a branch's epoch E1 — 30 on v6b, R19) and at 3x, and
     #: `keep_epochs` cannot name that — "epoch" is ill-defined under `[curriculum]`, and `"all"` is a
     #: parse error on a tuple of ints. Mutually implied with `retain = 0`: `keep_all` needs `retain = 0`,
     #: `pin_first = 0` and no `keep_epochs` (every one of them is a second policy wearing the first's
@@ -881,8 +881,8 @@ class RunSpec:
                 "which no step of a phased run is. Pin by step (ckpt.retain / pin_first) instead.")
         if self.schedule_total_steps and self.schedule_total_steps != cs.total_steps:
             # The ONE shorter schedule admitted is a cooldown branch's (A8's 1x read, R19: the arm's
-            # own config with `epoch_schedule(...).branch_overrides()` — `run.epochs = 29`,
-            # `optim.schedule_total_steps = 250241` — branched off the 750,723-step trunk): it anneals before the trunk's end but after the curriculum's LAST boundary can
+            # own config with `epoch_schedule(...).branch_overrides()` — `run.epochs = 30`,
+            # `optim.schedule_total_steps = 248460` on v6b — branched off the 745,380-step trunk): it anneals before the trunk's end but after the curriculum's LAST boundary can
             # fall (the last cap in heldout mode, the last start in schedule mode), so every phase the
             # branch can reach is the trunk's, and `[curriculum]` itself — total_steps included — is
             # unchanged, which is what lets `require_branchable` admit the branch. Longer, or shorter

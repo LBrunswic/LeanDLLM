@@ -3,12 +3,12 @@
  "arm": "ambient500",
  "recipe": "the release's 500 ambient constants (MANIFEST boundary.ambient_constants, ambient.jsonl), in AMBIENT order, each by the view's name and decl_uid; shown (core_shown) in every v6 arm",
  "source": {
-  "database_id": "59a84fd0825ec6e1d9f0a3e07caedc052e0d3363a8b30fbaa789af5ab13d0272",
-  "view_id": "9ba56a785b214a99e39625bfe0c4b2f666e45ddd79271c0584aa8105b397fb89",
+  "database_id": "2a5b22d52b99f0dadc4458cf4f33143cab55ffb7ea58bf360c96de3c8df7003a",
+  "view_id": "6e3dd3e541f3c2bdc8c7221096874c79c4787cbd4eee2ea28ab5da9ae62a1812",
   "split": "mathlib,p2m,ns_euler,init,std",
   "side": "train"
  },
- "n_train_rows": 552219,
+ "n_train_rows": 529986,
  "n_unresolved": 87,
  "unresolved": [
   "Add.rec",

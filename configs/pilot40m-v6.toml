@@ -1,4 +1,5 @@
-# pilot-40M on corpus v6a (option C; `doc/v6beta-arms-2026-10-19.md` r4; `doc/v6-gen1-briefs/M2-view-port.md`)
+# pilot-40M on corpus v6 — the v6b encode view, design-A held-out (option C; `doc/v6beta-arms-2026-10-19.md` r4;
+# `doc/v6-gen1-briefs/M2-view-port.md`; `doc/v6b-holdout-2026-10-24.md`)
 # — the shared base of the v6 generation-1 arms. Model tier `pilot_v6` (`scmd.model.scmd.PILOT_V6`):
 # `pilot_v5e` with the release's 500 ambient constants as a SHOWN static core (`n_core = 500`,
 # `core_shown`, arm `ambient500`, `config/views/cores/ambient500.json`), V_out = 3,060, and the v5e
@@ -11,45 +12,50 @@
 # The scorer selects a headline only where `epochs_completed == run_epochs` (`v5e-score`'s whole-epoch
 # rule, unchanged) and the stop clause reads "epoch 16", so the reads moved onto epochs.
 # `scmd.train.loop.epoch_schedule(data.n_examples, micro x accum)` is THE RULE; this file carries its
-# output as literals, held to it by `tests/unit/test_train_v6_configs.py`. On the encode view
-# (552,219 trainable rows at 64 per step):
-#   spe = ceil(552,219 / 64) = 8,629 steps/epoch;
-#   1x  = the epoch nearest v5e's 252,300-step budget: 252,300 / 8,629 = 29.24 -> E1 = 29 epochs
-#         = 250,241 steps (-0.82% against v5e's budget, disclosed);
-#   3x  = E3 = 3 x 29 = 87 epochs = 750,723 steps: THE TRUNK (`run.epochs`, `optim.schedule_total_steps`);
-#   cooldown c1 = round(29 / 15) = 2 epochs, `decay_frac = c1 / E1 = 2 / 29` for the trunk AND the 1x
-#         branch: the trunk decays over its last 3 x 2 = 6 epochs, from round(750,723 x 27/29) =
-#         698,949 = epoch 81, to the floor at its end;
+# output as literals, held to it by `tests/unit/test_train_v6_configs.py`. On the v6b encode view
+# (529,986 trainable rows at 64 per step; WP-P7, 2026-10-26):
+#   spe = ceil(529,986 / 64) = 8,282 steps/epoch (529,986 = 8,281 x 64 + 2: the last batch holds 2 rows);
+#   1x  = the epoch nearest v5e's 252,300-step budget: 252,300 / 8,282 = 30.46 -> E1 = 30 epochs
+#         = 248,460 steps (-1.52% against v5e's budget, disclosed; v6a's was -0.82%);
+#   3x  = E3 = 3 x 30 = 90 epochs = 745,380 steps: THE TRUNK (`run.epochs`, `optim.schedule_total_steps`);
+#   cooldown c1 = round(30 / 15) = 2 epochs, `decay_frac = c1 / E1 = 2 / 30 = 1/15` for the trunk AND the
+#         1x branch: the trunk decays over its last 3 x 2 = 6 epochs, from round(745,380 x 28/30) =
+#         695,688 = epoch 84, to the floor at its end;
 #   one checkpoint per epoch (`ckpt.every_steps = spe`, every one kept), so the 1x branch's source,
-#         both reads and the epoch-16 stop clause (138,064) are all checkpoint steps.
-# THE 1x READ is the arm's OWN config branched off its trunk at epoch E1 - c1 = 27 (step 232,983):
-#   --set run.epochs=29 --set optim.schedule_total_steps=250241
-#   --branch-from <trunk run>/ckpt/step_00232983 --stop-at-step 250241 --run-id <arm>-cd1x
+#         both reads and the epoch-16 stop clause (132,512) are all checkpoint steps.
+# THE 1x READ is the arm's OWN config branched off its trunk at epoch E1 - c1 = 28 (step 231,896):
+#   --set run.epochs=30 --set optim.schedule_total_steps=248460
+#   --branch-from <trunk run>/ckpt/step_00231896 --stop-at-step 248460 --run-id <arm>-cd1x
 # (`epoch_schedule(...).branch_overrides()` / `.branch_source_stem()`; the checkpoint stem is
 # `step_%08d`, `ckpt.stem_for`). Both keys are schedule-tail keys `ckpt.BRANCH_ALLOWED` admits; the
-# branch's decay starts at round(250,241 x 27/29) = 232,983, exactly the branch point, its LR equals
+# branch's decay starts at round(248,460 x 28/30) = 231,896, exactly the branch point, its LR equals
 # the trunk's at every earlier step (`require_lr_prefix`), and its last checkpoint records
-# `epochs_completed == run_epochs == 29` — the [S50] headline. The 3x read is the trunk's last
-# checkpoint (`epochs_completed == run_epochs == 87`, [S50b]). The trunk's own epoch-29 checkpoint is
-# NOT a headline (its `run_epochs` is 87).
+# `epochs_completed == run_epochs == 30` — the [S50] headline. The 3x read is the trunk's last
+# checkpoint (`epochs_completed == run_epochs == 90`, [S50b]). The trunk's own epoch-30 checkpoint is
+# NOT a headline (its `run_epochs` is 90).
+# (Superseded, the v6a encode view, WP-P1 2026-10-25: 552,219 rows -> 8,629 steps/epoch, E1 29 = 250,241,
+# E3 87 = 750,723, `decay_frac` 2/29, branch from 232,983, epoch 16 = 138,064.)
 # (Superseded, r4 row 1 / ruling D9: a 756,900-step trunk with `decay_frac = 50,460 / 756,900`, read at
 # step 252,300 off a branch at 235,480, a checkpoint every 8,410 steps and `epochs = 88` — none of
-# those reads a whole epoch at 8,629 steps/epoch. Earlier still, review F5's stand-in tally gave 665,003
-# rows -> 10,391 steps/epoch -> 73 epochs, before R17's 59,116 length refusals and Definitions.)
-# THE v6b RE-PIN (later) moves `data.n_examples`; re-derive every number above from `epoch_schedule`
-# in the same commit (the config test goes red until then).
+# those reads a whole epoch at v6a's 8,629 steps/epoch. Earlier still, review F5's stand-in tally gave
+# 665,003 rows -> 10,391 steps/epoch -> 73 epochs, before R17's 59,116 length refusals and Definitions.)
+# A LATER RE-PIN of `data.n_examples` re-derives every number above from `epoch_schedule` in the same
+# commit (the config test goes red until then), as the v6b re-pin did.
 #
 # THE ARMS. `pilot40m-v6-none.toml` (A0) and its siblings include this file and set `run.tier` and
 # `run.model_tier` and nothing else. One seed per arm; `init_seed_from_run` so the weights follow it.
 #
-# THE VIEW (pinned 2026-10-20, WP-L). `data.view_id` is the built encode view's
-# (`/data/scmd/shards/corpus_v6_ml_view` -> `/data/scmd/scratch/v6/view/v6a-ml-cst2k-encode`, scmd-view/2,
-# stage `encode`, tokenizer cst2k_v6 1fe53b24…) and `data.n_examples` its trainable count; both are
-# checked by `check_view_id` / `identity` at launch. A GATE run additionally refuses a view whose code
-# moved since the build (`view_code_same`): the view was built from b3e32eb's view code and the
-# integration branch has since ADDED A6's allocator / DV decoder / a fixture field (no assembly change),
-# so a gate launch needs that refusal settled first (`doc/v6-view-build-2026-10-19.md` §6). No host
-# admits a v6 pilot tier yet (`tests/unit/test_train_v6_configs.py`): placement is the orchestrator's.
+# THE VIEW (re-pinned 2026-10-26, WP-P7: the v6b view, `doc/v6b-holdout-2026-10-24.md` §4). `data.view_id`
+# is the built v6b encode view's (`/data/scmd/shards/corpus_v6b_ml_view` ->
+# `/data/scmd/scratch/v6/view/v6b-ml-cst2k-encode`, scmd-view/2, stage `encode`, tokenizer cst2k_v6
+# 1fe53b24…, database 2a5b22d5…, built 2026-10-26 03:55Z from the frozen checkout 769e45c), `data.n_examples`
+# its trainable count (556,042 shipped; 26,056 not train-side in every slice: 4,098 evaluated + 21,958
+# design-A `held`) and `data.splits_sha256` its `splits.json` (WPM-069, §6: a same-count re-partition is
+# refused, gate or not); all three are checked by `check_view_id` / `identity` at launch. A GATE run also
+# refuses a view whose code moved since the build (`view_code_same`); the view code on this line is the
+# build's, byte for byte (`tests/unit/test_view_code_frozen_v6b.py`, the FREEZE), so a v6b gate launch is
+# admitted with no ruling. The v6a view (`corpus_v6_ml_view`, 9ba56a78…, 552,219 rows; WP-L) stays on
+# disk and trains nothing. Placement is the orchestrator's (`tests/unit/test_v6_placement.py`).
 
 include = "base.toml"
 
@@ -59,18 +65,21 @@ tier = "pilot40m-v6"
 model_tier = "pilot_v6"
 device = "auto"
 require_cuda = true
-# E3 = 3 x E1 = 87 epochs = 750,723 steps (R19; the arithmetic above): the run ends exactly at the trunk
-epochs = 87
+# E3 = 3 x E1 = 90 epochs = 745,380 steps (R19; the arithmetic above): the run ends exactly at the trunk
+epochs = 90
 init_seed_from_run = true
 
 [data]
 source = "shards"
-shard = "corpus_v6_ml_view"
+shard = "corpus_v6b_ml_view"
 tokenizer = "cst2k"
-# the built encode view (v6a-ml-cst2k-encode, 2026-10-20)
-view_id = "9ba56a785b214a99e39625bfe0c4b2f666e45ddd79271c0584aa8105b397fb89"
-# the view's trainable count: 556,042 shipped, 3,823 held out by the five slices (`identity`, run)
-n_examples = 552219
+# the built v6b encode view (v6b-ml-cst2k-encode, 2026-10-26)
+view_id = "6e3dd3e541f3c2bdc8c7221096874c79c4787cbd4eee2ea28ab5da9ae62a1812"
+# the view's trainable count: 556,042 shipped, 26,056 not train-side in every slice (`identity`, RUN on
+# node1 2026-10-26: "yields 529986 trainable examples")
+n_examples = 529986
+# WPM-069: the sha256 of the view's splits.json (scmd-view-splits/4, design A), checked at every launch
+splits_sha256 = "687e80a6caaa195c364430835e38eec189727034627fd135ed02de28c2f06ed2"
 # the five database-level held-out slices (`scmd.data.view.splits2.assign_slices`, `schemas.V6_SLICES`):
 # a row trains when it is train-side in every one, by const id (`assignment_by_id`)
 split = "mathlib,p2m,ns_euler,init,std"
@@ -83,12 +92,12 @@ accum_steps = 8
 peak_lr = 3e-4
 floor_lr = 3e-5
 warmup_steps = 2000
-# the WSD trunk: hold the peak, then a 6-epoch (51,774-step) cooldown to the floor ending at step
-# 750,723; decay_frac = c1 / E1 = 2 / 29 written to full float precision (the 1x branch reuses it, and
-# its decay must round back onto step 232,983, the branch point)
+# the WSD trunk: hold the peak, then a 6-epoch (49,692-step) cooldown to the floor ending at step
+# 745,380; decay_frac = c1 / E1 = 2 / 30 written to full float precision (the 1x branch reuses it, and
+# its decay must round back onto step 231,896, the branch point)
 schedule_shape = "wsd"
-schedule_total_steps = 750723
-decay_frac = 0.06896551724137931
+schedule_total_steps = 745380
+decay_frac = 0.06666666666666667
 
 [objective]
 # the [S43f] eos arm's objective, as `pilot40m-v5e.toml` ships it
@@ -108,10 +117,15 @@ gpu_name = ""
 [eval]
 # the in-loop held-out score over the five slices (WP-C wires the per-slice rows and the stratified
 # limit): every 5,000 steps, 1,000 rows IN TOTAL spread over the slices by largest remainder
-# (`stratified`, `scmd.eval.heldout.stratified_limits`: 252 / 166 / 59 / 262 / 261 on the encode view's
-# 964 / 636 / 226 / 1,001 / 996 held-out rows), 4 t-draws (the default is 2, review F7), and at step zero
-# so a broken eval is broken at the origin. The deck designed and priced 1,000 rows PER slice; which of
-# the two the run reads is open (v6a model-choices report, MC-03)
+# (`stratified`, `scmd.eval.heldout.stratified_limits`), 4 t-draws (the default is 2, review F7), and at
+# step zero so a broken eval is broken at the origin. THE QUOTAS ARE PINNED (`limit_per_split`;
+# `doc/v6b-holdout-2026-10-24.md` §5): `stratified_limits(1000, evaluated pools)` computed once on the
+# v6b view — 235 / 171 / 65 / 247 / 282 of its 961 / 702 / 267 / 1,011 / 1,157 evaluated rows (mathlib /
+# p2m / ns_euler / init / std; a design-A `held` row is in no pool) — the design the unpinned stratified
+# draw gives on this view, but a pool that later shrinks below its quota is refused at design time
+# instead of re-spreading. (v6a's: 252 / 166 / 59 / 262 / 261 of 964 / 636 / 226 / 1,001 / 996.) The deck
+# designed and priced 1,000 rows PER slice; which of the two the run reads is open (v6a model-choices
+# report, MC-03)
 enabled = true
 every_steps = 5000
 limit = 1000
@@ -119,15 +133,16 @@ draws = 4
 micro_batch = 32
 at_step_zero = true
 stratified = true
+limit_per_split = { mathlib = 235, p2m = 171, ns_euler = 65, init = 247, std = 282 }
 
 [ckpt]
-# one per epoch, every 8,629 steps (R19: 87 checkpoints over the trunk; the 1x branch's source 232,983 =
-# 27 x 8,629, the epoch-16 stop clause 138,064 and both reads are all checkpoint steps), and EVERY one
+# one per epoch, every 8,282 steps (R19: 90 checkpoints over the trunk; the 1x branch's source 231,896 =
+# 28 x 8,282, the epoch-16 stop clause 132,512 and both reads are all checkpoint steps), and EVERY one
 # kept: `keep_all` is the NEW step-keyed switch (review F7 / r4 row 14; WP-F's implementation supersedes the minimal one on this
 # lineage). WP-F's `check_keep_all` admits `keep_all` only beside `retain = 0` and `pin_first = 0` and no
 # `keep_epochs` (a retention window beside keep-all is a second policy that never acts), so base.toml's
 # sliding window of 16 is overridden here.
-every_steps = 8629
+every_steps = 8282
 keep_all = true
 retain = 0
 pin_first = 0

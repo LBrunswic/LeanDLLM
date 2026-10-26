@@ -34,17 +34,18 @@ Decisions are recorded in the checkpoint meta and restored on resume; they are n
 
 BOUNDARIES IN ABSOLUTE STEPS (r4 change #15, review F8 / ruling D9). Under the generation's schedule
 every arm trains a 3x trunk and is READ at a 1x cooldown endpoint — since R19 (2026-10-25) both on
-whole epochs, `scmd.train.loop.epoch_schedule`: on the encode view `total_steps = 750,723` (epoch 87)
-and the 1x branch ends at step 250,241 (epoch 29) — so a phase boundary written as a FRACTION of
-`total_steps` is a fraction of the 3x trunk, not of the budget the read is matched at. Each phase
-therefore takes EITHER the fraction (`start_frac`; `floor_frac` / `cap_frac`) OR an absolute
-optimizer step (`start_step`; `floor_step` / `cap_step`), never both: A8's phase 1 is `floor_step = 5005, cap_step = 25024` and
-phase 2 `floor_step = 50048, cap_step = 125120` (r4's 2% / 10% / 20% / 50% of the 1x budget; r4's own
-5,046 / 25,230 / 50,460 / 126,150 were of 252,300). THE RULE THOSE NUMBERS ENCODE, which this module
-documents and cannot check (it does not know where the 1x endpoint is — that is `--branch-from` /
-`--stop-at-step`): the LAST phase, the full mixture, must hold at least 50% of the 1x budget, i.e. the
-last cap is at most 0.5 x 250,241 -> 125,120, so the matched-budget read is a read of a model that
-spent half its budget on the data every other arm saw from step 1.
+whole epochs, `scmd.train.loop.epoch_schedule`: on the v6b encode view `total_steps = 745,380`
+(epoch 90) and the 1x branch ends at step 248,460 (epoch 30) — so a phase boundary written as a
+FRACTION of `total_steps` is a fraction of the 3x trunk, not of the budget the read is matched at.
+Each phase therefore takes EITHER the fraction (`start_frac`; `floor_frac` / `cap_frac`) OR an
+absolute optimizer step (`start_step`; `floor_step` / `cap_step`), never both: A8's phase 1 is
+`floor_step = 4969, cap_step = 24846` and phase 2 `floor_step = 49692, cap_step = 124230` (r4's 2% /
+10% / 20% / 50% of the 1x budget; on the v6a view they were 5,005 / 25,024 / 50,048 / 125,120 of
+250,241, and r4's own 5,046 / 25,230 / 50,460 / 126,150 were of 252,300). THE RULE THOSE NUMBERS
+ENCODE, which this module documents and cannot check (it does not know where the 1x endpoint is —
+that is `--branch-from` / `--stop-at-step`): the LAST phase, the full mixture, must hold at least 50%
+of the 1x budget, i.e. the last cap is at most 0.5 x 248,460 -> 124,230, so the matched-budget read
+is a read of a model that spent half its budget on the data every other arm saw from step 1.
 """
 
 from __future__ import annotations

@@ -68,6 +68,24 @@ def test_the_a6_tier_is_the_dv_tier_at_the_views_capacity(a6, a0, tier):
     assert not [k for k in _flat(_spec(a6).resolved) if "init_std" in k or "cross_att_init" in k]
 
 
+@pytest.mark.parametrize("a6, a0, tier", PAIRS)
+def test_a6_inherits_its_a0_rungs_v6b_pins_and_schedule_until_its_own_view_is_built(a6, a0, tier):
+    """WP-P7 (the v6b re-pin): A6's view is built on A0's design-A held-out (WP-P4,
+    `config/views/v6b-ml-cst2k-dv-encode.toml`), so the figures it inherits from its A0 rung are the
+    v6b ones — `data.n_examples`, R19's trunk derived from it, `data.splits_sha256`, the in-loop
+    `[eval]` table — all consistent with each other, and each is CHECKED against A6's own view at
+    launch (`identity`: A6's trainable count and A6's `splits.json`, A0's database document restricted
+    to A6's rows) beside the refusing `view_id` placeholder. Re-pinning A6 moves `view_id`,
+    `n_examples` (with its schedule, `test_train_v6_configs.py`) and `splits_sha256` together."""
+    from scmd.train.loop import epoch_schedule
+    s, r = _spec(a6), _spec(a0)
+    assert (s.n_examples, s.splits_sha256, s.eval_spec) == (r.n_examples, r.splits_sha256, r.eval_spec)
+    assert s.splits_sha256 and len(s.splits_sha256) == 64
+    if s.schedule_shape == "wsd":                        # the pilot trunk (micro-v6 is a one-epoch rung)
+        e = epoch_schedule(s.n_examples, s.micro_batch * s.accum_steps)
+        assert (s.epochs, s.schedule_total_steps, s.decay_frac, s.ckpt_every_steps) == (e.e3, e.read_3x, e.decay_frac, e.spe)
+
+
 @pytest.mark.parametrize("a6", [p[0] for p in PAIRS])
 def test_the_a6_view_id_placeholder_refuses(a6):
     from scmd.train.v5e import V5eError, check_view_id
@@ -88,7 +106,8 @@ def test_a6s_pinned_view_and_count_are_what_identity_and_the_dv_contract_compute
     the dynamic tokenizer, R13/R14). A6's view is not built yet, so on a host selecting `measure`
     this ERRORS — the view_id placeholder or the missing shard is a refusal, never a skip (the tier
     contract, `conftest.py`): it turns green only when the integrator's Phase 3 builds the view and
-    re-pins `data.view_id` / `data.n_examples` in `pilot40m-v6-dv.toml`."""
+    re-pins `data.view_id` / `data.n_examples` (and the inherited `data.splits_sha256`, A0's v6b
+    partition until then — WP-P7) in `pilot40m-v6-dv.toml`."""
     from scmd.common.paths import load_host_config
     from scmd.model.scmd import TIERS
 

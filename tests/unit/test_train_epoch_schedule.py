@@ -30,7 +30,22 @@ def test_the_v6a_encode_view_s_schedule():
     assert s.trunk_decay_start == 81 * 8_629
 
 
-@pytest.mark.parametrize("n", [552_219, 540_000, 600_001, 161_472, 217_878, 1_000_003])
+def test_the_v6b_encode_view_s_schedule():
+    """The v6b view's 529,986 trainable rows (design-A held-out; WP-P7) at batch 64: 529,986 =
+    8,281 x 64 + 2, so 8,282 steps/epoch (the last batch holds 2 rows); 252,300 / 8,282 = 30.46, so
+    the 1x read is epoch 30 (248,460 steps, -1.52% against v5e's budget), the 3x read epoch 90
+    (745,380), the cooldown two epochs (1/15 of 30 is exactly 2), `decay_frac` 1/15; the trunk decays
+    from epoch 84 (695,688) and the 1x branch leaves it at epoch 28 (231,896); epoch 16 = 132,512."""
+    s = epoch_schedule(529_986, 64)
+    assert (s.spe, s.e1, s.e3, s.c1) == (8_282, 30, 90, 2)
+    assert (s.read_1x, s.read_3x, s.branch_source, s.stop16) == (248_460, 745_380, 231_896, 132_512)
+    assert s.ckpt_every == 8_282 and s.decay_frac == 2 / 30
+    assert s.trunk_decay_start == 84 * 8_282 == 695_688
+    assert s.branch_overrides() == ["run.epochs=30", "optim.schedule_total_steps=248460"]
+    assert str(s.branch_source_stem("/r/ckpt")).endswith("step_00231896")
+
+
+@pytest.mark.parametrize("n", [552_219, 529_986, 540_000, 600_001, 161_472, 217_878, 201_912, 1_000_003])
 def test_every_read_is_a_whole_epoch_checkpoint_and_the_schedules_round_back(n):
     s = epoch_schedule(n, 64)
     assert s.spe == math.ceil(n / 64)
