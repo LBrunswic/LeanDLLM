@@ -1283,3 +1283,30 @@ kill-resume bitwise over 505 tensors, branch reproduces; the twin's `bias_ratio`
 the edge-type embedding's backward determinism) with host admission. Found, not fixed: `score_positions` returns
 fp32 for an fp64 model (the 1e-12 permutation bar holds by rounding); `tools/smoke/v6_micro.py` does not pin
 torch's thread count — 4–8× slower on a loaded node1 with bit-identical losses (WP-P's smoke matrix ran unpinned).
+
+## WP-S3 — `v5e-verify --packing heavy` (the science session's package; merged 2026-10-26, report `/data/scmd/scratch/v6/science/wp-s3/REPORT.md`)
+
+**Why.** The science session measured on the K7 campaign that `verify()` ran its rowcheck calls strictly in
+sequence, each call ending with its slowest module, and never put two chunks of one module in a call — so a slow
+module's 256-candidate chunk ran alone for about an hour while the other job slots idled (K7 tree-1: 19 of 107
+calls single-module, ~70 min per call over long stretches). Every v6 read verifies a 160-draw headline job per arm
+and slice plus the C1 companion, so it would meet the same wall.
+
+**What it adds.** `v5e_verify.plan_calls` and `verify(packing=)`: `module` (the default) is the old plan verbatim;
+`heavy` is first-fit decreasing by chunk size, with every constraint kept — chunk size (so each worker's 3w+600 s
+budget), one family per call, one chunk of a module per call, `max_requests`. Verdicts are emitted in the `module`
+plan's order whatever the mode, so a verdict file's bytes do not depend on it. More than one call in flight was
+NOT shipped: the slice admits workers by current usage, not by reservation. Flags: `v5e-verify` / `v5e-floor
+--packing {module,heavy}` and `tools/v6_draw_queue.py --verify-packing` (the default adds no flag). Plans with the
+committed `plan_calls`: K7 tree s1 107 → 6 calls, K7 flat_ctl s1 53 → 4, [S43f] lean_core s1 e100 71 → 5.
+
+**Evidence (E1).** The whole [S43f] lean_core seed-1 e100 job (74,885 distinct candidates, same pins, `--jobs 6`):
+3,494 s → 1,857 s (1.88×); 0 verdict, reason and row mismatches against [S43f]'s committed verification in both
+modes; the two modes' files byte-identical; the same 14 timeout rows; 0 unverified, 0 bisects. Full suite at
+`b64f0f3`: 7,301 passed + the known `[over0]`.
+
+**The launcher's default stays `module` until E2** — a slow K7 tree subset in both modes, one for one with K7
+tree-1's verdicts, reporting timeout/unverified/bisect/module_failed counts — shows no verdict difference and no
+timeout rise. E1's flat texts are fast; the risk `heavy` adds is several slow elaborations side by side under CPU
+saturation, which only a slow subset can show. If E2 shows timeouts rising, `heavy` stays opt-in for the flat
+arms only.
