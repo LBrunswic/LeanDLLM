@@ -1290,8 +1290,25 @@ BATTERY: tuple[str, ...] = (
 )
 
 
-def battery() -> tuple[str, ...]:
-    return BATTERY
+#: WP-S1 (the measurement contract, M6; AUD-EVAL): a REFRESHED floor — four closing tactics newer than
+#: GAP-M7-007's battery — run as a SECOND, REPORT-ONLY floor (`v5e-floor --battery refresh`, written to
+#: `floor/<slice>/refresh/`, `refresh_floor_path`). Its complement (the targets minus the UNION of both
+#: floors) is reported beside the headline; `BATTERY`, whose floor every decision's complement is read
+#: on, is unchanged byte for byte (`test_eval_v5e_cli_floor_refresh.py` pins it). `rfl`, which the
+#: audit also lists, is already `BATTERY`'s first entry. Which of the four EXIST depends on the target
+#: module's imports (`grind` and `lia` are Lean core's `Init.Grind.Tactics`; `cat_disch` and `fun_prop`
+#: are Mathlib's, absent from Init/Std): an absent tactic is a parse error, i.e. a rejected candidate,
+#: never a closure (`test_lean_floor_refresh_oracle.py` records which exist per family).
+BATTERY_REFRESH: tuple[str, ...] = ("by grind", "by cat_disch", "by fun_prop", "by lia")
+#: `v5e-floor --battery`: the floor each name runs
+BATTERIES: Mapping[str, tuple[str, ...]] = {"default": BATTERY, "refresh": BATTERY_REFRESH}
+REFRESH_DIR = "refresh"
+
+
+def battery(name: str = "default") -> tuple[str, ...]:
+    if name not in BATTERIES:
+        raise SystemExit(f"--battery {name!r}: one of {sorted(BATTERIES)}")
+    return BATTERIES[name]
 
 
 def floor_path(campaign: Path, population_key: str) -> Path:
@@ -1301,6 +1318,12 @@ def floor_path(campaign: Path, population_key: str) -> Path:
     if population_key == P.DEFAULT_KEY:
         return campaign / "floor" / "floor.json"
     return campaign / "floor" / population_key / "floor.json"
+
+
+def refresh_floor_path(campaign: Path, population_key: str) -> Path:
+    """Where a population's REFRESHED floor lives (WP-S1, M6): `refresh/floor.json` beside its default
+    floor (`floor/<slice>/refresh/floor.json`; `floor/refresh/floor.json` for the default key)."""
+    return floor_path(campaign, population_key).parent / REFRESH_DIR / "floor.json"
 
 
 def cmd_v5e_floor(args: argparse.Namespace) -> int:
@@ -1322,7 +1345,14 @@ def cmd_v5e_floor(args: argparse.Namespace) -> int:
     else:
         raise SystemExit("name the targets: --population <fixture> or --targets-from-draws <dir>")
     tg = _targets(layer, pairs)
-    bat = battery()
+    bname = str(getattr(args, "battery", "default") or "default")
+    bat = battery(bname)
+    # WP-S1 (M6): the refreshed floor is a SECOND floor, written beside the default one and never over
+    # it — the default floor defines every complement the decision reads
+    if (bname == "refresh") != (Path(args.out).name == REFRESH_DIR):
+        raise SystemExit(f"--battery {bname} with --out {args.out}: the refreshed floor is written to a "
+                         f"`{REFRESH_DIR}/` directory beside the default floor, and only it is "
+                         "(refresh_floor_path)")
     cands = [(tg[k], f":= {t}") for k, _ in pairs for t in bat]
     res = VV.verify(cands, check=check, max_requests=int(args.max_requests),
                     max_per_module=int(args.max_per_module), progress=_log, memory=memory,
@@ -1345,6 +1375,11 @@ def cmd_v5e_floor(args: argparse.Namespace) -> int:
            "per_tactic": {t: len(v) for t, v in per_tac.items()}, "n_unverified": unver,
            "counts": res.counts(), "wall_s": res.wall_s, "pins": pins.as_dict(),
            "s_per_check": round(res.wall_s / max(1, res.n_unique), 4), "cpu_s": res.cpu}
+    if bname != "default":
+        # recorded only for the refreshed floor, so the default floor.json keeps its shape
+        doc.update(battery_name=bname, report_only=True,
+                   role="WP-S1 M6: a second, report-only floor; its complement is the targets minus the "
+                        "union of both floors")
     (out / "floor.json").write_text(json.dumps(doc, indent=1, sort_keys=True) + "\n", "utf-8")
     VV.write_sha256_sidecar(out / "floor.json")          # #23: the scorer's provenance row reads it
     _log(f"floor {len(reach)}/{len(pairs)} ({doc['per_tactic']}), {unver} unverified, "
@@ -1996,6 +2031,9 @@ def register(sub: Any) -> None:
     p.add_argument("--population-key", default="",
                    help="which entry of the fixture (default test1000; a v6 slice -> floor/<slice>/)")
     p.add_argument("--targets-from-draws", default="", help="DEVELOPMENT: the targets of a draw job")
+    p.add_argument("--battery", default="default", choices=sorted(BATTERIES),
+                   help="default: GAP-M7-007's 15 tactics (the decision's floor); refresh: WP-S1 M6's "
+                        "report-only second floor (grind, cat_disch, fun_prop, lia) into <floor>/refresh/")
     p.add_argument("--out", required=True, help="the floor directory")
     p.set_defaults(func=cmd_v5e_floor)
 
