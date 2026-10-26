@@ -66,6 +66,20 @@ WHAT IS DRAWN (the stanza — `--gates`, default the S50 draft — decides every
     The bridge reference (`--bridge-reference`, default the WP-H l1seq file) rides on the primary
     slice's score.
 
+THE MEASUREMENT CONTRACT (WP-S1, scmd-science-audit-2026-10-24 §3.1) is turned on here:
+  * every model draw but a tree's carries `--record-ids` (M4 reads non-termination, <eos> and pointer
+    recall off the raw ids; a tree draw records its tree, and the text controls sample nothing);
+  * one `v5e-strata` job per VIEW (the arm's `data.shard` under the host's shard root; `--prefix dv_`
+    for A6's view, R11's control prefix), once per campaign, writing `strata/<prefix><slice>.json` for
+    every slice of the fixture — gold length, D0/NEAR1 twins, module, gold citations;
+  * one REFRESHED floor per slice (`v5e-floor --battery refresh` into `floor/<slice>/refresh/`, M6),
+    once, beside the default floor;
+  * M2's second sampler: `--m2-companion {parallel,c1,both}` (default `c1`): C1 = the parallel
+    companion's ConfidenceSampler at `--steps 32` with `--schedule-domain eligible`
+    (`scmd.eval.variants` C1), on the primary slice at both endpoints, into `aux/c1/` — read by
+    v5e-score's M2 row; `parallel` is [S43f]'s block@32 into `aux/parallel/` (which nothing reads);
+  * every score job waits on its slice's strata and refreshed floor, as on its controls.
+
 THE RULES IT ENFORCES AT EMISSION, each a named refusal:
   * GAP-M7-008, one card per (checkpoint epoch, seed) group: every GPU job of the file is for the one
     card `--host` names (fleet `config/fleet.toml`: its `CUDA_VISIBLE_DEVICES`, written into the
@@ -182,6 +196,14 @@ RATES: Mapping[str, Rate] = {
                   "(node1, 2026-10-20; doc/v6-gen1-implementation-2026-10-19.md §WP-I)", 60.0),
     "floor": Rate(0.6154, "target", "/data/scmd/data/s43f_v1/floor/floor.json wall_s 615.4 for 1,000 "
                   "targets x 15 tactics (node1)", 60.0),
+    # WP-S1: the strata pass, measured on the v6b view (556,042 rows, five slices): 20.0 s compute,
+    # max RSS 4.25 GB (node1, 2026-10-26, /data/scmd/scratch/v6/science/wp-s1/logs/strata_v6b.log)
+    "strata": Rate(22.0, "job", "/data/scmd/scratch/v6/science/wp-s1/logs/strata_v6b.log: v5e-strata on "
+                   "corpus_v6b_ml_view, five slices, 22.0 s wall, 4.25 GB max RSS (node1)", 60.0),
+    # WP-S1 M6: four tactics where the default floor runs fifteen — [d] the default floor's measured
+    # per-target rate scaled by 4/15 (per check), the same verifier and module loads
+    "floor_refresh": Rate(0.6154 * 4 / 15, "target", "[d] /data/scmd/data/s43f_v1/floor/floor.json wall_s "
+                          "615.4 for 1,000 targets x 15 tactics, scaled to the refreshed floor's 4 (node1)", 60.0),
     "control_draw": Rate(0.058, "target", "/data/scmd/data/s43f_v1/controls/none/gold/manifest.json "
                          "58 s for 1,000 targets (CPU, node1) + 120 s for the v6a release's bare_resolvers "
                          "pass (WP-M V10-batch: 102 s on a 3-target v6 control, node1)", 120.0),
@@ -256,6 +278,13 @@ class Plan:
     dv_controls: list[tuple[str, str]]
     tree_controls: list[tuple[str, str]]
     floor_slices: list[str]
+    #: WP-S1: the slices whose REFRESHED floor (M6) this queue emits, once each
+    refresh_slices: list[str]
+    #: WP-S1: the view's strata job (`(view dir, prefix)`), once per (campaign, view); None when on disk
+    #: or already queued
+    strata: tuple[str, str] | None
+    #: WP-S1 M2: draw the C1 companion (`aux/c1/`)
+    c1: bool
     bridge: tuple[str, str] | None
     r9: str
     verify_jobs: int
@@ -357,7 +386,8 @@ def _check_draw_stage(cwd: str, draw_stage: str, machine: Any) -> Path:
 
 
 class Queued(NamedTuple):
-    """One job already written to a queue file in `--out-dir`: its file's card and its `--out`/`--run`."""
+    """One job already written to a queue file in `--out-dir`: its file's card and its `--out`/`--run`
+    (a `v5e-strata` job, which names no `--out`, is recorded by its `strata_out` key instead)."""
 
     host: str
     cvd: str
@@ -365,8 +395,14 @@ class Queued(NamedTuple):
     run: str
 
 
+def strata_out(campaign: str | Path, prefix: str) -> str:
+    """The key a view's strata job is queued under (`v5e-strata --campaign C --prefix P`): what it
+    writes, `<campaign>/strata/<prefix>*.json`."""
+    return f"{campaign}/strata/{prefix}*"
+
+
 def _queued(out_dir: Path) -> list[Queued]:
-    """Every job of every queue file in `out_dir` that names an `--out`."""
+    """Every job of every queue file in `out_dir` that names an `--out` (or is a `v5e-strata` job)."""
     got = []
     for p in sorted(out_dir.glob("*.toml")) if out_dir.is_dir() else []:
         try:
@@ -375,7 +411,9 @@ def _queued(out_dir: Path) -> list[Queued]:
             continue
         for j in q.get("job", []):
             a = [str(x) for x in j.get("argv", [])]
-            flag = {x: a[i + 1] for i, x in enumerate(a[:-1]) if x in ("--out", "--run")}
+            flag = {x: a[i + 1] for i, x in enumerate(a[:-1]) if x in ("--out", "--run", "--campaign", "--prefix")}
+            if "v5e-strata" in a and "--campaign" in flag:
+                flag["--out"] = strata_out(flag["--campaign"], flag.get("--prefix", ""))
             if "--out" in flag:
                 got.append(Queued(str(q.get("host_id", "")), str(q.get("cuda_visible_devices", "")),
                                   flag["--out"], flag.get("--run", "")))
@@ -609,6 +647,23 @@ def resolve(a: argparse.Namespace) -> Plan:
     tree_controls = controls if kind == "tree" else []
     floor_slices = [s for s in drawn if once(a.floor, campaign / "floor" / s / "floor.json",
                                              campaign / "floor" / s)]
+    # WP-S1 (the measurement contract): M6's refreshed floor per drawn slice, and the VIEW's strata
+    # (one pass writes every slice of the fixture), each once — on disk or queued, it is not re-emitted
+    from scmd.eval.strata import strata_path
+    refresh_slices = [s for s in drawn if once(a.floor, campaign / "floor" / s / "refresh" / "floor.json",
+                                               campaign / "floor" / s / "refresh")]
+    sprefix = "dv_" if kind == "dv" else ""
+    view_dir = Path(hcfg.shard_root) / str(spec.shard)
+    strata = None
+    if once(a.strata, strata_path(campaign, primary, sprefix), Path(strata_out(campaign, sprefix))):
+        strata = (str(view_dir), sprefix)
+    notes.append(f"MEASUREMENT CONTRACT (WP-S1): --record-ids on every {kind} draw"
+                 + (" (a tree records its tree)" if kind == "tree" else "")
+                 + f"; strata of view {view_dir.name} ({'strata/' + sprefix + '<slice>.json'}) "
+                 + ("emitted" if strata else "already on disk or queued")
+                 + f"; refreshed floors (floor/<slice>/refresh/) for {refresh_slices or 'none (on disk or queued)'}"
+                 + f"; M2 companion {a.m2_companion!r}"
+                 + ("" if kind == "l1seq" else f" (none: a {kind} arm has no ConfidenceSampler companion)"))
     ptr_out = campaign / "ptr" / f"{label}.seed{int(a.seed)}.json"
     ptr16 = once(a.ptr16, ptr_out, ptr_out)
     bridge = None
@@ -646,9 +701,11 @@ def resolve(a: argparse.Namespace) -> Plan:
                 campaign=campaign, population_arg=_arg_path(pop_path, cwd), population=pop,
                 slices=slices, python=python, bench_python=bench_python, cwd=cwd, oracle=oracle,
                 tree_sidecar=tree_sidecar, x087=x087,
-                parallel=(kind == "l1seq" and a.parallel_companion == "yes"), ptr16=ptr16,
+                parallel=(kind == "l1seq" and a.parallel_companion == "yes"
+                          and a.m2_companion in ("parallel", "both")), ptr16=ptr16,
                 text_controls=text_controls, dv_controls=dv_controls, tree_controls=tree_controls,
-                floor_slices=floor_slices,
+                floor_slices=floor_slices, refresh_slices=refresh_slices, strata=strata,
+                c1=(kind == "l1seq" and a.m2_companion in ("c1", "both")),
                 bridge=bridge, r9=a.r9,
                 verify_jobs=int(a.verify_jobs), draws_only=bool(a.draws_only), card_factor=factor,
                 ptr_temperature=float(a.ptr_temperature), ptr_slots_min=int(a.ptr_slots_min), notes=notes)
@@ -696,6 +753,11 @@ def _sampler_flags(p: Plan, variant: str) -> list[str]:
     if variant == "parallel":
         return ["--sampler", "confidence", "--steps", str(PARALLEL_STEPS),
                 "--temperature", f"{float(th['sampler_temperature']):g}"]
+    if variant == "c1":
+        # WP-S1 M2: C1 (`scmd.eval.variants` C1_quota_over_eligible) — the parallel companion's sampler
+        # with the quota over the eligible domain
+        return ["--sampler", "confidence", "--steps", str(PARALLEL_STEPS),
+                "--temperature", f"{float(th['sampler_temperature']):g}", "--schedule-domain", "eligible"]
     t = ["--temperature", f"{float(th['sampler_temperature']):g}"]
     if p.kind == "tree":
         return ["--sampler", "tree", "--tree-sidecar", p.tree_sidecar, "--tree-policy", "sequential", *t,
@@ -770,6 +832,10 @@ def build_jobs(p: Plan) -> tuple[list[dict], list[dict]]:
         draws.append(DrawSpec(f"{tag}-{primary}-parallel", "aux/parallel/draws", p.label,
                               "aux/parallel/verdicts", "parallel", [], int(p.th["draws_per_target"]),
                               primary, "parallel", False))
+    if p.c1:
+        # WP-S1 M2: the second sampler, scored by v5e-score's M2 row (aux/c1/, never draws/)
+        draws.append(DrawSpec(f"{tag}-{primary}-c1", "aux/c1/draws", p.label, "aux/c1/verdicts", "c1", [],
+                              int(p.th["draws_per_target"]), primary, "parallel", False))
     if p.x087:
         for knob, flags in (("ptr_first", ["--ptr-first"]),
                             ("ptr_temperature", ["--ptr-temperature", f"{p.ptr_temperature:g}"]),
@@ -781,13 +847,17 @@ def build_jobs(p: Plan) -> tuple[list[dict], list[dict]]:
     for jid, droot, dlabel, vroot, variant, extra, n, sl, r, scored in draws:  # DrawSpec
         out = _draw_dir(p, droot, dlabel, sl)
         nt = _n_targets(p, sl)
+        # WP-S1 (M4): every model draw records its canvas — a tree draw records its tree instead
+        rec_ids = [] if p.kind == "tree" and variant == "head" else ["--record-ids"]
         argv = [*py, "v5e-draw", *base, *p.branch_flags(), "--run", p.run_id, "--step", str(p.step),
                 *pop, "--population-key", sl, "--release", p.release, "--n", str(n), "--batch", batch,
                 "--device", "cuda", "--stage", p.draw_stage, *_sampler_flags(p, variant), *extra,
-                "--out", str(out)]
-        what = {"head": "headline" if not extra else " ".join(extra), "parallel": "parallel companion"}[variant]
+                *rec_ids, "--out", str(out)]
+        what = {"head": "headline" if not extra else " ".join(extra), "parallel": "parallel companion",
+                "c1": "M2 companion C1 (eligible, steps 32)"}[variant]
+        sk = {"parallel": "confidence/steps=32", "c1": "confidence/steps=32/eligible"}.get(variant, p.kind)
         gpu.append(_job(p, f"draw-{jid}", f"{p.label} seed {p.seed} {ep} (epoch {p.epoch}, step {p.step:,}) "
-                        f"{sl} x {n}: {what} [{p.kind if variant != 'parallel' else 'confidence/steps=32'}]",
+                        f"{sl} x {n}: {what} [{sk}]",
                         argv, gpu=True, rate=r, units=nt * n, guard=_ckpt_done(p, p.run_id, p.step)))
         vsrc = out
         guard = f"file_exists:{out}/manifest.json"
@@ -805,7 +875,8 @@ def build_jobs(p: Plan) -> tuple[list[dict], list[dict]]:
                         [*py, "v5e-verify", *p.oracle, *_caps(sl), "--jobs", str(p.verify_jobs),
                          "--citations", "on", "--draws", str(vsrc), "--out", str(vout)],
                         gpu=False, rate="verify", units=nt * n, guard=guard, after=after))
-        if scored:
+        if scored or variant == "c1":
+            # the C1 companion is read by the score's M2 row, so the score waits for its verdicts too
             verify_after.setdefault(sl, []).append(f"verify-{jid}")
 
     ctl: list[dict] = []
@@ -846,6 +917,24 @@ def build_jobs(p: Plan) -> tuple[list[dict], list[dict]]:
                             *pop, "--population-key", sl, "--out", str(p.campaign / "floor" / sl)],
                            gpu=False, rate="floor", units=_n_targets(p, sl)))
         verify_after.setdefault(sl, []).append(f"floor-{sl}")
+    for sl in p.refresh_slices:
+        floors.append(_job(p, f"floor-refresh-{sl}", f"WP-S1 M6: the REFRESHED floor of the {sl} population "
+                           "(grind, cat_disch, fun_prop, lia; report-only, once)",
+                           [*py, "v5e-floor", *p.oracle, *_caps(sl), "--jobs", str(p.verify_jobs),
+                            *pop, "--population-key", sl, "--battery", "refresh",
+                            "--out", str(p.campaign / "floor" / sl / "refresh")],
+                           gpu=False, rate="floor_refresh", units=_n_targets(p, sl)))
+        verify_after.setdefault(sl, []).append(f"floor-refresh-{sl}")
+    if p.strata is not None:
+        vdir, prefix = p.strata
+        sid = f"strata-{prefix or 'text_'}view"
+        floors.append(_job(p, sid, f"WP-S1: the strata of view {Path(vdir).name} (every slice of the fixture; "
+                           "gold length, D0/NEAR1 twins, module, gold citations; once)",
+                           [*py, "v5e-strata", "--view", vdir, *pop, "--campaign", str(p.campaign),
+                            *(["--prefix", prefix] if prefix else [])],
+                           gpu=False, rate="strata", units=1))
+        for sl, _n in p.slices:
+            verify_after.setdefault(sl, []).append(sid)
     scores = []
     for sl, _n in p.slices:
         bridge = (["--bridge-reference", p.bridge[0], "--bridge-reference-sampler", p.bridge[1]]
@@ -1010,7 +1099,13 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--floor", choices=("auto", "yes", "no"), default="auto")
     ap.add_argument("--ptr16", choices=("auto", "yes", "no"), default="auto")
     ap.add_argument("--x087", choices=("auto", "yes", "no"), default="auto")
-    ap.add_argument("--parallel-companion", choices=("yes", "no"), default="yes")
+    ap.add_argument("--parallel-companion", choices=("yes", "no"), default="yes",
+                    help="allow [S43f]'s block@32 companion (drawn only when --m2-companion asks for it)")
+    ap.add_argument("--m2-companion", choices=("parallel", "c1", "both"), default="c1",
+                    help="WP-S1 M2: the second sampler on the primary slice — c1 (eligible, steps 32, aux/c1/; "
+                         "v5e-score reads it), parallel ([S43f]'s block@32, aux/parallel/; nothing reads it), or both")
+    ap.add_argument("--strata", choices=("auto", "yes", "no"), default="auto",
+                    help="WP-S1: the view's v5e-strata job (auto: once per campaign and view)")
     ap.add_argument("--ptr-temperature", type=float, default=PTR_TEMPERATURE)
     ap.add_argument("--ptr-slots-min", type=int, default=PTR_SLOTS_MIN)
     ap.add_argument("--bridge-reference", default=BRIDGE_REFERENCE)
