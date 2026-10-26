@@ -6,6 +6,7 @@
                     (scmd-bench `"mode": "tree_print"`), written once as a scorable job
     v5e-verify      kernel-mode verification of draw files (scmd-bench `scmdb rowcheck`)
     v5e-floor       the zero-parameter tactic battery on the population, kernel mode
+    v5e-strata      WP-S1: per-target gold length, D0/NEAR1 twins, module, gold citations (the contract)
     v5e-ptr         the epoch-16 stop clause: pointer emission on held-out real positions
     v5e-score       pass@k, the paired gains, the bootstrap, D7, and `[S43f]`'s measurement rows
     tt-score        the code-tree campaign's K7/K8 and validity rows (tree_train_prereg.json)
@@ -881,6 +882,49 @@ def cmd_v5e_draw(args: argparse.Namespace) -> int:
     _log(f"{man['n_candidates']} candidates ({man['n_targets']} targets x {dcfg.n}), "
          f"{man['decode_errors']} undecodable, {man['wall_s']} s ({man['s_per_candidate']} s each) "
          f"on {man['draw_identity']} -> {out}")
+    return 0
+
+
+# ══ v5e-strata ═══════════════════════════════════════════════════════════════════════════════════
+def cmd_v5e_strata(args: argparse.Namespace) -> int:
+    """WP-S1 (the measurement contract, M1/M4): per target of each population, its gold length, D0 /
+    NEAR1 twin status against the view's all-splits-train rows, module and gold citations
+    (`scmd.eval.strata`), written once to `<campaign>/strata/<prefix><slice>.json`. One pass per VIEW
+    (the train index is built once); the view is read through `Shard2`, `rows_for` and
+    `view_tokenizer` only. A missing view, a population drawn on another view, a key the view lacks or
+    a target outside its slice's held-out modules is REFUSED, never skipped."""
+    from scmd.data.view.shard2 import Shard2
+    from scmd.eval import strata as ST
+    from scmd.eval import v5e_draw as D
+    from scmd.eval import v5e_population as P
+
+    vdir = Path(args.view)
+    if not (vdir / "manifest.json").is_file():
+        raise SystemExit(f"--view {vdir}: no view there (no manifest.json); strata are read off a built "
+                         "view and are never skipped")
+    shard = Shard2(vdir)
+    splits_path = vdir / "splits.json"
+    if not splits_path.is_file():
+        raise SystemExit(f"--view {vdir}: no splits.json; twin status needs the train side")
+    splits_doc = json.loads(splits_path.read_text("utf-8"))
+    tok, where = D.view_tokenizer(shard)
+    doc = P.load_fixture(args.population)
+    keys = list(args.population_key or ()) or sorted(doc["populations"])
+    pops = {k: P.population_entry(doc, k, where=str(args.population)) for k in keys}
+    try:
+        out = ST.compute(shard, tok, splits_doc, pops, tokenizer_where=where, progress=_log)
+        for k in keys:
+            out[k]["population"] = str(args.population)
+            out[k].update(code_identity())
+            p = ST.write(args.campaign, out[k], prefix=str(args.prefix or ""))
+            c = out[k]["counts"]
+            _log(f"STRATA {k}: {out[k]['n_targets']} targets, buckets {c['by_bucket']}, twins "
+                 f"{c['twins']} vs {out[k]['n_train']} train rows -> {p}")
+    except ST.StrataError as e:
+        raise SystemExit(f"v5e-strata: {e}") from e
+    any_doc = next(iter(out.values()))
+    _log(f"STRATA pass: {any_doc['pass']['wall_s']} s, max RSS {any_doc['pass']['max_rss_gb']} GB over "
+         f"{any_doc['pass']['n_rows']} view rows")
     return 0
 
 
@@ -1934,6 +1978,17 @@ def register(sub: Any) -> None:
     p.add_argument("--base-set", action="append", default=[], help="--base-config overrides k=v")
     p.add_argument("--host", default="", help="host config name for --reassemble-base (default: this host's)")
     p.set_defaults(func=cmd_v5e_verify)
+
+    p = sub.add_parser("v5e-strata", help="WP-S1: per-target gold length, D0/NEAR1 twins, module, gold "
+                                          "citations -> <campaign>/strata/<slice>.json")
+    p.add_argument("--view", required=True, help="the built view directory (Shard2 + splits.json)")
+    p.add_argument("--population", required=True, help="the committed population fixture")
+    p.add_argument("--population-key", action="append", default=[],
+                   help="a population of the fixture (repeatable; default every one it carries)")
+    p.add_argument("--campaign", required=True, help="writes <campaign>/strata/<prefix><slice>.json")
+    p.add_argument("--prefix", default="", choices=("", "dv_"),
+                   help="'' for the text view (flat, AR and tree arms), dv_ for A6's view (R11)")
+    p.set_defaults(func=cmd_v5e_strata)
 
     p = sub.add_parser("v5e-floor", help="[S43f]: the 15-tactic battery on the population, kernel mode")
     _oracle_args(p)
