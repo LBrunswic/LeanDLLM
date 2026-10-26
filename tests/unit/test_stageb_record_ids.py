@@ -13,8 +13,9 @@
     EXACTLY the new keys (`ids`, `n_pad_interior`, `steps_taken`; the four `<eos>` keys only when
     the canvas holds one) — on the flat path and on the AR path (`ArSampler.resolved_at` is the
     position index, so `eos_step` is the `<eos>`'s position);
-  * the flag is refused where there is no flat canvas to record (`--sampler tree`; `dv` until its own
-    record lands) and on the text controls, and admitted under `--sampler ar`.
+  * the flag is refused where there is no canvas to record (`--sampler tree`) and on the text
+    controls, and admitted under `--sampler ar` (A6's `--sampler dv` record is
+    `test_eval_v5e_draw_dv_record_ids.py`'s).
 """
 from __future__ import annotations
 
@@ -142,7 +143,6 @@ def test_the_cli_flag_records_ids_and_the_draw_block_says_so(tmp_path, monkeypat
 
 @pytest.mark.parametrize("extra,why", [
     (["--sampler", "tree", "--tree-sidecar", "x"], "tree"),
-    (["--sampler", "dv"], "dv"),
     (["--gold"], "gold"),
     (["--gold-corrupt", "2"], "gold"),
 ])

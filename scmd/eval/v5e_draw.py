@@ -76,6 +76,7 @@ class DrawConfig:
     #: (`id_fields`): `ids` (the canvas cut after its first `<eos>`), `n_pad_interior` (on `ids`),
     #: the batch's `steps_taken`, and — only when an `<eos>` exists — `first_eos`, `n_eos`,
     #: `content_after_eos` and `eos_step`. Off (every earlier draw), a record is exactly what it was.
+    #: WP-S1: on the flat, AR and A6 (DV) paths; an A6 record adds `ptr_consts` (`dv_id_fields`).
     record_ids: bool = False
 
     def __post_init__(self) -> None:
@@ -128,6 +129,26 @@ def id_fields(ids: Sequence[int], resolved_at: Sequence[int], steps_taken: int, 
         row = structural_row(ids, vocab_size=int(v_out))
     out["n_pad_interior"] = int(row["n_pad_interior"])
     out["ids"] = ids
+    return out
+
+
+def dv_id_fields(cols: Sequence[int], resolved_at: Sequence[int], steps_taken: int, *, ex: Any,
+                 layout: Any) -> dict[str, Any]:
+    """`DrawConfig.record_ids`'s fields for one A6 canvas (WP-S1, the measurement contract's M4):
+    `id_fields` on the joint columns (`<eos>`, `<pad>` and `<mask>` are static ids below `V_out`, so
+    the flat definitions read A6's canvas unchanged; `resolved_at` / `steps_taken` are `DvSampled`'s),
+    plus `ptr_consts` — the constant each ENTRY pointer in `ids` resolves to, in canvas order: entry
+    `j` (`V_out + j`) is `ex.entity_const[ex.entries[j].head_dyn]`, `None` for an index past the
+    example's entries. Computed HERE because the scorer reads records and never re-serves the example,
+    so it could not map an entry id to a constant. A binder pointer (target / proof block) names a
+    local and an ALLOCATE a fresh declaration — neither is a premise citation, so neither is in it
+    (`n_ptr` still counts binder pointers, as it always has). A stub entry is a constant too (R13:
+    named, not shown); its pointer is a citation of that constant."""
+    out = id_fields(cols, resolved_at, steps_taken, v_out=int(layout.v_out))
+    lo, hi = int(layout.entry_base), int(layout.target_base)
+    consts = [int(ex.entity_const[e.head_dyn]) for e in ex.entries]
+    out["ptr_consts"] = [consts[x - lo] if x - lo < len(consts) else None
+                         for x in out["ids"] if lo <= x < hi]
     return out
 
 
@@ -452,7 +473,8 @@ def draw_target_dv(model: Any, src: Any, key: str, row: int, cfg: DrawConfig, *,
     across the batch, drawn by `DvSampler` on the model's full `Ly` canvas, each canvas decoded by
     `decode2.decode_proof_dv` (pointers -> names, ALLOCATE -> fresh canonical names, statement binders
     -> the header's names). A target the producer REFUSES at that load cannot be drawn: each of its
-    `n` records is a decode FAILURE (`dv_refused: …`), never a dropped draw."""
+    `n` records is a decode FAILURE (`dv_refused: …`), never a dropped draw — with no canvas, so
+    `cfg.record_ids` adds nothing to it. Otherwise `cfg.record_ids` adds `dv_id_fields` (WP-S1)."""
     import torch
 
     from scmd.common.schemas import PAD_ID
@@ -484,12 +506,16 @@ def draw_target_dv(model: Any, src: Any, key: str, row: int, cfg: DrawConfig, *,
         lay = DvLayout(*batch["dv_layout"])
         with torch.no_grad():
             res = sampler.sample(model, batch, generator=gen, **extra)
-        for cols in res.y.tolist():
+        resolved = res.resolved_at.tolist() if cfg.record_ids else None
+        for bi, cols in enumerate(res.y.tolist()):
             real = [x for x in split_at_eos(cols) if x != PAD_ID]
             rec = {"target": key, "row": int(row), "c": c, "draw": j, "n_real": len(real),
                    "n_ptr": sum(1 for x in real if lay.entry_base <= x < lay.alloc_base),
                    "n_core": 0, "n_alloc": sum(1 for x in real if x >= lay.alloc_base),
                    "text": None, "proof_sha": None, "decode_error": None, **bf}
+            if resolved is not None:
+                # WP-S1 (M4): the canvas and its entry pointers' constants (`dv_id_fields`)
+                rec.update(dv_id_fields(cols, resolved[bi], res.steps_taken, ex=ex, layout=lay))
             try:
                 d = dv_text(cols, ex, lay, tok=tok, c=c, name_parts=name_parts, stmt_names=names,
                             bare=bare)
@@ -987,4 +1013,4 @@ __all__ = ["BASE_FIELDS", "POINTER_EMISSION_FIELDS", "base_fields", "core_list",
            "LOAD_SEED", "device_identity", "draw_identity", "draw_target", "gold_text",
            "pointer_emission", "proof_sha", "read_draws", "rows_for", "run_draws", "target_seed",
            "tree_names", "tree_record"]
-__all__ += ["id_fields"]
+__all__ += ["dv_id_fields", "id_fields"]
