@@ -492,6 +492,9 @@ def compute(shard: Any, tok: Any, splits_doc: Mapping[str, Any],
         doc = {"format": FORMAT, "slice": key, "names_sha256": e.get("names_sha256"),
                "n_targets": len(order), "view_id": view_id, "database_id": vman.get("database_id"),
                "tokenizer_id": tok_id, "tokenizer": tokenizer_where, "view_dir": str(shard.dir),
+               # the view's id space: a flat draw's core id V + i and pointer id V + n_core + j read
+               # through it (`scmd.eval.contract`), with the job manifest's `core` giving n_core
+               "vocab_size": tman.get("vocab_size"),
                "buckets": [list(b) for b in BUCKETS], "len_strata": list(LEN_STRATA),
                "twin_defs": dict(TWIN_RULE), "near1_max_len": NEAR1_MAX_LEN, "symbols": sym_info,
                "train_rule": TRAIN_RULE, "n_train": idx.n_train,

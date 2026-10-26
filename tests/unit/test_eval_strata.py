@@ -203,6 +203,7 @@ def test_d0_and_near1_on_the_hand_view(view):
     assert d["n_train"] == 3 and d["counts"]["twins"] == {"D0": 3, "NEAR1": 8}
     assert d["order"] == sorted(d["targets"]) and d["names_sha256"] == entry()["names_sha256"]
     assert d["view_id"] == VID and d["tokenizer_id"] == Tok.tokenizer_id and d["format"] == ST.FORMAT
+    assert d["vocab_size"] == 24          # the view's id space, which the contract reads pointers through
 
 
 def test_gold_length_buckets_and_citations(view):
