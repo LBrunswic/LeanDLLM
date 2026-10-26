@@ -227,7 +227,8 @@ Common rules for every row (the maintainer's rulings of 2026-10-19, rounds 1–3
   (checkpoint, seed) group across every arm of a read (GAP-M7-008), draws under `--draw-stage S43f` until
   `[S50]` is signed into `config/gates.toml`. **External inputs:** the v6b view (r2 building from 769e45c);
   scmd-bench's links sidecar for the v6b release (A6's view refuses at its `links-check` step without it);
-  the maintainer's signature on `[S50]`/`[S50b]` (the Holm family a0,a1,a2,a4,a5,a6,a8 is PROVISIONAL,
+  the maintainer's signature on `[S50]`/`[S50b]` (which since WP-S1, `e1369bb`, also carry the measurement contract
+  `s1/1` as report-only rows, `decision_stratum = "all"` until the maintainer writes "8+") (the Holm family a0,a1,a2,a4,a5,a6,a8 is PROVISIONAL,
   a1b reported only). Packages: `/data/scmd/scratch/v6/wp-p/p{1..6}/REPORT.md`.
 - **Schedule (R19, 2026-10-25: reads on WHOLE EPOCHS).** `scmd.train.loop.epoch_schedule(n_examples,
   64)` is the rule and every v6 config's literals are held to it by test: spe = ceil(n/64); the 1x read is

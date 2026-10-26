@@ -1191,3 +1191,44 @@ the train rows, 587 constructors; 555,986 of 556,042 view rows encoded (555,882 
 (`1af62f3`), and `read-preflight` now takes a run's eval switch from its start event (A4's eval is off, so
 its pre-flight makes no read by design). The pre-flight queue for all six admitted arms is re-emitted against
 the frozen checkout `~/LeanDLLM-v6-1af62f3`: `/data/scmd/scratch/v6/wp-p/launch/2026-10-27-node1-v6-preflights.toml`.
+
+## WP-S1 — the measurement contract on the v6 read path (the science session's package; merged `e1369bb`, 2026-10-26)
+
+Chosen by the maintainer on 2026-10-26 (plan `~/.claude-main/plans/finalise-the-necessary-code-typed-hejlsberg.md`,
+from the science audit `~/Dropbox/LeanDLLM-literature/scmd-science-audit-2026-10-24.md` §3); built on `40ee9ec` by
+the science session (branch `v6/wp-s1-contract` @ `9890330`, 12 commits; report
+`/data/scmd/scratch/v6/science/wp-s1/REPORT.md`) and merged here clean on top of Phase 3. Why: the audit found the
+pooled held-out pass@32 mostly measures short, verbatim template recall, and no v6b read could satisfy the
+contract (pooled pass@32 only, draws dropping their ids, no termination or pointer-recall rows, a target-level
+bootstrap on module-held-out slices, a floor without `grind`/`cat_disch`/`fun_prop`/`lia`, an unscored C1
+companion).
+
+**What it adds.** `v5e-draw --record-ids` on flat, AR and DV draws (tree draws excluded) and `code_git_sha` in
+every draw manifest; `v5e-strata` (gold length in the view's ids, D0/NEAR1 twins against the all-splits-train rows,
+module, gold citations); `scmd/eval/contract.py` — M1 pass@32 by length × novelty plus non-gold, M4 from raw ids
+(canvas fill, eos, length ratio, loops, pointer recall), M3's run-level rule, a module-cluster bootstrap;
+`v5e-floor --battery refresh` as a SECOND, report-only floor (GAP-M7-007's battery byte-unchanged); the C1
+companion scored against its own verdicts; `tools/v6_draw_queue.py` turning all of it on; both draft stanzas
+carrying `measurement_contract = "s1/1"`, `cluster_slices` and 33 report-only keys each, with
+`decision_stratum = "all"` — NOT switched: "8+" is the maintainer's one line at signing.
+
+**Inertness** (the science session's checks; this merge re-ran 307 read-path tests): [S43f]/[S43h] re-score
+byte-identical (measurements, per_target, SUMMARY); all 71 config hashes unchanged; the view-code freeze holds
+(`git diff 769e45c -- scmd/data/view scmd/data/vendor/scmdb_reader.py` empty); the draft diff purely additive.
+WP-S1's full suite: 7,092 passed + the deterministic `test_model_tree[over0]`. Validation: strata on v5e match the
+audit's per-target classes on all 1,000 targets; the contract reproduces the out-of-repo scorer within 5e-5 (the
+16–23 anchor Δ +0.1234 [+0.0715, +0.1806] exactly).
+
+**v6b measurements.** D0 / NEAR1 twins among the evaluated targets: mathlib 408 / 506 of 961, p2m 186 / 206 of 702,
+ns_euler 33 / 43 of 267, init 602 / 693 of 1,011, std 757 / 806 of 1,157. The refreshed floor: `cat_disch` and
+`fun_prop` are unknown tactics in Init/Std, and `grind`/`lia` close nothing probed in early Init modules (the grind
+runtime constants are absent there).
+
+**Owed / open.** The micro `branch` stage (so a dry-run score has a headline job) and an 8-target draw on a quieter
+host (the science session's); the defaults it took are reversible and the maintainer's to rule (D0 and NEAR1 both
+reported; the pointer-loop rule; C1 as the M2 companion; twins against all-splits-train rows, an upper bound for
+A1/A1b/A8; M1 cells 5 length strata × novelty; `--record-ids` on every non-tree draw). Found, not fixed: [S43f]
+manifests record no `init_seed` (M3 reads `distinct: false` on v5e); the accept-rule row excludes `aux/c1`;
+A6's `dv_` strata job refuses by name until its view exists; `v5e-score` with the contract reads every job's draws
+twice (the 1,800 s timeout floor covers it). **Any draw queue emitted from gen1 before `e1369bb` must be re-emitted**
+so its jobs carry `--record-ids`, the strata job and the C1 companion (none had been placed).
