@@ -105,6 +105,10 @@ class Job:
     #: the job's directory as `v5e_cli.load_job` read it (None for a synthetic job): the files under
     #: it are hashed into the provenance row (#23); nothing else reads it
     source_dir: str | None = None
+    #: WP-S1 (the measurement contract): the job's `scmd.eval.contract.JobStats` — one streaming pass
+    #: over its draw records — set by `v5e-score` ONLY when the stanza declares `measurement_contract`;
+    #: None otherwise, and nothing then reads it ([S43f]/[S43h] score byte for byte as before)
+    contract: Any = None
 
     def __post_init__(self) -> None:
         if not self.label:
@@ -1261,6 +1265,206 @@ def _row(key: str, measured: Any, target: Any, tol: Any, source: str,
     return row(key, measured, target, tol, source, ok)
 
 
+# ══ WP-S1: the measurement contract's rows (scmd-science-audit-2026-10-24 §3.1) ═══════════════════
+#: The stanza key that turns the contract on (its value names the contract's version, `"s1/1"`); absent
+#: on every stanza before v6, which then emits none of these rows and reads no new input.
+CONTRACT_KEY = "measurement_contract"
+#: what a contract row reads when no job is a headline (its run short of the stanza's epochs): the
+#: rows are about the headline read, so they are n/a — never an empty mapping that looks like a result
+NO_HEADLINE = "n/a: no headline job (no run is complete at the stanza's epochs)"
+
+
+def _pass_mean(job: Job, keys: Sequence[str], k: int = K_HEADLINE) -> float | str:
+    if not keys:
+        return "n/a: no targets"
+    if any(len(job.per_target.get(t, [])) <= k for t in keys):
+        return f"n/a: pass@{k} needs n > {k} on every target"
+    return round(mean(list(pass_table(job, keys, k).values())), 6)
+
+
+def contract_rows(detail: Mapping[str, Any], gate: Mapping[str, Any], *, headline: Mapping[tuple, Job],
+                  comp: Sequence[str], names: Sequence[str], control: str, pop_key: str,
+                  floor_hit: set, tables: Mapping[tuple, Mapping[str, float]], arms: Sequence[str],
+                  seeds: Sequence[int]) -> list[dict[str, Any]]:
+    """The contract's REPORT-ONLY rows for one population (WP-S1; `scmd.eval.contract` computes, this
+    files them under the stage's keys): M1 (`m1_pass32`, `m1_nongold`, per slice; `m1_gain_8plus` per
+    arm, the 8+ shadow primary with its Holm p), M2 (`m2_second_sampler`: the C1 companion,
+    `aux/c1/`), M3 (`m3_distinct_init`; `m3_runlevel` per arm only with >= 2 seeds), M4 (`m4_diag`, per
+    slice), M6 (`m6_floor_refreshed`, `m6_pass32_refreshed`, per slice) and the module-cluster
+    bootstrap (`cluster_gain`, on the stanza's `cluster_slices`). A quantity the read cannot carry is a
+    `"n/a: <why>"` value, never a missing row; a row whose INPUT is missing (no strata, no refreshed
+    floor) fails, so the gap is visible. None of these rows decides; `decision_targets` is the contract's
+    only seam into the decision (`s43f_measurements`)."""
+    from scmd.eval import contract as K
+
+    rows: list[dict[str, Any]] = []
+    ver = str(gate[CONTRACT_KEY])
+    rs = {"resamples": int(gate["decision_resamples"]), "seed": int(gate["decision_seed"]),
+          "ci": float(gate["decision_ci"])}
+    head = f"[m] measurement contract {ver} (WP-S1; scmd-science-audit-2026-10-24 §3.1), population {pop_key!r}"
+    strata = detail.get("strata")
+    no_strata = f"n/a: no strata ({detail.get('strata_error') or 'v5e-strata was not run for this slice'})"
+    by_seed = {s: {a: j.contract for (a, s_), j in sorted(headline.items()) if s_ == s and j.contract is not None}
+               for s in seeds}
+    dv_len = detail.get("dv_strata_gold_len")
+    # ── M1 and M4 ──────────────────────────────────────────────────────────────────────────────
+    if strata is None:
+        for key, what in ((f"eval.s43f_m1_pass32.{pop_key}", "M1 pass@32 by length x novelty"),
+                          (f"eval.s43f_m1_nongold.{pop_key}", "M1 non-gold pass@32"),
+                          (f"eval.s43f_m4_diag.{pop_key}", "M4 diagnostics")):
+            rows.append(_row(key, no_strata, "per-target strata", "report-only",
+                             f"{head}: {what} cannot be read without the slice's strata sidecar "
+                             "(<campaign>/strata/<slice>.json, v5e-strata).", False))
+    else:
+        m1p: dict[str, Any] = {}
+        m1n: dict[str, Any] = {}
+        m4: dict[str, Any] = {}
+        for s, st in by_seed.items():
+            if not st:
+                continue
+            p, n = K.m1_rows(st, strata, comp, control=control, **rs)
+            m1p[f"seed{s}"], m1n[f"seed{s}"] = p, n
+            glen = ({a: dict(dv_len) for a, js in st.items() if js.kind == "dv"} if dv_len else None)
+            m4[f"seed{s}"] = K.m4_rows(st, strata, comp, gold_len=glen)
+        none_yet = NO_HEADLINE
+        rows.append(_row(f"eval.s43f_m1_pass32.{pop_key}", m1p or none_yet, None, "report-only",
+                         f"{head}: pass@32 over the {len(comp)} complement targets per gold-length bucket "
+                         f"(1-7, 8-15, 16-23, >=24, 8+) x novelty (D0 / NEAR1 twin and non-twin against the "
+                         f"{strata.get('n_train')} rows train-side in every split — an upper bound on an arm "
+                         f"trained on a subset), every arm, with its paired gain over {control} "
+                         f"({rs['resamples']} target resamples, seed {rs['seed']})."))
+        rows.append(_row(f"eval.s43f_m1_nongold.{pop_key}", m1n or none_yet, None, "report-only",
+                         f"{head}: NON-GOLD pass@32 — an accepted draw whose whitespace-stripped text equals "
+                         f"the decoded gold (controls/{pop_key}/gold, dv_gold or tree_gold) counts as a "
+                         "failure (VER-TWIN) — in the same cells."))
+        rows.append(_row(f"eval.s43f_m4_diag.{pop_key}", m4 or none_yet, None, "report-only",
+                         f"{head}: by gold-length bucket, every arm: canvas-fill and non-termination (exact "
+                         "from --record-ids, or the labelled n_real >= 496 proxy), <eos> emission, the length "
+                         "ratio to gold, pointer loops (period <= 4 with a pointer, >= 8 repeats), pointers "
+                         "per draw and per non-terminating draw, and decoder-side pointer recall / precision "
+                         "against the gold's citations. A tree arm has no canvas (n/a)."))
+    # ── M1's 8+ shadow primary, per arm ──────────────────────────────────────────────────────────
+    s0 = seeds[0]
+    st0 = by_seed.get(s0) or {}
+    g8 = (K.gain_8plus(st0, strata, comp, control=control, arms=arms, **rs)
+          if strata is not None and control in st0 else {})
+    for a in arms:
+        if a == control:
+            continue
+        val = (no_strata if strata is None else g8.get(a) if a in g8 else NO_HEADLINE if not st0 else
+               f"n/a: no headline job of {control if control not in st0 else a} carries contract statistics")
+        rows.append(_row(f"eval.s43f_m1_gain_8plus.{a}", val, None, "report-only",
+                         f"{head}: the SHADOW PRIMARY — arm {a}'s paired pass@32 gain over {control} on the "
+                         f"complement's 8+-token targets, seed {s0}, its bootstrap p and the Holm adjustment "
+                         "over the stanza's family. Reported, never decided: the decision reads the "
+                         "stanza's decision_stratum."))
+    # ── M2: the second sampler (C1) ──────────────────────────────────────────────────────────────
+    comp_jobs = list(detail.get("companion_jobs") or [])
+    if not comp_jobs:
+        m2: Any = (f"n/a: no aux/c1 companion jobs over population {pop_key!r} (the C1 companion is drawn "
+                   "on the primary slice)")
+    else:
+        m2 = {"sampler": sorted({sampler_signature(j.manifest.get("sampler")) for j in comp_jobs}),
+              "by_arm": {}}
+        cj = {(j.label, j.seed): j for j in comp_jobs if j.ablation is None}
+        e8 = [] if strata is None else K.cells(strata, comp)["8+"]
+        for (a, s), j in sorted(cj.items()):
+            r: dict[str, Any] = {"pass32": _pass_mean(j, comp),
+                                 "pass32_8plus": _pass_mean(j, e8) if strata is not None else no_strata}
+            c = cj.get((control, s))
+            if a != control and c is not None and isinstance(r["pass32"], float) and \
+                    isinstance(_pass_mean(c, comp), float):
+                ta, tc = pass_table(j, comp, K_HEADLINE), pass_table(c, comp, K_HEADLINE)
+                r["gain_vs_" + control] = K.paired(ta, tc, comp, **rs)
+                prim = tables.get((a, s)), tables.get((control, s))
+                if all(x is not None for x in prim) and isinstance(r["gain_vs_" + control], dict):
+                    pg = mean([prim[0][t] - prim[1][t] for t in comp])
+                    cg = r["gain_vs_" + control]["mean"]
+                    r["primary_gain"] = round(pg, 6)
+                    r["sign_agrees_with_primary"] = bool((pg > 0) == (cg > 0) and pg != 0 and cg != 0)
+            m2["by_arm"][f"{a}.seed{s}"] = r
+    rows.append(_row("eval.s43f_m2_second_sampler", m2, None, "report-only",
+                     f"{head}: M2's robustness check — every arm drawn by the SECOND sampler (C1: "
+                     "ConfidenceSampler, schedule_domain eligible, 32 steps; aux/c1/) on this population: "
+                     "pass@32 on the complement and on its 8+ targets, the paired gain over the control "
+                     "under C1, and whether its sign agrees with the primary sampler's."))
+    # ── M3: distinct initialisation, and the run-level rule ──────────────────────────────────────
+    if not headline:
+        # no headline job: nothing to compare (an empty set is not "distinct"), said so
+        rows.append(_row("eval.s43f_m3_distinct_init", NO_HEADLINE, "distinct init_seed per seed",
+                         "report-only", f"{head}: the init_seed each headline job records — {NO_HEADLINE}."))
+    else:
+        di = K.distinct_init_row([{"label": j.label, "seed": j.seed, "init_seed": j.init_seed}
+                                  for j in headline.values()])
+        rows.append(_row("eval.s43f_m3_distinct_init", di, "distinct init_seed per seed", "report-only",
+                         f"{head}: the init_seed each headline job records, per arm and seed; "
+                         + ("one seed per arm, so distinctness holds VACUOUSLY — the run-level rule needs a "
+                            "second seed" if di["vacuous"] else "distinct across every arm's seeds: "
+                            f"{di['distinct']}") + f"; init_seed == seed (init_seed_from_run): "
+                         f"{di['init_seed_is_seed']}."))
+    if len(seeds) >= 2:
+        for a in arms:
+            if a == control:
+                continue
+            g = {s: {t: tables[(a, s)][t] - tables[(control, s)][t] for t in comp}
+                 for s in seeds if (a, s) in tables and (control, s) in tables}
+            rows.append(_row(f"eval.s43f_m3_runlevel.{a}", K.decide_runlevel(g, comp, **rs), None,
+                             "report-only", f"{head}: arm {a}'s paired pass@32 gain over {control} under a "
+                             "SEED x TARGET bootstrap (training variance inside the interval)."))
+    # ── the module-cluster bootstrap (module-held-out slices) ───────────────────────────────────
+    if pop_key in [str(x) for x in (gate.get("cluster_slices") or K.CLUSTER_SLICES)]:
+        if strata is None:
+            cg: Any = no_strata
+        else:
+            mod = {t: strata["targets"][t]["module"] for t in comp if t in strata["targets"]}
+            cg = {}
+            for a in arms:
+                if a == control:
+                    continue
+                if (a, s0) in tables and (control, s0) in tables:
+                    gain = {t: tables[(a, s0)][t] - tables[(control, s0)][t] for t in comp}
+                    cg[a] = K.cluster_gain(gain, mod, comp, **rs)
+                else:
+                    cg[a] = "n/a: no headline pass@32 table for the arm or the control"
+        rows.append(_row(f"eval.s43f_cluster_gain.{pop_key}", cg, None, "report-only",
+                         f"{head}: each arm's seed-{s0} paired pass@32 gain over {control} on this "
+                         "module-held-out slice, its interval from a MODULE-CLUSTER bootstrap (modules "
+                         "resampled, n_clusters reported), since targets of one module are not independent."))
+    # ── M6: the refreshed floor, a second report-only complement ─────────────────────────────────
+    fr = detail.get("floor_refresh")
+    if fr is None:
+        why = detail.get("floor_refresh_error") or f"no refreshed floor at floor/{pop_key}/refresh/floor.json"
+        for key in (f"eval.s43f_m6_floor_refreshed.{pop_key}", f"eval.s43f_m6_pass32_refreshed.{pop_key}"):
+            rows.append(_row(key, f"n/a: {why}", "v5e-floor --battery refresh", "report-only",
+                             f"{head}: M6 needs the refreshed floor (grind, cat_disch, fun_prop, lia).", False))
+    else:
+        rhit = set(fr.get("reachable") or [])
+        union = (floor_hit | rhit) & set(names)
+        rows.append(_row(f"eval.s43f_m6_floor_refreshed.{pop_key}",
+                         {"n_targets": len(names), "default": len(floor_hit & set(names)),
+                          "refreshed": len(rhit & set(names)), "union": len(union),
+                          "only_refreshed": len((rhit - floor_hit) & set(names)),
+                          "union_frac": round(len(union) / len(names), 6) if names else None,
+                          "per_tactic": fr.get("per_tactic"), "battery": fr.get("battery"),
+                          "n_unverified": fr.get("n_unverified")}, None, "report-only",
+                         f"{head}: the refreshed battery ({fr.get('battery')}) beside GAP-M7-007's; the "
+                         "decision's complement is unchanged (the default floor's)."))
+        comp2 = [t for t in names if t not in union]
+        m6: dict[str, Any] = {"n_targets": len(comp2), "by_arm": {} if headline else NO_HEADLINE}
+        for (a, s), j in sorted(headline.items()):
+            r6: dict[str, Any] = {"pass32": _pass_mean(j, comp2)}
+            c = headline.get((control, s))
+            if a != control and c is not None and isinstance(r6["pass32"], float) and \
+                    isinstance(_pass_mean(c, comp2), float):
+                r6["gain_vs_" + control] = K.paired(pass_table(j, comp2, K_HEADLINE),
+                                                    pass_table(c, comp2, K_HEADLINE), comp2, **rs)
+            m6["by_arm"][f"{a}.seed{s}"] = r6
+        rows.append(_row(f"eval.s43f_m6_pass32_refreshed.{pop_key}", m6, None, "report-only",
+                         f"{head}: pass@32 over the REFRESHED complement — the {len(comp2)} targets neither "
+                         "floor reaches — per arm, with the paired gain over the control. Report-only."))
+    return rows
+
+
 def s43f_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any], *,
                       stage: str = ROW_STAGE) -> list[dict[str, Any]]:
     """`(detail, [S43f.thresholds]) -> rows`. Pure (but for one NOT MEASURED line on stdout, which
@@ -1650,19 +1854,48 @@ def s43f_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any], *,
                          f"complement, seeds {ss} (means over seeds): {num:.6f} / {den:.6f}. R1: a "
                          f"model that uses BASE collapses when the gold slots are gone."))
 
+    # ── WP-S1: the measurement contract's report-only rows (only where the stanza declares it) ──
+    contract_on = bool(gate.get("measurement_contract"))
+    if contract_on:
+        rows.extend(contract_rows(detail, gate, headline=headline, comp=comp, names=names,
+                                  control=control, pop_key=pop_key, floor_hit=floor_hit,
+                                  tables=tables, arms=arms, seeds=seeds))
+
     # ── the decision ────────────────────────────────────────────────────────────────────────────
+    # WP-S1: the targets the decision reads — the complement itself, unless the stanza's
+    # `decision_stratum` says "8+" (`contract.decision_targets`; absent = "all", every stanza before
+    # the contract, byte for byte). Under "8+" a missing strata sidecar leaves every arm UNREAD.
+    dkeys, over, rs_of = comp, f"{len(comp)} complement targets", "the complement's targets"
+    if contract_on and str(gate.get("decision_stratum") or "all") != "all":
+        from scmd.eval.contract import ContractError, decision_targets
+        try:
+            dkeys = decision_targets(comp, detail.get("strata"), gate)
+            over = (f"{len(dkeys)} {gate['decision_stratum']}-token complement targets "
+                    f"(decision_stratum; the complement has {len(comp)})")
+            rs_of = f"the {gate['decision_stratum']}-token complement targets"
+            valid["strata"] = bool(dkeys)
+        except ContractError as exc:
+            dkeys, over = [], f"0 targets ({exc})"
+            valid["strata"] = False
     gains: dict[str, dict[int, dict[str, float]]] = {}
     for a in arms:
-        if a == control:
+        if a == control or not dkeys:
             continue
         for s in seeds:
             if (a, s) in tables and (control, s) in tables:
-                g = {t: tables[(a, s)][t] - tables[(control, s)][t] for t in comp}
+                g = {t: tables[(a, s)][t] - tables[(control, s)][t] for t in dkeys}
                 gains.setdefault(a, {})[s] = g
                 rows.append(_row(f"eval.s43f_paired_gain.{a}.seed{s}", round(mean(list(g.values())), 6),
                                  0.0, "> (decision input)",
-                                 f"[m] mean over the {len(comp)} complement targets of pass@32({a}) − "
+                                 f"[m] mean over the {over} of pass@32({a}) − "
                                  f"pass@32({control}), seed {s}, paired by target."))
+    if contract_on and not dkeys and single:
+        for a in arms:
+            if a != control:
+                rows.append(_row(f"eval.s43f_single_verdict.{a}", UNDECIDED,
+                                 f"{BETTER} | {WORSE} | {UNDECIDED}", "decision",
+                                 f"[m] the single-run rule for arm {a} against {control}: UNREAD — the "
+                                 f"decision reads {over}."))
     dec = None
     if gains and single:
         # THE SINGLE-RUN RULE (v6, one seed per arm): three rows per arm, no D7 pick, and the
@@ -1671,7 +1904,7 @@ def s43f_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any], *,
         # `holm` (v6, review F3): Holm-Bonferroni over the stanza's arm-vs-control family. Absent
         # on every pre-v6 stanza, where the interval decides as it always did.
         holm = bool(gate.get("holm", False))
-        sd = decide_single(gains, comp, seed_id=seeds[0], resamples=int(gate["decision_resamples"]),
+        sd = decide_single(gains, dkeys, seed_id=seeds[0], resamples=int(gate["decision_resamples"]),
                            seed=int(gate["decision_seed"]), ci=float(gate["decision_ci"]),
                            min_abs_gain=float(gate["min_abs_gain"]), holm=holm)
         unread = sorted(k for k, v in valid.items() if not v)
@@ -1683,12 +1916,12 @@ def s43f_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any], *,
                 continue
             rows.append(_row(f"eval.s43f_single_gain.{a}", round(float(r["mean_gain"]), 6),
                              f"|gain| >= {gate['min_abs_gain']}", "decision input",
-                             f"[m] mean over the {len(comp)} complement targets of pass@32({a}) − "
+                             f"[m] mean over the {over} of pass@32({a}) − "
                              f"pass@32({control}) at the single seed {r['seed']}, paired by target; "
                              f"|gain| >= min_abs_gain = {r['abs_gain_ge_min']}."))
             rows.append(_row(f"eval.s43f_single_ci95.{a}", [round(x, 6) for x in r["ci"]],
                              "excludes 0", "decision input",
-                             f"[m] {gate['decision_resamples']} resamples of the complement's targets "
+                             f"[m] {gate['decision_resamples']} resamples of {rs_of} "
                              f"(seed {gate['decision_seed']}), percentile interval of the seed-"
                              f"{r['seed']} mean gain; excludes 0 = {r['ci_excludes_0']}."))
             rows.append(_row(f"eval.s43f_single_p.{a}", round(float(r["p"]), 6),
@@ -1721,7 +1954,7 @@ def s43f_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any], *,
                              f"[m] the single-run rule for arm {a} against {control} ({rule} "
                              f"AND |mean gain| >= min_abs_gain, two-sided): {why}."))
     elif gains:
-        dec = decide(gains, comp, seeds=seeds, resamples=int(gate["decision_resamples"]),
+        dec = decide(gains, dkeys, seeds=seeds, resamples=int(gate["decision_resamples"]),
                      seed=int(gate["decision_seed"]), ci=float(gate["decision_ci"]))
         # R11: an arm unread on its own validity (a tree arm without its tree control) cannot
         # qualify; D7 is re-picked over the rest by the signed rule (`d7_of`).
@@ -1735,7 +1968,7 @@ def s43f_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any], *,
             if "ci" in r:
                 rows.append(_row(f"eval.s43f_paired_gain_ci95.{a}", [round(x, 6) for x in r["ci"]],
                                  "excludes 0", "decision input",
-                                 f"[m] {gate['decision_resamples']} resamples of the complement's targets "
+                                 f"[m] {gate['decision_resamples']} resamples of {rs_of} "
                                  f"(seed {gate['decision_seed']}), percentile interval of the two-seed mean "
                                  f"gain {r['two_seed_mean_gain']:.6f}; qualifies = {r['qualifies']}."))
             # Per-arm qualification, emitted on its own ([S43h] asks one question per arm; [S43f]
@@ -1787,7 +2020,7 @@ def s43f_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any], *,
     return rows
 
 
-__all__ = ["ACCEPTED", "ACCEPT_RULE_KEY", "CITATIONS_ON", "accept_rule_row", "BETTER", "BRIDGE_TOLERANCE_DECK", "DECODE_ERROR", "Job", "K_HEADLINE",
+__all__ = ["ACCEPTED", "ACCEPT_RULE_KEY", "CONTRACT_KEY", "contract_rows", "CITATIONS_ON", "accept_rule_row", "BETTER", "BRIDGE_TOLERANCE_DECK", "DECODE_ERROR", "Job", "K_HEADLINE",
            "PTR_EPOCH", "ROW_STAGE", "SAMPLER_CLASS_ARMS", "ptr16_by_label", "stage_key",
            "MIN_ABS_GAIN_DECK", "NONE_ARM", "REPORT_KS", "SAMPLER_PERF_KNOBS", "SHA256_SIDECAR_SUFFIX",
            "ScoreError", "TEXT_LAYER_KEY", "TIE_ARM", "TREE_ARMS_KEY", "TREE_CONTROL_SOURCE",

@@ -6,6 +6,7 @@
                     (scmd-bench `"mode": "tree_print"`), written once as a scorable job
     v5e-verify      kernel-mode verification of draw files (scmd-bench `scmdb rowcheck`)
     v5e-floor       the zero-parameter tactic battery on the population, kernel mode
+    v5e-strata      WP-S1: per-target gold length, D0/NEAR1 twins, module, gold citations (the contract)
     v5e-ptr         the epoch-16 stop clause: pointer emission on held-out real positions
     v5e-score       pass@k, the paired gains, the bootstrap, D7, and `[S43f]`'s measurement rows
     tt-score        the code-tree campaign's K7/K8 and validity rows (tree_train_prereg.json)
@@ -297,6 +298,20 @@ def _checkpoint(cfg: Any, args: argparse.Namespace, spec: Any, device: str,
     return model, ema, meta, rec
 
 
+def code_identity() -> dict[str, Any]:
+    """The tree that DRAWS (STAGE-B-SCOPE §2.5; WP-S1, the measurement contract): its HEAD
+    (`ids.git_sha`, `"unknown"` when there is no commit to name) and whether it was dirty
+    (`ids.git_dirty`; unknown state counts as dirty). Before this, a job's drawing commit had to be
+    inferred (X-064's exp/seq-early-exit 7c59675). In every `v5e-draw` manifest's common block, model
+    draws and text controls alike, WRITTEN UNCONDITIONALLY (the one manifest field the contract adds
+    to every job; port of the Stage-B branch's e5f4c1b)."""
+    from scmd.common.ids import git_dirty, git_sha
+    from scmd.common.paths import repo_root
+
+    root = repo_root()
+    return {"code_git_sha": git_sha(root), "code_git_dirty": git_dirty(root)}
+
+
 def init_seed_of(resolved: Any) -> int | None:
     """The `ScmdConfig.init_seed` a run built its weights with, from its resolved config — exactly
     `scmd.train.run`'s rule at `build_model(..., **seed_kw)`: `init_seed = seed` when
@@ -521,6 +536,29 @@ def check_sampler_args(args: argparse.Namespace) -> bool:
     return True
 
 
+def check_stageb_args(args: argparse.Namespace) -> None:
+    """Stage B's draw flags (the Stage-B pre-registration, branch v6/stage-b-probes at 7972732; its
+    document is on that branch), ported for WP-S1's measurement contract (M4), refused up front where
+    they cannot mean what they say — never ignored. Every one is inert at its default
+    (`tests/unit/test_stageb_inert.py`).
+
+    `--record-ids` records a canvas per draw (`v5e_draw.id_fields`) — the confidence sampler's,
+    `--sampler ar`'s (X-074: `ArSampler.resolved_at` is the position index, so the fields read
+    alike) and `--sampler dv`'s (A6's joint columns, `v5e_draw.dv_id_fields`, with `ptr_consts`: the
+    constants its entry pointers name, which only the served example knows). Refused under
+    `--sampler tree` (no canvas: a tree is recorded instead) and on the text controls (`--gold`,
+    `--gold-corrupt`), which decode the view's gold and sample nothing."""
+    sampler = str(getattr(args, "sampler", "confidence"))
+    controls = bool(getattr(args, "gold", False) or int(getattr(args, "gold_corrupt", 0) or 0))
+    if getattr(args, "record_ids", False):
+        if sampler == "tree":
+            raise SystemExit("--record-ids with --sampler tree: a tree draw records its tree, not a "
+                             "canvas")
+        if controls:
+            raise SystemExit("--record-ids with --gold/--gold-corrupt: the text controls sample "
+                             "nothing, so there is no canvas to record")
+
+
 def tree_sampler(args: argparse.Namespace, src: Any, model: Any, vocab: Any,
                  dcfg: Any, tok: Any) -> tuple[Any, dict[str, Any]]:
     """`(TreeSampler, its manifest entry)` for a tree job. The layout is the source's (`IdLayout`)
@@ -659,6 +697,7 @@ def cmd_v5e_draw(args: argparse.Namespace) -> int:
 
     if args.threads:
         torch.set_num_threads(int(args.threads))
+    check_stageb_args(args)
     is_tree = check_sampler_args(args)
     is_ar = str(args.sampler) == "ar"
     is_dv = str(args.sampler) == "dv"
@@ -697,7 +736,8 @@ def cmd_v5e_draw(args: argparse.Namespace) -> int:
                         temperature=float(args.temperature), batch=int(args.batch),
                         draw_seed=int(args.draw_seed), load_seed=int(args.load_seed),
                         load_epoch=int(args.load_epoch), syntax=str(args.syntax),
-                        oom_halve=bool(getattr(args, "oom_halve", False)))
+                        oom_halve=bool(getattr(args, "oom_halve", False)),
+                        record_ids=bool(getattr(args, "record_ids", False)))
     # `run_tier` and `init_seed` say WHICH RUN drew the job — `arm` is the VIEW's D7 core arm, `none`
     # for every code-tree arm alike — so the code-tree scorer can assign it (`tt_score`). Additive:
     # `v5e-score` reads neither. `init_seed` is the --config's (a control loads no weights; a model
@@ -707,7 +747,7 @@ def cmd_v5e_draw(args: argparse.Namespace) -> int:
               "view_stage": src.shard.manifest.get("stage"), "tokenizer": tok_where,
               "core_sha256": src.info.get("core_sha256"), **pinfo, "argv": sys.argv[1:],
               "run_tier": spec.tier, "init_seed": init_seed_of(spec.resolved),
-              "init_seed_source": "config"}
+              "init_seed_source": "config", **code_identity()}
     if abl:
         # the scorer reads an ablated job as its own label, `<arm>+deps_removed` (`label_jobs`);
         # recorded only when set, so every other manifest keeps its shape
@@ -843,6 +883,49 @@ def cmd_v5e_draw(args: argparse.Namespace) -> int:
     _log(f"{man['n_candidates']} candidates ({man['n_targets']} targets x {dcfg.n}), "
          f"{man['decode_errors']} undecodable, {man['wall_s']} s ({man['s_per_candidate']} s each) "
          f"on {man['draw_identity']} -> {out}")
+    return 0
+
+
+# ══ v5e-strata ═══════════════════════════════════════════════════════════════════════════════════
+def cmd_v5e_strata(args: argparse.Namespace) -> int:
+    """WP-S1 (the measurement contract, M1/M4): per target of each population, its gold length, D0 /
+    NEAR1 twin status against the view's all-splits-train rows, module and gold citations
+    (`scmd.eval.strata`), written once to `<campaign>/strata/<prefix><slice>.json`. One pass per VIEW
+    (the train index is built once); the view is read through `Shard2`, `rows_for` and
+    `view_tokenizer` only. A missing view, a population drawn on another view, a key the view lacks or
+    a target outside its slice's held-out modules is REFUSED, never skipped."""
+    from scmd.data.view.shard2 import Shard2
+    from scmd.eval import strata as ST
+    from scmd.eval import v5e_draw as D
+    from scmd.eval import v5e_population as P
+
+    vdir = Path(args.view)
+    if not (vdir / "manifest.json").is_file():
+        raise SystemExit(f"--view {vdir}: no view there (no manifest.json); strata are read off a built "
+                         "view and are never skipped")
+    shard = Shard2(vdir)
+    splits_path = vdir / "splits.json"
+    if not splits_path.is_file():
+        raise SystemExit(f"--view {vdir}: no splits.json; twin status needs the train side")
+    splits_doc = json.loads(splits_path.read_text("utf-8"))
+    tok, where = D.view_tokenizer(shard)
+    doc = P.load_fixture(args.population)
+    keys = list(args.population_key or ()) or sorted(doc["populations"])
+    pops = {k: P.population_entry(doc, k, where=str(args.population)) for k in keys}
+    try:
+        out = ST.compute(shard, tok, splits_doc, pops, tokenizer_where=where, progress=_log)
+        for k in keys:
+            out[k]["population"] = str(args.population)
+            out[k].update(code_identity())
+            p = ST.write(args.campaign, out[k], prefix=str(args.prefix or ""))
+            c = out[k]["counts"]
+            _log(f"STRATA {k}: {out[k]['n_targets']} targets, buckets {c['by_bucket']}, twins "
+                 f"{c['twins']} vs {out[k]['n_train']} train rows -> {p}")
+    except ST.StrataError as e:
+        raise SystemExit(f"v5e-strata: {e}") from e
+    any_doc = next(iter(out.values()))
+    _log(f"STRATA pass: {any_doc['pass']['wall_s']} s, max RSS {any_doc['pass']['max_rss_gb']} GB over "
+         f"{any_doc['pass']['n_rows']} view rows")
     return 0
 
 
@@ -1208,8 +1291,25 @@ BATTERY: tuple[str, ...] = (
 )
 
 
-def battery() -> tuple[str, ...]:
-    return BATTERY
+#: WP-S1 (the measurement contract, M6; AUD-EVAL): a REFRESHED floor — four closing tactics newer than
+#: GAP-M7-007's battery — run as a SECOND, REPORT-ONLY floor (`v5e-floor --battery refresh`, written to
+#: `floor/<slice>/refresh/`, `refresh_floor_path`). Its complement (the targets minus the UNION of both
+#: floors) is reported beside the headline; `BATTERY`, whose floor every decision's complement is read
+#: on, is unchanged byte for byte (`test_eval_v5e_cli_floor_refresh.py` pins it). `rfl`, which the
+#: audit also lists, is already `BATTERY`'s first entry. Which of the four EXIST depends on the target
+#: module's imports (`grind` and `lia` are Lean core's `Init.Grind.Tactics`; `cat_disch` and `fun_prop`
+#: are Mathlib's, absent from Init/Std): an absent tactic is a parse error, i.e. a rejected candidate,
+#: never a closure (`test_lean_floor_refresh_oracle.py` records which exist per family).
+BATTERY_REFRESH: tuple[str, ...] = ("by grind", "by cat_disch", "by fun_prop", "by lia")
+#: `v5e-floor --battery`: the floor each name runs
+BATTERIES: Mapping[str, tuple[str, ...]] = {"default": BATTERY, "refresh": BATTERY_REFRESH}
+REFRESH_DIR = "refresh"
+
+
+def battery(name: str = "default") -> tuple[str, ...]:
+    if name not in BATTERIES:
+        raise SystemExit(f"--battery {name!r}: one of {sorted(BATTERIES)}")
+    return BATTERIES[name]
 
 
 def floor_path(campaign: Path, population_key: str) -> Path:
@@ -1219,6 +1319,12 @@ def floor_path(campaign: Path, population_key: str) -> Path:
     if population_key == P.DEFAULT_KEY:
         return campaign / "floor" / "floor.json"
     return campaign / "floor" / population_key / "floor.json"
+
+
+def refresh_floor_path(campaign: Path, population_key: str) -> Path:
+    """Where a population's REFRESHED floor lives (WP-S1, M6): `refresh/floor.json` beside its default
+    floor (`floor/<slice>/refresh/floor.json`; `floor/refresh/floor.json` for the default key)."""
+    return floor_path(campaign, population_key).parent / REFRESH_DIR / "floor.json"
 
 
 def cmd_v5e_floor(args: argparse.Namespace) -> int:
@@ -1240,7 +1346,14 @@ def cmd_v5e_floor(args: argparse.Namespace) -> int:
     else:
         raise SystemExit("name the targets: --population <fixture> or --targets-from-draws <dir>")
     tg = _targets(layer, pairs)
-    bat = battery()
+    bname = str(getattr(args, "battery", "default") or "default")
+    bat = battery(bname)
+    # WP-S1 (M6): the refreshed floor is a SECOND floor, written beside the default one and never over
+    # it — the default floor defines every complement the decision reads
+    if (bname == "refresh") != (Path(args.out).name == REFRESH_DIR):
+        raise SystemExit(f"--battery {bname} with --out {args.out}: the refreshed floor is written to a "
+                         f"`{REFRESH_DIR}/` directory beside the default floor, and only it is "
+                         "(refresh_floor_path)")
     cands = [(tg[k], f":= {t}") for k, _ in pairs for t in bat]
     res = VV.verify(cands, check=check, max_requests=int(args.max_requests),
                     max_per_module=int(args.max_per_module), progress=_log, memory=memory,
@@ -1263,6 +1376,11 @@ def cmd_v5e_floor(args: argparse.Namespace) -> int:
            "per_tactic": {t: len(v) for t, v in per_tac.items()}, "n_unverified": unver,
            "counts": res.counts(), "wall_s": res.wall_s, "pins": pins.as_dict(),
            "s_per_check": round(res.wall_s / max(1, res.n_unique), 4), "cpu_s": res.cpu}
+    if bname != "default":
+        # recorded only for the refreshed floor, so the default floor.json keeps its shape
+        doc.update(battery_name=bname, report_only=True,
+                   role="WP-S1 M6: a second, report-only floor; its complement is the targets minus the "
+                        "union of both floors")
     (out / "floor.json").write_text(json.dumps(doc, indent=1, sort_keys=True) + "\n", "utf-8")
     VV.write_sha256_sidecar(out / "floor.json")          # #23: the scorer's provenance row reads it
     _log(f"floor {len(reach)}/{len(pairs)} ({doc['per_tactic']}), {unver} unverified, "
@@ -1500,6 +1618,154 @@ def verdict_rule(path: str | Path, role: str, lines: Mapping[str, int] | None = 
             "based": int(lines.get("based", 0))}
 
 
+# ══ WP-S1: the measurement contract's inputs to v5e-score ═════════════════════════════════════════
+#: Where each view's decoded GOLD texts sit under `controls/<slice>/` (R11's per-view controls): the
+#: text view's `--gold` job, A6's `--sampler dv --gold` job, and the tree control's prints. M1's
+#: non-gold pass@32 reads an arm's draws against its OWN view's gold.
+GOLD_TEXT_SOURCES: Mapping[str, str] = {"text": "gold/draws.jsonl", "dv": "dv_gold/draws.jsonl",
+                                        "tree": "tree_gold/prints.jsonl"}
+#: the C1 companion's campaign-shaped subtree (M2), drawn by `tools/v6_draw_queue.py`
+COMPANION_DIR = ("aux", "c1")
+
+
+def load_gold_texts(path: str | Path) -> dict[str, str]:
+    """`{target: decoded gold text}` from a `--gold` draw job (`text`) or a tree control's
+    `prints.jsonl` (`printed`, status printed); {} when absent."""
+    p = Path(path)
+    if not p.is_file():
+        return {}
+    out: dict[str, str] = {}
+    for line in p.read_text("utf-8").splitlines():
+        if not line.strip():
+            continue
+        r = json.loads(line)
+        txt = r.get("text") if "text" in r else (r.get("printed") if r.get("status") == "printed" else None)
+        if txt is not None and r.get("target") is not None:
+            out.setdefault(str(r["target"]), str(txt))
+    return out
+
+
+def job_canvas(man: Mapping[str, Any]) -> int | None:
+    """The proof canvas a job drew on: its checkpoint's model tier's `Ly` (every v5e/v6 draw is on the
+    model's full canvas); None when the tier is not registered here."""
+    from scmd.model.scmd import TIERS
+    tier = TIERS.get(str((man.get("checkpoint") or {}).get("model_tier") or ""))
+    return None if tier is None or getattr(tier, "tree", False) else int(tier.ly)
+
+
+def contract_inputs(args: argparse.Namespace, camp: Path, pkey: str, pop: Mapping[str, Any],
+                    jobs: Sequence[Any], verdicts: Any, gate: Mapping[str, Any],
+                    vfiles: Sequence[Path] = ()) -> tuple[dict, list[Path]]:
+    """`(detail additions, input files)` for a stanza that declares `measurement_contract` (WP-S1):
+    the slice's strata (`--strata`, default `<campaign>/strata/<slice>.json`, refused for another
+    population; absent -> `strata_error`), A6's own strata (`strata/dv_<slice>.json`, its gold length),
+    the decoded gold texts per view (`--gold-texts` overrides the text view's), each non-ablated job's
+    `contract.JobStats` (`Job.contract`, one streaming pass over its draws), the C1 companion jobs
+    (`aux/c1/`, joined to the campaign's verdicts AND the companion's own, `aux/c1/verdicts/**`, where
+    the queue's C1 verify writes them) and the refreshed floor (`floor/<slice>/refresh/floor.json`).
+    Nothing here runs when the stanza does not declare the contract."""
+    from scmd.eval import contract as K
+    from scmd.eval import strata as ST
+    from scmd.eval.v5e_draw import read_draws
+    from scmd.eval.v5e_score import label_jobs, verdict_of
+
+    det: dict[str, Any] = {}
+    files: list[Path] = []
+    sp = Path(str(getattr(args, "strata", "") or "") or ST.strata_path(camp, pkey))
+    files.append(sp)
+    try:
+        det["strata"] = K.load_strata(sp, names_sha256=pop["sha"], slice_key=pkey)
+    except K.ContractError as exc:
+        det["strata"], det["strata_error"] = None, str(exc)
+    dvp = ST.strata_path(camp, pkey, "dv_")
+    if dvp.is_file():
+        files.append(dvp)
+        dv = K.load_strata(dvp, names_sha256=pop["sha"], slice_key=pkey)
+        det["dv_strata_gold_len"] = {t: int(r["gold_len"]) for t, r in dv["targets"].items()}
+        det["dv_vocab_size"] = dv.get("vocab_size")
+    base = camp / "controls" / pkey
+    gold_paths = {k: base / v for k, v in GOLD_TEXT_SOURCES.items()}
+    if str(getattr(args, "gold_texts", "") or ""):
+        gold_paths["text"] = Path(args.gold_texts)
+    gold = {k: load_gold_texts(p) for k, p in gold_paths.items()}
+    files += [p for p in gold_paths.values()]
+    strata = det["strata"]
+    if strata is not None:
+        for j in jobs:
+            if j.ablation is not None or not j.source_dir:
+                continue
+            kind = K.job_kind(j.manifest)
+            view = "dv" if kind == "dv" else "tree" if kind == "tree" else "text"
+            vocab = det.get("dv_vocab_size") if kind == "dv" else strata.get("vocab_size")
+            j.contract = K.job_stats(read_draws(Path(j.source_dir) / "draws.jsonl"),
+                                     verdict=lambda r: verdict_of(verdicts, r),
+                                     targets=strata["targets"], kind=kind, canvas=job_canvas(j.manifest),
+                                     vocab_size=vocab, core=list(j.manifest.get("core") or []),
+                                     gold_texts=gold[view], keep=pop["names"])
+    cdir = camp.joinpath(*COMPANION_DIR)
+    det["companion_jobs"] = []
+    if (cdir / "draws").is_dir():
+        # the companion's verdicts sit under ITS subtree (the queue's C1 verify writes aux/c1/verdicts/);
+        # it is joined to the union of the campaign's and its own
+        cvf = sorted((cdir / "verdicts").rglob("*.jsonl")) if (cdir / "verdicts").is_dir() else []
+        cver = verdicts
+        if cvf:
+            from scmd.lean.v5e_verify import read_verdicts
+            cver = read_verdicts([*vfiles, *cvf])[0]
+            files += cvf
+        cj = load_jobs(cdir, cver, population_sha=pop["sha"])
+        if cj:
+            label_jobs(cj, gate)
+            det["companion_jobs"] = cj
+            for j in cj:
+                files += [Path(j.source_dir) / "draws.jsonl", Path(j.source_dir) / "manifest.json"]
+    rp = refresh_floor_path(camp, pkey)
+    files.append(rp)
+    if rp.is_file():
+        fr = json.loads(rp.read_text("utf-8"))
+        if fr.get("population_sha") and fr["population_sha"] != pop["sha"]:
+            det["floor_refresh"] = None
+            det["floor_refresh_error"] = (f"{rp} was measured on population {str(fr['population_sha'])[:16]}, "
+                                          f"not {pop['sha'][:16]}")
+        else:
+            det["floor_refresh"] = fr
+    else:
+        det["floor_refresh"] = None
+    return det, files
+
+
+def contract_per_target(names: Sequence[str], floor_hit: set, detail: Mapping[str, Any],
+                        jobs: Sequence[Any]) -> list[dict[str, Any]]:
+    """`per_target_contract.jsonl` (WP-S1): per target its strata (bucket, gold length, twins), both
+    floors, and per job column (`per_target.jsonl`'s names) the contract's counts — `per_target.jsonl`
+    itself is untouched."""
+    strata = detail.get("strata") or {}
+    tg = strata.get("targets") or {}
+    rhit = set((detail.get("floor_refresh") or {}).get("reachable") or [])
+    out = []
+    for t in names:
+        st = tg.get(t)
+        rec: dict[str, Any] = {"target": t, "floor": t in floor_hit, "floor_refresh": t in rhit,
+                               "strata": None if st is None else {
+                                   "bucket": st["bucket"], "gold_len": st["gold_len"], "twin": st["twin"],
+                                   "module": st["module"], "n_gold_citations": len(st["gold_citations"])}}
+        for j in jobs:
+            if j.contract is None:
+                continue
+            s = j.contract.per_target.get(t)
+            if s is None:
+                continue
+            rec[f"{j.label}.seed{j.seed}.{j.checkpoint_key}"] = {
+                "n": s.n, "c": s.c, "c_nongold": None if s.c_nongold < 0 else s.c_nongold,
+                "nonterm": s.nonterm, "canvas_fill": s.canvas_fill, "eos": s.eos, "loops": s.loops,
+                "decode_errors": s.dec_err, "n_real_mean": round(sum(s.n_real) / s.n, 3) if s.n else None,
+                "nptr_mean": round(sum(s.nptr) / s.n, 3) if s.n else None,
+                "ptr_recall": round(s.rec_sum / s.rec_n, 6) if s.rec_n else None,
+                "ptr_precision": round(s.prec_sum / s.prec_n, 6) if s.prec_n else None}
+        out.append(rec)
+    return out
+
+
 def cmd_v5e_score(args: argparse.Namespace) -> int:
     """`v5e-score`; a `VerifyError` from the verdict layer (a sidecar that disagrees with its file's
     bytes, a two-part lookup two BASEs answered differently) is a refusal with its message, never a
@@ -1590,6 +1856,16 @@ def _cmd_v5e_score(args: argparse.Namespace) -> int:
                    cbase / f"{kind}.verdicts.jsonl"]
     inputs += [floor_p, tgc, tcc] + ([Path(bref)] if bref else [])
     inputs += sorted((camp / "ptr").glob("*.json")) if (camp / "ptr").is_dir() else []
+    # WP-S1: the measurement contract's inputs, read and hashed ONLY when the stanza declares it
+    from scmd.eval.v5e_score import CONTRACT_KEY
+    if gate.get(CONTRACT_KEY):
+        from scmd.eval.contract import ContractError
+        try:
+            cdet, cfiles = contract_inputs(args, camp, pkey, pop, jobs, verdicts, gate, vfiles)
+        except (ScoreError, ContractError) as exc:
+            raise SystemExit(f"v5e-score: {exc}") from exc
+        detail.update(cdet)
+        inputs += cfiles
     detail["provenance"] = provenance_of(inputs, root=camp)
     # S50 #20: the accept rule of every verdict file read (the stanza's `verify_citations` reads it)
     from scmd.eval.v5e_score import ACCEPT_RULE_KEY
@@ -1637,6 +1913,11 @@ def _cmd_v5e_score(args: argparse.Namespace) -> int:
     with open(out / "per_target.jsonl", "w", encoding="utf-8") as fh:
         for rec in per_target:
             fh.write(json.dumps(rec, sort_keys=True) + "\n")
+    if gate.get(CONTRACT_KEY):
+        # WP-S1: the contract's per-target table, BESIDE per_target.jsonl (which is untouched)
+        with open(out / "per_target_contract.jsonl", "w", encoding="utf-8") as fh:
+            for rec in contract_per_target(pop["names"], floor_hit, detail, jobs):
+                fh.write(json.dumps(rec, sort_keys=True) + "\n")
     summary = {"measurements": rows, "n_jobs": len(jobs), "verdict_files": [str(p) for p in vfiles],
                "conflicts": conflicts[:50], "population_sha": pop["sha"], "population_key": pkey,
                "population_final": pop["final"], "floor": str(floor_p) if floor else None}
@@ -1800,6 +2081,11 @@ def register(sub: Any) -> None:
                         "K/V once for the replicated example (same function, not bitwise; measured)")
     p.add_argument("--oom-halve", action="store_true",
                    help="X-064: on CUDA OOM re-draw the target at half the batch (recorded per draw)")
+    p.add_argument("--record-ids", action="store_true",
+                   help="Stage B / WP-S1 (M4): each flat, AR or A6 draw also records its canvas — "
+                        "`ids` cut after the first <eos>, n_pad_interior, steps_taken, and "
+                        "first_eos / n_eos / content_after_eos / eos_step when an <eos> exists "
+                        "(v5e_draw.id_fields; A6 adds ptr_consts, v5e_draw.dv_id_fields)")
     p.add_argument("--early-exit", action="store_true",
                    help="X-064: SamplerConfig.early_exit — stop a batch once every row's text up to "
                         "its first committed <eos> is final. EXACT (identical decoded draws and "
@@ -1892,12 +2178,26 @@ def register(sub: Any) -> None:
     p.add_argument("--host", default="", help="host config name for --reassemble-base (default: this host's)")
     p.set_defaults(func=cmd_v5e_verify)
 
+    p = sub.add_parser("v5e-strata", help="WP-S1: per-target gold length, D0/NEAR1 twins, module, gold "
+                                          "citations -> <campaign>/strata/<slice>.json")
+    p.add_argument("--view", required=True, help="the built view directory (Shard2 + splits.json)")
+    p.add_argument("--population", required=True, help="the committed population fixture")
+    p.add_argument("--population-key", action="append", default=[],
+                   help="a population of the fixture (repeatable; default every one it carries)")
+    p.add_argument("--campaign", required=True, help="writes <campaign>/strata/<prefix><slice>.json")
+    p.add_argument("--prefix", default="", choices=("", "dv_"),
+                   help="'' for the text view (flat, AR and tree arms), dv_ for A6's view (R11)")
+    p.set_defaults(func=cmd_v5e_strata)
+
     p = sub.add_parser("v5e-floor", help="[S43f]: the 15-tactic battery on the population, kernel mode")
     _oracle_args(p)
     p.add_argument("--population", default="")
     p.add_argument("--population-key", default="",
                    help="which entry of the fixture (default test1000; a v6 slice -> floor/<slice>/)")
     p.add_argument("--targets-from-draws", default="", help="DEVELOPMENT: the targets of a draw job")
+    p.add_argument("--battery", default="default", choices=sorted(BATTERIES),
+                   help="default: GAP-M7-007's 15 tactics (the decision's floor); refresh: WP-S1 M6's "
+                        "report-only second floor (grind, cat_disch, fun_prop, lia) into <floor>/refresh/")
     p.add_argument("--out", required=True, help="the floor directory")
     p.set_defaults(func=cmd_v5e_floor)
 
@@ -1945,6 +2245,13 @@ def register(sub: Any) -> None:
                         "--source sidecar --corrupt K's control.json; default "
                         "<campaign>/controls/<slice>/tree_corrupt/control.json). A tree arm is UNREAD "
                         "without one that accepts no near miss and answers every one")
+    p.add_argument("--strata", default="",
+                   help="WP-S1: the slice's v5e-strata document (default <campaign>/strata/<slice>.json); "
+                        "read only when the stanza declares measurement_contract")
+    p.add_argument("--gold-texts", default="",
+                   help="WP-S1: the decoded gold texts M1's non-gold pass@32 reads for the text view's arms "
+                        "(default <campaign>/controls/<slice>/gold/draws.jsonl; a v5e campaign: "
+                        "s43f_v1/controls/none/gold/draws.jsonl)")
     p.add_argument("--out", default="", help="default <campaign>/score")
     p.set_defaults(func=cmd_v5e_score)
 

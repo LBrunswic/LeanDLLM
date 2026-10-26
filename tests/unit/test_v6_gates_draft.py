@@ -141,6 +141,10 @@ def test_the_thresholds_are_the_decks_and_nothing_else_moved(draft, stage):
     assert t["bridge_reference"] == "s43f none e100" and t["bridge_arm"] in t["arms"]
     assert t["bridge_slice"] == t["primary_slice"] == "mathlib"
     assert t["gold_accept_frac_min"] == 0.99 and t["corrupt_accepted_max"] == 0
+    # WP-S1: the measurement contract is on, report-only, and the decision still reads the whole
+    # complement — "8+" is the maintainer's one-line change at signing, NOT taken here
+    assert t["measurement_contract"] == "s1/1" and t["decision_stratum"] == "all"
+    assert t["cluster_slices"] == ["init", "std", "ns_euler"]
 
 
 #: The `arms_by_tier` keys whose CONFIG lands with a later work package (2026-10-25): the tier string
@@ -429,7 +433,8 @@ def _verdict_meta(path, rule):
 def _draft_campaign(tmp_path, *, ref_sampler="l1seq/steps=512/T=0.7", ref_a1_offset=0,
                     with_controls=True, corrupt_accepts=0, sampler_of=None,
                     tree_control="default", solved=None, rule="on", draws_base=True, ptr=True,
-                    reads=(STAGE,), stage=STAGE, tree_corrupt="default", dv_controls="default"):
+                    reads=(STAGE,), stage=STAGE, tree_corrupt="default", dv_controls="default",
+                    slice_key="mathlib", contract=True, decision_stratum=None):
     """A synthetic one-seed v6 campaign on the mathlib slice: every labelled arm (`SOLVED`: the
     family a0/a1/a2/a4/a5/a6/a8 and the control a1b; 40 draws each, a5 and a6 under their own sampler
     classes), an
@@ -444,6 +449,13 @@ def _draft_campaign(tmp_path, *, ref_sampler="l1seq/steps=512/T=0.7", ref_a1_off
     (`READ_OF_STAGE`, or a `which` of `_checkpoint_record` directly: "mid" is the trunk's own
     epoch-E1 checkpoint); the jobs of several reads share one draws/ tree, as a real campaign's
     endpoints do. `stage` is the stanza the returned argv scores.
+
+    WP-S1: `slice_key` is the population the campaign is drawn over (mathlib, or a module-held-out
+    slice such as init — the bridge reads mathlib only), and `contract` writes the measurement
+    contract's inputs as the queue's jobs would: the slice's strata sidecar (`strata/<slice>.json`, gold
+    lengths across the four buckets, alternating twins, four modules), its refreshed floor
+    (`floor/<slice>/refresh/floor.json`) and the C1 companion of a0 and a1 (`aux/c1/draws/`, verified
+    into `aux/c1/verdicts/`). `decision_stratum` overrides the draft's in the campaign's gates copy.
 
     `rule` is the accept rule every verdict file's meta records (S50 #20: "on", "off", or None for
     no meta). Under "on" every draw record and verdict line carries a BASE digest (one per job), and
@@ -462,17 +474,19 @@ def _draft_campaign(tmp_path, *, ref_sampler="l1seq/steps=512/T=0.7", ref_a1_off
     sha = P.names_sha(names)
     gates = tmp_path / "gates.toml"
     # the synthetic campaign's own population replaces the draft's (filled from the real fixture)
-    text, n_sub = re.subn(r'(?m)^populations_sha = \{.*\}$',
-                          f'populations_sha = {{ mathlib = "{sha}", p2m = "", ns_euler = "", init = "", std = "" }}',
-                          text)
+    shas = ", ".join(f'{k} = "{sha if k == slice_key else ""}"' for k in ("mathlib", "p2m", "ns_euler", "init", "std"))
+    text, n_sub = re.subn(r'(?m)^populations_sha = \{.*\}$', f'populations_sha = {{ {shas} }}', text)
     assert n_sub == len(STAGES)
+    if decision_stratum is not None:
+        text, n_sub = re.subn(r'(?m)^decision_stratum = "all"', f'decision_stratum = "{decision_stratum}"', text)
+        assert n_sub == len(STAGES)
     text = text.replace('draw_hosts = ["node1"]', 'draw_hosts = ["h"]')
     gates.write_text(text, encoding="utf-8")
     # the carried mathlib entry: t000..t029 statement-identical, t030..t039 changed
     carry = [{"key": t, "stmt_identical": i < 30, "decl_uid_matched": i < 25} for i, t in enumerate(names)]
     fx = tmp_path / "pops.json"
     fx.write_text(json.dumps({"format": P.FORMAT_V6, "final": True,
-                              "populations": {"mathlib": {"names": names, "names_sha256": sha,
+                              "populations": {slice_key: {"names": names, "names_sha256": sha,
                                                           "const_ids": list(range(40)), "n": 40,
                                                           "view_id": "v" * 64,
                                                           "carry_entries": carry}}}))
@@ -511,12 +525,12 @@ def _draft_campaign(tmp_path, *, ref_sampler="l1seq/steps=512/T=0.7", ref_a1_off
     (camp / "verdicts").mkdir()
     (camp / "verdicts" / "all.jsonl").write_text("".join(json.dumps(v) + "\n" for v in verdicts))
     _verdict_meta(camp / "verdicts" / "all.jsonl", rule)
-    (camp / "floor" / "mathlib").mkdir(parents=True)
-    (camp / "floor" / "mathlib" / "floor.json").write_text(json.dumps(
+    (camp / "floor" / slice_key).mkdir(parents=True)
+    (camp / "floor" / slice_key / "floor.json").write_text(json.dumps(
         {"reachable": names[:4], "battery": [], "n_unverified": 0, "population_sha": sha,
-         "population_key": "mathlib"}))
+         "population_key": slice_key}))
     if with_controls:
-        cdir = camp / "controls" / "mathlib"
+        cdir = camp / "controls" / slice_key
         for kind in ("gold", "corrupt"):
             rows, vs = [], []
             for tname in names:
@@ -534,7 +548,7 @@ def _draft_campaign(tmp_path, *, ref_sampler="l1seq/steps=512/T=0.7", ref_a1_off
     if dv_controls is not None:
         # WP-P6: A6's view's controls, as `v5e-draw --sampler dv --gold` / `--gold-corrupt 4` on A6's
         # config write them (manifest `gold`, `view_id` A6's), verified under the stanza's rule
-        cdir = camp / "controls" / "mathlib"
+        cdir = camp / "controls" / slice_key
         spec = {"gold": (40, {}), "corrupt": (0, {})} if dv_controls == "default" else dv_controls
         for kind, (n_acc, over) in spec.items():
             rows, vs = [], []
@@ -551,17 +565,17 @@ def _draft_campaign(tmp_path, *, ref_sampler="l1seq/steps=512/T=0.7", ref_a1_off
             (cdir / f"dv_{kind}.verdicts.jsonl").write_text("".join(json.dumps(v) + "\n" for v in vs))
             _verdict_meta(cdir / f"dv_{kind}.verdicts.jsonl", rule)
     if tree_control is not None:
-        tdir = camp / "controls" / "mathlib" / "tree_gold"
+        tdir = camp / "controls" / slice_key / "tree_gold"
         tdir.mkdir(parents=True)
-        doc = (_tree_control(names, names_sha256=sha, citations=rule) if tree_control == "default"
-               else tree_control)
+        doc = (_tree_control(names, names_sha256=sha, citations=rule, population_key=slice_key)
+               if tree_control == "default" else tree_control)
         (tdir / "control.json").write_text(json.dumps(doc))
     if tree_corrupt is not None:
         # WP-P3: R11's other half, the tree view's corrupt control (None = absent, a dict = that doc)
-        tdir = camp / "controls" / "mathlib" / "tree_corrupt"
+        tdir = camp / "controls" / slice_key / "tree_corrupt"
         tdir.mkdir(parents=True)
-        doc = (_tree_corrupt_control(names, names_sha256=sha, citations=rule) if tree_corrupt == "default"
-               else tree_corrupt)
+        doc = (_tree_corrupt_control(names, names_sha256=sha, citations=rule, population_key=slice_key)
+               if tree_corrupt == "default" else tree_corrupt)
         (tdir / "control.json").write_text(json.dumps(doc))
     # the reference (v5e none, as [S43f]'s per_target.jsonl writes it): 40 draws, a1's own
     # solve count + `ref_a1_offset`, its floor t000 only
@@ -580,10 +594,66 @@ def _draft_campaign(tmp_path, *, ref_sampler="l1seq/steps=512/T=0.7", ref_a1_off
                 {"arm": "none", "seed": 1, "run_tier": _tier_of(arm), "ratio": 0.8, "pred_share": 0.08,
                  "gold_share": 0.1, "n_rows": 10, "n_real_masked": 100,
                  "checkpoint": _checkpoint_record(arm, "16")}))
+    if contract:
+        _contract_inputs(camp, names, sha, slice_key, rule=rule, reads=reads)
     argv = ["v5e-score", "--campaign", str(camp), "--gates", str(gates), "--stage", stage,
-            "--population", str(fx), "--population-key", "mathlib", "--r9", str(r9),
+            "--population", str(fx), "--population-key", slice_key, "--r9", str(r9),
             "--bridge-reference", str(ref), "--bridge-reference-sampler", ref_sampler]
     return argv, names
+
+
+#: WP-S1: the strata the synthetic campaign's targets carry — gold length by quarter (one per bucket),
+#: D0 twins on even indices, NEAR1 on two of three, four modules (the cluster bootstrap's clusters)
+def _strata_doc(names, sha, slice_key):
+    from scmd.eval import strata as ST
+    gl = lambda i: (5, 10, 20, 30)[i * 4 // len(names)]  # noqa: E731
+    tg = {t: {"row": i, "c": 9000 + i, "module": f"M{i % 4}", "gold_len": gl(i), "bucket": ST.bucket_of(gl(i)),
+              "nbase": gl(i), "twin": {"D0": i % 2 == 0, "NEAR1": i % 3 != 1},
+              "twin_class": {"D0": int(i % 2 == 0), "NEAR1": int(i % 3 != 1)}, "gold_citations": [1, 2]}
+          for i, t in enumerate(names)}
+    return {"format": ST.FORMAT, "slice": slice_key, "names_sha256": sha, "n_targets": len(names),
+            "view_id": TEXT_VIEW, "tokenizer_id": "t" * 64, "vocab_size": 2560, "order": list(names),
+            "targets": tg, "buckets": [list(b) for b in ST.BUCKETS], "twin_defs": ST.TWIN_RULE,
+            "train_rule": ST.TRAIN_RULE, "n_train": 99}
+
+
+def _contract_inputs(camp, names, sha, slice_key, *, rule, reads):
+    """The measurement contract's inputs as the queue's jobs write them (WP-S1): the strata sidecar, the
+    refreshed floor (it reaches t004, beyond the default floor's t000..t003), and the C1 companion of a0
+    and a1 at each read — its own texts, verified into aux/c1/verdicts/ (a0 solves 1 of 40, a1 2)."""
+    import json
+
+    from scmd.lean.v5e_verify import proof_sha
+    (camp / "strata").mkdir(parents=True, exist_ok=True)
+    (camp / "strata" / f"{slice_key}.json").write_text(json.dumps(_strata_doc(names, sha, slice_key)))
+    rf = camp / "floor" / slice_key / "refresh"
+    rf.mkdir(parents=True)
+    (rf / "floor.json").write_text(json.dumps({
+        "reachable": names[2:5], "battery": ["by grind", "by cat_disch", "by fun_prop", "by lia"],
+        "per_tactic": {"by grind": 3}, "population_sha": sha, "population_key": slice_key,
+        "n_unverified": 0, "battery_name": "refresh", "report_only": True}))
+    for arm, k in (("a0", 1), ("a1", 2)):
+        for read in reads:
+            ck = _checkpoint_record(arm, READ_OF_STAGE.get(read, read))
+            ep = ck["epochs_completed"]
+            bdg = "c1base0000000000" if rule == "on" else None
+            rows, vs = [], []
+            for t in names:
+                for j in range(40):
+                    txt = f":= c1 {arm} {ep} {t} {j}"
+                    rows.append({"target": t, "draw": j, "text": txt, "proof_sha": proof_sha(txt),
+                                 "decode_error": None, **({"base": bdg} if bdg else {})})
+                    vs.append({"target": t, "proof_sha": proof_sha(txt), "verdict": "accepted" if j < k else "rejected",
+                               **({"base": bdg} if bdg else {})})
+            _write_job(camp / "aux" / "c1" / "draws" / arm / "seed1" / f"epoch{ep}",
+                       rows, {"arm": "none", "seed": 1, "draw_identity": "h|cuda:0|c", "view_id": TEXT_VIEW,
+                              "population_sha": sha, "run_tier": _tier_of(arm), "checkpoint": ck,
+                              "sampler": {"class": "ConfidenceSampler", "steps": 32, "temperature": 0.7,
+                                          "schedule_domain": "eligible"}})
+            vd = camp / "aux" / "c1" / "verdicts" / arm / "seed1" / f"epoch{ep}"
+            vd.mkdir(parents=True, exist_ok=True)
+            (vd / f"{slice_key}.jsonl").write_text("".join(json.dumps(v) + "\n" for v in vs))
+            _verdict_meta(vd / f"{slice_key}.jsonl", rule)
 
 
 def _score(argv, out):
@@ -996,3 +1066,79 @@ def test_the_tree_control_must_run_under_the_stanzas_rule_and_population(tmp_pat
     d = tmp_path / "full"
     rc, rows = _score(_draft_campaign(d)[0], d / "o")
     assert "NOT checked" not in rows["eval.s50_tree_gold_accept_frac.mathlib"]["source"]
+
+
+# ══ WP-S1: the measurement contract's rows, emitted by v5e-score from the draft ═══════════════════
+#: The contract's required keys, slice by slice ([S50]'s spelling)
+CONTRACT_PER_SLICE = ("m1_pass32", "m1_nongold", "m4_diag", "m6_floor_refreshed", "m6_pass32_refreshed")
+
+
+def _contract_keys(draft, stage, slice_key):
+    """The draft's required contract keys a score over `slice_key` must emit: the slice's per-slice keys,
+    the slice-free ones, and the slice's cluster key on a cluster slice."""
+    low = stage.lower()
+    t = draft[stage]["thresholds"]
+    keys = {f"eval.{low}_{k}.{slice_key}" for k in CONTRACT_PER_SLICE}
+    keys |= {f"eval.{low}_m1_gain_8plus.{a}" for a in t["arms"] if a != "a0"}
+    keys |= {f"eval.{low}_m2_second_sampler", f"eval.{low}_m3_distinct_init"}
+    if slice_key in t["cluster_slices"]:
+        keys.add(f"eval.{low}_cluster_gain.{slice_key}")
+    return keys
+
+
+@pytest.mark.parametrize("stage", STAGES)
+def test_the_contract_keys_are_required_in_both_stanzas(draft, stage):
+    req = set(draft[stage]["required_measurements"])
+    low = stage.lower()
+    for sl in ("mathlib", "p2m", "ns_euler", "init", "std"):
+        assert _contract_keys(draft, stage, sl) <= req, sl
+    assert not any("_m3_runlevel" in k for k in req), "the run-level row is not required (one seed)"
+
+
+@pytest.mark.parametrize("slice_key", ["mathlib", "init"])
+def test_every_contract_key_is_emitted_on_mathlib_and_on_a_module_held_out_slice(draft, tmp_path, slice_key):
+    """The producer guard's template rule admits any dotted key (`f"eval.{x}.{y}"`), so each contract key
+    is held to its OWN emission: v5e-score over the draft, on the primary slice and on init (module-held-out:
+    its cluster row), emits every required contract key, each passing, with its definitions stated."""
+    argv, names = _draft_campaign(tmp_path, slice_key=slice_key)
+    rc, rows = _score(argv, tmp_path / "o")
+    want = _contract_keys(draft, STAGE, slice_key)
+    missing = sorted(want - set(rows))
+    assert not missing, missing
+    bad = {k: rows[k]["measured"] for k in want if rows[k]["verdict"] != "pass"}
+    assert not bad, bad
+    m1 = rows[f"eval.s50_m1_pass32.{slice_key}"]["measured"]["seed1"]
+    assert "NEAR1" in str(m1["definition"]["twin_defs"]) and m1["cells"]["8+"]["n_targets"] == 30
+    assert rows[f"eval.s50_m4_diag.{slice_key}"]["measured"]["seed1"]["a4"]["canvas"] == "n/a: no canvas"
+    m2 = rows["eval.s50_m2_second_sampler"]["measured"]
+    assert set(m2["by_arm"]) == {"a0.seed1", "a1.seed1"} and m2["by_arm"]["a1.seed1"]["gain_vs_a0"]["mean"] > 0
+    assert rows["eval.s50_m6_floor_refreshed.%s" % slice_key]["measured"]["only_refreshed"] == 1
+    g8 = rows["eval.s50_m1_gain_8plus.a4"]["measured"]
+    assert g8["family_size"] == 6 and g8["mean"] > 0
+    if slice_key == "init":
+        cg = rows["eval.s50_cluster_gain.init"]["measured"]
+        assert cg["a4"]["n_clusters"] == 4 and cg["a4"]["n_targets"] == 36
+        assert "eval.s50_bridge_pass" not in rows                  # the bridge reads mathlib only
+    assert rc == 0, sorted(k for k, r in rows.items() if r["verdict"] == "fail")
+
+
+def test_switching_the_decision_stratum_to_8plus_moves_only_the_decision_rows(tmp_path):
+    """Header (15): the maintainer's one-line change at signing. Every row of the draft's read is the
+    same under "all" and "8+" but the paired-gain and single-run rows, which then read the complement's
+    8+-token targets."""
+    import json as _json
+    out = {}
+    for ds in ("all", "8+"):
+        argv, _ = _draft_campaign(tmp_path / ds.replace("+", "p"), decision_stratum=ds)
+        rc, rows = _score(argv, tmp_path / ds.replace("+", "p") / "o")
+        root = str(tmp_path / ds.replace("+", "p"))
+        out[ds] = {k: _json.loads(_json.dumps((r["measured"], r["source"], r["verdict"])).replace(root, "<root>"))
+                   for k, r in rows.items() if k != "eval.s50_input_sha256"}
+    a, b = out["all"], out["8+"]
+    assert set(a) == set(b)
+    moved = sorted(k for k in a if a[k] != b[k])
+    decision = ("_paired_gain.", "_single_gain.", "_single_ci95.", "_single_p.", "_single_p_holm.",
+                "_single_verdict.")
+    assert moved and all(any(d in k for d in decision) for k in moved), moved
+    assert "30 8+-token complement targets" in b["eval.s50_single_gain.a4"][1]
+    assert b["eval.s50_single_verdict.a4"][0] == a["eval.s50_single_verdict.a4"][0] == "better"

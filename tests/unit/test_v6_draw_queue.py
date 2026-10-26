@@ -163,7 +163,8 @@ def test_slices_and_counts_follow_the_stanza(tmp_path):
 
 
 def test_the_parallel_companion_is_the_s43f_sampler_outside_the_scored_draws(tmp_path):
-    gpu, cpu, _ = _run(tmp_path)
+    # WP-S1: the parallel companion is drawn only when M2's companion asks for it (default c1)
+    gpu, cpu, _ = _run(tmp_path, "--m2-companion", "parallel")
     par = next(j for j in gpu["job"] if j["id"] == "draw-a0-s1-3x-mathlib-parallel")["argv"]
     assert _flag(par, "--sampler") == "confidence" and int(_flag(par, "--steps")) == 32
     assert "--syntax" not in par and "--max-take-per-step" not in par
@@ -614,3 +615,80 @@ def test_the_committed_v6_configs_are_accepted_as_they_ship(tmp_path):
         assert th["arms_by_tier"][tier] == label
         gpu, _cpu, _ = _run(tmp_path / label, config=REPO / "configs" / cfg, run=f"v6-{label}-s1")
         assert any(j["id"] == f"draw-{label}-s1-3x-mathlib" for j in gpu["job"])
+
+
+# ══ WP-S1: the measurement contract is turned on ═════════════════════════════════════════════════
+def _view_root() -> Path:
+    from scmd.common.paths import load_host_config
+    return Path(load_host_config("node1").shard_root)
+
+
+def test_the_contract_is_on_record_ids_strata_refreshed_floors_and_the_c1_companion(tmp_path):
+    """WP-S1: every model draw records its ids (M4); one v5e-strata job for the arm's view writes every
+    slice's strata; one refreshed floor per drawn slice (M6) beside the default floor; M2's companion
+    is C1 (eligible, steps 32) into aux/c1/ by default; every score waits on all of them."""
+    gpu, cpu, out = _run(tmp_path)
+    for j in gpu["job"]:
+        if "v5e-draw" in j["argv"]:
+            assert "--record-ids" in j["argv"], j["id"]
+    st = [j for j in cpu["job"] if "v5e-strata" in j["argv"]]
+    assert len(st) == 1 and st[0]["id"] == "strata-text_view"
+    a = st[0]["argv"]
+    assert _flag(a, "--view") == str(_view_root() / "corpus_v6b_ml_view") and "--prefix" not in a
+    assert _flag(a, "--campaign") == str(tmp_path / "camp") and _flag(a, "--population")
+    for s in SLICES:
+        f = next(j for j in cpu["job"] if j["id"] == f"floor-refresh-{s}")["argv"]
+        assert _flag(f, "--battery") == "refresh" and _flag(f, "--out").endswith(f"/floor/{s}/refresh")
+        sc = next(j for j in cpu["job"] if j["id"] == f"score-S50-{s}")
+        assert {"strata-text_view", f"floor-refresh-{s}", f"floor-{s}"} <= set(sc["after"]), sc["after"]
+    c1 = next(j for j in gpu["job"] if j["id"] == "draw-a0-s1-3x-mathlib-c1")["argv"]
+    assert _flag(c1, "--sampler") == "confidence" and int(_flag(c1, "--steps")) == 32
+    assert _flag(c1, "--schedule-domain") == "eligible" and "--syntax" not in c1 and "--record-ids" in c1
+    assert "/aux/c1/draws/a0/seed1/" in _flag(c1, "--out")
+    v = next(j for j in cpu["job"] if j["id"] == "verify-a0-s1-3x-mathlib-c1")
+    assert "/aux/c1/verdicts/" in _flag(v["argv"], "--out")
+    assert "verify-a0-s1-3x-mathlib-c1" in next(j for j in cpu["job"] if j["id"] == "score-S50-mathlib")["after"]
+    assert not any(j["id"].endswith("-parallel") for j in gpu["job"])
+    assert "MEASUREMENT CONTRACT (WP-S1)" in gpu["note"]
+    # a second arm on the same view: its strata and refreshed floors are already queued
+    _g2, cpu2, _ = _run(tmp_path, config=_cfg(tmp_path, "a1", "pilot40m-v6-a1.toml"), run="v6-a1-s1", out=out)
+    assert not [j for j in cpu2["job"] if "v5e-strata" in j["argv"] or j["id"].startswith("floor-refresh-")]
+
+
+@pytest.mark.parametrize("m2,want", [("both", {"-c1", "-parallel"}), ("parallel", {"-parallel"}),
+                                     ("c1", {"-c1"})])
+def test_the_m2_companion_choice(tmp_path, m2, want):
+    gpu, _cpu, _ = _run(tmp_path, "--m2-companion", m2)
+    got = {suf for suf in ("-c1", "-parallel") if any(j["id"].endswith(suf) for j in gpu["job"])}
+    assert got == want
+
+
+def test_the_tree_and_dv_views_get_their_own_strata_and_a_tree_draw_records_no_ids(tmp_path):
+    cfg = _cfg(tmp_path, "a4", "pilot40m-v6.toml", TREE)
+    gpu, cpu, out = _run(tmp_path, "--label", "a4", config=cfg)
+    d = next(j for j in gpu["job"] if j["id"] == "draw-a4-s1-3x-mathlib")["argv"]
+    assert "--record-ids" not in d                       # a tree draw records its tree
+    assert not any(j["id"].endswith("-c1") for j in gpu["job"])    # no ConfidenceSampler companion
+    st = [j for j in cpu["job"] if "v5e-strata" in j["argv"]]
+    assert len(st) == 1 and "--prefix" not in st[0]["argv"]          # the tree arm reads A0's view
+    dv = _cfg(tmp_path, "a6", "pilot40m-v6-dv.toml", '[data]\nview_id = "' + "d" * 64 + '"\n')
+    g6, c6, _ = _run(tmp_path, "--label", "a6", config=dv, run="v6-a6-s1", out=out)
+    assert "--record-ids" in next(j for j in g6["job"] if j["id"] == "draw-a6-s1-3x-mathlib")["argv"]
+    s6 = [j for j in c6["job"] if "v5e-strata" in j["argv"]]
+    assert len(s6) == 1 and s6[0]["id"] == "strata-dv_view" and _flag(s6[0]["argv"], "--prefix") == "dv_"
+    assert _flag(s6[0]["argv"], "--view") == str(_view_root() / "corpus_v6_ml_view_dv")
+
+
+def test_every_contract_command_parses_and_record_ids_is_admitted_where_it_is_drawn(tmp_path):
+    from scmd.eval import v5e_cli as V
+    from scmd.eval.cli import build_parser
+    gpu, cpu, _ = _run(tmp_path, "--m2-companion", "both")
+    ap = build_parser()
+    for j in gpu["job"] + cpu["job"]:
+        a = j["argv"]
+        if "scmd.eval.cli" not in a:
+            continue
+        args = ap.parse_args(a[a.index("scmd.eval.cli") + 1:])
+        if a[a.index("scmd.eval.cli") + 1] == "v5e-draw":
+            V.check_stageb_args(args)
+    assert any("v5e-strata" in j["argv"] for j in cpu["job"])

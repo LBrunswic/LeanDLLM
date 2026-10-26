@@ -167,6 +167,27 @@
 #       `populations_sha` are its names_sha256 (n = mathlib 961 / p2m 702 / ns_euler 267 / init 1,011 / std 1,157; ns_euler, init and std drawn by
 #       whole module under design A, mathlib and p2m carried). The bridge's population is unchanged: the
 #       same 793 statement-identical carried keys in the mathlib slice.
+# WP-S1, 2026-10-26 (the MEASUREMENT CONTRACT, scmd-science-audit-2026-10-24 §3.1) — NO THRESHOLD VALUE
+# MOVED AND NO DECISION ROW CHANGED:
+#   (14) `measurement_contract = "s1/1"` turns on v5e-score's REPORT-ONLY contract rows (scmd/eval/contract.py,
+#       v5e_score.contract_rows), read off inputs tools/v6_draw_queue.py now emits (--record-ids on every
+#       l1seq/AR/DV draw, one v5e-strata job per view, the refreshed floor, the C1 companion): per slice
+#       `m1_pass32` and `m1_nongold` (pass@32 by gold-length bucket 1-7 / 8-15 / 16-23 / >=24 / 8+ x novelty
+#       D0 / NEAR1 twin and non-twin, definitions stated, against the rows train-side in every split — an
+#       upper bound for A1/A1b/A8, which train on subsets; non-gold counts an accepted gold-text copy as a
+#       failure), `m4_diag` (canvas-fill / non-termination, <eos>, length ratio, pointer loops, decoder-side
+#       pointer recall and precision, by length; "n/a: no canvas" on the tree arm, disclosed), and M6's
+#       `m6_floor_refreshed` / `m6_pass32_refreshed` (grind, cat_disch, fun_prop, lia as a SECOND floor);
+#       per arm `m1_gain_8plus` (the 8+ SHADOW PRIMARY with its Holm p); `m2_second_sampler` (C1, aux/c1/);
+#       `m3_distinct_init` (vacuous with one seed — a run-level row `m3_runlevel.<arm>` appears only with
+#       >= 2 seeds and is not required); and `cluster_gain.<s>` (a MODULE-CLUSTER bootstrap) on
+#       `cluster_slices`. All report-only; a row whose input is missing (no strata, no refreshed floor) fails
+#       visibly, and n/a is a value, never a missing key.
+#   (15) `decision_stratum = "all"`: the decision reads the floor's complement exactly as before
+#       (`contract.decision_targets` is the identity). Switching it to "8+" (M1's primary: the 8+-token
+#       complement) is THE MAINTAINER'S ONE-LINE CHANGE AT SIGNING; it moves only the paired-gain and
+#       single-run rows (tests/unit/test_v6_gates_draft.py), and under it a missing strata sidecar leaves
+#       every arm UNREAD. NOT switched here.
 schema_version = 1
 
 [S50]
@@ -255,6 +276,17 @@ required_measurements = [
   "model.dv_perm_rel_err_fp64", "model.dv_perm_rel_err_fp32", "model.dv_bf16_argmax_agree",
   "noise.dv_tactic_atomic_frac", "noise.dv_couple_atomic_frac",
   # WP-H, X-087 (i): the deps_removed control on a0's checkpoint (`v5e-draw --ablation deps_removed`)
+  # WP-S1 (header (14)): the MEASUREMENT CONTRACT, report-only — M1 by length x novelty and non-gold,
+  # M4 diagnostics and M6's refreshed floor per slice; the 8+ shadow primary per arm; M2 and M3; the
+  # module-cluster bootstrap on the module-held-out slices
+  "eval.s50_m1_pass32.mathlib", "eval.s50_m1_pass32.p2m", "eval.s50_m1_pass32.ns_euler", "eval.s50_m1_pass32.init", "eval.s50_m1_pass32.std",
+  "eval.s50_m1_nongold.mathlib", "eval.s50_m1_nongold.p2m", "eval.s50_m1_nongold.ns_euler", "eval.s50_m1_nongold.init", "eval.s50_m1_nongold.std",
+  "eval.s50_m4_diag.mathlib", "eval.s50_m4_diag.p2m", "eval.s50_m4_diag.ns_euler", "eval.s50_m4_diag.init", "eval.s50_m4_diag.std",
+  "eval.s50_m6_floor_refreshed.mathlib", "eval.s50_m6_floor_refreshed.p2m", "eval.s50_m6_floor_refreshed.ns_euler", "eval.s50_m6_floor_refreshed.init", "eval.s50_m6_floor_refreshed.std",
+  "eval.s50_m6_pass32_refreshed.mathlib", "eval.s50_m6_pass32_refreshed.p2m", "eval.s50_m6_pass32_refreshed.ns_euler", "eval.s50_m6_pass32_refreshed.init", "eval.s50_m6_pass32_refreshed.std",
+  "eval.s50_m1_gain_8plus.a1", "eval.s50_m1_gain_8plus.a2", "eval.s50_m1_gain_8plus.a4", "eval.s50_m1_gain_8plus.a5", "eval.s50_m1_gain_8plus.a6", "eval.s50_m1_gain_8plus.a8",
+  "eval.s50_m2_second_sampler", "eval.s50_m3_distinct_init",
+  "eval.s50_cluster_gain.init", "eval.s50_cluster_gain.std", "eval.s50_cluster_gain.ns_euler",
   "eval.s50_deps_removed_ratio.a0"]
 do_not_proceed_if = """
 DRAFT — UNSIGNED. Nothing below binds until the maintainer signs it under a stage id the
@@ -370,6 +402,10 @@ holm = true                                                # Holm-Bonferroni ove
 decision_resamples = 10000
 decision_ci = 0.95
 decision_seed = 20261004
+# ── WP-S1 (header (14)-(15)): the MEASUREMENT CONTRACT — report-only rows (v5e_score.contract_rows); none decides
+measurement_contract = "s1/1"
+decision_stratum = "all"                                   # the decision reads the whole complement (contract.decision_targets is the identity). Switching to "8+" (M1's primary) is the maintainer's ONE-LINE change at signing: it moves only the paired-gain / single-run rows, and a missing strata sidecar then leaves every arm UNREAD. NOT switched.
+cluster_slices = ["init", "std", "ns_euler"]               # the module-held-out slices whose gains get a module-cluster bootstrap (eval.<stage>_cluster_gain.<slice>, n_clusters reported: ns_euler has 15)
 # ── WP-H: the verifier controls, per slice — the DECK's validity line (r4, A0's slide: "gold >= 0.99,
 # corrupt 0 accepted"). [S43h] declares no control bound (it ran none — the deck's own finding);
 # [S43f] measured gold 997/1,000 and every near miss rejected, so these bounds would have passed it.
@@ -480,6 +516,17 @@ required_measurements = [
   "model.dv_perm_rel_err_fp64", "model.dv_perm_rel_err_fp32", "model.dv_bf16_argmax_agree",
   "noise.dv_tactic_atomic_frac", "noise.dv_couple_atomic_frac",
   # WP-H, X-087 (i): the deps_removed control on a0's checkpoint (`v5e-draw --ablation deps_removed`)
+  # WP-S1 (header (14)): the MEASUREMENT CONTRACT, report-only — M1 by length x novelty and non-gold,
+  # M4 diagnostics and M6's refreshed floor per slice; the 8+ shadow primary per arm; M2 and M3; the
+  # module-cluster bootstrap on the module-held-out slices
+  "eval.s50b_m1_pass32.mathlib", "eval.s50b_m1_pass32.p2m", "eval.s50b_m1_pass32.ns_euler", "eval.s50b_m1_pass32.init", "eval.s50b_m1_pass32.std",
+  "eval.s50b_m1_nongold.mathlib", "eval.s50b_m1_nongold.p2m", "eval.s50b_m1_nongold.ns_euler", "eval.s50b_m1_nongold.init", "eval.s50b_m1_nongold.std",
+  "eval.s50b_m4_diag.mathlib", "eval.s50b_m4_diag.p2m", "eval.s50b_m4_diag.ns_euler", "eval.s50b_m4_diag.init", "eval.s50b_m4_diag.std",
+  "eval.s50b_m6_floor_refreshed.mathlib", "eval.s50b_m6_floor_refreshed.p2m", "eval.s50b_m6_floor_refreshed.ns_euler", "eval.s50b_m6_floor_refreshed.init", "eval.s50b_m6_floor_refreshed.std",
+  "eval.s50b_m6_pass32_refreshed.mathlib", "eval.s50b_m6_pass32_refreshed.p2m", "eval.s50b_m6_pass32_refreshed.ns_euler", "eval.s50b_m6_pass32_refreshed.init", "eval.s50b_m6_pass32_refreshed.std",
+  "eval.s50b_m1_gain_8plus.a1", "eval.s50b_m1_gain_8plus.a2", "eval.s50b_m1_gain_8plus.a4", "eval.s50b_m1_gain_8plus.a5", "eval.s50b_m1_gain_8plus.a6", "eval.s50b_m1_gain_8plus.a8",
+  "eval.s50b_m2_second_sampler", "eval.s50b_m3_distinct_init",
+  "eval.s50b_cluster_gain.init", "eval.s50b_cluster_gain.std", "eval.s50b_cluster_gain.ns_euler",
   "eval.s50b_deps_removed_ratio.a0"]
 do_not_proceed_if = """
 DRAFT — UNSIGNED. Nothing below binds until the maintainer signs it under a stage id the
@@ -595,6 +642,10 @@ holm = true                                                # Holm-Bonferroni ove
 decision_resamples = 10000
 decision_ci = 0.95
 decision_seed = 20261004
+# ── WP-S1 (header (14)-(15)): the MEASUREMENT CONTRACT — report-only rows (v5e_score.contract_rows); none decides
+measurement_contract = "s1/1"
+decision_stratum = "all"                                   # the decision reads the whole complement (contract.decision_targets is the identity). Switching to "8+" (M1's primary) is the maintainer's ONE-LINE change at signing: it moves only the paired-gain / single-run rows, and a missing strata sidecar then leaves every arm UNREAD. NOT switched.
+cluster_slices = ["init", "std", "ns_euler"]               # the module-held-out slices whose gains get a module-cluster bootstrap (eval.<stage>_cluster_gain.<slice>, n_clusters reported: ns_euler has 15)
 # ── WP-H: the verifier controls, per slice — the DECK's validity line (r4, A0's slide: "gold >= 0.99,
 # corrupt 0 accepted"). [S43h] declares no control bound (it ran none — the deck's own finding);
 # [S43f] measured gold 997/1,000 and every near miss rejected, so these bounds would have passed it.
