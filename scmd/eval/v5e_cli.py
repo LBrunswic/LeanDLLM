@@ -1118,6 +1118,13 @@ class BaseResolver:
         return out
 
 
+def _packing_meta(args: argparse.Namespace) -> dict[str, str]:
+    """WP-S3: a verdict meta names its packing only when it is not the default, so a default run's
+    meta keeps the pre-WP-S3 keys (the verdict lines are the same bytes in every mode)."""
+    pk = str(getattr(args, "packing", "module") or "module")
+    return {} if pk == "module" else {"packing": pk}
+
+
 def cmd_v5e_verify(args: argparse.Namespace) -> int:
     from scmd.eval.v5e_draw import read_draws
     from scmd.lean import v5e_verify as VV
@@ -1159,9 +1166,11 @@ def cmd_v5e_verify(args: argparse.Namespace) -> int:
                     max_requests=int(args.max_requests),
                     max_per_module=int(args.max_per_module),
                     timeout_verdict=args.timeout_verdict, progress=_log, memory=memory,
-                    audit_mode=str(args.audit_mode), rewrite=_rewrite(args, pins))
+                    audit_mode=str(args.audit_mode), rewrite=_rewrite(args, pins),
+                    packing=str(getattr(args, "packing", "module") or "module"))
     VV.write_verdicts(args.out, res, pins.as_dict(),
-                      extra={"draws": [str(p) for p in args.draws], "n_draw_records": len(draws),
+                      extra={**_packing_meta(args),
+                             "draws": [str(p) for p in args.draws], "n_draw_records": len(draws),
                              "n_decode_errors": sum(1 for d in draws
                                                     if d.get("text") is None and not d.get("excluded")),
                              "n_excluded": sum(1 for d in draws if d.get("excluded")),
@@ -1357,11 +1366,12 @@ def cmd_v5e_floor(args: argparse.Namespace) -> int:
     cands = [(tg[k], f":= {t}") for k, _ in pairs for t in bat]
     res = VV.verify(cands, check=check, max_requests=int(args.max_requests),
                     max_per_module=int(args.max_per_module), progress=_log, memory=memory,
-                    audit_mode=str(args.audit_mode))
+                    audit_mode=str(args.audit_mode),
+                    packing=str(getattr(args, "packing", "module") or "module"))
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     VV.write_verdicts(out / "verdicts.jsonl", res, pins.as_dict(),
-                      extra={"battery": list(bat), "memory": memory.as_dict(),
+                      extra={"battery": list(bat), **_packing_meta(args), "memory": memory.as_dict(),
                              "audit_mode": str(args.audit_mode),
                              # the battery has no BASE (a constant tactic word): the pre-S50 rule
                              "citations": "off"})
@@ -2029,6 +2039,15 @@ def _oracle_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--max-requests", type=int, default=20000)
     p.add_argument("--max-per-module", type=int, default=256,
                    help="candidates of one module per rowcheck call (its worker's timeout is 3w+600 s)")
+    p.add_argument("--packing", choices=("module", "heavy"), default="module",
+                   help="WP-S3: which module chunks share a rowcheck call (scmd.lean.v5e_verify.PACKINGS). "
+                        "`module` (default, unchanged): (family, module) order, a new call at each repeated "
+                        "module, so a slow module's chunk can run alone on one worker. `heavy`: first-fit "
+                        "decreasing by chunk size, so big chunks of different modules share calls. Chunk "
+                        "size (--max-per-module, hence each worker's 3w+600 s budget), one family per call "
+                        "and --max-requests hold in both; the verdict file is the same bytes in both; calls "
+                        "stay sequential (more in flight would contend for the workers' slice and CPU, and "
+                        "contention can turn a candidate near its budget into a timeout)")
     p.add_argument("--python", default="", help="the interpreter scmd-bench runs under")
 
 
