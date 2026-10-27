@@ -50,7 +50,9 @@ CHANCE_ENTRY = 1 / 6
 #: global-0.1 control (cross-attention follows `init_std`). GAP-M3-006's other localisation control —
 #: the cross-attention x5 after construction — IS the shipped case now.
 DIAGNOSTICS = {"shipped": {}, "pre_r21": {"cross_att_init_std": None},
-               "init_0.1": {"init_std": 0.1, "cross_att_init_std": None}}
+               "init_0.1": {"init_std": 0.1, "cross_att_init_std": None},
+               # X-092 (2026-10-27): the cross-attention one notch past R21's 0.1, the escape sweep's third arm
+               "xatt_0.2": {"cross_att_init_std": 0.2}}
 #: The entry-pointer floor, the toy's own measure: 3 x chance = 0.5, the threshold GAP-M3-006's strict
 #: xfail asserted, kept rather than fitted to the new reading, so a regression to the saddle fails it
 #: and a toy that gets easier does not move it. THE MARGIN, AND WHAT IT DOES NOT COVER, measured
@@ -88,16 +90,19 @@ def _eval(m, b) -> dict:
     return out
 
 
-def run_smoke(case: str = "shipped", seed: int = 0, steps: int = STEPS) -> dict:
+def run_smoke(case: str = "shipped", seed: int = 0, steps: int = STEPS, reads: tuple[int, ...] = ()) -> dict:
     n_threads = torch.get_num_threads()
     torch.set_num_threads(1)      # a 0.34M model: more threads only contend on a loaded host
     try:
-        return _run(case, seed, steps)
+        return _run(case, seed, steps, reads)
     finally:
         torch.set_num_threads(n_threads)
 
 
-def _run(case: str, seed: int, steps: int) -> dict:
+def _run(case: str, seed: int, steps: int, reads: tuple[int, ...] = ()) -> dict:
+    """`reads` (X-092): the held-out pointer accuracies at those steps too, under `"reads"`. A read is a
+    no-grad forward in eval mode on the fixed held-out batch and draws from no generator, so the
+    trajectory — every later loss and the final `after` — is the run without it (tested)."""
     import time
 
     t0 = time.monotonic()
@@ -114,18 +119,27 @@ def _run(case: str, seed: int, steps: int) -> dict:
     before = _eval(m, held)
     m.train()
     losses = []
-    for _ in range(steps):
+    at = {}
+    want = set(int(r) for r in reads)
+    for step in range(1, steps + 1):
         terms = obj.terms(m, _batch(rng, BATCH, m.cfg.v_out))
         loss = terms.loss_sum / terms.denom
         opt.zero_grad()
         loss.backward()
         opt.step()
         losses.append(float(loss.detach()))
+        if step in want and step < steps:
+            m.eval()
+            at[step] = _eval(m, held)
+            m.train()
     m.eval()
     after = _eval(m, held)
     k = 50
-    return {"case": case, "loss_first": sum(losses[:k]) / k, "loss_last": sum(losses[-k:]) / k,
-            "before": before, "after": after, "r9": r9, "seconds": round(time.monotonic() - t0, 1)}
+    out = {"case": case, "loss_first": sum(losses[:k]) / k, "loss_last": sum(losses[-k:]) / k,
+           "before": before, "after": after, "r9": r9, "seconds": round(time.monotonic() - t0, 1)}
+    if want:
+        out["reads"] = {**at, **({steps: after} if steps in want else {})}
+    return out
 
 
 @pytest.fixture(scope="module")
@@ -165,6 +179,17 @@ def test_a_global_init_of_0_1_also_learns_it_so_r9_does_not_block_the_content_po
     r = run_smoke("init_0.1")
     assert r["r9"]["bracketed"] == 1.0
     assert r["after"]["entry"] >= ENTRY_FLOOR, r
+
+
+@pytest.mark.cpu_int
+def test_an_intermediate_read_does_not_move_the_trajectory():
+    """X-092's instrument reads the entry pointer at several steps of ONE run; that is only the run
+    without reads if a read draws nothing and changes nothing. 120 steps with reads at 40 and 80 against
+    the same run without: every loss and the final accuracies equal, bitwise."""
+    a = run_smoke("shipped", seed=3, steps=120)
+    b = run_smoke("shipped", seed=3, steps=120, reads=(40, 80, 120))
+    assert a["after"] == b["after"] and a["loss_first"] == b["loss_first"] and a["loss_last"] == b["loss_last"]
+    assert sorted(b["reads"]) == [40, 80, 120] and b["reads"][120] == b["after"]
 
 
 if __name__ == "__main__":
