@@ -293,9 +293,10 @@ class Plan:
     ptr_temperature: float
     ptr_slots_min: int
     notes: list[str] = field(default_factory=list)
-    #: WP-S3: `v5e-verify --packing` for the read's verify jobs; `module` (the default) adds no flag, so a
-    #: default queue is the same bytes as before
-    verify_packing: str = "module"
+    #: WP-S3: `v5e-verify --packing` for the read's verify jobs. `heavy` is the default since 2026-10-27
+    #: (E1 and E2: verdict-identical to the campaigns' verifications, byte-identical files, no rise in
+    #: timeouts; 1.88x / 1.48x faster); `module`, the old plan, adds no flag
+    verify_packing: str = "heavy"
     #: WP-S4: `v5e-verify --bisect`; `sequential` (the default) adds no flag
     verify_bisect: str = "sequential"
     #: WP-S4 (ii): `v5e-verify --bisect-arity`; 2 (the default) adds no flag
@@ -722,8 +723,9 @@ def resolve(a: argparse.Namespace) -> Plan:
 
 # ══ jobs ═════════════════════════════════════════════════════════════════════════════════════════
 def _packing(p: Plan) -> list[str]:
-    """WP-S3/WP-S4: `--packing <mode>` / `--bisect <mode>` on a verify job, or nothing for the defaults
-    (`module`, `sequential`): byte-identical queues until the launcher's defaults are set."""
+    """WP-S3/WP-S4: `--packing` / `--bisect` / `--bisect-arity` on a verify job, each omitted when it is
+    `v5e-verify`'s own default (`module`, `sequential`, 2). The launcher's packing default is `heavy`
+    since 2026-10-27, so its jobs carry `--packing heavy`."""
     return (([] if p.verify_packing == "module" else ["--packing", p.verify_packing])
             + ([] if p.verify_bisect == "sequential" else ["--bisect", p.verify_bisect])
             + ([] if p.verify_bisect_arity == 2 else ["--bisect-arity", str(p.verify_bisect_arity)]))
@@ -1130,8 +1132,10 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--no-bridge", action="store_true")
     ap.add_argument("--r9", default="", help="v5e-score --r9 {arm: bool} (R9 at construction)")
     ap.add_argument("--verify-jobs", type=int, default=6)
-    ap.add_argument("--verify-packing", choices=("module", "heavy"), default="module",
-                    help="WP-S3: the verify jobs' `v5e-verify --packing` (`module`, the default, adds no flag)")
+    ap.add_argument("--verify-packing", choices=("module", "heavy"), default="heavy",
+                    help="WP-S3: the verify jobs' `v5e-verify --packing`. `heavy` (the default since "
+                         "2026-10-27, after E1/E2 showed it verdict-identical with no timeout rise) packs big "
+                         "module chunks together; `module` is the old plan and adds no flag")
     ap.add_argument("--verify-bisect", choices=("sequential", "shared"), default="sequential",
                     help="WP-S4: the verify jobs' `v5e-verify --bisect` (`sequential`, the default, adds no flag)")
     ap.add_argument("--verify-bisect-arity", type=int, default=2,
