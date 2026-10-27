@@ -1,0 +1,47 @@
+schema = 1
+name = "2026-10-27-third-gpu1-x074-s1"
+created_at = "2026-10-27T12:05:00.000Z"
+until = "2026-10-29T12:00:00.000Z"
+host_id = "ws-rtx5080-third-gpu1"
+cuda_visible_devices = "1"
+
+note = """
+2026-10-27, orchestrator b4b5d23f, on the maintainer's ruling "Move X-074 s1 to third GPU1" (2026-10-27): TRM finished on
+third GPU1 at 11:37Z, and on top GPU1 X-074 s1 would wait for X-072 s2 (~Wed 28 03:00Z [d]). A copy of 2026-10-24-top-gpu1-x074-s1
+re-placed on ws-rtx5080-third GPU1: name, created_at, host_id, the /home/ladmin -> /home/jiaming paths, the smoke's run id, and the
+deadlines change; the config, seed and code (6c5e448 + this file) do not. The top GPU1 chain launcher was DISARMED (12:03Z) so it
+cannot also start there. ws-rtx5080-third is unstable (abrupt stops 2026-10-16, twice 2026-10-23): resumable, loses <= 1 epoch.
+Estimate [d]: X-072 s1 measured 736 ms/step on third GPU0 (a flat diffusion arm); AR at 693 ms/step on a 4090 x 1.313 ~ 910 ms/step
+x 252,300 ~ 64 h -> ~Fri 2026-10-30 04:00Z. THE ORIGINAL TEXT FOLLOWS.
+
+2026-10-24, orchestrator 8134b68f, under the maintainer's "you chose the next training" (2026-10-22), at the request of the
+WP-M/science session (Stage C, audit 3.4 G-C1): X-074 is the missing cell of the 2x2 output representation x generation order —
+X-066 flat-diffusion, X-067 tree-diffusion, X-068 tree-AR, X-074 flat-AR — and the first AR reading at pass@32+ since R4.
+configs/ar40m-v5e.toml: natural AR as RULED 2026-10-13 (objective.ar_scoring = "natural"), matched_pair_diff vs X-066 =
+pad_weight, eos_terminator, ar_scoring. Pre-flight MEASURED 2026-10-13 on node1's 4090 (65c0229, run x074-preflight-ar):
+9.00 GB peak, 693.3 ms/step. DISCLOSURES the read must carry: natural AR scores a SHORTER task than the diffusion arm (no pad
+tail); the AR sampler cannot use the l1 grammar; so a flat-AR vs flat-diffusion difference is read as the SYSTEM, not the order
+alone (as K7). Draws (later, not in this queue): each seed on the 4090 that drew the matching X-066 seed (s1 node1, s2
+ws-rtx4090), n = 160 on test1000, `v5e-draw --sampler ar`, scored through an explicit-pairing scorer (v5e-score keys on the D7
+arm `none` and cannot tell X-074 from X-066). Every cut is bitwise-resumable and loses <= 1 epoch.
+ON top GPU1 (RTX 5080, 16 GB: 9.00 GB measured on a 4090 leaves room), after X-072 s2 reaches epoch 100 (~Wed 2026-10-28
+03:00Z [d]) via orch-tt-5080-chain.sh. First a 400-step GPU smoke on this card (on_fail = stop). Estimate: 693.3 ms/step [m, 4090]
+x 1.313 (fleet-gpu-rates) ~ 910 ms/step x 252,300 ~ 64 h [d] -> ~Sat 2026-10-31 19:00Z.
+"""
+
+[[job]]
+id = "tt-gpusmoke-ar-third-gpu1"
+title = "X-074 matched flat AR: 400-step GPU smoke (own run id)"
+needs_gpu = false
+timeout_s = 3600
+on_fail = "stop"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/jiaming/miniconda3/envs/scmd/bin/python", "tools/run_until.py", "--deadline", "2026-10-28T12:00:00Z", "--stop-file", "/home/jiaming/scmd/pm/tree-train.STOP", "--rss-log", "/home/jiaming/scmd/pm/tt-gpusmoke-ar-third-gpu1.rss.json", "--", "/home/jiaming/miniconda3/envs/scmd/bin/python", "-m", "scmd.train.run", "--config", "configs/ar40m-v5e.toml", "--run-id", "tt-gpusmoke-ar-third-gpu1", "--set", "seed=1", "--steps", "400"]
+
+[[job]]
+id = "x074-ar-s1"
+title = "X-074 matched flat AR (natural), seed 1, 100 epochs (resumable)"
+after = ["tt-gpusmoke-ar-third-gpu1"]
+needs_gpu = false
+timeout_s = 500000
+on_fail = "continue"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/jiaming/miniconda3/envs/scmd/bin/python", "tools/run_until.py", "--deadline", "2026-11-04T00:00:00Z", "--stop-file", "/home/jiaming/scmd/pm/tree-train.STOP", "--rss-log", "/home/jiaming/scmd/pm/x074-ar-s1.rss.json", "--", "/home/jiaming/miniconda3/envs/scmd/bin/python", "-m", "scmd.train.run", "--config", "configs/ar40m-v5e.toml", "--run-id", "x074-ar-s1", "--set", "seed=1", "--resume"]
