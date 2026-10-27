@@ -801,10 +801,13 @@ class VerifyResult:
 #: file's bytes do not depend on the mode. Only WHICH chunks share a call differs:
 #:   * `module` (the default, unchanged): chunks in (family, module) order, a new call whenever the next
 #:     chunk's module is already in the current call. A module with k chunks fills k consecutive calls,
-#:     and since a call ends with its slowest module, a slow module's 256-chunk runs alone on one worker
-#:     while the other job slots idle — measured on the K7 campaign's tree/seed1 verify (102,216 distinct,
-#:     653 modules, 107 calls): ~70 min per call through CategoryTheory.Yoneda, Combinatorics.*,
-#:     Computability.RE and Data.Ordmap.Ordset against ~2 min elsewhere.
+#:     and a call ends with its slowest module, so the other job slots can idle behind one chunk. Measured
+#:     (WP-S3 E1): [S43f]'s lean_core seed-1 e100 job, which needed no bisect, verifies in 71 calls /
+#:     3,494 s under `module` and 5 calls / 1,857 s under `heavy`, verdict files byte-identical.
+#:     ERRATUM (2026-10-27): WP-S3 first attributed the K7 tree/seed1 verify's long calls (102,216
+#:     distinct, 107 calls, 77,255 s) to slow modules. They were not: 63,022 s of that job was
+#:     `check_bisect` narrowing six modules' kernel-HANGING candidates (a hang costs its worker's 3w+600 s
+#:     at every bisect level), which no packing changes; its 107 top-level calls took 13,851 s in all.
 #:   * `heavy`: first-fit decreasing by chunk size — each chunk, largest first (ties in `module` order),
 #:     joins the first call of its family that holds no chunk of its module and has room. Big chunks of
 #:     DIFFERENT modules share calls, so their slow stretches overlap across the job's worker slots, and
