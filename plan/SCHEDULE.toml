@@ -18,10 +18,10 @@
 # Times are UTC ISO-8601. `basis` is mandatory: measured / sibling / design estimate / derived.
 
 [meta]
-generated_at = "2026-10-26T06:00:00Z"
-horizon_start = "2026-10-26T00:00:00Z"
-horizon_end   = "2026-11-02T12:00:00Z"
-now           = "2026-10-26T06:00:00Z"
+generated_at = "2026-10-27T10:15:00Z"
+horizon_start = "2026-10-27T00:00:00Z"
+horizon_end   = "2026-11-03T12:00:00Z"
+now           = "2026-10-27T10:15:00Z"
 
 [[campaign]]
 key = "treetrain"
@@ -41,11 +41,11 @@ question = "Contraction regularizers on TRM's recursive operator, Sudoku-Extreme
 [[lane]]
 id = "node1:0"
 label = "node1 · RTX 4090"
-note = "K7 r2 → X-068 s1 (K8) → Stage B"
+note = "Stage B (since 01:41Z) → gen-1?"
 [[lane]]
 id = "ws-rtx4090:0"
 label = "ws-rtx4090 · RTX 4090"
-note = "X-068 s2 → X-066 s2, X-068 s2 draws → Stage B"
+note = "X-074 s2 (since 02:04Z)"
 [[lane]]
 id = "ws-rtx5080-top:0"
 label = "top · 5080 GPU0"
@@ -69,61 +69,6 @@ note = "the maintainer's workstation; powers off under sustained GPU load (2026-
 
 # ── 2026-10-24 14:45Z (orchestrator 8134b68f). K7 X-067 s1 drawn. The maintainer: K7/K8 tail first on ws-rtx4090, X-068 at
 #    preorder. The tail is split across both 4090s; Stage B (WP-M) follows from ~Wed 28.
-
-[[block]]
-lane = "node1:0"
-campaign = "treetrain"
-job = "K7: X-067 s2 tree draw"
-exp = "X-067"
-what = "the r2 queue's third job"
-state = "running"
-start = "2026-10-26T00:00:00Z"
-end   = "2026-10-27T14:00:00Z"
-basis = "sibling: X-067 s1's 25.3 h"
-
-[[block]]
-lane = "node1:0"
-campaign = "treetrain"
-job = "K8: X-068 s1 draw (preorder) — swapped in for X-066 s2"
-exp = "X-068"
-what = "orch-k7-swap.sh launches 2026-10-24-node1-k8-x068-s1 (2021578); YOUR RULINGS 10-24: tail first, preorder"
-state = "committed"
-start = "2026-10-27T14:00:00Z"
-end   = "2026-10-28T15:00:00Z"
-basis = "design: the tree rate (causal decode unmeasured)"
-
-[[block]]
-lane = "node1:0"
-campaign = "stageb"
-job = "X-090 Stage B (WP-M): P0 replay + pilot, then the 51-job screen; CPU verify beside it"
-exp = "X-090"
-what = "2026-10-28-node1-stageb-draws (88 jobs) + -verify (51 CPU jobs), code from the frozen checkout LeanDLLM-sb-7972732; schema 2, committed on main 834a42a; orch-stageb-chain.sh (armed 16:14Z) launches both supervisors from the main checkout when the K8 X-068 s1 draw is terminal"
-state = "committed"
-start = "2026-10-28T15:00:00Z"
-end   = "2026-10-31T12:00:00Z"
-basis = "WP-M's estimate [d] from existing manifests"
-
-[[block]]
-lane = "ws-rtx4090:0"
-campaign = "treetrain"
-job = "K7/K8 tail: X-066 s2 flat, then X-068 s2 (preorder)"
-exp = "X-066 / X-068"
-what = "2026-10-24-ws4090-k7-tail (2021578), chain-armed on X-068 s2's epoch 100"
-state = "running"
-start = "2026-10-26T00:00:00Z"
-end   = "2026-10-28T23:30:00Z"
-basis = "derived: ~48 h + ~25 h at the measured rates"
-
-[[block]]
-lane = "ws-rtx4090:0"
-campaign = "treetrain"
-job = "X-074 flat AR s2 (train; preemptible for Stage B overflow)"
-exp = "X-074"
-what = "2026-10-24-ws4090-x074-s2 (6c5e448), started by orch-ws-x074-chain.sh when the K7/K8 tail is terminal"
-state = "committed"
-start = "2026-10-28T23:30:00Z"
-end   = "2026-10-31T00:00:00Z"
-basis = "measured 693.3 ms/step (4090 pre-flight) x 252,300 ~ 48.6 h"
 
 [[block]]
 lane = "ws-rtx5080-top:0"
@@ -159,39 +104,52 @@ end   = "2026-10-30T19:00:00Z"
 basis = "measured 693.3 ms/step on a 4090 x 1.313 (5080) x 252,300 ~ 64 h"
 
 [[block]]
-lane = "ws-rtx5080-third:0"
-campaign = "trm"
-job = "TRM A9_s0 (line A7→A9; A7 done 23:28Z), then A8 or A10: A3_s0 / a c1f4326 pair / A8 or A10, evals in gaps"
-exp = "TRM (outside LeanDLLM)"
-what = "orch-trm-watch.v3.sh + orch-trm-p2.v2/p3/p4.sh + orch-trm-lappush.sh on node1; checkouts cfb15be/915a7ac/c1f4326/0e972b6 on third"
+lane = "node1:0"
+campaign = "stageb"
+job = "X-090 Stage B (WP-M): P0 replay + pilot, then the screen; CPU verify beside it"
+exp = "X-090"
+what = "2026-10-28-node1-stageb-draws (88 jobs) + -verify (51), launched 01:41Z by orch-stageb-chain.sh when K8 X-068 s1 was terminal; 46/88 draw jobs ok, 9/51 verifies ok at 10:06Z"
 state = "running"
-start = "2026-10-26T00:00:00Z"
-end   = "2026-10-27T08:00:00Z"
-basis = "derived: the TRM session's per-arm figures (~3 h train + ~2 h post) at measured 5080 speeds"
+start = "2026-10-27T01:41:00Z"
+end   = "2026-10-28T18:00:00Z"
+basis = "derived: 42 remaining screen jobs x the measured ~26-70 min per screen job"
+
+[[block]]
+lane = "ws-rtx4090:0"
+campaign = "treetrain"
+job = "X-074 flat AR s2 (train)"
+exp = "X-074"
+what = "2026-10-24-ws4090-x074-s2 (6c5e448), launched 02:04Z by orch-ws-x074-chain.sh when the K7/K8 tail was terminal"
+state = "running"
+start = "2026-10-27T02:04:00Z"
+end   = "2026-10-29T02:40:00Z"
+basis = "measured 693.3 ms/step (4090 pre-flight) x 252,300 ~ 48.6 h"
 
 [[block]]
 lane = "ws-rtx5080-third:1"
 campaign = "trm"
-job = "TRM A5_s0 full-test eval (A1_s0 done 00:13Z; A4/A6 line done 23:18Z), then A8 or A10; earlier: a c1f4326 pair, then A8 or A10; evals in gaps"
+job = "TRM A10_s0 (last of 18; commit 0e972b6)"
 exp = "TRM (outside LeanDLLM)"
-what = "seed-2 queue COMPLETE 05:01Z; phase-2/3/4 schedulers share busy flags"
+what = "orch-trm-p4.sh launched it 06:22Z after A8_s0"
 state = "running"
-start = "2026-10-26T00:00:00Z"
-end   = "2026-10-27T03:00:00Z"
-basis = "derived: A2_s0 took 3 h 57 min launch-to-synced on this card; the A1_s0/A5_s0 evals wait for the laptop (their checkpoints are there)"
+start = "2026-10-27T00:00:00Z"
+end   = "2026-10-27T12:00:00Z"
+basis = "sibling: A8_s0 took ~5 h launch-to-synced on this card"
+
 
 [[gap]]
 lane = "hyperlolipop:0"
-start = "2026-10-26T00:00:00Z"
-why = "the maintainer's workstation (back since 18:59Z, idle); not given sustained GPU work (it powers off under load)"
+start = "2026-10-27T00:00:00Z"
+why = "the maintainer's workstation (idle); not given sustained GPU work (it powers off under load)"
+
 [[gap]]
 lane = "node1:0"
-start = "2026-10-31T12:00:00Z"
-why = "after Stage B's screen: gen-1 A0 (X-081) can start once WP-O links the v6b view (built 03:55Z today) — the integrator's and your call"
+start = "2026-10-28T18:00:00Z"
+why = "after Stage B: gen-1 A0 (X-081) once WP-O links the v6b view and the MC rulings are made — the integrator's and your call"
 
 [[gap]]
 lane = "ws-rtx4090:0"
-start = "2026-10-31T00:00:00Z"
+start = "2026-10-29T02:40:00Z"
 why = "after X-074 s2: Stage B overflow or gen-1 arms — no queue yet"
 
 [[gap]]
@@ -206,11 +164,10 @@ why = "after X-074 s1: no queue yet"
 
 [[gap]]
 lane = "ws-rtx5080-third:0"
-start = "2026-10-27T08:00:00Z"
-why = "TRM done [d]: X-075 3+4 s1's remainder or gen-1 work — unstable host, resumable work only; needs a decision"
+start = "2026-10-27T07:45:00Z"
+why = "IDLE since TRM's A9_s0 finished 07:44Z: X-075 3+4 s1's remainder (resumable) or a gen-1 arm — YOUR DECISION, asked 10:05Z"
 
 [[gap]]
 lane = "ws-rtx5080-third:1"
-start = "2026-10-27T03:00:00Z"
+start = "2026-10-27T12:00:00Z"
 why = "TRM done [d]: as GPU0"
-
