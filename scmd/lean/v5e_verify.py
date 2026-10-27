@@ -714,6 +714,120 @@ def check_bisect(requests: list[dict], check: CheckFn, *, log: CheckLog | None =
     return [by_id[r["id"]] for r in requests]
 
 
+#: How a call's failed modules are narrowed (WP-S4, 2026-10-27).
+#:   * `sequential` (the default, unchanged): `check_bisect`. Each failed module is narrowed in calls of its
+#:     own, one module after another.
+#:   * `shared`: `check_bisect_shared`. The halves of DIFFERENT failed modules are narrowed in the same
+#:     calls, level by level (one group per module per call, one family, at most `max_requests`), so their
+#:     worker timeouts overlap across the call's workers.
+#: Both keep the same bound. There is ONE `rowcheck` process per call, so its admission and its `--jobs`
+#: worker bound are those of a normal call.
+#: Both keep the same finality. A candidate is `module_failed` for good only after failing ALONE (a call
+#: holding only it). So a failure that sharing a call could have caused is re-checked alone, exactly as
+#: `check_bisect` re-checks a singleton that failed beside other requests.
+#: A call that raises is split exactly as `check_bisect` splits one.
+#: Why: the K7 tree/seed1 verify spent 63,022 of 77,255 s in `check_bisect`, narrowing six modules'
+#: kernel-hanging candidates one module after another (each hang costs its worker 3w+600 s per level).
+#: What shared buys:
+#:   * Its cost does NOT fall to the slowest module's. A module's two halves cannot share a call, so each
+#:     level takes two calls, and either may carry a hang. Each hang also pays one more re-check alone.
+#:   * Simulated (`test_lean_v5e_verify_bisect.py`; one hang per module in a 64-candidate chunk):
+#:
+#:       hanging modules   sequential   shared
+#:       1                 4,588 s      4,588 s
+#:       2                 8,383 s      7,701 s
+#:       4                 15,975 s     10,135 s
+#:       6                 23,566 s     11,988 s
+#:
+#:   * So the gain grows with the number of hanging modules, and is about 2x at six.
+BISECTS: Final[tuple[str, ...]] = ("sequential", "shared")
+
+
+def _pack_groups(groups: list[list[dict]], max_requests: int) -> list[list[list[dict]]]:
+    """Calls made of whole single-module groups: at most one group of a module, one family, and at most
+    `max_requests` requests per call (first fit, in the given order; a group larger than `max_requests`
+    gets a call of its own)."""
+    calls: list[list[Any]] = []        # [family, modules, n, groups]
+    for g in groups:
+        fam, mod = family_of_module(g[0]["module"]), g[0]["module"]
+        for c in calls:
+            if c[0] == fam and mod not in c[1] and c[2] + len(g) <= max_requests:
+                c[1].add(mod)
+                c[2] += len(g)
+                c[3].append(g)
+                break
+        else:
+            calls.append([fam, {mod}, len(g), [g]])
+    return [c[3] for c in calls]
+
+
+def check_bisect_shared(requests: list[dict], check: CheckFn, *, log: CheckLog | None = None,
+                        max_requests: int = 20000) -> list[dict]:
+    """`check_bisect`'s answers, with the failed modules narrowed SIDE BY SIDE (`BISECTS`). Round by
+    round, a round's calls run and their module failures become the next round's work:
+    - a failed group of more than one request is halved, and the halves of every failed module are
+      packed into shared calls (`_pack_groups`);
+    - a failed single request is re-checked ALONE, in a call holding only it, as `check_bisect` re-checks
+      a singleton that failed beside other requests;
+    - a singleton that failed alone is final;
+    - a call that RAISES is split as `check_bisect` splits one: a single request is final
+      (`module_failed`, "rowcheck raised: …"); otherwise it splits by module (or halves one module), and
+      each part is narrowed by `check_bisect`.
+    Answers come back in `requests` order."""
+    log = log if log is not None else CheckLog()
+    if not requests:
+        return []
+    by_id: dict[Any, dict] = {}
+    #: one round's calls, each a list of groups (one group per module), and whether it is the top call
+    rnd: list[tuple[list[list[dict]], bool]] = [([list(requests)], True)]
+    while rnd:
+        nxt_groups: list[list[dict]] = []
+        solos: list[dict] = []
+        for groups, top in rnd:
+            call = [r for g in groups for r in g]
+            log.calls += 1
+            if not top:
+                log.bisect_calls += 1
+            try:
+                res, summary = check(list(call))
+            except Exception as e:  # noqa: BLE001 — a dead call is narrowed, never scored
+                log.raised += 1
+                if len(call) == 1:
+                    by_id[call[0]["id"]] = {"id": call[0]["id"], "module": call[0]["module"],
+                                            "status": "module_failed",
+                                            "detail": f"rowcheck raised: {str(e)[:300]}"}
+                    continue
+                mods = sorted({r["module"] for r in call})
+                parts = ([[r for r in call if r["module"] == m] for m in mods] if len(mods) > 1
+                         else list(_halves(list(call))))
+                for part in parts:
+                    for o in check_bisect(part, check, log=log, _depth=1):
+                        by_id[o["id"]] = o
+                continue
+            log.summaries.append({k: summary.get(k) for k in ("n_requests", "n_modules", "status",
+                                                              "modules_failed", "modules_retried",
+                                                              "wall_s", "scmd_bench_commit", "spec",
+                                                              "caps_gb")})
+            if len(res) != len(call):
+                raise VerifyError(f"rowcheck answered {len(res)} of {len(call)} requests")
+            failed: dict[str, list[dict]] = defaultdict(list)
+            for r, o in zip(call, res):
+                if o.get("id") != r["id"]:
+                    raise VerifyError(f"rowcheck answered id {o.get('id')!r} for request {r['id']!r}")
+                by_id[r["id"]] = o
+                if o.get("status") == "module_failed":
+                    failed[r["module"]].append(r)
+            for _m, reqs in failed.items():
+                if len(reqs) == 1 and len(call) == 1:
+                    continue                    # a singleton that failed alone: final
+                if len(reqs) == 1:
+                    solos.append(reqs[0])
+                else:
+                    nxt_groups += list(_halves(reqs))
+        rnd = [([[r]], False) for r in solos] + [(gs, False) for gs in _pack_groups(nxt_groups, max_requests)]
+    return [by_id[r["id"]] for r in requests]
+
+
 # ══ the pass ═════════════════════════════════════════════════════════════════════════════════════
 @dataclass(frozen=True)
 class Checked:
@@ -858,7 +972,7 @@ def verify(candidates: Iterable[tuple], *, check: CheckFn, sep: str = SEP,
            max_per_module: int = 256, timeout_verdict: str = "unverified",
            progress: Callable[[str], None] | None = None, memory: MemoryPolicy | None = None,
            audit_mode: str = "command", rewrite: RewriteFn | None = None,
-           packing: str = "module") -> VerifyResult:
+           packing: str = "module", bisect: str = "sequential") -> VerifyResult:
     """Check every distinct (target, text) once. `check` is a `rowcheck` bound to its checkout,
     spec and caps (`bound_rowcheck`). Requests are packed into calls by module, at most
     `max_requests` per call, so a module is elaborated once per call however many candidates it
@@ -880,9 +994,13 @@ def verify(candidates: Iterable[tuple], *, check: CheckFn, sep: str = SEP,
     sent to Lean ONCE and judged per base.
 
     WP-S3: `packing` (`PACKINGS`, `plan_calls`) chooses which module chunks share a call; the verdicts
-    are emitted in the `module` plan's order in every mode, so the verdict file is the same bytes."""
+    are emitted in the `module` plan's order in every mode, so the verdict file is the same bytes.
+    WP-S4: `bisect` (`BISECTS`) chooses how a call's failed modules are narrowed — one after another
+    (`check_bisect`) or side by side (`check_bisect_shared`); same bound, same finality, same bytes."""
     if packing not in PACKINGS:
         raise VerifyError(f"packing {packing!r} must be one of {PACKINGS}")
+    if bisect not in BISECTS:
+        raise VerifyError(f"bisect {bisect!r} must be one of {BISECTS}")
     if timeout_verdict not in TIMEOUT_VERDICTS:
         raise VerifyError(f"timeout_verdict {timeout_verdict!r} must be one of {TIMEOUT_VERDICTS}")
     if audit_mode not in AUDIT_MODES:
@@ -953,7 +1071,9 @@ def verify(candidates: Iterable[tuple], *, check: CheckFn, sep: str = SEP,
                      f"{len({r['module'] for r in call})} modules "
                      f"({family_of_module(call[0]['module'])})"
                      + ("" if packing == "module" else f" [{packing}]"))
-        for o in check_bisect(call, check, log=log):
+        narrowed = (check_bisect(call, check, log=log) if bisect == "sequential"
+                    else check_bisect_shared(call, check, log=log, max_requests=max_requests))
+        for o in narrowed:
             answers[o["id"]] = o
     # emitted in the `module` plan's order (`groups` flattened) whatever the packing: under `module`
     # that IS the call order, so the file is byte-identical to the pre-WP-S3 one
