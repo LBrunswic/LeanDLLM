@@ -161,7 +161,7 @@ basis = "measured 693.3 ms/step on a 4090 x 1.313 (5080) x 252,300 ~ 64 h"
 [[block]]
 lane = "ws-rtx5080-third:0"
 campaign = "trm"
-job = "TRM A3_s1 (last seed-1 run, since ~09:01Z), then seed-0 work: A3_s0 / a c1f4326 pair / A8 or A10, evals in gaps"
+job = "TRM A9_s0 (line A7→A9; A7 done 23:28Z), then A8 or A10: A3_s0 / a c1f4326 pair / A8 or A10, evals in gaps"
 exp = "TRM (outside LeanDLLM)"
 what = "orch-trm-watch.v3.sh + orch-trm-p2.v2/p3/p4.sh + orch-trm-lappush.sh on node1; checkouts cfb15be/915a7ac/c1f4326/0e972b6 on third"
 state = "running"
@@ -172,7 +172,7 @@ basis = "derived: the TRM session's per-arm figures (~3 h train + ~2 h post) at 
 [[block]]
 lane = "ws-rtx5080-third:1"
 campaign = "trm"
-job = "TRM A3_s0 (since 09:01Z; A2_s0 done 09:00Z), then a c1f4326 pair, then A8 or A10; evals in gaps"
+job = "TRM A5_s0 full-test eval (A1_s0 done 00:13Z; A4/A6 line done 23:18Z), then A8 or A10; earlier: a c1f4326 pair, then A8 or A10; evals in gaps"
 exp = "TRM (outside LeanDLLM)"
 what = "seed-2 queue COMPLETE 05:01Z; phase-2/3/4 schedulers share busy flags"
 state = "running"
@@ -183,7 +183,7 @@ basis = "derived: A2_s0 took 3 h 57 min launch-to-synced on this card; the A1_s0
 [[gap]]
 lane = "hyperlolipop:0"
 start = "2026-10-26T00:00:00Z"
-why = "the maintainer's workstation; UNREACHABLE at 12:37Z — TRM results queue on node1 and orch-trm-lappush.sh pushes them when it returns"
+why = "the maintainer's workstation (back since 18:59Z, idle); not given sustained GPU work (it powers off under load)"
 [[gap]]
 lane = "node1:0"
 start = "2026-10-31T12:00:00Z"

@@ -1,4 +1,4 @@
-# SCMD fleet — the week ahead · 2026-10-26 (12:45Z)
+# SCMD fleet — the week ahead · 2026-10-27 (00:45Z)
 
 > *Analysis deck. Nothing here moves a `config/gates.toml` threshold, edits an `[m]` figure, or
 > emits a report. Every figure names the artifact it was reduced from.*
@@ -21,15 +21,16 @@ start by itself. **Outlined** = proposed. **Grey** = unfilled, reason on hover.
 
 **What the chart says.**
 
-- **All 6 fleet cards work.** hyperlolipop is UNREACHABLE (12:37Z) — your laptop, not a fleet card; see §3.
+- **All 6 fleet cards work.** hyperlolipop is back (rebooted 18:59Z) and idle — your laptop, not given sustained GPU work.
 - **K7/K8 draws:** node1 is drawing X-067 s2's tree draw now (X-066 s1's flat draw is done); ws-rtx4090 draws X-066 s2.
   The 24 Oct plan's times for the rest of the K7/K8 tail and Stage B (from ~Wed) are carried unchanged.
 - **top:** X-071 s2 (GPU0) and X-072 s2 (GPU1) train; X-075 is finished.
 - **third:** TRM until ~Tue 27 Oct 03:00–08:00Z [d]; then a gap.
 - **K7/K8 tree scoring runs on node1's CPU** (since 06:28Z): print → verify → printer check, serial, as each draw lands;
   scores stay UNREAD until all 6 (arm, seed) jobs are verified — ~Thu 29 Oct [d, from the 24 Oct draw plan]. Verify is
-  ~10× WP-M's first estimate (tree s1 ~11 h, ending ~18:00–18:30Z [d, measured call rate]); node1's CPU carries verifies
-  through ~Thursday. The K7 date is set by X-068's draws, not by this.
+  far slower than first estimated: v5e-verify packs calls by module and slow modules (Yoneda, Combinatorics.*) run on one
+  worker for ~70 min. Since 20:55Z two lanes run (WP-M's v2 script): tree s1 at call 87/107, tree s2 at 40/101 (00:37Z).
+  The K7 date is set by X-068's draws (tree_ar s1 still drawing on node1) and the slow-module calls; no date is claimed.
 - **The v6b encode view is BUILT** (03:55Z today), so gen-1's arms are no longer blocked by it — by their links and rulings.
 
 ---
@@ -47,6 +48,15 @@ start by itself. **Outlined** = proposed. **Grey** = unfilled, reason on hover.
 ---
 
 ## 3 · What changed since the 24 Oct deck
+
+- **K7 scoring re-plumbed (20:55Z)**, on WP-M's diagnosis: two verify lanes (`k7_pipeline_v2.sh`, VERIFY_MAX=2, per-job
+  locks); a job counts as verified only when `epoch100.jsonl.meta.json` (written last) exists; X-066 s2 copied from
+  ws-rtx4090 (160,000/160,000 lines); X-068 s2 is copied automatically when its draw finishes. One driver defect of mine
+  (a final waiter that exited at once) was caught and replaced within minutes; it ran nothing.
+- **WP-S3 evidence E1 ran on node1's CPU** (21:07Z, ~1.5 h, for the integrator's verifier-packing fix; not K7): both
+  packings finished with 0 bisects. The comparison is WP-M's.
+- **TRM:** A6_s0, A7_s0 done (23:18Z, 23:28Z); A1_s0 full-test eval done 00:13Z; A5_s0 eval running on GPU1, A9_s0 on
+  GPU0; A8/A10 next. The laptop pusher caught up when hyperlolipop returned (19:00Z).
 
 - **TRM schedulers no longer wait on your laptop** (12:38Z). hyperlolipop went unreachable; `orch-trm-p2.sh` released a card
   and the watcher marked a seed complete only after the laptop rsync succeeded, so GPU1 would have gone dark after A3_s0
