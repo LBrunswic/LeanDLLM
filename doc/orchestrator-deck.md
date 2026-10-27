@@ -1,4 +1,4 @@
-# SCMD fleet — the week ahead · 2026-10-27 (10:15Z)
+# SCMD fleet — the week ahead · 2026-10-27 (11:10Z)
 
 > *Analysis deck. Nothing here moves a `config/gates.toml` threshold, edits an `[m]` figure, or
 > emits a report. Every figure names the artifact it was reduced from.*
@@ -24,7 +24,7 @@ proposed. **Grey** = unfilled, reason on hover.
 - **All 6 fleet cards work.** **X-072 s1 moved to third GPU0** (your call, 10:12Z), ~2 days earlier than on top. third GPU1
   frees ~12:00Z [d] when A10_s0, the last TRM run, finishes — then dark until a decision (§2, row 1).
 - **node1 runs Stage B (X-090)** since 01:41Z — 1.5 days earlier than planned, because the K8 X-068 s1 draw ended early.
-  46/88 draw jobs and 9/51 verifies are done; ~Wed 28 Oct 18:00Z [d] to finish.
+  47/88 draw jobs and 9/51 verifies are done (11:09Z); ~Wed 28 Oct 18:00Z [d] to finish.
 - **ws-rtx4090 trains X-074 s2** since 02:04Z (~Thu 29 Oct 02:40Z [measured ms/step]). **top** trains X-071 s2 and X-072 s2.
 - **K7/K8 tree scoring on node1's CPU: 4 of 6 jobs verified**; the last two (X-066 s2 flat, X-068 s2 tree-AR) are running.
   Check + score start automatically at 6/6. Time per job is set by how many candidates hang the Lean kernel, not by size

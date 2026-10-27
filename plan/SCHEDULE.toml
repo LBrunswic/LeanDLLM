@@ -21,7 +21,7 @@
 generated_at = "2026-10-27T10:15:00Z"
 horizon_start = "2026-10-27T00:00:00Z"
 horizon_end   = "2026-11-03T12:00:00Z"
-now           = "2026-10-27T10:15:00Z"
+now           = "2026-10-27T11:10:00Z"
 
 [[campaign]]
 key = "treetrain"
@@ -170,12 +170,12 @@ exp = "X-072"
 what = "2026-10-27-third-gpu0-x072-s1-r2 (4d96716), launched 10:12Z; unstable host, resumable"
 state = "running"
 start = "2026-10-27T10:12:00Z"
-end   = "2026-10-29T22:00:00Z"
-basis = "sibling: X-072 s2 on a 5080 ~0.85 s/step x 252,300 ~ 59.6 h"
+end   = "2026-10-29T14:00:00Z"
+basis = "measured on the card: 736 ms/step x 252,300 ~ 51.6 h from 10:21Z"
 
 [[gap]]
 lane = "ws-rtx5080-third:0"
-start = "2026-10-29T22:00:00Z"
+start = "2026-10-29T14:00:00Z"
 why = "after X-072 s1: no queue yet"
 
 [[gap]]
