@@ -21,8 +21,9 @@ proposed. **Grey** = unfilled, reason on hover.
 
 **What the chart says.**
 
-- **All 6 fleet cards work.** **X-072 s1 moved to third GPU0** (your call, 10:12Z), ~2 days earlier than on top. third GPU1
-  frees ~12:00Z [d] when A10_s0, the last TRM run, finishes — then dark until a decision (§2, row 1).
+- **All 6 fleet cards work.** third is back on LeanDLLM: **X-072 s1 on GPU0** (10:12Z) and **X-074 s1 on GPU1** (~12:07Z),
+  both moved from top on your calls, ~1–2 days earlier. **top frees ~Wed 28 Oct 03:00Z on both GPUs** with no queue —
+  §2, row 1.
 - **node1 runs Stage B (X-090)** since 01:41Z — 1.5 days earlier than planned, because the K8 X-068 s1 draw ended early.
   47/88 draw jobs and 9/51 verifies are done (11:09Z); ~Wed 28 Oct 18:00Z [d] to finish.
 - **ws-rtx4090 trains X-074 s2** since 02:04Z (~Thu 29 Oct 02:40Z [measured ms/step]). **top** trains X-071 s2 and X-072 s2.
@@ -36,11 +37,11 @@ proposed. **Grey** = unfilled, reason on hover.
 
 | # | decision | fills | cost | why it is yours |
 |---|---|---|---|---|
-| 1 | **third GPU1 after TRM** (~12:00Z), **top GPU0 after X-071 s2** (~Wed 03:00Z): X-074 s1 could move to third GPU1 from top GPU1's queue, or a gen-1 arm | third GPU1, top GPU0 | — | Priority between campaigns. |
+| 1 | **top GPU0 and GPU1 from ~Wed 28 Oct 03:00Z** (after X-071 s2 / X-072 s2): gen-1 arms, Stage B overflow, or the K7/K8 follow-ups the tree-train session names | top ×2 | — | Priority between campaigns. |
 | 2 | **Link the v6b view and start gen-1's A0 (X-081)** — WP-O's post-build list links it; A0 needs a card and the MC-01…MC-15 rulings | node1 after Stage B (~Wed 18:00Z), third, or ws-rtx4090 after X-074 s2 | ~2–4 card-days per seed | The integrator's merge and your rulings. |
 | 3 | **node1's memory**: a Memtest86+ pass is still owed (non-ECC, POST memory errors, one SIGSEGV on 25 Oct) | — | an overnight with node1 dark | Hardware, and when. |
 
-**Recommendation:** 1 — X-074 s1 to third GPU1 is ready and resumable; it frees top GPU1 ~Wed for gen-1.
+**Recommendation:** 2 — linking v6b and the MC rulings is what lets top's two cards take gen-1 work on Wednesday.
 
 ---
 
@@ -58,7 +59,10 @@ proposed. **Grey** = unfilled, reason on hover.
 - **X-072 s1 moved from top GPU0 to third GPU0** (your ruling, 10:12Z; queue `4d96716`). Correction: I first proposed
   the X-075 3+4 s1 remainder, but the top rescue queue had already finished it (step 252,300) — X-075 is complete. To keep
   X-072 s1 from training twice, top GPU0's queue supervisor was killed with your OK; X-071 s2's trainer runs on.
-- **TRM:** 17 of 18 runs done (A8_s0, A9_s0 this morning); A1_s0 and A5_s0 full-test evals done; A10_s0 training.
+- **TRM COMPLETE** (11:37Z): all 18 runs and both delegated full-test evals landed on the laptop; the TRM session confirmed and
+  released third. Schedulers exited; the laptop pusher stopped.
+- **X-074 s1 moved from top GPU1 to third GPU1** (your ruling; queue `94447d2`); the top GPU1 chain launcher was disarmed
+  (12:03Z) so it cannot also start there.
 - **No reboot** anywhere (node1 up since 17 Oct; ws-rtx4090 and top since 15 Oct; third since 23 Oct).
 
 ---

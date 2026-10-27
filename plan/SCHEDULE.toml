@@ -57,11 +57,11 @@ note = "X-075 4+7 s1 → 3+4 s1, 4+7 s2 (from third) → X-072 s2"
 [[lane]]
 id = "ws-rtx5080-third:0"
 label = "third · 5080 GPU0"
-note = "TRM benchmark (Leo, 2026-10-25); unstable host — resumable work only"
+note = "TRM → X-072 s1 (from 2026-10-27); unstable host — resumable work only"
 [[lane]]
 id = "ws-rtx5080-third:1"
 label = "third · 5080 GPU1"
-note = "TRM benchmark"
+note = "TRM benchmark → X-074 s1 (from 2026-10-27)"
 [[lane]]
 id = "hyperlolipop:0"
 label = "hyperlolipop · laptop 4090"
@@ -93,15 +93,15 @@ end   = "2026-10-28T03:00:00Z"
 basis = "derived: 88,305 x 0.98 s + ~56 h"
 
 [[block]]
-lane = "ws-rtx5080-top:1"
+lane = "ws-rtx5080-third:1"
 campaign = "treetrain"
-job = "X-074 flat AR s1 (smoke, then train)"
+job = "X-074 flat AR s1 (400-step smoke, then 100 epochs) — moved from top GPU1 (maintainer, 2026-10-27)"
 exp = "X-074"
-what = "2026-10-24-top-gpu1-x074-s1 (6c5e448), chain-armed on X-072 s2's epoch 100"
-state = "committed"
-start = "2026-10-28T03:00:00Z"
-end   = "2026-10-30T19:00:00Z"
-basis = "measured 693.3 ms/step on a 4090 x 1.313 (5080) x 252,300 ~ 64 h"
+what = "2026-10-27-third-gpu1-x074-s1 (94447d2), launched ~12:07Z; top GPU1's chain launcher disarmed; unstable host, resumable"
+state = "running"
+start = "2026-10-27T12:07:00Z"
+end   = "2026-10-30T04:00:00Z"
+basis = "derived: 693.3 ms/step [m, 4090] x 1.313 (5080) x 252,300 ~ 64 h"
 
 [[block]]
 lane = "node1:0"
@@ -124,17 +124,6 @@ state = "running"
 start = "2026-10-27T02:04:00Z"
 end   = "2026-10-29T02:40:00Z"
 basis = "measured 693.3 ms/step (4090 pre-flight) x 252,300 ~ 48.6 h"
-
-[[block]]
-lane = "ws-rtx5080-third:1"
-campaign = "trm"
-job = "TRM A10_s0 (last of 18; commit 0e972b6)"
-exp = "TRM (outside LeanDLLM)"
-what = "orch-trm-p4.sh launched it 06:22Z after A8_s0"
-state = "running"
-start = "2026-10-27T00:00:00Z"
-end   = "2026-10-27T12:00:00Z"
-basis = "sibling: A8_s0 took ~5 h launch-to-synced on this card"
 
 
 [[gap]]
@@ -159,8 +148,8 @@ why = "after X-071 s2: X-072 s1 moved to third; no queue yet — gen-1 or Stage 
 
 [[gap]]
 lane = "ws-rtx5080-top:1"
-start = "2026-10-30T19:00:00Z"
-why = "after X-074 s1: no queue yet"
+start = "2026-10-28T03:00:00Z"
+why = "after X-072 s2: X-074 s1 moved to third; no queue yet — gen-1 or Stage B overflow"
 
 [[block]]
 lane = "ws-rtx5080-third:0"
@@ -180,5 +169,5 @@ why = "after X-072 s1: no queue yet"
 
 [[gap]]
 lane = "ws-rtx5080-third:1"
-start = "2026-10-27T12:00:00Z"
-why = "TRM done [d]: as GPU0"
+start = "2026-10-30T04:00:00Z"
+why = "after X-074 s1: no queue yet"
