@@ -1123,7 +1123,9 @@ def _packing_meta(args: argparse.Namespace) -> dict[str, str]:
     so a default run's meta keeps the pre-WP-S3 keys (the verdict lines are the same bytes in every mode)."""
     pk = str(getattr(args, "packing", "module") or "module")
     bs = str(getattr(args, "bisect", "sequential") or "sequential")
-    return {**({} if pk == "module" else {"packing": pk}), **({} if bs == "sequential" else {"bisect": bs})}
+    ar = int(getattr(args, "bisect_arity", 2) or 2)
+    return {**({} if pk == "module" else {"packing": pk}), **({} if bs == "sequential" else {"bisect": bs}),
+            **({} if ar == 2 else {"bisect_arity": ar})}
 
 
 def cmd_v5e_verify(args: argparse.Namespace) -> int:
@@ -1169,7 +1171,8 @@ def cmd_v5e_verify(args: argparse.Namespace) -> int:
                     timeout_verdict=args.timeout_verdict, progress=_log, memory=memory,
                     audit_mode=str(args.audit_mode), rewrite=_rewrite(args, pins),
                     packing=str(getattr(args, "packing", "module") or "module"),
-                    bisect=str(getattr(args, "bisect", "sequential") or "sequential"))
+                    bisect=str(getattr(args, "bisect", "sequential") or "sequential"),
+                    bisect_arity=int(getattr(args, "bisect_arity", 2) or 2))
     VV.write_verdicts(args.out, res, pins.as_dict(),
                       extra={**_packing_meta(args),
                              "draws": [str(p) for p in args.draws], "n_draw_records": len(draws),
@@ -1370,7 +1373,8 @@ def cmd_v5e_floor(args: argparse.Namespace) -> int:
                     max_per_module=int(args.max_per_module), progress=_log, memory=memory,
                     audit_mode=str(args.audit_mode),
                     packing=str(getattr(args, "packing", "module") or "module"),
-                    bisect=str(getattr(args, "bisect", "sequential") or "sequential"))
+                    bisect=str(getattr(args, "bisect", "sequential") or "sequential"),
+                    bisect_arity=int(getattr(args, "bisect_arity", 2) or 2))
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     VV.write_verdicts(out / "verdicts.jsonl", res, pins.as_dict(),
@@ -2057,6 +2061,10 @@ def _oracle_args(p: argparse.ArgumentParser) -> None:
                         "different failed modules share calls, level by level, so their worker timeouts "
                         "overlap. Same bound (one rowcheck process per call: its admission and --jobs), same "
                         "finality (module_failed only after failing alone), same verdict bytes")
+    p.add_argument("--bisect-arity", type=int, default=2,
+                   help="WP-S4 (ii): with --bisect shared, split a failed group in this many parts instead of "
+                        "two (a hang costs its module's full worker budget at EVERY failing check, so fewer "
+                        "levels win); 2 under --bisect sequential")
     p.add_argument("--python", default="", help="the interpreter scmd-bench runs under")
 
 

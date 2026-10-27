@@ -658,6 +658,18 @@ def _halves(xs: list) -> tuple[list, list]:
     return xs[:m], xs[m:]
 
 
+def _parts(xs: list, k: int) -> list[list]:
+    """`xs` in `min(k, len(xs))` contiguous parts of near-equal size (`k == 2` is `_halves`)."""
+    k = max(2, min(int(k), len(xs)))
+    q, r = divmod(len(xs), k)
+    out, i = [], 0
+    for j in range(k):
+        n = q + (1 if j >= k - r else 0)
+        out.append(xs[i:i + n])
+        i += n
+    return [x for x in out if x]
+
+
 def check_bisect(requests: list[dict], check: CheckFn, *, log: CheckLog | None = None,
                  _depth: int = 0) -> list[dict]:
     """Every request's oracle result, in order, with each `module_failed` bisected away.
@@ -731,15 +743,26 @@ def check_bisect(requests: list[dict], check: CheckFn, *, log: CheckLog | None =
 #: What shared buys:
 #:   * Its cost does NOT fall to the slowest module's. A module's two halves cannot share a call, so each
 #:     level takes two calls, and either may carry a hang. Each hang also pays one more re-check alone.
-#:   * Simulated (`test_lean_v5e_verify_bisect.py`; one hang per module in a 64-candidate chunk):
+#:   * Simulated (`test_lean_v5e_verify_bisect.py`). The fake charges a hanging module's full worker budget
+#:     (1,200 s) for every failing check, a few seconds for a passing one; one hang per module in a
+#:     64-candidate chunk:
 #:
-#:       hanging modules   sequential   shared
-#:       1                 4,588 s      4,588 s
-#:       2                 8,383 s      7,701 s
-#:       4                 15,975 s     10,135 s
-#:       6                 23,566 s     11,988 s
+#:       hanging modules   sequential   shared, arity 2   shared, arity 16
+#:       1                 8,419 s      8,419 s           3,655 s
+#:       2                 15,637 s     14,409 s          8,449 s
+#:       4                 30,075 s     19,203 s          15,636 s
+#:       6                 44,512 s     22,800 s          20,430 s
 #:
-#:   * So the gain grows with the number of hanging modules, and is about 2x at six.
+#:   * So side by side helps as more modules hang, and a wide split helps even one module.
+#: `arity` (WP-S4 option (ii)) splits a failed group in k parts instead of two.
+#:   * Why: scmd-bench gives a module's worker `3 * w + 600` s, where `w` is the MODULE's elaboration weight,
+#:     not the number of candidates (`scmdb/rowcheck.py:121-122` at the pinned 9491050). So EVERY failing
+#:     check of a hanging module costs that full budget whatever its size: tree/seed1's SkewPolynomial.Basic
+#:     paid ~1,257 s for each of its failing checks of 45, 23, 12, 6, 3, 2 and 1 candidates. Its passing
+#:     checks took 3-45 s.
+#:   * Fewer, cheaper-to-pass levels therefore win. log_k(n) failing levels replace log_2(n); each level adds
+#:     k-1 cheap passing checks.
+#:   * Finality and the worker bound are unchanged.
 BISECTS: Final[tuple[str, ...]] = ("sequential", "shared")
 
 
@@ -762,11 +785,11 @@ def _pack_groups(groups: list[list[dict]], max_requests: int) -> list[list[list[
 
 
 def check_bisect_shared(requests: list[dict], check: CheckFn, *, log: CheckLog | None = None,
-                        max_requests: int = 20000) -> list[dict]:
+                        max_requests: int = 20000, arity: int = 2) -> list[dict]:
     """`check_bisect`'s answers, with the failed modules narrowed SIDE BY SIDE (`BISECTS`). Round by
     round, a round's calls run and their module failures become the next round's work:
-    - a failed group of more than one request is halved, and the halves of every failed module are
-      packed into shared calls (`_pack_groups`);
+    - a failed group of more than one request is split in `arity` parts (2: halved), and the parts of
+      every failed module are packed into shared calls (`_pack_groups`);
     - a failed single request is re-checked ALONE, in a call holding only it, as `check_bisect` re-checks
       a singleton that failed beside other requests;
     - a singleton that failed alone is final;
@@ -823,7 +846,7 @@ def check_bisect_shared(requests: list[dict], check: CheckFn, *, log: CheckLog |
                 if len(reqs) == 1:
                     solos.append(reqs[0])
                 else:
-                    nxt_groups += list(_halves(reqs))
+                    nxt_groups += (list(_halves(reqs)) if arity == 2 else _parts(reqs, arity))
         rnd = [([[r]], False) for r in solos] + [(gs, False) for gs in _pack_groups(nxt_groups, max_requests)]
     return [by_id[r["id"]] for r in requests]
 
@@ -972,7 +995,7 @@ def verify(candidates: Iterable[tuple], *, check: CheckFn, sep: str = SEP,
            max_per_module: int = 256, timeout_verdict: str = "unverified",
            progress: Callable[[str], None] | None = None, memory: MemoryPolicy | None = None,
            audit_mode: str = "command", rewrite: RewriteFn | None = None,
-           packing: str = "module", bisect: str = "sequential") -> VerifyResult:
+           packing: str = "module", bisect: str = "sequential", bisect_arity: int = 2) -> VerifyResult:
     """Check every distinct (target, text) once. `check` is a `rowcheck` bound to its checkout,
     spec and caps (`bound_rowcheck`). Requests are packed into calls by module, at most
     `max_requests` per call, so a module is elaborated once per call however many candidates it
@@ -1001,6 +1024,8 @@ def verify(candidates: Iterable[tuple], *, check: CheckFn, sep: str = SEP,
         raise VerifyError(f"packing {packing!r} must be one of {PACKINGS}")
     if bisect not in BISECTS:
         raise VerifyError(f"bisect {bisect!r} must be one of {BISECTS}")
+    if int(bisect_arity) < 2 or (bisect == "sequential" and int(bisect_arity) != 2):
+        raise VerifyError(f"bisect_arity {bisect_arity!r}: 2 or more, and 2 under the sequential bisect")
     if timeout_verdict not in TIMEOUT_VERDICTS:
         raise VerifyError(f"timeout_verdict {timeout_verdict!r} must be one of {TIMEOUT_VERDICTS}")
     if audit_mode not in AUDIT_MODES:
@@ -1072,7 +1097,8 @@ def verify(candidates: Iterable[tuple], *, check: CheckFn, sep: str = SEP,
                      f"({family_of_module(call[0]['module'])})"
                      + ("" if packing == "module" else f" [{packing}]"))
         narrowed = (check_bisect(call, check, log=log) if bisect == "sequential"
-                    else check_bisect_shared(call, check, log=log, max_requests=max_requests))
+                    else check_bisect_shared(call, check, log=log, max_requests=max_requests,
+                                             arity=int(bisect_arity)))
         for o in narrowed:
             answers[o["id"]] = o
     # emitted in the `module` plan's order (`groups` flattened) whatever the packing: under `module`
