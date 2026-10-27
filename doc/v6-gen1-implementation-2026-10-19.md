@@ -1312,7 +1312,14 @@ committed `plan_calls`: K7 tree s1 107 → 6 calls, K7 flat_ctl s1 53 → 4, [S4
 modes; the two modes' files byte-identical; the same 14 timeout rows; 0 unverified, 0 bisects. Full suite at
 `b64f0f3`: 7,301 passed + the known `[over0]`.
 
-**The launcher's default stays `module` until E2** — a slow K7 tree subset in both modes, one for one with K7
+**E2 (2026-10-27) — and the launcher's default is now `heavy`.** Ten modules of K7 tree/seed1's printed job (5,150
+distinct, bisects included), both packings from `f90c20e` under K7's accept rule: 0 verdict and 0 reason
+mismatches against the campaign in both modes, byte-identical files, timeout-reason rows 83 (campaign 83),
+module_failed 0, unverified 0, 2 bisect calls in each mode; 20 → 7 calls, 3,748 → 2,530 s (1.48×). Under the rule
+below, `tools/v6_draw_queue.py --verify-packing` defaults to `heavy`. (E2 also reproduced Ideal.Operations'
+cumulative timeout in both modes: a property of the module's budget, not of packing.)
+
+The rule, as set before E2: **the launcher's default stays `module` until E2** — a slow K7 tree subset in both modes, one for one with K7
 tree-1's verdicts, reporting timeout/unverified/bisect/module_failed counts — shows no verdict difference and no
 timeout rise. E1's flat texts are fast; the risk `heavy` adds is several slow elaborations side by side under CPU
 saturation, which only a slow subset can show. If E2 shows timeouts rising, `heavy` stays opt-in for the flat

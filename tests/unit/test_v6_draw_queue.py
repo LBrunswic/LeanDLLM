@@ -695,13 +695,23 @@ def test_every_contract_command_parses_and_record_ids_is_admitted_where_it_is_dr
 
 
 # ══ WP-S3: the verify jobs' packing ══════════════════════════════════════════════════════════════
-def test_a_default_queue_carries_no_packing_flag(tmp_path):
-    """`--verify-packing module` (the default) adds nothing: every job is what it was before WP-S3
-    (the header records the tool's own argv, so jobs are compared, not bytes)."""
-    gpu, cpu, _out = _run(tmp_path)
+def test_module_packing_carries_no_packing_flag(tmp_path):
+    """`--verify-packing module` adds nothing: every job is what it was before WP-S3 (the header
+    records the tool's own argv, so jobs are compared, not bytes)."""
+    gpu, cpu, _out = _run(tmp_path, "--verify-packing", "module")
     assert not any("--packing" in j["argv"] for q in (gpu, cpu) for j in q["job"])
-    g2, c2, _out2 = _run(tmp_path, "--verify-packing", "module", out=tmp_path / "queues2")
+
+
+def test_the_default_is_heavy_packing_since_e2(tmp_path):
+    """The default became `heavy` on 2026-10-27 under the integrator's rule: E1 (the whole [S43f] lean_core
+    s1 e100 job) and E2 (ten modules of K7 tree/seed1, 5,150 distinct, bisects included) gave 0 verdict and
+    0 reason mismatches against the campaigns' verifications in both modes, byte-identical files, and no
+    rise in timeout / unverified / module_failed / bisect counts. A default queue's verify jobs carry
+    `--packing heavy` and are otherwise the explicit-heavy queue's."""
+    gpu, cpu, _out = _run(tmp_path)
+    g2, c2, _out2 = _run(tmp_path, "--verify-packing", "heavy", out=tmp_path / "queues2")
     assert gpu["job"] == g2["job"] and cpu["job"] == c2["job"]
+    assert all(_flag(j["argv"], "--packing") == "heavy" for j in cpu["job"] if "v5e-verify" in j["argv"])
 
 
 def test_heavy_packing_reaches_every_verify_job_and_nothing_else(tmp_path):
