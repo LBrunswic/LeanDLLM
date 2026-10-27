@@ -49,7 +49,10 @@ tiers_allowed = ["micro", "pilot40m", "pilot40m-v3", "pilot40m-screen",
                  "pilot40m-v5e-e4d7",
                  # 2026-10-22, orchestrator 8134b68f (the maintainer: "then you chose the next training"): X-071/X-072,
                  # the workload's next path-B arms (doc/tree-train/workload-2026-10-12.md:137)
-                 "pilot40m-v5e-blockar"]
+                 "pilot40m-v5e-blockar",
+                 # 2026-10-27, orchestrator b4b5d23f (the maintainer: "Move X-074 s1 to third GPU1"): X-074 matched flat AR,
+                 # admitted as on top GPU1 and ws-rtx4090 at 6c5e448; the first launch (94447d2) refused itself here
+                 "ar40m-v5e"]
 lock_path = "/home/jiaming/scmd/locks/gpu1.lock"
 intruder_poll_s = 60
 
