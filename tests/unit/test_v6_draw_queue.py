@@ -710,3 +710,20 @@ def test_heavy_packing_reaches_every_verify_job_and_nothing_else(tmp_path):
     assert verifies
     assert all(_flag(j["argv"], "--packing") == "heavy" for j in verifies)
     assert not any("--packing" in j["argv"] for j in cpu["job"] if "v5e-verify" not in j["argv"])
+
+
+# ══ WP-S4: the verify jobs' bisect ═══════════════════════════════════════════════════════════════
+def test_a_default_queue_carries_no_bisect_flag(tmp_path):
+    gpu, cpu, _ = _run(tmp_path)
+    assert not any("--bisect" in j["argv"] for q in (gpu, cpu) for j in q["job"])
+    g2, c2, _ = _run(tmp_path, "--verify-bisect", "sequential", out=tmp_path / "queues2")
+    assert gpu["job"] == g2["job"] and cpu["job"] == c2["job"]
+
+
+def test_shared_bisect_reaches_every_verify_job_and_nothing_else(tmp_path):
+    _gpu, cpu, _ = _run(tmp_path, "--verify-bisect", "shared", "--verify-packing", "heavy")
+    verifies = [j for j in cpu["job"] if "v5e-verify" in j["argv"]]
+    assert verifies
+    assert all(_flag(j["argv"], "--bisect") == "shared" and _flag(j["argv"], "--packing") == "heavy"
+               for j in verifies)
+    assert not any("--bisect" in j["argv"] for j in cpu["job"] if "v5e-verify" not in j["argv"])

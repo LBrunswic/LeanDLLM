@@ -296,6 +296,8 @@ class Plan:
     #: WP-S3: `v5e-verify --packing` for the read's verify jobs; `module` (the default) adds no flag, so a
     #: default queue is the same bytes as before
     verify_packing: str = "module"
+    #: WP-S4: `v5e-verify --bisect`; `sequential` (the default) adds no flag
+    verify_bisect: str = "sequential"
 
     @property
     def identity(self) -> str:
@@ -712,14 +714,15 @@ def resolve(a: argparse.Namespace) -> Plan:
                 bridge=bridge, r9=a.r9,
                 verify_jobs=int(a.verify_jobs), draws_only=bool(a.draws_only), card_factor=factor,
                 ptr_temperature=float(a.ptr_temperature), ptr_slots_min=int(a.ptr_slots_min), notes=notes,
-                verify_packing=str(a.verify_packing))
+                verify_packing=str(a.verify_packing), verify_bisect=str(a.verify_bisect))
 
 
 # ══ jobs ═════════════════════════════════════════════════════════════════════════════════════════
 def _packing(p: Plan) -> list[str]:
-    """WP-S3: `--packing <mode>` on a verify job, or nothing for the default `module` (byte-identical
-    queues until the launcher's default is set)."""
-    return [] if p.verify_packing == "module" else ["--packing", p.verify_packing]
+    """WP-S3/WP-S4: `--packing <mode>` / `--bisect <mode>` on a verify job, or nothing for the defaults
+    (`module`, `sequential`): byte-identical queues until the launcher's defaults are set."""
+    return (([] if p.verify_packing == "module" else ["--packing", p.verify_packing])
+            + ([] if p.verify_bisect == "sequential" else ["--bisect", p.verify_bisect]))
 
 
 def _job(p: Plan, jid: str, title: str, argv: list[str], *, gpu: bool, rate: str, units: float,
@@ -1125,6 +1128,8 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--verify-jobs", type=int, default=6)
     ap.add_argument("--verify-packing", choices=("module", "heavy"), default="module",
                     help="WP-S3: the verify jobs' `v5e-verify --packing` (`module`, the default, adds no flag)")
+    ap.add_argument("--verify-bisect", choices=("sequential", "shared"), default="sequential",
+                    help="WP-S4: the verify jobs' `v5e-verify --bisect` (`sequential`, the default, adds no flag)")
     ap.add_argument("--draws-only", action="store_true")
     ap.add_argument("--python", default="", help="the interpreter jobs run under (default: fleet remote_python)")
     ap.add_argument("--bench-python", default="", help="scmd-bench's interpreter (default: fleet remote_python)")
