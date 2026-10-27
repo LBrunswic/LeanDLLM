@@ -723,12 +723,24 @@ def test_heavy_packing_reaches_every_verify_job_and_nothing_else(tmp_path):
 
 
 # ══ WP-S4: the verify jobs' bisect ═══════════════════════════════════════════════════════════════
-def test_a_default_queue_carries_no_bisect_flag(tmp_path):
-    gpu, cpu, _ = _run(tmp_path)
+def test_sequential_bisect_carries_no_bisect_flag(tmp_path):
+    gpu, cpu, _ = _run(tmp_path, "--verify-bisect", "sequential", "--verify-bisect-arity", "2")
     assert not any(f in j["argv"] for f in ("--bisect", "--bisect-arity") for q in (gpu, cpu) for j in q["job"])
-    g2, c2, _ = _run(tmp_path, "--verify-bisect", "sequential", "--verify-bisect-arity", "2",
+
+
+def test_the_default_is_shared_bisect_at_arity_16_since_e3(tmp_path):
+    """The default became shared / arity 16 on 2026-10-27 under the integrator's rule: E3 (the three
+    modules K7 had to narrow — a deterministic hang, a cumulative timeout, a signal-9 kill — 328 distinct,
+    at K7's pins) gave 0 verdict and 0 reason mismatches against the campaign in every mode, byte-identical
+    files and the campaign's unverified / timeout counts, at 1.83x for shared x16 (shared x2 was 0.93x,
+    so arity 2 is never the shared default). A default queue's verify jobs are the explicit ones."""
+    gpu, cpu, _ = _run(tmp_path)
+    g2, c2, _ = _run(tmp_path, "--verify-bisect", "shared", "--verify-bisect-arity", "16",
                      out=tmp_path / "queues2")
     assert gpu["job"] == g2["job"] and cpu["job"] == c2["job"]
+    verifies = [j for j in cpu["job"] if "v5e-verify" in j["argv"]]
+    assert verifies and all(_flag(j["argv"], "--bisect") == "shared" and _flag(j["argv"], "--bisect-arity") == "16"
+                            for j in verifies)
 
 
 def test_shared_bisect_reaches_every_verify_job_and_nothing_else(tmp_path):

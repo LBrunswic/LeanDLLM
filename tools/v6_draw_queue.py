@@ -297,10 +297,13 @@ class Plan:
     #: (E1 and E2: verdict-identical to the campaigns' verifications, byte-identical files, no rise in
     #: timeouts; 1.88x / 1.48x faster); `module`, the old plan, adds no flag
     verify_packing: str = "heavy"
-    #: WP-S4: `v5e-verify --bisect`; `sequential` (the default) adds no flag
-    verify_bisect: str = "sequential"
-    #: WP-S4 (ii): `v5e-verify --bisect-arity`; 2 (the default) adds no flag
-    verify_bisect_arity: int = 2
+    #: WP-S4: `v5e-verify --bisect`. `shared` is the default since 2026-10-27 (E3: verdict-identical to the
+    #: campaign on a hang, a cumulative timeout and a signal-9 kill, byte-identical files, no rise in
+    #: unverified or timeouts); `sequential`, the old narrowing, adds no flag
+    verify_bisect: str = "shared"
+    #: WP-S4 (ii): `v5e-verify --bisect-arity`, 16 by default with `shared` (E3: 1.83x; shared at arity 2
+    #: pays two failing calls per level and ran 0.93x); 2 adds no flag
+    verify_bisect_arity: int = 16
 
     @property
     def identity(self) -> str:
@@ -1136,10 +1139,13 @@ def build_parser() -> argparse.ArgumentParser:
                     help="WP-S3: the verify jobs' `v5e-verify --packing`. `heavy` (the default since "
                          "2026-10-27, after E1/E2 showed it verdict-identical with no timeout rise) packs big "
                          "module chunks together; `module` is the old plan and adds no flag")
-    ap.add_argument("--verify-bisect", choices=("sequential", "shared"), default="sequential",
-                    help="WP-S4: the verify jobs' `v5e-verify --bisect` (`sequential`, the default, adds no flag)")
-    ap.add_argument("--verify-bisect-arity", type=int, default=2,
-                    help="WP-S4 (ii): the verify jobs' `v5e-verify --bisect-arity` (2, the default, adds no flag)")
+    ap.add_argument("--verify-bisect", choices=("sequential", "shared"), default="shared",
+                    help="WP-S4: the verify jobs' `v5e-verify --bisect`. `shared` (the default since 2026-10-27, "
+                         "after E3 showed it verdict-identical with no timeout rise) narrows failed modules side "
+                         "by side; `sequential` is the old narrowing and adds no flag")
+    ap.add_argument("--verify-bisect-arity", type=int, default=16,
+                    help="WP-S4 (ii): the verify jobs' `v5e-verify --bisect-arity` (16 by default since E3; 2 "
+                         "adds no flag, and shared at 2 alone is slower than sequential)")
     ap.add_argument("--draws-only", action="store_true")
     ap.add_argument("--python", default="", help="the interpreter jobs run under (default: fleet remote_python)")
     ap.add_argument("--bench-python", default="", help="scmd-bench's interpreter (default: fleet remote_python)")
