@@ -1286,11 +1286,18 @@ torch's thread count — 4–8× slower on a loaded node1 with bit-identical los
 
 ## WP-S3 — `v5e-verify --packing heavy` (the science session's package; merged 2026-10-26, report `/data/scmd/scratch/v6/science/wp-s3/REPORT.md`)
 
-**Why.** The science session measured on the K7 campaign that `verify()` ran its rowcheck calls strictly in
-sequence, each call ending with its slowest module, and never put two chunks of one module in a call — so a slow
-module's 256-candidate chunk ran alone for about an hour while the other job slots idled (K7 tree-1: 19 of 107
-calls single-module, ~70 min per call over long stretches). Every v6 read verifies a 160-draw headline job per arm
-and slice plus the C1 companion, so it would meet the same wall.
+**Why, as corrected (ERRATUM 2026-10-27).** `verify()` runs its rowcheck calls strictly in sequence, each call
+ending with its slowest module, and never puts two chunks of one module in a call, so a call can run nearly
+empty. The package was motivated by K7 tree/seed1's ~70-min calls, first attributed to slow modules running
+alone — WRONG, read off each slow call's largest chunk before the job's meta existed. The meta (77,255 s; 201
+rowcheck calls = 107 planned + 94 bisect) shows the 107 top-level calls took 13,851 s and **63,022 s went to
+`check_bisect`** narrowing six modules' kernel-HANGING candidates, sequentially (GradedAlgebra.HomogeneousLocalization
+19,858 s, Combinatorics.Schnirelmann 17,186, Sites.LocallySurjective 9,035, SkewPolynomial.Basic 8,872,
+Multiset.Fintype 7,339, Ideal.Operations 732), each hang costing its worker's 3w+600 s at every bisect level; 7
+`module_failed` singletons, rejected under A2. So `heavy` packing can win back only part of the top-level time on
+a tree job (~10–15% there) and none of the bisect; on a job without hangs (E1) it is the 1.88× below. The merged
+`PACKINGS` comment is corrected (`a8d3764`, comment-only). The larger lever for tree jobs is the bisect itself
+(see "WP-S4, proposed" below).
 
 **What it adds.** `v5e_verify.plan_calls` and `verify(packing=)`: `module` (the default) is the old plan verbatim;
 `heavy` is first-fit decreasing by chunk size, with every constraint kept — chunk size (so each worker's 3w+600 s
@@ -1310,3 +1317,10 @@ tree-1's verdicts, reporting timeout/unverified/bisect/module_failed counts — 
 timeout rise. E1's flat texts are fast; the risk `heavy` adds is several slow elaborations side by side under CPU
 saturation, which only a slow subset can show. If E2 shows timeouts rising, `heavy` stays opt-in for the flat
 arms only.
+
+**WP-S4, proposed (not built): the bisect.** From WP-S3's erratum. Two verdict-neutral-in-principle options:
+narrow the failing modules of one call CONCURRENTLY, at most `--jobs` workers in total (the bound a normal call
+already has, so no new contention class — on K7 tree/seed1 it would have bounded the 63k s by its longest single
+module, ~20k s); and/or a k-ary split instead of halving, to cut the levels each hang pays 3w+600 s for. Same
+evidence discipline as WP-S3: opt-in, identity against a completed verification, timeout/unverified/bisect counts.
+It matters for A4 (tree) reads above all; flat reads (E1) had no bisect.
