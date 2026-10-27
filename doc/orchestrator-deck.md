@@ -1,4 +1,4 @@
-# SCMD fleet — the week ahead · 2026-10-27 (11:10Z)
+# SCMD fleet — the week ahead · 2026-10-27 (12:40Z)
 
 > *Analysis deck. Nothing here moves a `config/gates.toml` threshold, edits an `[m]` figure, or
 > emits a report. Every figure names the artifact it was reduced from.*
@@ -27,7 +27,8 @@ proposed. **Grey** = unfilled, reason on hover.
 - **node1 runs Stage B (X-090)** since 01:41Z — 1.5 days earlier than planned, because the K8 X-068 s1 draw ended early.
   47/88 draw jobs and 9/51 verifies are done (11:09Z); ~Wed 28 Oct 18:00Z [d] to finish.
 - **ws-rtx4090 trains X-074 s2** since 02:04Z (~Thu 29 Oct 02:40Z [measured ms/step]). **top** trains X-071 s2 and X-072 s2.
-- **K7/K8 tree scoring on node1's CPU: 4 of 6 jobs verified**; the last two (X-066 s2 flat, X-068 s2 tree-AR) are running.
+- **K7/K8 tree scoring on node1's CPU: 5 of 6 jobs verified** (X-068 s2 done 11:29Z); the last, X-066 s2 flat, has sat on
+  call 20/36 since ~10:05Z — by WP-M's reading a bisect of a kernel-hanging candidate, not a stall. E3 took the freed slot.
   Check + score start automatically at 6/6. Time per job is set by how many candidates hang the Lean kernel, not by size
   (X-067 s1: 21.5 h, 63,022 s of it bisecting hangs; X-068 s1: 51 min) — so no date is claimed.
 
@@ -62,7 +63,9 @@ proposed. **Grey** = unfilled, reason on hover.
 - **TRM COMPLETE** (11:37Z): all 18 runs and both delegated full-test evals landed on the laptop; the TRM session confirmed and
   released third. Schedulers exited; the laptop pusher stopped.
 - **X-074 s1 moved from top GPU1 to third GPU1** (your ruling; queue `94447d2`); the top GPU1 chain launcher was disarmed
-  (12:03Z) so it cannot also start there.
+  (12:03Z) so it cannot also start there. Its first launch refused itself at third GPU1's host tier guard (`ar40m-v5e`
+  had been admitted only on top GPU1 and ws-rtx4090); the admission was added (`2c2dc6e`, 287 unit tests pass) and r2's
+  smoke passed 12:15Z — 781 ms/step measured, ~Thu 29 Oct 19:00Z.
 - **No reboot** anywhere (node1 up since 17 Oct; ws-rtx4090 and top since 15 Oct; third since 23 Oct).
 
 ---

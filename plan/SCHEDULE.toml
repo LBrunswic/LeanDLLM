@@ -21,7 +21,7 @@
 generated_at = "2026-10-27T10:15:00Z"
 horizon_start = "2026-10-27T00:00:00Z"
 horizon_end   = "2026-11-03T12:00:00Z"
-now           = "2026-10-27T11:10:00Z"
+now           = "2026-10-27T12:40:00Z"
 
 [[campaign]]
 key = "treetrain"
@@ -97,11 +97,11 @@ lane = "ws-rtx5080-third:1"
 campaign = "treetrain"
 job = "X-074 flat AR s1 (400-step smoke, then 100 epochs) — moved from top GPU1 (maintainer, 2026-10-27)"
 exp = "X-074"
-what = "2026-10-27-third-gpu1-x074-s1 (94447d2), launched ~12:07Z; top GPU1's chain launcher disarmed; unstable host, resumable"
+what = "2026-10-27-third-gpu1-x074-s1-r2 (2c2dc6e; r1 refused at the host tier guard), smoke ok 12:15Z; top GPU1's chain launcher disarmed; unstable host, resumable"
 state = "running"
 start = "2026-10-27T12:07:00Z"
-end   = "2026-10-30T04:00:00Z"
-basis = "derived: 693.3 ms/step [m, 4090] x 1.313 (5080) x 252,300 ~ 64 h"
+end   = "2026-10-29T19:00:00Z"
+basis = "measured on the card: 781 ms/step x 252,300 ~ 54.7 h from 12:15Z"
 
 [[block]]
 lane = "node1:0"
@@ -169,5 +169,5 @@ why = "after X-072 s1: no queue yet"
 
 [[gap]]
 lane = "ws-rtx5080-third:1"
-start = "2026-10-30T04:00:00Z"
+start = "2026-10-29T19:00:00Z"
 why = "after X-074 s1: no queue yet"
