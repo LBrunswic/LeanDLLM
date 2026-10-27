@@ -21,8 +21,8 @@ proposed. **Grey** = unfilled, reason on hover.
 
 **What the chart says.**
 
-- **5 of 6 fleet cards work.** **third GPU0 is dark since 07:44Z** (TRM's share there is done) — it needs your decision
-  (§2, row 1). third GPU1 frees ~12:00Z [d] when A10_s0, the last TRM run, finishes.
+- **All 6 fleet cards work.** **X-072 s1 moved to third GPU0** (your call, 10:12Z), ~2 days earlier than on top. third GPU1
+  frees ~12:00Z [d] when A10_s0, the last TRM run, finishes — then dark until a decision (§2, row 1).
 - **node1 runs Stage B (X-090)** since 01:41Z — 1.5 days earlier than planned, because the K8 X-068 s1 draw ended early.
   46/88 draw jobs and 9/51 verifies are done; ~Wed 28 Oct 18:00Z [d] to finish.
 - **ws-rtx4090 trains X-074 s2** since 02:04Z (~Thu 29 Oct 02:40Z [measured ms/step]). **top** trains X-071 s2 and X-072 s2.
@@ -36,11 +36,11 @@ proposed. **Grey** = unfilled, reason on hover.
 
 | # | decision | fills | cost | why it is yours |
 |---|---|---|---|---|
-| 1 | **third after TRM**: the X-075 3+4 s1 remainder (resumable — suits an unstable host), or a gen-1 arm | third GPU0 **now**, GPU1 from ~12:00Z | — | Priority between campaigns. |
+| 1 | **third GPU1 after TRM** (~12:00Z), **top GPU0 after X-071 s2** (~Wed 03:00Z): X-074 s1 could move to third GPU1 from top GPU1's queue, or a gen-1 arm | third GPU1, top GPU0 | — | Priority between campaigns. |
 | 2 | **Link the v6b view and start gen-1's A0 (X-081)** — WP-O's post-build list links it; A0 needs a card and the MC-01…MC-15 rulings | node1 after Stage B (~Wed 18:00Z), third, or ws-rtx4090 after X-074 s2 | ~2–4 card-days per seed | The integrator's merge and your rulings. |
 | 3 | **node1's memory**: a Memtest86+ pass is still owed (non-ECC, POST memory errors, one SIGSEGV on 25 Oct) | — | an overnight with node1 dark | Hardware, and when. |
 
-**Recommendation:** 1 — a card is dark now; the X-075 remainder is ready, resumable and needs no new ruling.
+**Recommendation:** 1 — X-074 s1 to third GPU1 is ready and resumable; it frees top GPU1 ~Wed for gen-1.
 
 ---
 
@@ -55,6 +55,9 @@ proposed. **Grey** = unfilled, reason on hover.
 - **WP-S3/S4 evidence (verifier fixes for v6, not K7):** E1 and E2 finished — 0 mismatches against the committed
   verdicts, byte-identical between packings; the integrator merged WP-S3 into gen1 (`c5b1a8e`). **E3** (the bisect fix)
   is armed (`orch-e3-gate.sh`) to start in the first verify slot a K7 job frees.
+- **X-072 s1 moved from top GPU0 to third GPU0** (your ruling, 10:12Z; queue `4d96716`). Correction: I first proposed
+  the X-075 3+4 s1 remainder, but the top rescue queue had already finished it (step 252,300) — X-075 is complete. To keep
+  X-072 s1 from training twice, top GPU0's queue supervisor was killed with your OK; X-071 s2's trainer runs on.
 - **TRM:** 17 of 18 runs done (A8_s0, A9_s0 this morning); A1_s0 and A5_s0 full-test evals done; A10_s0 training.
 - **No reboot** anywhere (node1 up since 17 Oct; ws-rtx4090 and top since 15 Oct; third since 23 Oct).
 

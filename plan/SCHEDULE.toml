@@ -73,13 +73,13 @@ note = "the maintainer's workstation; powers off under sustained GPU load (2026-
 [[block]]
 lane = "ws-rtx5080-top:0"
 campaign = "treetrain"
-job = "X-071 s2, then X-072 s1 (smoke + train)"
+job = "X-071 s2 (X-072 s1 moved to third, 2026-10-27)"
 exp = "X-071 / X-072"
-what = "2026-10-23-top-gpu0-x071-s2-then-x072-s1 (3aa8035), chain-armed"
+what = "trainer left running after its queue supervisor was stopped (maintainer OK 2026-10-27) so X-072 s1 cannot also run here"
 state = "running"
-start = "2026-10-26T00:00:00Z"
-end   = "2026-10-31T12:00:00Z"
-basis = "derived: 0.847 s/step x 252,300 ~ 59 h each"
+start = "2026-10-27T00:00:00Z"
+end   = "2026-10-28T03:00:00Z"
+basis = "derived: 0.847 s/step x the steps left (step 68,138 at 07:40Z on 26 Oct)"
 
 [[block]]
 lane = "ws-rtx5080-top:1"
@@ -154,18 +154,29 @@ why = "after X-074 s2: Stage B overflow or gen-1 arms — no queue yet"
 
 [[gap]]
 lane = "ws-rtx5080-top:0"
-start = "2026-10-31T12:00:00Z"
-why = "after X-072 s1: no queue yet"
+start = "2026-10-28T03:00:00Z"
+why = "after X-071 s2: X-072 s1 moved to third; no queue yet — gen-1 or Stage B overflow"
 
 [[gap]]
 lane = "ws-rtx5080-top:1"
 start = "2026-10-30T19:00:00Z"
 why = "after X-074 s1: no queue yet"
 
+[[block]]
+lane = "ws-rtx5080-third:0"
+campaign = "treetrain"
+job = "X-072 s1 (400-step smoke, then 100 epochs) — moved from top (maintainer, 2026-10-27)"
+exp = "X-072"
+what = "2026-10-27-third-gpu0-x072-s1-r2 (4d96716), launched 10:12Z; unstable host, resumable"
+state = "running"
+start = "2026-10-27T10:12:00Z"
+end   = "2026-10-29T22:00:00Z"
+basis = "sibling: X-072 s2 on a 5080 ~0.85 s/step x 252,300 ~ 59.6 h"
+
 [[gap]]
 lane = "ws-rtx5080-third:0"
-start = "2026-10-27T07:45:00Z"
-why = "IDLE since TRM's A9_s0 finished 07:44Z: X-075 3+4 s1's remainder (resumable) or a gen-1 arm — YOUR DECISION, asked 10:05Z"
+start = "2026-10-29T22:00:00Z"
+why = "after X-072 s1: no queue yet"
 
 [[gap]]
 lane = "ws-rtx5080-third:1"
