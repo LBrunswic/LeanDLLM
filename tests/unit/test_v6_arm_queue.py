@@ -289,3 +289,19 @@ def test_read_preflight_fails_a_run_that_fell_off_the_compiled_path(tmp_path, ki
                              "payload": {"kind": kind, "step": 1, "function": "f"}}) + "\n")
     out = _kit().read_preflight(run_dir)
     assert out["verdict"] == "fail" and any(kind in r for r in out["reasons"]), out
+
+
+def test_read_preflight_reports_the_allocators_reserved_peak_and_its_share_of_the_card(tmp_path):
+    """The reserve is what a 16 GB card runs out of; the read-out reports its maximum over the run's `vram`
+    events and its share of the card (report-only: no threshold is pre-registered for it)."""
+    run_dir = _fake_preflight(tmp_path, "x-preflight")
+    with (run_dir / "metrics.jsonl").open("a", encoding="utf-8") as fh:
+        for st, res in ((0, 12.1), (300, 15.2)):
+            fh.write(json.dumps({"kind": "event", "run_id": "x-preflight", "seq": 900 + st, "event": "vram",
+                                 "payload": {"allocated_peak_gb": 9.8, "reserved_peak_gb": res,
+                                             "card_total_gb": 16.3, "step": st, "at": "heldout_eval"}}) + "\n")
+    out = _kit().read_preflight(run_dir)
+    assert out["vram_reserved_peak_gb"] == 15.2 and out["card_total_gb"] == 16.3
+    assert out["vram_reserved_frac"] == round(15.2 / 16.3, 4) and out["verdict"] == "ok"
+    bare = _kit().read_preflight(_fake_preflight(tmp_path / "b", "y-preflight"))
+    assert bare["vram_reserved_peak_gb"] is None and bare["vram_reserved_frac"] is None

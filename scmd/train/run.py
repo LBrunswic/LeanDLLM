@@ -2491,6 +2491,22 @@ def build_provenance(spec: RunSpec, cfg: HostConfig, *, run_id: str = "",
 
 
 # ══ the run ══════════════════════════════════════════════════════════════════════════════════════
+def cuda_memory_peaks() -> dict[str, float]:
+    """The CUDA caching allocator's two high-water marks and the card's size, in GB (2026-10-28).
+
+    `vram_peak_gb` (the step rows) is `max_memory_allocated`: the tensors the run held. What a card
+    runs OUT of is the allocator's RESERVE, which grows past it with every bucket shape whose blocks do
+    not fit the cache — on top's RTX 5080s the first v6 trunks held 13.8 / 15.2 GB of 16.3 against
+    allocated peaks of 10.3 / 9.8 (the V6b specialist's FINDING addendum). Recorded as `vram` EVENTS,
+    not a step column: a new step column is a metric-schema bump every existing store would refuse."""
+    import torch
+
+    dev = torch.cuda.current_device()
+    return {"allocated_peak_gb": round(torch.cuda.max_memory_allocated(dev) / 1e9, 3),
+            "reserved_peak_gb": round(torch.cuda.max_memory_reserved(dev) / 1e9, 3),
+            "card_total_gb": round(torch.cuda.get_device_properties(dev).total_memory / 1e9, 3)}
+
+
 @dataclass
 class Runner:
     """Model + trainer + store + lease + supervisor, wired in the order each one must come.
@@ -2563,6 +2579,13 @@ class Runner:
             return None
         import torch
         return torch.cuda.max_memory_allocated() / 1e9
+
+    def _vram_event(self, at: str) -> None:
+        """A `vram` event (`cuda_memory_peaks` + the step and the occasion): after each held-out read, each
+        checkpoint and the end of each `fit`. Nothing on a CPU run."""
+        if self.device != "cuda":
+            return
+        self.handle.event("vram", {**cuda_memory_peaks(), "step": int(self.trainer.step), "at": at})
 
     def step_row(self, out: Any) -> metrics_mod.StepRow:
         """`StepOutcome` -> `StepRow`, with the FLOP count scaled to the EXAMPLES THIS STEP CARRIED.
@@ -2689,6 +2712,7 @@ class Runner:
             self._maybe_mgraph()
             if self.trainer.step % self.spec.ckpt_interval == 0:
                 self.checkpoint()
+        self._vram_event("fit_end")
         return self.trainer.step
 
     def refuse_stale_index(self) -> None:
@@ -2780,6 +2804,7 @@ class Runner:
                                                "wall_s": scored["wall_s"],
                                                "design_sha": scored["design_sha"],
                                                "union": scored["populations"]["union"].get("loss")})
+            self._vram_event("heldout_eval")
             rows_map = {str(name): float(value) for name, value, _n in rows if value is not None}
         except Exception as exc:  # noqa: BLE001 - a diagnostic may not take the run down
             err = f"{type(exc).__name__}: {exc}"[:500]
@@ -2918,6 +2943,7 @@ class Runner:
             # at collate (a symbols-stage view, or slot views over `Lp` at any stage).
             payload["data"] = dict(self.source.stats)
         self.handle.event("checkpoint", payload)
+        self._vram_event("checkpoint")
         return stem
 
     def resume_latest(self) -> int | None:

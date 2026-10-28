@@ -412,6 +412,11 @@ def read_preflight(run_dir: str | Path, *, rss_log: str | Path | None = None,
                        f"{failed[0].get('error', '')[:200]}")
     if bad_events:
         reasons.append(f"run events {bad_events}")
+    # 2026-10-28: the CUDA caching allocator's RESERVE (`vram` events, `scmd.train.run.cuda_memory_peaks`) —
+    # what a 16 GB card runs out of, above the allocated peak the step rows carry. Report-only.
+    vev = [p for k, p in events if k == "vram" and p.get("reserved_peak_gb") is not None]
+    reserved = max((float(p["reserved_peak_gb"]) for p in vev), default=None)
+    card = max((float(p["card_total_gb"]) for p in vev if p.get("card_total_gb")), default=None)
     med = round(statistics.median(ms), 1) if ms else None
     wall = reads[0]["wall_s"] if reads else None
     out = {
@@ -419,6 +424,8 @@ def read_preflight(run_dir: str | Path, *, rss_log: str | Path | None = None,
         "tier": run.get("tier"), "config_hash": run.get("config_hash"), "last_step": last,
         "window": [lo, hi], "n_window_steps": len(ms), "median_ms_per_step": med,
         "vram_peak_gb": max(vram) if vram else None, "vram_peak_gb_before_eval": before,
+        "vram_reserved_peak_gb": reserved, "card_total_gb": card,
+        "vram_reserved_frac": round(reserved / card, 4) if reserved is not None and card else None,
         "eval_enabled": eval_on, "eval_reads": reads, "eval_failed": failed, "peak_pss_gb": pss,
         "rss_log": str(rss),
         "verdict": "fail" if reasons else "ok", "reasons": reasons,
