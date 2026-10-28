@@ -2207,6 +2207,31 @@ def build(tier: str, *, causal: bool = False, **overrides: Any) -> Scmd:
 COMPILE_MODES: Final[tuple[str, ...]] = ("default", "reduce-overhead")
 
 
+#: dynamo's per-frame (`recompile_limit`) and per-process (`accumulated_recompile_limit`) budgets while a
+#: model is compiled — raised from torch's 8 / 256 (2026-10-28). A compiled frame keeps one entry per
+#: shape variant AND per grad mode (a dynamo global-state guard), and v6 training alone overflowed 8 on the
+#: encoder layer's frame (K buckets x canvas lengths x stride variants); the step-0 held-out eval under
+#: `no_grad` then doubled the decoder frames' entries and tipped the flex cross-attention frame over, which
+#: ran torch's UNFUSED flex reference for the rest of the run: the first two v6 trunks, 21% / 38% slower
+#: and +4 GB (the V6b specialist's FINDING, /data/scmd/scratch/v6/place-top/trunk-watch/FINDING.md). 64
+#: per frame is 8x torch's default and covers {4 K buckets} x {grad, no_grad} with room for the length and
+#: stride variants; whether it suffices on the card is what the pre-flight now measures —
+#: `scmd.train.compile_watch` records any further limit hit as a run event and `read-preflight` fails on
+#: it. Raising a budget changes no value and no state_dict; it only lets dynamo keep compiled entries.
+DYNAMO_RECOMPILE_LIMIT = 64
+DYNAMO_ACCUMULATED_RECOMPILE_LIMIT = 1024
+
+
+def _raise_dynamo_budgets() -> None:
+    """Never lowers a budget a caller already raised further."""
+    import torch._dynamo
+
+    c = torch._dynamo.config
+    c.recompile_limit = max(int(c.recompile_limit), DYNAMO_RECOMPILE_LIMIT)
+    c.accumulated_recompile_limit = max(int(c.accumulated_recompile_limit),
+                                        DYNAMO_ACCUMULATED_RECOMPILE_LIMIT)
+
+
 def compile_model(model: Scmd, *, mode: str = "default") -> Scmd:
     """O-1: `torch.compile` the entry points (`encode`, `decode`, and `decode_tree` on a tree model),
     returning the SAME `Scmd` instance.
@@ -2261,6 +2286,7 @@ def compile_model(model: Scmd, *, mode: str = "default") -> Scmd:
             f"compile mode {mode!r} is not one of {COMPILE_MODES}. 'max-autotune' is excluded on "
             "purpose: 1.02x, bought with compile-time kernel benchmarking that makes kernel "
             "selection a function of machine timing and therefore a bitwise-resume hazard.")
+    _raise_dynamo_budgets()     # 2026-10-28: see DYNAMO_RECOMPILE_LIMIT
     if model.cfg.dv:
         # A6 (WP-E3): a DV model never enters `encode` / `decode` (both refuse it); its training,
         # in-loop eval and sampling paths are `encode_dv` / `decode_dv` (`DvObjective`,
@@ -2294,7 +2320,7 @@ def compile_model(model: Scmd, *, mode: str = "default") -> Scmd:
     return model
 
 
-__all__ = ["COMPILE_MODES", "Encoded", "MAIN", "MICRO_DUAL", "MICRO_TREE", "MICRO_V5E",
+__all__ = ["COMPILE_MODES", "DYNAMO_ACCUMULATED_RECOMPILE_LIMIT", "DYNAMO_RECOMPILE_LIMIT", "Encoded", "MAIN", "MICRO_DUAL", "MICRO_TREE", "MICRO_V5E",
            "MICRO_V6_MGRAPH", "MICRO_V6_MGRAPH_ATTEND", "MICRO_V6_TREE", "PERM",
            "PILOT_V6_MGRAPH", "PILOT_V6_MGRAPH_ATTEND", "SMALL_V6_MGRAPH", "PILOT", "PILOT_DUAL", "PILOT_TREE", "PILOT_TREE_ANC",
            "PILOT_TREE_PE", "PILOT_V5E", "PILOT_V6_TREE",

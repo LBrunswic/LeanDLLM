@@ -19,8 +19,11 @@ accum_steps`, in the frozen checkout the jobs run in, at emit time.
 
 THE JOBS, for one arm (`--config`, one) on one host:
   * `preflight` — 400 steps of the arm's own config under `tools/run_until.py`, run id
-    `<id>-preflight`, `--set seed=<s>`, plus `eval.every_steps = 300` / `eval.at_step_zero = false`:
-    exactly one in-loop held-out read inside the 400 steps (V09-04, ruled option A under R22: the
+    `<id>-preflight`, `--set seed=<s>`, plus `eval.every_steps = 300`: the step-0 held-out read the
+    trunk makes (kept since 2026-10-28 — the FINDING that it drove both first v6 trunks off the
+    compiled cross-attention could not be seen by a pre-flight that switched it off; the read-out now
+    fails a run that recorded `dynamo_recompile_limit` or `flex_unfused`), and one post-step
+    held-out read inside the 400 steps (V09-04, ruled option A under R22: the
     eval chunk at `[eval].micro_batch = 32` is 4x a training micro-batch and its VRAM is measured
     on the card, here). At step 300 rather than 400 so that later step rows carry the run's
     high-water mark AFTER the read (`Runner._vram_peak_gb` is never reset), and outside nothing the
@@ -76,7 +79,11 @@ REPO = Path(__file__).resolve().parents[1]
 PREFLIGHT_STEPS = 400
 PREFLIGHT_EVAL_AT = 300
 PREFLIGHT_WINDOW = (201, 400)
-PREFLIGHT_SETS = (f"eval.every_steps={PREFLIGHT_EVAL_AT}", "eval.at_step_zero=false")
+#: The pre-flight's overrides: one post-step held-out read at 300 (V09-04). The step-0 read every fresh
+#: trunk makes is NOT switched off any more (2026-10-28): it was, so no pre-flight could see that the
+#: step-0 eval drove both first v6 trunks off the compiled cross-attention (the V6b specialist's
+#: FINDING); the pre-flight measures the launch the trunk makes.
+PREFLIGHT_SETS = (f"eval.every_steps={PREFLIGHT_EVAL_AT}",)
 #: The pre-flight's declared duration. A CEILING, not a rate (see the module docstring).
 PREFLIGHT_MINUTES = 60.0
 PREFLIGHT_SOURCE = (
@@ -382,7 +389,9 @@ def read_preflight(run_dir: str | Path, *, rss_log: str | Path | None = None,
     reads = [{"step": int(p.get("step", -1)), "wall_s": p.get("wall_s")} for k, p in events
              if k == "heldout_eval" and int(p.get("step", 0)) > 0]
     failed = [p for k, p in events if k == "eval_failed"]
-    bad_events = sorted({k for k, _ in events if k in ("exception", "nonfinite_step", "ptr_guard_refused")})
+    # 2026-10-28: dynamo's silent fallbacks (`scmd.train.compile_watch.EVENTS`) fail a pre-flight too
+    bad_events = sorted({k for k, _ in events if k in ("exception", "nonfinite_step", "ptr_guard_refused",
+                                                        "dynamo_recompile_limit", "flex_unfused")})
     last = max(steps) if steps else 0
     lo, hi = window
     ms = [float(r["step_ms"]) for k, r in sorted(steps.items()) if lo <= k <= hi and r.get("step_ms") is not None]

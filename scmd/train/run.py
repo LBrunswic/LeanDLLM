@@ -121,6 +121,7 @@ from scmd.common import schemas
 from scmd.common.ids import git_dirty, git_sha, run_id as make_run_id, sha256_file, sha256_obj
 from scmd.common.ids import tokenizer_id as tokenizer_id_of
 from scmd.common.paths import HostConfig, load_host_config, repo_root
+from scmd.train.compile_watch import CompileWatch, drain_into
 from scmd.train import daemon as daemon_mod
 from scmd.train import metrics as metrics_mod
 
@@ -2538,6 +2539,10 @@ class Runner:
     #: refused), at step 0 and at `[eval].every_steps` (`_maybe_mgraph`).
     mgraph_probe: Any = None
     mgraph_started: bool = False
+    #: 2026-10-28: dynamo's silent fallbacks (a frame past its recompile budget runs eager; eager flex
+    #: is the unfused reference) recorded as run events — `scmd.train.compile_watch`; None when the
+    #: run does not compile
+    compile_watch: Any = None
     #: V6 `[curriculum]`, heldout mode: the `curriculum_metric_missing` event is written once.
     curriculum_missing_warned: bool = False
 
@@ -2645,6 +2650,7 @@ class Runner:
             # starts past step 0.
             self._step_zero_evaluated = True
             self._maybe_eval()
+            drain_into(self.compile_watch, self.handle, step=self.trainer.step)
         while self.trainer.step < target:
             phase_before = getattr(self.trainer.stream, "phase", None)
             out = self.trainer.run_step()
@@ -2679,6 +2685,7 @@ class Runner:
             self.n_logged += 1
             self._ptr_guard(out)
             self._maybe_eval()
+            drain_into(self.compile_watch, self.handle, step=self.trainer.step)
             self._maybe_mgraph()
             if self.trainer.step % self.spec.ckpt_interval == 0:
                 self.checkpoint()
@@ -3200,6 +3207,8 @@ def build_runner(spec: RunSpec, cfg: HostConfig, *, store: metrics_mod.MetricSto
         runner = Runner(spec=spec, host=cfg, store=store, handle=handle, trainer=trainer,
                         source=source, paths=paths, flops=flops, device=device, lease=lease,
                         flops_cfg=flops_cfg)
+        if spec.compile_model:
+            runner.compile_watch = CompileWatch().install()
         runner.evaluator = _build_evaluator(spec, cfg, source, device)
         runner._drain_shapes()                      # the eval's batches are not a training step
         if model_cfg.slot_graph != "none":
