@@ -23,8 +23,9 @@ proposed. **Grey** = unfilled, reason on hover.
 
 - **All 6 fleet cards work. Gen-1 is TRAINING on top** since 15:00Z: A0 (X-081) on GPU0 and A1 (X-080, the bridge check)
   on GPU1. Both pre-flights passed — A0 1,174 ms/step and 9.66 GB, A1 872 ms/step and 9.35 GB on the 16.3 GB card
-  (read-preflight). A0 runs ~10.5 days, A1 ~7.9; **their 1× checkpoints (the first [S50] read) come ~Fri 31 Oct 05:00Z (A1)
-  and ~Sat 1 Nov 00:40Z (A0)** [measured ms/step].
+  (read-preflight). Resumed 18:26Z on the compile fix: **1× checkpoints (the first [S50] read) ~Sat 31 Oct 05:30Z (A1) and
+  ~Sat 31 Oct 23:30Z (A0); epoch 90 ~Thu 5 Nov 13Z (A1) and ~Sat 7 Nov 13Z (A0)** [d: 866 / 1,140 ms/step measured after the
+  resume, plus reads; V6b specialist]. (An earlier version said "Fri 31 Oct" — 31 Oct is a Saturday.)
 - **Pointer-channel watch** (the V6b specialist's ask, GAP-RUNS-016's lesson): at A0's step 10,000 (~18:30Z) the bucketed
   pred/gold pointer ratio is checked; below ~0.1 I stop and tell you before the trunk runs on.
 - **third** trains X-072 s1 (GPU0, ~Thu 29 14:00Z) and X-074 s1 (GPU1, ~Thu 29 19:00Z); **ws-rtx4090** X-074 s2 (~Thu 29 03:00Z).
@@ -36,7 +37,7 @@ proposed. **Grey** = unfilled, reason on hover.
 
 | # | decision | fills | cost | why it is yours |
 |---|---|---|---|---|
-| 1 | **The [S50]/[S50b] signature** (draft `doc/v6-gates-draft-2026-10-19.toml` on gen1): Holm family, decision_stratum all vs 8+, min_abs_gain 0.02, the bridge at 1×, tree gold control per slice. Not needed to LAUNCH (R22) — needed before the first read at epoch 30, ~2.3 days into the runs | A1's 1× read ~Fri 31 Oct 05:00Z, A0's ~Sat 1 Nov | — | Your signature. |
+| 1 | **The [S50]/[S50b] signature** (draft `doc/v6-gates-draft-2026-10-19.toml` on gen1): Holm family, decision_stratum all vs 8+, min_abs_gain 0.02, the bridge at 1×, tree gold control per slice. Not needed to LAUNCH (R22) — needed before the first read at epoch 30, ~2.3 days into the runs | needed by ~Sat 31 Oct 05Z (A1's 1×), A0's ~Sat 31 Oct 23:30Z | — | Your signature. |
 | 3 | **node1's memory**: a Memtest86+ pass is still owed (non-ECC, POST memory errors, one SIGSEGV on 25 Oct) | — | an overnight with node1 dark | Hardware, and when. |
 
 **Recommendation:** 1 — sign before Friday so the epoch-30 read is not held.
