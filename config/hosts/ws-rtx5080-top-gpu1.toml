@@ -58,7 +58,11 @@ tiers_allowed = ["micro", "pilot40m", "pilot40m-v3", "pilot40m-screen",
                  # [S43f], re-signed 2026-10-07 (BD-033): this card runs its placed arm only
                  "pilot40m-v5e-leancore",
                  # 2026-10-13, X-075 (the maintainer: the ladder trains on the 5080s, draws on a 4090):
-                 "pilot40m-v5e-e6d5"]
+                 "pilot40m-v5e-e6d5",
+                 # 2026-10-28, orchestrator b4b5d23f: v6 gen-1's A1 (X-080), seed 1, beside A0 on GPU0. A1
+                 # launches first by the r4 ruling (its bridge check gates every gen-1 read). Pre-flight
+                 # first: plan/queue/2026-10-28-ws5080t-gpu1-v6-preflight.toml.
+                 "pilot40m-v6-a1"]
 lock_path = "/home/ladmin/scmd/locks/gpu1.lock"
 intruder_poll_s = 60
 
