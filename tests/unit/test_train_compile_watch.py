@@ -96,3 +96,29 @@ def test_drained_events_are_written_with_the_step():
     assert CW.drain_into(w, h, step=0) == 1
     assert h.events == [("flex_unfused", {"kind": "flex_unfused", "message": FLEX[:40], "step": 0})]
     assert CW.drain_into(w, h, step=1) == 0 and CW.drain_into(None, h, step=2) == 0
+
+
+def test_the_watch_reads_real_dynamo_not_our_copy_of_its_message(dynamo_config):
+    """The synthetic record above copies dynamo's message; this one holds the matcher to torch's OWN
+    (the V6b specialist's review of a0f8512): a function compiled with recompile_limit 2 and called on
+    four shapes logs one limit hit through the real `torch._dynamo.convert_frame` logger. `backend =
+    "eager"` keeps it a CPU, compiler-free test — dynamo's cache and its limit are the same."""
+    import torch._dynamo
+
+    torch._dynamo.reset()
+    dynamo_config.recompile_limit = 2
+    saved_dynamic = torch._dynamo.config.automatic_dynamic_shapes
+    torch._dynamo.config.automatic_dynamic_shapes = False      # one entry per shape, as a static guard
+    w = CW.CompileWatch().install()
+    try:
+        f = torch.compile(lambda x: x * 2 + 1, backend="eager")
+        for n in (2, 3, 4, 5):
+            f(torch.ones(n))
+        ev = w.drain()
+    finally:
+        w.uninstall()
+        torch._dynamo.config.automatic_dynamic_shapes = saved_dynamic
+        torch._dynamo.reset()
+    assert [e["kind"] for e in ev] == ["dynamo_recompile_limit"], ev
+    assert ev[0]["limit_type"] == "recompile_limit" and ev[0]["limit"] == 2, ev
+

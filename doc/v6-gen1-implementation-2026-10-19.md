@@ -1326,3 +1326,27 @@ saturation, which only a slow subset can show. If E2 shows timeouts rising, `hea
 arms only.
 
 **WP-S4 — `v5e-verify --bisect shared [--bisect-arity k]` (the science session's package; merged `5a7fe58`, 2026-10-27; report `/data/scmd/scratch/v6/science/wp-s4/REPORT.md`).** From WP-S3's erratum. `check_bisect_shared` and `verify(bisect=)`: the failing groups of DIFFERENT modules are narrowed in shared calls level by level, one rowcheck process per call (so its admission and `--jobs` bound), a candidate final `module_failed` only after failing ALONE, a raised call split as `check_bisect` splits one; `--bisect-arity k` splits a failed group k ways, because scmd-bench's worker budget is `3w + 600` s with w the module's ELABORATION weight, so every failing check of a hanging module pays the full budget (SkewPolynomial ~1,257 s at each of 45 / 23 / 12 / 6 / 3 / 2 / 1). Defaults (sequential, arity 2) unchanged in `v5e-verify`; files byte-identical across every packing × bisect × arity. **E3** — the three modules K7 had to narrow (SkewPolynomial: a deterministic hang, rejected; Ideal.Operations: a cumulative timeout; Data.PEquiv: a signal-9 kill, unverified), 328 distinct, K7's pins, packing `module`, one for one with the campaign: sequential 12,370 s, shared ×2 13,253 s (0.93×), **shared ×16 6,745 s (1.83×)**; 0 verdict and 0 reason mismatches in every mode, the three files byte-identical, unverified 1 and timeout rows 65 in every mode, 0 raised. Under the rule set before E3 ran, **`tools/v6_draw_queue.py` now defaults to `--verify-bisect shared --verify-bisect-arity 16`** (shared at arity 2 is never the shared default: with few hanging modules it pays two failing calls per level). Not taken (each verdict-neutral, each needing a small E3b): singleton groups in calls of their own (one module budget saved per hang), arity ~8 (a passing part costs a ~50 s module load). **The live check, closed 2026-10-28 (passes):** the WHOLE of K7's flat_ctl/seed2/epoch100 job (160,000 draws, 62,669 distinct) re-verified with the launcher's new default (`--packing heavy --bisect shared --bisect-arity 16`, the first real-Lean test of the two combined) against the campaign's own verify (module packing, sequential bisect): the verdict file BYTE-IDENTICAL (0 verdict, 0 reason mismatches, no row missing or extra; 734 accepted / 61,935 rejected; the same 7 final `module_failed`, all Measure.Typeclasses.Finite; timeout rows 47 and unverified 0 in both); wall 54,190 → 20,134 s (2.69×), the hanging module's failing checks 40 (~13.8 h) → 13 (~4.5 h). Data `/data/scmd/scratch/v6/science/wp-s3/evidence/race-flat2-compare.json`.
+
+## The step-0 eval and dynamo's budgets (2026-10-28; `a0f8512` + its review)
+
+**Found by the V6b specialist** (`/data/scmd/scratch/v6/place-top/trunk-watch/FINDING.md`) on the first two v6
+trunks, A0 and A1 seed 1 on top's RTX 5080s from `v6/place-top` 9c06fc4 (= gen1 `38d3224`, pushed to origin on the
+maintainer's yes, plus placement): 21% / 38% slower than their pre-flights and +4 GB VRAM. WP-L's step-0 held-out
+eval enters the COMPILED encode/decode under `no_grad`; grad mode is a dynamo global-state guard, so eval and
+training entries share each frame's `recompile_limit` (8), and training's K × length shapes then overflowed it on
+three frames — the flex cross-attention's among them, which ran torch's unfused reference (the full score matrix)
+from then on. Dynamo says so only as a log warning, and the pre-flights switched the step-0 read off and read
+`metrics.jsonl` only, so they read `ok`. Workaround on the running trunks (the orchestrator, the maintainer's
+approval): stop at `step_00008282` and resume, which skips the step-0 read.
+
+**Fixed in gen1 `a0f8512`** (none of it moves a value or a state_dict): `compile_model` raises dynamo's budgets to
+64 per frame / 1,024 per process (`DYNAMO_RECOMPILE_LIMIT`, never lowering a higher setting);
+`scmd.train.compile_watch.CompileWatch`, installed when a run compiles, records dynamo's limit hits and the
+unfused-flex warning as run events (`dynamo_recompile_limit` per frame, `flex_unfused` once per process — Python's
+default warning filter); the pre-flight keeps the trunk's step-0 read and `read-preflight` fails a run that recorded
+either event. The specialist's review checked the watch against real dynamo (torch 2.11, CPU), and that check is
+now a test (`backend = "eager"`, recompile_limit 2, four shapes → one event). Full suite at `a0f8512`: 7,359
+passed + the deterministic `test_model_tree[over0]`. **Owed:** the CUDA check — a pre-flight from a checkout
+carrying the fix, step-0 read on, with zero fallback events and tok/s equal to a step-0-off run (the
+orchestrator's placement); and the push of `v6/gen1` (and the specialist's local `v6/place-top` f143314, which
+merges it so A0/A1 can resume at 8,282 on the fixed code), which is the maintainer's.
