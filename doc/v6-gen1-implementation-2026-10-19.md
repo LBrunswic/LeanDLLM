@@ -1350,3 +1350,10 @@ passed + the deterministic `test_model_tree[over0]`. **Owed:** the CUDA check â€
 carrying the fix, step-0 read on, with zero fallback events and tok/s equal to a step-0-off run (the
 orchestrator's placement); and the push of `v6/gen1` (and the specialist's local `v6/place-top` f143314, which
 merges it so A0/A1 can resume at 8,282 on the fixed code), which is the maintainer's.
+
+**Confirmed on the card, and one addendum (2026-10-28 evening).** A0/A1 resumed on `v6/place-top` f143314 (carrying
+`a0f8512`) at pre-flight speed with 0 `dynamo_recompile_limit` / `flex_unfused` events through A1's 20k read â€” the
+fix works. The specialist then found the caching allocator holding 13.8 / 15.2 GB of the 16.3 GB cards against
+allocated peaks of 10.3 / 9.8; a run now records `cuda_memory_peaks()` as `vram` events (after each held-out read,
+checkpoint and `fit`) and `read-preflight` reports `vram_reserved_peak_gb` and its share of the card (report-only),
+so a pre-flight on a 16 GB card shows how close a wider arm (A4) sits to it.
