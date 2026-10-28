@@ -1,4 +1,4 @@
-# SCMD fleet — the week ahead · 2026-10-28 (21:40Z)
+# SCMD fleet — the week ahead · 2026-10-28 (22:00Z)
 
 > *Analysis deck. Nothing here moves a `config/gates.toml` threshold, edits an `[m]` figure, or
 > emits a report. Every figure names the artifact it was reduced from.*
@@ -50,9 +50,11 @@ proposed. **Grey** = unfilled, reason on hover.
   both trunks ran the decoder's flex cross-attention UNFUSED from step 1 (A0 1,418 vs 1,174 ms/step, A1 1,204 vs 872; VRAM
   13.6 vs 9.7 GB) — found by the V6b specialist. Both were stopped at their first checkpoint (step 8,282, 18:25Z) and resumed
   18:26Z on `f143314` (the integrator's fix `a0f8512`: recompile budget 64 + a CompileWatch that records any recurrence;
-  pushed with gen1 on your yes). Verified: 336k / 350k tok/s and 0 recompile events. **Correction (21:40Z):** I first reported 9.73 / 9.37 GB; the first steps
-  after the resume actually peaked at 13.96 / 14.35 GB (a resume warm-up transient), then held 10.1–10.3 / 9.7–9.8 GB through
-  the 10k and 15k reads — every resume on a 16.3 GB card briefly runs at ~2 GB headroom. **Disclosure:** steps
+  pushed with gen1 on your yes). Verified: 336k / 350k tok/s and 0 recompile events. (An interim 21:40Z note claimed a ~14 GB resume spike: WRONG — those rows were the OLD processes', which ran
+  past 8,282 before the STOP (A0 to 8,309, A1 to 9,680; metrics.jsonl keeps both processes' rows). New processes only: peak
+  allocation 10.30 / 9.82 GB, 0 compile events through the 20k read — V6b specialist.) What IS tight is the allocator's
+  RESERVE: nvidia-smi shows 13.8 / 15.2 GB held on the 16.3 GB cards (fragmentation across bucket shapes); not an OOM by
+  itself, and not logged by any run row. Wider arms on a 5080 (A4) get `expandable_segments:True` in pre-flight and trunk. **Disclosure:** steps
   1–8,282 of both arms ran the unfused kernel (same function, rounding-level difference, identical in both arms).
   The pointer channel is healthy (pred/gold 0.62 / 0.69 at steps 7,501–10,000; v5e's reference 0.64).
 
