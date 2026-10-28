@@ -14,6 +14,11 @@ which read `metrics.jsonl` only, read `ok` (the V6b specialist's FINDING,
 them into the store (`drain_into`) after every held-out read and step, so a pre-flight's read-out
 (`tools/v6_arm_queue.py read-preflight`) and anyone reading a run can see that it fell off the
 compiled path, and when. It records; it never swallows a log record or a warning.
+
+`flex_unfused` is a FIRST-OCCURRENCE flag, not a count: Python's default warning filter shows a given
+warning once per location per process, so a run that fell back to unfused flex for hours records it
+once (enough for `read-preflight`'s fail rule; the throughput rows say for how long). A
+`dynamo_recompile_limit` event is one per frame that hit its budget.
 """
 from __future__ import annotations
 
