@@ -21,7 +21,7 @@
 generated_at = "2026-10-28T00:40:00Z"
 horizon_start = "2026-10-28T00:00:00Z"
 horizon_end   = "2026-11-04T12:00:00Z"
-now           = "2026-10-28T09:50:00Z"
+now           = "2026-10-28T12:50:00Z"
 
 [[campaign]]
 key = "treetrain"
@@ -37,6 +37,11 @@ question = "How reliable are the v5e results under schedule, termination, pointe
 key = "trm"
 name = "TRM Lipschitz benchmark (another project; the maintainer gave it third's two 5080s, 2026-10-25)"
 question = "Contraction regularizers on TRM's recursive operator, Sudoku-Extreme — the TRM session's design"
+
+[[campaign]]
+key = "v6gen1"
+name = "v6 gen-1 (S50) — A0 (X-081) and A1 (X-080, the bridge check), on the v6b view"
+question = "Do the gen-1 arms move pass@32 on v6b, and does A1 bridge to v5e within 0.02?"
 
 [[lane]]
 id = "node1:0"
@@ -141,15 +146,27 @@ lane = "ws-rtx4090:0"
 start = "2026-10-29T02:40:00Z"
 why = "after X-074 s2: Stage B overflow or gen-1 arms — no queue yet"
 
-[[gap]]
+[[block]]
 lane = "ws-rtx5080-top:0"
-start = "2026-10-28T03:00:00Z"
-why = "DARK since X-071 s2 completed: the maintainer chose gen-1 (09:50Z); waiting on the V6b specialist for gen1's commit, A0's queues and the open MC rulings"
+campaign = "v6gen1"
+job = "A0 (pilot40m-v6-none, s1): 400-step pre-flight (measures VRAM and ms/step on a 16 GB 5080), then trunk to epoch 90"
+exp = "X-081"
+what = "placement commit from v6/gen1 38d3224 (V6b specialist), frozen checkout on top; the trunk queue is emitted from the pre-flight's measured ms/step; v6b view copied to top 12:45Z (view_id 6e3dd3e5, splits 687e80a6)"
+state = "committed"
+start = "2026-10-28T15:00:00Z"
+end   = "2026-11-04T12:00:00Z"
+basis = "derived floor: v5e's 806.9 ms/step on this card x 745,380 steps ~ 7.0 d (v6 is wider); first read ~2.3 d in"
 
-[[gap]]
+[[block]]
 lane = "ws-rtx5080-top:1"
-start = "2026-10-28T04:20:00Z"
-why = "DARK since X-072 s2 completed: as GPU0 — gen-1 A0 / pre-flights once signed"
+campaign = "v6gen1"
+job = "A1 (pilot40m-v6-a1, s1) — the bridge check: 400-step pre-flight (measures VRAM and ms/step on a 16 GB 5080), then trunk to epoch 90"
+exp = "X-080"
+what = "placement commit from v6/gen1 38d3224 (V6b specialist), frozen checkout on top; the trunk queue is emitted from the pre-flight's measured ms/step; v6b view copied to top 12:45Z (view_id 6e3dd3e5, splits 687e80a6)"
+state = "committed"
+start = "2026-10-28T15:00:00Z"
+end   = "2026-11-04T12:00:00Z"
+basis = "derived floor: v5e's 806.9 ms/step on this card x 745,380 steps ~ 7.0 d (v6 is wider); first read ~2.3 d in"
 
 [[block]]
 lane = "ws-rtx5080-third:0"

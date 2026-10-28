@@ -1,4 +1,4 @@
-# SCMD fleet — the week ahead · 2026-10-28 (09:50Z)
+# SCMD fleet — the week ahead · 2026-10-28 (12:50Z)
 
 > *Analysis deck. Nothing here moves a `config/gates.toml` threshold, edits an `[m]` figure, or
 > emits a report. Every figure names the artifact it was reduced from.*
@@ -21,9 +21,10 @@ proposed. **Grey** = unfilled, reason on hover.
 
 **What the chart says.**
 
-- **4 of 6 fleet cards work. top is DARK on both GPUs**: X-071 s2 and X-072 s2 completed (epoch-100 checkpoints) ~03:00Z /
-  ~04:20Z. You chose gen-1 for them (09:50Z); I asked the V6b specialist for gen1's commit, A0's queues and the exact open
-  MC rulings — §2 row 1.
+- **4 of 6 fleet cards work. top is DARK on both GPUs** since X-071 s2 / X-072 s2 completed (~03:00Z / ~04:20Z). **Gen-1 goes
+  there**: A0 (X-081) on GPU0 and A1 (X-080, the bridge check — your A1-first ruling) on GPU1, each behind a 400-step
+  pre-flight. Waiting on the V6b specialist's placement commit (admissions + queues on gen1 `38d3224`, then pushed — your
+  yes, 12:40Z); the v6b view is already on top.
 - **third** trains X-072 s1 (GPU0, ~Thu 29 14:00Z) and X-074 s1 (GPU1, ~Thu 29 19:00Z); **ws-rtx4090** X-074 s2 (~Thu 29 03:00Z).
 - **node1 runs Stage B**: 69/88 draw jobs and 31/51 verifies, 0 failures; at the last 9 h's pace ~Thu 29 03:00Z [measured pace].
 
@@ -33,14 +34,18 @@ proposed. **Grey** = unfilled, reason on hover.
 
 | # | decision | fills | cost | why it is yours |
 |---|---|---|---|---|
-| 1 | **The open MC rulings and S50 sign-off for gen-1's A0 (X-081)** — the V6b specialist is compiling the exact list; the v6b view is ALREADY linked (`shards/corpus_v6b_ml_view`, 26 Oct 04:58Z — this row said otherwise until now) and WP-P7 re-pinned every v6 config to it | top ×2 **now**, then third / ws-rtx4090 from Thu | ~2–4 card-days per seed | Your rulings. |
+| 1 | **The [S50]/[S50b] signature** (draft `doc/v6-gates-draft-2026-10-19.toml` on gen1): Holm family, decision_stratum all vs 8+, min_abs_gain 0.02, the bridge at 1×, tree gold control per slice. Not needed to LAUNCH (R22) — needed before the first read at epoch 30, ~2.3 days into the runs | gen-1's first read ~Fri 31 Oct | — | Your signature. |
 | 3 | **node1's memory**: a Memtest86+ pass is still owed (non-ECC, POST memory errors, one SIGSEGV on 25 Oct) | — | an overnight with node1 dark | Hardware, and when. |
 
-**Recommendation:** 1 — two cards are dark until it is answered.
+**Recommendation:** 1 — sign before Friday so the epoch-30 read is not held.
 
 ---
 
 ## 3 · What changed since the 28 Oct 00:40Z deck
+
+- **Gen-1 placed (your 12:40Z answers):** no MC ruling blocks A0 (the V6b specialist: everything is frozen into the v6b view and
+  configs, or ruled in R16–R22; R22 made gen-1 launches non-gate). You left the order to me: A0 + A1 on top's two cards, which
+  keeps A1-first. gen1 is pushed on your yes. The v6b view was copied to top and checked.
 
 - **X-071 s2 and X-072 s2 COMPLETED** on top (epoch 100, `step_00252300.done`). Their draws need a 4090 (card-class rule).
 - **The flat_ctl s2 race finished** (03:34Z): byte-identical verdicts to the campaign's (62,669 rows, 0 mismatches) in
