@@ -1,4 +1,4 @@
-# SCMD fleet — the week ahead · 2026-10-28 (18:45Z)
+# SCMD fleet — the week ahead · 2026-10-28 (21:40Z)
 
 > *Analysis deck. Nothing here moves a `config/gates.toml` threshold, edits an `[m]` figure, or
 > emits a report. Every figure names the artifact it was reduced from.*
@@ -21,7 +21,7 @@ proposed. **Grey** = unfilled, reason on hover.
 
 **What the chart says.**
 
-- **All 6 fleet cards work. Gen-1 is TRAINING on top** since 15:00Z: A0 (X-081) on GPU0 and A1 (X-080, the bridge check)
+- **All 6 fleet cards work** (21:33Z: A0 step 17,707, A1 20,803; Stage B 74/88 draws, 37/51 verifies, 0 failures). **Gen-1 is TRAINING on top** since 15:00Z: A0 (X-081) on GPU0 and A1 (X-080, the bridge check)
   on GPU1. Both pre-flights passed — A0 1,174 ms/step and 9.66 GB, A1 872 ms/step and 9.35 GB on the 16.3 GB card
   (read-preflight). Resumed 18:26Z on the compile fix: **1× checkpoints (the first [S50] read) ~Sat 31 Oct 05:30Z (A1) and
   ~Sat 31 Oct 23:30Z (A0); epoch 90 ~Thu 5 Nov 13Z (A1) and ~Sat 7 Nov 13Z (A0)** [d: 866 / 1,140 ms/step measured after the
@@ -50,7 +50,9 @@ proposed. **Grey** = unfilled, reason on hover.
   both trunks ran the decoder's flex cross-attention UNFUSED from step 1 (A0 1,418 vs 1,174 ms/step, A1 1,204 vs 872; VRAM
   13.6 vs 9.7 GB) — found by the V6b specialist. Both were stopped at their first checkpoint (step 8,282, 18:25Z) and resumed
   18:26Z on `f143314` (the integrator's fix `a0f8512`: recompile budget 64 + a CompileWatch that records any recurrence;
-  pushed with gen1 on your yes). Verified: 336k / 350k tok/s, 9.73 / 9.37 GB, 0 recompile events. **Disclosure:** steps
+  pushed with gen1 on your yes). Verified: 336k / 350k tok/s and 0 recompile events. **Correction (21:40Z):** I first reported 9.73 / 9.37 GB; the first steps
+  after the resume actually peaked at 13.96 / 14.35 GB (a resume warm-up transient), then held 10.1–10.3 / 9.7–9.8 GB through
+  the 10k and 15k reads — every resume on a 16.3 GB card briefly runs at ~2 GB headroom. **Disclosure:** steps
   1–8,282 of both arms ran the unfused kernel (same function, rounding-level difference, identical in both arms).
   The pointer channel is healthy (pred/gold 0.62 / 0.69 at steps 7,501–10,000; v5e's reference 0.64).
 

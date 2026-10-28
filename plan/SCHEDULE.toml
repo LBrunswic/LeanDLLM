@@ -21,7 +21,7 @@
 generated_at = "2026-10-28T00:40:00Z"
 horizon_start = "2026-10-28T00:00:00Z"
 horizon_end   = "2026-11-08T12:00:00Z"
-now           = "2026-10-28T18:45:00Z"
+now           = "2026-10-28T21:40:00Z"
 
 [[campaign]]
 key = "treetrain"
