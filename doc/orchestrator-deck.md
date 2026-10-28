@@ -1,4 +1,4 @@
-# SCMD fleet — the week ahead · 2026-10-28 (15:05Z)
+# SCMD fleet — the week ahead · 2026-10-28 (18:45Z)
 
 > *Analysis deck. Nothing here moves a `config/gates.toml` threshold, edits an `[m]` figure, or
 > emits a report. Every figure names the artifact it was reduced from.*
@@ -44,6 +44,14 @@ proposed. **Grey** = unfilled, reason on hover.
 ---
 
 ## 3 · What changed since the 28 Oct 00:40Z deck
+
+- **Gen-1 trunks restarted on the fixed code (your OK).** The step-0 held-out eval exhausted torch.compile's recompile limit, so
+  both trunks ran the decoder's flex cross-attention UNFUSED from step 1 (A0 1,418 vs 1,174 ms/step, A1 1,204 vs 872; VRAM
+  13.6 vs 9.7 GB) — found by the V6b specialist. Both were stopped at their first checkpoint (step 8,282, 18:25Z) and resumed
+  18:26Z on `f143314` (the integrator's fix `a0f8512`: recompile budget 64 + a CompileWatch that records any recurrence;
+  pushed with gen1 on your yes). Verified: 336k / 350k tok/s, 9.73 / 9.37 GB, 0 recompile events. **Disclosure:** steps
+  1–8,282 of both arms ran the unfused kernel (same function, rounding-level difference, identical in both arms).
+  The pointer channel is healthy (pred/gold 0.62 / 0.69 at steps 7,501–10,000; v5e's reference 0.64).
 
 - **GEN-1 LAUNCHED (15:00Z).** Placement commits `9c06fc4` (admissions + pre-flight queues) and `414b12e` (training queues
   from the measured ms/step), both by the V6b specialist and pushed with gen1 `38d3224` on your yes. Both 400-step pre-flights
