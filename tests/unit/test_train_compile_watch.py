@@ -134,10 +134,11 @@ def test_the_cuda_memory_snapshot_carries_the_reserved_peak_beside_the_allocated
     from scmd.train import run as R
 
     monkeypatch.setattr(torch.cuda, "max_memory_allocated", lambda *a, **k: 10.3e9)
+    monkeypatch.setattr(torch, "device", lambda d: SimpleNamespace(index=None if ":" not in d else int(d.split(":")[1])))
     monkeypatch.setattr(torch.cuda, "max_memory_reserved", lambda *a, **k: 13.8e9)
     monkeypatch.setattr(torch.cuda, "current_device", lambda: 0)
     monkeypatch.setattr(torch.cuda, "get_device_properties", lambda i: SimpleNamespace(total_memory=16.3e9))
-    snap = R.cuda_memory_peaks()
+    snap = R.cuda_memory_peaks("cuda")
     assert snap == {"allocated_peak_gb": 10.3, "reserved_peak_gb": 13.8, "card_total_gb": 16.3}
 
     class Handle:
@@ -151,6 +152,9 @@ def test_the_cuda_memory_snapshot_carries_the_reserved_peak_beside_the_allocated
     r.device, r.handle, r.trainer = "cuda", Handle(), SimpleNamespace(step=300)
     r._vram_event("heldout_eval")
     assert r.handle.events == [("vram", {**snap, "step": 300, "at": "heldout_eval"})]
+    r.device = "cuda:0"            # an indexed CUDA device is a CUDA run too — never a silent skip
+    r._vram_event("fit_end")
+    assert [k for k, _ in r.handle.events] == ["vram", "vram"]
     r.device = "cpu"
     r._vram_event("checkpoint")
-    assert len(r.handle.events) == 1, "a CPU run records no CUDA memory"
+    assert len(r.handle.events) == 2, "a CPU run records no CUDA memory"

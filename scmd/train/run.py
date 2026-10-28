@@ -2491,7 +2491,7 @@ def build_provenance(spec: RunSpec, cfg: HostConfig, *, run_id: str = "",
 
 
 # ══ the run ══════════════════════════════════════════════════════════════════════════════════════
-def cuda_memory_peaks() -> dict[str, float]:
+def cuda_memory_peaks(device: str = "cuda") -> dict[str, float]:
     """The CUDA caching allocator's two high-water marks and the card's size, in GB (2026-10-28).
 
     `vram_peak_gb` (the step rows) is `max_memory_allocated`: the tensors the run held. What a card
@@ -2501,7 +2501,8 @@ def cuda_memory_peaks() -> dict[str, float]:
     not a step column: a new step column is a metric-schema bump every existing store would refuse."""
     import torch
 
-    dev = torch.cuda.current_device()
+    idx = torch.device(str(device)).index
+    dev = torch.cuda.current_device() if idx is None else idx      # "cuda:N" reads card N, not the default
     return {"allocated_peak_gb": round(torch.cuda.max_memory_allocated(dev) / 1e9, 3),
             "reserved_peak_gb": round(torch.cuda.max_memory_reserved(dev) / 1e9, 3),
             "card_total_gb": round(torch.cuda.get_device_properties(dev).total_memory / 1e9, 3)}
@@ -2575,17 +2576,18 @@ class Runner:
         per-step reset would report a series whose maximum is smaller than the number the card
         actually reached, which is the only number that matters on a 24 GB budget at `Lp = 80`.
         """
-        if self.device != "cuda":
+        if not str(self.device).startswith("cuda"):        # "cuda" or "cuda:N": never a silent skip
             return None
         import torch
-        return torch.cuda.max_memory_allocated() / 1e9
+        return torch.cuda.max_memory_allocated(self.device) / 1e9
 
     def _vram_event(self, at: str) -> None:
         """A `vram` event (`cuda_memory_peaks` + the step and the occasion): after each held-out read, each
         checkpoint and the end of each `fit`. Nothing on a CPU run."""
-        if self.device != "cuda":
+        if not str(self.device).startswith("cuda"):        # "cuda" or "cuda:N" (the specialist's review)
             return
-        self.handle.event("vram", {**cuda_memory_peaks(), "step": int(self.trainer.step), "at": at})
+        self.handle.event("vram", {**cuda_memory_peaks(str(self.device)), "step": int(self.trainer.step),
+                                   "at": at})
 
     def step_row(self, out: Any) -> metrics_mod.StepRow:
         """`StepOutcome` -> `StepRow`, with the FLOP count scaled to the EXAMPLES THIS STEP CARRIED.
