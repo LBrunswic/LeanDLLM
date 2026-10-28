@@ -1,4 +1,4 @@
-# SCMD fleet — the week ahead · 2026-10-28 (12:50Z)
+# SCMD fleet — the week ahead · 2026-10-28 (15:05Z)
 
 > *Analysis deck. Nothing here moves a `config/gates.toml` threshold, edits an `[m]` figure, or
 > emits a report. Every figure names the artifact it was reduced from.*
@@ -21,10 +21,12 @@ proposed. **Grey** = unfilled, reason on hover.
 
 **What the chart says.**
 
-- **4 of 6 fleet cards work. top is DARK on both GPUs** since X-071 s2 / X-072 s2 completed (~03:00Z / ~04:20Z). **Gen-1 goes
-  there**: A0 (X-081) on GPU0 and A1 (X-080, the bridge check — your A1-first ruling) on GPU1, each behind a 400-step
-  pre-flight. Waiting on the V6b specialist's placement commit (admissions + queues on gen1 `38d3224`, then pushed — your
-  yes, 12:40Z); the v6b view is already on top.
+- **All 6 fleet cards work. Gen-1 is TRAINING on top** since 15:00Z: A0 (X-081) on GPU0 and A1 (X-080, the bridge check)
+  on GPU1. Both pre-flights passed — A0 1,174 ms/step and 9.66 GB, A1 872 ms/step and 9.35 GB on the 16.3 GB card
+  (read-preflight). A0 runs ~10.5 days, A1 ~7.9; **their 1× checkpoints (the first [S50] read) come ~Fri 31 Oct 05:00Z (A1)
+  and ~Sat 1 Nov 00:40Z (A0)** [measured ms/step].
+- **Pointer-channel watch** (the V6b specialist's ask, GAP-RUNS-016's lesson): at A0's step 10,000 (~18:30Z) the bucketed
+  pred/gold pointer ratio is checked; below ~0.1 I stop and tell you before the trunk runs on.
 - **third** trains X-072 s1 (GPU0, ~Thu 29 14:00Z) and X-074 s1 (GPU1, ~Thu 29 19:00Z); **ws-rtx4090** X-074 s2 (~Thu 29 03:00Z).
 - **node1 runs Stage B**: 69/88 draw jobs and 31/51 verifies, 0 failures; at the last 9 h's pace ~Thu 29 03:00Z [measured pace].
 
@@ -34,7 +36,7 @@ proposed. **Grey** = unfilled, reason on hover.
 
 | # | decision | fills | cost | why it is yours |
 |---|---|---|---|---|
-| 1 | **The [S50]/[S50b] signature** (draft `doc/v6-gates-draft-2026-10-19.toml` on gen1): Holm family, decision_stratum all vs 8+, min_abs_gain 0.02, the bridge at 1×, tree gold control per slice. Not needed to LAUNCH (R22) — needed before the first read at epoch 30, ~2.3 days into the runs | gen-1's first read ~Fri 31 Oct | — | Your signature. |
+| 1 | **The [S50]/[S50b] signature** (draft `doc/v6-gates-draft-2026-10-19.toml` on gen1): Holm family, decision_stratum all vs 8+, min_abs_gain 0.02, the bridge at 1×, tree gold control per slice. Not needed to LAUNCH (R22) — needed before the first read at epoch 30, ~2.3 days into the runs | A1's 1× read ~Fri 31 Oct 05:00Z, A0's ~Sat 1 Nov | — | Your signature. |
 | 3 | **node1's memory**: a Memtest86+ pass is still owed (non-ECC, POST memory errors, one SIGSEGV on 25 Oct) | — | an overnight with node1 dark | Hardware, and when. |
 
 **Recommendation:** 1 — sign before Friday so the epoch-30 read is not held.
@@ -42,6 +44,11 @@ proposed. **Grey** = unfilled, reason on hover.
 ---
 
 ## 3 · What changed since the 28 Oct 00:40Z deck
+
+- **GEN-1 LAUNCHED (15:00Z).** Placement commits `9c06fc4` (admissions + pre-flight queues) and `414b12e` (training queues
+  from the measured ms/step), both by the V6b specialist and pushed with gen1 `38d3224` on your yes. Both 400-step pre-flights
+  ok (14:54Z/14:56Z). A0 is 1.35× slower per step than A1 because its steps carry 1.26× the tokens (it keeps the rows A1's
+  family filter drops); tokens/s are within 5%.
 
 - **Gen-1 placed (your 12:40Z answers):** no MC ruling blocks A0 (the V6b specialist: everything is frozen into the v6b view and
   configs, or ruled in R16–R22; R22 made gen-1 launches non-gate). You left the order to me: A0 + A1 on top's two cards, which

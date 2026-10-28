@@ -20,8 +20,8 @@
 [meta]
 generated_at = "2026-10-28T00:40:00Z"
 horizon_start = "2026-10-28T00:00:00Z"
-horizon_end   = "2026-11-04T12:00:00Z"
-now           = "2026-10-28T12:50:00Z"
+horizon_end   = "2026-11-08T12:00:00Z"
+now           = "2026-10-28T15:05:00Z"
 
 [[campaign]]
 key = "treetrain"
@@ -149,24 +149,24 @@ why = "after X-074 s2: Stage B overflow or gen-1 arms — no queue yet"
 [[block]]
 lane = "ws-rtx5080-top:0"
 campaign = "v6gen1"
-job = "A0 (pilot40m-v6-none, s1): 400-step pre-flight (measures VRAM and ms/step on a 16 GB 5080), then trunk to epoch 90"
+job = "A0 (pilot40m-v6-none, s1): trunk -> 1x branch (the [S50] read) -> trunk-rest to epoch 90; pre-flight ok 14:5xZ"
 exp = "X-081"
-what = "placement commit from v6/gen1 38d3224 (V6b specialist), frozen checkout on top; the trunk queue is emitted from the pre-flight's measured ms/step; v6b view copied to top 12:45Z (view_id 6e3dd3e5, splits 687e80a6)"
-state = "committed"
+what = "queue 414b12e (pilot40m-v6-none-s1), launched 15:00Z from the frozen checkout 9c06fc4; run records git_sha 9c06fc4; 1x checkpoint ~Sat 1 Nov 00:40Z"
+state = "running"
 start = "2026-10-28T15:00:00Z"
-end   = "2026-11-04T12:00:00Z"
-basis = "derived floor: v5e's 806.9 ms/step on this card x 745,380 steps ~ 7.0 d (v6 is wider); first read ~2.3 d in"
+end   = "2026-11-08T03:00:00Z"
+basis = "measured pre-flight: 1,174.4 ms/step (read-preflight, steps 201-400) x the three legs' steps"
 
 [[block]]
 lane = "ws-rtx5080-top:1"
 campaign = "v6gen1"
-job = "A1 (pilot40m-v6-a1, s1) — the bridge check: 400-step pre-flight (measures VRAM and ms/step on a 16 GB 5080), then trunk to epoch 90"
+job = "A1 (pilot40m-v6-a1, s1) — the bridge check: trunk -> 1x branch (the [S50] read) -> trunk-rest to epoch 90; pre-flight ok 14:5xZ"
 exp = "X-080"
-what = "placement commit from v6/gen1 38d3224 (V6b specialist), frozen checkout on top; the trunk queue is emitted from the pre-flight's measured ms/step; v6b view copied to top 12:45Z (view_id 6e3dd3e5, splits 687e80a6)"
-state = "committed"
+what = "queue 414b12e (pilot40m-v6-a1-s1), launched 15:00Z from the frozen checkout 9c06fc4; run records git_sha 9c06fc4; 1x checkpoint ~Fri 31 Oct 05:00Z"
+state = "running"
 start = "2026-10-28T15:00:00Z"
-end   = "2026-11-04T12:00:00Z"
-basis = "derived floor: v5e's 806.9 ms/step on this card x 745,380 steps ~ 7.0 d (v6 is wider); first read ~2.3 d in"
+end   = "2026-11-05T12:30:00Z"
+basis = "measured pre-flight: 872.3 ms/step (read-preflight, steps 201-400) x the three legs' steps"
 
 [[block]]
 lane = "ws-rtx5080-third:0"
