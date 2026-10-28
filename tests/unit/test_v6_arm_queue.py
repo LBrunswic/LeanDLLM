@@ -142,11 +142,13 @@ def test_the_emitted_queue_is_schema_2_passes_check_and_carries_epoch_schedules_
     assert s.read_1x % bspec.steps_per_epoch == 0 and s.read_1x // bspec.steps_per_epoch == s.e1
 
 
-def test_the_preflight_takes_one_in_loop_read_inside_its_400_steps(checkout):
-    """V09-04: the eval chunk's VRAM is measured on the card, so the pre-flight's overrides put
-    exactly one post-step held-out read inside 400 steps (none at step 0), early enough that later
-    step rows carry the run's high-water mark after it; and the window the read-out medians
-    (201-400) is untouched by it (`step_ms` is timed inside `run_step`)."""
+def test_the_preflight_makes_the_trunks_launch_reads_step_0_and_one_post_step(checkout):
+    """The pre-flight measures the launch the trunk makes. V09-04: one post-step held-out read inside
+    400 steps, early enough that later step rows carry the run's high-water mark after it, and the
+    window the read-out medians (201-400) untouched by it (`step_ms` is timed inside `run_step`).
+    AND (2026-10-28) the step-0 read every fresh trunk makes: the pre-flights used to switch it off,
+    so none could see that it drives a fresh run off the compiled cross-attention (the V6b
+    specialist's FINDING) — they read `ok` while both trunks ran 21-38% slower."""
     q = Q.load_queue(_emit(checkout, configs=V6_TIERS))
     assert len(q.jobs) == len(V6_TIERS) and all(j.id.endswith("-preflight") for j in q.jobs)
     kit = _kit()
@@ -156,7 +158,8 @@ def test_the_preflight_takes_one_in_loop_read_inside_its_400_steps(checkout):
         assert "--resume" not in inner and _argv_value(inner, "--run-id").endswith("-preflight")
         spec = RunSpec.load(checkout / _argv_value(inner, "--config"), _sets(inner))
         reads = [s for s in range(0, kit.PREFLIGHT_STEPS + 1) if spec.eval_spec.due(s)]
-        assert reads == [kit.PREFLIGHT_EVAL_AT] and kit.PREFLIGHT_EVAL_AT < kit.PREFLIGHT_STEPS
+        assert reads == [0, kit.PREFLIGHT_EVAL_AT] and kit.PREFLIGHT_EVAL_AT < kit.PREFLIGHT_STEPS
+        assert "eval.at_step_zero=false" not in _sets(inner)
         assert j.expected_minutes and "DESIGN CEILING" in j.expected_minutes_source
     # the note says what a cut pre-flight needs: it is not resumable, unlike a training job
     assert "a pre-flight has no --resume" in q.note and "rollback_run.py" in q.note
@@ -273,3 +276,16 @@ def test_read_preflight_of_an_arm_whose_eval_is_off_needs_no_read_and_emits_no_r
     assert "--ms-per-step 1003.0" in out["emit_flags"] and "--eval-s-per-read" not in out["emit_flags"]
     on = _fake_preflight(tmp_path / "on", "x-preflight", eval_at=None, start_eval=True)
     assert _kit().read_preflight(on)["verdict"] == "fail"
+
+
+@pytest.mark.parametrize("kind", ["dynamo_recompile_limit", "flex_unfused"])
+def test_read_preflight_fails_a_run_that_fell_off_the_compiled_path(tmp_path, kind):
+    """2026-10-28: dynamo's two silent fallbacks are run events now (`scmd.train.compile_watch`), and a
+    pre-flight that recorded either is a failed pre-flight whatever its exit code — the trunks the
+    FINDING describes would have been refused here, had their pre-flights made the step-0 read."""
+    run_dir = _fake_preflight(tmp_path, "x-preflight")
+    with (run_dir / "metrics.jsonl").open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps({"kind": "event", "run_id": "x-preflight", "seq": 999, "event": kind,
+                             "payload": {"kind": kind, "step": 1, "function": "f"}}) + "\n")
+    out = _kit().read_preflight(run_dir)
+    assert out["verdict"] == "fail" and any(kind in r for r in out["reasons"]), out

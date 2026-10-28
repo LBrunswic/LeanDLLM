@@ -6,7 +6,7 @@ host_id = "node1"
 cuda_visible_devices = "0"
 
 note = """
-V6 generation 1 (S50, X-080/081/084/085/088) — the full-shape GPU PRE-FLIGHTS of the six gen-1 arms whose configs exist: A0 (pilot40m-v6-none), A1, A1b, A8 (curriculum), A5's AR twin (ar40m-v6) and — since 2026-10-26 — A4 (pilot40m-v6-tree), WP-P2 item 6, 2026-10-25. Each is 400 steps of the arm's own config on node1's 4090 (bf16, compile + flex as shipped, micro 8 x accum 8) with ONE in-loop held-out read at step 300 (eval.every_steps=300, at_step_zero=false): V09-04, ruled option A under R22 — the eval chunk at [eval].micro_batch 32 is 4x a training micro-batch and is not K-bucketed, so its VRAM beside the trunk's resident state is measured here, on the card. No v6 step has been timed on a GPU before these. on_fail = continue: one arm's OOM says nothing about another's.
+V6 generation 1 (S50, X-080/081/084/085/088) — the full-shape GPU PRE-FLIGHTS of the six gen-1 arms whose configs exist: A0 (pilot40m-v6-none), A1, A1b, A8 (curriculum), A5's AR twin (ar40m-v6) and — since 2026-10-26 — A4 (pilot40m-v6-tree), WP-P2 item 6, 2026-10-25. Each is 400 steps of the arm's own config on node1's 4090 (bf16, compile + flex as shipped, micro 8 x accum 8) with the trunk's step-0 held-out read and ONE more at step 300 (eval.every_steps=300; the step-0 read kept since 2026-10-28, the FINDING that it drives a fresh run off the compiled cross-attention — read-preflight fails a run that recorded dynamo_recompile_limit or flex_unfused): V09-04, ruled option A under R22 — the eval chunk at [eval].micro_batch 32 is 4x a training micro-batch and is not K-bucketed, so its VRAM beside the trunk's resident state is measured here, on the card. No v6 step has been timed on a GPU before these. on_fail = continue: one arm's OOM says nothing about another's.
 
 READ-OUT, per job: python tools/v6_arm_queue.py read-preflight /data/scmd/runs/<job id>  — vram_peak_gb (and before the read), median ms/step over steps 201-400, peak_pss_gb (run_until's log), the read's wall time, a verdict (an A0 eval OOM exits 0, the read-out fails it), and the exact --ms-per-step / --eval-s-per-read / --ms-per-step-source flags for the arm's training queue (tools/v6_arm_queue.py emit --jobs trunk,branch,trunk-rest), which must be emitted with the same --python and --env as this file (none).
 
@@ -37,7 +37,7 @@ expected_minutes = 60.0
 expected_minutes_source = "DESIGN CEILING, not a measured v6 rate: no v6 step has been timed on a card (this job is that measurement). 400 steps at <= 6 s/step (8x the v5e pilot's 721 ms/step p50, s43f-none-s1, ada-24g) = 40 min + process start (the K-bucket pass over the encode view, minutes per WP-L) + compile + one in-loop held-out read; a pre-flight that needs longer is itself the finding"
 on_fail = "continue"
 cwd = "/home/maxbrain/LeanDLLM-v6-gen1-FROZEN"
-argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "tools/run_until.py", "--deadline", "2026-11-10T00:00:00.000Z", "--stop-file", "/data/scmd/pm/v6-train.STOP", "--rss-log", "/data/scmd/pm/pilot40m-v6-none-s1-preflight.rss.json", "--", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.train.run", "--config", "configs/pilot40m-v6-none.toml", "--run-id", "pilot40m-v6-none-s1-preflight", "--set", "seed=1", "--set", "eval.every_steps=300", "--set", "eval.at_step_zero=false", "--stop-at-step", "400"]
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "tools/run_until.py", "--deadline", "2026-11-10T00:00:00.000Z", "--stop-file", "/data/scmd/pm/v6-train.STOP", "--rss-log", "/data/scmd/pm/pilot40m-v6-none-s1-preflight.rss.json", "--", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.train.run", "--config", "configs/pilot40m-v6-none.toml", "--run-id", "pilot40m-v6-none-s1-preflight", "--set", "seed=1", "--set", "eval.every_steps=300", "--stop-at-step", "400"]
 
 [[job]]
 id = "pilot40m-v6-a1-s1-preflight"
@@ -48,7 +48,7 @@ expected_minutes = 60.0
 expected_minutes_source = "DESIGN CEILING, not a measured v6 rate: no v6 step has been timed on a card (this job is that measurement). 400 steps at <= 6 s/step (8x the v5e pilot's 721 ms/step p50, s43f-none-s1, ada-24g) = 40 min + process start (the K-bucket pass over the encode view, minutes per WP-L) + compile + one in-loop held-out read; a pre-flight that needs longer is itself the finding"
 on_fail = "continue"
 cwd = "/home/maxbrain/LeanDLLM-v6-gen1-FROZEN"
-argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "tools/run_until.py", "--deadline", "2026-11-10T00:00:00.000Z", "--stop-file", "/data/scmd/pm/v6-train.STOP", "--rss-log", "/data/scmd/pm/pilot40m-v6-a1-s1-preflight.rss.json", "--", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.train.run", "--config", "configs/pilot40m-v6-a1.toml", "--run-id", "pilot40m-v6-a1-s1-preflight", "--set", "seed=1", "--set", "eval.every_steps=300", "--set", "eval.at_step_zero=false", "--stop-at-step", "400"]
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "tools/run_until.py", "--deadline", "2026-11-10T00:00:00.000Z", "--stop-file", "/data/scmd/pm/v6-train.STOP", "--rss-log", "/data/scmd/pm/pilot40m-v6-a1-s1-preflight.rss.json", "--", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.train.run", "--config", "configs/pilot40m-v6-a1.toml", "--run-id", "pilot40m-v6-a1-s1-preflight", "--set", "seed=1", "--set", "eval.every_steps=300", "--stop-at-step", "400"]
 
 [[job]]
 id = "pilot40m-v6-a1b-s1-preflight"
@@ -59,7 +59,7 @@ expected_minutes = 60.0
 expected_minutes_source = "DESIGN CEILING, not a measured v6 rate: no v6 step has been timed on a card (this job is that measurement). 400 steps at <= 6 s/step (8x the v5e pilot's 721 ms/step p50, s43f-none-s1, ada-24g) = 40 min + process start (the K-bucket pass over the encode view, minutes per WP-L) + compile + one in-loop held-out read; a pre-flight that needs longer is itself the finding"
 on_fail = "continue"
 cwd = "/home/maxbrain/LeanDLLM-v6-gen1-FROZEN"
-argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "tools/run_until.py", "--deadline", "2026-11-10T00:00:00.000Z", "--stop-file", "/data/scmd/pm/v6-train.STOP", "--rss-log", "/data/scmd/pm/pilot40m-v6-a1b-s1-preflight.rss.json", "--", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.train.run", "--config", "configs/pilot40m-v6-a1b.toml", "--run-id", "pilot40m-v6-a1b-s1-preflight", "--set", "seed=1", "--set", "eval.every_steps=300", "--set", "eval.at_step_zero=false", "--stop-at-step", "400"]
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "tools/run_until.py", "--deadline", "2026-11-10T00:00:00.000Z", "--stop-file", "/data/scmd/pm/v6-train.STOP", "--rss-log", "/data/scmd/pm/pilot40m-v6-a1b-s1-preflight.rss.json", "--", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.train.run", "--config", "configs/pilot40m-v6-a1b.toml", "--run-id", "pilot40m-v6-a1b-s1-preflight", "--set", "seed=1", "--set", "eval.every_steps=300", "--stop-at-step", "400"]
 
 [[job]]
 id = "pilot40m-v6-curriculum-s1-preflight"
@@ -70,7 +70,7 @@ expected_minutes = 60.0
 expected_minutes_source = "DESIGN CEILING, not a measured v6 rate: no v6 step has been timed on a card (this job is that measurement). 400 steps at <= 6 s/step (8x the v5e pilot's 721 ms/step p50, s43f-none-s1, ada-24g) = 40 min + process start (the K-bucket pass over the encode view, minutes per WP-L) + compile + one in-loop held-out read; a pre-flight that needs longer is itself the finding"
 on_fail = "continue"
 cwd = "/home/maxbrain/LeanDLLM-v6-gen1-FROZEN"
-argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "tools/run_until.py", "--deadline", "2026-11-10T00:00:00.000Z", "--stop-file", "/data/scmd/pm/v6-train.STOP", "--rss-log", "/data/scmd/pm/pilot40m-v6-curriculum-s1-preflight.rss.json", "--", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.train.run", "--config", "configs/pilot40m-v6-curriculum.toml", "--run-id", "pilot40m-v6-curriculum-s1-preflight", "--set", "seed=1", "--set", "eval.every_steps=300", "--set", "eval.at_step_zero=false", "--stop-at-step", "400"]
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "tools/run_until.py", "--deadline", "2026-11-10T00:00:00.000Z", "--stop-file", "/data/scmd/pm/v6-train.STOP", "--rss-log", "/data/scmd/pm/pilot40m-v6-curriculum-s1-preflight.rss.json", "--", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.train.run", "--config", "configs/pilot40m-v6-curriculum.toml", "--run-id", "pilot40m-v6-curriculum-s1-preflight", "--set", "seed=1", "--set", "eval.every_steps=300", "--stop-at-step", "400"]
 
 [[job]]
 id = "ar40m-v6-s1-preflight"
@@ -81,7 +81,7 @@ expected_minutes = 60.0
 expected_minutes_source = "DESIGN CEILING, not a measured v6 rate: no v6 step has been timed on a card (this job is that measurement). 400 steps at <= 6 s/step (8x the v5e pilot's 721 ms/step p50, s43f-none-s1, ada-24g) = 40 min + process start (the K-bucket pass over the encode view, minutes per WP-L) + compile + one in-loop held-out read; a pre-flight that needs longer is itself the finding"
 on_fail = "continue"
 cwd = "/home/maxbrain/LeanDLLM-v6-gen1-FROZEN"
-argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "tools/run_until.py", "--deadline", "2026-11-10T00:00:00.000Z", "--stop-file", "/data/scmd/pm/v6-train.STOP", "--rss-log", "/data/scmd/pm/ar40m-v6-s1-preflight.rss.json", "--", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.train.run", "--config", "configs/ar40m-v6.toml", "--run-id", "ar40m-v6-s1-preflight", "--set", "seed=1", "--set", "eval.every_steps=300", "--set", "eval.at_step_zero=false", "--stop-at-step", "400"]
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "tools/run_until.py", "--deadline", "2026-11-10T00:00:00.000Z", "--stop-file", "/data/scmd/pm/v6-train.STOP", "--rss-log", "/data/scmd/pm/ar40m-v6-s1-preflight.rss.json", "--", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.train.run", "--config", "configs/ar40m-v6.toml", "--run-id", "ar40m-v6-s1-preflight", "--set", "seed=1", "--set", "eval.every_steps=300", "--stop-at-step", "400"]
 
 [[job]]
 id = "pilot40m-v6-tree-s1-preflight"
@@ -92,4 +92,4 @@ expected_minutes = 60.0
 expected_minutes_source = "DESIGN CEILING, not a measured v6 rate: no v6 step has been timed on a card (this job is that measurement). 400 steps at <= 6 s/step (8x the v5e pilot's 721 ms/step p50, s43f-none-s1, ada-24g) = 40 min + process start (the K-bucket pass over the encode view, minutes per WP-L) + compile + one in-loop held-out read; a pre-flight that needs longer is itself the finding"
 on_fail = "continue"
 cwd = "/home/maxbrain/LeanDLLM-v6-gen1-FROZEN"
-argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "tools/run_until.py", "--deadline", "2026-11-10T00:00:00.000Z", "--stop-file", "/data/scmd/pm/v6-train.STOP", "--rss-log", "/data/scmd/pm/pilot40m-v6-tree-s1-preflight.rss.json", "--", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.train.run", "--config", "configs/pilot40m-v6-tree.toml", "--run-id", "pilot40m-v6-tree-s1-preflight", "--set", "seed=1", "--set", "eval.every_steps=300", "--set", "eval.at_step_zero=false", "--stop-at-step", "400"]
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "tools/run_until.py", "--deadline", "2026-11-10T00:00:00.000Z", "--stop-file", "/data/scmd/pm/v6-train.STOP", "--rss-log", "/data/scmd/pm/pilot40m-v6-tree-s1-preflight.rss.json", "--", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.train.run", "--config", "configs/pilot40m-v6-tree.toml", "--run-id", "pilot40m-v6-tree-s1-preflight", "--set", "seed=1", "--set", "eval.every_steps=300", "--stop-at-step", "400"]
