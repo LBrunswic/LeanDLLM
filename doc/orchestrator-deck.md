@@ -1,4 +1,4 @@
-# SCMD fleet — the week ahead · 2026-10-28 (00:40Z)
+# SCMD fleet — the week ahead · 2026-10-28 (09:50Z)
 
 > *Analysis deck. Nothing here moves a `config/gates.toml` threshold, edits an `[m]` figure, or
 > emits a report. Every figure names the artifact it was reduced from.*
@@ -21,11 +21,11 @@ proposed. **Grey** = unfilled, reason on hover.
 
 **What the chart says.**
 
-- **All 6 fleet cards work.** hyperlolipop (your laptop) is idle, as usual.
-- **top frees this morning on both GPUs with no queue**: GPU0 ~03:00Z (X-071 s2 ends) and GPU1 ~04:20Z (X-072 s2 ends)
-  [measured step rates]. That is §2's row 1.
+- **4 of 6 fleet cards work. top is DARK on both GPUs**: X-071 s2 and X-072 s2 completed (epoch-100 checkpoints) ~03:00Z /
+  ~04:20Z. You chose gen-1 for them (09:50Z); I asked the V6b specialist for gen1's commit, A0's queues and the exact open
+  MC rulings — §2 row 1.
 - **third** trains X-072 s1 (GPU0, ~Thu 29 14:00Z) and X-074 s1 (GPU1, ~Thu 29 19:00Z); **ws-rtx4090** X-074 s2 (~Thu 29 03:00Z).
-- **node1 runs Stage B**: 55/88 draw jobs and 17/51 verifies, 0 failures; at the last 10 h's pace ~Fri 30 06:00Z [measured pace].
+- **node1 runs Stage B**: 69/88 draw jobs and 31/51 verifies, 0 failures; at the last 9 h's pace ~Thu 29 03:00Z [measured pace].
 
 ---
 
@@ -33,15 +33,18 @@ proposed. **Grey** = unfilled, reason on hover.
 
 | # | decision | fills | cost | why it is yours |
 |---|---|---|---|---|
-| 1 | **What follows the K7/K8 read on top's two cards** (free ~03:00Z / ~04:20Z today): gen-1 arms (needs row 2), the tree-train session's next arms after K7/K8, or Stage B overflow | top ×2, then third and ws-rtx4090 from Thu | — | Priority between campaigns, and K7/K8's consequences are the campaign's and yours. |
-| 2 | **Link the v6b view and make the MC-01…MC-15 rulings** so gen-1's A0 (X-081) can launch | any card from today | ~2–4 card-days per seed | The integrator's merge and your rulings. |
+| 1 | **The open MC rulings and S50 sign-off for gen-1's A0 (X-081)** — the V6b specialist is compiling the exact list; the v6b view is ALREADY linked (`shards/corpus_v6b_ml_view`, 26 Oct 04:58Z — this row said otherwise until now) and WP-P7 re-pinned every v6 config to it | top ×2 **now**, then third / ws-rtx4090 from Thu | ~2–4 card-days per seed | Your rulings. |
 | 3 | **node1's memory**: a Memtest86+ pass is still owed (non-ECC, POST memory errors, one SIGSEGV on 25 Oct) | — | an overnight with node1 dark | Hardware, and when. |
 
-**Recommendation:** 2 — v5e is closed; the gen-1 rulings are what lets two cards that free today take v6 work.
+**Recommendation:** 1 — two cards are dark until it is answered.
 
 ---
 
-## 3 · What changed since the 27 Oct 12:40Z deck
+## 3 · What changed since the 28 Oct 00:40Z deck
+
+- **X-071 s2 and X-072 s2 COMPLETED** on top (epoch 100, `step_00252300.done`). Their draws need a 4090 (card-class rule).
+- **The flat_ctl s2 race finished** (03:34Z): byte-identical verdicts to the campaign's (62,669 rows, 0 mismatches) in
+  20,134 s against 54,190 s — the v6 launcher's new verify default validated on a whole real job (WP-M).
 
 - **K7/K8 SCORED (23:58Z), v5e's last open measurement.** The final job (X-066 s2 flat) spent ~13.7 h bisecting candidates
   that hang the Lean kernel inside one module (`MeasureTheory.Measure.Typeclasses.Finite`, 160 candidates for one target);

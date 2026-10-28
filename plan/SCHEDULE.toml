@@ -21,7 +21,7 @@
 generated_at = "2026-10-28T00:40:00Z"
 horizon_start = "2026-10-28T00:00:00Z"
 horizon_end   = "2026-11-04T12:00:00Z"
-now           = "2026-10-28T00:40:00Z"
+now           = "2026-10-28T09:50:00Z"
 
 [[campaign]]
 key = "treetrain"
@@ -79,7 +79,7 @@ what = "trainer left running after its queue supervisor was stopped (maintainer 
 state = "running"
 start = "2026-10-27T00:00:00Z"
 end   = "2026-10-28T03:00:00Z"
-basis = "derived: 0.847 s/step x 9,803 steps left at 00:37Z"
+basis = "measured: epoch-100 checkpoint step_00252300.done, trainer gone (completed)"
 
 [[block]]
 lane = "ws-rtx5080-top:1"
@@ -90,7 +90,7 @@ what = "the same queue (ab7a938)"
 state = "running"
 start = "2026-10-26T00:00:00Z"
 end   = "2026-10-28T04:20:00Z"
-basis = "measured: 0.82 s/step (14:53Z-00:37Z) x 16,402 steps left"
+basis = "measured: epoch-100 checkpoint step_00252300.done, trainer gone (completed)"
 
 [[block]]
 lane = "ws-rtx5080-third:1"
@@ -108,11 +108,11 @@ lane = "node1:0"
 campaign = "stageb"
 job = "X-090 Stage B (WP-M): P0 replay + pilot, then the screen; CPU verify beside it"
 exp = "X-090"
-what = "2026-10-28-node1-stageb-draws (88 jobs) + -verify (51), launched 01:41Z by orch-stageb-chain.sh when K8 X-068 s1 was terminal; 55/88 draw jobs ok, 17/51 verifies ok at 00:37Z 28 Oct"
+what = "2026-10-28-node1-stageb-draws (88 jobs) + -verify (51), launched 01:41Z by orch-stageb-chain.sh when K8 X-068 s1 was terminal; 69/88 draw jobs ok, 31/51 verifies ok at 09:45Z 28 Oct"
 state = "running"
 start = "2026-10-27T01:41:00Z"
-end   = "2026-10-30T06:00:00Z"
-basis = "measured pace: 6 jobs in 9.7 h (14:53Z-00:37Z) x 33 jobs left ~ 53 h; was: 42 remaining screen jobs x the measured ~26-70 min per screen job"
+end   = "2026-10-29T03:00:00Z"
+basis = "measured pace: 14 jobs in 9.1 h (00:37Z-09:45Z) x 19 left ~ 17 h; earlier: 6 jobs in 9.7 h; was: 42 remaining screen jobs x the measured ~26-70 min per screen job"
 
 [[block]]
 lane = "ws-rtx4090:0"
@@ -133,7 +133,7 @@ why = "the maintainer's workstation (idle); not given sustained GPU work (it pow
 
 [[gap]]
 lane = "node1:0"
-start = "2026-10-30T06:00:00Z"
+start = "2026-10-29T03:00:00Z"
 why = "after Stage B: gen-1 A0 (X-081) once WP-O links the v6b view and the MC rulings are made — the integrator's and your call"
 
 [[gap]]
@@ -144,12 +144,12 @@ why = "after X-074 s2: Stage B overflow or gen-1 arms — no queue yet"
 [[gap]]
 lane = "ws-rtx5080-top:0"
 start = "2026-10-28T03:00:00Z"
-why = "after X-071 s2: X-072 s1 moved to third; no queue yet — gen-1 or Stage B overflow"
+why = "DARK since X-071 s2 completed: the maintainer chose gen-1 (09:50Z); waiting on the V6b specialist for gen1's commit, A0's queues and the open MC rulings"
 
 [[gap]]
 lane = "ws-rtx5080-top:1"
 start = "2026-10-28T04:20:00Z"
-why = "after X-072 s2: X-074 s1 moved to third; no queue yet — gen-1 or Stage B overflow"
+why = "DARK since X-072 s2 completed: as GPU0 — gen-1 A0 / pre-flights once signed"
 
 [[block]]
 lane = "ws-rtx5080-third:0"
