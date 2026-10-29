@@ -1,0 +1,12 @@
+# row 37203  CategoryTheory.Limits.biproduct.total  [ok / alpha_univ]  module Mathlib.CategoryTheory.Preadditive.Biproducts
+CHECK record: {"const": 94935, "err": "", "raw": "", "status": "alpha_univ", "t": "check"}
+RENDER record form=stmt level=0 status=alpha_univ tries=[[0, 'alpha_univ']] err=''
+STMT len=270 ↑=0 @=0 ⋯=0 ✝=0 sorry=False «=0 _scmdb=False
+STMT-UNCOVERED identifiers: []
+ALIGN src_lines=2 proof_lines=2 shifted_lines=0 renames={}
+  renames not in `renamed` (header parameters): {}
+  whitespace-only lines in proof: 0
+PROOF-UNCOVERED identifiers (1):
+   _@42  «tal (biproduct.isBilimit _)»
+OCC-NAME flagged (0) of 2 const occs:
+PREMISES 1; named by a proof occurrence 1; not named in the text: []

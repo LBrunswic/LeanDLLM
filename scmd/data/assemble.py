@@ -72,6 +72,20 @@ def choose_k(seed: int, epoch: int, example_id: int,
     return int(rng.choice(list(choices)))
 
 
+def raised_k(k: int, n_deps: int) -> int | None:
+    """`k`, or the smallest `K_CHOICES` member that fits `n_deps` gold premises; None if none does.
+
+    ONE definition of `assemble`'s raise, because a K-bucketed stream must know an example's final
+    `K` before the example is assembled — and a second copy of the rule would be a stream that
+    groups by one `K` and a collate that pads to another. (Ported by hand from 13dfd81's bucketing
+    half for the v5e pilot; the v5b selection half of that commit is not ported.)
+    """
+    if n_deps <= k:
+        return k
+    bigger = [c for c in K_CHOICES if c >= n_deps]
+    return min(bigger) if bigger else None
+
+
 @dataclass
 class Assembled:
     """One epoch's view of one example. Everything a collate function needs and nothing else."""
@@ -204,14 +218,18 @@ def assemble(example: Any, *, pools: PremisePools, slot_tokens: Mapping[str, Seq
         # `K` is drawn per example and the smallest choice is 8, so a target with more gold premises
         # than the draw allows is a real state. It is NOT truncated — §3's sufficiency guarantee is
         # the one promise the task makes — so `K` is raised to the smallest choice that fits.
-        bigger = [c for c in K_CHOICES if c >= len(deps)]
-        if not bigger:
+        raised = raised_k(k, len(deps))
+        if raised is None:
             raise DistractorError(
                 f"{decl}: {len(deps)} gold dependencies exceed K_MAX={K_MAX}. S6 drops these at "
                 "build time; an example that reaches here with one is a shard/geometry mismatch.")
-        k = min(bigger)
+        k = raised
 
-    d = sample_distractors(decl, deps, k=k, pools=pools, hard=hard, progress=progress,
+    # The key the draw bans and finds siblings by: a view's target const_id (`target_key`, set by
+    # `ScmdDataset` for a shard carrying gold ids), else the declaration name as before.
+    key = (example.get("target_key") if isinstance(example, dict)
+           else getattr(example, "target_key", None)) or decl
+    d = sample_distractors(key, deps, k=k, pools=pools, hard=hard, progress=progress,
                            seed=seed, epoch=epoch, example_id=example_id)
 
     real_names = list(deps) + list(d.names)
@@ -256,8 +274,14 @@ def assemble(example: Any, *, pools: PremisePools, slot_tokens: Mapping[str, Seq
     # dep index j occupied position j before the shuffle, so its slot is `perm[j]`.
     slot_of = [perm[j] for j in range(len(deps))]
     repointed = [(vocab_size + slot_of[i - vocab_size]) if i >= vocab_size else i for i in proof]
+    # THE TARGET GETS THE SAME REMAP (corpus_v5c, ruling 2, 2026-09-26). A target-pointer shard
+    # stores target pointers dep-indexed exactly like the proof's; passing them through unmapped
+    # would leave each pointing at whatever slot its DEP INDEX happens to name after the shuffle —
+    # a statement silently naming the wrong premises, with nothing raised. Inert on a target
+    # carrying no id >= V (every pre-v5c shard).
+    retargeted = [(vocab_size + slot_of[i - vocab_size]) if i >= vocab_size else i for i in target]
 
-    return Assembled(decl=decl, k=k, target=target, proof=repointed, premises=slotted_tokens,
+    return Assembled(decl=decl, k=k, target=retargeted, proof=repointed, premises=slotted_tokens,
                      names=slotted_names, slot_names=slotted_slot_names, tiers=slotted_tiers,
                      slot_of=slot_of, k_drawn=drawn, tier_want=dict(d.want),
                      tier_ceiling={t: d.ceiling(t) for t in d.want},

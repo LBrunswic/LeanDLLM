@@ -1,0 +1,52 @@
+[    0.6s] served targets 185361
+[   17.9s] constants with a print 358070
+[   26.0s] constants 749141 type_refs 10724635
+[   26.0s] insufficient served targets 33340
+[   82.4s] cuts 2000
+[   91.1s] cuts 4000
+[   96.4s] cuts 6000
+[  101.1s] cuts 8000
+[  105.3s] cuts 10000
+[  107.4s] cuts 12000
+[  109.5s] cuts 14000
+[  111.5s] cuts 16000
+[  112.7s] cuts 18000
+[  114.3s] cuts 20000
+[  115.6s] cuts 22000
+[  116.7s] cuts 24000
+[  118.0s] cuts 26000
+[  119.2s] cuts 28000
+[  120.5s] cuts 30000
+[  121.3s] cuts 32000
+[  121.8s] cuts done 33340
+[  122.8s] baselines done
+== dag
+   {'name': 'shown', 'median': 22, 'p90': 55, 'p99': 98, 'max': 189, 'mean': 27.58}
+   {'name': 'unfolded', 'median': 2, 'p90': 9, 'p99': 23, 'max': 54, 'mean': 3.47}
+   {'name': 'leaves', 'median': 19, 'p90': 48, 'p99': 93, 'max': 179, 'mean': 24.1}
+   {'name': 'edges', 'median': 23, 'p90': 77, 'p99': 185, 'max': 475, 'mean': 35.42}
+   {'name': 'depth', 'median': 2, 'p90': 2, 'p99': 3, 'max': 4, 'mean': 1.6}
+   {'name': 'unknown', 'median': 0, 'p90': 0, 'p99': 3, 'max': 31, 'mean': 0.18}
+== length
+   {'name': 'leaf_chars', 'median': 1147, 'p90': 3685, 'p99': 7789, 'max': 16800, 'mean': 1671.9}
+   {'name': 'unf_shared', 'median': 138, 'p90': 581, 'p99': 1594, 'max': 4206, 'mean': 247.96}
+   {'name': 'unf_tree', 'median': 285, 'p90': 3616, 'p99': 35595, 'max': 2138206, 'mean': 2393.49}
+   {'name': 'unf_stored_chars', 'median': 366, 'p90': 2189, 'p99': 17155, 'max': 279123, 'mean': 1552.57}
+   {'name': 'mixed_tokens', 'median': 437, 'p90': 1485, 'p99': 3344, 'max': 6474, 'mean': 665.94}
+   {'name': 'all_shared', 'median': 394, 'p90': 1581, 'p99': 4014, 'max': 9828, 'mean': 679.9}
+== baselines
+   {'name': 'depth1', 'median': 17, 'p90': 41, 'p99': 72, 'max': 83, 'mean': 21.19}
+   {'name': 'cut', 'median': 1, 'p90': 19, 'p99': 63, 'max': 86, 'mean': 5.38}
+   {'name': 'cone', 'median': 25, 'p90': 73, 'p99': 138, 'max': 209, 'mean': 34.31}
+   {'name': 'cut_shared', 'median': 105, 'p90': 483, 'p99': 1777, 'max': 3709, 'mean': 213.91}
+   {'name': 'depth1_shared', 'median': 287, 'p90': 1113, 'p99': 2955, 'max': 3831, 'mean': 477.61}
+   {'name': 'cone_shared', 'median': 332, 'p90': 1286, 'p99': 3545, 'max': 4463, 'mean': 554.26}
+== all served targets (weighted) {'shown': {'median': 1, 'p90': 20, 'p99': 67, 'max': 189}, 'mixed_tokens': {'median': 56, 'p90': 385, 'p99': 1970, 'max': 6474}}
+== generations
+   {'gen': 0, 'cuts_reaching': 33340, 'share_reaching': 1.0, 'mean_shown': 1.0, 'mean_unfolded': 1.0, 'offspring_mean': 2.1245}
+   {'gen': 1, 'cuts_reaching': 33340, 'share_reaching': 1.0, 'mean_shown': 24.2966, 'mean_unfolded': 2.1245, 'offspring_mean': 0.1584}
+   {'gen': 2, 'cuts_reaching': 16745, 'share_reaching': 0.5022, 'mean_shown': 2.02, 'mean_unfolded': 0.3365, 'offspring_mean': 0.0378}
+   {'gen': 3, 'cuts_reaching': 3104, 'share_reaching': 0.0931, 'mean_shown': 0.2508, 'mean_unfolded': 0.0127, 'offspring_mean': 0.0}
+   {'gen': 4, 'cuts_reaching': 197, 'share_reaching': 0.0059, 'mean_shown': 0.0104, 'mean_unfolded': 0.0}
+== unfolded roles {'instance': 0.313, 'premise': 0.309, 'definition': 0.158, 'projection': 0.099, 'inductive': 0.087, 'class': 0.028, 'constructor': 0.005}
+[  123.9s] done

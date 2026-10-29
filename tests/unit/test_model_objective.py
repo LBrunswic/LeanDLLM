@@ -190,6 +190,77 @@ def test_splitting_a_batch_into_micro_batches_reproduces_the_whole_batch_loss_ex
     assert n == whole.n_masked and whole.n_examples == 6
 
 
+def _padded_batch(b: int, seed: int, lengths: tuple[int, ...]) -> dict:
+    """`make_batch` with right-padded proofs of the given lengths and a `proof_mask`, so the
+    canvas has a `<pad>` tail (`CLASS_TAIL`) for `pad_norm` to act on."""
+    from scmd.common.schemas import PAD_ID
+
+    batch = make_batch(b, seed=seed)
+    proof = torch.full_like(batch["proof"], PAD_ID)
+    mask = torch.zeros(b, LY, dtype=torch.bool)
+    for i, n in enumerate(lengths):
+        proof[i, :n] = batch["proof"][i, :n]
+        mask[i, :n] = True
+    return {**batch, "proof": proof, "proof_mask": mask}
+
+
+def test_the_split_batch_identity_holds_under_the_content_norm():
+    """`pad_norm = "content"` keeps one denominator per step (Σ over content + pointer, additive),
+    so the micro-batch accumulation is still exact — variant A of the M5 brief, not the per-class
+    variant B that would not be."""
+    from scmd.model.noise import Corruption
+    batch = _padded_batch(6, 5, (3, LY, 7, 1, 10, 4))
+    m = Scmd(cfg())
+    obj = MdlmObjective(p_tac=0.0, seed=9, pad_weight=0.1, pad_norm="content")
+    c = obj.draw(batch)
+    whole = obj.terms(m, batch, corruption=c)
+    assert whole.denom > 0
+    total, denom, n = 0.0, 0.0, 0
+    for lo, hi in ((0, 1), (1, 4), (4, 6)):
+        part = {k: v[lo:hi] for k, v in batch.items()}
+        sub = Corruption(y_noisy=c.y_noisy[lo:hi], masked=c.masked[lo:hi], t=c.t[lo:hi],
+                         tactic=c.tactic[lo:hi])
+        h = obj.terms(m, part, corruption=sub)
+        h.check()                                   # a slice may be tail-only; still admitted
+        total += float(h.loss_sum.detach())
+        denom += h.denom
+        n += h.n_masked
+    assert abs(total - float(whole.loss_sum.detach())) < 1e-3
+    assert abs(denom - whole.denom) < 1e-6
+    assert n == whole.n_masked
+
+
+def test_a_tail_only_micro_batch_under_the_content_norm_has_a_zero_denominator_and_is_admitted():
+    """The hazard the brief names: a micro-batch whose masked positions are ALL `<pad>` tail has
+    `denom = 0` with `n_masked > 0` and a finite `loss_sum` (the tail is scored in the numerator).
+    `check()` admits it — the loop backward-s it and adds its (zero) denominator — where the
+    genuinely empty micro-batch (`n_masked == 0`) and a non-finite sum stay refused."""
+    from scmd.model.noise import Corruption
+    batch = _padded_batch(2, 3, (3, 5))
+    m = FixedLogits()
+    y0 = batch["proof"]
+    masked = ~batch["proof_mask"]                   # exactly the tail
+    corruption = Corruption(y_noisy=torch.where(masked, torch.full_like(y0, MASK_ID), y0),
+                            masked=masked, t=torch.tensor([0.5, 0.7]),
+                            tactic=torch.zeros(2, dtype=torch.bool))
+    content = MdlmObjective(p_tac=0.0, seed=0, pad_weight=0.1, pad_norm="content")
+    out = content.terms(m, batch, corruption=corruption)
+    assert out.n_masked == int(masked.sum()) > 0
+    assert out.denom == 0.0 and torch.isfinite(out.loss_sum) and float(out.loss_sum) > 0
+    out.check()
+    assert out.mean == 0.0, "the per-example NELBO counts it as a 0 contribution, as an empty draw"
+    # The same corruption under `base` divides by the tail's own weight — a positive denominator.
+    base = MdlmObjective(p_tac=0.0, seed=0, pad_weight=0.1, pad_norm="base")
+    assert base.terms(m, batch, corruption=corruption).denom > 0
+    # Still refused: nothing scored at all, and a non-finite sum with a zero denominator.
+    with pytest.raises(ObjectiveError, match="denom must be positive"):
+        LossTerms(loss_sum=torch.zeros(()), denom=0.0, n_masked=0).check()
+    with pytest.raises(ObjectiveError, match="denom must be positive"):
+        LossTerms(loss_sum=torch.tensor(float("nan")), denom=0.0, n_masked=3).check()
+    with pytest.raises(ObjectiveError, match="denom must be positive"):
+        LossTerms(loss_sum=torch.ones(()), denom=-1.0, n_masked=3).check()
+
+
 def test_the_bucket_decomposition_accounts_for_the_whole_loss():
     """`loss_by_t` is how R8 is diagnosed — bucket 0 diverging while the aggregate stays flat. A
     decomposition that dropped a bucket would hide exactly the signature it exists to show."""

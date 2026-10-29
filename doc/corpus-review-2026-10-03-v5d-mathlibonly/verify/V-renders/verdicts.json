@@ -1,0 +1,74 @@
+[
+ {
+  "lane": "renders",
+  "finding_id": "RND-01",
+  "verdict": "CONFIRMED-WITH-CORRECTION",
+  "corrected": "Substance and severity (major) hold: the release ships only `sig`/`stmt` renders (171,247 / 186,823), no `value` form, no structures.jsonl/aliases.jsonl (MANIFEST lists 16,638 files: text/modules, text/src, text/renders.jsonl, text/rows.jsonl, dag/*, constants, rows, exclusions, levels, names, ambient), against plan B-2/B-5's promised value renders, structure field tables and structures.jsonl; no descoping note found. Class/structure/inductive rows re-derive exactly (2,082/1,145/1,249; 1,662/713/1,174; 458/213/295); the `(x₀ : Type u) : Type u` group is 152 (103 classes). Corrections: (1) the 58.3% (108,027) re-derives exactly but counts the kernel `references` (roles class/inductive/definition, any side, incl. proof-term-only constants never spelled). On the slots the LeanDLLM v5d view actually builds (GOLD = denoting spans of statement+proof) it is 52,041 rows (28.1%) exact-text, 85,926 (46.4%) if universe-parameter names are ignored; definitions-only 7,052 (3.8%). Instance-implicit classes do NOT inflate it (`[AddCommGroup x₀]` is a head span, so a slot); unspelled proof-side references do: the lane's own example row 4917 has only AddCommGroup spelled (AddCommMonoid/AddMonoid/Semiring are kernel-only). (2) The `definition` row is kind-based (kind def, not instance/projection; includes ~8.5k auxiliary recursor defs); by role=definition: 49,122 with sig, 7,032 (14.3%, not 24.1%) share a text, 44,054 distinct; eq_1/eq_def rendered for 438 of 49,122; of 7,032 collapsed, 5,347 have no equation-lemma constant. (3) Exact-text grouping undercounts collapse: modulo universe names the Type-u group has 387 members (224 classes) and class sharing rises 1,145 -> 1,248 of 2,082.",
+  "evidence": "my own joins: rows.jsonl x my slot texts (view rule sig-then-stmt) x proof `occ` records classified as the view's DENOTING kinds; exhibits re-read verbatim (Group/CommGroup/AddCommGroup/Ring/CommRing/Field/Monoid/AddMonoid, Injective=Surjective, Antivary=Monovary, Real.sin group 34, Nat.Prime group 11, Group.mk sig); ctor disambiguation 1,811/1,858 rendered, all unique in group",
+  "script": "/data/scmd/scratch/v5d/ml-review/verify/V-renders/scripts/rowsjoin_v.py, /data/scmd/scratch/v5d/ml-review/verify/V-renders/scripts/proofocc.py, /data/scmd/scratch/v5d/ml-review/verify/V-renders/scripts/checks1.py, /data/scmd/scratch/v5d/ml-review/verify/V-renders/scripts/checks2.py; /data/scmd/scratch/v5d/ml-review/verify/V-renders/out/rowsjoin_v.json, /data/scmd/scratch/v5d/ml-review/verify/V-renders/out/checks1.json, /data/scmd/scratch/v5d/ml-review/verify/V-renders/out/checks2.json"
+ },
+ {
+  "lane": "renders",
+  "finding_id": "RND-03",
+  "verdict": "CONFIRMED-WITH-CORRECTION",
+  "corrected": "Mechanism verified in code (Render.lean:565-575 defeqInst at .instances; 580-602 compareTypes; 938-950 acceptedStatus; 1040 err dropped when accepted). 15 of the 75 class-a renders re-checked against the DAG kernel type: 15/15 lose the subject (the subobject type is a kernel-type constant, spelled nowhere and reachable from no spelled constant's type); 75 constants, 65 own ok rows (all check defeq_inst), 84 citing ok rows re-derived exactly. Correction (undercount): subject/coercion-target loss is not confined to the `↑⊤/⊥/∅/0/1` regex. An independent detector (a hidden type former the SOURCE signature names but the render neither names nor reaches) flags 98 of 6,841 defeq_inst statements vs 6 of 3,000 alpha controls; of its 37 hits outside the lane's list: 1 of the lane's own shape (MeasurableSet.coe_singleton, `↑{x₁}`), 21 of a second shape, an unascribed coercion whose target only the author's ascription fixed (`x ∈ ↑s ↔ x ∈ s`, `↑↑s` binder types, `↑I ≤ ↑J`; e.g. Finset.mem_coe, AffineSubspace.mem_coe, FractionalIdeal.coe_le_coe), which Lean's `↑` elaborator reads as the identity, so the statement reads as (mostly) a tautology about the uncoerced object; 5 named type synonyms replaced by their body (Complementeds x2, LucasLehmer.X x2, MulAut.one_def); 10 benign. Plus 1/100 in the brief's seeded sample of defeq_inst statements with an omitted binder/conclusion head (Sublattice.setLike_mem_coe); the other 99 are same-proposition print conventions. The 23 new statements are cited by 329 ok rows (Finset.mem_coe 257). Bare `∈ ↑` texts: 41 stmt + 9 sig defeq_inst vs 2 alpha (both with a known expected type). Severity major is defensible (silent break of the faithfulness guarantee in heavily cited coercion lemmas) though by volume it is ~0.05% of served statements.",
+  "evidence": "DAG kernel types printed beside text for 16 lane entries (out/packets.md sl*); hunt over all defeq_inst stmts with an alpha control; hand classification in out/hand_judgements.json",
+  "script": "/data/scmd/scratch/v5d/ml-review/verify/V-renders/scripts/defeq_dag.py, /data/scmd/scratch/v5d/ml-review/verify/V-renders/scripts/subject_hunt.py, /data/scmd/scratch/v5d/ml-review/verify/V-renders/scripts/memcoe_test.py, /data/scmd/scratch/v5d/ml-review/verify/V-renders/scripts/packets.py, /data/scmd/scratch/v5d/ml-review/verify/V-renders/scripts/checks2.py, /data/scmd/scratch/v5d/ml-review/verify/V-renders/scripts/checks5.py; /data/scmd/scratch/v5d/ml-review/verify/V-renders/out/defeq_dag.json, /data/scmd/scratch/v5d/ml-review/verify/V-renders/out/hunt_counts.json, /data/scmd/scratch/v5d/ml-review/verify/V-renders/out/hunt_records.jsonl, /data/scmd/scratch/v5d/ml-review/verify/V-renders/out/heads100.txt, /data/scmd/scratch/v5d/ml-review/verify/V-renders/out/memcoe_test.json, /data/scmd/scratch/v5d/ml-review/verify/V-renders/out/hand_judgements.json"
+ },
+ {
+  "lane": "renders",
+  "finding_id": "RND-02",
+  "verdict": "CONFIRMED",
+  "corrected": "Served statements (185,361 ok rows) by level: L0 83.61%, L1 8.58%, L2 0.66%, L3 5.82%, L4 0.56%, L5 0.24%, L6 0.54%. Flags with my own definitions: universes 13.02%, named args 8.68% (78.0% of L1), `_scmdb` 2.42%, `@` 1.53%, internal spans 0.74%; noisy 16.96%-17.97% and clean-L0 82.9%-81.9% depending on the prefix-notation list, bracketing the lane's 17.2% / 82.7%. 0 of 14,634 accepted L2-L6 statements print ` = ` (L0 66,325). Mechanism (cumulative rungs, Render.lean:92-93) verified. Severity major is a readability judgement, not refuted.",
+  "evidence": "own stream of renders.jsonl joined to ok text rows; examples c=527523 (L1), 732133 (L2), 412493 (L5), zero_lt_four (L3) re-read verbatim",
+  "script": "/data/scmd/scratch/v5d/ml-review/verify/V-renders/scripts/rscan.py, /data/scmd/scratch/v5d/ml-review/verify/V-renders/scripts/served.py, /data/scmd/scratch/v5d/ml-review/verify/V-renders/scripts/rnd13_boundary.py, /data/scmd/scratch/v5d/ml-review/verify/V-renders/scripts/checks5.py; /data/scmd/scratch/v5d/ml-review/verify/V-renders/out/served.json, /data/scmd/scratch/v5d/ml-review/verify/V-renders/out/rscan_summary.json, /data/scmd/scratch/v5d/ml-review/verify/V-renders/out/rnd13_boundary.json"
+ },
+ {
+  "lane": "renders",
+  "finding_id": "RND-04",
+  "verdict": "CONFIRMED-WITH-CORRECTION",
+  "corrected": "Numbers exact: 1,366 ok rows with a statement span to an is_internal constant, 898 the target's own auxiliary, 1,110 with a non-internal span outside the row's references (inductive 591, definition 535, projection 57, class 19, premise 1). Reconciliation with hand-b's 1,327: 1,366 = 1,327 (`._proof_N`/`._simp_N` in the text) + 25 rows whose internal is a PRIVATE `_proof_N` printed without a dotted prefix (`_proof_245`) + 14 rows with `match_N`. Examples row 490, c=653 (Set not in the kernel type, from the L3 ascription), row 1336 (HasQuotient.Quotient) verified. Severity: minor rather than major - <=1.4% of ok rows, mechanically detectable from release data (spans to is_internal constants; spans outside references), and the v5d view refuses internal-span rows (gold_unrenderable); it is a leak only for a view that writes span text as names (898 own-name rows). Nit: 9 internal constants do have renders (the Mathlib.Tactic.*._*_trick theorems).",
+  "evidence": "served spans x rows.jsonl references; DAG const sets for c=653/row 490/row 1336",
+  "script": "/data/scmd/scratch/v5d/ml-review/verify/V-renders/scripts/rowsjoin_v.py, /data/scmd/scratch/v5d/ml-review/verify/V-renders/scripts/checks1.py, /data/scmd/scratch/v5d/ml-review/verify/V-renders/scripts/checks3.py, /data/scmd/scratch/v5d/ml-review/verify/V-renders/scripts/checks4.py; /data/scmd/scratch/v5d/ml-review/verify/V-renders/out/rowsjoin_v.json, /data/scmd/scratch/v5d/ml-review/verify/V-renders/out/checks1.json, /data/scmd/scratch/v5d/ml-review/verify/V-renders/out/checks3.json"
+ },
+ {
+  "lane": "renders",
+  "finding_id": "RND-06",
+  "verdict": "CONFIRMED-WITH-CORRECTION",
+  "corrected": "There are exactly 42 `stmt` mismatches (not 43) with err `(no structural difference found)`, plus 1 `sig` (c=326026 List.lookup_cons, `save_info` mdata); the lane's own mdata_probe.json lists the same 42+1. All 42 carry `noindex` mdata. ACC-07's 41 = these 42 minus Quiver.Hom.unop_op' (c=440449), which carries `noindex` but no OfNat; same ids otherwise. The other 5 stmt mismatches have a real diff and no mdata. Correction to the cause: mdata explains why these are not `alpha*` (Expr.eqv keeps mdata) and why the diff is empty (firstDiff skips it, 499-500), but not why they are `mismatch` rather than `defeq_inst`: 389 ACCEPTED defeq_inst statements also carry mdata (360 `noindex`), so mdata alone does not refuse; why defeqInst (601) returned false for these 42 is unverified without Lean. Citations: 422 reference pairs from 381 ok rows (378 to the 42).",
+  "evidence": "DAG mdata walk over every stmt mismatch, every defeq_inst stmt and 2,000 seeded alpha stmts (1 with mdata)",
+  "script": "/data/scmd/scratch/v5d/ml-review/verify/V-renders/scripts/defeq_dag.py, /data/scmd/scratch/v5d/ml-review/verify/V-renders/scripts/checks1.py; /data/scmd/scratch/v5d/ml-review/verify/V-renders/out/defeq_dag.json, /data/scmd/scratch/v5d/ml-review/verify/V-renders/out/checks1.json"
+ },
+ {
+  "lane": "renders",
+  "finding_id": "RND-05",
+  "verdict": "CONFIRMED",
+  "corrected": "5,217 ok rows reference a constant whose slot render is refused; 4,573 reference inferInstance (c=720343, sig L6 elab_error `invalid binder annotation, type is not a class instance`); Equiv.mk `unexpected identifier; expected ')'`; 119 refused constants are cited; 587 refusals (too_long 295, inaccessible 122, elab_error 116, mismatch 49, binder_info_mismatch 5). Added: on the view's slots (GOLD) the effect is 3,495 ok rows (1,418 via inferInstance); the rest reference the constant only in the kernel proof term.",
+  "evidence": "rows.jsonl references x my per-constant slot status; GOLD from proofocc",
+  "script": "/data/scmd/scratch/v5d/ml-review/verify/V-renders/scripts/rowsjoin_v.py, /data/scmd/scratch/v5d/ml-review/verify/V-renders/scripts/checks1.py, /data/scmd/scratch/v5d/ml-review/verify/V-renders/scripts/checks2.py; /data/scmd/scratch/v5d/ml-review/verify/V-renders/out/rowsjoin_v.json, /data/scmd/scratch/v5d/ml-review/verify/V-renders/out/checks1.json"
+ },
+ {
+  "lane": "renders",
+  "finding_id": "RND-13",
+  "verdict": "CONFIRMED",
+  "corrected": "5,318,384/5,318,384 head spans and 20/20 head_abbrev spans read the constant's name under my own name construction (names.jsonl components, my own Lean isIdFirst/isIdRest escaping, private prefix stripped, leading @ and trailing .{...} removed); total 5,318,404 = VALIDATE n_heads. Added boundary check: 82 head spans touch identifier characters, all `!x` boolean negation (20) or `a..b` interval notation (62); no span is a piece of a longer identifier.",
+  "evidence": "full stream, not a sample",
+  "script": "/data/scmd/scratch/v5d/ml-review/verify/V-renders/scripts/proj.py, /data/scmd/scratch/v5d/ml-review/verify/V-renders/scripts/rscan.py, /data/scmd/scratch/v5d/ml-review/verify/V-renders/scripts/rnd13_boundary.py; /data/scmd/scratch/v5d/ml-review/verify/V-renders/out/rscan_summary.json, /data/scmd/scratch/v5d/ml-review/verify/V-renders/out/rnd13_boundary.json"
+ },
+ {
+  "lane": "renders",
+  "finding_id": "RND-12",
+  "verdict": "CONFIRMED",
+  "corrected": "Status x level x form table equals the lane's cell for cell (72 cells); 358,070 renders; ELAB+RENDER = 358,661, dropped 591 = 587 (MANIFEST text.reserved_duplicates) + 4 (SOURCES render collisions), all sig: alpha 394, alpha_norm 86, defeq_inst 81, alpha_univ 28, alpha_aux 1, elab_error 1. The equality of the 587 duplicates with the 587 refusals is a coincidence. 0 references without a render record over all 254,161 rows. Nit: 'every refusal records its reason' holds via status; `err` is empty for 127 refusals (inaccessible 122, binder_info_mismatch 5), against FORMAT.md's 'with its reason in err'.",
+  "evidence": "own counts vs ELAB.json/RENDER.json/MANIFEST",
+  "script": "/data/scmd/scratch/v5d/ml-review/verify/V-renders/scripts/rscan.py, /data/scmd/scratch/v5d/ml-review/verify/V-renders/scripts/rowsjoin_v.py, /data/scmd/scratch/v5d/ml-review/verify/V-renders/scripts/checks4.py; /data/scmd/scratch/v5d/ml-review/verify/V-renders/out/rscan_summary.json, /data/scmd/scratch/v5d/ml-review/verify/V-renders/out/checks4.json"
+ },
+ {
+  "lane": "renders",
+  "finding_id": "RND-14",
+  "verdict": "CONFIRMED",
+  "corrected": "The lane's uniform draw reproduces exactly (random.Random(20261003).sample over 186,673 accepted stmt ids) and contains c=49663, so BooleanSubalgebra.coe_top is a genuine draw. Re-judged 10 of the 40 from packets rebuilt from the release ([5],[10],[11],[25],[26],[28],[29],[32],[34],[37]): same verdicts (9 same proposition, [37] different). My own 15 (12 seeded-uniform ok rows, seed 4242, + one each at L4/L5/L6): 15/15 same proposition; L0 reads like the source, L4-L6 faithful but noisy. Caveat: hand comparison with the source cannot see the coercion-target shape of RND-03, which looks faithful to a reader.",
+  "evidence": "packets with source header, scope lines, render and DAG kernel type",
+  "script": "/data/scmd/scratch/v5d/ml-review/verify/V-renders/scripts/packets.py, /data/scmd/scratch/v5d/ml-review/verify/V-renders/scripts/pick_mine.py, /data/scmd/scratch/v5d/ml-review/verify/V-renders/scripts/checks1.py; /data/scmd/scratch/v5d/ml-review/verify/V-renders/out/packets.md, /data/scmd/scratch/v5d/ml-review/verify/V-renders/out/hand_judgements.json"
+ }
+]

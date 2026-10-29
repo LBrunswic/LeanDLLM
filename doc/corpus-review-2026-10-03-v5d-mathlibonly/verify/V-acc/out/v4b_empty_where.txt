@@ -1,0 +1,1 @@
+instance own-bound 14970 | empty where 659 ['Submodule.instIsOrderedRing', 'instIsMonHomOppositeCommAlgCatOpOfHomToAlgHom', 'FGModuleCat.instLinearModuleCatForget₂LinearMapIdCarrierObjIsFG', 'FGModuleCat.instAdditiveModuleCatForget₂LinearMapIdCarrierObjIsFG', 'instAdditiveFunctorColim', 'instIsGrothendieckAbelianAddCommGrpCat']

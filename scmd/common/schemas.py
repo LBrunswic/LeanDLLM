@@ -132,9 +132,27 @@ D_MAX: Final[int] = 208
 #: overfitting one arity.
 K_CHOICES: Final[tuple[int, ...]] = (8, 16, 32, 64)
 
+#: ── `LT`, `K_MAX` AND `K_CHOICES` ARE THE PRE-v5e SHARD GEOMETRY, AND STAY SO (2026-10-04) ────────
+#: corpus v5e's tiers read `Lt` 256, `k_max` 128 and K buckets {16, 32, 64, 128}
+#: (`scmd.model.scmd.PILOT_V5E`; `doc/v5e-model-2026-10-04.md` §7 lists the contradiction). They are
+#: NOT raised here, because every pre-v5e artifact is pinned by these values: a v1-v5d shard records
+#: `lt`/`k_max` in its manifest and `scmd.data.shard` refuses it at any other value, `collate`'s
+#: defaults pad every pre-v5e batch to them, and the model's defaults golden is taken at them. A v5e
+#: run never reads them: its geometry is the MODEL TIER's, checked equal to the geometry the view
+#: was built at (the view's manifest records its spec) by `scmd.train.v5e.contract`, and its
+#: collate is handed that geometry explicitly. A v5e example's `K` is not drawn from `K_CHOICES`
+#: either: it is the bucket of its own slot count (`scmd.data.view.assemble2.k_bucket`).
+
 # ══ vocabulary ═══════════════════════════════════════════════════════════════════════════════════
-#: The two trained vocab sizes: 16,384 for pilot-40M (§8.2), 32,768 for main-150M (§8.1).
-VOCAB_SIZES: Final[tuple[int, ...]] = (16384, 32768)
+#: The trained vocab sizes: 16,384 for pilot-40M (§8.2), 32,768 for main-150M (§8.1), and — since
+#: corpus v5e, 2026-10-04 — 2,560, cst2k's V. WHY 2,560 AND NOT 2,048: the plan pre-registered
+#: cst2k's rule as "2,048, or 2,560 if the base exceeds 1,536 rows", and the base measured 1,846 rows
+#: on the v5e-mathlibonly 4A release (`doc/v5e-cst2k-adaptation-2026-10-04.md`; the artifact's
+#: `CARD.json` says `V = 2560`). Only the measured branch is admitted: a 2,048-row table is the
+#: rule's other branch, which the measurement did not take, so it stays refused. Both readers of
+#: this tuple (`scmd.data.shard.ShardGeometry`, `scmd.tok.artifacts.check_vocab_layout`) keep
+#: refusing every other size; `V + K_MAX` and `V + D_MAX` still fit uint16.
+VOCAB_SIZES: Final[tuple[int, ...]] = (2560, 16384, 32768)
 
 #: The eight special tokens occupy ids 0..7 INSIDE the vocabulary — verified against the shipped
 #: artifact, whose `model.vocab` is exactly 32,768 entries spanning ids 0..32767 with these eight
@@ -208,6 +226,15 @@ CURRICULUM_END: Final[tuple[float, ...]] = (0.10, 0.25, 0.65)
 #: mode is memorising premise<->goal associations, and the file and temporal splits both permit a
 #: held-out theorem to be closed with entirely familiar premises.
 SPLITS: Final[tuple[str, ...]] = ("file", "temporal", "novel_premises")
+#: Corpus v6 (2026-10-19, `doc/v6-gen1-implementation-2026-10-19.md` WP-0): the FIVE held-out slices of
+#: a v6 view, one per sub-corpus, each a named split in the view's `splits.json` (a row is test-side
+#: in its own slice only). Kept SEPARATE from `SPLITS` — those three are corpus_v2's three-way
+#: intersection and are iterated by the v2 writers — and admitted beside them wherever a split
+#: name is checked (`RunSpec.check`, `split_indices`, `EvalKey`). The maintainer's ruling of
+#: 2026-10-19 (round 2, item 5): held-out Init and Std rows carry pass@k as well as the in-loop loss.
+V6_SLICES: Final[tuple[str, ...]] = ("mathlib", "p2m", "ns_euler", "init", "std")
+#: Every split name a config, a splits file or an eval key may carry.
+SPLIT_NAMES_ALL: Final[tuple[str, ...]] = SPLITS + V6_SLICES
 #: §7.3 holds out 5% of files: 408 of 8,169, matching the tokenizer's split exactly. Reproducing
 #: the *same procedure* (seed-0 shuffle of the sorted glob) is what makes "the tokenizer never saw
 #: a held-out file" checkable rather than asserted.

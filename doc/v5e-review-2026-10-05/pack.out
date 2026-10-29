@@ -1,0 +1,8 @@
+term-family slots by role: {'theorem': 24779, 'definition': 6390, 'inductive': 806, 'class': 232, 'ctor': 175, 'proj': 599, 'instance': 94, 'axiom': 1}
+print-family slots by role: {'theorem': 96926, 'definition': 21025, 'inductive': 825, 'class': 1637, 'ctor': 895, 'proj': 3442, 'instance': 607, 'axiom': 3, 'other': 61}
+print own {"80": {"mean_real": 49.4, "fit": 0.823}, "128": {"mean_real": 53.6, "fit": 0.962}, "256": {"mean_real": 55.0, "fit": 0.998}, "512": {"mean_real": 55.1, "fit": 1.0}}
+print with_comp {"80": {"mean_real": 56.3, "fit": 0.68}, "128": {"mean_real": 67.3, "fit": 0.826}, "256": {"mean_real": 83.5, "fit": 0.902}, "512": {"mean_real": 101.5, "fit": 0.95}}
+term own {"80": {"mean_real": 70.0, "fit": 0.227}, "128": {"mean_real": 104.1, "fit": 0.344}, "256": {"mean_real": 171.6, "fit": 0.579}, "512": {"mean_real": 247.7, "fit": 0.793}}
+term with_comp {"80": {"mean_real": 71.8, "fit": 0.184}, "128": {"mean_real": 108.3, "fit": 0.292}, "256": {"mean_real": 183.2, "fit": 0.517}, "512": {"mean_real": 274.8, "fit": 0.735}}
+all own {"80": {"mean_real": 53.7, "fit": 0.698}, "128": {"mean_real": 64.2, "fit": 0.833}, "256": {"mean_real": 79.3, "fit": 0.911}, "512": {"mean_real": 95.3, "fit": 0.957}}
+all with_comp {"80": {"mean_real": 59.5, "fit": 0.577}, "128": {"mean_real": 75.9, "fit": 0.714}, "256": {"mean_real": 104.3, "fit": 0.822}, "512": {"mean_real": 137.6, "fit": 0.905}}

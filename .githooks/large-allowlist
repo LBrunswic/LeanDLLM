@@ -84,3 +84,12 @@ tests/fixtures/**/*.npz
 # tests/unit/test_corpus_sources.py (the web re-derives test); a hand edit to any of the three is
 # a red test, which is what makes committing the bytes safe.
 config/sources/web-*.json
+
+# ── literature/enc-dec-depth: the encoder/decoder depth-allocation review (2026-10-05) ──────────
+# 20 PDFs, ~25 MB, largest 3.7 MB (AlphaCode). The archived text behind a lit-review KB whose every
+# block quote is checked by `kb.py verify-quotes` against `text/<key>.txt`, extracted from these
+# PDFs. Kept beside the KB rather than under references/pdf/ because that directory must be claimed
+# entry-for-entry by scmd.bib (tests/unit/test_refs_library.py), and this KB has its own refs.bib.
+# The review answers which encoder/decoder split the v5e pilot ladder should test
+# (doc/v5e-review-2026-10-05.md §7); its quotes must re-derive offline, as the main library's do.
+literature/enc-dec-depth/pdf/*.pdf

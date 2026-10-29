@@ -1,0 +1,296 @@
+{
+ "arm": "none",
+ "draws": {
+  "F": {
+   "draw": "F",
+   "fallbacks": {
+    "F:nearest_bucket": 114,
+    "F:universe": 15
+   },
+   "max_folded": 0.5949,
+   "max_folded_s43d_four_and_equations": 0.5602,
+   "n_examples": 20000,
+   "n_gold": 78169,
+   "n_rows": 20000,
+   "n_slots": 254429,
+   "probes": {
+    "bank_regex": {
+     "auc_within": 0.4986,
+     "folded": 0.5014
+    },
+    "carries_equations": {
+     "auc_within": 0.4421,
+     "folded": 0.5579
+    },
+    "combined": {
+     "auc_within": 0.5949,
+     "folded": 0.5949
+    },
+    "family": {
+     "auc_within": 0.4955,
+     "folded": 0.5045
+    },
+    "n_companions": {
+     "auc_within": 0.4425,
+     "folded": 0.5575
+    },
+    "n_reference_tokens": {
+     "auc_within": 0.4398,
+     "folded": 0.5602
+    },
+    "n_shown_relations": {
+     "auc_within": 0.5472,
+     "folded": 0.5472
+    },
+    "rest_begins_colon": {
+     "auc_within": 0.453,
+     "folded": 0.547
+    },
+    "role": {
+     "auc_within": 0.5001,
+     "folded": 0.5001
+    },
+    "slot_len": {
+     "auc_within": 0.4449,
+     "folded": 0.5551
+    }
+   },
+   "strata": "role_len"
+  },
+  "F+family": {
+   "draw": "F",
+   "fallbacks": {
+    "F:nearest_bucket": 129,
+    "F:universe": 15
+   },
+   "max_folded": 0.5953,
+   "max_folded_s43d_four_and_equations": 0.5582,
+   "n_examples": 20000,
+   "n_gold": 78169,
+   "n_rows": 20000,
+   "n_slots": 254429,
+   "probes": {
+    "bank_regex": {
+     "auc_within": 0.4959,
+     "folded": 0.5041
+    },
+    "carries_equations": {
+     "auc_within": 0.4418,
+     "folded": 0.5582
+    },
+    "combined": {
+     "auc_within": 0.5953,
+     "folded": 0.5953
+    },
+    "family": {
+     "auc_within": 0.4999,
+     "folded": 0.5001
+    },
+    "n_companions": {
+     "auc_within": 0.4421,
+     "folded": 0.5579
+    },
+    "n_reference_tokens": {
+     "auc_within": 0.4433,
+     "folded": 0.5567
+    },
+    "n_shown_relations": {
+     "auc_within": 0.546,
+     "folded": 0.546
+    },
+    "rest_begins_colon": {
+     "auc_within": 0.4528,
+     "folded": 0.5472
+    },
+    "role": {
+     "auc_within": 0.5001,
+     "folded": 0.5001
+    },
+    "slot_len": {
+     "auc_within": 0.4457,
+     "folded": 0.5543
+    }
+   },
+   "strata": "role_family_len"
+  },
+  "F+refs": {
+   "draw": "F",
+   "fallbacks": {
+    "F:nearest_bucket": 19917,
+    "F:role": 7,
+    "F:universe": 15
+   },
+   "max_folded": 0.5742,
+   "max_folded_s43d_four_and_equations": 0.5613,
+   "n_examples": 20000,
+   "n_gold": 78169,
+   "n_rows": 20000,
+   "n_slots": 254429,
+   "probes": {
+    "bank_regex": {
+     "auc_within": 0.4928,
+     "folded": 0.5072
+    },
+    "carries_equations": {
+     "auc_within": 0.4557,
+     "folded": 0.5443
+    },
+    "combined": {
+     "auc_within": 0.5742,
+     "folded": 0.5742
+    },
+    "family": {
+     "auc_within": 0.4961,
+     "folded": 0.5039
+    },
+    "n_companions": {
+     "auc_within": 0.456,
+     "folded": 0.544
+    },
+    "n_reference_tokens": {
+     "auc_within": 0.4525,
+     "folded": 0.5475
+    },
+    "n_shown_relations": {
+     "auc_within": 0.5326,
+     "folded": 0.5326
+    },
+    "rest_begins_colon": {
+     "auc_within": 0.4633,
+     "folded": 0.5367
+    },
+    "role": {
+     "auc_within": 0.5001,
+     "folded": 0.5001
+    },
+    "slot_len": {
+     "auc_within": 0.4387,
+     "folded": 0.5613
+    }
+   },
+   "strata": "role_len_refs"
+  },
+  "H_match": {
+   "draw": "H_match",
+   "fallbacks": {
+    "H:nearest_bucket": 31,
+    "H:universe": 1
+   },
+   "max_folded": 0.6629,
+   "max_folded_s43d_four_and_equations": 0.5834,
+   "n_examples": 5000,
+   "n_gold": 19276,
+   "n_rows": 5000,
+   "n_slots": 63248,
+   "probes": {
+    "bank_regex": {
+     "auc_within": 0.5308,
+     "folded": 0.5308
+    },
+    "carries_equations": {
+     "auc_within": 0.4392,
+     "folded": 0.5608
+    },
+    "combined": {
+     "auc_within": 0.6629,
+     "folded": 0.6629
+    },
+    "family": {
+     "auc_within": 0.5162,
+     "folded": 0.5162
+    },
+    "n_companions": {
+     "auc_within": 0.4393,
+     "folded": 0.5607
+    },
+    "n_reference_tokens": {
+     "auc_within": 0.4166,
+     "folded": 0.5834
+    },
+    "n_shown_relations": {
+     "auc_within": 0.4409,
+     "folded": 0.5591
+    },
+    "rest_begins_colon": {
+     "auc_within": 0.4361,
+     "folded": 0.5639
+    },
+    "role": {
+     "auc_within": 0.5,
+     "folded": 0.5
+    },
+    "slot_len": {
+     "auc_within": 0.4384,
+     "folded": 0.5616
+    }
+   },
+   "strata": "role_len"
+  },
+  "U": {
+   "draw": "U",
+   "fallbacks": {
+    "U:nearest_bucket": 114,
+    "U:universe": 15
+   },
+   "max_folded": 0.6542,
+   "max_folded_s43d_four_and_equations": 0.63,
+   "n_examples": 20000,
+   "n_gold": 78169,
+   "n_rows": 20000,
+   "n_slots": 254429,
+   "probes": {
+    "bank_regex": {
+     "auc_within": 0.4844,
+     "folded": 0.5156
+    },
+    "carries_equations": {
+     "auc_within": 0.4434,
+     "folded": 0.5566
+    },
+    "combined": {
+     "auc_within": 0.6542,
+     "folded": 0.6542
+    },
+    "family": {
+     "auc_within": 0.5038,
+     "folded": 0.5038
+    },
+    "n_companions": {
+     "auc_within": 0.4435,
+     "folded": 0.5565
+    },
+    "n_reference_tokens": {
+     "auc_within": 0.37,
+     "folded": 0.63
+    },
+    "n_shown_relations": {
+     "auc_within": 0.4509,
+     "folded": 0.5491
+    },
+    "rest_begins_colon": {
+     "auc_within": 0.4519,
+     "folded": 0.5481
+    },
+    "role": {
+     "auc_within": 0.5001,
+     "folded": 0.5001
+    },
+    "slot_len": {
+     "auc_within": 0.4275,
+     "folded": 0.5725
+    }
+   },
+   "strata": "role_len"
+  }
+ },
+ "epoch": 99,
+ "h_rows": 5000,
+ "n_rows": 20000,
+ "sample": "seeded (seed) sample of the file split's train rows",
+ "seed": 0,
+ "split": "file/train",
+ "surface_probe_combined_folded": 0.5949,
+ "v5e.retrieval_hard_tier_tell": 0.6629,
+ "v5e.surface_probe_auc_folded_max": 0.5602,
+ "view_id": "545a1e673ea1b6fbf3cba6a522b9341627db8cf2fd2f6f44d4f4c518377b38b3"
+}

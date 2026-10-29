@@ -1,0 +1,60 @@
+schema = 1
+name = "2026-10-13-node1-x067-tree-pilot-r2"
+created_at = "2026-10-13T19:20:00.000Z"
+# No NEW job starts after this; a RUNNING job is stopped by tools/run_until.py at 14:30Z or on the
+# STOP file, whichever comes first, so the card is free for [S43h]'s epoch-100 draws by Thu 15:00Z.
+until = "2026-10-15T14:00:00.000Z"
+host_id = "node1"
+cuda_visible_devices = "0"
+
+note = """
+THE X-067 RELAUNCH after amendment A1 (tests/fixtures/tree_train_prereg.json; approved by the maintainer
+2026-10-13T18:49Z). The first queue, 2026-10-13-node1-x067-tree-pilot, is NOT re-run: its smoke OOMed at
+15:05Z under e10a0c1 (eager FlexAttention in decode_tree, doc/tree-train/a1-oom-2026-10-13.md), and its
+run id `tt-gpusmoke-tree` holds that record. `x067-tree-s1` never started and has no run dir.
+
+RUN FROM A CLEAN CHECKOUT AT THE APPROVED CODE: a0cda85 or a descendant on exp/tree-train that changes no
+code path X-067 reads (51df1bd adds only the A1 approval record; A2 only the opt-in v5e-verify flag). The
+run checkout ~/LeanDLLM-treerun is at e10a0c1 and MUST be moved before this queue starts: at e10a0c1 the
+smoke OOMs again. Moving it, and starting this queue, are the orchestrator's on the maintainer's OK.
+X-066 on ws-rtx4090 keeps its own e10a0c1 checkout: A1 compiles exactly what it did for a flat model.
+
+b1 — GPU smoke of the tree path at the approved code, 400 optimizer steps (~5 min at the measured 689
+ms/step). `tt-diag-smoke` already measured this code on node1 (10.01 GB peak, 689 ms/step, loss finite and
+falling); b1 re-measures it from the run checkout under run_until, so the launch rests on the checkout it
+launches from. on_fail = stop.
+
+b2 — X-067, the tree pilot, seed 1, 100 epochs, --resume. ~48 h [d] at 689 ms/step x 252,300 steps, so it
+is cut at the Thu 14:30Z deadline (~43 h from a 19:30Z start) and resumed after [S43h]'s draws; the run
+checkpoints at every epoch end, so a cut loses <= 1 epoch. Decision rule: the SIGNED pre-registration
+(K7/K8) with amendments A1 and A2.
+
+STOP: `touch /data/scmd/pm/tree-train.STOP` stops the running job within 30 s + 120 s grace (exit 75).
+"""
+
+[[job]]
+id = "tt-gpusmoke-tree-r2"
+title = "code-tree GPU smoke at the A1 code: pilot40m-tree, 400 steps, seed 1"
+needs_gpu = false
+timeout_s = 3600
+on_fail = "stop"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "tools/run_until.py",
+        "--deadline", "2026-10-15T14:30:00Z", "--stop-file", "/data/scmd/pm/tree-train.STOP",
+        "--rss-log", "/data/scmd/pm/tt-gpusmoke-tree-r2.rss.json", "--",
+        "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.train.run",
+        "--config", "configs/pilot40m-tree.toml", "--run-id", "tt-gpusmoke-tree-r2",
+        "--set", "seed=1", "--steps", "400"]
+
+[[job]]
+id = "x067-tree-s1"
+title = "X-067 tree pilot, seed 1, 100 epochs (resumable)"
+after = ["tt-gpusmoke-tree-r2"]
+needs_gpu = false
+timeout_s = 200000
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "tools/run_until.py",
+        "--deadline", "2026-10-15T14:30:00Z", "--stop-file", "/data/scmd/pm/tree-train.STOP",
+        "--rss-log", "/data/scmd/pm/x067-tree-s1.rss.json", "--",
+        "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.train.run",
+        "--config", "configs/pilot40m-tree.toml", "--run-id", "x067-tree-s1",
+        "--set", "seed=1", "--resume"]

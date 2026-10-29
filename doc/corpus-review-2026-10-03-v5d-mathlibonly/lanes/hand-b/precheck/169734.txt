@@ -1,0 +1,11 @@
+# row 169734  Polynomial.reverse_C  [ok / alpha]  module Mathlib.Algebra.Polynomial.Reverse
+CHECK record: {"const": 424322, "err": "", "raw": "", "status": "alpha", "t": "check"}
+RENDER record form=stmt level=0 status=alpha tries=[[0, 'alpha']] err=''
+STMT len=98 ↑=0 @=0 ⋯=0 ✝=0 sorry=False «=0 _scmdb=False
+STMT-UNCOVERED identifiers: []
+ALIGN src_lines=2 proof_lines=2 shifted_lines=0 renames={}
+  renames not in `renamed` (header parameters): {}
+  whitespace-only lines in proof: 0
+PROOF-UNCOVERED identifiers (0):
+OCC-NAME flagged (0) of 1 const occs:
+PREMISES 9; named by a proof occurrence 0; not named in the text: ['Eq.trans', 'Polynomial.natDegree_C', 'Polynomial.reflect_C', 'congrArg', "congrFun'", 'eq_self', 'mul_one', 'of_eq_true', 'pow_zero']

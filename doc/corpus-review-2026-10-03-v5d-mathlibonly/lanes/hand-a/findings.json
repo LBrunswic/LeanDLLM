@@ -1,0 +1,376 @@
+[
+ {
+  "id": "HA-01",
+  "severity": "major",
+  "claim": "Statements print FILE-LOCAL notation and are therefore not standalone. The stmt render keeps every delaborator/unexpander declared before the theorem, `local notation` ones included, so 1,023 ok rows (0.55% of 185,361) in 65 modules print a notation that exists only inside their source file. Most frequent: the EllipticCurve coordinates x/y/z := (0/1/2 : Fin 3) (z 283, x 215, y 202 rows; row 218892 says `x₂ z ≠ 0` for P 2 ≠ 0), tsze 104, ~ᵤ 93, σₙ 80, ⟪·,·⟫ 64, ~ᵢ 46, L/R for Jordan multiplication (227663 `Commute (L x₁) (R x₁)`), ‖α‖ for Fintype.card colliding with the norm (90392 `‖x₀ ↪ x₁‖ = Nat.descFactorial ‖x₁‖ ‖x₀‖`), ⟦·⟧ for AList.toFinmap colliding with Quotient.mk (237), γ for Euler's constant (59884). The row check passes only because it reads the statement back in the file's own scope; the proof side writes nullary local notation out, the statement side never does.",
+  "measured_or_judged": "measured (corpus scale, one streaming pass) + judged (row 218892 read by hand; precision spot-checked on 20+ hits over 12 tokens, all true)",
+  "number": {
+   "rows": 1023,
+   "of_ok_rows": 185361,
+   "modules": 65,
+   "sample_rows": 1,
+   "sample_n": 93
+  },
+  "examples": [
+   218892,
+   227663,
+   90392,
+   237,
+   59884,
+   17085,
+   222589
+  ],
+  "evidence_path": "/data/scmd/scratch/v5d/ml-review/lanes/hand-a/scale_localnot.py, scale_localnot.json, localnot.py, localnot.json",
+  "code": "/home/maxbrain/scmd-bench-v5d-reader/lean/scmd-export/ScmdExport/Render.lean:651-666 (withoutLaterNotation keeps earlier entries, local ones included) against the claim at Render.lean:33-35 and docs/FORMAT.md:171-177; proof-side write-out only in Elab.lean:861-873 (expandNotation)"
+ },
+ {
+  "id": "HA-02",
+  "severity": "major",
+  "claim": "Ladder rungs L2+ make about one statement in ten notation-free and universe-annotated. In the sample, 10 of 93 ok statements (10.8%, 95% CI 5.9–18.7) are L3/L4 (6–24 universe-annotated heads each), and 14 (15.1%) carry L1+ noise: (α := …) named arguments, `@` with `_`, `x_scmdbN` machine binders. The infix and binder notation is lost (`Eq.{u_3 + 1}`, `HAdd.hAdd.{0, 0, 0}`, `Membership.mem.{u_3, u_3} … x₇`, `Set.preimage.{u_2, u_3}`), and an L2+ render's median length is 6.2× its source signature, against 2.7× at L0. 3 rows (3.2%) are judged unreadable: 95498 (16 lines for a one-line Gaussian integral), 133415 (14 lines) and 242662 (17 lines for 3). All are faithful (alpha/alpha_norm); the cost is a second statement dialect for the model to learn.",
+  "measured_or_judged": "measured (levels, annotation counts, length ratios over the 93 ok rows) + judged (readability)",
+  "number": {
+   "L3_L4": 10,
+   "L1plus_noise": 14,
+   "unreadable": 3,
+   "n": 93,
+   "median_ratio_L0": 2.7,
+   "median_ratio_L2plus": 6.19
+  },
+  "examples": [
+   95498,
+   133415,
+   242662,
+   9161,
+   58037,
+   216085,
+   248387
+  ],
+  "evidence_path": "/data/scmd/scratch/v5d/ml-review/lanes/hand-a/measures.py, measures.json (renders), rows.jsonl",
+  "code": "/home/maxbrain/scmd-bench-v5d-reader/lean/scmd-export/ScmdExport/Render.lean:28-32 (the ladder; universes from L2 suppress the notation unexpanders) and docs/FORMAT.md:178-185"
+ },
+ {
+  "id": "HA-03",
+  "severity": "major",
+  "claim": "The constants a proof's text spells are not a subset of the row's `references`. 54 of 451 proof constant occurrences (12.0%), in 17 of 93 ok rows (18.3%, CI 11.7–27.3), name a constant that is not one of the row's kernel references. 22 are ORIGINAL text: simp-list lemmas that simp applied by definitional unfolding (rfl-lemmas) or never used, `rfl` match patterns, case labels and a config option. 32 are SYNTHETIC macro/config expansions over a whole tactic: simp_rw → Lean.Meta.Simp.Config.failIfUnchanged and Bool.false; cat_disch → six Aesop options; `fun ()` → Unit.unit; rw [f] → f.eq_1; by_contra → Decidable.byContradiction. This is not cosmetic. In 55025 the proof `simp only [unop_comp, Category.assoc]` names the rfl-lemma `unop_comp`, which the proof needs, yet it is not a reference of the row. A BASE built from `references` cannot express the gold proof, and the row's sufficiency guarantee covers the kernel term, not the text.",
+  "measured_or_judged": "measured (cross-check of every proof occ against the row's kernel references) + judged (classification)",
+  "number": {
+   "occ_not_ref": 54,
+   "proof_const_occ": 451,
+   "original": 22,
+   "synthetic": 32,
+   "rows": 17,
+   "n": 93
+  },
+  "examples": [
+   55025,
+   141807,
+   244220,
+   182531,
+   95498,
+   46625,
+   52923,
+   151448
+  ],
+  "evidence_path": "/data/scmd/scratch/v5d/ml-review/lanes/hand-a/refcheck.py, refcheck.json",
+  "code": "/home/maxbrain/scmd-bench-v5d-reader/docs/FORMAT.md:117-131 (references from the kernel term) vs FORMAT.md:239-247, 268-285 (proof references from info-tree occ records); nothing reconciles the two sets"
+ },
+ {
+  "id": "HA-04",
+  "severity": "major",
+  "claim": "Some proof spans still have the wrong role, and nothing marks it. Case-alternative labels are recorded as references to unrelated constants: `| zero =>`→Submodule.zero, `| add`→Submodule.add, `| smul`→Submodule.smul in 157624, and the wildcard `| _ …`→Graph.mk in the refused 96194. A tactic option is recorded as a reference: `simp +contextual`→Lean.Meta.Simp.Config.contextual, twice in 168346. All have prov term and original true, and decoding them back to names breaks the proof. FORMAT documents both classes, but no occurrence carries a syntactic role, so a consumer cannot filter config options at all.",
+  "measured_or_judged": "judged (every reference span of 100 rows read)",
+  "number": {
+   "ok_rows": 2,
+   "n": 93,
+   "occurrences": 5,
+   "refused_rows": 1
+  },
+  "examples": [
+   157624,
+   168346,
+   96194
+  ],
+  "evidence_path": "/data/scmd/scratch/v5d/ml-review/lanes/hand-a/rows.jsonl (references), refcheck.json",
+  "code": "/home/maxbrain/scmd-bench-v5d-reader/docs/FORMAT.md:310-325 (documented; 'A role per occurrence … is not recorded yet')"
+ },
+ {
+  "id": "HA-05",
+  "severity": "minor",
+  "claim": "Article 13's blanking breaks `#adaptation_note`, whose `/-- … -/` is syntax rather than a comment. The blanked proof no longer parses, and 66 rows in 56 modules are refused with Lean's own error \"Adaptation notes must be followed by a /-- comment -/\" (elab_error raw and canonical). Example: 77620, a 40-line Euclidean-geometry proof. This is a loss the builder causes; the rows themselves are good.",
+  "measured_or_judged": "measured (grep of the row-check records' err in text/modules) + judged (77620 read by hand)",
+  "number": {
+   "rows": 66,
+   "modules": 56,
+   "share_of_elab_error_checks": "66/960"
+  },
+  "examples": [
+   77620
+  ],
+  "evidence_path": "/data/scmd/scratch/v5d/ml-review/lanes/hand-a/peek_check.py (77620's check record); grep -F 'Adaptation notes must be followed' text/modules/*.jsonl",
+  "code": "/home/maxbrain/scmd-bench-v5d-reader/lean/scmd-export/ScmdExport/Elab.lean:145-150 (syntaxComments collects docComment nodes as comments) and Elab.lean:662-672 (blankSpans)"
+ },
+ {
+  "id": "HA-06",
+  "severity": "minor",
+  "claim": "Statement constants without a span. 194 of 959 non-instance statement references (20.2%), in 66 of 93 ok rows, have no span in the render: OfNat.ofNat 24, DFunLike.coe 18, Membership.mem 9, Subtype 7, Nat 7, Exists 6, Finset.univ 5, RingHom.id 5, Finset.sum 4. Binder notation never carries its constant: plain ∃ is spanned in 0 of 7 uses, ∑ in 0 of 6, ∏ in 0 of 1, across 12 rows (11 ok and 1 refused). This contradicts FORMAT's statement that manifold notation is 'the one met' untagged notation, and Render.lean's claim that pp.tagAppFns makes `∑ x ∈ s, f x` carry its head constant.",
+  "measured_or_judged": "measured",
+  "number": {
+   "hidden": 194,
+   "stmt_refs_noninst": 959,
+   "rows": 66,
+   "binder_symbols_unspanned": 14,
+   "binder_rows": 12,
+   "binder_rows_ok": 11,
+   "n": 93
+  },
+  "examples": [
+   46625,
+   71653,
+   85542,
+   181807,
+   141807,
+   10410
+  ],
+  "evidence_path": "/data/scmd/scratch/v5d/ml-review/lanes/hand-a/refcheck.json (stmt_ref_no_span), measures.json (binder_notation)",
+  "code": "/home/maxbrain/scmd-bench-v5d-reader/lean/scmd-export/ScmdExport/Render.lean:25 and docs/FORMAT.md:365-370"
+ },
+ {
+  "id": "HA-07",
+  "severity": "minor",
+  "claim": "A scoped notation prints only when the file `open`s its namespace, not when it is merely inside `namespace X`. So the same notation appears in some rows and not others. In 6 of 93 ok rows the author's notation is replaced by the constant: ≫ (52923, 55025), ≪ (139973), ℵ₀ (22252), ℝ≥0 (151448), R[X] (168346). Files that `open` the namespace keep it: 8383 μHE[·], 167266/169293 R[X], 216176 ℍ, 12464/46625/50151/182531 ≫. Render.lean's own description ('scoped notation never prints') is contradicted in both directions.",
+  "measured_or_judged": "judged, with the notation scope verified in the sources (≫ scoped in Category.Basic:138, ≪ scoped[MeasureTheory], ℵ₀ scoped in Cardinal.Defs:481)",
+  "number": {
+   "rows": 6,
+   "n": 93
+  },
+  "examples": [
+   52923,
+   55025,
+   139973,
+   22252,
+   151448,
+   168346
+  ],
+  "evidence_path": "/data/scmd/scratch/v5d/ml-review/lanes/hand-a/rows.jsonl",
+  "code": "/home/maxbrain/scmd-bench-v5d-reader/lean/scmd-export/ScmdExport/Render.lean:33-35"
+ },
+ {
+  "id": "HA-08",
+  "severity": "minor",
+  "claim": "`renamed` holds only the names bound inside the proof. In 51 of 93 ok rows, 130 header-parameter renames that the stored proof shows are absent from it, e.g. 7840 e→x₅ with renamed = []. FORMAT describes it as mapping every local's written name, so a consumer cannot map a proof back to its source from the row alone.",
+  "measured_or_judged": "measured (renames inferred by an independent source/proof comparison)",
+  "number": {
+   "rows": 51,
+   "pairs": 130,
+   "n": 93
+  },
+  "examples": [
+   7840,
+   9521,
+   22252,
+   108941
+  ],
+  "evidence_path": "/data/scmd/scratch/v5d/ml-review/lanes/hand-a/measures.json (renamed), show.py --check-all",
+  "code": "/home/maxbrain/scmd-bench-v5d-reader/lean/scmd-export/ScmdExport/Elab.lean:916-935 (header names pre-seeded; pairs pushed only for new proof-bound names); docs/FORMAT.md:227-230"
+ },
+ {
+  "id": "HA-09",
+  "severity": "minor",
+  "claim": "Author names survive the canonical rename when a tactic introduces them. `split_ifs with h` keeps `h` (150852) and `split_ifs with hpn` keeps `hpn` (169293) in the stored proof: no binder record reads the name, so its uses are never renamed. This leaks Article 4.",
+  "measured_or_judged": "measured (local records whose text is not canonical) + judged",
+  "number": {
+   "rows": 2,
+   "n": 93
+  },
+  "examples": [
+   150852,
+   169293
+  ],
+  "evidence_path": "/data/scmd/scratch/v5d/ml-review/lanes/hand-a/localcheck.py, localcheck.json",
+  "code": "/home/maxbrain/scmd-bench-v5d-reader/lean/scmd-export/ScmdExport/Elab.lean:925-927"
+ },
+ {
+  "id": "HA-10",
+  "severity": "minor",
+  "claim": "The render prints in the root namespace, so a root name that the declaration's namespace shadows is printed bare and misread at row check. 3832 prints `associator` for `_root_.associator` inside namespace AddMonoidHom; 10410 prints `TensorProduct.lid` inside Algebra.TensorProduct. Both are refused as mismatch, which is correct; the rows are one-token rfl lemmas. At most 4 rows corpus-wide (ELAB row_checks mismatch = 4).",
+  "measured_or_judged": "judged",
+  "number": {
+   "sample_rows": 2,
+   "corpus_mismatch_checks": 4
+  },
+  "examples": [
+   3832,
+   10410
+  ],
+  "evidence_path": "/data/scmd/scratch/v5d/ml-review/lanes/hand-a/rows.jsonl",
+  "code": "/home/maxbrain/scmd-bench-v5d-reader/lean/scmd-export/ScmdExport/Render.lean:33-35 (root namespace) vs Elab.lean:626-629 (row check in the declaration's namespace)"
+ },
+ {
+  "id": "HA-11",
+  "severity": "minor",
+  "claim": "The kernel premise set is mostly lemmas no human proof names. Of 596 kernel `premises` in 93 ok rows, the proof text names 241 (40.4%). 242 (40.6%) are elaborator plumbing that is never written (Eq.mpr, congrArg, of_eq_true, eq_self, propext, …), and 39 are tactic certificates in 3 rows: 224660 alone has 37 Mathlib.Tactic.Ring/NormNum/Linarith lemmas from one `linarith`. A BASE of `premises` is therefore dominated by these; only the occ records separate what the author wrote.",
+  "measured_or_judged": "measured",
+  "number": {
+   "premises": 596,
+   "named_in_text": 241,
+   "plumbing_unnamed": 242,
+   "tactic_internal": 39,
+   "rows_tactic_internal": 3
+  },
+  "examples": [
+   224660,
+   197692,
+   169870,
+   22252
+  ],
+  "evidence_path": "/data/scmd/scratch/v5d/ml-review/lanes/hand-a/measures.json (premises)",
+  "code": "/home/maxbrain/scmd-bench-v5d-reader/docs/FORMAT.md:117-121 (premise rule v1: every Prop-typed boundary constant of the term)"
+ },
+ {
+  "id": "HA-12",
+  "severity": "minor",
+  "claim": "Many rows are thin, which is Mathlib's nature rather than a builder defect. Of 93 ok rows, 22 (23.7%) are one-token closures (rfl ×14, by simp, ext; simp, a bare lemma name, .empty, .refl _), 22 (23.7%) apply one lemma, and 49 (52.7%) are multi-step, 47 of them judged ok. The median proof is 2 lines and 13 rows have ≥ 5. 2 rows are Mathlib.Lean infrastructure (Thunk rfl lemmas) and 1 is a norm_num support lemma.",
+  "measured_or_judged": "judged (classification) + measured (line counts)",
+  "number": {
+   "one_token": 22,
+   "one_lemma": 22,
+   "multi_step": 49,
+   "multi_step_row_ok": 47,
+   "n": 93
+  },
+  "examples": [
+   76976,
+   210698,
+   125118,
+   9521,
+   169293
+  ],
+  "evidence_path": "/data/scmd/scratch/v5d/ml-review/lanes/hand-a/rows.jsonl (classes ROW-ONE-TOKEN, ONE-LEMMA)",
+  "code": null
+ },
+ {
+  "id": "HA-13",
+  "severity": "minor",
+  "claim": "The ladder's documentation disagrees with itself. Render.lean's module doc gives L1 pp.analyze, L2 universes, L3 pp.explicit; FORMAT gives a 7-rung ladder (L3 typed coercions, L4 coercion functions, L5 pp.notation false, L6 pp.explicit). The L3 renders in the sample match FORMAT (typed coercions such as (↑x₄ : x₁), no pervasive @), so Render.lean's doc is stale.",
+  "measured_or_judged": "judged",
+  "number": null,
+  "examples": [
+   204873,
+   133415
+  ],
+  "evidence_path": "/data/scmd/scratch/v5d/ml-review/lanes/hand-a/rows.jsonl",
+  "code": "/home/maxbrain/scmd-bench-v5d-reader/lean/scmd-export/ScmdExport/Render.lean:28-32 vs docs/FORMAT.md:178-185"
+ },
+ {
+  "id": "HA-G1",
+  "severity": "good",
+  "claim": "Proof fidelity holds exactly. All 97 stored proofs (93 ok and 4 refused rows that have one) equal their source span from the value region to the end of the command, compared line by line and token by token, after comment blanking (a lexer written here) and an injective written→canonical rename. Layout and indentation survive. No row writes out notation in this sample.",
+  "measured_or_judged": "measured (independent of the builder's ProofAlignment)",
+  "number": {
+   "ok": 97,
+   "of": 97,
+   "skipped_no_proof": 3
+  },
+  "examples": [
+   77620,
+   169293,
+   108941,
+   157624
+  ],
+  "evidence_path": "/data/scmd/scratch/v5d/ml-review/lanes/hand-a/show.py (--check-all)",
+  "code": null
+ },
+ {
+  "id": "HA-G2",
+  "severity": "good",
+  "claim": "Article 13 holds. No comment marker, ⋯, ✝ or `sorry` appears in any of the 100 statements or proofs. Docstrings on the source declarations (71653, 117229, 127296, 133415, 238679, 240011, 244370, 77620, …) and attribute-embedded docstrings (146106 @[to_additive /-- … -/]) never reach a row.",
+  "measured_or_judged": "measured",
+  "number": {
+   "rows": 100,
+   "comment_markers": 0
+  },
+  "examples": [
+   146106,
+   71653,
+   133415
+  ],
+  "evidence_path": "/data/scmd/scratch/v5d/ml-review/lanes/hand-a/measures.json (comments)",
+  "code": null
+ },
+ {
+  "id": "HA-G3",
+  "severity": "good",
+  "claim": "Statements are faithful. All 93 ok statements (95% CI 96–100%) state the same proposition as the source. Section variables are bound exactly as Lean includes them, including `include`, `omit … in`, `variable {x}` updates, shadowed duplicate variables and named instance binders. The source's binder split is kept: in 125118 the ∀ stays after the colon. Every binder is xᵢ/hᵢ; the only exception is x_scmdbN machine names inside named-argument lambdas in 3 rows.",
+  "measured_or_judged": "judged (each row against its source and context lines) + measured (binder names)",
+  "number": {
+   "faithful": 93,
+   "of": 93
+  },
+  "examples": [
+   46625,
+   72838,
+   213392,
+   125118,
+   108941
+  ],
+  "evidence_path": "/data/scmd/scratch/v5d/ml-review/lanes/hand-a/rows.jsonl (statement)",
+  "code": null
+ },
+ {
+  "id": "HA-G4",
+  "severity": "good",
+  "claim": "Term references are right. Every original term, field and dot-ident occurrence read (about 385 over 93 rows) names the constant the text means: opened namespaces, `_root_.`, private same-file lemmas, `@`-idents, `.1`/`.2` → And.left/Iff.mpr, anonymous constructors → their intro rule. Named-argument labels correctly keep the callee's parameter name ((X := …), (K := …), (R := …), (α := …), (N := …), (k := …), (f := …)). Shadowing survives the bijection on names (72838, 157624, 168346, 248387, 249918). The only wrong ones are HA-04's.",
+  "measured_or_judged": "judged + measured (397 of 451 proof constant occurrences, 88.0%, are kernel references)",
+  "number": {
+   "proof_const_occ": 451,
+   "kernel_refs": 397
+  },
+  "examples": [
+   9521,
+   108941,
+   77620,
+   63940
+  ],
+  "evidence_path": "/data/scmd/scratch/v5d/ml-review/lanes/hand-a/rows.jsonl (references), refcheck.json",
+  "code": null
+ },
+ {
+  "id": "HA-G5",
+  "severity": "good",
+  "claim": "The v5c rfl-pattern pointer class is gone. None of the 6 rcases/obtain/rintro `rfl` patterns and none of the 3 tactic `rfl`s carry a reference; all 27 term-mode and match-pattern `rfl`s do.",
+  "measured_or_judged": "measured",
+  "number": {
+   "rfl_tokens": 36,
+   "pattern_no_occ": 6,
+   "tactic_no_occ": 3,
+   "term_occ": 27
+  },
+  "examples": [
+   77233,
+   85542,
+   157624,
+   248387,
+   125118
+  ],
+  "evidence_path": "/data/scmd/scratch/v5d/ml-review/lanes/hand-a/measures.json (rfl)",
+  "code": null
+ },
+ {
+  "id": "HA-G6",
+  "severity": "good",
+  "claim": "Refusals are honest. 6 of the 7 refused rows are refused for a real reason: no faithful render up to L6 (45532 at 401,566 characters, 177016 at 489,705), a proof term inside the statement (96194, aux_proof_not_standalone), a type that is itself a `by` block (253077, no_split), and namespace capture (3832, 10410). The seventh is HA-05.",
+  "measured_or_judged": "judged",
+  "number": {
+   "refused": 7,
+   "honest": 6
+  },
+  "examples": [
+   45532,
+   177016,
+   96194,
+   253077
+  ],
+  "evidence_path": "/data/scmd/scratch/v5d/ml-review/lanes/hand-a/rows.jsonl",
+  "code": null
+ }
+]

@@ -99,6 +99,70 @@ KNOWN_UNSATISFIABLE: frozenset[tuple[str, str]] = frozenset({
     #         producer (`cmd_s43_gate`, computed at the call site), so the entry is true as of the
     #         commit that writes this; it is corrected rather than deleted because the MECHANISM —
     #         a required row clearing on an unrelated literal — is live for every other key here.
+    #   [S43d] — added 2026-09-30 with the block, and every one is the same case: a
+    #         pre-registration that must precede the corpus it gates (plan D-0, before the v5d
+    #         database exists), so it lands before its instruments rather than after them. The
+    #         database rows are read off the released scmdb/4 database by the vendored scmd-bench
+    #         reader (plan D-2); the view rows are the view builder's (D-1, D-3). OWNER: corpus_v5d
+    #         Part D. Each entry is deleted in the commit that makes it satisfiable. THIRTY-TWO are
+    #         listed: `v5d.unk_rows` already clears, on the loose suffix rule, because v5c's emitter
+    #         writes `unk_rows`. That is the looseness the [S43] correction above names, not a
+    #         producer; its real producer is the view build (D-3).
+    #         The TWELVE DATABASE rows (`v5d.database_id`, `v5d.db_*`) are DELETED 2026-10-01: the
+    #         emitter `scmd/report/s43d.py` reads them off `tools/corpus/v5d_db_audit.py`, which
+    #         measures a release through the vendored reader. Twenty view rows remain, owned by D-1/D-3.
+    #         TEN of those are DELETED 2026-10-01 in turn: `scmd/data/view/audit.py` re-derives a built
+    #         view from its database (view_id, the accounting identity, depth-1 in BASE, pointers
+    #         against reference spans, reference-token violations, comment rows, unassemblable rows,
+    #         gold slots against the universe, the tokenizer's fit certificate, role composition).
+    #         `v5d.surface_probe_auc_max` follows (`scmd/data/view/probes.py`), then the audit's five
+    #         duplicate and report-only rows, then the three split rows once ruling A4 was taken
+    #         (2026-10-01; `scmd/data/view/splits.py`). The last, `gold_render_oracle_frac`, the Lean
+    #         oracle, is DELETED the same day: `scmd/data/view/oracle.py` decodes the pinned pairs from
+    #         a view and `scmd/lean/v5d_oracle.py` has scmd-bench's `scmdb rowcheck` check them.
+    # ── corpus v5e, added 2026-10-04 with [S43e] and [S43f], both signed before their measurement ──
+    #   [S43e] TWENTY-SEVEN — the view's rows. OWNER: the v5e view builder (`scmd/data/view/*2.py`,
+    #         branch corpus/v5e-view2, not yet merged here), whose audit, probes, splits and
+    #         kernel-mode oracle are being written against the Phase B release now. The database
+    #         rows `v5e.database_id` and `v5e.db_verify_ok`, the hygiene rows `v5e.view_comment_rows`
+    #         and `v5e.unk_rows`, and the cst2k rows already clear: on the v5d emitters' literals (the
+    #         looseness the [S43] correction names) and on `tools/measure/cst2k_release.py`. Each entry
+    #         closes, and is deleted, in the commit that lands its producer.
+    #         TWENTY-THREE CLOSED 2026-10-05, when corpus/v5e (this block) was merged into
+    #         corpus/v5e-view2: the view's audit, probes and splits (`scmd/data/view/audit2.py`,
+    #         `probes2.py`, `splits2.py`) already produce them, so their entries are DELETED in the
+    #         merge commit. The last FOUR (the three per-arm Article 14 keys, which the audit writes
+    #         through an f-string the scan cannot read, and `shown_definitions_without_lemmas`, the
+    #         signed correction's) CLOSED the same day: `scmd/report/s43e.py` + `scmd.report.cli
+    #         s43e-gate` emit every [S43e] key by its literal name, and their entries are DELETED.
+    #         ONE REOPENED 2026-10-05 by the amendment that counts unencodable lemmas apart:
+    #         `v5e.shown_definitions_unencodable_lemmas`. OWNER: the view builder's rebuild after the
+    #         rulings (corpus/v5e-view2); deleted in the commit that emits it. CLOSED the same day:
+    #         `scmd/report/s43e.py` emits it (corpus/v5e-view2 d81bf3a); the entry is DELETED.
+    #   [S43f] SEVENTEEN — the pilot's campaign rows. OWNER: the v5e eval harness (draws,
+    #         kernel-mode verification, floor, scoring; NOT YET BUILT as this lands) and the launch's
+    #         run records. The stage has not run; this is the pre-spend moment the list exists for.
+    #         THIRTEEN are DELETED 2026-10-04 (corpus/v5e-eval): `scmd/eval/v5e_score.py`'s
+    #         `s43f_measurements`, through `python -m scmd.eval.cli v5e-score`, emits every `eval.*`
+    #         row but the two below the list cannot see (`eval.s43f_r9_in_band.*`, the launch's R9 at
+    #         construction, and `eval.s43f_deps_removed_ratio.*`, which needs a `deps_removed`
+    #         ablation on a v5e view — `V5eSource` refuses every ablation today). Both clear on the
+    #         over-broad template `eval.{rv.run.run_id}.{name}` in `scmd/report/render.py`, which
+    #         is no producer: the looseness the [S43] correction names. `eval.s43f_pass128` is
+    #         emitted only when every headline target carries more than 128 draws; at the signed
+    #         `draws_per_target = 64` it cannot be (`pass_at_k` refuses n <= k). The four `train.*`
+    #         rows are the launch's run records.
+    ("S43f", "train.s43f_days_per_run"),
+    ("S43f", "train.s43f_nelbo_final"),
+    ("S43f", "train.s43f_placement"),
+    ("S43f", "train.s43f_unanchored_rate"),
+    #   [S43h] THREE — the same three run-record rows as [S43f]'s, for the [S43h] arms (signed
+    #         2026-10-13 for arms 1-2). Every eval.s43h_* row is produced through the v5e scorer's
+    #         stage rename (`v5e_cli.stage_keys`, the scan's fourth rule); the run records have no
+    #         emitter for either stage, and the owner is the same: the launch's run records.
+    ("S43h", "train.s43h_days_per_run"),
+    ("S43h", "train.s43h_nelbo_final"),
+    ("S43h", "train.s43h_placement"),
 })
 
 

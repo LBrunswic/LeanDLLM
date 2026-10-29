@@ -385,7 +385,9 @@ def sde_valid_v2_from_branches(readout: Mapping[str, Any], pre: Mapping[str, Any
 def decide(records: Records, pre: Mapping[str, Any]) -> dict[str, Any]:
     grid = pad_grid(records, pre)
     norm = pad_norm(records, pre, grid["w_a"])
-    scheme = _w(grid["w_a"]) + (":weighted" if norm["pad_norm"] == "weighted" else "")
+    # The scheme name carries the denominator as a suffix for every norm but `base`
+    # (`scmd.eval.graddiag.default_schemes`: `:weighted`, `:content`).
+    scheme = _w(grid["w_a"]) + ("" if norm["pad_norm"] == "base" else ":" + str(norm["pad_norm"]))
     return {"pad_grid": grid, "pad_norm": norm, "eps": eps_rule(records, pre, scheme),
             "cart": cart_p(records, pre), "peak_lr": peak_lr(records, pre),
             "phase2": phase2_admission(records, pre)}

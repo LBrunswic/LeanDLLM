@@ -1,0 +1,46 @@
+# The flat path's CPU smoke rung (workload §5, "The same smoke runs for the flat block-AR config"):
+# X-071's `pilot40m-v5e-blockar.toml` at the micro tier, on the CPU, so `tools/smoke/tree_micro.py
+# --path flat` exercises the flat v5e training path with `p_block > 0`, its bitwise resume and a
+# ConfidenceSampler draw in minutes. NOT a training run, and no host's `gpu.tiers_allowed` names it.
+#
+# What it keeps from X-071's chain (`pilot40m-v5e.toml` -> `-none` -> `-ctl` -> `-blockar`), each the
+# value that chain sets: the rebuilt view, its id, count and split (`micro-v5e.toml`, which this file
+# includes, carries them already), `objective.eos_terminator = true` and `pad_weight = 0.1` (the
+# pilot's), `run.init_seed_from_run = true` (X-066, D22) and `objective.p_block = 0.5` (X-071).
+#
+# What it moves, each because the CPU or the smoke needs it, as `micro-tree.toml` moves them:
+# `device = "cpu"`, compile and flex OFF (FlexAttention has no CPU backward, `build_runner` refuses
+# it), fp32, a 2 x 2 batch, warmup 10, one epoch, a checkpoint every 5 steps.
+
+include = "micro-v5e.toml"
+
+[run]
+tier = "micro-v5e-blockar"
+model_tier = "micro_v5e"
+device = "cpu"
+epochs = 1
+init_seed_from_run = true
+
+[optim]
+micro_batch = 2
+accum_steps = 2
+peak_lr = 3e-4
+floor_lr = 3e-5
+warmup_steps = 10
+
+[objective]
+eos_terminator = true
+pad_weight = 0.1
+p_block = 0.5
+
+[precision]
+autocast = "fp32"
+
+[perf]
+compile_model = false
+flex_cross_attention = false
+
+[ckpt]
+every_steps = 5
+retain = 4
+pin_first = 0

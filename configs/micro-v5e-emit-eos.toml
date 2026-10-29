@@ -1,0 +1,24 @@
+# RV-07's pointer-emission probe, arm `eos` (doc/v5e-review-2026-10-05.md §2, RV-07/RV-08).
+#
+# A 2x2 on the micro rung, 60 epochs, one seed, identical but for the two factors:
+#   (b) `objective.eos_terminator = true` with `pad_weight = 0.1` — length by an explicit <eos>, the
+#       <pad> tail no longer dominating the 1/t loss;
+#   (c) model tier `micro_v5e_gate` — the factorised pointer gate (`ScmdConfig.ptr_gate`).
+# Arms: base (neither), eos (b), gate (c), eosgate (b + c).
+# THE RULE, FIXED BEFORE RUNNING: the metric is pred_ptr_real / gold_ptr_real over REAL proof
+# positions, read off the bucketed series, never a step row. Adopt the cheapest arm with ratio
+# >= 0.7 at epoch 60 AND >= 0.5 at epoch 16 ([S43f]'s stop threshold, with margin); none -> escalate
+# with the data (position-class weighting next). Report the share of predicted pointers landing on
+# context rows beside it (U3.4).
+
+include = "micro-v5e.toml"
+
+[run]
+tier = "micro-v5e-emit-eos"
+model_tier = "micro_v5e"
+epochs = 60
+
+[objective]
+eos_terminator = true
+pad_weight = 0.1
+

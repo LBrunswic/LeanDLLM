@@ -1,0 +1,27 @@
+row statements 254013
+('other:sig', 'dup_position') 1107 renders 424
+('other:sig', 'dup_text_other') 375 renders 79
+('other:sig', 'field_label') 2561 renders 1744
+('other:sig', 'name_literal') 8016 renders 857
+('other:sig', 'named_arg') 58 renders 33
+('other:sig', 'notation_front[') 2 renders 1
+('other:sig', 'other') 246 renders 81
+('row:not_written', 'dup_position') 42 renders 39
+('row:not_written', 'dup_text_other') 13 renders 8
+('row:not_written', 'field_label') 20 renders 13
+('row:not_written', 'name_literal') 1 renders 1
+('row:not_written', 'named_arg') 38 renders 23
+('row:not_written', 'notation_front%') 7 renders 5
+('row:not_written', 'notation_front[') 16 renders 11
+('row:not_written', 'other') 23 renders 20
+('row:ok', 'dup_position') 145 renders 134
+('row:ok', 'dup_text_other') 50 renders 24
+('row:ok', 'field_label') 20 renders 16
+('row:ok', 'named_arg') 110 renders 60
+('row:ok', 'notation_front%') 179 renders 115
+('row:ok', 'notation_front[') 280 renders 202
+('row:ok', 'other') 156 renders 119
+('row:refused', 'dup_position') 4 renders 4
+('row:refused', 'notation_front%') 3 renders 2
+('row:refused', 'notation_front[') 2 renders 1
+220.57 s, 405348 KB

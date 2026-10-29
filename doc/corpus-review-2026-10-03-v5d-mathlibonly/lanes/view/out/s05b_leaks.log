@@ -1,0 +1,28 @@
+{
+ "counts": {
+  "prov=field|UNCOVERED": 6141,
+  "case_label|UNCOVERED": 5803,
+  "config_option|UNCOVERED": 1323,
+  "prov=auxlocal|UNCOVERED": 825,
+  "not_original|UNCOVERED": 611,
+  "kind:Lean.Parser.Term.explicit|covered": 185,
+  "kind:Lean.Parser.Term.explicitUniv|covered": 171
+ },
+ "uncovered_rows_by_rule": {
+  "case_label": 2685,
+  "prov=field": 3161,
+  "prov=auxlocal": 684,
+  "not_original": 599,
+  "config_option": 1126
+ },
+ "uncovered_rows_excluding_labels": 2399,
+ "n_uncovered_constants_by_rule": {
+  "case_label": 423,
+  "prov=field": 1653,
+  "prov=auxlocal": 684,
+  "not_original": 5,
+  "config_option": 260
+ }
+}
+197s
+rc 0

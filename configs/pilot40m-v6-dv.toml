@@ -1,0 +1,41 @@
+# A6 — the dynamic-vocabulary arm (X-083; rulings R5-R7, R13-R15; WP-E3 wired it). pilot-40M on A6's
+# OWN view, under the trunk, eval and checkpoint policy of `pilot40m-v6.toml` (A0's base), included.
+#
+# NOT A ONE-KNOB ARM, BY RULING R5. A6 differs from A0 in FOUR places, and its result reads as the
+# dynamic-vocabulary PACKAGE, never as one mechanism (R5: "dynamic ids for the core too"):
+#   * run.model_tier = "pilot_v6_dv" (`scmd.model.scmd.PILOT_V6_DV`): no static core rows (R5), no
+#     index pool / η / ⟨c⟩ (D1), anchor-only entity input and a pointer over declarations + ALLOCATE
+#     (R6), |D| = 2,048 (R7, `config/views/dv_capacity.json`, provisional), R9 restated over the
+#     declaration count (WP-E3), the decoder cross-attention drawn at 0.1 (R21, closing GAP-M3-006:
+#     an init the TIER carries, so no config key shows it), 47,488,005 parameters [d];
+#   * data.shard / data.view_id: A6's view (on v6b, WP-P4: `config/views/v6b-ml-cst2k-dv-encode.toml`,
+#     built by `doc/v6-view-build-2026-10-19/pipelines/dv_pipeline.sh` on A0's design-A held-out;
+#     V-1/V-2 links, the V-3/V-4 sidecar, `[dv] capacity = 2048, stubs, couple_decl_uses`), not A0's;
+#   * the TOKENIZER, through that view's artifact: `cst2k_v6dv` (dynamic locals, R15) — `data.tokenizer`
+#     stays the key "cst2k"; the artifact is the view's, checked by `scmd.train.dv_source.dv_contract`;
+#   * the objective is `DvObjective` (R14's coupled draw over the joint columns) at A0's two P17 knobs
+#     (`eos_terminator`, `pad_weight = 0.1`), selected by the tier.
+#
+# PLACEHOLDERS THAT REFUSE. `data.view_id` until A6's view is built (`check_view_id`); `data.n_examples`
+# is A0's inherited figure — the v6b view's 529,986 since the v6b re-pin (WP-P7, 2026-10-26) — and is
+# refused against A6's trainable count at launch (A6's build refuses more rows than A0's: the sidecar's
+# `aux_used_before_decl`, and the allocator's per-load refusals are counted at training, not at build);
+# `data.splits_sha256` is A0's inherited v6b partition and is refused against A6's own `splits.json` (A0's
+# database-level design-A document restricted to A6's rows, `dv_pipeline.sh`) unless the two are
+# byte-identical. THE SCHEDULE IS DERIVED FROM THAT COUNT (R19): the inherited trunk (`run.epochs`,
+# `optim.schedule_total_steps`, `optim.decay_frac`, `ckpt.every_steps`) is `epoch_schedule(529986, 64)`'s,
+# A0's v6b one — consistent with the inherited count, so nothing here mixes a v6b schedule with a v6a
+# figure; pinning A6's `n_examples` re-derives it at A6's count, and `splits_sha256` moves with it, in the
+# same commit (`tests/unit/test_train_v6_configs.py` holds every v6 trunk to its own count;
+# `test_train_v6_dv_configs.py` the inheritance). The in-loop eval inherits A0's pinned quotas (235 / 171
+# / 65 / 247 / 282), refused at design time if one exceeds A6's own evaluated pool. No host admits the
+# tier (placement is the orchestrator's).
+include = "pilot40m-v6.toml"
+
+[run]
+tier = "pilot40m-v6-dv"
+model_tier = "pilot_v6_dv"
+
+[data]
+shard = "corpus_v6_ml_view_dv"
+view_id = "placeholder:the-a6-dv-view-is-not-built-yet"

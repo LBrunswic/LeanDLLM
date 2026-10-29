@@ -1,0 +1,703 @@
+{
+ "n_renders": 358070,
+ "counts": {
+  "sig|0|alpha": 81372,
+  "sig|0|alpha_aux": 12,
+  "sig|0|alpha_norm": 3619,
+  "sig|0|alpha_univ": 30118,
+  "sig|0|defeq_inst": 8193,
+  "sig|0|exact": 5806,
+  "sig|1|alpha": 14427,
+  "sig|1|alpha_aux": 4,
+  "sig|1|alpha_norm": 5759,
+  "sig|1|alpha_univ": 181,
+  "sig|1|defeq_inst": 5964,
+  "sig|1|exact": 47,
+  "sig|2|alpha": 2376,
+  "sig|2|alpha_norm": 146,
+  "sig|2|defeq_inst": 571,
+  "sig|2|exact": 519,
+  "sig|3|alpha": 2487,
+  "sig|3|alpha_norm": 271,
+  "sig|3|defeq_inst": 548,
+  "sig|3|exact": 25,
+  "sig|4|alpha": 512,
+  "sig|4|alpha_norm": 111,
+  "sig|4|defeq_inst": 197,
+  "sig|4|exact": 3,
+  "sig|5|alpha": 439,
+  "sig|5|alpha_norm": 59,
+  "sig|5|defeq_inst": 120,
+  "sig|5|exact": 1,
+  "sig|6|alpha": 6444,
+  "sig|6|alpha_norm": 89,
+  "sig|6|binder_info_mismatch": 4,
+  "sig|6|defeq_inst": 371,
+  "sig|6|elab_error": 86,
+  "sig|6|exact": 19,
+  "sig|6|inaccessible": 122,
+  "sig|6|mismatch": 2,
+  "sig|6|too_long": 223,
+  "stmt|0|alpha": 130795,
+  "stmt|0|alpha_aux": 26,
+  "stmt|0|alpha_norm": 3526,
+  "stmt|0|alpha_univ": 16963,
+  "stmt|0|defeq_inst": 2994,
+  "stmt|0|exact": 1612,
+  "stmt|1|alpha": 10337,
+  "stmt|1|alpha_aux": 6,
+  "stmt|1|alpha_norm": 2944,
+  "stmt|1|alpha_univ": 55,
+  "stmt|1|defeq_inst": 2697,
+  "stmt|1|exact": 84,
+  "stmt|2|alpha": 887,
+  "stmt|2|alpha_norm": 70,
+  "stmt|2|defeq_inst": 254,
+  "stmt|2|exact": 35,
+  "stmt|3|alpha": 9627,
+  "stmt|3|alpha_norm": 535,
+  "stmt|3|defeq_inst": 551,
+  "stmt|3|exact": 144,
+  "stmt|4|alpha": 679,
+  "stmt|4|alpha_norm": 134,
+  "stmt|4|defeq_inst": 229,
+  "stmt|4|exact": 9,
+  "stmt|5|alpha": 366,
+  "stmt|5|alpha_norm": 4,
+  "stmt|5|defeq_inst": 80,
+  "stmt|6|alpha": 976,
+  "stmt|6|alpha_norm": 15,
+  "stmt|6|binder_info_mismatch": 1,
+  "stmt|6|defeq_inst": 36,
+  "stmt|6|elab_error": 30,
+  "stmt|6|exact": 3,
+  "stmt|6|mismatch": 47,
+  "stmt|6|too_long": 72
+ },
+ "head": {
+  "head|True": 5318384,
+  "boundary_bad|head": 82,
+  "head_abbrev|True": 20
+ },
+ "head_bad": [],
+ "abbrev_examples": [
+  [
+   319083,
+   "sig",
+   "toPartialOrderArgs",
+   "LinearOrder.OfStdArgs.toPartialOrderArgs"
+  ],
+  [
+   319083,
+   "sig",
+   "toPartialOrderArgs",
+   "LinearOrder.OfStdArgs.toPartialOrderArgs"
+  ],
+  [
+   319086,
+   "sig",
+   "toPartialOrderArgs",
+   "LinearOrder.OfStdArgs.toPartialOrderArgs"
+  ],
+  [
+   319086,
+   "sig",
+   "toPartialOrderArgs",
+   "LinearOrder.OfStdArgs.toPartialOrderArgs"
+  ],
+  [
+   319086,
+   "sig",
+   "toPartialOrderArgs",
+   "LinearOrder.OfStdArgs.toPartialOrderArgs"
+  ],
+  [
+   319086,
+   "sig",
+   "toPartialOrderArgs",
+   "LinearOrder.OfStdArgs.toPartialOrderArgs"
+  ],
+  [
+   319088,
+   "sig",
+   "toPartialOrderArgs",
+   "LinearOrder.OfStdArgs.toPartialOrderArgs"
+  ],
+  [
+   319088,
+   "sig",
+   "toPartialOrderArgs",
+   "LinearOrder.OfStdArgs.toPartialOrderArgs"
+  ],
+  [
+   540629,
+   "sig",
+   "forget",
+   "CategoryTheory.forget"
+  ],
+  [
+   540632,
+   "sig",
+   "forget",
+   "CategoryTheory.forget"
+  ],
+  [
+   540651,
+   "sig",
+   "forget",
+   "CategoryTheory.forget"
+  ],
+  [
+   540654,
+   "sig",
+   "forget",
+   "CategoryTheory.forget"
+  ],
+  [
+   540705,
+   "sig",
+   "forget",
+   "CategoryTheory.forget"
+  ],
+  [
+   540706,
+   "sig",
+   "forget",
+   "CategoryTheory.forget"
+  ],
+  [
+   540707,
+   "sig",
+   "forget",
+   "CategoryTheory.forget"
+  ],
+  [
+   540708,
+   "sig",
+   "forget",
+   "CategoryTheory.forget"
+  ],
+  [
+   540846,
+   "sig",
+   "forget",
+   "CategoryTheory.forget"
+  ],
+  [
+   540863,
+   "sig",
+   "forget",
+   "CategoryTheory.forget"
+  ],
+  [
+   541174,
+   "sig",
+   "forget",
+   "CategoryTheory.forget"
+  ],
+  [
+   541175,
+   "sig",
+   "forget",
+   "CategoryTheory.forget"
+  ]
+ ],
+ "boundary_bad": [
+  [
+   49021,
+   "sig",
+   "head",
+   "e else x₂) = (!Decidable.decide x₀ && x₂)",
+   "Decidable.decide",
+   "Decidable.decide"
+  ],
+  [
+   49024,
+   "sig",
+   "head",
+   "Bool.true) = (!Decidable.decide x₀ || x₂)",
+   "Decidable.decide",
+   "Decidable.decide"
+  ],
+  [
+   49169,
+   "sig",
+   "head",
+   ": (!Bool.false) = Bool.true",
+   "Bool.false",
+   "Bool.false"
+  ],
+  [
+   49195,
+   "sig",
+   "head",
+   ": (!Bool.true) = Bool.false",
+   "Bool.true",
+   "Bool.true"
+  ],
+  [
+   146847,
+   "stmt",
+   "head",
+   "Complex.re x₂..Complex.re x₃, x₁ (↑x₄ + ",
+   "Complex.re",
+   "Complex.re"
+  ],
+  [
+   146847,
+   "stmt",
+   "head",
+   "Complex.re x₂..Complex.re x₃, x₁ (↑x₅ + ",
+   "Complex.re",
+   "Complex.re"
+  ],
+  [
+   146847,
+   "stmt",
+   "head",
+   "Complex.im x₂..Complex.im x₃, x₁ (↑(Comp",
+   "Complex.im",
+   "Complex.im"
+  ],
+  [
+   146847,
+   "stmt",
+   "head",
+   "Complex.im x₂..Complex.im x₃, x₁ (↑(Comp",
+   "Complex.im",
+   "Complex.im"
+  ],
+  [
+   146848,
+   "stmt",
+   "head",
+   "Complex.re x₂..Complex.re x₃, x₁ (↑x₄ + ",
+   "Complex.re",
+   "Complex.re"
+  ],
+  [
+   146848,
+   "stmt",
+   "head",
+   "Complex.re x₂..Complex.re x₃, x₁ (↑x₅ + ",
+   "Complex.re",
+   "Complex.re"
+  ],
+  [
+   146848,
+   "stmt",
+   "head",
+   "Complex.im x₂..Complex.im x₃, x₁ (↑(Comp",
+   "Complex.im",
+   "Complex.im"
+  ],
+  [
+   146848,
+   "stmt",
+   "head",
+   "Complex.im x₂..Complex.im x₃, x₁ (↑(Comp",
+   "Complex.im",
+   "Complex.im"
+  ],
+  [
+   146849,
+   "stmt",
+   "head",
+   "Complex.re x₂..Complex.re x₃, x₁ (↑x₆ + ",
+   "Complex.re",
+   "Complex.re"
+  ],
+  [
+   146849,
+   "stmt",
+   "head",
+   "Complex.re x₂..Complex.re x₃, x₁ (↑x₇ + ",
+   "Complex.re",
+   "Complex.re"
+  ],
+  [
+   146849,
+   "stmt",
+   "head",
+   "Complex.im x₂..Complex.im x₃, x₁ (↑(Comp",
+   "Complex.im",
+   "Complex.im"
+  ],
+  [
+   146849,
+   "stmt",
+   "head",
+   "Complex.im x₂..Complex.im x₃, x₁ (↑(Comp",
+   "Complex.im",
+   "Complex.im"
+  ],
+  [
+   146850,
+   "stmt",
+   "head",
+   "Complex.re x₃..Complex.re x₄, x₁ (↑x₇ + ",
+   "Complex.re",
+   "Complex.re"
+  ],
+  [
+   146850,
+   "stmt",
+   "head",
+   "Complex.re x₃..Complex.re x₄, x₁ (↑x₈ + ",
+   "Complex.re",
+   "Complex.re"
+  ],
+  [
+   146850,
+   "stmt",
+   "head",
+   "Complex.im x₃..Complex.im x₄, x₁ (↑(Comp",
+   "Complex.im",
+   "Complex.im"
+  ],
+  [
+   146850,
+   "stmt",
+   "head",
+   "Complex.im x₃..Complex.im x₄, x₁ (↑(Comp",
+   "Complex.im",
+   "Complex.im"
+  ],
+  [
+   146850,
+   "stmt",
+   "head",
+   "Complex.re x₃..Complex.re x₄,\n      ∫ (x",
+   "Complex.re",
+   "Complex.re"
+  ],
+  [
+   146850,
+   "stmt",
+   "head",
+   "Complex.im x₃..Complex.im x₄,\n        Co",
+   "Complex.im",
+   "Complex.im"
+  ],
+  [
+   146851,
+   "stmt",
+   "head",
+   "Complex.re x₂..Complex.re x₃, x₁ (↑x₅ + ",
+   "Complex.re",
+   "Complex.re"
+  ],
+  [
+   146851,
+   "stmt",
+   "head",
+   "Complex.re x₂..Complex.re x₃, x₁ (↑x₆ + ",
+   "Complex.re",
+   "Complex.re"
+  ],
+  [
+   146851,
+   "stmt",
+   "head",
+   "Complex.im x₂..Complex.im x₃, x₁ (↑(Comp",
+   "Complex.im",
+   "Complex.im"
+  ],
+  [
+   146851,
+   "stmt",
+   "head",
+   "Complex.im x₂..Complex.im x₃, x₁ (↑(Comp",
+   "Complex.im",
+   "Complex.im"
+  ],
+  [
+   146851,
+   "stmt",
+   "head",
+   "Complex.re x₂..Complex.re x₃,\n      ∫ (x",
+   "Complex.re",
+   "Complex.re"
+  ],
+  [
+   146851,
+   "stmt",
+   "head",
+   "Complex.im x₂..Complex.im x₃,\n        Co",
+   "Complex.im",
+   "Complex.im"
+  ],
+  [
+   146852,
+   "stmt",
+   "head",
+   "Complex.re x₃..Complex.re x₄, x₁ (↑x₈ + ",
+   "Complex.re",
+   "Complex.re"
+  ],
+  [
+   146852,
+   "stmt",
+   "head",
+   "Complex.re x₃..Complex.re x₄, x₁ (↑x₉ + ",
+   "Complex.re",
+   "Complex.re"
+  ],
+  [
+   146852,
+   "stmt",
+   "head",
+   "Complex.im x₃..Complex.im x₄, x₁ (↑(Comp",
+   "Complex.im",
+   "Complex.im"
+  ],
+  [
+   146852,
+   "stmt",
+   "head",
+   "Complex.im x₃..Complex.im x₄, x₁ (↑(Comp",
+   "Complex.im",
+   "Complex.im"
+  ],
+  [
+   146852,
+   "stmt",
+   "head",
+   "Complex.re x₃..Complex.re x₄,\n      ∫ (x",
+   "Complex.re",
+   "Complex.re"
+  ],
+  [
+   146852,
+   "stmt",
+   "head",
+   "Complex.im x₃..Complex.im x₄,\n        Co",
+   "Complex.im",
+   "Complex.im"
+  ],
+  [
+   147862,
+   "stmt",
+   "head",
+   "Complex.re x₁..Complex.re x₂, x₃ (↑x₄ + ",
+   "Complex.re",
+   "Complex.re"
+  ],
+  [
+   147862,
+   "stmt",
+   "head",
+   "Complex.re x₁..Complex.re x₂, x₃ (↑x₅ + ",
+   "Complex.re",
+   "Complex.re"
+  ],
+  [
+   147862,
+   "stmt",
+   "head",
+   "Complex.im x₁..Complex.im x₂, x₃ (↑(Comp",
+   "Complex.im",
+   "Complex.im"
+  ],
+  [
+   147862,
+   "stmt",
+   "head",
+   "Complex.im x₁..Complex.im x₂, x₃ (↑(Comp",
+   "Complex.im",
+   "Complex.im"
+  ],
+  [
+   207132,
+   "sig",
+   "head",
+   "Prod.snd x₂ = !Prod.snd x₃ then x₄ els",
+   "Prod.snd",
+   "Prod.snd"
+  ],
+  [
+   207147,
+   "sig",
+   "head",
+   "rod.fst x₁ ∧ (!Prod.snd x₂) = Prod.snd",
+   "Prod.snd",
+   "Prod.snd"
+  ],
+  [
+   207151,
+   "sig",
+   "head",
+   "rod.fst x₁ ∧ (!Prod.snd x₂) = Prod.snd",
+   "Prod.snd",
+   "Prod.snd"
+  ],
+  [
+   207861,
+   "stmt",
+   "head",
+   "(Prod.fst x₃, !Prod.snd x₃)},\n        ",
+   "Prod.snd",
+   "Prod.snd"
+  ],
+  [
+   208113,
+   "stmt",
+   "head",
+   "Prod.snd x₂ = !Prod.snd x₃ then x₄ els",
+   "Prod.snd",
+   "Prod.snd"
+  ],
+  [
+   208128,
+   "stmt",
+   "head",
+   "rod.fst x₁ ∧ (!Prod.snd x₂) = Prod.snd",
+   "Prod.snd",
+   "Prod.snd"
+  ],
+  [
+   208132,
+   "stmt",
+   "head",
+   "rod.fst x₁ ∧ (!Prod.snd x₂) = Prod.snd",
+   "Prod.snd",
+   "Prod.snd"
+  ],
+  [
+   208155,
+   "stmt",
+   "head",
+   "(Prod.fst x₁, !Prod.snd x₁)) :\n  FreeG",
+   "Prod.snd",
+   "Prod.snd"
+  ],
+  [
+   208856,
+   "stmt",
+   "head",
+   "n Prod.fst x₆..Prod.snd x₆, x₇⁻¹ • (x₁",
+   "Prod.snd",
+   "Prod.snd"
+  ],
+  [
+   236462,
+   "stmt",
+   "head",
+   "tBit x₀ x₂ && !Int.testBit x₁ x₂)",
+   "Int.testBit",
+   "Int.testBit"
+  ],
+  [
+   236463,
+   "stmt",
+   "head",
+   "lnot x₀) x₁ = !Int.testBit x₀ x₁",
+   "Int.testBit",
+   "Int.testBit"
+  ],
+  [
+   323762,
+   "sig",
+   "head",
+   " : List x₀) ↦ !List.isEmpty x₂) x₁) = List",
+   "List.isEmpty",
+   "List.isEmpty"
+  ],
+  [
+   360547,
+   "stmt",
+   "head",
+   "n Prod.fst x₅..Prod.fst x₆, x₂ (x₁₁, P",
+   "Prod.fst",
+   "Prod.fst"
+  ],
+  [
+   360547,
+   "stmt",
+   "head",
+   "n Prod.fst x₅..Prod.fst x₆, x₂ (x₁₂, P",
+   "Prod.fst",
+   "Prod.fst"
+  ],
+  [
+   360547,
+   "stmt",
+   "head",
+   "n Prod.snd x₅..Prod.snd x₆, x₁ (Prod.f",
+   "Prod.snd",
+   "Prod.snd"
+  ],
+  [
+   360547,
+   "stmt",
+   "head",
+   "n Prod.snd x₅..Prod.snd x₆, x₁ (Prod.f",
+   "Prod.snd",
+   "Prod.snd"
+  ],
+  [
+   360548,
+   "stmt",
+   "head",
+   "n Prod.fst x₅..Prod.fst x₆, x₂ (x₁₂, P",
+   "Prod.fst",
+   "Prod.fst"
+  ],
+  [
+   360548,
+   "stmt",
+   "head",
+   "n Prod.fst x₅..Prod.fst x₆, x₂ (x₁₃, P",
+   "Prod.fst",
+   "Prod.fst"
+  ],
+  [
+   360548,
+   "stmt",
+   "head",
+   "n Prod.snd x₅..Prod.snd x₆, x₁ (Prod.f",
+   "Prod.snd",
+   "Prod.snd"
+  ],
+  [
+   360548,
+   "stmt",
+   "head",
+   "n Prod.snd x₅..Prod.snd x₆, x₁ (Prod.f",
+   "Prod.snd",
+   "Prod.snd"
+  ],
+  [
+   387111,
+   "stmt",
+   "head",
+   "at.succ x₀) = !Nat.bodd x₀",
+   "Nat.bodd",
+   "Nat.bodd"
+  ],
+  [
+   392126,
+   "stmt",
+   "head",
+   "tBit x₀ x₂ && !Nat.testBit x₁ x₂)",
+   "Nat.testBit",
+   "Nat.testBit"
+  ]
+ ],
+ "eq_infix_stmt_accepted": {
+  "L0|False": 89591,
+  "L0|True": 66325,
+  "L1|False": 12968,
+  "L1|True": 3155,
+  "L2|False": 1246,
+  "L3|False": 10857,
+  "L4|False": 1051,
+  "L5|False": 450,
+  "L6|False": 1030
+ },
+ "n_served_found": 185361,
+ "n_served": 185361,
+ "n_refused": 587,
+ "n_defeq": 22805,
+ "n_distinct_texts": 342952
+}

@@ -1,0 +1,5 @@
+[     3s] rows 157996 assignment 157996
+[     5s] draws re-derived {"file": true, "novel": true}
+[     6s] rank {"n_held": 8341, "n_rest": 92982, "auc": 0.488317, "z": -3.5409, "p": 0.0003988305237700572} {"held_citation_max": 1, "class": "premises cited <= 1 times", "n_class": 49841, "held_vs_rest_of_class": {"n_held": 8341, "n_rest": 41500, "auc": 0.5024, "z": 0.6929, "p": 0.48838243084633987}, "class_vs_rest": {"n_held": 49841, "n_rest": 51482, "auc": 0.474814, "z": -13.8841, "p": 7.910717037409961e-44}}
+[     8s] sims {"uniform_all": {"n": 2000, "frac_p_below_0.01": 0.0105, "median_p": 0.4915265846319866, "frac_p_below_observed": 0.0005}, "uniform_within_class": {"n": 2000, "frac_p_below_0.01": 0.9555, "median_p": 2.3943830263143282e-05, "frac_p_below_observed": 0.7615}}
+[     8s] done

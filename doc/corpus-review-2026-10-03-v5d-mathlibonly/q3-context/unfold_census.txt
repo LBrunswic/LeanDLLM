@@ -1,0 +1,5 @@
+served rows: 185,361
+(a) definitional-only proof text (rfl / decide family): 21,276 (11.5%)
+(b) proof term uses a definition's equation lemma: 986 (0.5%)  [23,043 equation lemmas in the database]
+(a) or (b): 22,262 (12.0%)
+for scale: proof term references any definition at all: 172,693 (93.2%)

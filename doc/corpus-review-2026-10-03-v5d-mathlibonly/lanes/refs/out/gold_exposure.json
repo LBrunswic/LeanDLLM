@@ -1,0 +1,295 @@
+{
+ "n_ok_rows": 185361,
+ "gold_rows_with_defective_slot": {
+  "dup": 1040,
+  "any": 1603,
+  "notation": 563
+ },
+ "gold_pairs": {
+  "dup": 1256,
+  "notation": 821
+ },
+ "gold_constants": {
+  "dup": 248,
+  "notation": 215
+ },
+ "gold_constant_names": {
+  "dup": [
+   "AddCircle.EndpointIdent",
+   "Bool.xor",
+   "BoxIntegral.Prepartition.biUnion_assoc",
+   "CategoryTheory.FreeBicategory.Rel",
+   "CategoryTheory.FreeMonoidalCategory.Hom",
+   "CategoryTheory.FreeMonoidalCategory.tensor",
+   "CategoryTheory.Functor.ColimitTypeRel",
+   "CategoryTheory.Limits.Types.coendRel",
+   "CategoryTheory.Limits.WalkingParallelPairHom",
+   "CategoryTheory.Limits.WalkingReflexivePair.Hom",
+   "CategoryTheory.WithInitial.Hom",
+   "CategoryTheory.WithTerminal.Hom",
+   "CliffordAlgebra.toBaseChange_comp_reverseOp",
+   "CommRingCat.Colimits.Prequotient.add",
+   "CommRingCat.Colimits.Prequotient.mul",
+   "Computation.BisimO",
+   "Computation.IsBisimulation",
+   "Computation.eq_of_bisim",
+   "ContextFreeGrammar.Derives",
+   "ContextFreeRule.Rewrites",
+   "Cycle.mk_eq_coe",
+   "DirectLimit.induction₂",
+   "DividedPowerAlgebra.Rel",
+   "EReal.induction₂",
+   "EReal.induction₂_neg_left",
+   "EReal.induction₂_symm",
+   "EReal.induction₂_symm_neg",
+   "Equiv.Perm.prod_Iio_comp_eq_sign_mul_prod",
+   "Equiv.Perm.prod_Ioi_comp_eq_sign_mul_prod",
+   "Filter.lift_lift'_same_eq_lift'",
+   "Filter.lift_lift_same_eq_lift",
+   "Filter.lift_lift_same_le_lift",
+   "Fin2.insertPerm",
+   "Finmap.induction_on₂",
+   "Finmap.induction_on₃",
+   "Finmap.liftOn₂",
+   "Finset.diffs",
+   "FirstOrder.Language.BoundedFormula.sigmaImp",
+   "FirstOrder.Language.BoundedFormula.toPrenexImp",
+   "FirstOrder.Language.BoundedFormula.toPrenexImpRight",
+   "FirstOrder.Language.Formula.imp",
+   "FractionalIdeal.extendedHom_coeIdeal_eq_map",
+   "FreeAlgebra.Rel",
+   "FreeGroup.Red",
+   "FreeGroup.Red.Step",
+   "FreeMagma.mul",
+   "HasSeparatingCover",
+   "Int.bitwise",
+   "Int.bitwise_bit",
+   "Int.natBitwise",
+   "Int.testBit_bitwise",
+   "LinearAlgebra.FreeProduct.rel",
+   "List.Perm",
+   "List.Shortlex",
+   "List.Sublist",
+   "List.bagInter",
+   "List.diff",
+   "List.kunion",
+   "List.lt",
+   "List.permutationsAux"
+  ],
+  "notation": [
+   "CommRingCat.HomTopology.continuous_precomp",
+   "ContMDiffAt.mfderiv",
+   "ContMDiffAt.mpullback_vectorField_preimage",
+   "ContMDiffWithinAt.mfderivWithin",
+   "ContMDiffWithinAt.mfderivWithin_const",
+   "ContMDiffWithinAt.mpullbackWithin_vectorField",
+   "ContMDiffWithinAt.mpullbackWithin_vectorField'",
+   "ContMDiffWithinAt.mpullbackWithin_vectorField_inter",
+   "ContMDiffWithinAt.mpullbackWithin_vectorField_of_eq'",
+   "ContMDiffWithinAt.mpullbackWithin_vectorField_of_mem",
+   "ContMDiffWithinAt.mpullback_vectorField_of_mem_nhdsWithin",
+   "ContMDiffWithinAt.mpullback_vectorField_of_mem_nhdsWithin_of_eq",
+   "ContMDiffWithinAt.mpullback_vectorField_preimage",
+   "Continuous.image_vietoris",
+   "ContinuousLinearEquiv.hasMFDerivAt",
+   "ContinuousLinearEquiv.hasMFDerivWithinAt",
+   "ContinuousLinearEquiv.mfderiv_eq",
+   "ContinuousLinearMap.hasMFDerivAt",
+   "ContinuousLinearMap.hasMFDerivWithinAt",
+   "Diffeology.DSmooth.continuous",
+   "Diffeology.isOpen_iff_preimages_plots",
+   "FiberPrebundle.continuous_totalSpaceMk",
+   "FiberPrebundle.isOpen_source",
+   "Filter.EventuallyEq.mfderivWithin_eq",
+   "Filter.EventuallyEq.mfderivWithin_eq_of_mem",
+   "Filter.EventuallyEq.mfderiv_eq",
+   "HasFDerivAt.hasMFDerivAt",
+   "HasFDerivWithinAt.hasMFDerivWithinAt",
+   "HasMFDerivAt.add",
+   "HasMFDerivAt.comp",
+   "HasMFDerivAt.congr_mfderiv",
+   "HasMFDerivAt.congr_of_eventuallyEq",
+   "HasMFDerivAt.const_smul",
+   "HasMFDerivAt.hasMFDerivWithinAt",
+   "HasMFDerivAt.mdifferentiableAt",
+   "HasMFDerivAt.mfderiv",
+   "HasMFDerivAt.neg",
+   "HasMFDerivAt.sub",
+   "HasMFDerivWithinAt.add",
+   "HasMFDerivWithinAt.comp",
+   "HasMFDerivWithinAt.congr_mfderiv",
+   "HasMFDerivWithinAt.congr_mono",
+   "HasMFDerivWithinAt.congr_of_eventuallyEq",
+   "HasMFDerivWithinAt.const_smul",
+   "HasMFDerivWithinAt.continuousWithinAt",
+   "HasMFDerivWithinAt.hasMFDerivAt",
+   "HasMFDerivWithinAt.insert",
+   "HasMFDerivWithinAt.insert'",
+   "HasMFDerivWithinAt.mdifferentiableWithinAt",
+   "HasMFDerivWithinAt.mfderivWithin",
+   "HasMFDerivWithinAt.mfderivWithin_eq_zero",
+   "HasMFDerivWithinAt.mono",
+   "HasMFDerivWithinAt.mono_of_mem_nhdsWithin",
+   "HasMFDerivWithinAt.neg",
+   "HasMFDerivWithinAt.prodMap",
+   "HasMFDerivWithinAt.prodMk",
+   "HasMFDerivWithinAt.sub",
+   "HasMFDerivWithinAt.sum",
+   "IsClosed.mono",
+   "IsClosed.powerset_vietoris"
+  ]
+ },
+ "examples": {
+  "dup": [
+   {
+    "row": 121526,
+    "gold": [
+     "List.Perm"
+    ]
+   },
+   {
+    "row": 143949,
+    "gold": [
+     "MonCat.Colimits.Prequotient.mul"
+    ]
+   },
+   {
+    "row": 58258,
+    "gold": [
+     "CommRingCat.Colimits.Prequotient.add"
+    ]
+   },
+   {
+    "row": 58259,
+    "gold": [
+     "CommRingCat.Colimits.Prequotient.mul"
+    ]
+   },
+   {
+    "row": 183684,
+    "gold": [
+     "RingCat.Colimits.Prequotient.add"
+    ]
+   },
+   {
+    "row": 183685,
+    "gold": [
+     "RingCat.Colimits.Prequotient.mul"
+    ]
+   },
+   {
+    "row": 187859,
+    "gold": [
+     "CategoryTheory.Functor.ColimitTypeRel"
+    ]
+   },
+   {
+    "row": 187861,
+    "gold": [
+     "CategoryTheory.Functor.ColimitTypeRel"
+    ]
+   },
+   {
+    "row": 71038,
+    "gold": [
+     "DirectLimit.induction₂"
+    ]
+   },
+   {
+    "row": 71039,
+    "gold": [
+     "DirectLimit.induction₂"
+    ]
+   },
+   {
+    "row": 71043,
+    "gold": [
+     "DirectLimit.induction₂"
+    ]
+   },
+   {
+    "row": 93345,
+    "gold": [
+     "FreeMagma.mul"
+    ]
+   }
+  ],
+  "notation": [
+   {
+    "row": 58269,
+    "gold": [
+     "continuous_induced_dom"
+    ]
+   },
+   {
+    "row": 58270,
+    "gold": [
+     "continuous_induced_dom",
+     "continuous_induced_rng"
+    ]
+   },
+   {
+    "row": 58276,
+    "gold": [
+     "CommRingCat.HomTopology.continuous_precomp"
+    ]
+   },
+   {
+    "row": 15946,
+    "gold": [
+     "isOpen_induced"
+    ]
+   },
+   {
+    "row": 200672,
+    "gold": [
+     "continuous_induced_rng"
+    ]
+   },
+   {
+    "row": 226881,
+    "gold": [
+     "continuous_induced_dom",
+     "continuous_induced_rng"
+    ]
+   },
+   {
+    "row": 66821,
+    "gold": [
+     "continuous_induced_dom",
+     "continuous_induced_rng"
+    ]
+   },
+   {
+    "row": 249278,
+    "gold": [
+     "continuous_induced_rng"
+    ]
+   },
+   {
+    "row": 216197,
+    "gold": [
+     "continuous_induced_rng"
+    ]
+   },
+   {
+    "row": 216193,
+    "gold": [
+     "continuous_induced_rng"
+    ]
+   },
+   {
+    "row": 238015,
+    "gold": [
+     "continuous_induced_dom"
+    ]
+   },
+   {
+    "row": 238027,
+    "gold": [
+     "continuous_induced_dom"
+    ]
+   }
+  ]
+ }
+}

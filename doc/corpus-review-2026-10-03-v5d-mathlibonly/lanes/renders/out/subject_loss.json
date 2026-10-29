@@ -1,0 +1,566 @@
+{
+ "pattern": "↑\\s*\\(?\\s*(⊤|⊥|Top\\.top(?:\\.\\{[^}]*\\})?|Bot\\.bot(?:\\.\\{[^}]*\\})?|∅|EmptyCollection\\.emptyCollection(?:\\.\\{[^}]*\\})?|1|0)(?![\\w.'])",
+ "renders_with_pattern": {
+  "sig|defeq_inst": 16,
+  "sig|alpha": 26,
+  "stmt|defeq_inst": 78,
+  "stmt|alpha": 149,
+  "stmt|exact": 31,
+  "sig|exact": 7,
+  "stmt|alpha_norm": 2,
+  "sig|alpha_norm": 1
+ },
+ "renders": {
+  "sig|alpha": 108057,
+  "stmt|alpha": 153667,
+  "sig|exact": 6420,
+  "stmt|exact": 1887,
+  "sig|defeq_inst": 15964,
+  "stmt|alpha_norm": 7228,
+  "stmt|defeq_inst": 6841,
+  "sig|alpha_norm": 10054,
+  "stmt|alpha_univ": 17018,
+  "sig|alpha_univ": 30299,
+  "sig|alpha_aux": 16,
+  "stmt|alpha_aux": 32
+ },
+ "examples": {
+  "sig|defeq_inst": [
+   [
+    1448,
+    "AddAction.BlockMem.coe_top",
+    1,
+    [
+     "AddAction.BlockMem",
+     "AddAction.IsBlock",
+     "And"
+    ],
+    "(x₀ : Type u_1) [AddGroup x₀] {x₁ : Type u_2}   [AddAction x₀ x₁] (x₂ : x₁) : Eq.{u_2 + 1} (α := Set x₁) (↑⊤) Set.univ"
+   ],
+   [
+    6613,
+    "AddHom.eq_of_eqOn_top",
+    0,
+    [
+     "AddSubsemigroup"
+    ],
+    "{x₀ : Type u_1} {x₁ : Type u_2} [Add x₀] [Add x₁]   {x₂ x₃ : x₀ →ₙ+ x₁} (h₀ : Set.EqOn ⇑x₂ ⇑x₃ ↑⊤) : x₂ = x₃"
+   ],
+   [
+    331886,
+    "LowerSet.coe_bot",
+    3,
+    [
+     "LowerSet"
+    ],
+    "{x₀ : Type u_1} [LE.{u_1} x₀] :   Eq.{u_1 + 1} (↑Bot.bot.{u_1} : Set.{u_1} x₀) EmptyCollection.emptyCollection.{u_1}"
+   ],
+   [
+    331932,
+    "LowerSet.coe_top",
+    3,
+    [
+     "LowerSet"
+    ],
+    "{x₀ : Type u_1} [LE.{u_1} x₀] :   Eq.{u_1 + 1} (↑Top.top.{u_1} : Set.{u_1} x₀) Set.univ.{u_1}"
+   ],
+   [
+    401198,
+    "OpenAddSubgroup.coe_top",
+    3,
+    [
+     "OpenAddSubgroup"
+    ],
+    "{x₀ : Type u_1} [AddGroup.{u_1} x₀] [TopologicalSpace.{u_1} x₀] :   Eq.{u_1 + 1} (↑Top.top.{u_1} : Set.{u_1} x₀) Set.univ.{u_1}"
+   ],
+   [
+    401285,
+    "OpenAddSubgroup.toAddSubgroup_top",
+    1,
+    [
+     "OpenAddSubgroup"
+    ],
+    "{x₀ : Type u_1} [AddGroup x₀] [TopologicalSpace x₀] :   Eq.{u_1 + 1} (α := AddSubgroup x₀) ↑⊤ ⊤"
+   ],
+   [
+    567255,
+    "WithTop.coe_bot",
+    1,
+    [
+     "WithTop.some"
+    ],
+    "{x₀ : Type u_1} [Bot x₀] : Eq.{u_1 + 1} (α := WithTop x₀) ↑⊥ ⊥"
+   ]
+  ],
+  "sig|alpha": [
+   [
+    4234,
+    "AddCon.coe_zero",
+    3,
+    [
+     "AddCon.toQuotient"
+    ],
+    "{x₀ : Type u_1} [Add.{u_1} x₀] [Zero.{u_1} x₀] {x₁ : AddCon.{u_1} x₀} :   Eq.{u_1 + 1} (↑(0 : x₀) : AddCon.Quotient.{u_1} x₁) (0 : AddCon.Quotient.{u_1} x₁)"
+   ],
+   [
+    11131,
+    "AddSubgroup.coe_zero",
+    3,
+    [
+     "Subtype"
+    ],
+    "{x₀ : Type u_1} [AddGroup.{u_1} x₀] (x₁ : AddSubgroup.{u_1} x₀) :   Eq.{u_1 + 1} (↑(0 : ↥x₁) : x₀) (0 : x₀)"
+   ],
+   [
+    12946,
+    "AddSubmonoid.coe_zero",
+    3,
+    [
+     "Subtype"
+    ],
+    "{x₀ : Type u_4} [AddZeroClass.{u_4} x₀] (x₁ : AddSubmonoid.{u_4} x₀) :   Eq.{u_4 + 1} (↑(0 : ↥x₁) : x₀) (0 : x₀)"
+   ],
+   [
+    59077,
+    "CategoryTheory.ActionCategory.endMulEquivSubgroup",
+    3,
+    [
+     "Equiv",
+     "QuotientGroup.mk",
+     "Subtype"
+    ],
+    "          CategoryTheory.ActionCategory.{u_2, u_2} x₀ (HasQuotient.Quotient.{u_2, u_2} x₀ x₁))           (↑(1 : x₀) : HasQuotient.Quotient.{u_2, u_2} x₀ x₁) :         CategoryTheory.ActionCategory.{u_2, u_2} x₀ (HasQuotient.Quotient.{u_2, u_2} x₀ x₁)))     ↥x₁"
+   ],
+   [
+    156132,
+    "ContinuousLinearMap.coe_one",
+    3,
+    [],
+    "[Module.{u_1, u_4} x₀ x₁] :   Eq.{u_4 + 1}     (↑(1 : ContinuousLinearMap.{u_1, u_1, u_4, u_4} (RingHom.id.{u_1} x₀) x₁ x₁) :       LinearMap.{u_1, u_1, u_4, u_4} (RingHom.id.{u_1} x₀) x₁ x₁)     (1 : LinearMap.{u_1, u_1, u_4, u_4} (RingHom.id.{u_1} x₀) x₁ x₁)"
+   ],
+   [
+    240198,
+    "Interval.coe_zero",
+    3,
+    [],
+    "{x₀ : Type u_2} [PartialOrder.{u_2} x₀] [Zero.{u_2} x₀] :   Eq.{u_2 + 1} (↑(0 : Interval.{u_2} x₀) : Set.{u_2} x₀) (0 : Set.{u_2} x₀)"
+   ],
+   [
+    351330,
+    "MeasureTheory.AEEqFun.coeFn_zero",
+    3,
+    [
+     "MeasureTheory.AEEqFun.cast",
+     "MeasureTheory.ae"
+    ],
+    "{x₀ : Type u_1} {x₁ : Type u_2}   [MeasurableSpace.{u_1} x₀] {x₂ : MeasureTheory.Measure.{u_1} x₀} [TopologicalSpace.{u_2} x₁]   [Zero.{u_2} x₁] :   (↑(0 : MeasureTheory.AEEqFun.{u_1, u_2} x₀ x₁ x₂) : x₀ → x₁) =ᵐ[x₂] (0 : x₀ → x₁)"
+   ],
+   [
+    351331,
+    "MeasureTheory.AEEqFun.coeFn_zero_eq",
+    3,
+    [
+     "MeasureTheory.AEEqFun.cast"
+    ],
+    ": Type u_1} {x₁ : Type u_2}   [MeasurableSpace.{u_1} x₀] {x₂ : MeasureTheory.Measure.{u_1} x₀} [TopologicalSpace.{u_2} x₁]   [NeZero.{u_1} x₂] [Zero.{u_2} x₁] {x₃ : x₀} :   Eq.{u_2 + 1} ((↑(0 : MeasureTheory.AEEqFun.{u_1, u_2} x₀ x₁ x₂) : x₀ → x₁) x₃) (0 : x₁)"
+   ],
+   [
+    395956,
+    "NonemptyInterval.coe_zero",
+    3,
+    [],
+    "{x₀ : Type u_2} [PartialOrder.{u_2} x₀] [Zero.{u_2} x₀] :   Eq.{u_2 + 1} (↑(0 : NonemptyInterval.{u_2} x₀) : Set.{u_2} x₀) (0 : Set.{u_2} x₀)"
+   ],
+   [
+    441597,
+    "QuotientAddGroup.mk_zero",
+    3,
+    [
+     "QuotientAddGroup.mk"
+    ],
+    "{x₀ : Type u_1} [AddGroup.{u_1} x₀] (x₁ : AddSubgroup.{u_1} x₀)   [h₀ : AddSubgroup.Normal.{u_1} x₁] :   Eq.{u_1 + 1} (↑(0 : x₀) : HasQuotient.Quotient.{u_1, u_1} x₀ x₁)     (0 : HasQuotient.Quotient.{u_1, u_1} x₀ x₁)"
+   ],
+   [
+    470348,
+    "Set.instFintypeZero",
+    3,
+    [
+     "Set.Elem"
+    ],
+    "{x₀ : Type u_2} [Zero.{u_2} x₀] :   Fintype.{u_2} (↑(0 : Set.{u_2} x₀) : Type u_2)"
+   ],
+   [
+    557794,
+    "UpperSet.coe_zero",
+    3,
+    [],
+    "{x₀ : Type u_1} [AddCommGroup.{u_1} x₀] [Preorder.{u_1} x₀] :   Eq.{u_1 + 1} (↑(0 : UpperSet.{u_1} x₀) : Set.{u_1} x₀) (Set.Ici.{u_1} (0 : x₀))"
+   ]
+  ],
+  "stmt|defeq_inst": [
+   [
+    2699,
+    "AddCircle.coe_zero",
+    3,
+    [
+     "QuotientAddGroup.mk"
+    ],
+    "{x₀ : Type u_1} [AddCommGroup.{u_1} x₀] (x₁ : x₀) :   Eq.{u_1 + 1} (↑(0 : x₀) : HasQuotient.Quotient.{u_1, u_1} x₀ (AddSubgroup.zmultiples.{u_1} x₁))     (0 : AddCircle.{u_1} x₁)"
+   ],
+   [
+    49663,
+    "BooleanSubalgebra.coe_top",
+    3,
+    [
+     "BooleanSubalgebra"
+    ],
+    "{x₀ : Type u_2} [BooleanAlgebra.{u_2} x₀] :   Eq.{u_2 + 1} (↑Top.top.{u_2} : Set.{u_2} x₀) Set.univ.{u_2}"
+   ],
+   [
+    49836,
+    "BooleanSubalgebra.val_bot",
+    1,
+    [
+     "Subtype"
+    ],
+    "{x₀ : Type u_2} [BooleanAlgebra x₀] {x₁ : BooleanSubalgebra x₀} :   Eq.{u_2 + 1} (α := x₀) ↑⊥ ⊥"
+   ],
+   [
+    56915,
+    "CategoryTheory.Abelian.Ext.mk₀_hom",
+    1,
+    [
+     "CategoryTheory.ShiftedHom",
+     "DerivedCategory",
+     "Int",
+     "Nat",
+     "Nat.cast"
+    ],
+    " x₀] (x₃ : x₁ ⟶ x₂) :   CategoryTheory.Abelian.Ext.hom.{w', w, v, u} (CategoryTheory.Abelian.Ext.mk₀ x₃) =     CategoryTheory.ShiftedHom.mk₀ (↑0) CategoryTheory.Abelian.Ext.mk₀._proof_1       (CategoryTheory.Functor.map (DerivedCategory.singleFunctor x₀ 0) x₃)"
+   ],
+   [
+    137545,
+    "ClopenUpperSet.coe_bot",
+    3,
+    [
+     "ClopenUpperSet"
+    ],
+    "{x₀ : Type u_1} [TopologicalSpace.{u_1} x₀] [LE.{u_1} x₀] :   Eq.{u_1 + 1} (↑Bot.bot.{u_1} : Set.{u_1} x₀) EmptyCollection.emptyCollection.{u_1}"
+   ],
+   [
+    137550,
+    "ClopenUpperSet.coe_top",
+    3,
+    [
+     "ClopenUpperSet"
+    ],
+    "{x₀ : Type u_1} [TopologicalSpace.{u_1} x₀] [LE.{u_1} x₀] :   Eq.{u_1 + 1} (↑Top.top.{u_1} : Set.{u_1} x₀) Set.univ.{u_1}"
+   ],
+   [
+    137716,
+    "ClosedSubmodule.coe_top",
+    3,
+    [
+     "ClosedSubmodule"
+    ],
+    "{x₀ : Type u_2} {x₁ : Type u_3} [Semiring.{u_2} x₀]   [AddCommMonoid.{u_3} x₁] [TopologicalSpace.{u_3} x₁] [Module.{u_2, u_3} x₀ x₁] :   Eq.{u_3 + 1} (↑Top.top.{u_3} : Set.{u_3} x₁) Set.univ.{u_3}"
+   ],
+   [
+    137871,
+    "ClosedSubmodule.toSubmodule_bot",
+    1,
+    [
+     "ClosedSubmodule"
+    ],
+    "{x₀ : Type u_2} {x₁ : Type u_3} [Semiring x₀]   [AddCommMonoid x₁] [TopologicalSpace x₁] [Module x₀ x₁] [T1Space x₁] :   Eq.{u_3 + 1} (α := Submodule x₀ x₁) ↑⊥ ⊥"
+   ],
+   [
+    144765,
+    "Complementeds.coe_top",
+    1,
+    [
+     "Complementeds",
+     "IsComplemented"
+    ],
+    "{x₀ : Type u_1} [Lattice x₀] [BoundedOrder x₀] :   Eq.{u_1 + 1} (α := x₀) ↑⊤ ⊤"
+   ],
+   [
+    145269,
+    "CompleteSublattice.coe_bot",
+    1,
+    [
+     "Subtype"
+    ],
+    "{x₀ : Type u_1} [CompleteLattice x₀] {x₁ : CompleteSublattice x₀} :   Eq.{u_1 + 1} (α := x₀) ↑⊥ ⊥"
+   ],
+   [
+    145278,
+    "CompleteSublattice.coe_top",
+    1,
+    [
+     "Subtype"
+    ],
+    "{x₀ : Type u_1} [CompleteLattice x₀] {x₁ : CompleteSublattice x₀} :   Eq.{u_1 + 1} (α := x₀) ↑⊤ ⊤"
+   ],
+   [
+    221235,
+    "HomogeneousIdeal.coe_top",
+    3,
+    [
+     "HomogeneousIdeal"
+    ],
+    "₂ : Type u_3}   [Semiring.{u_3} x₂] [DecidableEq.{u_1 + 1} x₀] [AddMonoid.{u_1} x₀] [SetLike.{u_2, u_3} x₁ x₂]   [AddSubmonoidClass.{u_2, u_3} x₁ x₂] {x₃ : x₀ → x₁} [GradedRing.{u_1, u_3, u_2} x₃] :   Eq.{u_3 + 1} (↑Top.top.{u_3} : Set.{u_3} x₂) Set.univ.{u_3}"
+   ]
+  ],
+  "stmt|alpha": [
+   [
+    37320,
+    "AlternatingMap.coe_zero",
+    3,
+    [],
+    " :   Eq.{max (max (u_2 + 1) (u_3 + 1)) (u_7 + 1)}     (↑(0 : AlternatingMap.{u_1, u_2, u_3, u_7} x₀ x₁ x₂ x₃) :       MultilinearMap.{u_1, u_7, u_2, u_3} x₀ (fun (x₄ : x₃) ↦ x₁) x₂)     (0 : MultilinearMap.{u_1, u_7, u_2, u_3} x₀ (fun (x_scmdb0 : x₃) ↦ x₁) x₂)"
+   ],
+   [
+    39446,
+    "ArithmeticFunction.intCoe_one",
+    3,
+    [
+     "ArithmeticFunction.ofInt"
+    ],
+    "{x₀ : Type u_1} [AddGroupWithOne.{u_1} x₀] :   Eq.{u_1 + 1} (↑(1 : ArithmeticFunction.{0} ℤ) : ArithmeticFunction.{u_1} x₀)     (1 : ArithmeticFunction.{u_1} x₀)"
+   ],
+   [
+    39497,
+    "ArithmeticFunction.natCoe_one",
+    3,
+    [
+     "ArithmeticFunction.natToArithmeticFunction"
+    ],
+    "{x₀ : Type u_1} [AddMonoidWithOne.{u_1} x₀] :   Eq.{u_1 + 1} (↑(1 : ArithmeticFunction.{0} ℕ) : ArithmeticFunction.{u_1} x₀)     (1 : ArithmeticFunction.{u_1} x₀)"
+   ],
+   [
+    134728,
+    "CauSeq.coe_one",
+    3,
+    [
+     "IsCauSeq"
+    ],
+    "{x₀ : Type u_1} {x₁ : Type u_2} [Field.{u_1} x₀] [LinearOrder.{u_1} x₀]   [IsStrictOrderedRing.{u_1} x₀] [Ring.{u_2} x₁] {x₂ : x₁ → x₀} [IsAbsoluteValue.{u_1, u_2} x₂] :   Eq.{u_2 + 1} (↑(1 : CauSeq.{u_1, u_2} x₁ x₂) : ℕ → x₁) (1 : ℕ → x₁)"
+   ],
+   [
+    134873,
+    "CauSeq.one_apply",
+    3,
+    [
+     "IsCauSeq"
+    ],
+    "{x₀ : Type u_1} {x₁ : Type u_2} [Field.{u_1} x₀] [LinearOrder.{u_1} x₀]   [IsStrictOrderedRing.{u_1} x₀] [Ring.{u_2} x₁] {x₂ : x₁ → x₀} [IsAbsoluteValue.{u_1, u_2} x₂]   (x₃ : ℕ) : Eq.{u_2 + 1} ((↑(1 : CauSeq.{u_1, u_2} x₁ x₂) : ℕ → x₁) x₃) (1 : x₁)"
+   ],
+   [
+    149277,
+    "Con.coe_one",
+    3,
+    [
+     "Con.toQuotient"
+    ],
+    "{x₀ : Type u_1} [Mul.{u_1} x₀] [One.{u_1} x₀] {x₁ : Con.{u_1} x₀} :   Eq.{u_1 + 1} (↑(1 : x₀) : Con.Quotient.{u_1} x₁) (1 : Con.Quotient.{u_1} x₁)"
+   ],
+   [
+    157510,
+    "ContinuousLinearMap.tendsto_birkhoffAverage_orthogonalProjection",
+    3,
+    [
+     "Submodule",
+     "Subtype"
+    ],
+    "1, u_1, u_2, u_2} (RingHom.id.{u_1} x₀) x₁ x₁)                     (↑(1 : ContinuousLinearMap.{u_1, u_1, u_2, u_2} (RingHom.id.{u_1} x₀) x₁ x₁) :                       LinearMap.{u_1, u_1, u_2, u_2} (RingHom.id.{u_1} x₀) x₁ x₁)))             x₃) :         x₁))"
+   ],
+   [
+    183059,
+    "Filter.Germ.coe_one",
+    3,
+    [
+     "Filter.Germ.ofFun"
+    ],
+    "{x₀ : Type u_1} {x₁ : Filter.{u_1} x₀} {x₂ : Type u_5}   [One.{u_5} x₂] :   Eq.{max (u_1 + 1) (u_5 + 1)} (↑(1 : x₀ → x₂) : Filter.Germ.{u_1, u_5} x₁ x₂)     (1 : Filter.Germ.{u_1, u_5} x₁ x₂)"
+   ],
+   [
+    193467,
+    "Finset.coe_one",
+    3,
+    [],
+    "{x₀ : Type u_2} [One.{u_2} x₀] :   Eq.{u_2 + 1} (↑(1 : Finset.{u_2} x₀) : Set.{u_2} x₀) (1 : Set.{u_2} x₀)"
+   ],
+   [
+    206184,
+    "FractionalIdeal.coe_one_eq_coeSubmodule_top",
+    3,
+    [
+     "FractionalIdeal.coeToSubmodule",
+     "Ideal"
+    ],
+    "[CommRing.{u_1} x₀]   {x₁ : Submonoid.{u_1} x₀} {x₂ : Type u_2} [CommRing.{u_2} x₂] [Algebra.{u_1, u_2} x₀ x₂] :   Eq.{u_2 + 1} (↑(1 : FractionalIdeal.{u_1, u_2} x₁ x₂) : Submodule.{u_1, u_2} x₀ x₂)     (IsLocalization.coeSubmodule.{u_1, u_2} x₂ Top.top.{u_1})"
+   ],
+   [
+    206190,
+    "FractionalIdeal.coe_zero",
+    3,
+    [
+     "FractionalIdeal.coeToSubmodule"
+    ],
+    "{x₀ : Type u_1} [CommRing.{u_1} x₀] {x₁ : Submonoid.{u_1} x₀}   {x₂ : Type u_2} [CommRing.{u_2} x₂] [Algebra.{u_1, u_2} x₀ x₂] :   Eq.{u_2 + 1} (↑(0 : FractionalIdeal.{u_1, u_2} x₁ x₂) : Submodule.{u_1, u_2} x₀ x₂) Bot.bot.{u_2}"
+   ],
+   [
+    206404,
+    "FractionalIdeal.isNoetherian_zero",
+    3,
+    [
+     "FractionalIdeal.coeToSubmodule",
+     "Subtype"
+    ],
+    "{x₀ : Type u_3} [CommRing.{u_3} x₀] {x₁ : Type u_4}   [Field.{u_4} x₁] [Algebra.{u_3, u_4} x₀ x₁] :   IsNoetherian.{u_3, u_4} x₀     ↥(↑(0 : FractionalIdeal.{u_3, u_4} (nonZeroDivisors.{u_3} x₀) x₁) : Submodule.{u_3, u_4} x₀ x₁)"
+   ]
+  ],
+  "stmt|exact": [
+   [
+    56162,
+    "Cardinal.ofENat_zero",
+    3,
+    [
+     "Cardinal.ofENat"
+    ],
+    ": Eq.{u_1 + 2} (↑(0 : ℕ∞) : Cardinal.{u_1}) (0 : Cardinal.{u_1})"
+   ],
+   [
+    145677,
+    "Complex.UnitClosedDisc.coe_zero",
+    3,
+    [
+     "Complex.UnitClosedDisc.coe"
+    ],
+    ": Eq.{1} (↑(0 : Complex.UnitClosedDisc) : ℂ) (0 : ℂ)"
+   ],
+   [
+    145793,
+    "Complex.UnitDisc.coe_zero",
+    3,
+    [
+     "Complex.UnitDisc.coe"
+    ],
+    ": Eq.{1} (↑(0 : Complex.UnitDisc) : ℂ) (0 : ℂ)"
+   ],
+   [
+    147445,
+    "Complex.ofReal_zero",
+    3,
+    [
+     "Complex.ofReal"
+    ],
+    ": Eq.{1} (↑(0 : ℝ) : ℂ) (0 : ℂ)"
+   ],
+   [
+    172868,
+    "ENNReal.coe_one",
+    3,
+    [
+     "ENNReal.ofNNReal"
+    ],
+    ": Eq.{1} (↑(1 : ℝ≥0) : ℝ≥0∞) (1 : ℝ≥0∞)"
+   ],
+   [
+    172891,
+    "ENNReal.coe_zero",
+    3,
+    [
+     "ENNReal.ofNNReal"
+    ],
+    ": Eq.{1} (↑(0 : ℝ≥0) : ℝ≥0∞) (0 : ℝ≥0∞)"
+   ],
+   [
+    174571,
+    "ENat.natCast_zero",
+    3,
+    [
+     "Nat.cast"
+    ],
+    ": Eq.{1} (↑(0 : ℕ) : ℕ∞) (0 : ℕ∞)"
+   ],
+   [
+    174688,
+    "ENat.toENNReal_one",
+    3,
+    [
+     "ENat.toENNReal"
+    ],
+    ": Eq.{1} (↑(1 : ℕ∞) : ℝ≥0∞) (1 : ℝ≥0∞)"
+   ],
+   [
+    174695,
+    "ENat.toENNReal_zero",
+    3,
+    [
+     "ENat.toENNReal"
+    ],
+    ": Eq.{1} (↑(0 : ℕ∞) : ℝ≥0∞) (0 : ℝ≥0∞)"
+   ],
+   [
+    174924,
+    "EReal.coe_ennreal_one",
+    3,
+    [
+     "ENNReal.toEReal"
+    ],
+    ": Eq.{1} (↑(1 : ℝ≥0∞) : EReal) (1 : EReal)"
+   ],
+   [
+    174933,
+    "EReal.coe_ennreal_zero",
+    3,
+    [
+     "ENNReal.toEReal"
+    ],
+    ": Eq.{1} (↑(0 : ℝ≥0∞) : EReal) (0 : EReal)"
+   ],
+   [
+    174978,
+    "EReal.coe_one",
+    3,
+    [
+     "Real.toEReal"
+    ],
+    ": Eq.{1} (↑(1 : ℝ) : EReal) (1 : EReal)"
+   ]
+  ],
+  "sig|exact": [
+   [
+    174321,
+    "ENat.coe_one",
+    3,
+    [
+     "Nat.cast"
+    ],
+    ": Eq.{1} (↑(1 : ℕ) : ℕ∞) (1 : ℕ∞)"
+   ],
+   [
+    174330,
+    "ENat.coe_zero",
+    3,
+    [
+     "Nat.cast"
+    ],
+    ": Eq.{1} (↑(0 : ℕ) : ℕ∞) (0 : ℕ∞)"
+   ],
+   [
+    235973,
+    "Int.ofNat_one",
+    3,
+    [
+     "Nat.cast"
+    ],
+    ": Eq.{1} (↑(1 : ℕ) : ℤ) (1 : ℤ)"
+   ]
+  ],
+  "stmt|alpha_norm": [],
+  "sig|alpha_norm": []
+ }
+}

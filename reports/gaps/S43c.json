@@ -1,0 +1,58 @@
+[
+ {
+  "id": "GAP-M2-032",
+  "severity": "major",
+  "state": "open-measured-at-S43c",
+  "blocks": [],
+  "rows": [
+   "shard.n_examples"
+  ],
+  "summary": "THE TARGET CARRIES PROOF TEXT IN 9,432 OF 697,393 ROWS (1.35%). Their statement source contains `:= by` followed by a newline, so the part of the gold proof written inside the statement reaches the model as TARGET text. In 5,118 of them the remaining gold proof is under 40 characters (e.g. `by ring`). Present since corpus_v5b (same records); disclosed at the v5c freeze by the maintainer's decision of 2026-09-28, to be fixed in v5d.",
+  "found_at": "S43c",
+  "found_by": "the 2026-09-28 compliance triage (r56: a 5,207-character statement, proof `by ring`)",
+  "evidence": "[m] node1 2026-09-28, /data/scmd/data/v5c/analysis/target_defects_full.json over the emitted corpus_v5c rows joined through `prov`; rule `:=\\s*by\\s*\\n` on `stmt_source` (a HEURISTIC: an autoParam binder `(h : p := by tac)` written across lines also matches). By library: {'Definitions': 177, 'Mathlib': 1824, 'P2M': 7420, 'Theorems': 11}.",
+  "fix": "v5d: cut `stmt_source` at the declaration's own `:=` (or re-extract it from the infotree's signature range) and REGENERATE the statement references, whose coordinates are the target's (`ilean_occurrences.py` via `from_source_with_map`). Refusing the rows instead was offered and declined 2026-09-28."
+ },
+ {
+  "id": "GAP-M2-033",
+  "severity": "minor",
+  "state": "open-measured-at-S43c",
+  "blocks": [],
+  "rows": [
+   "shard.n_examples"
+  ],
+  "summary": "THE TARGET KEEPS THE DECLARATION KEYWORD AND ITS WRITTEN NAME IN 16,229 ROWS (2.33%): `render_premise`'s keyword list (`scmd/data/premise.py` `_KEYWORDS`) lacks `private lemma`, `scoped instance`, `instance (priority := …)`, `nonrec theorem` and similar, so the target reads `<full name> lemma <name> (x : …) : …`. By first word: {'instance': 8832, 'lemma': 5936, 'scoped': 1312, 'theorem': 75, 'local': 66, 'noncomputable': 8}.",
+  "found_at": "S43c",
+  "found_by": "the 2026-09-28 compliance triage",
+  "evidence": "[m] node1 2026-09-28, target_defects_full.json; rule `^\\s*(?:(?:private|protected|scoped|local|nonrec|noncomputable|partial|unsafe)\\s+)*(?:theorem|lemma|def|abbrev|instance|structure|class|inductive|opaque|axiom)\\b` after the full name.",
+  "fix": "v5d: widen `_KEYWORDS` to every modifier/keyword combination and regenerate the target references in the same change (their coordinates are the target's)."
+ },
+ {
+  "id": "GAP-M2-034",
+  "severity": "minor",
+  "state": "open-measured-at-S43c",
+  "blocks": [],
+  "rows": [
+   "v5c.rows_outside_base_frac"
+  ],
+  "summary": "CONSTANTS WRITTEN IN A TACTIC BRANCH LEAN NEVER ELABORATED REACH THE MODEL SPELLED OUT. `first | rfl | simp [c]` after `rfl` closed the goal (and `try`/`<;>` over no goal) elaborates nothing in the dead branch, so `.ilean` records no reference, BASE holds no slot, and `c` is text. Measured together with the audit's instrument false positives in the all-class rate: 2,346 of 697,393 rows name a premise-universe constant outside BASE by the lexer audit (a lower bound).",
+  "found_at": "S43c",
+  "found_by": "the 2026-09-28 mini-gate residual triage (P2M rows 2471, 3729, 4364)",
+  "evidence": "[m] node1 2026-09-28, /data/scmd/shards/corpus_v5c/audit.json groups.ALL: {\"rows\": 697393, \"rows_outside\": 2346, \"names_outside\": 2852, \"rows_flt_boundary\": 36}",
+  "fix": "A ruling: refuse such rows, give their names slots from a second source, or strip dead branches from the gold proof. Not taken at v5c; `aesop`/`grind` arguments, the other never-recorded class, were ruled REFUSED on 2026-09-28 (`n_unrecorded_tactic_arg`)."
+ },
+ {
+  "id": "GAP-M2-035",
+  "severity": "major",
+  "state": "open-measured-at-S43c",
+  "blocks": [],
+  "rows": [
+   "v5c.compliance_red_articles"
+  ],
+  "summary": "THE CONSTITUTION'S COMPLIANCE SUITE CANNOT CERTIFY v5c YET, AND [S43c] RECORDS RATHER THAN JUDGES IT (maintainer, 2026-09-28). On the full bundle: 16 tests, 8 failed, red Articles ['1', '2', '3', '4'] (term half ['3']). The mini gate's triage traced most Article 1/2/3 offenders to the SUITE's lexer: no case-label exemption, only the first name of a destructuring pattern read as a local, section `variable` binders invisible, tokens read inside notation, and `inferInstanceAs` (builtin term syntax at v4.33.1) read as a constant. Article 4 is red as disclosed (ruling 6, deferred to v5d).",
+  "found_at": "S43c",
+  "found_by": "tools/corpus/v5c_compliance.py over corpus/constitution's tests/compliance",
+  "evidence": "[m] node1 2026-09-28, /data/scmd/shards/corpus_v5c/compliance.json (suite at corpus/constitution 7c9928a224); failing: {\"test_article3_named_vocabulary_is_in_base\": \"AssertionError: Article 3: 97 of 106 rows name vocabulary in neither BASE nor A, by role {'class': 184, 'definition': 148, 'inductive': 72, 'instance': 11, 'rec\", \"test_article3_every_named_premise_is_in_base\": \"AssertionError: Article 3: 55 of 106 rows name a constant BASE does not carry (elaborator-resolved) \\u2014 PresheafOfModules.ModuleColimit.jointly_surjective\\u2083': ['Ca\", \"test_article3_source_only_references_are_labels_or_boundary\": \"AssertionError: Article 3: 3 rows name a constant their term does not use and BASE does not carry \\u2014 GenContFract.convs'Aux_stable_of_terminated: ['Nat.le.refl',\", \"test_article1_no_constant_is_spelled_in_a_proof\": \"AssertionError: Article 1: 26 of 125 rows spell a constant in the proof \\u2014 Subalgebra.isDomain: [('inferInstanceAs', 'inferInstanceAs')]; AbsoluteValue.isEquiv_t\", \"test_article1_no_constant_is_spelled_in_a_target\": \"AssertionError: Article 1: 9 of 125 rows spell a constant in the target \\u2014 CategoryTheory.Functor.instAdditiveObjPostcompose\\u2082: [('Category', 'CategoryTheory.Cate\", \"test_article2_no_core_constant_is_spelled\": \"AssertionError: Article 2: 11 of 125 rows spell a CORE constant (ambient under the old rules) \\u2014 Subalgebra.isDomain: ['inferInstanceAs']; CategoryTheory.Abelian\", \"test_article3_base_carries_every_written_constant\": \"AssertionError: Articl",
+  "fix": "On corpus/constitution, repair the suite's lexer (labels, destructuring patterns, section variables, notation, keywords), and take the two open rulings the triage named (section-variable vocabulary; leading-dot identifiers). Then re-run the suite on this bundle; the row turns judged by removing `compliance_report_only` in a commit that says why."
+ }
+]

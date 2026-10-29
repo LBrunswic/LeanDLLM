@@ -1,0 +1,630 @@
+{
+ "by_parent": [
+  [
+   "Lean.Parser.Term.app",
+   385
+  ],
+  [
+   "Aesop.Frontend.Parser.featIdent",
+   279
+  ],
+  [
+   "Lean.Parser.Term.proj",
+   26
+  ],
+  [
+   "«term_*_»",
+   23
+  ],
+  [
+   "Lean.Parser.Tactic.simpLemma",
+   21
+  ],
+  [
+   "Lean.Parser.Term.typeAscription",
+   13
+  ],
+  [
+   "Lean.Parser.Tactic.intro",
+   7
+  ],
+  [
+   "Lean.Parser.Command.openScoped",
+   6
+  ],
+  [
+   "«term_∘_»",
+   4
+  ],
+  [
+   "«term_=_»",
+   4
+  ],
+  [
+   "Lean.Parser.Tactic.rwRule",
+   4
+  ],
+  [
+   "Lean.Parser.Command.openSimple",
+   3
+  ],
+  [
+   "Set.term_''_",
+   2
+  ],
+  [
+   "Lean.Parser.Term.explicit",
+   2
+  ],
+  [
+   "«term-_»",
+   2
+  ],
+  [
+   "Aesop.Frontend.Parser.ruleSetSpec",
+   2
+  ],
+  [
+   "Mathlib.Meta.SetNotationForOrder.subsetStx'",
+   2
+  ],
+  [
+   "Lean.Parser.Term.explicitUniv",
+   1
+  ],
+  [
+   "«term_•_»",
+   1
+  ],
+  [
+   "Mathlib.Tactic.filterUpwards",
+   1
+  ],
+  [
+   "«term_^_»",
+   1
+  ],
+  [
+   "Set.«term_⁻¹'_»",
+   1
+  ],
+  [
+   "Mathlib.Tactic.Contrapose.contrapose",
+   1
+  ],
+  [
+   "Lean.Parser.Tactic.grindLemma",
+   1
+  ]
+ ],
+ "examples": {
+  "Lean.Parser.Term.app": [
+   {
+    "row": 226524,
+    "thm": "borel_eq_generateFrom_Ioi",
+    "const": "SecondCountableTopology",
+    "ctx": ":=\n  @borel_eq_generateFrom_Iio αᵒᵈ _ (by infer_instance : ⟦SecondCountableTopology⟧ α) _ _\n\ntheorem borel_eq_generateFrom_I"
+   },
+   {
+    "row": 130437,
+    "thm": "Measurable.isLUB",
+    "const": "BorelSpace",
+    "ctx": ":= by\n  change ∀ b, IsLUB (range fun i => f i b) (g b) at hg\n  rw [‹⟦BorelSpace⟧ α›.measurable_eq, borel_eq_generateFrom"
+   },
+   {
+    "row": 98950,
+    "thm": "Height.mulHeight_eval_ge",
+    "const": "Height.mulHeight",
+    "ctx": "rMap_apply_le q' _\n  rw [inv_mul_le_iff₀ ?hC, ← mul_le_mul_iff_left₀ (by positivity : 0 < ⟦mulHeight⟧ x ^ M)]\n  case hC => exact mul_pos (mod"
+   },
+   {
+    "row": 9576,
+    "thm": "Algebra.FiniteType.of_surjective",
+    "const": "Algebra.FiniteType",
+    "ctx": ":=\n  ⟨by\n    convert ‹⟦FiniteType⟧ R A›.1.map f\n    simpa only [map_top f,"
+   },
+   {
+    "row": 184260,
+    "thm": "RingHom.FiniteType.comp_surjective",
+    "const": "Algebra.FiniteType",
+    "ctx": ":= by\n  algebraize_only [f, g.comp f]\n  exact ‹⟦Algebra.FiniteType⟧ _ _›.of_surjective\n    { g with\n      t"
+   },
+   {
+    "row": 142552,
+    "thm": "Module.Finite.finite_basis",
+    "const": "Module.Finite",
+    "ctx": ":=\n  let ⟨s, hs⟩ := ‹⟦Module.Finite⟧ R M›\n  basis_finite_of_finite_spans s.f"
+   }
+  ],
+  "Aesop.Frontend.Parser.featIdent": [
+   {
+    "row": 287,
+    "thm": "AbsoluteValue.IsEquiv.isNontrivial_congr",
+    "const": "AbsoluteValue.not_isNontrivial_iff",
+    "ctx": ":=\n  not_iff_not.1 <| by aesop (add simp [⟦not_isNontrivial_iff⟧, h.eq_one_iff])\n\nalias ⟨IsEquiv.isNontr"
+   },
+   {
+    "row": 337,
+    "thm": "AbsoluteValue.isEquiv_trivial_iff_eq_trivial",
+    "const": "AbsoluteValue.trivial",
+    "ctx": ":=\n  ⟨fun h ↦ by aesop (add simp [h.eq_one_iff, ⟦AbsoluteValue.trivial⟧]), fun h ↦ h ▸ .rfl⟩\n\nvariable [IsStric"
+   },
+   {
+    "row": 219572,
+    "thm": "WithBot.add_le_add_iff_right'",
+    "const": "WithTop.add_le_add_iff_right",
+    "ctx": "\n  induction a <;> induction b <;> induction c <;> norm_cast at * <;>\n    aesop (add simp ⟦WithTop.add_le_add_iff_right⟧)\n\n--  There is no `WithBot.map_mul_of_m"
+   },
+   {
+    "row": 205009,
+    "thm": "Submodule.disjoint_iff_add_eq_zero",
+    "const": "Submodule.disjoint_def'",
+    "ctx": "← Submodule.mem_toAddSubgroup, ← AddSubgroup.disjoint_iff_add_eq_zero]\n  aesop (add norm [⟦disjoint_def'⟧, AddSubgroup.disjoint_def'])\n\nend Submo"
+   },
+   {
+    "row": 205009,
+    "thm": "Submodule.disjoint_iff_add_eq_zero",
+    "const": "AddSubgroup.disjoint_def'",
+    "ctx": "_toAddSubgroup, ← AddSubgroup.disjoint_iff_add_eq_zero]\n  aesop (add norm [disjoint_def', ⟦AddSubgroup.disjoint_def'⟧])\n\nend Submodule\n\nsection NatSubmodule\n"
+   },
+   {
+    "row": 206505,
+    "thm": "Submodule.torsionBySet_ideal_isTorsion_of_noZeroDivisors",
+    "const": "Submodule.eq_bot_iff",
+    "ctx": ":= by\n  aesop (add norm ⟦Submodule.eq_bot_iff⟧)\n\n@[simp]\ntheorem torsionBy_torsionBy_e"
+   }
+  ],
+  "«term_*_»": [
+   {
+    "row": 233313,
+    "thm": "fourierCoeffOn_of_hasDeriv_right",
+    "const": "Complex.I",
+    "ctx": "lIntegral _ _ _ _ => congr; ext; rw [this]\n  rw [(by ring : ((b - a : ℝ) : ℂ) / (-2 * π * ⟦I⟧ * n) = ((b - a : ℝ) : ℂ) * (1 / (-2 * π"
+   },
+   {
+    "row": 233313,
+    "thm": "fourierCoeffOn_of_hasDeriv_right",
+    "const": "Complex.I",
+    "ctx": " rw [(by ring : ((b - a : ℝ) : ℂ) / (-2 * π * I * n) = ((b - a : ℝ) : ℂ) * (1 / (-2 * π * ⟦I⟧ * n)))]\n  have s2 : (b : AddCircle (b -"
+   },
+   {
+    "row": 101766,
+    "thm": "HurwitzZeta.evenKernel_undef",
+    "const": "Complex.I",
+    "ctx": "on with\n  | H a' => simp [← ofReal_inj, evenKernel_def, jacobiTheta₂_undef _ (by simpa : (⟦I⟧ * ↑x).im ≤ 0)]\n\n/-- Cosine Hurwitz zeta"
+   },
+   {
+    "row": 101733,
+    "thm": "HurwitzZeta.cosKernel_undef",
+    "const": "Complex.I",
+    "ctx": "ion_on with\n  | H => simp [← ofReal_inj, cosKernel_def, jacobiTheta₂_undef _ (by simpa : (⟦I⟧ * ↑x).im ≤ 0)]\n\n/-- For `a = 0`, both k"
+   },
+   {
+    "row": 101771,
+    "thm": "HurwitzZeta.hasSum_int_completedCosZeta",
+    "const": "Complex.I",
+    "ctx": "_const 2).of_norm_bounded\n    intro i\n    simp only [c, (by { push_cast; ring } : 2 * π * ⟦I⟧ * a * i = ↑(2 * π * a * i) * I), norm_d"
+   },
+   {
+    "row": 101771,
+    "thm": "HurwitzZeta.hasSum_int_completedCosZeta",
+    "const": "Complex.I",
+    "ctx": "ntro i\n    simp only [c, (by { push_cast; ring } : 2 * π * I * a * i = ↑(2 * π * a * i) * ⟦I⟧), norm_div,\n      RCLike.norm_ofNat, Co"
+   }
+  ],
+  "Lean.Parser.Term.typeAscription": [
+   {
+    "row": 7654,
+    "thm": "Affine.Triangle.touchpoint_singleton_sbtw",
+    "const": "Finset.univ",
+    "ctx": "ights]\n  have hw := t.sum_touchpointWeights {i₁} i₂\n  rw [(by clear hw; decide +revert : (⟦Finset.univ⟧ : Finset (Fin 3)) = {i₁, i₂, i₃})] at h"
+   },
+   {
+    "row": 248647,
+    "thm": "riemannZeta_pos_of_one_lt",
+    "const": "EReal",
+    "ctx": ") (by simp) ?_\n  simpa [LSeries.abscissaOfAbsConv_one] using (by exact_mod_cast hx : (1 : ⟦EReal⟧) < x)\n\n/-- The real part of the Riemann"
+   },
+   {
+    "row": 21375,
+    "thm": "Cardinal.cantor'",
+    "const": "Cardinal",
+    "ctx": ":= by\n  rw [← succ_le_iff, (by norm_cast : succ (1 : ⟦Cardinal⟧) = 2)] at hb\n  exact (cantor a).trans_l"
+   },
+   {
+    "row": 68214,
+    "thm": "ConvexOn.univ_sSup_of_countable_affine_eq",
+    "const": "Set.univ",
+    "ctx": "e_le_of_lt (𝕜 := 𝕜) (@mem_univ E 0)\n        (by grind : φ 0 - 1 < φ (⟨0, @mem_univ E 0⟩ : ⟦univ⟧)) isClosed_univ\n        (lowerSemiconti"
+   },
+   {
+    "row": 104449,
+    "thm": "InnerProductSpace.HarmonicOnNhd.exists_analyticOnNhd_ball_re_eq",
+    "const": "Complex.I",
+    "ctx": "restrictScalars (𝕜 := ℝ)]\n    ext a\n    nth_rw 2 [(by simp : a = a.re • (1 : ℂ) + a.im • (⟦I⟧ : ℂ))]\n    rw [map_add, map_smul, map_s"
+   },
+   {
+    "row": 170498,
+    "thm": "PosNum.pred'_to_nat",
+    "const": "Num",
+    "ctx": "sesOn k 1 bit1 : PosNum) = Nat.pred (n + n))\n      pred' n, this with\n    | 0, (h : ((1 : ⟦Num⟧) : ℕ) = n) => by rw [← to_nat_inj.1 h];"
+   }
+  ],
+  "Set.term_''_": [
+   {
+    "row": 15923,
+    "thm": "AnalyticOnNhd.eq_const_of_re_eq_const",
+    "const": "Complex.re",
+    "ctx": "₀, _⟩ := h₂U.nonempty\n  by_contra h₅\n  grind [not_isOpen_singleton (c₀ : ℝ), (by aesop : (⟦re⟧ '' f '' U) = { c₀ }), isOpenMap_re\n    "
+   },
+   {
+    "row": 15922,
+    "thm": "AnalyticOnNhd.eq_const_of_im_eq_const",
+    "const": "Complex.im",
+    "ctx": "₀, _⟩ := h₂U.nonempty\n  by_contra h₅\n  grind [not_isOpen_singleton (c₀ : ℝ), (by aesop : (⟦im⟧ '' f '' U) = { c₀ }), isOpenMap_im\n    "
+   }
+  ],
+  "«term_∘_»": [
+   {
+    "row": 15782,
+    "thm": "AnalyticAt.harmonicAt_log_norm",
+    "const": "Complex.normSq",
+    "ctx": "plex.slitPlane\n  · exact analyticAt_harmonicAt_log_normSq h₁f h₂f h₃f\n  · rw [(by aesop : ⟦Complex.normSq⟧ ∘ f = Complex.normSq ∘ (-f))]\n    exact"
+   },
+   {
+    "row": 15782,
+    "thm": "AnalyticAt.harmonicAt_log_norm",
+    "const": "Complex.normSq",
+    "ctx": "act analyticAt_harmonicAt_log_normSq h₁f h₂f h₃f\n  · rw [(by aesop : Complex.normSq ∘ f = ⟦Complex.normSq⟧ ∘ (-f))]\n    exact analyticAt_harmonicA"
+   },
+   {
+    "row": 104449,
+    "thm": "InnerProductSpace.HarmonicOnNhd.exists_analyticOnNhd_ball_re_eq",
+    "const": "Complex.reCLM",
+    "ctx": ") (𝕜' := ℂ)\n  use F, h₁F.analyticOnNhd isOpen_ball\n  rw [(by aesop : (fun z ↦ (F z).re) = ⟦Complex.reCLM⟧ ∘ F)]\n  intro x hx\n  apply (convex_ball"
+   },
+   {
+    "row": 140322,
+    "thm": "MeromorphicOn.intervalIntegrable_log",
+    "const": "Real.log",
+    "ctx": ":= by\n  rw [(by aesop : ⟦log⟧ ∘ f = (log ‖f ·‖))]\n  exact hf.interval"
+   }
+  ],
+  "Lean.Parser.Tactic.intro": [
+   {
+    "row": 229328,
+    "thm": "csInf_eq_iff",
+    "const": "rfl",
+    "ctx": ":= by\n  have : OrderBot α := WellFoundedLT.toOrderBot α\n  constructor\n  · intro ⟦rfl⟧\n    exact ⟨csInf_mem hs, fun _ ↦ csInf_"
+   },
+   {
+    "row": 222964,
+    "thm": "LinearMap.IsSymmetric.card_filter_unsortedEigenvalues_eq",
+    "const": "rfl",
+    "ctx": "Eigenvalue_iff.not_left.mp hμ, finrank_bot, Finset.card_filter_eq_zero_iff]\n    intro i _ ⟦rfl⟧\n    exact hμ (hT.hasEigenvalue_unsorted"
+   },
+   {
+    "row": 82449,
+    "thm": "Fin.ne_last_of_ne_last_of_le",
+    "const": "rfl",
+    "ctx": ":= by\n  intro ⟦rfl⟧\n  exact Nat.not_lt_of_le hab (lt_last_i"
+   },
+   {
+    "row": 148839,
+    "thm": "Multiset.powerset_eq_singleton_zero_iff",
+    "const": "rfl",
+    "ctx": "where\n  mpr := by\n    intro ⟦rfl⟧\n    exact powerset_zero\n  mp powerset :"
+   },
+   {
+    "row": 149520,
+    "thm": "MvPolynomial.coeff_killCompl",
+    "const": "rfl",
+    "ctx": " h]\n    · simp? says simp only [coeff_zero, coeff_monomial, right_eq_ite_iff]\n      intro ⟦rfl⟧\n      contrapose! h\n      apply subset_"
+   },
+   {
+    "row": 156830,
+    "thm": "NumberField.Embeddings.pow_eq_one_of_norm_eq_one",
+    "const": "rfl",
+    "ctx": ":= by\n  apply pow_eq_one_of_norm_le_one K A _ hxi fun φ ↦ le_of_eq <| hx φ\n  intro ⟦rfl⟧\n  simp_rw [map_zero, norm_zero, zero_ne"
+   }
+  ],
+  "Lean.Parser.Term.proj": [
+   {
+    "row": 31019,
+    "thm": "CategoryTheory.Functor.relativelyRepresentable.of_diag",
+    "const": "CategoryTheory.Functor.inv",
+    "ctx": "y\n  rw [(by cat_disch : Limits.diag X = pullback.lift (𝟙 X) (𝟙 X) ≫ (prodIsoPullback X X).⟦inv⟧)] at h\n  intro a' g'\n  obtain ⟨_, ⟨left"
+   },
+   {
+    "row": 30991,
+    "thm": "CategoryTheory.Functor.relativelyRepresentable.diag_of_map_from_obj",
+    "const": "CategoryTheory.Functor.inv",
+    "ctx": "y\n  rw [(by cat_disch : Limits.diag X = pullback.lift (𝟙 X) (𝟙 X) ≫ (prodIsoPullback X X).⟦inv⟧)]\n  suffices F.relativelyRepresentable "
+   },
+   {
+    "row": 122845,
+    "thm": "List.mul_prod_eraseIdx",
+    "const": "List.length",
+    "ctx": ":= by\n  rw [← prod_insertIdx (by grind : i ≤ (l.eraseIdx i).⟦length⟧) (fun a' a'_mem =>\n      hcomm a' (by r"
+   },
+   {
+    "row": 238702,
+    "thm": "isClosed_iUnion_closure_singleton_of_not_tendsto",
+    "const": "Finite",
+    "ctx": "uently_atTop.2 fun a => ?_\n      have := (Filter.eventually_all_finite (by simp : (Iic a).⟦Finite⟧)).2 fun i hi => hm i\n      simp only [m"
+   },
+   {
+    "row": 180470,
+    "thm": "Real.integral_rpow_mul_exp_neg_mul_Ioi",
+    "const": "Complex.re",
+    "ctx": "fReal_div]\n  convert! integral_cpow_mul_exp_neg_mul_Ioi (by rwa [ofReal_re] : 0 < (a : ℂ).⟦re⟧) hr\n  refine integral_ofReal.symm.trans"
+   },
+   {
+    "row": 237538,
+    "thm": "integral_gaussian",
+    "const": "Complex.re",
+    "ctx": "ap, ofReal_div]\n  convert! integral_gaussian_sq_complex (by rwa [ofReal_re] : 0 < (b : ℂ).⟦re⟧) with _ x\n  rw [ofReal_exp, ofReal_mul,"
+   }
+  ],
+  "Lean.Parser.Term.explicitUniv": [
+   {
+    "row": 46186,
+    "thm": "CategoryTheory.Presheaf.isSheaf_iff_of_isGeneratedByOneHypercovers",
+    "const": "CategoryTheory.Presheaf.w",
+    "ctx": ":= by\n  simpa using GrothendieckTopology.OneHypercoverFamily.isSheaf_iff.{⟦w⟧} ⊤ P\n\nend Presheaf\n\nend CategoryTheory\n"
+   }
+  ],
+  "«term_=_»": [
+   {
+    "row": 192829,
+    "thm": "Set.isCompl_range_some_none",
+    "const": "Option.none",
+    "ctx": ":=\n  IsCompl.of_le (fun _ ⟨⟨_, ha⟩, (hn : _ = ⟦none⟧)⟩ => Option.some_ne_none _ (ha.trans hn"
+   },
+   {
+    "row": 229991,
+    "thm": "differentiableWithinAt_complex_iff_differentiableWithinAt_real",
+    "const": "Complex.I",
+    "ctx": "ctScalars_fderivWithin ℝ hs, ContinuousLinearMap.coe_restrictScalars']\n    rw [(by simp : ⟦I⟧ = I • 1), (fderivWithin ℂ f s x).map_sm"
+   },
+   {
+    "row": 139865,
+    "thm": "MeasureTheory.unifIntegrable_of'",
+    "const": "Set.univ",
+    "ctx": " ext; simp [le_or_gt] :\n            { x : α | C ≤ ‖f i x‖₊ } ∪ { x : α | ‖f i x‖₊ < C } = ⟦Set.univ⟧),\n          Set.inter_univ]\n      · ref"
+   },
+   {
+    "row": 201246,
+    "thm": "Stream'.Seq.notMem_nil",
+    "const": "Option.none",
+    "ctx": ":= fun ⟨_, (h : some a = ⟦none⟧)⟩ => by injection h\n\ntheorem mem_cons ("
+   }
+  ],
+  "Lean.Parser.Command.openScoped": [
+   {
+    "row": 58480,
+    "thm": "Commute.cfcHom",
+    "const": "ContinuousFunctionalCalculus",
+    "ctx": ":= by\n  open scoped ⟦ContinuousFunctionalCalculus⟧ in\n  induction f using ContinuousMap.in"
+   },
+   {
+    "row": 58484,
+    "thm": "Commute.cfcₙHom",
+    "const": "NonUnitalContinuousFunctionalCalculus",
+    "ctx": ":= by\n  open scoped ⟦NonUnitalContinuousFunctionalCalculus⟧ in\n  induction f using ContinuousMapZer"
+   },
+   {
+    "row": 251656,
+    "thm": "tendsto_cfc_fun",
+    "const": "ContinuousFunctionalCalculus",
+    "ctx": ":= by\n  open scoped ⟦ContinuousFunctionalCalculus⟧ in\n  obtain (rfl | hl) := l.eq_or_neBot"
+   },
+   {
+    "row": 228780,
+    "thm": "continuous_cfcHomSuperset_left",
+    "const": "ContinuousFunctionalCalculus",
+    "ctx": ":= by\n  open scoped ⟦ContinuousFunctionalCalculus⟧ in\n  have : CompactSpace s := by rwa [i"
+   },
+   {
+    "row": 251657,
+    "thm": "tendsto_cfcₙ_fun",
+    "const": "NonUnitalContinuousFunctionalCalculus",
+    "ctx": ":= by\n  open scoped ⟦NonUnitalContinuousFunctionalCalculus⟧ in\n  obtain (rfl | hl) := l.eq_or_neBot"
+   },
+   {
+    "row": 239124,
+    "thm": "isFiniteLength_iff_isNoetherian_isArtinian",
+    "const": "IsSimpleOrder",
+    "ctx": ":=\n  open scoped ⟦IsSimpleOrder⟧ in\n  ⟨fun h ↦ h.rec (fun {M} _ _ _ ↦ ⟨i"
+   }
+  ],
+  "«term_•_»": [
+   {
+    "row": 229991,
+    "thm": "differentiableWithinAt_complex_iff_differentiableWithinAt_real",
+    "const": "Complex.I",
+    "ctx": "alars_fderivWithin ℝ hs, ContinuousLinearMap.coe_restrictScalars']\n    rw [(by simp : I = ⟦I⟧ • 1), (fderivWithin ℂ f s x).map_smul]\n"
+   }
+  ],
+  "Lean.Parser.Term.explicit": [
+   {
+    "row": 68214,
+    "thm": "ConvexOn.univ_sSup_of_countable_affine_eq",
+    "const": "Set.mem_univ",
+    "ctx": " := exists_affine_le_of_lt (𝕜 := 𝕜) (@mem_univ E 0)\n        (by grind : φ 0 - 1 < φ (⟨0, @⟦mem_univ⟧ E 0⟩ : univ)) isClosed_univ\n        (lo"
+   },
+   {
+    "row": 88102,
+    "thm": "Finset.sort_nodup",
+    "const": "Multiset.Nodup",
+    "ctx": ":=\n  (by rw [sort_eq]; exact s.2 : @⟦Multiset.Nodup⟧ α (sort s r))\n\n@[simp]\ntheorem sort_toF"
+   }
+  ],
+  "Mathlib.Tactic.filterUpwards": [
+   {
+    "row": 141620,
+    "thm": "ModularFormClass.qExpansion_isBigO",
+    "const": "rfl",
+    "ctx": ", eventually_comap]\n  use C\n  filter_upwards [eventually_le_nhds zero_lt_one] with _ hτ τ ⟦rfl⟧\n  refine (hC τ).trans (le_of_eq ?_)\n  r"
+   }
+  ],
+  "Lean.Parser.Tactic.rwRule": [
+   {
+    "row": 245383,
+    "thm": "neg_one_zpow_eq_ite",
+    "const": "neg_one_pow_eq_ite",
+    "ctx": ":= by\n  obtain ⟨n, _⟩ := n.eq_nat_or_neg\n  aesop (add safe (by rw [⟦neg_one_pow_eq_ite⟧]))\n\nend DivisionMonoid\n\nsection CharTwo"
+   },
+   {
+    "row": 105067,
+    "thm": "Int.fib_neg",
+    "const": "Int.fib_neg_natCast",
+    "ctx": ":= by\n  obtain ⟨n, _⟩ := n.eq_nat_or_neg\n  aesop (add safe (by rw [⟦fib_neg_natCast⟧]))\n\ntheorem coe_fib_neg (n : ℤ) : (fib "
+   },
+   {
+    "row": 104927,
+    "thm": "Int.coe_fib_neg",
+    "const": "Int.fib_neg",
+    "ctx": ":= by\n  aesop (add safe (by rw [⟦fib_neg⟧, neg_one_zpow_eq_ite]))\n\ntheorem fib_ad"
+   },
+   {
+    "row": 104927,
+    "thm": "Int.coe_fib_neg",
+    "const": "neg_one_zpow_eq_ite",
+    "ctx": ":= by\n  aesop (add safe (by rw [fib_neg, ⟦neg_one_zpow_eq_ite⟧]))\n\ntheorem fib_add_two (n : ℤ) : fib ("
+   }
+  ],
+  "Lean.Parser.Command.openSimple": [
+   {
+    "row": 213441,
+    "thm": "TotallyBounded.nhds_vietoris_le_nhds_hausdorff",
+    "const": "UniformSpace",
+    "ctx": ":= by\n  open ⟦UniformSpace⟧ TopologicalSpace.vietoris in\n  simp_rw "
+   },
+   {
+    "row": 213441,
+    "thm": "TotallyBounded.nhds_vietoris_le_nhds_hausdorff",
+    "const": "TopologicalSpace.vietoris",
+    "ctx": ":= by\n  open UniformSpace ⟦TopologicalSpace.vietoris⟧ in\n  simp_rw [nhds_eq_comap_uniformity,"
+   },
+   {
+    "row": 250351,
+    "thm": "stabilizer_isOpen_of_isIntegral",
+    "const": "IntermediateField",
+    "ctx": ":= by\n  open ⟦IntermediateField⟧ in\n  let E := adjoin K {x}\n  have hL : "
+   }
+  ],
+  "Lean.Parser.Tactic.simpLemma": [
+   {
+    "row": 222857,
+    "thm": "faaDiBruno_aux2",
+    "const": "OrderedFinpartition.extend",
+    "ctx": ":= by\n  ext e v\n  simp? [⟦OrderedFinpartition.extend⟧, extendMiddle, applyOrderedFinpartition"
+   },
+   {
+    "row": 222857,
+    "thm": "faaDiBruno_aux2",
+    "const": "OrderedFinpartition.extendMiddle",
+    "ctx": ":= by\n  ext e v\n  simp? [OrderedFinpartition.extend, ⟦extendMiddle⟧, applyOrderedFinpartition_apply] says\n "
+   },
+   {
+    "row": 222857,
+    "thm": "faaDiBruno_aux2",
+    "const": "OrderedFinpartition.applyOrderedFinpartition_apply",
+    "ctx": ":= by\n  ext e v\n  simp? [OrderedFinpartition.extend, extendMiddle, ⟦applyOrderedFinpartition_apply⟧] says\n    simp only [OrderedFinpartitio"
+   },
+   {
+    "row": 100356,
+    "thm": "HomologicalComplex.mapBifunctorMapHomotopy.comm₁",
+    "const": "HomologicalComplex₂.total_d",
+    "ctx": ":= by\n  ext i₁ i₂ h\n  simp? [⟦HomologicalComplex₂.total_d⟧, h₁.comm i₁, dFrom, fromNext, toPrev, d"
+   },
+   {
+    "row": 100356,
+    "thm": "HomologicalComplex.mapBifunctorMapHomotopy.comm₁",
+    "const": "HomologicalComplex.dFrom",
+    "ctx": ":= by\n  ext i₁ i₂ h\n  simp? [HomologicalComplex₂.total_d, h₁.comm i₁, ⟦dFrom⟧, fromNext, toPrev, dTo] says\n    simp o"
+   },
+   {
+    "row": 100356,
+    "thm": "HomologicalComplex.mapBifunctorMapHomotopy.comm₁",
+    "const": "fromNext",
+    "ctx": ":= by\n  ext i₁ i₂ h\n  simp? [HomologicalComplex₂.total_d, h₁.comm i₁, dFrom, ⟦fromNext⟧, toPrev, dTo] says\n    simp only [ι_map"
+   }
+  ],
+  "«term-_»": [
+   {
+    "row": 101829,
+    "thm": "HurwitzZeta.jacobiTheta₂'_functional_equation'",
+    "const": "Complex.I",
+    "ctx": ",\n    (by rw [cpow_one, ← div_div, div_self (neg_ne_zero.mpr I_ne_zero)] :\n      1 / τ = -⟦I⟧ / (-I * τ) ^ (1 : ℂ)), div_mul_div_comm"
+   },
+   {
+    "row": 101829,
+    "thm": "HurwitzZeta.jacobiTheta₂'_functional_equation'",
+    "const": "Complex.I",
+    "ctx": "(by rw [cpow_one, ← div_div, div_self (neg_ne_zero.mpr I_ne_zero)] :\n      1 / τ = -I / (-⟦I⟧ * τ) ^ (1 : ℂ)), div_mul_div_comm,\n    "
+   }
+  ],
+  "«term_^_»": [
+   {
+    "row": 101831,
+    "thm": "HurwitzZeta.oddKernel_def'",
+    "const": "Complex.I",
+    "ctx": "rnel_def, jacobiTheta₂'', ← mul_assoc ↑a I x,\n    (by ring : ↑π * I * ↑a ^ 2 * (I * ↑x) = ⟦I⟧ ^ 2 * ↑π * ↑a ^ 2 * x), I_sq, neg_one_m"
+   }
+  ],
+  "Set.«term_⁻¹'_»": [
+   {
+    "row": 138584,
+    "thm": "MeasureTheory.measurable_inclusion_predictable",
+    "const": "Subtype.val",
+    "ctx": "w [(by grind : (fun (p : Set.Iic i × Ω) ↦ ((p.1 : ι), p.2)) ⁻¹' Set.Ioi j ×ˢ A\n        = (⟦Subtype.val⟧ ⁻¹' (Set.Ioc j i)) ×ˢ A)]\n      exact ("
+   }
+  ],
+  "Mathlib.Tactic.Contrapose.contrapose": [
+   {
+    "row": 223311,
+    "thm": "Nat.Partition.aux_prod_coeff_eq_zero_of_notMem_range",
+    "const": "rfl",
+    "ctx": "↔ i ≠ 0 ∧ i ≤ g i := by\n    refine ⟨fun h ↦ ⟨?_, ?_⟩, by grind⟩\n    · contrapose hs0 with ⟦rfl⟧\n      exact mem_of_subset (mem_finsuppA"
+   }
+  ],
+  "Lean.Parser.Tactic.grindLemma": [
+   {
+    "row": 170979,
+    "thm": "PowerSeries.derivative_subst",
+    "const": "Finset.HasAntidiagonal.mem_antidiagonal",
+    "ctx": "eff_coe, coeff_trunc]\n  exact finsum_congr fun d ↦ by split_ifs <;> simp (disch := grind [⟦Finset.mem_antidiagonal⟧]) [hm]\n\nsection deprecated\n\nvariable [C"
+   }
+  ],
+  "Aesop.Frontend.Parser.ruleSetSpec": [
+   {
+    "row": 209203,
+    "thm": "Sym2.other_spec'",
+    "const": "Sym2",
+    "ctx": ":= by\n  induction z\n  aesop (add norm unfold [Sym2.rec, Quot.rec]) (rule_sets := [⟦Sym2⟧])\n\n@[simp]\ntheorem other_eq_other' [Dec"
+   },
+   {
+    "row": 209198,
+    "thm": "Sym2.other_invol'",
+    "const": "Sym2",
+    "ctx": ":= by\n  induction z\n  aesop (rule_sets := [⟦Sym2⟧]) (add norm unfold [Sym2.rec, Quot.rec]"
+   }
+  ],
+  "Mathlib.Meta.SetNotationForOrder.subsetStx'": [
+   {
+    "row": 237560,
+    "thm": "integral_log_sin_zero_pi_div_two",
+    "const": "Set.univ",
+    "ctx": "congr_codiscreteWithin\n      apply Filter.codiscreteWithin_mono (by tauto : Ι 0 (π / 2) ⊆ ⟦Set.univ⟧)\n      have t₀ : sin ⁻¹' {0}ᶜ ∈ Filter."
+   },
+   {
+    "row": 223069,
+    "thm": "circleAverage_log_norm_sub_const₁_integral",
+    "const": "Set.univ",
+    "ctx": "apply integral_congr_codiscreteWithin\n    apply codiscreteWithin_mono (by tauto : Ι 0 π ⊆ ⟦Set.univ⟧)\n    have : AnalyticOnNhd ℝ (4 * sin · "
+   }
+  ]
+ }
+}

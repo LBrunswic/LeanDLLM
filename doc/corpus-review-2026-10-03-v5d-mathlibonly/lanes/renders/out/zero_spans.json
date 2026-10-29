@@ -1,0 +1,344 @@
+{
+ "counts": {
+  "sig|constant_free_type|class": 325,
+  "sig|constant_free_type|def": 371,
+  "sig|constant_free_type|inductive": 159,
+  "sig|constant_free_type|opaque": 2,
+  "sig|constant_free_type|quot": 1,
+  "sig|constant_free_type|structure": 353,
+  "sig|constant_free_type|theorem": 4,
+  "sig|type_has_constants|def": 3,
+  "sig|type_has_constants|inductive": 2,
+  "sig|type_has_constants|theorem": 4,
+  "stmt|constant_free_type|theorem": 6
+ },
+ "examples": {
+  "sig|constant_free_type|structure": [
+   [
+    195,
+    "AList",
+    0,
+    "{x₀ : Type u} (x₁ : x₀ → Type v) : Type (max u v)",
+    []
+   ],
+   [
+    843,
+    "AbstractSimplicialComplex",
+    0,
+    "(x₀ : Type u_1) : Type u_1",
+    []
+   ],
+   [
+    3204,
+    "AddCommGrpCat",
+    0,
+    ": Type (u + 1)",
+    []
+   ],
+   [
+    3721,
+    "AddCommMonCat",
+    0,
+    ": Type (u + 1)",
+    []
+   ],
+   [
+    6295,
+    "AddGrpCat",
+    0,
+    ": Type (u + 1)",
+    []
+   ]
+  ],
+  "sig|constant_free_type|def": [
+   [
+    343,
+    "Ab",
+    0,
+    ": Type (u_1 + 1)",
+    []
+   ],
+   [
+    3699,
+    "AddCommGrpMax",
+    0,
+    ": Type ((max u1 u2) + 1)",
+    []
+   ],
+   [
+    3700,
+    "AddCommGrpMaxAux",
+    0,
+    ": Type ((max u1 u2) + 1)",
+    []
+   ],
+   [
+    6549,
+    "AddGrpMax",
+    0,
+    ": Type ((max u1 u2) + 1)",
+    []
+   ],
+   [
+    9770,
+    "AddOpposite",
+    0,
+    "(x₀ : Type u_3) : Type u_3",
+    []
+   ]
+  ],
+  "sig|constant_free_type|inductive": [
+   [
+    905,
+    "Acc",
+    0,
+    "{x₀ : Sort u} (x₁ : x₀ → x₀ → Prop) : x₀ → Prop",
+    []
+   ],
+   [
+    37241,
+    "Alignment",
+    0,
+    ": Type",
+    []
+   ],
+   [
+    46575,
+    "BinaryTree",
+    0,
+    "(x₀ : Type u) : Type u",
+    []
+   ],
+   [
+    48778,
+    "Bool",
+    0,
+    ": Type",
+    []
+   ],
+   [
+    56619,
+    "CartanMatrix.Generators",
+    0,
+    "(x₀ : Type v) : Type v",
+    []
+   ]
+  ],
+  "sig|constant_free_type|class": [
+   [
+    1431,
+    "Add",
+    0,
+    "(x₀ : Type u) : Type u",
+    []
+   ],
+   [
+    2318,
+    "AddCancelCommMonoid",
+    0,
+    "(x₀ : Type u) : Type u",
+    []
+   ],
+   [
+    2337,
+    "AddCancelMonoid",
+    0,
+    "(x₀ : Type u) : Type u",
+    []
+   ],
+   [
+    2899,
+    "AddCommGroup",
+    0,
+    "(x₀ : Type u) : Type u",
+    []
+   ],
+   [
+    3179,
+    "AddCommGroupWithOne",
+    0,
+    "(x₀ : Type u) : Type u",
+    []
+   ]
+  ],
+  "stmt|constant_free_type|theorem": [
+   [
+    43889,
+    "BAll.imp_left",
+    0,
+    "{x₀ : Sort u_1} {x₁ x₂ x₃ : x₀ → Prop} (h₀ : ∀ (x₄ : x₀), x₂ x₄ → x₃ x₄)\n  (h₁ : ∀ (x₅ : x₀), x₃ x₅ → x₁ x₅) (x₆ : x₀) (h₂ : x₂ x₆) : x₁ x₆",
+    []
+   ],
+   [
+    43890,
+    "BAll.imp_right",
+    0,
+    "{x₀ : Sort u_1} {x₁ : x₀ → Prop} {x₂ x₄ : (x₅ : x₀) → x₁ x₅ → Prop}\n  (h₀ : ∀ (x₆ : x₀) (h₁ : x₁ x₆), x₂ x₆ h₁ → x₄ x₆ h₁) (h₂ : ∀ (x₇ : x₀) (h₃ : x₁ x₇), x₂ x₇",
+    []
+   ],
+   [
+    338770,
+    "Mathlib.Tactic.GCongr.imp_mono",
+    0,
+    "{x₀ x₁ x₂ x₃ : Prop} (h₀ : x₂ → x₀) (h₁ : x₂ → x₁ → x₃) :\n  (x₀ → x₁) → x₂ → x₃",
+    []
+   ],
+   [
+    716460,
+    "forall₂_imp",
+    0,
+    "{x₀ : Sort u_1} {x₁ : x₀ → Sort u_2} {x₂ x₄ : (x₅ : x₀) → x₁ x₅ → Prop}\n  (h₀ : ∀ (x₆ : x₀) (x₇ : x₁ x₆), x₂ x₆ x₇ → x₄ x₆ x₇) :\n  (∀ (x₈ : x₀) (x₉ : x₁ x₈), x₂",
+    []
+   ],
+   [
+    716466,
+    "forall₃_imp",
+    0,
+    "{x₀ : Sort u_1} {x₁ : x₀ → Sort u_2} {x₂ : (x₃ : x₀) → x₁ x₃ → Sort u_3}\n  {x₄ x₇ : (x₈ : x₀) → (x₉ : x₁ x₈) → x₂ x₈ x₉ → Prop}\n  (h₀ : ∀ (x₁₀ : x₀) (x₁₁ : x₁ x",
+    []
+   ]
+  ],
+  "sig|type_has_constants|theorem": [
+   [
+    136881,
+    "Classical.axiomOfChoice",
+    0,
+    "{x₀ : Sort u} {x₁ : x₀ → Sort v} {x₂ : (x₃ : x₀) → x₁ x₃ → Prop}\n  (h₀ : ∀ (x₄ : x₀), ∃ (x₅ : x₁ x₄), x₂ x₄ x₅) :\n  ∃ (x₆ : (x₇ : x₀) → x₁ x₇), ∀ (x₈ : x₀), x₂ ",
+    [
+     "Exists"
+    ]
+   ],
+   [
+    181178,
+    "Exists.elim",
+    0,
+    "{x₀ : Sort u} {x₁ : x₀ → Prop} {x₂ : Prop} (h₀ : ∃ (x₃ : x₀), x₁ x₃)\n  (h₁ : ∀ (x₄ : x₀), x₁ x₄ → x₂) : x₂",
+    [
+     "Exists"
+    ]
+   ],
+   [
+    181180,
+    "Exists.imp",
+    0,
+    "{x₀ : Sort u_1} {x₁ x₂ : x₀ → Prop} (h₀ : ∀ (x₃ : x₀), x₁ x₃ → x₂ x₃) :\n  (∃ (x₄ : x₀), x₁ x₄) → ∃ (x₅ : x₀), x₂ x₅",
+    [
+     "Exists"
+    ]
+   ],
+   [
+    181181,
+    "Exists.imp'",
+    0,
+    "{x₀ : Sort u_2} {x₁ : x₀ → Prop} {x₂ : Sort u_1} {x₃ : x₂ → Prop}\n  (x₄ : x₀ → x₂) (h₀ : ∀ (x₅ : x₀), x₁ x₅ → x₃ (x₄ x₅)) : (∃ (x₆ : x₀), x₁ x₆) → ∃ (x₇ : x₂), ",
+    [
+     "Exists"
+    ]
+   ]
+  ],
+  "sig|type_has_constants|def": [
+   [
+    136892,
+    "Classical.choose",
+    0,
+    "{x₀ : Sort u} {x₁ : x₀ → Prop} (h₀ : ∃ (x₂ : x₀), x₁ x₂) : x₀",
+    [
+     "Exists"
+    ]
+   ],
+   [
+    181174,
+    "Exists.choose",
+    0,
+    "{x₀ : Sort u_1} {x₁ : x₀ → Prop} (h₀ : ∃ (x₂ : x₀), x₁ x₂) : x₀",
+    [
+     "Exists"
+    ]
+   ],
+   [
+    412583,
+    "PSigma.SkipLeft",
+    0,
+    "(x₀ : Type u) {x₁ : Type v} (x₂ : x₁ → x₁ → Prop) :\n  (_ : x₀) ×' x₁ → (_ : x₀) ×' x₁ → Prop",
+    [
+     "PSigma"
+    ]
+   ]
+  ],
+  "sig|constant_free_type|theorem": [
+   [
+    272258,
+    "Lean.Grind.nestedProof",
+    0,
+    "(x₀ : Prop) {h₀ : x₀} : x₀",
+    []
+   ],
+   [
+    716405,
+    "forall_imp",
+    0,
+    "{x₀ : Sort u_1} {x₁ x₂ : x₀ → Prop} (h₀ : ∀ (x₃ : x₀), x₁ x₃ → x₂ x₃) :\n  (∀ (x₄ : x₀), x₁ x₄) → ∀ (x₅ : x₀), x₂ x₅",
+    []
+   ],
+   [
+    720004,
+    "imp_imp_imp",
+    0,
+    "{x₀ x₁ x₂ x₃ : Prop} (h₀ : x₂ → x₀) (h₁ : x₁ → x₃) : (x₀ → x₁) → x₂ → x₃",
+    []
+   ],
+   [
+    720005,
+    "imp_intro",
+    0,
+    "{x₀ x₁ : Prop} (h₀ : x₀) : x₁ → x₀",
+    []
+   ]
+  ],
+  "sig|constant_free_type|opaque": [
+   [
+    308325,
+    "Lean.opaqueId",
+    0,
+    "{x₀ : Sort u} (x₁ : x₀) : x₀",
+    []
+   ],
+   [
+    335573,
+    "Mathlib.Meta.SetNotationForOrder.SubsetElabAux",
+    0,
+    "{x₀ : Type u} : x₀ → x₀ → Prop",
+    []
+   ]
+  ],
+  "sig|type_has_constants|inductive": [
+   [
+    412577,
+    "PSigma.RevLex",
+    0,
+    "{x₀ : Sort u} {x₁ : Sort v} (x₂ : x₀ → x₀ → Prop) (x₃ : x₁ → x₁ → Prop) :\n  (_ : x₀) ×' x₁ → (_ : x₀) ×' x₁ → Prop",
+    [
+     "PSigma"
+    ]
+   ],
+   [
+    475931,
+    "Sigma.Lex",
+    0,
+    "{x₀ : Type u_1} {x₁ : x₀ → Type u_2} (x₂ : x₀ → x₀ → Prop)\n  (x₃ : (x₄ : x₀) → x₁ x₄ → x₁ x₄ → Prop) : (x₆ : x₀) × x₁ x₆ → (x₆ : x₀) × x₁ x₆ → Prop",
+    [
+     "Sigma"
+    ]
+   ]
+  ],
+  "sig|constant_free_type|quot": [
+   [
+    440949,
+    "Quot",
+    0,
+    "{x₀ : Sort u} (x₁ : x₀ → x₀ → Prop) : Sort u",
+    []
+   ]
+  ]
+ }
+}

@@ -1,0 +1,376 @@
+{
+ "rows": [
+  {
+   "key": "v5e.cst2k_round_trip_frac",
+   "measured": 1.0,
+   "target": 1.0,
+   "op": "==",
+   "n": 620672,
+   "source": "tools/measure/cst2k_release.py measure; artifact e0e67e4c7047112c",
+   "detail": "byte-exact text -> symbols -> ids -> text, every text the tokenizer encodes (every render with text, every ok proof; refusals counted apart); a term-family stream: symbols -> ids -> symbols, identical",
+   "by_stream": {
+    "proof": {
+     "n": 181642,
+     "round_trip": 181642
+    },
+    "render": {
+     "n": 345290,
+     "round_trip": 345290
+    },
+    "term": {
+     "n": 93740,
+     "round_trip": 93740
+    }
+   },
+   "verdict": "PASS"
+  },
+  {
+   "key": "v5e.cst2k_unk",
+   "measured": 0,
+   "target": 0,
+   "op": "==",
+   "source": "tools/measure/cst2k_release.py measure; artifact e0e67e4c7047112c",
+   "detail": "<unk> ids emitted; a symbol outside the base refuses its text instead",
+   "refusals": {
+    "proof:local_overflow": 2,
+    "proof:noncanonical_local": 948,
+    "proof:span_misaligned": 13,
+    "proof:undeclared_word": 3031,
+    "proof:unresolved_identifier": 348,
+    "proof:unseen_token": 28,
+    "render:literal_unsupported": 155,
+    "render:local_overflow": 58,
+    "render:span_misaligned": 2,
+    "render:undeclared_word": 14602,
+    "render:unresolved_identifier": 889,
+    "render:unseen_local": 70,
+    "render:unseen_token": 122
+   },
+   "verdict": "PASS"
+  },
+  {
+   "key": "v5e.cst2k_spelled_constants",
+   "measured": 0,
+   "target": 0,
+   "op": "==",
+   "source": "tools/measure/cst2k_release.py measure; artifact e0e67e4c7047112c; Article 1(c)'s resolver (scmd.data.compliance) on the decoded text, every name a sentinel, each hit attributed to the symbol it lands on",
+   "served_only": 0,
+   "hits_by_class": {
+    "token": 1297,
+    "notation_token": 390,
+    "label": 488,
+    "tactic": 6,
+    "local": 9
+   },
+   "exempt": {
+    "token": "a token of Lean's table, not an identifier",
+    "notation_token": "a scoped notation token of Lean's table, tagged notation by the database, in a print's root scope (D2: notation stays syntax)",
+    "tactic": "a tactic name at a tactic head (Article 1(a))",
+    "local": "a canonical local of the binder table (Article 4)",
+    "label": "D6",
+    "named_arg": "D6",
+    "case": "D6",
+    "option": "D6"
+   },
+   "verdict": "PASS"
+  },
+  {
+   "key": "v5e.cst2k_span_alignment_frac",
+   "measured": 0.9979880847739037,
+   "target": 0.995,
+   "op": ">=",
+   "n_spans": 255975,
+   "source": "tools/measure/cst2k_release.py measure; artifact e0e67e4c7047112c",
+   "separable_frac": 0.9999843734739721,
+   "verdict": "PASS"
+  },
+  {
+   "key": "v5e.cst2k_pure_parity",
+   "measured": true,
+   "frac": 1.0,
+   "target": true,
+   "op": "==",
+   "source": "tools/measure/cst2k_release.py measure; artifact e0e67e4c7047112c; HF tokenizers vs scmd.tok.cst.encode, token for token",
+   "verdict": "PASS"
+  },
+  {
+   "key": "v5e.cst2k_fit_text_certified",
+   "measured": true,
+   "target": true,
+   "op": "==",
+   "source": "tools/measure/cst2k_release.py measure; artifact e0e67e4c7047112c",
+   "detail": {
+    "violation": null,
+    "sha256_rederived": true,
+    "comment_free_checked": 15879042,
+    "n_texts": 15879042
+   },
+   "verdict": "PASS"
+  },
+  {
+   "key": "v5e.V",
+   "measured": 2560,
+   "report_only": true,
+   "source": "tools/measure/cst2k_release.py measure; artifact e0e67e4c7047112c",
+   "base": 1908,
+   "n_merges": 652,
+   "verdict": "REPORT"
+  }
+ ],
+ "lengths": {
+  "statement.served": {
+   "n": 148939,
+   "n_fit": {
+    "p50": 43,
+    "p90": 87,
+    "p99": 162,
+    "max": 612,
+    "sum": 7397504
+   },
+   "n_base": {
+    "p50": 76,
+    "p90": 150,
+    "p99": 269,
+    "max": 952,
+    "sum": 13000454
+   },
+   "n_ms16k": {
+    "p50": 57,
+    "p90": 122,
+    "p99": 236,
+    "max": 1249,
+    "sum": 10176169
+   },
+   "fit_over_base": 0.5690188973400467,
+   "fit_over_ms16k": 0.7269439019733261,
+   "median_fit_over_ms16k": 0.7368421052631579
+  },
+  "statement.held_served": {
+   "n": 14583,
+   "n_fit": {
+    "p50": 44,
+    "p90": 91,
+    "p99": 173,
+    "max": 581,
+    "sum": 747175
+   },
+   "n_base": {
+    "p50": 77,
+    "p90": 153,
+    "p99": 283,
+    "max": 699,
+    "sum": 1294616
+   },
+   "n_ms16k": {
+    "p50": 58,
+    "p90": 125,
+    "p99": 256,
+    "max": 1249,
+    "sum": 1017918
+   },
+   "fit_over_base": 0.577140248537018,
+   "fit_over_ms16k": 0.7340227798309884,
+   "median_fit_over_ms16k": 0.7476635514018691
+  },
+  "signature.served": {
+   "n": 112563,
+   "n_fit": {
+    "p50": 29,
+    "p90": 74,
+    "p99": 162,
+    "max": 661,
+    "sum": 4221500
+   },
+   "n_base": {
+    "p50": 54,
+    "p90": 127,
+    "p99": 262,
+    "max": 931,
+    "sum": 7467487
+   },
+   "n_ms16k": {
+    "p50": 42,
+    "p90": 111,
+    "p99": 258,
+    "max": 1412,
+    "sum": 6348859
+   },
+   "fit_over_base": 0.5653173550888003,
+   "fit_over_ms16k": 0.6649226262545759,
+   "median_fit_over_ms16k": 0.6739130434782609
+  },
+  "proof.served": {
+   "n": 181642,
+   "n_fit": {
+    "p50": 14,
+    "p90": 80,
+    "p99": 353,
+    "max": 3274,
+    "sum": 6446571
+   },
+   "n_base": {
+    "p50": 15,
+    "p90": 92,
+    "p99": 420,
+    "max": 3867,
+    "sum": 7469743
+   },
+   "n_ms16k": {
+    "p50": 14,
+    "p90": 77,
+    "p99": 341,
+    "max": 2709,
+    "sum": 6364990
+   },
+   "fit_over_base": 0.8630244708552891,
+   "fit_over_ms16k": 1.0128171450387196,
+   "median_fit_over_ms16k": 1.0
+  },
+  "proof.held_served": {
+   "n": 17743,
+   "n_fit": {
+    "p50": 19,
+    "p90": 145,
+    "p99": 647,
+    "max": 2823,
+    "sum": 1080621
+   },
+   "n_base": {
+    "p50": 21,
+    "p90": 169,
+    "p99": 772,
+    "max": 3395,
+    "sum": 1264757
+   },
+   "n_ms16k": {
+    "p50": 20,
+    "p90": 142,
+    "p99": 623,
+    "max": 2709,
+    "sum": 1071449
+   },
+   "fit_over_base": 0.8544099775688136,
+   "fit_over_ms16k": 1.0085603701156098,
+   "median_fit_over_ms16k": 0.9897959183673469
+  },
+  "term_target.served": {
+   "n": 36196,
+   "n_fit": {
+    "p50": 147,
+    "p90": 622,
+    "p99": 1732,
+    "max": 7629,
+    "sum": 9639362
+   },
+   "n_base": {
+    "p50": 446,
+    "p90": 1731,
+    "p99": 4237,
+    "max": 18577,
+    "sum": 27016238
+   },
+   "n_ms16k": {
+    "p50": 735,
+    "p90": 2824,
+    "p99": 6868,
+    "max": 28717,
+    "sum": 44220903
+   },
+   "fit_over_base": 0.3567988259505265,
+   "fit_over_ms16k": 0.2179820253783601,
+   "median_fit_over_ms16k": 0.20218579234972678
+  },
+  "term_target.held_served": {
+   "n": 3638,
+   "n_fit": {
+    "p50": 175,
+    "p90": 674,
+    "p99": 1596,
+    "max": 3847,
+    "sum": 1075578
+   },
+   "n_base": {
+    "p50": 521,
+    "p90": 1824,
+    "p99": 4115,
+    "max": 8150,
+    "sum": 2984480
+   },
+   "n_ms16k": {
+    "p50": 853,
+    "p90": 3011,
+    "p99": 6704,
+    "max": 13148,
+    "sum": 4901182
+   },
+   "fit_over_base": 0.3603904197716185,
+   "fit_over_ms16k": 0.21945277690157192,
+   "median_fit_over_ms16k": 0.20531400966183574
+  },
+  "term_slot.served": {
+   "n": 57544,
+   "n_fit": {
+    "p50": 133,
+    "p90": 570,
+    "p99": 1648,
+    "max": 11398,
+    "sum": 13990806
+   },
+   "n_base": {
+    "p50": 399,
+    "p90": 1592,
+    "p99": 4088,
+    "max": 22969,
+    "sum": 39114657
+   },
+   "n_ms16k": {
+    "p50": 659,
+    "p90": 2601,
+    "p99": 6694,
+    "max": 36424,
+    "sum": 64161447
+   },
+   "fit_over_base": 0.35768704299260506,
+   "fit_over_ms16k": 0.2180562729515748,
+   "median_fit_over_ms16k": 0.20454545454545456
+  }
+ },
+ "n_texts": 640940,
+ "n_encoded": 620672,
+ "tokenizer_id": "e0e67e4c7047112ce8df5a546e83afadb7b5ab041bd1a90e9cd1e30f52315b5d",
+ "stage": "fitted",
+ "database_id": "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a",
+ "elapsed_s": 493.3,
+ "argv": [
+  "tools/measure/cst2k_release.py",
+  "measure",
+  "--db",
+  "/data/scmd/scratch/v5e/ml/release-b5",
+  "--artifact",
+  "scmd/tok/artifacts/cst2k",
+  "--census",
+  "/data/scmd/tok/cst2k_v2/census",
+  "--fit-text",
+  "/data/scmd/scratch/v5e/view/fit-b5-o1/fit_text.txt",
+  "--out",
+  "/data/scmd/tok/cst2k_v2/measure",
+  "--workers",
+  "8",
+  "--term-streams",
+  "/data/scmd/tok/cst2k_v2/term_streams.jsonl",
+  "--view-splits",
+  "/data/scmd/scratch/v5e/view/v5e-ml-b5/splits.json"
+ ],
+ "fit_text": "/data/scmd/scratch/v5e/view/fit-b5-o1/fit_text.txt",
+ "term_streams": "/data/scmd/tok/cst2k_v2/term_streams.jsonl",
+ "split": {
+  "rule": "the view's splits.json: a row is train when it is train-side in every split; a constant's print goes with its row when it is a target, else train; a term stream likewise (a slot segment is train)",
+  "source": "/data/scmd/scratch/v5e/view/v5e-ml-b5/splits.json",
+  "sha256": "f6ab30c040265daa87dbaacfb5a1b14c0e793294b575d6db73c1f648de27c0d1",
+  "splits": [
+   "file",
+   "novel_premises"
+  ],
+  "status": "the view's split (O1 re-census, 2026-10-05)"
+ }
+}

@@ -1,0 +1,22 @@
+# row 105687  IntermediateField.Lifts.lt_iff  [ok / alpha]  module Mathlib.FieldTheory.Extension
+CHECK record: {"const": 239174, "err": "", "raw": "", "status": "alpha", "t": "check"}
+RENDER record form=stmt level=0 status=alpha tries=[[0, 'alpha']] err=''
+STMT len=395 ↑=0 @=0 ⋯=0 ✝=0 sorry=False «=0 _scmdb=False
+STMT-UNCOVERED identifiers: []
+ALIGN src_lines=3 proof_lines=3 shifted_lines=0 renames={'h': 'h₁'}
+  renames not in `renamed` (header parameters): {}
+  whitespace-only lines in proof: 0
+PROOF-UNCOVERED identifiers (0):
+OCC-NAME flagged (10) of 12 const occs:
+   50-128 '⟨fun h₁ ↦ ⟨h₁.1.1.lt_of_ne h₁.2, h₁.1.2⟩, fun h₁ ↦ ⟨⟨h₁.1.le, h₁.2⟩, h₁.1.ne⟩⟩' -> Iff.intro  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'ne, le_iff]\n  exact ⟨fun h₁ ↦ ⟨h₁.1.1.lt_of_ne h₁.2, h₁.1.2⟩, fun h₁ ↦ ⟨⟨h₁.1.le, h₁.2⟩, h₁.1.ne⟩⟩'»
+   60-90 '⟨h₁.1.1.lt_of_ne h₁.2, h₁.1.2⟩' -> Exists.intro  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«']\n  exact ⟨fun h₁ ↦ ⟨h₁.1.1.lt_of_ne h₁.2, h₁.1.2⟩, fun h₁ ↦ ⟨⟨h₁.1.le'»
+   64-65 '1' -> And.left  ['TEXT≠NAME', 'prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'exact ⟨fun h₁ ↦ ⟨h₁.1.1.lt_of_ne h₁.2, h₁'»
+   68-76 'lt_of_ne' -> LE.le.lt_of_ne  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'t ⟨fun h₁ ↦ ⟨h₁.1.1.lt_of_ne h₁.2, h₁.1.2⟩, fun '»
+   80-81 '2' -> And.right  ['TEXT≠NAME', 'prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'⟨h₁.1.1.lt_of_ne h₁.2, h₁.1.2⟩, fun h₁ ↦ '»
+   86-87 '1' -> And.left  ['TEXT≠NAME', 'prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'1.lt_of_ne h₁.2, h₁.1.2⟩, fun h₁ ↦ ⟨⟨h₁.1'»
+   101-127 '⟨⟨h₁.1.le, h₁.2⟩, h₁.1.ne⟩' -> And.intro  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«', h₁.1.2⟩, fun h₁ ↦ ⟨⟨h₁.1.le, h₁.2⟩, h₁.1.ne⟩⟩'»
+   102-117 '⟨h₁.1.le, h₁.2⟩' -> Exists.intro  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«' h₁.1.2⟩, fun h₁ ↦ ⟨⟨h₁.1.le, h₁.2⟩, h₁.1.ne⟩⟩'»
+   108-110 'le' -> LT.lt.le  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'2⟩, fun h₁ ↦ ⟨⟨h₁.1.le, h₁.2⟩, h₁.1.ne⟩⟩'»
+   124-126 'ne' -> LT.lt.ne  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'₁.1.le, h₁.2⟩, h₁.1.ne⟩⟩'»
+OVERLAPPING const occ spans: [((50, 128, 'Iff.intro'), (60, 90, 'Exists.intro')), ((60, 90, 'Exists.intro'), (64, 65, 'And.left')), ((101, 127, 'And.intro'), (102, 117, 'Exists.intro')), ((102, 117, 'Exists.intro'), (108, 110, 'LT.lt.le'))]
+PREMISES 10; named by a proof occurrence 8; not named in the text: ['congrArg', 'propext']

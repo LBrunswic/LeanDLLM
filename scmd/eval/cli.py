@@ -1395,7 +1395,8 @@ def _collate(assembled: Sequence[Any], pad_id: int, device: str,
 
     b = torch_collate(list(assembled), pad_id=pad_id,
                       dep_index=getattr(src, "dep_index", None),
-                      sig_index=getattr(src, "sig_index", None))
+                      sig_index=getattr(src, "sig_index", None),
+                      vocab_size=getattr(src, "vocab_size", None))
     keep = ("target", "target_mask", "proof", "proof_mask", "premise", "premise_len",
             "premise_mask")
     out = {k: b[k].to(device) for k in keep}
@@ -1704,6 +1705,13 @@ def build_parser() -> argparse.ArgumentParser:
     dt.add_argument("--decode-contract", default="", choices=("", "shard-vocab", "run-config"),
                   help="GAP-RUNS-016: acknowledge a deliberate model/shard vocabulary mismatch; see `ShardSource.check_contract`. Refused otherwise.")
     dt.set_defaults(func=cmd_denoise_trace)
+
+    # corpus v5e, `[S43f]`: population, draw, verify, floor, pointer emission, score.
+    from scmd.eval.v5e_cli import register as _register_v5e
+    _register_v5e(sub)
+    # V6 (WP-F): the in-loop held-out evaluator run offline over a run's checkpoints.
+    from scmd.eval.inloop_cli import register as _register_inloop
+    _register_inloop(sub)
 
     dp = sub.add_parser("data-path", help="resolve the pass directory (the Makefile uses this)")
     dp.add_argument("--file", default="")

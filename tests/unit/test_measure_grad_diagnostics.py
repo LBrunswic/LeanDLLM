@@ -82,6 +82,12 @@ def test_a_scheme_gradient_equals_training_on_that_objective():
     c = ref.draw(bt, t=torch.tensor([0.3, 0.5, 0.8]))
     for sch, obj in ((Scheme("w", "pad", pad_weight=0.1, pad_norm="weighted"),
                       MdlmObjective(p_tac=0.0, pad_weight=0.1, pad_norm="weighted")),
+                     (Scheme("k", "pad", pad_weight=0.1, pad_norm="content"),
+                      MdlmObjective(p_tac=0.0, pad_weight=0.1, pad_norm="content")),
+                     (Scheme("k1", "pad", pad_weight=1.0, pad_norm="content"),
+                      MdlmObjective(p_tac=0.0, pad_weight=1.0, pad_norm="content")),
+                     (Scheme("kc", "cart", cart_p=0.2, pad_norm="content"),
+                      MdlmObjective(p_tac=0.0, t_weight="cart", cart_p=0.2, pad_norm="content")),
                      (Scheme("c", "cart", cart_p=0.2),
                       MdlmObjective(p_tac=0.0, t_weight="cart", cart_p=0.2))):
         (raw, den), = scheme_gradients(m, ref, bt, params, [sch], corruption=c).values()
@@ -105,6 +111,75 @@ def test_the_tail_class_is_what_the_pad_weight_scales():
                             Scheme("w", "pad", pad_weight=0.25)], corruption=c)
     for gb, gt, gw in zip(out["base"][0], out["class:tail"][0], out["w"][0], strict=True):
         assert torch.allclose(gw, gb - 0.75 * gt, atol=1e-5)
+
+
+def test_the_content_norm_report_is_the_base_norm_scaled_by_the_denominator_ratio():
+    """`content_norm_report`: per step the two norms share the numerator, so
+    `‖g‖_content = ‖g‖_base · D_base / D_content` exactly, `D_content` is `Σ 1/t` over content and
+    pointer positions, and the medians are over steps. A tail-only micro-batch is counted."""
+    from scmd.eval.graddiag import content_norm_report
+    from scmd.model.objective import CLASS_CONTENT, CLASS_POINTER
+
+    m = tiny()
+    params = [p for _, p in named_trainable(m)]
+    obj = MdlmObjective(p_tac=0.0, seed=0)
+    steps = [[batch(10, b=2), batch(11, b=3)], [batch(12, b=3)], [batch(13, b=2), batch(14, b=2)]]
+    rep = content_norm_report(m, obj, steps, params, pad_weight=0.1)
+    assert rep["n_steps"] == 3 and rep["pad_weight"] == 0.1
+    for row in rep["per_step"]:
+        assert row["ratio"] == pytest.approx(row["d_base"] / row["d_content"])
+        assert row["grad_norm_preclip_content"] == pytest.approx(
+            row["grad_norm_preclip_base"] * row["ratio"], rel=1e-9)
+        assert row["ratio"] > 1.0
+    assert rep["median_ratio_d_base_over_d_content"] == sorted(
+        r["ratio"] for r in rep["per_step"])[1]
+    # D_content re-derived from the objective's own classes, same draws (the objective is seeded
+    # and re-instantiated, so the corruption sequence is the same).
+    obj2 = MdlmObjective(p_tac=0.0, seed=0)
+    want = []
+    for micros in steps:
+        d = 0.0
+        for b in micros:
+            s = obj2.score_positions(m, b)
+            keep = (s.classes == CLASS_CONTENT) | (s.classes == CLASS_POINTER)
+            d += float(s.base_weights[keep].double().sum())
+        want.append(d)
+    assert [r["d_content"] for r in rep["per_step"]] == pytest.approx(want, rel=1e-9)
+    assert rep["tail_only_micro"] == 0 and rep["n_steps_zero_content"] == 0
+    assert "pad:w=0.1:content" in {s.name for s in default_schemes()}
+    assert "pad:w=1:content" in {s.name for s in default_schemes()}
+
+
+def test_the_content_norm_ratio_is_a_property_of_the_labels_and_the_noise_draw_not_the_weights():
+    """WP-P2 (2026-10-25), checking the claim R8's A2 rescale rests on: `D_base` and `D_content`
+    are sums of `1/t` over masked positions, selected by the gold labels' classes
+    (`position_classes(y0, ...)`) and weighted by the corruption's `t` — the model's logits never
+    enter either. So two models with different weights give BITWISE the same denominators (and so
+    the same ratio) on the same batches under the same objective seed, while their pre-clip norms
+    differ; and the ratio does move with the noise draw (the objective seed), which is why
+    `pad_norm_content.py` seeds it from `--seed + checkpoint step` and records both."""
+    from scmd.eval.graddiag import content_norm_report
+
+    steps = [[batch(20, b=3), batch(21, b=2)], [batch(22, b=3)], [batch(23, b=2), batch(24, b=3)]]
+    reps = []
+    for perturb in (0.0, 0.5):
+        m = tiny()
+        with torch.no_grad():
+            g = torch.Generator().manual_seed(7)
+            for p in m.parameters():
+                p.add_(perturb * torch.randn(p.shape, generator=g, dtype=p.dtype))
+        params = [p for _, p in named_trainable(m)]
+        reps.append(content_norm_report(m, MdlmObjective(p_tac=0.0, seed=3), steps, params,
+                                        pad_weight=0.1))
+    a, b = reps
+    assert [(r["d_base"], r["d_content"]) for r in a["per_step"]] == \
+        [(r["d_base"], r["d_content"]) for r in b["per_step"]]
+    assert a["median_ratio_d_base_over_d_content"] == b["median_ratio_d_base_over_d_content"]
+    assert a["median_grad_norm_preclip"]["base"] != b["median_grad_norm_preclip"]["base"]
+    m = tiny()
+    other = content_norm_report(m, MdlmObjective(p_tac=0.0, seed=4), steps,
+                                [p for _, p in named_trainable(m)], pad_weight=0.1)
+    assert [r["d_base"] for r in other["per_step"]] != [r["d_base"] for r in a["per_step"]]
 
 
 # ── noise scale ──────────────────────────────────────────────────────────────────────────────────

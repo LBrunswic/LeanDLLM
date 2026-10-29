@@ -1,0 +1,24 @@
+{
+ "dup_rows": {
+  "row:not_written": 46,
+  "row:ok": 150,
+  "row:refused": 4
+ },
+ "dup_other_renders": 436,
+ "notation_front_rows_any": {
+  "row:not_written": 47,
+  "row:ok": 550,
+  "row:refused": 3
+ },
+ "notation_front_rows_nc11_visible": {
+  "row:not_written": 16,
+  "row:ok": 297,
+  "row:refused": 3
+ },
+ "notation_front_other_renders": 22,
+ "dup_or_front_rows": {
+  "row:not_written": 93,
+  "row:refused": 7,
+  "row:ok": 700
+ }
+}

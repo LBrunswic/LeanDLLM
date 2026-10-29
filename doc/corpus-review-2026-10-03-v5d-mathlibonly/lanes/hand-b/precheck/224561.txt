@@ -1,0 +1,45 @@
+# row 224561  _private.Mathlib.RingTheory.WittVector.Basic.0.WittVector.ghostFun_one  [refused / elab_error]  module Mathlib.RingTheory.WittVector.Basic
+CHECK record: {"const": 683481, "err": "Unknown constant `R✝`", "raw": "elab_error", "status": "elab_error", "t": "check", "tags": []}
+RENDER record form=stmt level=3 status=alpha tries=[[0, 'elab_error'], [1, 'elab_error'], [2, 'elab_error'], [3, 'alpha']] err=''
+  render text: {x₀ : ℕ} {x₁ : Type u_1} [CommRing.{u_1} x₁] [Fact (Nat.Prime x₀)] :
+  Eq.{u_1 + 1} (WittVector.ghostFun.{u_1} (1 : WittVector.{u_1} x₀ x₁)) (1 : ℕ → x₁)
+STMT len=153 ↑=0 @=0 ⋯=0 ✝=0 sorry=False «=0 _scmdb=False
+STMT-UNCOVERED identifiers: []
+ALIGN src_lines=2 proof_lines=2 shifted_lines=0 renames={}
+  renames not in `renamed` (header parameters): {}
+  whitespace-only lines in proof: 0
+PROOF-UNCOVERED identifiers (0):
+OCC-NAME flagged (31) of 31 const occs:
+   8-28 'ghost_fun_tac 1, ![]' -> congr_fun  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\n  ghost_fun_tac 1, ![]'»
+   8-28 'ghost_fun_tac 1, ![]' -> congr_arg  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\n  ghost_fun_tac 1, ![]'»
+   8-28 'ghost_fun_tac 1, ![]' -> WittVector.peval  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\n  ghost_fun_tac 1, ![]'»
+   8-28 'ghost_fun_tac 1, ![]' -> wittStructureInt_prop  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\n  ghost_fun_tac 1, ![]'»
+   25-28 '![]' -> Matrix.vecEmpty  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'\n  ghost_fun_tac 1, ![]'»
+   8-28 'ghost_fun_tac 1, ![]' -> WittVector.wittZero  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\n  ghost_fun_tac 1, ![]'»
+   8-28 'ghost_fun_tac 1, ![]' -> OfNat.ofNat  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\n  ghost_fun_tac 1, ![]'»
+   8-28 'ghost_fun_tac 1, ![]' -> Zero.zero  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\n  ghost_fun_tac 1, ![]'»
+   8-28 'ghost_fun_tac 1, ![]' -> WittVector.wittOne  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\n  ghost_fun_tac 1, ![]'»
+   8-28 'ghost_fun_tac 1, ![]' -> One.one  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\n  ghost_fun_tac 1, ![]'»
+   8-28 'ghost_fun_tac 1, ![]' -> HAdd.hAdd  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\n  ghost_fun_tac 1, ![]'»
+   8-28 'ghost_fun_tac 1, ![]' -> Add.add  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\n  ghost_fun_tac 1, ![]'»
+   8-28 'ghost_fun_tac 1, ![]' -> HSub.hSub  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\n  ghost_fun_tac 1, ![]'»
+   8-28 'ghost_fun_tac 1, ![]' -> Sub.sub  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\n  ghost_fun_tac 1, ![]'»
+   8-28 'ghost_fun_tac 1, ![]' -> Neg.neg  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\n  ghost_fun_tac 1, ![]'»
+   8-28 'ghost_fun_tac 1, ![]' -> HMul.hMul  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\n  ghost_fun_tac 1, ![]'»
+   8-28 'ghost_fun_tac 1, ![]' -> Mul.mul  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\n  ghost_fun_tac 1, ![]'»
+   8-28 'ghost_fun_tac 1, ![]' -> HPow.hPow  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\n  ghost_fun_tac 1, ![]'»
+   8-28 'ghost_fun_tac 1, ![]' -> Pow.pow  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\n  ghost_fun_tac 1, ![]'»
+   8-28 'ghost_fun_tac 1, ![]' -> WittVector.wittNSMul  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\n  ghost_fun_tac 1, ![]'»
+   8-28 'ghost_fun_tac 1, ![]' -> WittVector.wittZSMul  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\n  ghost_fun_tac 1, ![]'»
+   8-28 'ghost_fun_tac 1, ![]' -> HSMul.hSMul  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\n  ghost_fun_tac 1, ![]'»
+   8-28 'ghost_fun_tac 1, ![]' -> SMul.smul  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\n  ghost_fun_tac 1, ![]'»
+   8-28 'ghost_fun_tac 1, ![]' -> Lean.Meta.Simp.Config.unfoldPartialApp  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\n  ghost_fun_tac 1, ![]'»
+   8-28 'ghost_fun_tac 1, ![]' -> Bool.true  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\n  ghost_fun_tac 1, ![]'»
+   8-28 'ghost_fun_tac 1, ![]' -> _private.Mathlib.RingTheory.WittVector.Basic.0.WittVector.ghostFun  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\n  ghost_fun_tac 1, ![]'»
+   8-28 'ghost_fun_tac 1, ![]' -> MvPolynomial.aeval_rename  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\n  ghost_fun_tac 1, ![]'»
+   8-28 'ghost_fun_tac 1, ![]' -> MvPolynomial.aeval_bind₁  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\n  ghost_fun_tac 1, ![]'»
+   8-28 'ghost_fun_tac 1, ![]' -> Function.comp  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\n  ghost_fun_tac 1, ![]'»
+   8-28 'ghost_fun_tac 1, ![]' -> Function.uncurry  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\n  ghost_fun_tac 1, ![]'»
+   8-28 'ghost_fun_tac 1, ![]' -> WittVector.eval  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\n  ghost_fun_tac 1, ![]'»
+OVERLAPPING const occ spans: [((8, 28, 'Add.add'), (8, 28, 'Bool.true')), ((8, 28, 'Bool.true'), (8, 28, 'Function.comp')), ((8, 28, 'Function.comp'), (8, 28, 'Function.uncurry')), ((8, 28, 'Function.uncurry'), (8, 28, 'HAdd.hAdd')), ((8, 28, 'HAdd.hAdd'), (8, 28, 'HMul.hMul')), ((8, 28, 'HMul.hMul'), (8, 28, 'HPow.hPow')), ((8, 28, 'HPow.hPow'), (8, 28, 'HSMul.hSMul')), ((8, 28, 'HSMul.hSMul'), (8, 28, 'HSub.hSub')), ((8, 28, 'HSub.hSub'), (8, 28, 'Lean.Meta.Simp.Config.unfoldPartialApp')), ((8, 28, 'Lean.Meta.Simp.Config.unfoldPartialApp'), (8, 28, 'Mul.mul')), ((8, 28, 'Mul.mul'), (8, 28, 'MvPolynomial.aeval_bind₁')), ((8, 28, 'MvPolynomial.aeval_bind₁'), (8, 28, 'MvPolynomial.aeval_rename')), ((8, 28, 'MvPolynomial.aeval_rename'), (8, 28, 'Neg.neg')), ((8, 28, 'Neg.neg'), (8, 28, 'OfNat.ofNat')), ((8, 28, 'OfNat.ofNat'), (8, 28, 'One.one')), ((8, 28, 'One.one'), (8, 28, 'Pow.pow')), ((8, 28, 'Pow.pow'), (8, 28, 'SMul.smul')), ((8, 28, 'SMul.smul'), (8, 28, 'Sub.sub')), ((8, 28, 'Sub.sub'), (8, 28, 'WittVector.eval')), ((8, 28, 'WittVector.eval'), (8, 28, 'WittVector.peval'))]
+PREMISES 17; named by a proof occurrence 4; not named in the text: ['Eq.refl', 'Eq.trans', 'Finset.notMem_empty', 'Iff.intro', 'Nat.cast_one', 'WittVector.matrix_vecEmpty_coeff', 'congr', 'congrArg', "congrFun'", 'funext', 'map_one', 'rfl', 'wittStructureInt.congr_simp']

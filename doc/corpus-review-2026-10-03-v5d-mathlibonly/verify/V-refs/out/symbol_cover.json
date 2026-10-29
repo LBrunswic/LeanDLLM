@@ -1,0 +1,796 @@
+{
+ "symbols": [
+  {
+   "ch": "→",
+   "occ": 138270,
+   "uncovered": 116402,
+   "rows_uncovered": 59308,
+   "examples": [
+    [
+     0,
+     "set ℕ+} :\n  ADEInequality.Admissible x₀ → 1 < ADEInequality.sumInv x₀"
+    ],
+    [
+     10,
+     " ∀ {x₀ : List ℕ+},\n    List.SortedLE x₀ →\n      List.length x₀ = 3 → 1 < ADEIneq"
+    ],
+    [
+     10,
+     ".SortedLE x₀ →\n      List.length x₀ = 3 → 1 < ADEInequality.sumInv ↑x₀ → ADEIneq"
+    ]
+   ]
+  },
+  {
+   "ch": "↑",
+   "occ": 59534,
+   "uncovered": 59534,
+   "rows_uncovered": 28646,
+   "examples": [
+    [
+     10,
+     "ength x₀ = 3 → 1 < ADEInequality.sumInv ↑x₀ → ADEInequality.Admissible ↑x₀"
+    ],
+    [
+     10,
+     "y.sumInv ↑x₀ → ADEInequality.Admissible ↑x₀"
+    ],
+    [
+     16,
+     "\n  ADEInequality.sumInv {x₀, x₁, x₂} = (↑↑x₀)⁻¹ + (↑↑x₁)⁻¹ + (↑↑x₂)⁻¹"
+    ]
+   ]
+  },
+  {
+   "ch": "↦",
+   "occ": 46160,
+   "uncovered": 46160,
+   "rows_uncovered": 23244,
+   "examples": [
+    [
+     30,
+     "(x₆ : x₃) : AEMeasurable (fun (x₇ : x₀) ↦ (x₄ x₇) x₆) x₅"
+    ],
+    [
+     31,
+     "x₈) x₅) :\n  AEMeasurable (fun (x₉ : x₁) ↦ ⨅ x₁₀ ∈ x₆, x₇ x₁₀ x₉) x₅"
+    ],
+    [
+     32,
+     "x₈) x₅) :\n  AEMeasurable (fun (x₉ : x₁) ↦ ⨆ x₁₀ ∈ x₆, x₇ x₁₀ x₉) x₅"
+    ]
+   ]
+  },
+  {
+   "ch": "∀",
+   "occ": 31812,
+   "uncovered": 29178,
+   "rows_uncovered": 21809,
+   "examples": [
+    [
+     10,
+     ":\n  ∀ {x₀ : List ℕ+},\n    List.SortedLE x₀ →"
+    ],
+    [
+     31,
+     "₁ → x₀}\n  (h₀ : Set.Countable x₆) (h₁ : ∀ x₈ ∈ x₆, AEMeasurable (x₇ x₈) x₅) :\n  "
+    ],
+    [
+     32,
+     "₁ → x₀}\n  (h₀ : Set.Countable x₆) (h₁ : ∀ x₈ ∈ x₆, AEMeasurable (x₇ x₈) x₅) :\n  "
+    ]
+   ]
+  },
+  {
+   "ch": "=",
+   "occ": 161682,
+   "uncovered": 48819,
+   "rows_uncovered": 19324,
+   "examples": [
+    [
+     38,
+     "EMeasurable x₂ x₃) :\n  AEMeasurable (β := EReal) (fun (x₄ : x₀) ↦ ↑(x₂ x₄)) x₃"
+    ],
+    [
+     39,
+     "EMeasurable x₂ x₃) :\n  AEMeasurable (β := ℝ≥0∞) (fun (x₄ : x₀) ↦ ↑(x₂ x₄)) x₃"
+    ],
+    [
+     40,
+     "EMeasurable x₂ x₃) :\n  AEMeasurable (β := ℝ) (fun (x₄ : x₀) ↦ ↑(x₂ x₄)) x₃"
+    ]
+   ]
+  },
+  {
+   "ch": "⇑",
+   "occ": 17690,
+   "uncovered": 17690,
+   "rows_uncovered": 11862,
+   "examples": [
+    [
+     244,
+     "up x₀] {x₁ : Type v} [CommGroup x₁] :\n  ⇑(Equiv.symm Abelianization.lift) = fun "
+    ],
+    [
+     260,
+     "pe u} [Group x₀] (x₁ : x₀) :\n  Quot.mk (⇑(QuotientGroup.leftRel (commutator x₀))"
+    ],
+    [
+     276,
+     "[LocallyCompactSpace x₂] (h₀ : Isometry ⇑x₃) :\n  LocallyCompactSpace (AbsoluteVa"
+    ]
+   ]
+  },
+  {
+   "ch": "∈",
+   "occ": 38049,
+   "uncovered": 13942,
+   "rows_uncovered": 8921,
+   "examples": [
+    [
+     31,
+     "₀}\n  (h₀ : Set.Countable x₆) (h₁ : ∀ x₈ ∈ x₆, AEMeasurable (x₇ x₈) x₅) :\n  AEMea"
+    ],
+    [
+     31,
+     ":\n  AEMeasurable (fun (x₉ : x₁) ↦ ⨅ x₁₀ ∈ x₆, x₇ x₁₀ x₉) x₅"
+    ],
+    [
+     32,
+     "₀}\n  (h₀ : Set.Countable x₆) (h₁ : ∀ x₈ ∈ x₆, AEMeasurable (x₇ x₈) x₅) :\n  AEMea"
+    ]
+   ]
+  },
+  {
+   "ch": "∃",
+   "occ": 11153,
+   "uncovered": 9395,
+   "rows_uncovered": 8375,
+   "examples": [
+    [
+     77,
+     " x₃ x₆ ∈ x₅)\n  (h₂ : Set.Nonempty x₅) : ∃ (x₇ : x₀ → x₁), Measurable x₇ ∧ Set.ra"
+    ],
+    [
+     78,
+     " (h₁ : ∀ᵐ (x₆ : x₀) ∂x₂, 0 ≤ x₅ x₆) :\n  ∃ (x₇ : x₀ → x₃), Measurable x₇ ∧ 0 ≤ x₇"
+    ],
+    [
+     105,
+     "₁ : ∀ᵐ (x₉ : x₁) ∂x₅, IsGLB {x₁₀ : x₀ | ∃ (x₁₁ : x₄), x₆ x₁₁ x₉ = x₁₀} (x₇ x₉)) "
+    ]
+   ]
+  },
+  {
+   "ch": "↥",
+   "occ": 13315,
+   "uncovered": 13315,
+   "rows_uncovered": 6360,
+   "examples": [
+    [
+     539,
+     "e (x₀ ⧸ x₂)] [Subgroup.Normal x₂] (x₃ : ↥x₁) (x₅ : x₀) :\n  (CategoryTheory.Concr"
+    ],
+    [
+     962,
+     "Add (β := ↑(AddAction.orbit.{u_5, u_6} (↥(AddSubgroup.zmultiples x₂)) x₃))\n     "
+    ],
+    [
+     962,
+     "ples x₂)) x₃))\n      (HSMul.hSMul (β := ↥(AddSubgroup.zmultiples x₂)) x₄\n       "
+    ]
+   ]
+  },
+  {
+   "ch": "⊆",
+   "occ": 7106,
+   "uncovered": 6970,
+   "rows_uncovered": 5769,
+   "examples": [
+    [
+     77,
+     " x₀ → x₁), Measurable x₇ ∧ Set.range x₇ ⊆ x₅ ∧ x₃ =ᵐ[x₄] x₇"
+    ],
+    [
+     122,
+     "Measure x₀} {x₅ x₆ : Set x₀}\n  (h₀ : x₅ ⊆ x₆) (h₁ : AEMeasurable x₃ (MeasureTheo"
+    ],
+    [
+     262,
+     "Convex x₀ x₃) :\n  (absConvexHull x₀) x₂ ⊆ x₃ ↔ x₂ ⊆ x₃"
+    ]
+   ]
+  },
+  {
+   "ch": "∑",
+   "occ": 4873,
+   "uncovered": 3895,
+   "rows_uncovered": 2807,
+   "examples": [
+    [
+     330,
+     ")\n  (x₅ : x₁ → x₀) :\n  ⨆ (x₆ : x₂), x₃ (∑ x₇ : x₁, x₄ (x₆, x₇) * x₅ x₇) ≤\n    (↑"
+    ],
+    [
+     369,
+     "(x₄ : Finset x₀)\n  (x₅ : x₀ → x₁) : x₃ (∑ x₆ ∈ x₄, x₅ x₆) ≤ ∑ x₇ ∈ x₄, x₃ (x₅ x₇"
+    ],
+    [
+     369,
+     "x₅ : x₀ → x₁) : x₃ (∑ x₆ ∈ x₄, x₅ x₆) ≤ ∑ x₇ ∈ x₄, x₃ (x₅ x₇)"
+    ]
+   ]
+  },
+  {
+   "ch": "∏",
+   "occ": 3207,
+   "uncovered": 2549,
+   "rows_uncovered": 1750,
+   "examples": [
+    [
+     347,
+     "(x₄ : x₀ → x₁) (x₅ : Finset x₀) :\n  x₃ (∏ x₆ ∈ x₅, x₄ x₆) = ∏ x₇ ∈ x₅, x₃ (x₄ x₇"
+    ],
+    [
+     347,
+     " Finset x₀) :\n  x₃ (∏ x₆ ∈ x₅, x₄ x₆) = ∏ x₇ ∈ x₅, x₃ (x₄ x₇)"
+    ],
+    [
+     1176,
+     "set x₀) (x₄ : x₀ → AddChar x₁ x₂) :\n  ⇑(∏ x₅ ∈ x₃, x₄ x₅) = ∏ x₆ ∈ x₃, ⇑(x₄ x₆)"
+    ]
+   ]
+  },
+  {
+   "ch": "⊔",
+   "occ": 2057,
+   "uncovered": 2057,
+   "rows_uncovered": 1518,
+   "examples": [
+    [
+     58,
+     "₀) :\n  AEMeasurable (fun (x₆ : x₁) ↦ x₅ ⊔ x₄ x₆) x₃"
+    ],
+    [
+     160,
+     "EMeasurable x₅ x₃) :\n  AEMeasurable (x₄ ⊔ x₅) x₃"
+    ],
+    [
+     162,
+     ":\n  AEMeasurable (fun (x₆ : x₁) ↦ x₄ x₆ ⊔ x₅) x₃"
+    ]
+   ]
+  },
+  {
+   "ch": "⨆",
+   "occ": 2267,
+   "uncovered": 2267,
+   "rows_uncovered": 1488,
+   "examples": [
+    [
+     32,
+     ") x₅) :\n  AEMeasurable (fun (x₉ : x₁) ↦ ⨆ x₁₀ ∈ x₆, x₇ x₁₀ x₉) x₅"
+    ],
+    [
+     94,
+     ") x₅) :\n  AEMeasurable (fun (x₈ : x₁) ↦ ⨆ (x₉ : x₄), x₆ x₉ x₈) x₅"
+    ],
+    [
+     322,
+     " : x₁ →₀ ℕ) (x₇ : x₀) ↦ x₂ x₇) *\n      (⨆ (x₈ : x₁), x₂ (x₅ x₈)) ^ x₄"
+    ]
+   ]
+  },
+  {
+   "ch": "∉",
+   "occ": 1612,
+   "uncovered": 1612,
+   "rows_uncovered": 1480,
+   "examples": [
+    [
+     201,
+     "\n  (AList.lookupFinsupp x₂) x₄ = 0 ↔ x₄ ∉ x₂ ∨ 0 ∈ AList.lookup x₄ x₂"
+    ],
+    [
+     1552,
+     "x₃ [PMOD x₁] ↔ ∀ (x₄ : ℤ), x₃ - x₄ • x₁ ∉ Set.Ioo x₂ (x₂ + x₁)"
+    ],
+    [
+     1590,
+     " x₃ [PMOD x₁], ∀ (x₄ : ℤ), x₃ - x₄ • x₁ ∉ Set.Ioo x₂ (x₂ + x₁),\n      toIcoMod h"
+    ]
+   ]
+  },
+  {
+   "ch": "⋃",
+   "occ": 2480,
+   "uncovered": 2149,
+   "rows_uncovered": 1479,
+   "examples": [
+    [
+     95,
+     " x₄ (MeasureTheory.Measure.restrict x₅ (⋃ (x₈ : x₀), x₆ x₈))"
+    ],
+    [
+     376,
+     "tinuousOnInterval.disjWithin x₀ x₁) :\n  ⋃ x₄ ∈ Finset.range x₂, Set.uIoc (Prod.f"
+    ],
+    [
+     402,
+     "Space.volume (Set.uIoc x₀ x₁))\n        (⋃ x₃ ∈ Finset.range (Prod.fst x₂),\n     "
+    ]
+   ]
+  },
+  {
+   "ch": "⦃",
+   "occ": 2004,
+   "uncovered": 2004,
+   "rows_uncovered": 1467,
+   "examples": [
+    [
+     327,
+     "g x₀] [Semiring x₁]\n  [PartialOrder x₁] ⦃x₂ x₃ : AbsoluteValue x₀ x₁⦄ : (∀ (x₄ :"
+    ],
+    [
+     1213,
+     "r x₀ x₁} :\n  Function.Injective ⇑x₂ ↔ ∀ ⦃x₃ : x₀⦄, x₂ x₃ = 1 → x₃ = 0"
+    ],
+    [
+     1598,
+     "{x₀ : Type u} ⦃x₁ x₂ : AddCommGroupWithOne x₀⦄\n  (h₀ :"
+    ]
+   ]
+  },
+  {
+   "ch": "⦄",
+   "occ": 2004,
+   "uncovered": 2004,
+   "rows_uncovered": 1467,
+   "examples": [
+    [
+     327,
+     "alOrder x₁] ⦃x₂ x₃ : AbsoluteValue x₀ x₁⦄ : (∀ (x₄ : x₀), x₂ x₄ = x₃ x₄) → x₂ = "
+    ],
+    [
+     1213,
+     " :\n  Function.Injective ⇑x₂ ↔ ∀ ⦃x₃ : x₀⦄, x₂ x₃ = 1 → x₃ = 0"
+    ],
+    [
+     1598,
+     " Type u} ⦃x₁ x₂ : AddCommGroupWithOne x₀⦄\n  (h₀ :\n    Eq (α := x₀ → x₀ → x₀)\n   "
+    ]
+   ]
+  },
+  {
+   "ch": "⊓",
+   "occ": 1937,
+   "uncovered": 1937,
+   "rows_uncovered": 1449,
+   "examples": [
+    [
+     25,
+     "t x₄ x₅)) :\n  x₃ =ᶠ[MeasureTheory.ae x₄ ⊓ 𝓟 x₅] AEMeasurable.mk x₃ h₀"
+    ],
+    [
+     52,
+     "₀) :\n  AEMeasurable (fun (x₆ : x₁) ↦ x₅ ⊓ x₄ x₆) x₃"
+    ],
+    [
+     99,
+     "EMeasurable x₅ x₃) :\n  AEMeasurable (x₄ ⊓ x₅) x₃"
+    ]
+   ]
+  },
+  {
+   "ch": "-",
+   "occ": 16895,
+   "uncovered": 1419,
+   "rows_uncovered": 1140,
+   "examples": [
+    [
+     1218,
+     "ar x₀ x₁) : x₂⁻¹ = AddChar.mulShift x₂ (-1)"
+    ],
+    [
+     7180,
+     ".excenter x₃ x₄) =\n    (if x₅ ∈ x₄ then -1 else 1) *\n        ↑(SignType.sign (∑ "
+    ],
+    [
+     7181,
+     ".excenter x₃ x₄) =\n    (if x₅ ∈ x₄ then -1 else 1) *\n      (∑ x₆ : Fin (x₂ + 1),"
+    ]
+   ]
+  },
+  {
+   "ch": "⨅",
+   "occ": 1451,
+   "uncovered": 1451,
+   "rows_uncovered": 971,
+   "examples": [
+    [
+     31,
+     ") x₅) :\n  AEMeasurable (fun (x₉ : x₁) ↦ ⨅ x₁₀ ∈ x₆, x₇ x₁₀ x₉) x₅"
+    ],
+    [
+     93,
+     ") x₅) :\n  AEMeasurable (fun (x₈ : x₁) ↦ ⨅ (x₉ : x₄), x₆ x₉ x₈) x₅"
+    ],
+    [
+     8347,
+     ":\n  AffineSubspace.comap x₆ (iInf x₇) = ⨅ (x₈ : x₅), AffineSubspace.comap x₆ (x₇"
+    ]
+   ]
+  },
+  {
+   "ch": "⋂",
+   "occ": 1330,
+   "uncovered": 1163,
+   "rows_uncovered": 695,
+   "examples": [
+    [
+     265,
+     ", AbsConvex x₀ (x₃ x₄)) : AbsConvex x₀ (⋂ (x₅ : x₂), x₃ x₅)"
+    ],
+    [
+     266,
+     "Convex x₀ (x₄ x₆ x₇)) :\n  AbsConvex x₀ (⋂ (x₈ : x₂), ⋂ (x₉ : x₃ x₈), x₄ x₈ x₉)"
+    ],
+    [
+     266,
+     " x₆ x₇)) :\n  AbsConvex x₀ (⋂ (x₈ : x₂), ⋂ (x₉ : x₃ x₈), x₄ x₈ x₉)"
+    ]
+   ]
+  },
+  {
+   "ch": ">",
+   "occ": 1532,
+   "uncovered": 634,
+   "rows_uncovered": 479,
+   "examples": [
+    [
+     432,
+     " Set x₁} (h₀ : Absorbs x₀ x₂ x₃) : ∃ x₄ > 0, ∀ (x₅ : x₀), x₄ ≤ ‖x₅‖ → x₃ ⊆ x₅ • "
+    ],
+    [
+     8639,
+     "currence.GrowsPolynomially x₀) :\n  ∃ x₂ > 0, ∀ᶠ (x₃ : ℝ) in Filter.atTop, ∀ x₄ ∈"
+    ],
+    [
+     8640,
+     "currence.GrowsPolynomially x₀) :\n  ∃ x₂ > 0, ∀ᶠ (x₃ : ℕ) in Filter.atTop, ∀ x₄ ∈"
+    ]
+   ]
+  },
+  {
+   "ch": "×",
+   "occ": 7161,
+   "uncovered": 587,
+   "rows_uncovered": 391,
+   "examples": [
+    [
+     202,
+     "       (List.filter (fun (x₄ : (_ : x₀) × x₁) ↦ Decidable.decide (Sigma.snd x₄ ≠"
+    ],
+    [
+     9877,
+     "Algebraic x₀ x₁] : #x₁ ≤ #((x₂ : x₀[X]) × { x₃ : x₁ // x₃ ∈ Polynomial.aroots x₂"
+    ],
+    [
+     9906,
+     " :\n  Cardinal.lift #x₁ ≤ #((x₂ : x₀[X]) × { x₃ : x₁ // x₃ ∈ Polynomial.aroots x₂"
+    ]
+   ]
+  },
+  {
+   "ch": "<",
+   "occ": 18119,
+   "uncovered": 470,
+   "rows_uncovered": 389,
+   "examples": [
+    [
+     1305,
+     ": 0 < x₃) :\n  addOrderOf x₂ = x₃ ↔ ∃ x₄ < x₃, Nat.gcd x₄ x₃ = 1 ∧ ↑(↑x₄ / ↑x₃ * "
+    ],
+    [
+     1433,
+     "ℕ} (h₁ : 0 < x₃) :\n  x₃ • x₂ = 0 ↔ ∃ x₄ < x₃, ↑(↑x₄ / ↑x₃ * x₁) = x₂"
+    ],
+    [
+     16286,
+     " x₄) :\n  Antitone fun (x₅ : x₀) ↦ x₃ x₅ <*> x₄ x₅"
+    ]
+   ]
+  },
+  {
+   "ch": "/",
+   "occ": 9647,
+   "uncovered": 440,
+   "rows_uncovered": 345,
+   "examples": [
+    [
+     8873,
+     "Dimensional x₀ x₁] : Fintype.card Gal(x₁/x₀) ≤ Module.finrank x₀ x₁"
+    ],
+    [
+     9016,
+     "ield x₀ x₁) [Normal x₀ ↥x₂] (x₄ : Gal(x₁/x₀)) (x₅ : ↥x₂) :\n  ↑(((AlgEquiv.restri"
+    ],
+    [
+     9017,
+     "strictNormalHom x₁ = MonoidHom.id Gal(x₁/x₀)"
+    ]
+   ]
+  },
+  {
+   "ch": "%",
+   "occ": 1001,
+   "uncovered": 299,
+   "rows_uncovered": 181,
+   "examples": [
+    [
+     20490,
+     "4, max u_2 u_6} x₁₀) x₁₃) :\n  MDiffAt (T% x₁₁) x₁₃ ↔\n    (MDiffAt fun (x₁₅ : x₁)"
+    ],
+    [
+     20493,
+     ".baseSet.{u_2, u_4, max u_2 u_6} x₁₂] (T% x₁₀) ↔\n    MDiff[Bundle.Trivialization"
+    ],
+    [
+     20494,
+     "u_4, max u_2 u_6} x₁₃) :\n  MDiff[x₁₂] (T% x₁₀) ↔\n    MDiff[x₁₂] fun (x₁₅ : x₁) ↦"
+    ]
+   ]
+  },
+  {
+   "ch": "≤",
+   "occ": 30795,
+   "uncovered": 215,
+   "rows_uncovered": 180,
+   "examples": [
+    [
+     14773,
+     "sAffineOpen x₃ →\n        ∀\n          x₄ ≤\n            CategoryTheory.Functor.obj"
+    ],
+    [
+     14773,
+     "         x₃,\n          ∀\n            x₅ ≤\n              CategoryTheory.Functor.o"
+    ],
+    [
+     19816,
+     " (x₂ : BoxIntegral.Box x₀)\n  (h₀ : ∀ x₃ ≤ x₂, (∀ x₄ ∈ BoxIntegral.Prepartition.s"
+    ]
+   ]
+  },
+  {
+   "ch": "⊂",
+   "occ": 208,
+   "uncovered": 204,
+   "rows_uncovered": 169,
+   "examples": [
+    [
+     7266,
+     "ior (Affine.Simplex.faceOpposite x₄ x₅) ⊂\n    Affine.Simplex.closedInterior x₄"
+    ],
+    [
+     7269,
+     "sedInterior (Affine.Simplex.face x₄ h₁) ⊂ Affine.Simplex.closedInterior x₄"
+    ],
+    [
+     7415,
+     "₀ x₂ x₃) :\n  Affine.Simplex.interior x₄ ⊂ Affine.Simplex.closedInterior x₄"
+    ]
+   ]
+  },
+  {
+   "ch": "⟨",
+   "occ": 2117,
+   "uncovered": 236,
+   "rows_uncovered": 135,
+   "examples": [
+    [
+     20411,
+     "(x₇ x_scmdb2))\n    x₃ (fun (x₁₅ : x₁) ↦ ⟨x₁₅, Bundle.Trivialization.symmL x₀ (E "
+    ],
+    [
+     20414,
+     "alSpace x₅ x₇) x₆\n    (fun (x₁₅ : x₄) ↦ ⟨x₁₅, Bundle.Trivialization.localFrame ("
+    ],
+    [
+     20418,
+     "(x₇ x_scmdb2))\n    x₃ (fun (x₁₄ : x₁) ↦ ⟨x₁₄, Bundle.Trivialization.symmL x₀ (E "
+    ]
+   ]
+  },
+  {
+   "ch": "⟩",
+   "occ": 2117,
+   "uncovered": 236,
+   "rows_uncovered": 135,
+   "examples": [
+    [
+     20411,
+     "rivialization.symmL x₀ (E := x₇) x₁₃ x₁₅⟩) x₁₄"
+    ],
+    [
+     20414,
+     "ion.localFrame (V := x₇) x₁₂ x₁₃ x₁₄ x₁₅⟩)\n    (Bundle.Trivialization.baseSet x₁"
+    ],
+    [
+     20418,
+     "rivialization.symmL x₀ (E := x₇) x₁₃ x₁₄⟩)\n    (Bundle.Trivialization.baseSet x₁"
+    ]
+   ]
+  },
+  {
+   "ch": "⟮",
+   "occ": 295,
+   "uncovered": 141,
+   "rows_uncovered": 117,
+   "examples": [
+    [
+     10908,
+     "nSimple.gen x₁ x₂) ^ Module.finrank (↥x₁⟮x₂⟯) x₀"
+    ],
+    [
+     10917,
+     "minpoly x₁ x₃) x₂) ^ Module.finrank (↥x₁⟮x₃⟯) x₀"
+    ],
+    [
+     10938,
+     " x₀) (↑(Module.finrank.{u_1, u_2} x₀ ↥x₀⟮x₂⟯))⁻¹\n      ((Algebra.trace x₀ ↥x₀⟮x₂"
+    ]
+   ]
+  },
+  {
+   "ch": "⟯",
+   "occ": 295,
+   "uncovered": 141,
+   "rows_uncovered": 117,
+   "examples": [
+    [
+     10908,
+     "mple.gen x₁ x₂) ^ Module.finrank (↥x₁⟮x₂⟯) x₀"
+    ],
+    [
+     10917,
+     "poly x₁ x₃) x₂) ^ Module.finrank (↥x₁⟮x₃⟯) x₀"
+    ],
+    [
+     10938,
+     ") (↑(Module.finrank.{u_1, u_2} x₀ ↥x₀⟮x₂⟯))⁻¹\n      ((Algebra.trace x₀ ↥x₀⟮x₂⟯) "
+    ]
+   ]
+  },
+  {
+   "ch": "≥",
+   "occ": 7990,
+   "uncovered": 107,
+   "rows_uncovered": 88,
+   "examples": [
+    [
+     10954,
+     "ebra.adjoin x₀ x₃) :\n  ∃ (x₅ : ℕ), ∀ x₆ ≥ x₅, x₂ ^ x₆ • x₄ ∈ Algebra.adjoin x₀ ("
+    ],
+    [
+     10955,
+     "aMap x₁ x₂) x₃ ∈ x₅) : ∃ (x₇ : ℕ), ∀ x₈ ≥ x₇, x₃ ^ x₈ • x₆ ∈ x₅"
+    ],
+    [
+     15565,
+     "HAdd.hAdd.{0, 0, 0} x₃ 1),\n        ∑ x₇ ≥ x₆,\n          HSMul.hSMul.{0, u_4, u_4"
+    ]
+   ]
+  },
+  {
+   "ch": "*",
+   "occ": 35338,
+   "uncovered": 82,
+   "rows_uncovered": 55,
+   "examples": [
+    [
+     16286,
+     "x₄) :\n  Antitone fun (x₅ : x₀) ↦ x₃ x₅ <*> x₄ x₅"
+    ],
+    [
+     16568,
+     "x₇ : x₀ x₁) (x₈ : x₀ x₄) :\n  x₅ <$> x₇ <*> x₆ <$> x₈ = ((fun (x₁₀ : x₂ → x₃) ↦ x"
+    ],
+    [
+     16568,
+     "₁₀ : x₂ → x₃) ↦ x₁₀ ∘ x₆) ∘ x₅) <$> x₇ <*> x₈"
+    ]
+   ]
+  },
+  {
+   "ch": "+",
+   "occ": 109216,
+   "uncovered": 50,
+   "rows_uncovered": 30,
+   "examples": [
+    [
+     32568,
+     "or.{w, v, u} x₀ x₁] :\n  ∃ (x₂ : Type (w + 1)) (x₃ : CategoryTheory.Category x₂),"
+    ],
+    [
+     40455,
+     "{x₀ : Type (u₁ + 1)}\n  [CategoryTheory.LargeCategory x₀"
+    ],
+    [
+     40456,
+     "{x₀ : Type (u₁ + 1)}\n  [CategoryTheory.LargeCategory x₀"
+    ]
+   ]
+  },
+  {
+   "ch": "⊇",
+   "occ": 28,
+   "uncovered": 28,
+   "rows_uncovered": 25,
+   "examples": [
+    [
+     30967,
+     "ategoryTheory.Functor.obj x₁ x₂))) ↦ x₃ ⊇ x₅)\n    fun (x₇ : (x₈ : x₀) ×' (x₈ ⟶ x"
+    ],
+    [
+     71441,
+     "₁ : Directed (fun (x₆ x₇ : Set x₀) ↦ x₆ ⊇ x₇) x₄) (h₂ : ∃ (x₈ : x₁), x₃ (x₄ x₈) "
+    ],
+    [
+     80390,
+     "edOn (x₂ ⁻¹'o fun (x₄ x₅ : Set x₀) ↦ x₄ ⊇ x₅) x₃)\n  (h₁ : Set.Nonempty x₃) : Fil"
+    ]
+   ]
+  },
+  {
+   "ch": "′",
+   "occ": 22,
+   "uncovered": 20,
+   "rows_uncovered": 13,
+   "examples": [
+    [
+     70667,
+     "₄ : x₁) (h₀ : IsSeparable x₀ x₄) : x₃ x₄′ = (x₃ x₄)′"
+    ],
+    [
+     70667,
+     " : IsSeparable x₀ x₄) : x₃ x₄′ = (x₃ x₄)′"
+    ],
+    [
+     70668,
+     "₁] (x₃ : x₁ ≃ₐ[x₀] x₂) (x₄ : x₁) : x₃ x₄′ = (x₃ x₄)′"
+    ]
+   ]
+  },
+  {
+   "ch": "←",
+   "occ": 10,
+   "uncovered": 10,
+   "rows_uncovered": 9,
+   "examples": [
+    [
+     121773,
+     "r.mmap x₃ (x₄ ::ᵥ x₆) = do\n      let x₇ ← x₃ x₄\n      let x₈ ← List.Vector.mmap "
+    ],
+    [
+     121773,
+     " = do\n      let x₇ ← x₃ x₄\n      let x₈ ← List.Vector.mmap x₃ x₆\n      Pure.pure"
+    ],
+    [
+     122154,
+     " : x₂ x₁) (x₇ : x₀) ↦ do\n        let x₈ ← x₆\n        x₃ x₈ x₇)\n      (Pure.pure "
+    ]
+   ]
+  },
+  {
+   "ch": "⟹",
+   "occ": 65,
+   "uncovered": 1,
+   "rows_uncovered": 1,
+   "examples": [
+    [
+     27943,
+     " CategoryTheory.Functor.essImage x₂ (x₄ ⟹ CategoryTheory.Functor.obj x₂ x₃)) :\n "
+    ]
+   ]
+  }
+ ]
+}

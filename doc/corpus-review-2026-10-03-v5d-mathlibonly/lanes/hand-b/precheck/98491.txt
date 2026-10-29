@@ -1,0 +1,12 @@
+# row 98491  HasProdUniformly.multipliableUniformly  [ok / alpha]  module Mathlib.Topology.Algebra.InfiniteSum.UniformOn
+CHECK record: {"const": 219207, "err": "", "raw": "", "status": "alpha", "t": "check"}
+RENDER record form=stmt level=0 status=alpha tries=[[0, 'alpha']] err=''
+STMT len=177 ↑=0 @=0 ⋯=0 ✝=0 sorry=False «=0 _scmdb=False
+STMT-UNCOVERED identifiers: []
+ALIGN src_lines=2 proof_lines=2 shifted_lines=0 renames={'g': 'x₄', 'h': 'h₀'}
+  renames not in `renamed` (header parameters): {'g': 'x₄', 'h': 'h₀'}
+  whitespace-only lines in proof: 0
+PROOF-UNCOVERED identifiers (0):
+OCC-NAME flagged (1) of 1 const occs:
+   5-13 '⟨x₄, h₀⟩' -> Exists.intro  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':=\n  ⟨x₄, h₀⟩'»
+PREMISES 1; named by a proof occurrence 1; not named in the text: []

@@ -1,0 +1,962 @@
+[
+ {
+  "row": 223607,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "HasMFDerivAt",
+  "constant": "HasMFDerivAt",
+  "ctx": ", u_1, u_3, u_4} x₃ x₅) x₀}\n  (h₀ :\n    ⟦HasMFDerivAt⟧% x₇ x₅\n      (ContinuousLinearMap.comp."
+ },
+ {
+  "row": 243981,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "mfderiv",
+  "constant": "mfderiv",
+  "ctx": "iffAt x₁₃ x₁₅) (h₂ : x₁₃ x₁₅ = x₁₆) :\n  ⟦mfderiv⟧% (x₁₄ ∘ x₁₃) x₁₅ = mfderiv% x₁₄ (x₁₃ x₁"
+ },
+ {
+  "row": 98359,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "HasMFDerivAt",
+  "constant": "HasMFDerivAt",
+  "ctx": "L[x₀] TangentSpace x₇ (x₉ x₁₀)}\n  (h₀ : ⟦HasMFDerivAt⟧% x₉ x₁₀ x₁₂) : HasMFDerivAt[x₁₁] x₉ x₁₀"
+ },
+ {
+  "row": 50280,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "w",
+  "constant": "CategoryTheory.SmallObject.FunctorObjIndex.w",
+  "ctx": "ategoryTheory.Category x₀]\n  {x₁ : Type ⟦w⟧} {x₂ x₃ : x₁ → x₀} (x₄ : (x₅ : x₁) → x₂"
+ },
+ {
+  "row": 213683,
+  "reason": "spelled_outside_reference",
+  "part": "proof",
+  "token": "aux",
+  "constant": "aux",
+  "ctx": "length_map, List.length_range])\nwhere\n  ⟦aux⟧ : ∀ x₃ : ℕ, x₂.snd <• x₂.fst ^ x₃ = x₂."
+ },
+ {
+  "row": 209510,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "Real",
+  "constant": "Real",
+  "ctx": "seriesExpansion x₁) →\n      Prod.{0, 0} ⟦Real⟧ (Tactic.ComputeAsymptotics.MultiseriesE"
+ },
+ {
+  "row": 223495,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "QPF.Cofix",
+  "constant": "QPF.Cofix",
+  "ctx": "u} [x₁ : QPF x₀]\n  (x₂ : QPF.Cofix x₀ → ⟦QPF.Cofix⟧ x₀ → Prop) (h₀ : ∀ (x₃ : QPF.Cofix x₀),"
+ },
+ {
+  "row": 172246,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "Bool",
+  "constant": "Bool",
+  "ctx": "Type u_1} [Primcodable x₀] (x₁ : Bool → ⟦Bool⟧ → x₀) : Primrec₂ x₁"
+ },
+ {
+  "row": 152548,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "Bool",
+  "constant": "Bool",
+  "ctx": "{x₀ : Bool → ⟦Bool⟧ → Bool} (x₁ : ℕ) :\n  Nat.bitwise x₀ 0 x"
+ },
+ {
+  "row": 243996,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "mfderiv",
+  "constant": "mfderiv",
+  "ctx": "₄ : x₄ × x₈} (h₀ : MDiffAt x₁₃ x₁₄) :\n  ⟦mfderiv⟧% x₁₃ x₁₄ =\n    HAdd.hAdd (α :=\n      Ta"
+ },
+ {
+  "row": 234842,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "HasMFDerivAt",
+  "constant": "HasMFDerivAt",
+  "ctx": "6, u_7} x₆ x₈] (x₉ : x₈) (x₁₀ : x₄) :\n  ⟦HasMFDerivAt⟧% (fun (x₁₁ : x₄) ↦ x₉) x₁₀\n    (0 :\n   "
+ },
+ {
+  "row": 152549,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "Bool",
+  "constant": "Bool",
+  "ctx": "{x₀ : Bool → ⟦Bool⟧ → Bool} (x₁ : ℕ) :\n  Nat.bitwise x₀ x₁ "
+ },
+ {
+  "row": 152151,
+  "reason": "spelled_outside_reference",
+  "part": "proof",
+  "token": "iterate",
+  "constant": "Nat.iterate",
+  "ctx": ";> refine this h₂ (fun h₀ => ?_) h₀\n    ⟦iterate⟧ 4 exact h₀\n    case pair x₁₂ x₁₃ h₆ h₇ "
+ },
+ {
+  "row": 46217,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "w",
+  "constant": "CategoryTheory.Presheaf.w",
+  "ctx": " (fun (x_scmdb0 : Type (max (max v₁ v₂) ⟦w⟧)) ↦ x_scmdb0)\n        (CategoryTheory.F"
+ },
+ {
+  "row": 156699,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "PosNum",
+  "constant": "PosNum",
+  "ctx": "x₁ : Bool → Bool → Bool} (x₂ : PosNum → ⟦PosNum⟧ → Num)\n  (h₀ : x₁ Bool.false Bool.false"
+ },
+ {
+  "row": 221293,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "TruncatedWittVector",
+  "constant": "TruncatedWittVector",
+  "ctx": " : TruncatedWittVector x₀ (x₂ + 1) x₁ → ⟦TruncatedWittVector⟧ x₀ (x₂ + 1) x₁ → x₁),\n    ∀ (x₄ x₅ : Wi"
+ },
+ {
+  "row": 221463,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "ZFSet",
+  "constant": "ZFSet",
+  "ctx": "(x₀ : ZFSet → ⟦ZFSet⟧ → ZFSet) [ZFSet.Definable₂ x₀]\n  {x₁ x₂"
+ },
+ {
+  "row": 56934,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "v",
+  "constant": "CochainComplex.HomComplex.Cochain.v",
+  "ctx": "HAdd.hAdd.{0, 0, 0} x₆ (1 : ℕ))) : Type ⟦v⟧)) {x₇ : ℤ}\n  (h₀ :\n    ∀ (x₈ : ℕ) (x₉ :"
+ },
+ {
+  "row": 123871,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "LocalizedModule",
+  "constant": "LocalizedModule",
+  "ctx": " x₀ x₂]\n  {x₃ : LocalizedModule x₁ x₂ → ⟦LocalizedModule⟧ x₁ x₂ → Prop}\n  (h₀ : ∀ (x₄ x₅ : x₂) (x"
+ },
+ {
+  "row": 79030,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "Filter",
+  "constant": "Filter",
+  "ctx": "₀) x₁ →\n      Filter.Germ.{u, v} (↑x₂ : ⟦Filter⟧.{u} x₀) x₁ → Prop)\n    (fun (x₃ x₄ : Fi"
+ },
+ {
+  "row": 78823,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "mfderiv",
+  "constant": "mfderiv",
+  "ctx": " x₁₀ =ᶠ[𝓝 x₁₁] x₉) : mfderiv% x₁₀ x₁₁ = ⟦mfderiv⟧% x₉ x₁₁"
+ },
+ {
+  "row": 65418,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "HasMFDerivAt",
+  "constant": "HasMFDerivAt",
+  "ctx": "₀ x₂] (x₃ : x₁ →L[x₀] x₂) {x₄ : x₁} :\n  ⟦HasMFDerivAt⟧% (⇑x₃) x₄ x₃"
+ },
+ {
+  "row": 243995,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "mfderiv",
+  "constant": "mfderiv",
+  "ctx": "x₁₄) :\n  (mfderiv% x₁₃ x₁₄) x₁₅ =\n    ((⟦mfderiv⟧% fun (x₁₆ : x₄) ↦ x₁₃ (x₁₆, Prod.snd x₁"
+ },
+ {
+  "row": 27506,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "w",
+  "constant": "CategoryTheory.Equalizer.Presieve.Arrows.w",
+  "ctx": "ory.Functor.{v, w, u, w + 1} x₀ᵒᵖ (Type ⟦w⟧))\n  {x₂ : x₀} {x₃ : Type w} (x₄ : x₃ → "
+ },
+ {
+  "row": 243986,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "mfderiv",
+  "constant": "mfderiv",
+  "ctx": "_4, u_3} x₃ x₅)) : x₁ → x₄) x₆))\n      (⟦mfderiv⟧% (↑(extChartAt.{u_1, u_2, u_4, u_3} x₃ "
+ },
+ {
+  "row": 63089,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "mfderiv",
+  "constant": "ContMDiffAt.mfderiv",
+  "ctx": "(M₂ := TangentSpace x₇ (x₉ x₁₀))\n      (⟦mfderiv⟧% x₉ x₁₀))\n  (h₃ : x₁₃ + 1 ≤ x₁₄) :\n  Co"
+ },
+ {
+  "row": 221118,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "WittVector",
+  "constant": "WittVector",
+  "ctx": "u⦄ → [CommRing x₄] → WittVector x₀ x₄ → ⟦WittVector⟧ x₀ x₄ → WittVector x₀ x₄}\n  (h₀ : WittV"
+ },
+ {
+  "row": 234857,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "mfderiv",
+  "constant": "mfderiv",
+  "ctx": "_2, u_4, u_3} x₃ x₆) : x₄ → x₁) x₇\n    (⟦mfderiv⟧% (↑(chartAt.{u_3, u_4} x₂ x₆) : x₄ → x₂"
+ },
+ {
+  "row": 98363,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "mfderiv",
+  "constant": "HasMFDerivAt.mfderiv",
+  "ctx": "₀)} (h₀ : HasMFDerivAt% x₉ x₁₀ x₁₁) :\n  ⟦mfderiv⟧% x₉ x₁₀ = x₁₁"
+ },
+ {
+  "row": 163043,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "PFunctor.M",
+  "constant": "PFunctor.M",
+  "ctx": "{x₀ : PFunctor} (x₁ : PFunctor.M x₀ → ⟦PFunctor.M⟧ x₀ → Prop)\n  (h₀ :\n    ∀ (x₂ x₃ : PFunc"
+ },
+ {
+  "row": 216689,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "Set",
+  "constant": "Set",
+  "ctx": " [TopologicalSpace x₀]\n  {x₁ : Set x₀ → ⟦Set⟧ x₀ → Prop} {x₂ x₃ : Urysohns.CU x₁} (h₀"
+ },
+ {
+  "row": 81757,
+  "reason": "spelled_outside_reference",
+  "part": "proof",
+  "token": "Fin.CommRing",
+  "constant": "Fin",
+  "ctx": ":= by\n  open ⟦Fin.CommRing⟧ in                                     "
+ },
+ {
+  "row": 27508,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "w",
+  "constant": "CategoryTheory.Equalizer.Presieve.Arrows.w",
+  "ctx": "(x₁ : CategoryTheory.Functor x₀ᵒᵖ (Type ⟦w⟧)) {x₂ : x₀} {x₃ : Type t}\n  [Small x₃] "
+ },
+ {
+  "row": 98369,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "HasMFDerivAt",
+  "constant": "HasMFDerivAt",
+  "ctx": "\n  (h₁ : HasMFDerivAt% x₁₅ x₁₃ x₁₇) :\n  ⟦HasMFDerivAt⟧% (fun (x₁₈ : x₄) ↦ (x₁₄ x₁₈, x₁₅ x₁₈)) "
+ },
+ {
+  "row": 98371,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "HasMFDerivAt",
+  "constant": "HasMFDerivAt",
+  "ctx": "ce x₃ x₆ →L[x₀] x₅}\n  (h₀ : ∀ x₁₁ ∈ x₈, ⟦HasMFDerivAt⟧% (x₉ x₁₁) x₆ (x₁₀ x₁₁)) :\n  HasMFDerivA"
+ },
+ {
+  "row": 216695,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "Set",
+  "constant": "Set",
+  "ctx": "1} [TopologicalSpace x₀] {x₁ : Set x₀ → ⟦Set⟧ x₀ → Prop}\n  (x₂ : Urysohns.CU x₁) (x₃ "
+ },
+ {
+  "row": 146418,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "Set",
+  "constant": "Set",
+  "ctx": " x₀ x₁] {x₂ x₃ : Set x₁} {x₄ : Set x₁ → ⟦Set⟧ x₁ → Set x₁}\n  (h₀ : ∀ (x₅ : x₀), x₅ • "
+ },
+ {
+  "row": 151071,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "MvQPF.Cofix",
+  "constant": "MvQPF.Cofix",
+  "ctx": ": TypeVec x₀} (x₄ : MvQPF.Cofix x₁ x₃ → ⟦MvQPF.Cofix⟧ x₁ x₃ → Prop)\n  (h₀ :\n    ∀ (x₅ x₆ : Mv"
+ },
+ {
+  "row": 98352,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "HasMFDerivAt",
+  "constant": "HasMFDerivAt",
+  "ctx": "ngentSpace x₁₁ (x₁₆ (x₁₃ x₁₄))}\n  (h₀ : ⟦HasMFDerivAt⟧% x₁₆ (x₁₃ x₁₄) x₁₈) (h₁ : HasMFDerivAt["
+ },
+ {
+  "row": 242989,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "mfderiv",
+  "constant": "mfderiv",
+  "ctx": ": x₄ → x₈}\n  (h₀ : Function.Injective ⇑(⟦mfderiv⟧% x₁₀ x₉)) : MDiffAt x₁₀ x₉"
+ },
+ {
+  "row": 153289,
+  "reason": "spelled_outside_reference",
+  "part": "proof",
+  "token": "le",
+  "constant": "Nat.le",
+  "ctx": " apply pow_dvd_pow; exact sup_le le_rfl ⟦le⟧\n    · apply one_dvd\n  · intro x₂ h₂; rw"
+ },
+ {
+  "row": 157264,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "Subtype",
+  "constant": "Subtype",
+  "ctx": "+ 1} x_scmdb18 x₃) →\n                  (⟦Subtype⟧.{u_1 + 1} fun (x_scmdb18 : NumberField."
+ },
+ {
+  "row": 71027,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "DirectLimit",
+  "constant": "DirectLimit",
+  "ctx": "DirectLimit x₁ x₅ → DirectLimit x₁ x₅ → ⟦DirectLimit⟧ x₁ x₅ → Prop}\n  (h₃ : ∀ (x₁₃ : x₀) (x₁₄"
+ },
+ {
+  "row": 242987,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "mfderiv",
+  "constant": "mfderiv",
+  "ctx": "(h₀ : ContinuousLinearMap.IsInvertible (⟦mfderiv⟧% x₉ x₁₀)) : MDiffAt x₉ x₁₀"
+ },
+ {
+  "row": 228006,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "mfderiv",
+  "constant": "mfderiv",
+  "ctx": "x₈ : x₀) : mfderiv% (x₈ • x₇) x₆ = x₈ • ⟦mfderiv⟧% x₇ x₆"
+ },
+ {
+  "row": 183628,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "Multiplicative",
+  "constant": "Multiplicative",
+  "ctx": "plicative.{0} ℤ)) :\n      WithZero.{0} (⟦Multiplicative⟧.{0} ℤ))"
+ },
+ {
+  "row": 158371,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "mfderiv",
+  "constant": "OpenPartialHomeomorph.MDifferentiable.mfderiv",
+  "ctx": ", u_7} x₇ ((↑x₉ : x₄ → x₈) x₁₀))\n    (⇑(⟦mfderiv⟧% (↑x₉ : x₄ → x₈) x₁₀) :\n      TangentSp"
+ },
+ {
+  "row": 218980,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "u",
+  "constant": "WeierstrassCurve.VariableChange.u",
+  "ctx": "{x₀ : Type ⟦u⟧} [CommRing x₀]\n  (x₁ : WeierstrassCurve"
+ },
+ {
+  "row": 122586,
+  "reason": "spelled_outside_reference",
+  "part": "proof",
+  "token": "next",
+  "constant": "List.next",
+  "ctx": "rfl\n    · cases h₂\n    · cases h₂\n    · ⟦next⟧ h₃ _ _ =>\n      congr\n      · subsingle"
+ },
+ {
+  "row": 46058,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "w",
+  "constant": "CategoryTheory.Presheaf.w",
+  "ctx": "{x₆ : CategoryTheory.Functor x₀ᵒᵖ (Type ⟦w⟧)}\n  (x₇ : CategoryTheory.Functor.obj x₆"
+ },
+ {
+  "row": 98370,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "HasMFDerivAt",
+  "constant": "HasMFDerivAt",
+  "ctx": "₀ : TangentSpace x₃ x₆ →L[x₀] x₅} (h₀ : ⟦HasMFDerivAt⟧% x₇ x₆ x₉)\n  (h₁ : HasMFDerivAt% x₈ x₆ "
+ },
+ {
+  "row": 152544,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "Bool",
+  "constant": "Bool",
+  "ctx": "(x₀ : Bool → ⟦Bool⟧ → Bool) :\n  Nat.bitwise x₀ = fun (x₁ : "
+ },
+ {
+  "row": 72060,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "DividedPowerAlgebra.ringCon",
+  "constant": "DividedPowerAlgebra.ringCon",
+  "ctx": " u_2} (Prod.{0, u_3} ℕ x₁) x₀)\n        (⟦DividedPowerAlgebra.ringCon⟧.{u_2, u_3} x₀ x₁))\n    ((Algebra.algebr"
+ },
+ {
+  "row": 27506,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "w",
+  "constant": "CategoryTheory.Equalizer.Presieve.Arrows.w",
+  "ctx": "     x₇ :\n        (fun (x_scmdb2 : Type ⟦w⟧) ↦ x_scmdb2)\n          (CategoryTheory."
+ },
+ {
+  "row": 78823,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "mfderiv",
+  "constant": "mfderiv",
+  "ctx": " {x₁₁ : x₄}\n  (h₀ : x₁₀ =ᶠ[𝓝 x₁₁] x₉) : ⟦mfderiv⟧% x₁₀ x₁₁ = mfderiv% x₉ x₁₁"
+ },
+ {
+  "row": 153294,
+  "reason": "spelled_outside_reference",
+  "part": "proof",
+  "token": "le",
+  "constant": "Nat.le",
+  "ctx": "ply pow_dvd_pow; exact sup_le (not_le.1 ⟦le⟧).le le_rfl\n  · intro x₂ h₂; rw [mem_sup"
+ },
+ {
+  "row": 216690,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "Set",
+  "constant": "Set",
+  "ctx": "1} [TopologicalSpace x₀] {x₁ : Set x₀ → ⟦Set⟧ x₀ → Prop}\n  (x₂ : Urysohns.CU x₁) (x₃ "
+ },
+ {
+  "row": 234843,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "HasMFDerivAt",
+  "constant": "HasMFDerivAt",
+  "ctx": "rtAt.{u_3, u_4} x₂ x₅))))\n      x₆) :\n  ⟦HasMFDerivAt⟧% (↑(extChartAt.{u_1, u_2, u_4, u_3} x₃ "
+ },
+ {
+  "row": 63085,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "mfderiv",
+  "constant": "ContMDiffAt.mfderiv",
+  "ctx": "x₁₈ (x₁₇ x₁₈))\n      (fun (x₁₉ : x₁₄) ↦ ⟦mfderiv⟧% (x₁₆ x₁₉) (x₁₇ x₁₉)) x₁₅)\n    x₁₅"
+ },
+ {
+  "row": 56420,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "MulOpposite",
+  "constant": "MulOpposite",
+  "ctx": "₀ (MulOpposite.{u_2} x₁)\n              (⟦MulOpposite⟧.{max u_3 u_1} (CliffordAlgebra.{u_1, u_"
+ },
+ {
+  "row": 152164,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "Nat.Partrec.Code",
+  "constant": "Nat.Partrec.Code",
+  "ctx": ");\n  have x₃₃ : x₀ → Nat.Partrec.Code → ⟦Nat.Partrec.Code⟧ → x₁ → x₁ → x₁ :=\n    fun (x₃₉ : x₀) (x"
+ },
+ {
+  "row": 161734,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "Ordinal",
+  "constant": "Ordinal",
+  "ctx": "{x₀ : Ordinal} {x₁ : Ordinal → ⟦Ordinal⟧ → Ordinal}\n  (h₀ : ∀ (x₂ : Ordinal), Mo"
+ },
+ {
+  "row": 160959,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "Ordinal",
+  "constant": "Ordinal",
+  "ctx": "{x₀ : Ordinal → ⟦Ordinal⟧ → Ordinal} {x₁ : Set Ordinal}\n  (h₀ : ∀"
+ },
+ {
+  "row": 98363,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "HasMFDerivAt",
+  "constant": "HasMFDerivAt",
+  "ctx": " →L[x₀] TangentSpace x₇ (x₉ x₁₀)} (h₀ : ⟦HasMFDerivAt⟧% x₉ x₁₀ x₁₁) :\n  mfderiv% x₉ x₁₀ = x₁₁"
+ },
+ {
+  "row": 223611,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "mfderiv",
+  "constant": "mfderiv",
+  "ctx": "ace.fromTangentSpace (x₇ x₅ • x₈ x₅)) ((⟦mfderiv⟧% (x₇ • x₈) x₅) x₉) =\n    x₇ x₅ • (Norme"
+ },
+ {
+  "row": 247561,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "Nat.succ",
+  "constant": "Nat.succ",
+  "ctx": "{x₀ : ℕ} {x₁ : Fin (Nat.succ x₀) → Fin (⟦Nat.succ⟧ x₀) → Prop}\n  [Std.Symm x₁] :\n  Pairwis"
+ },
+ {
+  "row": 141643,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "Fin",
+  "constant": "Fin",
+  "ctx": "x.of.{0, 0, 0} :\n        (Fin (2 : ℕ) → ⟦Fin⟧ (2 : ℕ) → ℤ) → Matrix.{0, 0, 0} (Fin (2"
+ },
+ {
+  "row": 171562,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "FreeMonoid",
+  "constant": "FreeMonoid",
+  "ctx": "{x₀ : Type u_2} {x₁ : FreeMonoid x₀ → ⟦FreeMonoid⟧ x₀ → Prop}\n  {x₂ x₃ : FreeMonoid x₀} :\n"
+ },
+ {
+  "row": 63009,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "mfderiv",
+  "constant": "mfderiv",
+  "ctx": "₂ := TangentSpace x₇ (x₉ x₁₅))\n        (⟦mfderiv⟧% x₉ x₁₅))\n  (h₃ : x₁₂ + 1 ≤ x₁₃) :\n  Co"
+ },
+ {
+  "row": 152163,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "Nat.Partrec.Code",
+  "constant": "Nat.Partrec.Code",
+  "ctx": "₀)))))\n  {x₁₁ : x₀ → Nat.Partrec.Code → ⟦Nat.Partrec.Code⟧ → x₁ → x₁ → x₁}\n  (h₇ :\n    Primrec fun"
+ },
+ {
+  "row": 201362,
+  "reason": "spelled_outside_reference",
+  "part": "proof",
+  "token": "nil.nil",
+  "constant": "Stream'.WSeq.nil",
+  "ctx": "e := congr_arg Seq.destruct h₂\n    case ⟦nil.nil⟧ | nil.cons | nil.think | think => simp "
+ },
+ {
+  "row": 171563,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "FreeMonoid",
+  "constant": "FreeMonoid",
+  "ctx": "{x₀ : Type u_2} {x₁ : FreeMonoid x₀ → ⟦FreeMonoid⟧ x₀ → Prop}\n  {x₂ x₃ : FreeMonoid x₀} (h"
+ },
+ {
+  "row": 98366,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "HasMFDerivAt",
+  "constant": "HasMFDerivAt",
+  "ctx": "x₀] x₅} (h₀ : HasMFDerivAt% x₇ x₆ x₈) : ⟦HasMFDerivAt⟧% (-x₇) x₆ (-x₈)"
+ },
+ {
+  "row": 92410,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "nonZeroDivisors",
+  "constant": "nonZeroDivisors",
+  "ctx": "x₂) :\n      FractionalIdeal.{u_4, u_3} (⟦nonZeroDivisors⟧.{u_4} x₃) x₂)"
+ },
+ {
+  "row": 216707,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "Set",
+  "constant": "Set",
+  "ctx": "1} [TopologicalSpace x₀] {x₁ : Set x₀ → ⟦Set⟧ x₀ → Prop}\n  (x₂ : Urysohns.CU x₁) (x₃ "
+ },
+ {
+  "row": 243976,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "mfderiv",
+  "constant": "mfderiv",
+  "ctx": "₅ (x₁₃ x₁₄)) (h₁ : MDiffAt x₁₃ x₁₄) :\n  ⟦mfderiv⟧% (x₁₅ ∘ x₁₃) x₁₄ = mfderiv% x₁₅ (x₁₃ x₁"
+ },
+ {
+  "row": 135782,
+  "reason": "spelled_outside_reference",
+  "part": "proof",
+  "token": "add",
+  "constant": "MeasureTheory.StronglyMeasurable.add",
+  "ctx": " const x₁₈ h₁₀ => exact h₀ x₁₈ h₁₀\n  | @⟦add⟧ x₁₅ x₁₉ h₁₁ h₉ h₁₂ =>\n    exact h₂ x₁₅."
+ },
+ {
+  "row": 163532,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "Type",
+  "constant": "PSet.Type",
+  "ctx": "(x₀ : ⟦Type⟧ u_1) (x₁ : x₀ → PSet) : PSet.Func (PSet"
+ },
+ {
+  "row": 71027,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "DirectLimit",
+  "constant": "DirectLimit",
+  "ctx": "dOrder x₀]\n  {x₁₂ : DirectLimit x₁ x₅ → ⟦DirectLimit⟧ x₁ x₅ → DirectLimit x₁ x₅ → Prop}\n  (h₃"
+ },
+ {
+  "row": 243994,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "mfderiv",
+  "constant": "mfderiv",
+  "ctx": "At x₁₃ x₁₄) :\n  mfderiv% x₁₃ x₁₄ =\n    (⟦mfderiv⟧% fun (x₁₅ : x₄ × x₈) ↦ x₁₃ (Prod.fst x₁"
+ },
+ {
+  "row": 216693,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "Set",
+  "constant": "Set",
+  "ctx": " [TopologicalSpace x₀]\n  {x₁ : Set x₀ → ⟦Set⟧ x₀ → Prop} (x₂ : Urysohns.CU x₁) (x₃ : "
+ },
+ {
+  "row": 46068,
+  "reason": "spelled_outside_reference",
+  "part": "proof",
+  "token": "w",
+  "constant": "CategoryTheory.Presheaf.w",
+  "ctx": "symm x₆.2 =\n      uliftYonedaEquiv.{max ⟦w⟧ v₂}.symm x₇.2 :=\n    uliftYonedaEquiv.i"
+ },
+ {
+  "row": 152546,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "Bool",
+  "constant": "Bool",
+  "ctx": "{x₀ : Bool → ⟦Bool⟧ → Bool} :\n  Nat.bitwise (Function.swap "
+ },
+ {
+  "row": 228426,
+  "reason": "spelled_outside_reference",
+  "part": "proof",
+  "token": "tangentMap",
+  "constant": "tangentMap",
+  "ctx": " (x₄ × x₄) → TangentBundle x₃ x₄ :=\n    ⟦tangentMap⟧% (fun (x₁₃ : x₄ × x₄) ↦ x₁₃.1 * x₁₃.2)\n"
+ },
+ {
+  "row": 46072,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "w",
+  "constant": "CategoryTheory.Presheaf.w",
+  "ctx": " CategoryTheory.Functor x₀ᵒᵖ (Type (max ⟦w⟧ v₁ v₂))),\n      CategoryTheory.Functor."
+ },
+ {
+  "row": 243978,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "mfderiv",
+  "constant": "mfderiv",
+  "ctx": " ∘ x₁₃) x₁₄) x₁₇ = (mfderiv% x₁₅ x₁₆) ((⟦mfderiv⟧% x₁₃ x₁₄) x₁₇)"
+ },
+ {
+  "row": 46077,
+  "reason": "spelled_outside_reference",
+  "part": "proof",
+  "token": "w",
+  "constant": "CategoryTheory.Presheaf.w",
+  "ctx": "  (x₂.op.lanUnit.app ((uliftYoneda.{max ⟦w⟧ v₂}).obj x₄)) _\n    (uliftYonedaMap.{w}"
+ },
+ {
+  "row": 221119,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "WittVector",
+  "constant": "WittVector",
+  "ctx": "u⦄ → [CommRing x₄] → WittVector x₀ x₄ → ⟦WittVector⟧ x₀ x₄ → WittVector x₀ x₄}\n  (h₀ : WittV"
+ },
+ {
+  "row": 56935,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "v",
+  "constant": "CochainComplex.HomComplex.Cochain.v",
+  "ctx": ":\n    ∀ (x₈ : ℕ) (x₉ : (↑(x₄ x₈) : Type ⟦v⟧)),\n      CochainComplex.HomComplex.Coch"
+ },
+ {
+  "row": 201362,
+  "reason": "spelled_outside_reference",
+  "part": "proof",
+  "token": "nil.think",
+  "constant": "Stream'.WSeq.nil",
+  "ctx": "arg Seq.destruct h₂\n    case nil.cons | ⟦nil.think⟧ | think => simp at this; simp_all\n    c"
+ },
+ {
+  "row": 98350,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "HasMFDerivAt",
+  "constant": "HasMFDerivAt",
+  "ctx": "} (h₀ : HasMFDerivAt% x₇ x₆ x₉)\n  (h₁ : ⟦HasMFDerivAt⟧% x₈ x₆ x₁₀) : HasMFDerivAt% (x₇ + x₈) x"
+ },
+ {
+  "row": 243996,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "mfderiv",
+  "constant": "mfderiv",
+  "ctx": "entSpace x₇ (Prod.snd x₁₄))\n          ((⟦mfderiv⟧% fun (x₁₆ : x₈) ↦ x₁₃ (Prod.fst x₁₄, x₁"
+ },
+ {
+  "row": 46077,
+  "reason": "spelled_outside_reference",
+  "part": "proof",
+  "token": "w",
+  "constant": "CategoryTheory.Presheaf.w",
+  "ctx": " w v₂}).obj x₄)) _\n    (uliftYonedaMap.{⟦w⟧} x₂ x₄) (op x₄)) (ULift.up (𝟙 x₄))).tra"
+ },
+ {
+  "row": 217572,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "v",
+  "constant": "Valued.v",
+  "ctx": "(x₀ : Type u) [Ring x₀] (x₁ : Type ⟦v⟧)\n  [LinearOrderedCommGroupWithZero x₁] "
+ },
+ {
+  "row": 80669,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "Set",
+  "constant": "Set",
+  "ctx": " u_2} {x₂ : Filter x₀}\n  {x₃ : Set x₀ → ⟦Set⟧ x₀ → Filter x₁} (h₀ : ∀ (x₄ : Set x₀), "
+ },
+ {
+  "row": 223621,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "mfderiv",
+  "constant": "mfderiv",
+  "ctx": "ap.inverse.{u_1, u_3, u_3}\n            (⟦mfderiv⟧% (↑(extChartAt.{u_1, u_3, u_4, u_2} x₃ "
+ },
+ {
+  "row": 243942,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "mfderiv",
+  "constant": "mfderiv",
+  "ctx": "cc x₄ x₅ (LT.lt.le Fact.out)) ↑x₇) 1 = (⟦mfderiv⟧% x₆ x₇) 1"
+ },
+ {
+  "row": 209614,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "Stream'.Seq",
+  "constant": "Stream'.Seq",
+  "ctx": "ationClass x₄]\n  (x₅ : Stream'.Seq x₀ → ⟦Stream'.Seq⟧ x₀ → Prop) (h₀ : x₅ x₂ x₃)\n  (h₁ :\n    "
+ },
+ {
+  "row": 243960,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "mfderiv",
+  "constant": "mfderiv",
+  "ctx": " : x₁₁ ∈ 𝓝 x₁₀) : mfderiv[x₁₁] x₉ x₁₀ = ⟦mfderiv⟧% x₉ x₁₀"
+ },
+ {
+  "row": 46073,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "w",
+  "constant": "CategoryTheory.Presheaf.w",
+  "ctx": "(CategoryTheory.Functor x₁ᵒᵖ (Type (max ⟦w⟧ v₁ v₂)))}\n  (x₄ :\n    CategoryTheory.Fu"
+ },
+ {
+  "row": 46068,
+  "reason": "spelled_outside_reference",
+  "part": "proof",
+  "token": "w",
+  "constant": "CategoryTheory.Presheaf.w",
+  "ctx": "ngr_hom ((x₃.map (uliftYonedaEquiv.{max ⟦w⟧ v₂}.symm x₆.2)).naturality\n    (x₂.map "
+ },
+ {
+  "row": 32626,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "w",
+  "constant": "CategoryTheory.HasLiftingProperty.transfiniteComposition.SqStruct.w",
+  "ctx": "[CategoryTheory.Category x₀] {x₁ : Type ⟦w⟧} [LinearOrder x₁] [OrderBot x₁]\n  {x₂ :"
+ },
+ {
+  "row": 217598,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "v",
+  "constant": "Valued.v",
+  "ctx": "(x₀ : Type u) [Ring x₀] {x₁ : Type ⟦v⟧}\n  [LinearOrderedCommGroupWithZero x₁] "
+ },
+ {
+  "row": 56935,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "v",
+  "constant": "CochainComplex.HomComplex.Cochain.v",
+  "ctx": "₃)}\n  (x₅ : (x₆ : ℕ) → (↑(x₄ x₆) : Type ⟦v⟧) → (↑(x₄ (HAdd.hAdd.{0, 0, 0} x₆ (1 : ℕ"
+ },
+ {
+  "row": 217602,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "v",
+  "constant": "Valued.v",
+  "ctx": "(x₀ : Type u) [Ring x₀] {x₁ : Type ⟦v⟧}\n  [LinearOrderedCommGroupWithZero x₁] "
+ },
+ {
+  "row": 152163,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "Nat.Partrec.Code",
+  "constant": "Nat.Partrec.Code",
+  "ctx": "rec x₆)\n  {x₇ : x₀ → Nat.Partrec.Code → ⟦Nat.Partrec.Code⟧ → x₁ → x₁ → x₁}\n  (h₅ :\n    Primrec fun"
+ },
+ {
+  "row": 83617,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "Finmap",
+  "constant": "Finmap",
+  "ctx": " {x₁ : x₀ → Type v}\n  {x₂ : Finmap x₁ → ⟦Finmap⟧ x₁ → Finmap x₁ → Prop} (x₃ x₄ x₅ : Finm"
+ },
+ {
+  "row": 221462,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "ZFSet",
+  "constant": "ZFSet",
+  "ctx": "{x₀ : ZFSet → ⟦ZFSet⟧ → ZFSet} [ZFSet.Definable₂ x₀] {x₁ x₂ :"
+ },
+ {
+  "row": 157335,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "Ne",
+  "constant": "Ne",
+  "ctx": "Place.{u_1} x₀) ↦\n                      ⟦Ne⟧.{u_1 + 1} x_scmdb3 x₁) →\n              "
+ },
+ {
+  "row": 14364,
+  "reason": "spelled_outside_reference",
+  "part": "proof",
+  "token": "f₁",
+  "constant": "f₁",
+  "ctx": "onvert! h₁ _ _ (isAffineOpen_opensRange ⟦f₁⟧) (isAffineOpen_opensRange f₂)\n      exa"
+ },
+ {
+  "row": 79030,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "Filter.Germ",
+  "constant": "Filter.Germ",
+  "ctx": "{u, v} (↑x₂ : Filter.{u} x₀) x₁ →\n      ⟦Filter.Germ⟧.{u, v} (↑x₂ : Filter.{u} x₀) x₁ → Prop)"
+ },
+ {
+  "row": 209509,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "Real",
+  "constant": "Real",
+  "ctx": "seriesExpansion x₁) →\n      Prod.{0, 0} ⟦Real⟧ (Tactic.ComputeAsymptotics.MultiseriesE"
+ },
+ {
+  "row": 201362,
+  "reason": "spelled_outside_reference",
+  "part": "proof",
+  "token": "nil.think",
+  "constant": "Stream'.WSeq.nil",
+  "ctx": "struct h₂\n    case nil.nil | nil.cons | ⟦nil.think⟧ | think => simp at this\n    case cons ="
+ },
+ {
+  "row": 152547,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "Bool",
+  "constant": "Bool",
+  "ctx": "{x₀ : Bool → ⟦Bool⟧ → Bool} : Nat.bitwise x₀ 0 0 = 0"
+ },
+ {
+  "row": 234852,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "HasMFDerivAt",
+  "constant": "HasMFDerivAt",
+  "ctx": "  (h₀ : HasMFDerivAt% x₉ x₁₀ x₁₁) (h₁ : ⟦HasMFDerivAt⟧% x₉ x₁₀ x₁₂) : x₁₁ = x₁₂"
+ },
+ {
+  "row": 215543,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "HasQuotient.Quotient",
+  "constant": "HasQuotient.Quotient",
+  "ctx": "bgroup.zmultiples.{0} (1 : ℝ))) :\n      ⟦HasQuotient.Quotient⟧.{0, 0} ℝ (B := AddSubgroup.{0} ℝ) (AddS"
+ },
+ {
+  "row": 209532,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "Tactic.ComputeAsymptotics.MultiseriesExpansion.Multiseries",
+  "constant": "Tactic.ComputeAsymptotics.MultiseriesExpansion.Multiseries",
+  "ctx": "riesExpansion.Multiseries x₀ x₁ →\n      ⟦Tactic.ComputeAsymptotics.MultiseriesExpansion.Multiseries⟧ x₀ x₁ → Prop)\n  (h₀ : x₄ x₂ x₃)\n  (h₁ :"
+ },
+ {
+  "row": 163498,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "Type",
+  "constant": "PSet.Type",
+  "ctx": "{x₀ : ⟦Type⟧ u} (x₁ : x₀ → PSet) (x₂ : x₀) : x₁ x₂ ∈"
+ },
+ {
+  "row": 98369,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "HasMFDerivAt",
+  "constant": "HasMFDerivAt",
+  "ctx": "x₀] TangentSpace x₁₁ (x₁₅ x₁₃)}\n  (h₁ : ⟦HasMFDerivAt⟧% x₁₅ x₁₃ x₁₇) :\n  HasMFDerivAt% (fun (x"
+ },
+ {
+  "row": 221292,
+  "reason": "spelled_outside_reference",
+  "part": "target",
+  "token": "TruncatedWittVector",
+  "constant": "TruncatedWittVector",
+  "ctx": " : TruncatedWittVector x₀ (x₂ + 1) x₁ → ⟦TruncatedWittVector⟧ x₀ (x₂ + 1) x₁ → x₁),\n    ∀ (x₄ x₅ : Wi"
+ }
+]

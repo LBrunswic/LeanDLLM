@@ -1,0 +1,13 @@
+{
+ "n_rows": 185361,
+ "counts": {
+  "occ_denoting": 960877,
+  "occ_notation_nonoriginal": 232413,
+  "occ_notation_kind": 16911,
+  "occ_case_label": 5927,
+  "occ_prov_field": 8741,
+  "occ_prov_auxlocal": 826,
+  "occ_config_option": 1323,
+  "occ_prov_option": 5
+ }
+}

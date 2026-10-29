@@ -99,7 +99,7 @@ import math
 import sys
 import time
 from array import array
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Final, Protocol
@@ -108,12 +108,14 @@ import torch
 from torch import Tensor, nn
 
 from scmd.common.ids import config_hash as _config_hash
+from scmd.common.rng import derive as _derive
 from scmd.common.rng import epoch_seed as _epoch_seed
 from scmd.common.rng import python_random
 from scmd.common.schemas import K_MAX, LP, LT, LY
 from scmd.train import ckpt as ckpt_mod
 from scmd.train import metrics as metrics_mod
 from scmd.train.ckpt import DataPosition
+from scmd.train.curriculum import phase_of as _phase_of
 from scmd.train.ema import Ema
 
 # ══ the schedule's arithmetic ════════════════════════════════════════════════════════════════════
@@ -284,6 +286,158 @@ class LrSchedule:
         return d
 
 
+def schedule_from_resolved(resolved: Mapping[str, Any]) -> LrSchedule:
+    """The `LrSchedule` a checkpoint's `config_resolved` describes — a TRUNK's, for `--branch-from`.
+
+    Reads the keys `TrainConfig.resolved()` writes, with the same omission rule in reverse: a P17 key
+    absent from the dict is at its default (`_P17_TRAIN_DEFAULTS`), and the anneal length is
+    `derived.schedule_steps` when recorded, else `derived.total_steps`.
+    """
+    d = dict(resolved)
+    p17 = {k: d.get(k, v) for k, v in _P17_TRAIN_DEFAULTS.items()}
+    derived = d.get("derived", {})
+    total = int(derived.get("schedule_steps", derived.get("total_steps", 0)))
+    if total <= 0:
+        raise ValueError("config_resolved carries no derived.total_steps; not a TrainConfig record")
+    return LrSchedule(peak=float(d["peak_lr"]), floor=float(d["floor_lr"]),
+                      warmup_steps=int(d["warmup_steps"]), total_steps=total,
+                      shape=str(p17["schedule_shape"]), decay_frac=float(p17["decay_frac"]),
+                      decay_shape=str(p17["decay_shape"]), spread=str(p17["lr_spread"]),
+                      spread_ratio=float(p17["lr_spread_ratio"]),
+                      spread_block=int(p17["lr_spread_block"]))
+
+
+def require_lr_prefix(trunk: LrSchedule, branch: LrSchedule, step: int) -> None:
+    """`--branch-from`'s continuity rule: the branch must reproduce the trunk's LR up to the branch
+    step, and its decay may not have started before it.
+
+    `branch.lr(k) == trunk.lr(k)` for EVERY `k <= step` — exact equality, not `isclose`, because
+    both are the same closed form over the same `peak`/`warmup`, so a difference is a different
+    schedule and not rounding. O(step): ~0.3M evaluations at the pilot's scale, well under a second,
+    paid once per branch. And `branch.decay_start >= step`, which for a cooldown (`cooldown_recipe`)
+    is `== step`: the branch's first step is the decay's first step. A cosine trunk fails the prefix
+    test at `warmup_steps + 1` BY DESIGN — its LR has been falling since warmup ended, and no WSD
+    branch can reproduce that without being the same cosine.
+    """
+    s = int(step)
+    if s < 0:
+        raise ValueError(f"step must be non-negative, got {s}")
+    for k in range(s + 1):
+        a, b = trunk.lr(k), branch.lr(k)
+        if a != b:
+            raise ckpt_mod.NotBranchable(
+                f"cannot branch at step {s}: the branch schedule gives lr({k}) = {b!r} where the "
+                f"trunk gave {a!r}. A branch continues the trunk's trajectory, so its LR must equal "
+                f"the trunk's at every step up to the branch point (trunk shape {trunk.shape!r}, "
+                f"decay_start {trunk.decay_start}; branch shape {branch.shape!r}, decay_start "
+                f"{branch.decay_start}). A cosine trunk cannot be branched past its warmup.")
+    if branch.decay_start < s:
+        raise ckpt_mod.NotBranchable(
+            f"cannot branch at step {s}: the branch schedule's decay starts at "
+            f"{branch.decay_start} < {s}, i.e. before the branch point. Re-target the schedule "
+            f"(`cooldown_recipe(step, decay_steps)`: schedule_total_steps = step + D, decay_frac = "
+            "D / (step + D)) so the decay begins AT the branch.")
+
+
+def cooldown_recipe(step: int, decay_steps: int) -> dict[str, Any]:
+    """The `[optim]` overrides that make a WSD cooldown of `D` steps start exactly at `step`.
+
+    `T' = s + D`, `decay_frac = D / T'`, `schedule_shape = "wsd"`; asserted rather than trusted,
+    because `decay_start` is `round(T' · (1 − f'))` and the rounding is where an off-by-one would
+    hide. The returned mapping is what a `configs/<trunk>-cd<D>.toml` declares under `[optim]`.
+    """
+    s, d = int(step), int(decay_steps)
+    if s < 0 or d <= 0:
+        raise ValueError(f"need step >= 0 and decay_steps > 0, got {s}, {d}")
+    total = s + d
+    frac = d / total
+    start = int(round(total * (1.0 - frac)))
+    if start != s:
+        raise ValueError(f"cooldown_recipe({s}, {d}): round({total} * (1 - {frac!r})) = {start} "
+                         f"!= {s}; the rounding does not land on the branch step")
+    return {"schedule_shape": "wsd", "decay_frac": frac, "schedule_total_steps": total}
+
+
+@dataclass(frozen=True)
+class EpochSchedule:
+    """The v6 generation's schedule, every read on a WHOLE EPOCH (`epoch_schedule`)."""
+
+    n_examples: int
+    batch: int
+    spe: int                    # steps per epoch, ceil(n / batch)
+    e1: int                     # the 1x read's epoch: the v5e budget, nearest whole epoch
+    e3: int                     # the 3x read's epoch (the trunk's end)
+    c1: int                     # the 1x cooldown, in epochs
+    decay_frac: float           # c1 / e1: the trunk's and the 1x branch's WSD decay fraction
+    ckpt_every: int             # one checkpoint per epoch
+    read_1x: int                # e1 * spe: the 1x branch's last step
+    read_3x: int                # e3 * spe: the trunk's last step
+    branch_source: int          # (e1 - c1) * spe: the trunk checkpoint the 1x branch starts from
+    trunk_decay_start: int      # (e3 - 3 c1) * spe
+    stop16: int                 # 16 * spe: the stop clause's epoch-16 checkpoint
+
+    def branch_overrides(self) -> list[str]:
+        """The 1x branch's `--set` values over the arm's OWN config: both keys are schedule-tail keys
+        `ckpt.BRANCH_ALLOWED` admits, and `run.epochs = e1` makes the branch's last checkpoint
+        `epochs_completed == run_epochs`, the scorer's whole-epoch headline."""
+        return [f"run.epochs={self.e1}", f"optim.schedule_total_steps={self.read_1x}"]
+
+    def branch_source_stem(self, ckpt_dir: str | Path) -> Path:
+        return ckpt_mod.stem_for(ckpt_dir, self.branch_source)
+
+
+def epoch_schedule(n_examples: int, batch: int, *, base_steps: int = 252_300,
+                   cool: float = 1 / 15) -> EpochSchedule:
+    """R19 (the maintainer, 2026-10-25): every v6 read is a WHOLE EPOCH.
+
+    WHY. `v5e-score` selects a headline checkpoint only where `epochs_completed == run_epochs`
+    (the whole-epoch rule, ruled for [S43f]), and the stop clause reads "epoch 16". The r4 schedule
+    read at fixed steps (252,300 and 756,900, a checkpoint every 8,410), none of which is a whole
+    epoch at 8,629 steps/epoch, so no v6 arm could reach a verdict (WP-M V12-01, V12-07). The reads
+    move to epochs instead of the scorer moving to steps.
+
+    THE RULE, fixed before the v6b view's row count exists:
+      * `spe = ceil(n / batch)` — the loader's steps per epoch;
+      * `e1 = round(base_steps / spe)` — the 1x read is the epoch NEAREST the v5e `none` budget
+        (252,300 steps = its 100 epochs x 2,523), so 1x stays compute-matched to v5e within half an
+        epoch (disclosed per view);
+      * `e3 = 3 e1` — the 3x read, the trunk's end;
+      * `c1 = max(1, round(e1 / 15))` — r4's cooldown fraction (1/15), in whole epochs, and
+        `decay_frac = c1 / e1` for BOTH the trunk (which then decays over its last 3 c1 epochs) and
+        the 1x branch (r4: "the trunk's decay_frac is the branch's too");
+      * one checkpoint per epoch, so the 1x branch's source `(e1 - c1) spe`, both reads and the
+        epoch-16 stop clause are all checkpoint steps.
+    Asserted rather than trusted: `LrSchedule.decay_start` is `round(T (1 - f))`, so each schedule's
+    decay must round back onto its epoch boundary, and the branch must be `cooldown_recipe`'s.
+    """
+    n, b = int(n_examples), int(batch)
+    if n <= 0:
+        raise ValueError(f"n_examples must be positive, got {n}")
+    if b <= 0:
+        raise ValueError(f"batch must be positive, got {b}")
+    spe = -(-n // b)
+    e1 = max(1, int(math.floor(base_steps / spe + 0.5)))
+    c1 = max(1, int(math.floor(e1 * cool + 0.5)))
+    if c1 >= e1:
+        raise ValueError(f"epoch_schedule({n}, {b}): the 1x read is epoch {e1} and its cooldown is "
+                         f"{c1} epoch(s), which leaves no stable phase before the branch")
+    e3 = 3 * e1
+    frac = c1 / e1
+    s = EpochSchedule(n_examples=n, batch=b, spe=spe, e1=e1, e3=e3, c1=c1, decay_frac=frac,
+                      ckpt_every=spe, read_1x=e1 * spe, read_3x=e3 * spe,
+                      branch_source=(e1 - c1) * spe, trunk_decay_start=(e3 - 3 * c1) * spe,
+                      stop16=16 * spe)
+    for total, start in ((s.read_1x, s.branch_source), (s.read_3x, s.trunk_decay_start)):
+        got = int(round(total * (1.0 - frac)))
+        if got != start:
+            raise ValueError(f"epoch_schedule({n}, {b}): round({total} * (1 - {frac!r})) = {got} != "
+                             f"{start}; the decay does not start on its epoch boundary")
+    rec = cooldown_recipe(s.branch_source, c1 * spe)
+    if rec["schedule_total_steps"] != s.read_1x:
+        raise ValueError(f"epoch_schedule({n}, {b}): cooldown_recipe disagrees: {rec}")
+    return s
+
+
 # ══ optimizer ════════════════════════════════════════════════════════════════════════════════════
 def param_groups(model: nn.Module, *, weight_decay: float) -> list[dict[str, Any]]:
     """§8.1's `wd = 0.1`, applied to matrices only — the deviation the plan asks to be recorded.
@@ -408,12 +562,40 @@ class TrainConfig:
     lr_spread: str = "none"
     lr_spread_ratio: float = 1.0
     lr_spread_block: int = 0
+    #: V6 `[curriculum]` (`scmd.train.curriculum`): the resolved table plus the per-phase row
+    #: counts and their digest, as sorted `(name, value)` pairs, so a resume under a different
+    #: phase plan — or against a view whose family composition moved — is a `ConfigDrift`.
+    #: OMITTED from `resolved()` when empty (the `schedule_total_steps` rule): every checkpoint
+    #: written before the table existed must still resume.
+    curriculum: tuple[tuple[str, Any], ...] = ()
+    #: `[curriculum].total_steps`: under a curriculum an "epoch" is a pass over the CURRENT
+    #: phase's rows, not over `n_examples`, so the run's length is declared rather than derived.
+    #: 0 means `epochs × steps_per_epoch`, every run before V6. Omitted from `resolved()` at 0.
+    total_steps_override: int = 0
+    #: V6 `data.train_families` (X-080, arm A1): the family filter on the index stream, as sorted
+    #: `(name, value)` pairs — `families`, `n_rows`, `rows_sha` — so a resume under another filter,
+    #: or against a view whose family composition moved, is a `ConfigDrift` before the stream's
+    #: digest is even consulted. NOT a length: `n_examples` stays the view's full trainable count
+    #: and `total_steps` is A0's. OMITTED from `resolved()` when empty (the `schedule_total_steps`
+    #: rule), so every checkpoint written before the key existed still resumes.
+    train_families: tuple[tuple[str, Any], ...] = ()
+    #: V6 `data.train_subsample` (X-088, arm A1b; ruling R12): the seeded uniform subsample on the
+    #: index stream, as sorted `(name, value)` pairs — `n`, `seed`, `n_rows`, `rows_sha` — with
+    #: `train_families`' semantics (not a length; a resume under another subsample or a moved view is
+    #: a `ConfigDrift`). OMITTED from `resolved()` when empty.
+    train_subsample: tuple[tuple[str, Any], ...] = ()
 
     def __post_init__(self) -> None:
         if self.micro_batch <= 0 or self.accum_steps <= 0:
             raise ValueError("micro_batch and accum_steps must be positive")
         if self.n_examples <= 0:
             raise ValueError("n_examples must be positive")
+        if self.total_steps_override < 0:
+            raise ValueError("total_steps_override must be >= 0")
+        if bool(self.curriculum) != bool(self.total_steps_override):
+            raise ValueError("`curriculum` and `total_steps_override` are set together or not at "
+                             "all: a phase plan without a declared length, or a length without a "
+                             "plan, is half a curriculum")
 
     @property
     def effective_batch(self) -> int:
@@ -425,7 +607,7 @@ class TrainConfig:
 
     @property
     def total_steps(self) -> int:
-        return self.steps_per_epoch * self.epochs
+        return self.total_steps_override or self.steps_per_epoch * self.epochs
 
     @property
     def schedule_steps(self) -> int:
@@ -455,6 +637,21 @@ class TrainConfig:
         for k, default in _P17_TRAIN_DEFAULTS.items():
             if d.get(k) == default:
                 d.pop(k, None)
+        # V6 `[curriculum]`: both keys absent at their defaults, for the same resume reason.
+        if self.curriculum:
+            d["curriculum"] = {k: v for k, v in self.curriculum}
+        else:
+            d.pop("curriculum", None)
+        if not self.total_steps_override:
+            d.pop("total_steps_override", None)
+        if self.train_families:
+            d["train_families"] = {k: v for k, v in self.train_families}
+        else:
+            d.pop("train_families", None)
+        if self.train_subsample:
+            d["train_subsample"] = {k: v for k, v in self.train_subsample}
+        else:
+            d.pop("train_subsample", None)
         d["derived"] = {"effective_batch": self.effective_batch,
                         "steps_per_epoch": self.steps_per_epoch,
                         "total_steps": self.total_steps}
@@ -469,6 +666,12 @@ class TrainConfig:
 # ══ the data position ════════════════════════════════════════════════════════════════════════════
 class DataPositionDrift(ValueError):
     """A resume whose re-derived epoch index does not match the one the checkpoint recorded."""
+
+
+class CurriculumDrift(DataPositionDrift):
+    """A resume whose phase plan — the phase, the boundaries, or the trigger's decisions — does not
+    agree with the one the checkpoint recorded. The same failure as `DataPositionDrift`, one level
+    up: the run would continue on a different data composition than the one it was on."""
 
 
 class EpochNotSet(RuntimeError):
@@ -489,7 +692,8 @@ class IndexStream:
     """
 
     def __init__(self, n_examples: int, *, run_seed: int | str = 0, epoch: int | None = None,
-                 universe: Sequence[int] | None = None):
+                 universe: Sequence[int] | None = None,
+                 bucket_of: Callable[[int, int], int] | None = None, micro_batch: int = 0):
         if n_examples <= 0:
             raise ValueError(f"n_examples must be positive, got {n_examples}")
         #: The rows this run may draw from, or `None` for "all of them, 0..n-1".
@@ -514,6 +718,16 @@ class IndexStream:
                     "config's `data.n_examples` disagree, which is the schedule silently changing.")
         self.n_examples = int(n_examples)
         self.run_seed = run_seed
+        #: K-bucketing (ported by hand from 13dfd81's bucketing half): `bucket_of(epoch, row)` is the
+        #: example's final `K`, known before assembly because it is a pure function of `(seed, epoch,
+        #: row)`. Each epoch's shuffled permutation is then REORDERED — same rows, same multiset —
+        #: into runs of `micro_batch` rows sharing one `K`, so `take(micro_batch)` returns a single-`K`
+        #: micro-batch without the loop changing at all, and `steps_per_epoch` is unchanged. See
+        #: `bucketed_order`. `None` is today's stream, bit for bit.
+        if bucket_of is not None and micro_batch <= 0:
+            raise ValueError("bucket_of needs the micro_batch it groups by")
+        self.bucket_of = bucket_of
+        self.micro_batch = int(micro_batch)
         self._epoch: int | None = None
         self._index: list[int] = []
         self._sha: str = ""
@@ -533,15 +747,36 @@ class IndexStream:
         seed = _epoch_seed(self.run_seed, int(epoch))
         index = list(range(self.n_examples)) if self.universe is None else list(self.universe)
         python_random(seed).shuffle(index)
+        if self.bucket_of is not None:
+            many = getattr(self.bucket_of, "many", None)
+            keys = (many(int(epoch), index) if many is not None
+                    else [self.bucket_of(int(epoch), r) for r in index])
+            index = bucketed_order(index, keys, micro_batch=self.micro_batch, seed=seed)
+            # `scmd.train.buckets.EpochBuckets`: the next epoch's keys start in its pool now, so
+            # from epoch 1 on they are ready when the epoch begins. The keys are pure in
+            # (seed, epoch, row): the order is the serial one whenever they are computed.
+            pre = getattr(self.bucket_of, "prefetch", None)
+            if pre is not None:
+                pre(int(epoch) + 1, index)
         self._epoch = int(epoch)
         self._index = index
-        self._sha = index_digest(index)
+        # The bucket rule is folded IN, not merely implied by the reordered list: a resume under a
+        # different `micro_batch` or with bucketing toggled must refuse, and naming the rule in the
+        # digest makes that true even for a corpus small enough that two orders could coincide.
+        self._sha = (index_digest(index) if self.bucket_of is None else
+                     hashlib.sha256(f"scmd/index/bucketed/v1/mb{self.micro_batch}/"
+                                    f"{index_digest(index)}".encode()).hexdigest())
         self._cursor = 0
         for cb in self.on_epoch_start:
             cb(self._epoch)
 
     def next_epoch(self) -> None:
         self.set_epoch(0 if self._epoch is None else self._epoch + 1)
+
+    def at_step(self, step: int) -> None:
+        """Called by `Trainer.run_step` with `trainer.step` BEFORE the exhausted check — i.e. before
+        optimizer step `step + 1` reads an index. A plain stream has no phases and does nothing;
+        `PhasedIndexStream` switches phase here."""
 
     # ── reading ──────────────────────────────────────────────────────────────────────────────────
     @property
@@ -605,6 +840,174 @@ class IndexStream:
         self.examples_seen = int(pos.examples_seen)
 
 
+class PhasedIndexStream(IndexStream):
+    """`IndexStream` over a sequence of PHASES — V6's `[curriculum]` (`scmd.train.curriculum`).
+
+    Each phase is a universe of rows; the active phase is `phase_of(step + 1, boundaries)`, read
+    at the start of every optimizer step (`at_step`). On a change the stream swaps its universe,
+    builds the NEXT epoch's permutation — one monotone epoch counter `g` across phases, feeding
+    both the permutation seed and the source's `set_epoch` — and resets the cursor; whatever was
+    left of the old phase-epoch is dropped. With one phase and no boundary this IS `IndexStream`
+    over that universe, digest for digest.
+
+    `boundaries` is either FIXED (schedule mode: a tuple re-derived from the config on every
+    resume) or the `Trigger`'s (heldout mode: decided boundaries, with each undecided one standing
+    at its cap — a pure function of the step, so a dead evaluator cannot keep the run on its first
+    phase). The checkpoint carries the phase (`DataPosition.phase`) and the plan
+    (`CheckpointMeta.curriculum`); `load_position` re-derives the phase's epoch and checks the
+    digest exactly as the parent does — a wrong phase is a different universe and a different
+    digest, so it is refused by the same line.
+    """
+
+    def __init__(self, phases: Sequence[Sequence[int]], *, boundaries: Sequence[int] | None = None,
+                 trigger: Any | None = None, run_seed: int | str = 0, epoch: int | None = None,
+                 bucket_of: Callable[[int, int], int] | None = None, micro_batch: int = 0):
+        self.phase_universes: tuple[tuple[int, ...], ...] = tuple(
+            tuple(int(i) for i in u) for u in phases)
+        if not self.phase_universes:
+            raise ValueError("a phased stream needs at least one phase")
+        for p, u in enumerate(self.phase_universes):
+            if not u:
+                raise ValueError(f"phase {p} has no rows")
+            if len(set(u)) != len(u):
+                raise ValueError(f"phase {p} lists a row twice")
+        if (boundaries is None) == (trigger is None):
+            raise ValueError("exactly one of `boundaries` (schedule mode) and `trigger` (heldout "
+                             "mode) decides the phases")
+        self._fixed: tuple[int, ...] | None = None
+        self.trigger = trigger
+        if boundaries is not None:
+            self._fixed = tuple(int(b) for b in boundaries)
+        self._check_boundaries(self.boundaries)
+        self._phase = 0
+        super().__init__(len(self.phase_universes[0]), run_seed=run_seed, epoch=None,
+                         universe=self.phase_universes[0], bucket_of=bucket_of,
+                         micro_batch=micro_batch)
+        if epoch is not None:
+            self.set_epoch(epoch)
+
+    def _check_boundaries(self, b: Sequence[int]) -> None:
+        if len(b) != len(self.phase_universes) - 1:
+            raise ValueError(f"{len(b)} boundaries for {len(self.phase_universes)} phases; a "
+                             "boundary ENDS every phase but the last")
+        prev = 0
+        for x in b:
+            if int(x) <= prev:
+                raise ValueError(f"boundaries {list(b)} are not strictly increasing from step 1")
+            prev = int(x)
+
+    # ── the plan ─────────────────────────────────────────────────────────────────────────────────
+    @property
+    def mode(self) -> str:
+        return "schedule" if self._fixed is not None else "heldout"
+
+    @property
+    def boundaries(self) -> tuple[int, ...]:
+        return self._fixed if self._fixed is not None else tuple(self.trigger.boundaries())
+
+    @property
+    def phase(self) -> int:
+        return self._phase
+
+    def phase_of(self, step: int) -> int:
+        """The phase optimizer step `step` (1-based) is drawn from under the CURRENT boundaries."""
+        return _phase_of(step, self.boundaries)
+
+    def _select(self, phase: int) -> None:
+        if not 0 <= phase < len(self.phase_universes):
+            raise ValueError(f"phase {phase} is outside 0..{len(self.phase_universes) - 1}")
+        self._phase = int(phase)
+        self.universe = self.phase_universes[self._phase]
+        self.n_examples = len(self.universe)
+
+    def at_step(self, step: int) -> None:
+        p = self.phase_of(int(step) + 1)
+        if p == self._phase:
+            return
+        if p < self._phase:
+            raise CurriculumDrift(
+                f"step {int(step) + 1} is in phase {p} under boundaries {list(self.boundaries)} "
+                f"but the stream is already in phase {self._phase}: a boundary moved backwards")
+        self._select(p)
+        # `g += 1`: the next epoch number, never a replay of one. The source's `on_epoch_start`
+        # callback fires inside `set_epoch`, so its assembly load follows the same counter.
+        self.set_epoch(0 if self._epoch is None else self._epoch + 1)
+
+    # ── checkpoint interop ───────────────────────────────────────────────────────────────────────
+    def position(self) -> DataPosition:
+        return dataclasses.replace(super().position(), phase=self._phase)
+
+    def load_position(self, pos: DataPosition) -> None:
+        if pos.phase is None:
+            raise CurriculumDrift(
+                "the checkpoint's data position carries no phase: it was written by a run without "
+                "a [curriculum], and a phased stream cannot continue it")
+        if not 0 <= int(pos.phase) < len(self.phase_universes):
+            raise CurriculumDrift(f"the checkpoint is in phase {pos.phase}; this curriculum has "
+                                  f"phases 0..{len(self.phase_universes) - 1}")
+        self._select(int(pos.phase))
+        super().load_position(pos)
+
+    def plan(self) -> dict[str, Any]:
+        """What `CheckpointMeta.curriculum` carries: the phase, the boundaries as they stand, and
+        the trigger's state (heldout mode)."""
+        return {"mode": self.mode, "phase": self._phase, "boundaries": list(self.boundaries),
+                "trigger": None if self.trigger is None else self.trigger.as_dict()}
+
+    def restore_plan(self, plan: Mapping[str, Any] | None, *, step: int) -> None:
+        """Re-establish the plan a checkpoint at `step` recorded, refusing one this stream's
+        config disagrees with. Schedule mode's boundaries are a function of the config and are
+        REFUSED if the meta's differ; heldout mode's decisions are RESTORED, never re-decided."""
+        if plan is None:
+            raise CurriculumDrift(
+                "the checkpoint records no curriculum plan: it was written by a run without a "
+                "[curriculum], and a phased stream cannot continue it")
+        if str(plan.get("mode")) != self.mode:
+            raise CurriculumDrift(f"the checkpoint's curriculum is {plan.get('mode')!r} mode; this "
+                                  f"run's is {self.mode!r}")
+        if self.trigger is not None:
+            self.trigger.load(plan.get("trigger") or {})
+        want = tuple(int(b) for b in plan.get("boundaries", ()))
+        if want != self.boundaries:
+            raise CurriculumDrift(
+                f"the checkpoint recorded boundaries {list(want)}; this run re-derives "
+                f"{list(self.boundaries)}. In schedule mode the config moved; in heldout mode the "
+                "restored decisions and the caps disagree. Either way the run would continue on a "
+                "different phase plan than the one it was on.")
+        p = self.phase_of(int(step))
+        if int(plan.get("phase", -1)) != p:
+            raise CurriculumDrift(
+                f"the checkpoint says phase {plan.get('phase')} at step {step}; the boundaries "
+                f"{list(self.boundaries)} put step {step} in phase {p}")
+
+
+def bucketed_order(index: Sequence[int], keys: Sequence[int], *, micro_batch: int,
+                   seed: int) -> list[int]:
+    """`index` reordered into runs of `micro_batch` rows that share a key. A permutation of `index`.
+
+    Rows keep their shuffled order within a key. Each key's rows are cut into full chunks of
+    `micro_batch`; the full chunks of every key are shuffled TOGETHER with a stream derived from the
+    epoch's own seed, so `K` does not correlate with position in the epoch — and therefore not with
+    the LR schedule; and each key's remainder (fewer than `micro_batch` rows) goes last, in
+    ascending key order. Every window `take(micro_batch)` reads is then one full chunk until the
+    tail, where at most `len(keys) - 1` mixed micro-batches pad to their largest `K`.
+    """
+    if len(index) != len(keys):
+        raise ValueError(f"{len(index)} rows against {len(keys)} keys")
+    by_key: dict[int, list[int]] = {}
+    for r, k in zip(index, keys, strict=True):
+        by_key.setdefault(int(k), []).append(int(r))
+    full: list[list[int]] = []
+    tail: list[int] = []
+    for k in sorted(by_key):
+        rows = by_key[k]
+        cut = len(rows) - len(rows) % micro_batch
+        full.extend(rows[i:i + micro_batch] for i in range(0, cut, micro_batch))
+        tail.extend(rows[cut:])
+    python_random(_derive("k-bucket-order", int(seed))).shuffle(full)
+    return [r for chunk in full for r in chunk] + tail
+
+
 def index_digest(index: Sequence[int]) -> str:
     """sha256 over an epoch's permutation, byte order included in the domain.
 
@@ -665,17 +1068,23 @@ class MicroLoss:
         if not isinstance(self.loss_sum, Tensor) or self.loss_sum.dim() != 0:
             raise ValueError(f"loss_sum must be a 0-dim tensor, got {type(self.loss_sum).__name__} "
                              f"{getattr(self.loss_sum, 'shape', None)}")
-        if self.denom <= 0:
+        if self.denom < 0 or (self.denom == 0 and (
+                int(self.n_masked) == 0 or not math.isfinite(float(self.loss_sum.detach())))):
             raise ValueError(
                 f"denom must be positive, got {self.denom}. A micro-batch with no masked position "
                 "contributes nothing and must not be yielded at all — dividing by it would put a "
                 "NaN into the accumulated gradient.")
+        # `denom == 0` WITH scored positions is admitted: under `pad_norm = "content"` a
+        # micro-batch whose masked positions are all `<pad>` tail has a finite `loss_sum` (the
+        # tail is still scored in the numerator) and nothing in the denominator. It is backward-ed
+        # and added like any other; the STEP's `Σ denom` is what is divided by, and the step-level
+        # `acc.denom <= 0` guard in `Trainer.run_step` still refuses a step made only of them.
         if len(self.bucket_sums) != N_T_BUCKETS or len(self.bucket_denoms) != N_T_BUCKETS:
             raise ValueError(f"bucket vectors must have {N_T_BUCKETS} entries")
 
     @property
     def mean(self) -> float:
-        return float(self.loss_sum.detach()) / self.denom
+        return float(self.loss_sum.detach()) / self.denom if self.denom > 0 else float("nan")
 
     @staticmethod
     def from_positions(losses: Tensor, *, weights: Tensor | None = None,
@@ -728,6 +1137,13 @@ class MakeBatch(Protocol):
     """`make_batch(indices) -> batch`. S12's `run.py` wires the real `DataLoader` in here."""
 
     def __call__(self, indices: tuple[int, ...]) -> Any: ...
+
+
+def _empty_micro(ml: MicroLoss) -> bool:
+    """A micro-batch that scored no position: `denom == 0` and `n_masked == 0`, with a finite zero
+    `loss_sum`. Anything else with `denom <= 0` is still refused by `MicroLoss.check`."""
+    return (float(ml.denom) == 0.0 and int(ml.n_masked) == 0
+            and float(ml.loss_sum.detach()) == 0.0)
 
 
 class Accumulator:
@@ -898,6 +1314,11 @@ class Trainer:
         self.step = 0
         self.nonfinite_streak = 0
         self.n_skipped = 0
+        #: set by `resume` (`RngSnapshot.restore_objective`); `None` until a resume happens
+        self.objective_rng_restored: bool | None = None
+        #: set by `branch`; `None` for a run that started at step 0 or resumed its own checkpoint.
+        #: Written into every checkpoint this trainer saves (`CheckpointMeta.lineage`).
+        self.lineage: dict[str, Any] | None = None
         self._t0 = time.time()
         self._params = [p for p in model.parameters() if p.requires_grad]
 
@@ -914,6 +1335,10 @@ class Trainer:
     # ── one optimizer step ───────────────────────────────────────────────────────────────────────
     def run_step(self) -> StepOutcome:
         t_start = time.perf_counter()
+        # V6 `[curriculum]`: the phase of the step about to run, decided BEFORE the exhausted
+        # check — a phase change builds the next epoch itself, so it is never rolled twice. A
+        # plain `IndexStream` does nothing here.
+        self.stream.at_step(self.step)
         if self.stream.exhausted:
             # Ordering rule 1: the new epoch's permutation is built here, before anything reads an
             # index from it — never lazily inside the iterator that is already running.
@@ -933,6 +1358,18 @@ class Trainer:
                 break                                   # epoch boundary: this step is a short one
             taken.append(idx)
             ml = self._micro_loss(idx)
+            if _empty_micro(ml):
+                # A micro-batch with NO scored position — every row's draw left nothing masked
+                # (an all-unmasked draw at small `t`; under X-071's block-AR masking, a block row
+                # scores only its own block, so two block rows of a 2-row micro-batch can both
+                # come up empty). It adds 0 to `Σ loss_sum` and 0 to `Σ denom`, so dropping it
+                # from the backward is EXACT: the step's estimate `Σ loss_sum / Σ denom` is the
+                # same number with or without it, and nothing is divided by its own zero. Its
+                # examples still count (the per-example NELBO counts an empty draw as a 0
+                # contribution — `LossTerms.mean`), so it is added, never backward-ed. A step
+                # whose micro-batches are ALL empty has no gradient and is skipped below.
+                acc.add(ml, n_examples=len(idx))
+                continue
             ml.check()
             if not math.isfinite(float(ml.loss_sum.detach())):
                 return self._abort(acc, epoch, lr, t_start, "non-finite loss")
@@ -941,6 +1378,11 @@ class Trainer:
 
         if acc.n_micro == 0:
             raise RuntimeError("the epoch yielded no examples; `IndexStream` should have rolled it")
+        if acc.denom <= 0:
+            # Every micro-batch was empty (`_empty_micro`): `1 / Σ denom` is undefined and there is
+            # no gradient to take. The step updates nothing, exactly as a non-finite one.
+            return self._abort(acc, epoch, lr, t_start, "no scored position in any micro-batch",
+                               event="empty_step")
 
         if self.scaler is not None:
             # Ordering rule 2, first half: unscale before anything reads or rescales a gradient.
@@ -1056,7 +1498,7 @@ class Trainer:
         (self.scaler.scale(loss_sum) if self.scaler is not None else loss_sum).backward()
 
     def _abort(self, acc: Accumulator, epoch: int, lr: float, t_start: float,
-               reason: str) -> StepOutcome:
+               reason: str, *, event: str = "nonfinite_step") -> StepOutcome:
         """A non-finite step updates NOTHING: no parameters, no moments, no EMA, no step counter.
 
         The gradients are dropped rather than clipped into range — a NaN that reaches `opt.step()`
@@ -1079,7 +1521,7 @@ class Trainer:
             step_ms=(time.perf_counter() - t_start) * 1e3, clipped=False, skipped=True,
             reason=reason)
         if self.sink is not None:
-            self.sink.event("nonfinite_step", {"step": self.step, "reason": reason,
+            self.sink.event(event, {"step": self.step, "reason": reason,
                                                "epoch": epoch})
         return out
 
@@ -1102,11 +1544,38 @@ class Trainer:
     # ── checkpoints ──────────────────────────────────────────────────────────────────────────────
     def save(self, directory: str | Path, **provenance: Any) -> Path:
         """Write the checkpoint for the CURRENT state. Named by the step it can be resumed at."""
+        # CF-18: the objective's private corruption generator is training state the global
+        # `RngSnapshot.capture` cannot see; without it a resumed flat run re-draws its masks from
+        # the seed (measured by tools/smoke/tree_micro.py --path flat, 2026-10-12).
+        plan = getattr(self.stream, "plan", None)
         return ckpt_mod.save(
             ckpt_mod.stem_for(directory, self.step), model=self.model, optimizer=self.opt,
             ema=self.ema, step=self.step, epoch=self.stream.epoch,
             lr=self.schedule.lr(self.step), data_position=self.stream.position(),
-            config_resolved=self.cfg.resolved(), **provenance)
+            config_resolved=self.cfg.resolved(),
+            rng=ckpt_mod.RngSnapshot.capture().with_objective(self._objective_generator()),
+            # V6 `[curriculum]`: the phase plan as it stands — absent (not null) for a plain stream,
+            # so a checkpoint without a curriculum is byte-identical to one written before it.
+            curriculum=plan() if plan is not None else None,
+            lineage=self.lineage, **provenance)
+
+    def _objective_generator(self) -> torch.Generator | None:
+        gen = getattr(self.loss_fn, "generator", None)
+        return gen if isinstance(gen, torch.Generator) else None
+
+    def _restore_plan(self, meta: ckpt_mod.CheckpointMeta) -> None:
+        """V6 `[curriculum]`: the plan BEFORE the position, since the position's phase is read
+        against it; a phased stream refuses a meta without one, and a plain stream refuses a meta
+        with one (the config check already fired in that case — this is the belt). `resume` and
+        `branch` both call it: a heldout branch that skipped it restarted its trigger from the
+        caps and re-decided a boundary the trunk had decided (V08-01 / X3-01)."""
+        restore_plan = getattr(self.stream, "restore_plan", None)
+        if restore_plan is not None:
+            restore_plan(meta.curriculum, step=int(meta.step))
+        elif meta.curriculum is not None:
+            raise CurriculumDrift(
+                "the checkpoint carries a curriculum plan and this run's stream has no phases: "
+                "the config that wrote it declared [curriculum] and this one does not")
 
     def resume(self, stem: str | Path, *, map_location: Any = None) -> ckpt_mod.CheckpointMeta:
         """Restore tensors, RNG and data position, refusing a config that has drifted.
@@ -1118,9 +1587,54 @@ class Trainer:
         ckpt_mod.require_same_config(loaded.meta.config_resolved, self.cfg.resolved())
         meta = ckpt_mod.restore(loaded, model=self.model, optimizer=self.opt, ema=self.ema,
                                 rng=True)
+        # `True` / `False` (a pre-CF-18 checkpoint: the masking stream restarts) / `None` (no
+        # private generator) — `Runner.resume_latest` records it.
+        self.objective_rng_restored = meta.rng.restore_objective(self._objective_generator())
+        self._restore_plan(meta)
         self.stream.load_position(meta.data_position)
         self.step = int(meta.step)
         self.nonfinite_streak = 0
+        # A resume of a BRANCHED run's own checkpoint keeps carrying the lineage it was written with.
+        self.lineage = dict(meta.lineage) if meta.lineage else None
+        return meta
+
+    def branch(self, stem: str | Path, *, allowed: Iterable[str] = ckpt_mod.BRANCH_ALLOWED,
+               map_location: Any = None) -> ckpt_mod.CheckpointMeta:
+        """Start THIS config from a trunk's checkpoint — `resume` with the schedule's tail unpinned.
+
+        V6 generation 1, the A7 long-training arm: a WSD trunk holds its peak LR, and a cooldown
+        branch at step `s` continues it under `cooldown_recipe(s, D)` with a NEW run id. Three
+        checks before anything is mutated, in this order: `require_branchable` (every key outside
+        `allowed` equal — see `ckpt.BRANCH_ALLOWED` for why those and no others), then
+        `require_lr_prefix` (the branch's `lr(k)` equals the trunk's for every k <= s and its decay
+        starts at or after s), then the usual restore of tensors, optimizer, EMA, RNG, the
+        objective's private generator, the curriculum plan and the data position — the same
+        restore `resume` does, because a branch IS the trunk's trajectory up to s. What differs
+        is recorded, not inferred: `self.lineage` names the parent run, step, stem, `.pt` sha,
+        config hash, the admitted diff and the parent's own lineage, and every checkpoint saved
+        from here on carries it.
+
+        A branch at s run to s + D is bitwise a straight run of the branch config from 0 to s + D
+        (`tests/unit/test_train_loop.py`), which is the property that makes the trunk reusable:
+        one trunk, many cooldowns, each attributable.
+        """
+        loaded = ckpt_mod.load(stem, map_location=map_location or self.device)
+        old = loaded.meta.config_resolved
+        diff = ckpt_mod.require_branchable(old, self.cfg.resolved(), allowed=allowed)
+        require_lr_prefix(schedule_from_resolved(old), self.schedule, loaded.meta.step)
+        meta = ckpt_mod.restore(loaded, model=self.model, optimizer=self.opt, ema=self.ema,
+                                rng=True)
+        self.objective_rng_restored = meta.rng.restore_objective(self._objective_generator())
+        self._restore_plan(meta)
+        self.stream.load_position(meta.data_position)
+        self.step = int(meta.step)
+        self.nonfinite_streak = 0
+        self.lineage = {
+            "parent_run_id": meta.run_id, "parent_step": int(meta.step),
+            "parent_stem": str(Path(stem)), "parent_pt_sha256": meta.pt_sha256,
+            "parent_config_hash": meta.config_hash, "diff": list(diff),
+            "parent_lineage": dict(meta.lineage) if meta.lineage else None,
+        }
         return meta
 
     # ── reading the trainer ──────────────────────────────────────────────────────────────────────
@@ -1129,10 +1643,14 @@ class Trainer:
         return self.schedule.lr(self.step)
 
     def state_summary(self) -> dict[str, Any]:
-        return {"step": self.step, "epoch": self.stream.epoch, "lr": self.lr,
-                "cursor": self.stream.cursor, "index_sha256": self.stream.index_sha256,
-                "ema_updates": self.ema.n_updates, "skipped": self.n_skipped,
-                "config_hash": self.cfg.config_hash()}
+        out = {"step": self.step, "epoch": self.stream.epoch, "lr": self.lr,
+               "cursor": self.stream.cursor, "index_sha256": self.stream.index_sha256,
+               "ema_updates": self.ema.n_updates, "skipped": self.n_skipped,
+               "config_hash": self.cfg.config_hash()}
+        if isinstance(self.stream, PhasedIndexStream):
+            out["phase"] = self.stream.phase
+            out["boundaries"] = list(self.stream.boundaries)
+        return out
 
 
 __all__ = [
@@ -1148,6 +1666,7 @@ __all__ = [
     "TOTAL_STEPS_V2",
     "Accumulator",
     "ClipResult",
+    "CurriculumDrift",
     "DataPositionDrift",
     "EpochNotSet",
     "IndexStream",
@@ -1155,15 +1674,20 @@ __all__ = [
     "LrSchedule",
     "MakeBatch",
     "MicroLoss",
+    "PhasedIndexStream",
     "StepOutcome",
     "TrainConfig",
     "Trainer",
     "TrainingDiverged",
+    "bucketed_order",
     "build_optimizer",
     "clip_grads_",
+    "cooldown_recipe",
     "grad_global_norm",
     "index_digest",
     "param_groups",
+    "require_lr_prefix",
+    "schedule_from_resolved",
     "steps_per_epoch",
     "t_bucket",
     "total_steps",

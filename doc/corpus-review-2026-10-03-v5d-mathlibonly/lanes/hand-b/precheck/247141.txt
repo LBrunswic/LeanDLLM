@@ -1,0 +1,13 @@
+# row 247141  one_le_div_of_neg  [ok / alpha]  module Mathlib.Algebra.Order.Field.Basic
+CHECK record: {"const": 738933, "err": "", "raw": "", "status": "alpha", "t": "check"}
+RENDER record form=stmt level=0 status=alpha tries=[[0, 'alpha']] err=''
+STMT len=143 ↑=0 @=0 ⋯=0 ✝=0 sorry=False «=0 _scmdb=False
+STMT-UNCOVERED identifiers: []
+ALIGN src_lines=1 proof_lines=1 shifted_lines=0 renames={'hb': 'h₀'}
+  renames not in `renamed` (header parameters): {'hb': 'h₀'}
+  whitespace-only lines in proof: 0
+PROOF-UNCOVERED identifiers (0):
+OCC-NAME flagged (1) of 3 const occs:
+   6-40 'rw [le_div_iff_of_neg h₀, one_mul]' -> Iff.rfl  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by rw [le_div_iff_of_neg h₀, one_mul]'»
+OVERLAPPING const occ spans: [((6, 40, 'Iff.rfl'), (10, 27, 'le_div_iff_of_neg'))]
+PREMISES 5; named by a proof occurrence 3; not named in the text: ['congrArg', 'propext']

@@ -1,0 +1,19 @@
+# X-071, flat BLOCK-AR masking (workload §4): the X-066 control with `objective.p_block = 0.5`.
+# A block row (`scmd.model.noise.block_ar`) is cut into 32-token blocks over its proof plus the end
+# marker, one block is drawn uniformly, the blocks before it are clean, it is masked at t, the later
+# blocks are masked and not scored, and the row's weight is multiplied by its block count — exact
+# for the block-AR factorisation (`tests/unit/test_model_block_ar.py`). It trains the model on the
+# prefix-conditioned regime the sequential sampler (and the X-073 tail repair) presents.
+#
+# THE VALUES ARE PROPOSALS. p_block = 0.5 mirrors §6's p_tac rationale — half the rows in each regime
+# at every t, so the model keeps the MDLM objective it is drawn with — and `block_len` keeps its
+# default 32: at the view's proof lengths (p50 14 / p90 80 / p99 353 tokens, PILOT_V5E's comment) a
+# median proof is one block and a p99 proof twelve. Neither is measured.
+
+include = "pilot40m-v5e-ctl.toml"
+
+[run]
+tier = "pilot40m-v5e-blockar"
+
+[objective]
+p_block = 0.5

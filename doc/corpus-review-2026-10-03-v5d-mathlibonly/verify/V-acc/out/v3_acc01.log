@@ -1,0 +1,292 @@
+{
+ "n_not_written": 67276,
+ "check_records_by_binding_command_kind": {
+  "theorem": 127872,
+  "lemma": 58961
+ },
+ "check_records_with_null_const": 0,
+ "not_written_by_cmdkind_and_binding_position": {
+  "definition @ attr:simps": 14331,
+  "instance @ instance_kw": 8264,
+  "theorem @ attr:to_additive": 7743,
+  "NO_DECL @ no_binder": 7048,
+  "instance @ declId": 6706,
+  "structure @ other:ident": 4400,
+  "alias @ other:ident": 3812,
+  "lemma @ attr:to_additive": 3184,
+  "definition @ attr:ident": 2693,
+  "aliasLR @ other:ident": 1702,
+  "theorem @ attr:to_dual": 1657,
+  "theorem @ attr:ident": 1299,
+  "instance @ attr:to_additive": 946,
+  "lemma @ attr:ident": 675,
+  "instance @ attr:simps": 595,
+  "lemma @ attr:to_dual": 379,
+  "instance @ attr:ident": 370,
+  "theorem @ attr:to_fun": 318,
+  "structure @ attr:Mathlib.Tactic.MkIff.mkIff": 269,
+  "command_Irreducible_def____ @ other:ident": 122,
+  "instance @ attr:to_dual": 119,
+  "aliasLR @ attr:to_additive": 104,
+  "lemma @ attr:to_fun": 97,
+  "attribute @ other:ident": 51,
+  "attribute @ other:Lean.Parser.Attr.simple": 51,
+  "abbrev @ attr:simps": 44,
+  "attribute @ other:to_additive": 41,
+  "aliasLR @ attr:to_dual": 35,
+  "alias @ attr:ident": 32,
+  "runCmd @ other:ident": 30,
+  "structure @ attr:ident": 29,
+  "alias @ attr:to_additive": 27,
+  "abbrev @ attr:ident": 16,
+  "attribute @ other:simps": 16,
+  "alias @ attr:to_dual": 12,
+  "aliasLR @ attr:ident": 11,
+  "inductive @ attr:Mathlib.Tactic.MkIff.mkIff": 10,
+  "mutual @ declId": 8,
+  "mkIffOfInductiveProp @ other:ident": 4,
+  "definition @ where": 3,
+  "attribute @ other:Mathlib.Tactic.MkIff.mkIff": 3,
+  "instance @ where": 3,
+  "inductive @ attr:ident": 3,
+  "theorem @ where": 2,
+  "lemma @ other:ident": 2,
+  "attribute @ other:higher_order": 2,
+  "theorem @ attr:higher_order": 2,
+  "command_Irreducible_def____ @ attr:to_additive": 2,
+  "attribute @ other:to_dual": 2,
+  "lemma @ where": 1,
+  "structure @ instance_kw": 1
+ },
+ "of_which_is_instance": {
+  "instance @ instance_kw": 8225,
+  "instance @ declId": 6700,
+  "instance @ attr:to_additive": 946,
+  "NO_DECL @ no_binder": 571,
+  "structure @ other:ident": 312,
+  "instance @ attr:to_dual": 119,
+  "instance @ attr:ident": 71,
+  "lemma @ attr:ident": 5,
+  "attribute @ other:to_additive": 2,
+  "lemma @ attr:to_additive": 1,
+  "alias @ other:ident": 1,
+  "theorem @ attr:to_additive": 1,
+  "structure @ instance_kw": 1
+ },
+ "examples": {
+  "instance @ instance_kw": [
+   "AddConstMap.instAddConstMapClass",
+   "AddConstEquiv.instAddConstMapClass",
+   "instFaithfulSMulIntOfCharZero",
+   "instFaithfulSMulNatOfCharZero"
+  ],
+  "definition @ attr:simps": [
+   "AddConstMap.coe_addLeftHom_apply",
+   "AddConstMap.coe_comp",
+   "AddConstMap.coe_id",
+   "AddConstMap.coe_replaceConsts"
+  ],
+  "definition @ attr:ident": [
+   "AddConstMap.coe_conjNeg_apply",
+   "AddConstEquiv.toAddConstMapHom_apply",
+   "AddConstEquiv.trans_toEquiv",
+   "AddConstEquiv.toPerm_apply"
+  ],
+  "structure @ other:ident": [
+   "AddConstMap.map_add_const'",
+   "AddConstMapClass.map_add_const",
+   "Algebra.smul_def'",
+   "Algebra.commutes'"
+  ],
+  "NO_DECL @ no_binder": [
+   "AddConstMap.ext_iff",
+   "AddConstEquiv.map_add_const'",
+   "AddConstEquiv.ext_iff",
+   "IsAffineMonoid.toIsMulTorsionFree"
+  ],
+  "lemma @ attr:to_additive": [
+   "finite_addIrreducible",
+   "addIrreducible_mem_addSubmonoidClosure_subset",
+   "addIrreducible_subset_of_addSubmonoidClosure_eq_top",
+   "AddSubmonoid.closure_addIrreducible"
+  ],
+  "instance @ declId": [
+   "AffineMonoid.to_twoUniqueProds",
+   "AffineAddMonoid.to_twoUniqueSums",
+   "Algebra.to_smulCommClass",
+   "nat_algebra_subsingleton"
+  ],
+  "alias @ other:ident": [
+   "NoZeroSMulDivisors.iff_algebraMap_injective",
+   "NoZeroSMulDivisors.iff_faithfulSMul",
+   "RingHom.surjective_of_tmul_eq_tmul_of_finite",
+   "AlgEquiv.coe_algHom"
+  ],
+  "instance @ attr:ident": [
+   "AlgEquiv.aut_mul",
+   "AlgEquiv.aut_one",
+   "AlgHom.End_toOne_one",
+   "AlgHom.End_toSemigroup_toMul_mul"
+  ],
+  "aliasLR @ other:ident": [
+   "spectrum.algebraMap_mem",
+   "spectrum.not_isUnit_of_zero_mem",
+   "spectrum.of_algebraMap_mem",
+   "spectrum.of_inv₀_mem"
+  ],
+  "definition @ where": [
+   "ZMod.algebraOfModule.proof",
+   "_private.Mathlib.RingTheory.AdicCompletion.Exactness.0.AdicCompletion.mapExactAux.h2",
+   "_private.Mathlib.RingTheory.AdicCompletion.Exactness.0.AdicCompletion.mapExactAux.h1"
+  ],
+  "theorem @ attr:to_additive": [
+   "Fin.partialSum_left_neg",
+   "Fin.partialSum_right_neg",
+   "Fin.partialSum_succ",
+   "Fin.partialSum_succ'"
+  ],
+  "theorem @ attr:ident": [
+   "Fin.sum_univ_one",
+   "finsum_cond_pos",
+   "finsum_nonneg",
+   "finsum_pos"
+  ],
+  "command_Irreducible_def____ @ other:ident": [
+   "finprod_def'",
+   "finsum_def'",
+   "FreeAlgebra.ι_def",
+   "CochainComplex.IsKInjective.homotopyZero_def"
+  ],
+  "lemma @ attr:ident": [
+   "Finset.sum_nsmul_assoc",
+   "Set.vadd_set_prod",
+   "sub_zsmul",
+   "dite_smul"
+  ],
+  "alias @ attr:to_additive": [
+   "Function.Bijective.finsetSum",
+   "vadd_add_vadd",
+   "AddEquivClass.map_eq_zero_iff",
+   "AddEquivClass.map_ne_zero_iff"
+  ],
+  "abbrev @ attr:simps": [
+   "AlgCat.instMonoidalCategory.tensorObj_carrier",
+   "Polynomial.evalEvalRingHom_apply",
+   "WeierstrassCurve.Affine.baseChange_a₁",
+   "WeierstrassCurve.Affine.baseChange_a₂"
+  ],
+  "instance @ attr:simps": [
+   "BialgCat.whiskerLeft_def",
+   "BialgCat.whiskerRight_def",
+   "BialgCat.leftUnitor_def",
+   "BialgCat.associator_def"
+  ],
+  "instance @ attr:to_additive": [
+   "AddGrpCat.forget_reflects_isos",
+   "AddGrpCat.instFullMonCatForget₂AddMonoidHomCarrierCarrier",
+   "AddCommGrpCat.forget_reflects_isos",
+   "AddCommGrpCat.instFullAddGrpCatForget₂AddMonoidHomCarrierCarrier"
+  ],
+  "structure @ attr:Mathlib.Tactic.MkIff.mkIff": [
+   "charP_iff",
+   "decompositionMonoid_iff",
+   "MulAction.isPretransitive_iff",
+   "AddAction.isPretransitive_iff"
+  ],
+  "aliasLR @ attr:to_additive": [
+   "Function.Exact.addMonoidHom_rangeRestrict",
+   "Set.Finite.of_vadd_set",
+   "Set.Infinite.vadd_set",
+   "AddCommute.neg_left"
+  ],
+  "structure @ attr:ident": [
+   "Field.fg_iff",
+   "LieModule.isNilpotent_iff_int",
+   "LieAlgebra.isSolvable_iff_int",
+   "Polynomial.isMonicOfDegree_iff'"
+  ],
+  "lemma @ attr:to_fun": [
+   "Function.HasFiniteSupport.fun_mul_left",
+   "Function.HasFiniteSupport.fun_mul_right",
+   "Function.HasFiniteSupport.fun_neg",
+   "Function.HasFiniteSupport.fun_nsmul"
+  ],
+  "attribute @ other:Mathlib.Tactic.MkIff.mkIff": [
+   "isAddCentral_iff",
+   "isMulCentral_iff",
+   "Relation.transGen_iff"
+  ],
+  "attribute @ other:to_additive": [
+   "isRightCancelAdd_iff",
+   "isLeftCancelAdd_iff",
+   "Even.exists_add_self",
+   "Finset.Nonempty.of_neg"
+  ],
+  "aliasLR @ attr:ident": [
+   "Even.exists_two_nsmul",
+   "le_of_nsmul_le_nsmul_right",
+   "Finset.le_inf",
+   "Finset.le_inf'"
+  ],
+  "attribute @ other:ident": [
+   "AddMonoidHom.coe_mgraph",
+   "MonoidHom.coe_graph",
+   "AddMonoidHom.graph_toAddSubmonoid",
+   "MonoidHom.coe_mgraph"
+  ],
+  "theorem @ attr:to_dual": [
+   "ComplexShape.prev_eq'",
+   "AddEquiv.withTopCongr_symm",
+   "AddEquiv.withTopCongr_trans",
+   "CategoryTheory.Adjunction.counit_naturality"
+  ],
+  "lemma @ attr:to_dual": [
+   "ComplexShape.prev_eq_self",
+   "ComplexShape.prev_eq_self'",
+   "AddEquiv.coe_withTopCongr",
+   "AddEquiv.withTopCongr_refl"
+  ],
+  "instance @ attr:to_dual": [
+   "ComplexShape.subsingleton_prev",
+   "CategoryTheory.Adjunction.instIsRightAdjointRightAdjoint",
+   "CategoryTheory.Functor.isRightAdjoint_of_isEquivalence",
+   "CategoryTheory.instMonoId"
+  ],
+  "alias @ attr:ident": [
+   "AddMonoidAlgebra.mul_apply",
+   "AddMonoidAlgebra.mul_apply_antidiagonal",
+   "add_pos_of_right",
+   "add_pos_of_left"
+  ],
+  "inductive @ attr:Mathlib.Tactic.MkIff.mkIff": [
+   "isSumNonzeroSq_iff",
+   "isSumSq_iff",
+   "SimplexCategoryGenRel.isAdmissible_iff",
+   "SimpleGraph.TripartiteFromTriangles.rel_iff"
+  ],
+  "theorem @ where": [
+   "_private.Mathlib.Algebra.TrivSqZeroExt.Basic.0.TrivSqZeroExt.snd_pow_of_smul_comm.aux",
+   "_private.Mathlib.NumberTheory.LucasLehmer.0.LucasLehmer.norm_num_ext.sModNatTR_eq_sModNat.helper"
+  ],
+  "abbrev @ attr:ident": [
+   "AlgebraicGeometry.Scheme.Cover.forgetQc_toPreZeroHypercover",
+   "CategoryTheory.Functor.toOplaxFunctor'_map",
+   "CategoryTheory.Functor.toOplaxFunctor_map",
+   "CategoryTheory.Over.monObjMkPullbackSnd_mul"
+  ],
+  "theorem @ attr:to_fun": [
+   "CPolynomialAt.fun_comp",
+   "CPolynomialAt.fun_comp_of_eq",
+   "AnalyticAt.fun_comp",
+   "AnalyticAt.fun_comp_of_eq"
+  ],
+  "attribute @ other:simps": [
+   "CategoryTheory.Adjunction.homEquiv_apply",
+   "CategoryTheory.Adjunction.homEquiv_symm_apply",
+   "CategoryTheory.Equivalence.toAdjunction_counit",
+   "CategoryTheory.Equivalence.toAdjunction_unit"
+  ],
+  "lemma @ other:ident": [
+   "_private.Mathlib.Combinatorics.SimpleGraph.Connectivity.Connected.0.SimpleGraph.Reachable.mem_subgraphVerts.aux",
+   "_private.Mathlib.Order.Monotone.Basic.0.Nat.stabilises_of_mon
+wall 61.84 s, maxrss 1630544 KB

@@ -1,0 +1,538 @@
+Counter({'plain': 538, 'ambiguous_suffix': 341, 'not_suffix': 61, 'leading_dot': 7})
+hard spans: 409 in rows: 127
+============================== ROW 1504 b
+  [ambiguous|344] 'trans'                          -> AddCommGroup.ModEq.trans                                | (zsmul_add_modEq _).trans
+============================== ROW 3832 a
+  [ambiguous|74] 'rfl'                            -> rfl                                                     | := rfl
+============================== ROW 4841 b
+  [leading_d|74] '.rfl'                           -> Iff.rfl                                                 | := .rfl
+============================== ROW 6971 b
+  [ambiguous|48] 'baseChange'                     -> LinearMap.baseChange                                    | let x₅ := ofTensorProduct x₁ x₂ ∘ₗ x₄.baseChange (AdicCompletion x₁ x₀)
+  [ambiguous|764] 'map'                            -> AdicCompletion.map                                      | let x₆ := map x₁ x₄ ∘ₗ ofTensorProduct x₁ (Fin x₃ → x₀)
+  [ambiguous|53] 'surjective'                     -> Function.Bijective.surjective                           | · exact (ofTensorProduct_bijective_of_pi_of_fintype x₁ (Fin x₃)).surjective
+============================== ROW 7840 a
+  [ambiguous|1118] 'ext'                            -> AffineEquiv.ext                                         | ext x₅.symm_apply_apply
+  [ambiguous|39] 'symm_apply_apply'               -> AffineEquiv.symm_apply_apply                            | ext x₅.symm_apply_apply
+============================== ROW 9161 a
+  [ambiguous|74] 'rfl'                            -> rfl                                                     | rfl
+============================== ROW 9340 a
+  [ambiguous|74] 'rfl'                            -> rfl                                                     | := rfl
+============================== ROW 9521 a
+  [ambiguous|10] 'algebraMap'                     -> Algebra.algebraMap                                      | let := ((algebraMap x₁ x₂).comp (algebraMap x₃.Ring x₁)).toAlgebra
+  [ambiguous|592] 'comp'                           -> RingHom.comp                                            | let := ((algebraMap x₁ x₂).comp (algebraMap x₃.Ring x₁)).toAlgebra
+  [ambiguous|10] 'algebraMap'                     -> Algebra.algebraMap                                      | let := ((algebraMap x₁ x₂).comp (algebraMap x₃.Ring x₁)).toAlgebra
+  [ambiguous|7] 'Ring'                           -> Algebra.Extension.Ring                                  | let := ((algebraMap x₁ x₂).comp (algebraMap x₃.Ring x₁)).toAlgebra
+  [ambiguous|16] 'toAlgebra'                      -> RingHom.toAlgebra                                       | let := ((algebraMap x₁ x₂).comp (algebraMap x₃.Ring x₁)).toAlgebra
+  [ambiguous|7] 'Ring'                           -> Algebra.Extension.Ring                                  | have : IsScalarTower x₃.Ring x₁ x₂ := .of_algebraMap_eq' rfl
+  [leading_d|1] ".of_algebraMap_eq'"             -> IsScalarTower.of_algebraMap_eq'                         | have : IsScalarTower x₃.Ring x₁ x₂ := .of_algebraMap_eq' rfl
+  [ambiguous|74] 'rfl'                            -> rfl                                                     | have : IsScalarTower x₃.Ring x₁ x₂ := .of_algebraMap_eq' rfl
+  [ambiguous|7] 'Ring'                           -> Algebra.Extension.Ring                                  | have : IsScalarTower x₃.Ring x₄.Ring x₂ :=
+  [ambiguous|7] 'Ring'                           -> Algebra.Extension.Ring                                  | have : IsScalarTower x₃.Ring x₄.Ring x₂ :=
+  [leading_d|1] '.of_algebraMap_eq'              -> IsScalarTower.of_algebraMap_eq                          | .of_algebraMap_eq fun x₁₀ ↦ h₀ ▸ (x₅.algebraMap_toRingHom x₁₀).symm
+  [ambiguous|363] 'symm'                           -> Eq.symm                                                 | .of_algebraMap_eq fun x₁₀ ↦ h₀ ▸ (x₅.algebraMap_toRingHom x₁₀).symm
+  [leading_d|5762] '.mk'                            -> Algebra.Extension.Cotangent.mk                          | trans tensorCotangentInvFun x₅ h₀ h₁ (.mk ((x₅.mapKer h₀).liftBaseChange x₄.Ring (x₇ ⊗ₜ x₈)))
+  [ambiguous|7] 'Ring'                           -> Algebra.Extension.Ring                                  | trans tensorCotangentInvFun x₅ h₀ h₁ (.mk ((x₅.mapKer h₀).liftBaseChange x₄.Ring (x₇ ⊗ₜ x₈)))
+  [ambiguous|61] 'restrictScalars'                -> LinearMap.restrictScalars                               | change ((TensorProduct.mk _ _ _ 1).restrictScalars _ ∘ₗ Cotangent.mk).liftBaseChange _
+  [ambiguous|363] 'symm'                           -> LinearEquiv.symm                                        | (x₁₁.symm (x₁₁ (x₇ ⊗ₜ x₈))) = _
+  [ambiguous|39] 'symm_apply_apply'               -> LinearEquiv.symm_apply_apply                            | rw [x₁₁.symm_apply_apply]
+============================== ROW 10360 b
+  [ambiguous|74] 'rfl'                            -> rfl                                                     | := rfl
+============================== ROW 10410 a
+  [ambiguous|74] 'rfl'                            -> rfl                                                     | := rfl
+============================== ROW 14294 a
+  [ambiguous|32] 'iff'                            -> AlgebraicGeometry.ValuativeCriterion.iff                | := (iff.mp h₀).1
+  [ambiguous|12] 'mp'                             -> Iff.mp                                                  | := (iff.mp h₀).1
+  [not_suffi|406] '1'                              -> And.left                                                | := (iff.mp h₀).1
+============================== ROW 16080 b
+  [ambiguous|12] 'domRestrict_apply'              -> Set.domRestrict_apply                                   | simpa only [domRestrict_apply, h₂ x₇.mem, h₂ x₈.mem, Subtype.edist_mk_mk]
+  [ambiguous|39] 'mem'                            -> Subtype.mem                                             | simpa only [domRestrict_apply, h₂ x₇.mem, h₂ x₈.mem, Subtype.edist_mk_mk]
+  [ambiguous|39] 'mem'                            -> Subtype.mem                                             | simpa only [domRestrict_apply, h₂ x₇.mem, h₂ x₈.mem, Subtype.edist_mk_mk]
+  [ambiguous|39] 'mem'                            -> Subtype.mem                                             | using! h₀ ⟨x₅ x₇, h₁ x₇.mem⟩ ⟨x₅ x₈, h₁ x₈.mem⟩
+  [ambiguous|39] 'mem'                            -> Subtype.mem                                             | using! h₀ ⟨x₅ x₇, h₁ x₇.mem⟩ ⟨x₅ x₈, h₁ x₈.mem⟩
+============================== ROW 17197 a
+  [ambiguous|74] 'rfl'                            -> rfl                                                     | dif_pos rfl
+============================== ROW 17728 a
+  [not_suffi|406] '1'                              -> And.left                                                | ⟨h₀.1.sup h₁.1, h₀.2.sup h₁.2⟩
+  [ambiguous|101] 'sup'                            -> Asymptotics.IsBigO.sup                                  | ⟨h₀.1.sup h₁.1, h₀.2.sup h₁.2⟩
+  [not_suffi|406] '1'                              -> And.left                                                | ⟨h₀.1.sup h₁.1, h₀.2.sup h₁.2⟩
+  [not_suffi|1194] '2'                              -> And.right                                               | ⟨h₀.1.sup h₁.1, h₀.2.sup h₁.2⟩
+  [ambiguous|101] 'sup'                            -> Asymptotics.IsBigO.sup                                  | ⟨h₀.1.sup h₁.1, h₀.2.sup h₁.2⟩
+  [not_suffi|1194] '2'                              -> And.right                                               | ⟨h₀.1.sup h₁.1, h₀.2.sup h₁.2⟩
+============================== ROW 18148 b
+  [ambiguous|259] 'repr'                           -> Module.Basis.repr                                       | · exact x₃.repr.toLinearMap.comp (Finsupp.linearCombination x₀ (↑))
+  [ambiguous|25] 'toLinearMap'                    -> LinearEquiv.toLinearMap                                 | · exact x₃.repr.toLinearMap.comp (Finsupp.linearCombination x₀ (↑))
+  [ambiguous|592] 'comp'                           -> LinearMap.comp                                          | · exact x₃.repr.toLinearMap.comp (Finsupp.linearCombination x₀ (↑))
+  [ambiguous|259] 'repr'                           -> Module.Basis.repr                                       | · apply Surjective.comp (g := x₃.repr.toLinearMap)
+  [ambiguous|25] 'toLinearMap'                    -> LinearEquiv.toLinearMap                                 | · apply Surjective.comp (g := x₃.repr.toLinearMap)
+============================== ROW 19152 a
+  [ambiguous|150] 'union'                          -> Bornology.IsBounded.union                               | isBounded_singleton.union h₀
+============================== ROW 20070 b
+  [not_suffi|406] '1'                              -> Iff.mp                                                  | refine fun x₅ h₃ => (Finset.mem_union.1 h₃).elim (fun h₃ => ?_) fun h₃ => ?_
+  [ambiguous|2361] 'elim'                           -> Or.elim                                                 | refine fun x₅ h₃ => (Finset.mem_union.1 h₃).elim (fun h₃ => ?_) fun h₃ => ?_
+============================== ROW 22252 a
+  [not_suffi|0] 'ℕ'                              -> Nat                                                     | lift x₀ to ℕ using h₀
+  [not_suffi|0] 'ℕ'                              -> Nat                                                     | lift x₁ to ℕ using h₁
+============================== ROW 22463 b
+  [ambiguous|42] 'comp_hom'                       -> CategoryTheory.Abelian.Ext.comp_hom                     | simp only [comp_hom, mk₀_hom, ShiftedHom.mk₀_comp]
+============================== ROW 24277 b
+  [ambiguous|4] 'Equiv.symm_apply_apply'         -> Equiv.symm_apply_apply                                  | rw [← Hom₂.conjugateEquiv_τl, Equiv.symm_apply_apply]
+============================== ROW 27511 b
+  [ambiguous|49] 'obj'                            -> CategoryTheory.Functor.obj                              | have h₀ (x₇ : x₁.obj (op x₂)) : (∀ {x₈ : x₀} (x₉ x₁₀ : x₈ ⟶ x₂),
+  [ambiguous|164] 'op'                             -> Opposite.op                                             | have h₀ (x₇ : x₁.obj (op x₂)) : (∀ {x₈ : x₀} (x₉ x₁₀ : x₈ ⟶ x₂),
+  [ambiguous|764] 'map'                            -> CategoryTheory.Functor.map                              | x₉ ≫ x₄ = x₁₀ ≫ x₄ → x₁.map x₉.op x₇ = x₁.map x₁₀.op x₇) ↔ x₁.map x₅.fst.op x₇ = x₁.map x₅.snd.op x₇ := by
+  [ambiguous|164] 'op'                             -> Quiver.Hom.op                                           | x₉ ≫ x₄ = x₁₀ ≫ x₄ → x₁.map x₉.op x₇ = x₁.map x₁₀.op x₇) ↔ x₁.map x₅.fst.op x₇ = x₁.map x₅.snd.op x₇ := by
+  [ambiguous|764] 'map'                            -> CategoryTheory.Functor.map                              | x₉ ≫ x₄ = x₁₀ ≫ x₄ → x₁.map x₉.op x₇ = x₁.map x₁₀.op x₇) ↔ x₁.map x₅.fst.op x₇ = x₁.map x₅.snd.op x₇ := by
+  [ambiguous|164] 'op'                             -> Quiver.Hom.op                                           | x₉ ≫ x₄ = x₁₀ ≫ x₄ → x₁.map x₉.op x₇ = x₁.map x₁₀.op x₇) ↔ x₁.map x₅.fst.op x₇ = x₁.map x₅.snd.op x₇ := by
+  [ambiguous|764] 'map'                            -> CategoryTheory.Functor.map                              | x₉ ≫ x₄ = x₁₀ ≫ x₄ → x₁.map x₉.op x₇ = x₁.map x₁₀.op x₇) ↔ x₁.map x₅.fst.op x₇ = x₁.map x₅.snd.op x₇ := by
+  [ambiguous|163] 'fst'                            -> CategoryTheory.Limits.PullbackCone.fst                  | x₉ ≫ x₄ = x₁₀ ≫ x₄ → x₁.map x₉.op x₇ = x₁.map x₁₀.op x₇) ↔ x₁.map x₅.fst.op x₇ = x₁.map x₅.snd.op x₇ := by
+  [ambiguous|164] 'op'                             -> Quiver.Hom.op                                           | x₉ ≫ x₄ = x₁₀ ≫ x₄ → x₁.map x₉.op x₇ = x₁.map x₁₀.op x₇) ↔ x₁.map x₅.fst.op x₇ = x₁.map x₅.snd.op x₇ := by
+  [ambiguous|764] 'map'                            -> CategoryTheory.Functor.map                              | x₉ ≫ x₄ = x₁₀ ≫ x₄ → x₁.map x₉.op x₇ = x₁.map x₁₀.op x₇) ↔ x₁.map x₅.fst.op x₇ = x₁.map x₅.snd.op x₇ := by
+  [ambiguous|164] 'snd'                            -> CategoryTheory.Limits.PullbackCone.snd                  | x₉ ≫ x₄ = x₁₀ ≫ x₄ → x₁.map x₉.op x₇ = x₁.map x₁₀.op x₇) ↔ x₁.map x₅.fst.op x₇ = x₁.map x₅.snd.op x₇ := by
+  [ambiguous|164] 'op'                             -> Quiver.Hom.op                                           | x₉ ≫ x₄ = x₁₀ ≫ x₄ → x₁.map x₉.op x₇ = x₁.map x₁₀.op x₇) ↔ x₁.map x₅.fst.op x₇ = x₁.map x₅.snd.op x₇ := by
+  [ambiguous|59] 'condition'                      -> CategoryTheory.Limits.PullbackCone.condition            | refine ⟨fun h₁ ↦ h₁ _ _ x₅.condition, fun h₁ x₈ x₉ x₁₀ h₀ ↦ ?_⟩
+  [ambiguous|153] 'comp_apply'                     -> CategoryTheory.comp_apply                               | rw [← PullbackCone.IsLimit.lift_fst x₆ _ _ h₀, op_comp, Functor.map_comp, comp_apply, h₁]
+  [ambiguous|153] 'comp_apply'                     -> CategoryTheory.comp_apply                               | simp [← comp_apply, ← Functor.map_comp, ← op_comp]
+============================== ROW 31958 b
+  [ambiguous|5762] 'mk'                             -> CategoryTheory.GrothendieckTopology.Plus.mk             | dsimp [mk, toPlus]
+  [ambiguous|4] 'homOfLE'                        -> CategoryTheory.homOfLE                                  | let x₁₈ : x₁₆ ⟶ ⊤ := homOfLE (OrderTop.le_top _)
+  [ambiguous|164] 'op'                             -> Quiver.Hom.op                                           | rw [← colimit.w _ x₁₈.op]
+  [ambiguous|31] 'congr_arg'                      -> congr_arg                                               | apply congr_arg
+  [ambiguous|17] 'diagram'                        -> CategoryTheory.GrothendieckTopology.diagram             | dsimp [diagram]
+============================== ROW 37099 b
+  [ambiguous|60] 'fac'                            -> CategoryTheory.Limits.IsLimit.fac                       | (BinaryBiproduct.isLimit x₂ x₃).fac _ ⟨WalkingPair.left⟩
+============================== ROW 41870 b
+  [ambiguous|4] 'comp_whiskerRight'              -> CategoryTheory.MonoidalCategory.comp_whiskerRight       | Iso.ext (comp_whiskerRight x₄.hom x₅.hom x₆)
+  [ambiguous|170] 'hom'                            -> CategoryTheory.Iso.hom                                  | Iso.ext (comp_whiskerRight x₄.hom x₅.hom x₆)
+  [ambiguous|170] 'hom'                            -> CategoryTheory.Iso.hom                                  | Iso.ext (comp_whiskerRight x₄.hom x₅.hom x₆)
+============================== ROW 46625 a
+  [ambiguous|4] 'complete_distinguished_triangle_morphism' -> CategoryTheory.Pretriangulated.complete_distinguished_triangle_morphism | obtain ⟨x₇, ⟨h₂, _⟩⟩ := complete_distinguished_triangle_morphism x₃ _ h₀
+  [ambiguous|363] 'symm'                           -> Eq.symm                                                 | exact ⟨x₇, by simpa using h₂.symm⟩
+============================== ROW 50151 a
+  [ambiguous|36] 'naturality'                     -> CategoryTheory.NatTrans.naturality                      | x₃.naturality _
+============================== ROW 52923 a
+  [ambiguous|12] 'mp'                             -> Iff.mp                                                  | have := (effectiveEpi_iff_effectiveEpiFamily (x₅ ≫ x₄)).mp inferInstance
+============================== ROW 58037 a
+  [ambiguous|74] 'rfl'                            -> rfl                                                     | := rfl
+============================== ROW 59350 a
+  [ambiguous|3] 'pow_mul'                        -> pow_mul                                                 | := by rw [(by simp : 4 = 2 * 2), pow_mul, I_sq, neg_one_sq]
+============================== ROW 59656 b
+  [ambiguous|10] 'mul_smul'                       -> SemigroupAction.mul_smul                                | simp_rw [circleTransformDeriv, circleTransform, ← mul_smul, ← mul_assoc]
+  [ambiguous|45] 'mul_assoc'                      -> mul_assoc                                               | simp_rw [circleTransformDeriv, circleTransform, ← mul_smul, ← mul_assoc]
+============================== ROW 63395 b
+  [ambiguous|74] 'rfl'                            -> rfl                                                     | := rfl
+============================== ROW 63940 a
+  [ambiguous|9] 'Nonempty'                       -> Nonempty                                                | let x₇ : [Nonempty x₆] → (affineSpan x₀ x₆) ≃ᴬ[x₀] (affineSpan x₀ (x₅ '' x₆)) := fun [_] =>
+  [ambiguous|344] 'trans'                          -> ContinuousAffineEquiv.trans                             | (x₅.affineSubspaceMap (affineSpan x₀ x₆)).trans <| ofEq (map_span x₅.toAffineMap x₆)
+  [ambiguous|27] 'ofEq'                           -> AffineSubspace.ofEq                                     | (x₅.affineSubspaceMap (affineSpan x₀ x₆)).trans <| ofEq (map_span x₅.toAffineMap x₆)
+  [ambiguous|4] 'map_span'                       -> AffineSubspace.map_span                                 | (x₅.affineSubspaceMap (affineSpan x₀ x₆)).trans <| ofEq (map_span x₅.toAffineMap x₆)
+  [ambiguous|4] 'toAffineMap'                    -> AffineEquiv.toAffineMap                                 | (x₅.affineSubspaceMap (affineSpan x₀ x₆)).trans <| ofEq (map_span x₅.toAffineMap x₆)
+  [ambiguous|19] 'toHomeomorph'                   -> ContinuousAffineEquiv.toHomeomorph                      | (fun [_] => x₇.toHomeomorph) (fun [_] => x₇.toHomeomorph.isHomeomorph) (fun [_] _ => rfl)
+  [ambiguous|19] 'toHomeomorph'                   -> ContinuousAffineEquiv.toHomeomorph                      | (fun [_] => x₇.toHomeomorph) (fun [_] => x₇.toHomeomorph.isHomeomorph) (fun [_] _ => rfl)
+  [ambiguous|74] 'rfl'                            -> rfl                                                     | (fun [_] => x₇.toHomeomorph) (fun [_] => x₇.toHomeomorph.isHomeomorph) (fun [_] _ => rfl)
+============================== ROW 69498 b
+  [ambiguous|14] 'funext'                         -> funext                                                  | DFunLike.coe_injective (funext h₀)
+============================== ROW 70775 b
+  [ambiguous|74] 'rfl'                            -> rfl                                                     | rfl
+============================== ROW 71452 b
+  [ambiguous|344] 'trans'                          -> Iff.trans                                               | (isLUB_le_iff <| h₁.isLUB_ciSup_set h₂ h₀).trans forall_mem_image
+============================== ROW 71653 a
+  [ambiguous|38] 'map_mul'                        -> map_mul                                                 | simp only [← map_mul, sum_characters_eq, ZMod.inv_mul_eq_one_of_isUnit h₀]
+============================== ROW 72822 a
+  [leading_d|145] '.empty'                         -> SetRel.IsCover.empty                                    | := .empty
+============================== ROW 72838 a
+  [not_suffi|0] '𝓤'                              -> uniformity                                              | le_iSup₂ (f := fun (x₁ : SetRel x₀ x₀) (_ : x₁ ∈ 𝓤 x₀) ↦ netEntropyEntourage x₂ x₃ x₁) x₁ h₀
+============================== ROW 74831 b
+  [ambiguous|10] 'isEmbedding_coe'                -> EReal.isEmbedding_coe                                   | isEmbedding_coe.continuous_iff.symm
+  [ambiguous|18] 'continuous_iff'                 -> Topology.IsEmbedding.continuous_iff                     | isEmbedding_coe.continuous_iff.symm
+  [ambiguous|363] 'symm'                           -> Iff.symm                                                | isEmbedding_coe.continuous_iff.symm
+============================== ROW 76976 a
+  [ambiguous|74] 'rfl'                            -> rfl                                                     | rfl
+============================== ROW 77233 a
+  [ambiguous|41] 'mul_zero'                       -> MulZeroClass.mul_zero                                   | · simp only [mul_zero, div_zero]
+  [ambiguous|24] 'div_zero'                       -> EuclideanDomain.div_zero                                | · simp only [mul_zero, div_zero]
+  [ambiguous|60] 'mul_comm'                       -> mul_comm                                                | rw [← EuclideanDomain.mul_div_assoc x₃ h₁, mul_comm x₂ x₃, mul_div_mul_cancel h₂ h₀]
+  [ambiguous|3] 'mul_div_mul_cancel'             -> EuclideanDomain.mul_div_mul_cancel                      | rw [← EuclideanDomain.mul_div_assoc x₃ h₁, mul_comm x₂ x₃, mul_div_mul_cancel h₂ h₀]
+============================== ROW 77620 a
+  [not_suffi|0] 'ℝ'                              -> Real                                                    | have h₄ : Sbtw ℝ x₂ x₆ x₃ := angle_eq_pi_iff_sbtw.mp h₁
+  [ambiguous|12] 'mp'                             -> Iff.mp                                                  | have h₄ : Sbtw ℝ x₂ x₆ x₃ := angle_eq_pi_iff_sbtw.mp h₁
+  [not_suffi|0] 'ℝ'                              -> Real                                                    | have h₅ : Sbtw ℝ x₄ x₆ x₅ := angle_eq_pi_iff_sbtw.mp h₂
+  [ambiguous|12] 'mp'                             -> Iff.mp                                                  | have h₅ : Sbtw ℝ x₄ x₆ x₅ := angle_eq_pi_iff_sbtw.mp h₂
+  [not_suffi|0] 'ℝ'                              -> Real                                                    | have h₆ : AffineIndependent ℝ ![x₂, x₆, x₄] := affineIndependent_iff_not_collinear_set.mpr h₃
+  [ambiguous|6] 'mpr'                            -> Iff.mpr                                                 | have h₆ : AffineIndependent ℝ ![x₂, x₆, x₄] := affineIndependent_iff_not_collinear_set.mpr h₃
+  [not_suffi|0] 'ℝ'                              -> Real                                                    | set x₇ : Affine.Triangle ℝ x₁ := ⟨_, h₆⟩ with h₇
+  [not_suffi|0] 'ℝ'                              -> Real                                                    | set x₈ : AffineSubspace ℝ x₁ := affineSpan ℝ (Set.range x₇.points) with h₈
+  [not_suffi|0] 'ℝ'                              -> Real                                                    | set x₈ : AffineSubspace ℝ x₁ := affineSpan ℝ (Set.range x₇.points) with h₈
+  [not_suffi|0] 'ℝ'                              -> Real                                                    | suffices h₁₀ : x₃ ∈ affineSpan ℝ {x₂, x₆} by exact affineSpan_mono ℝ (by simp [h₇]; grind) h₁₀
+  [not_suffi|0] 'ℝ'                              -> Real                                                    | suffices h₁₀ : x₃ ∈ affineSpan ℝ {x₂, x₆} by exact affineSpan_mono ℝ (by simp [h₇]; grind) h₁₀
+  [ambiguous|6] 'wbtw'                           -> Sbtw.wbtw                                               | simp [h₄.wbtw.collinear.mem_affineSpan_of_mem_of_ne _ _ _ h₄.left_ne]
+  [not_suffi|0] 'ℝ'                              -> Real                                                    | suffices h₁₀ : x₅ ∈ affineSpan ℝ {x₄, x₆} by exact affineSpan_mono ℝ (by simp [h₇]; grind) h₁₀
+  [not_suffi|0] 'ℝ'                              -> Real                                                    | suffices h₁₀ : x₅ ∈ affineSpan ℝ {x₄, x₆} by exact affineSpan_mono ℝ (by simp [h₇]; grind) h₁₀
+  [ambiguous|6] 'wbtw'                           -> Sbtw.wbtw                                               | simp [h₅.wbtw.collinear.mem_affineSpan_of_mem_of_ne _ _ _ h₅.left_ne]
+  [not_suffi|0] 'ℝ'                              -> Real                                                    | let x₉ : AffineIsometry ℝ x₈ x₁ := x₈.subtypeₐᵢ
+  [not_suffi|0] 'ℝ'                              -> Real                                                    | let x₁₀ : x₈ := ⟨x₂, mem_affineSpan ℝ (s := Set.range x₇.points) (by aesop)⟩
+  [not_suffi|0] 'ℝ'                              -> Real                                                    | let x₁₁ : x₈ := ⟨x₆, mem_affineSpan ℝ (s := Set.range x₇.points) (by aesop)⟩
+  [not_suffi|0] 'ℝ'                              -> Real                                                    | let x₁₂ : x₈ := ⟨x₄, mem_affineSpan ℝ (s := Set.range x₇.points) (by aesop)⟩
+  [ambiguous|25] 'dist'                           -> Dist.dist                                               | have h₁₂ : dist x₁₀ x₁₁ * dist x₁₃ x₁₁ = dist x₁₂ x₁₁ * dist x₁₄ x₁₁ := by
+  [ambiguous|25] 'dist'                           -> Dist.dist                                               | have h₁₂ : dist x₁₀ x₁₁ * dist x₁₃ x₁₁ = dist x₁₂ x₁₁ * dist x₁₄ x₁₁ := by
+  [ambiguous|25] 'dist'                           -> Dist.dist                                               | have h₁₂ : dist x₁₀ x₁₁ * dist x₁₃ x₁₁ = dist x₁₂ x₁₁ * dist x₁₄ x₁₁ := by
+  [ambiguous|25] 'dist'                           -> Dist.dist                                               | have h₁₂ : dist x₁₀ x₁₁ * dist x₁₃ x₁₁ = dist x₁₂ x₁₁ * dist x₁₄ x₁₁ := by
+  [ambiguous|4] 'dist_map'                       -> AffineIsometry.dist_map                                 | simpa [dist_eq_norm_vsub, ← x₉.dist_map] using h₀
+  [not_suffi|65] 'π'                              -> Real.pi                                                 | have h₁₃ : ∠ x₁₀ x₁₁ x₁₃ = π := by simpa [AffineIsometry.angle_map x₉]
+  [not_suffi|65] 'π'                              -> Real.pi                                                 | have h₁₄ : ∠ x₁₂ x₁₁ x₁₄ = π := by simpa [AffineIsometry.angle_map x₉]
+  [ambiguous|16] 'finrank'                        -> Module.finrank                                          | have h₁₆ : Fact (finrank ℝ x₈.direction = 2) := ⟨by
+  [not_suffi|0] 'ℝ'                              -> Real                                                    | have h₁₆ : Fact (finrank ℝ x₈.direction = 2) := ⟨by
+  [ambiguous|4] 'independent'                    -> Affine.Simplex.independent                              | rw [h₈, direction_affineSpan, x₇.independent.finrank_vectorSpan]
+  [not_suffi|0] 'ℝ'                              -> Real                                                    | let : Module.Oriented ℝ x₈.direction (Fin 2) :=
+  [ambiguous|98] 'out'                            -> Fact.out                                                | ⟨Basis.orientation (finBasisOfFinrankEq _ _ h₁₆.out)⟩
+  [not_suffi|0] 'ℝ'                              -> Real                                                    | have h₁₇ : ¬ Collinear ℝ {x₁₀, x₁₁, x₁₂} := by
+  [ambiguous|4] 'toAffineMap'                    -> AffineIsometry.toAffineMap                              | ← x₉.toAffineMap.affineIndependent_iff x₉.injective]
+  [ambiguous|3] 'affineIndependent_iff'          -> AffineMap.affineIndependent_iff                         | ← x₉.toAffineMap.affineIndependent_iff x₉.injective]
+  [ambiguous|100] 'injective'                      -> AffineIsometry.injective                                | ← x₉.toAffineMap.affineIndependent_iff x₉.injective]
+============================== ROW 85542 a
+  [ambiguous|98] 'image'                          -> Finset.Nonempty.image                                   | obtain ⟨x₆, h₁⟩ := max_of_nonempty (h₀.image x₃)
+  [ambiguous|6] 'mem_image'                      -> Finset.mem_image                                        | rcases mem_image.mp (mem_of_max h₁) with ⟨x₇, h₂, rfl⟩
+  [ambiguous|12] 'mp'                             -> Iff.mp                                                  | rcases mem_image.mp (mem_of_max h₁) with ⟨x₇, h₂, rfl⟩
+============================== ROW 86593 b
+  [ambiguous|10] 'val_injective'                  -> Finset.val_injective                                    | val_injective <| Multiset.map_disjSum _
+============================== ROW 90290 a
+  [ambiguous|74] 'rfl'                            -> rfl                                                     | DFunLike.coe_injective rfl
+============================== ROW 90361 a
+  [ambiguous|5] 'eq_bot_or_eq_top'               -> IsSimpleOrder.eq_bot_or_eq_top                          | simpa using (eq_bot_or_eq_top _).symm
+  [ambiguous|363] 'symm'                           -> Or.symm                                                 | simpa using (eq_bot_or_eq_top _).symm
+============================== ROW 90837 b
+  [ambiguous|3] 'falsum'                         -> FirstOrder.Language.BoundedFormula.falsum               | | falsum => rfl
+  [ambiguous|5] 'equal'                          -> FirstOrder.Language.BoundedFormula.equal                | | equal => simp [mapTermRel]
+  [ambiguous|23] 'rel'                            -> FirstOrder.Language.BoundedFormula.rel                  | | rel => simp [mapTermRel]
+  [ambiguous|41] 'imp'                            -> FirstOrder.Language.BoundedFormula.imp                  | | imp _ _ h₀ h₁ => simp [mapTermRel, h₀, h₁]
+  [ambiguous|90] 'all'                            -> FirstOrder.Language.BoundedFormula.all                  | | all _ h₂ => simp [mapTermRel, h₂]
+============================== ROW 92272 a
+  [ambiguous|74] 'rfl'                            -> rfl                                                     | rfl
+============================== ROW 94823 a
+  [ambiguous|18] 'comp_eq'                        -> Function.Semiconj.comp_eq                               | rw [iterate_succ, (Commute.self_iterate x₁ x₂).comp_eq]
+============================== ROW 95276 b
+  [ambiguous|14] 'comp_def'                       -> Function.comp_def                                       | Comp.ext <| by simp [comp_def, functor_norm]
+============================== ROW 95498 a
+  [ambiguous|21] 'neg_mul'                        -> neg_mul                                                 | simp_rw [neg_mul, Finset.mul_sum, integral_cexp_neg_sum_mul_add (fun _ ↦ h₀) x₂, one_div,
+  [ambiguous|10] 'div_eq_mul_inv'                 -> div_eq_mul_inv                                          | Finset.sum_div, div_eq_mul_inv]
+============================== ROW 96194 a
+  [not_suffi|7] '_'                              -> Graph.mk                                                | cases x₂ with | _ _ _ _ _ _ h₃ _ => simp
+============================== ROW 98141 b
+  [ambiguous|353] 'mono'                           -> HasFPowerSeriesWithinOnBall.mono                        | exact ⟨x₈, h₂.mono h₁⟩
+============================== ROW 101749 b
+  [ambiguous|452] 'add'                            -> DifferentiableAt.add                                    | exact (differentiableAt_hurwitzZetaEven_sub_one_div x₀).add (differentiable_hurwitzZetaOdd x₀ 1)
+============================== ROW 102321 b
+  [ambiguous|70] 'val'                            -> Finset.val                                              | exact h₀.multiset_prod_mem_iff_exists_mem x₂.val
+============================== ROW 103906 b
+  [ambiguous|15] 'and_comm'                       -> and_comm                                                | simp [← ite_and, Prod.le_def, and_comm]
+============================== ROW 104187 b
+  [ambiguous|12] 'mp'                             -> Iff.mp                                                  | klDiv_of_not_ac (Measure.absolutelyContinuous_zero_iff.mp.mt (NeZero.ne _))
+  [ambiguous|5] 'mt'                             -> Function.mt                                             | klDiv_of_not_ac (Measure.absolutelyContinuous_zero_iff.mp.mt (NeZero.ne _))
+============================== ROW 104695 b
+  [ambiguous|246] 'sub'                            -> Int.ModEq.sub                                           | h₀.sub ModEq.rfl
+============================== ROW 105687 b
+  [ambiguous|45] 'le_iff'                         -> IntermediateField.Lifts.le_iff                          | rw [lt_iff_le_carrier_ne, le_iff]
+  [not_suffi|406] '1'                              -> And.left                                                | exact ⟨fun h₁ ↦ ⟨h₁.1.1.lt_of_ne h₁.2, h₁.1.2⟩, fun h₁ ↦ ⟨⟨h₁.1.le, h₁.2⟩, h₁.1.ne⟩⟩
+  [ambiguous|4] 'lt_of_ne'                       -> LE.le.lt_of_ne                                          | exact ⟨fun h₁ ↦ ⟨h₁.1.1.lt_of_ne h₁.2, h₁.1.2⟩, fun h₁ ↦ ⟨⟨h₁.1.le, h₁.2⟩, h₁.1.ne⟩⟩
+  [not_suffi|1194] '2'                              -> And.right                                               | exact ⟨fun h₁ ↦ ⟨h₁.1.1.lt_of_ne h₁.2, h₁.1.2⟩, fun h₁ ↦ ⟨⟨h₁.1.le, h₁.2⟩, h₁.1.ne⟩⟩
+  [not_suffi|406] '1'                              -> And.left                                                | exact ⟨fun h₁ ↦ ⟨h₁.1.1.lt_of_ne h₁.2, h₁.1.2⟩, fun h₁ ↦ ⟨⟨h₁.1.le, h₁.2⟩, h₁.1.ne⟩⟩
+  [ambiguous|100] 'le'                             -> LT.lt.le                                                | exact ⟨fun h₁ ↦ ⟨h₁.1.1.lt_of_ne h₁.2, h₁.1.2⟩, fun h₁ ↦ ⟨⟨h₁.1.le, h₁.2⟩, h₁.1.ne⟩⟩
+  [ambiguous|23] 'ne'                             -> LT.lt.ne                                                | exact ⟨fun h₁ ↦ ⟨h₁.1.1.lt_of_ne h₁.2, h₁.1.2⟩, fun h₁ ↦ ⟨⟨h₁.1.le, h₁.2⟩, h₁.1.ne⟩⟩
+============================== ROW 108941 a
+  [ambiguous|363] 'symm'                           -> AlgEquiv.symm                                           | refine Algebra.IsSeparable.of_equiv_equiv (FractionRing.algEquiv x₀ x₂).symm.toRingEquiv
+  [ambiguous|9] 'toRingEquiv'                    -> AlgEquiv.toRingEquiv                                    | refine Algebra.IsSeparable.of_equiv_equiv (FractionRing.algEquiv x₀ x₂).symm.toRingEquiv
+  [ambiguous|363] 'symm'                           -> AlgEquiv.symm                                           | (FractionRing.algEquiv x₅ x₇).symm.toRingEquiv ?_
+  [ambiguous|9] 'toRingEquiv'                    -> AlgEquiv.toRingEquiv                                    | (FractionRing.algEquiv x₅ x₇).symm.toRingEquiv ?_
+  [ambiguous|363] 'symm'                           -> AlgEquiv.symm                                           | exact IsFractionRing.algEquiv_commutes (FractionRing.algEquiv x₀ x₂).symm
+  [ambiguous|363] 'symm'                           -> AlgEquiv.symm                                           | (FractionRing.algEquiv x₅ ↥x₇).symm _
+  [ambiguous|17] 'inv_inv'                        -> inv_inv                                                 | coeIdeal_differentIdeal x₀ x₂, inv_inv, ← coe_le_coe, coe_dual_one, coe_extendedHom_eq_span,
+  [ambiguous|32] 'coe_le_coe'                     -> FractionalIdeal.coe_le_coe                              | coeIdeal_differentIdeal x₀ x₂, inv_inv, ← coe_le_coe, coe_dual_one, coe_extendedHom_eq_span,
+  [ambiguous|3] 'span_eq'                        -> Submodule.span_eq                                       | rwa [← span_coe_eq_restrictScalars, span_span_of_tower, span_span_of_tower, span_eq] at this
+  [ambiguous|4] '_root_.map_ne_zero'             -> map_ne_zero                                             | · exact (_root_.map_ne_zero _).mpr <| coeIdeal_eq_zero.not.mpr differentIdeal_ne_bot
+  [ambiguous|6] 'mpr'                            -> Iff.mpr                                                 | · exact (_root_.map_ne_zero _).mpr <| coeIdeal_eq_zero.not.mpr differentIdeal_ne_bot
+  [ambiguous|23] 'not'                            -> Iff.not                                                 | · exact (_root_.map_ne_zero _).mpr <| coeIdeal_eq_zero.not.mpr differentIdeal_ne_bot
+  [ambiguous|6] 'mpr'                            -> Iff.mpr                                                 | · exact (_root_.map_ne_zero _).mpr <| coeIdeal_eq_zero.not.mpr differentIdeal_ne_bot
+============================== ROW 108956 b
+  [ambiguous|6] 'mpr'                            -> Iff.mpr                                                 | exact Ideal.isCoprime_iff_sup_eq.mpr (pow_sup_pow_eq_top (IsMaximal.coprime_of_ne
+  [ambiguous|68] 'ne_zero'                        -> Prime.ne_zero                                           | (IsPrime.isMaximal (isPrime_of_prime (h₀ x₁₀ h₂)) (h₀ x₁₀ h₂).ne_zero)
+  [ambiguous|68] 'ne_zero'                        -> Prime.ne_zero                                           | (IsPrime.isMaximal (isPrime_of_prime (h₀ x₁₁ h₃)) (h₀ x₁₁ h₃).ne_zero)
+============================== ROW 109170 a
+  [ambiguous|9] 'atom'                           -> IsEllipticNet.atom                                      | simp_rw [atom, ← sub_eq_add_neg, sub_neg_eq_add, mul_comm]
+  [ambiguous|28] 'sub_eq_add_neg'                 -> sub_eq_add_neg                                          | simp_rw [atom, ← sub_eq_add_neg, sub_neg_eq_add, mul_comm]
+  [ambiguous|60] 'mul_comm'                       -> mul_comm                                                | simp_rw [atom, ← sub_eq_add_neg, sub_neg_eq_add, mul_comm]
+============================== ROW 116147 b
+  [ambiguous|74] 'rfl'                            -> rfl                                                     | rfl
+============================== ROW 116523 b
+  [not_suffi|0] 'ℤ'                              -> Int                                                     | have : ∀ (x₈ : ℤ), x₈ ∈ Ioo x₅ x₆ ↔ x₈ ∈ Finset.Ioo x₅ x₆ := by simp
+  [ambiguous|9] 'Ioo'                            -> Set.Ioo                                                 | have : ∀ (x₈ : ℤ), x₈ ∈ Ioo x₅ x₆ ↔ x₈ ∈ Finset.Ioo x₅ x₆ := by simp
+============================== ROW 117229 a
+  [ambiguous|49] 'obj'                            -> CategoryTheory.ObjectProperty.FullSubcategory.obj       | isSheaf_iff_preservesFiniteProducts_and_equalizerCondition x₁.obj |>.mp x₁.property |>.2
+  [ambiguous|12] 'mp'                             -> Iff.mp                                                  | isSheaf_iff_preservesFiniteProducts_and_equalizerCondition x₁.obj |>.mp x₁.property |>.2
+  [ambiguous|20] 'property'                       -> CategoryTheory.ObjectProperty.FullSubcategory.property  | isSheaf_iff_preservesFiniteProducts_and_equalizerCondition x₁.obj |>.mp x₁.property |>.2
+  [not_suffi|1194] '2'                              -> And.right                                               | isSheaf_iff_preservesFiniteProducts_and_equalizerCondition x₁.obj |>.mp x₁.property |>.2
+============================== ROW 118426 a
+  [ambiguous|74] 'rfl'                            -> rfl                                                     | := rfl
+============================== ROW 123102 b
+  [ambiguous|7] 'prod_cons'                      -> List.prod_cons                                          | simp only [zipWith_cons_cons, prod_cons]
+  [ambiguous|45] 'mul_assoc'                      -> mul_assoc                                               | lhs; rw [mul_assoc]; right; rw [mul_comm, mul_assoc]; right
+  [ambiguous|60] 'mul_comm'                       -> mul_comm                                                | lhs; rw [mul_assoc]; right; rw [mul_comm, mul_assoc]; right
+  [ambiguous|45] 'mul_assoc'                      -> mul_assoc                                               | lhs; rw [mul_assoc]; right; rw [mul_comm, mul_assoc]; right
+  [ambiguous|60] 'mul_comm'                       -> mul_comm                                                | rw [mul_comm, prod_mul_prod_eq_prod_zipWith_mul_prod_drop x₆ x₅]
+  [ambiguous|45] 'mul_assoc'                      -> mul_assoc                                               | simp [mul_assoc]
+============================== ROW 125118 a
+  [ambiguous|74] 'rfl'                            -> rfl                                                     | | _, _, _, _, _, _, rfl, ⟨rfl⟩, ⟨rfl⟩, rfl => ⟨(Nat.cast_mul ..).symm⟩
+  [ambiguous|74] 'rfl'                            -> rfl                                                     | | _, _, _, _, _, _, rfl, ⟨rfl⟩, ⟨rfl⟩, rfl => ⟨(Nat.cast_mul ..).symm⟩
+  [ambiguous|74] 'rfl'                            -> rfl                                                     | | _, _, _, _, _, _, rfl, ⟨rfl⟩, ⟨rfl⟩, rfl => ⟨(Nat.cast_mul ..).symm⟩
+  [ambiguous|74] 'rfl'                            -> rfl                                                     | | _, _, _, _, _, _, rfl, ⟨rfl⟩, ⟨rfl⟩, rfl => ⟨(Nat.cast_mul ..).symm⟩
+  [ambiguous|363] 'symm'                           -> Eq.symm                                                 | | _, _, _, _, _, _, rfl, ⟨rfl⟩, ⟨rfl⟩, rfl => ⟨(Nat.cast_mul ..).symm⟩
+============================== ROW 125852 b
+  [ambiguous|60] 'univ'                           -> Finset.univ                                             | suffices ∀ x₆ : Finset x₀, univ.image x₄ = x₆ → x₃.det = ∏ x₇ ∈ x₆, (x₃.toSquareBlock x₄ x₇).det by
+  [ambiguous|98] 'image'                          -> Finset.image                                            | suffices ∀ x₆ : Finset x₀, univ.image x₄ = x₆ → x₃.det = ∏ x₇ ∈ x₆, (x₃.toSquareBlock x₄ x₇).det by
+  [ambiguous|10] 'det'                            -> Matrix.det                                              | suffices ∀ x₆ : Finset x₀, univ.image x₄ = x₆ → x₃.det = ∏ x₇ ∈ x₆, (x₃.toSquareBlock x₄ x₇).det by
+  [ambiguous|10] 'det'                            -> Matrix.det                                              | suffices ∀ x₆ : Finset x₀, univ.image x₄ = x₆ → x₃.det = ∏ x₇ ∈ x₆, (x₃.toSquareBlock x₄ x₇).det by
+  [ambiguous|74] 'rfl'                            -> rfl                                                     | exact this _ rfl
+  [ambiguous|60] 'univ'                           -> Finset.univ                                             | let x₉ := (univ.image x₄).max' (univ_nonempty.image _)
+  [ambiguous|98] 'image'                          -> Finset.image                                            | let x₉ := (univ.image x₄).max' (univ_nonempty.image _)
+  [ambiguous|98] 'image'                          -> Finset.Nonempty.image                                   | let x₉ := (univ.image x₄).max' (univ_nonempty.image _)
+  [ambiguous|60] 'univ'                           -> Finset.univ                                             | · have : univ.image x₄ = insert x₉ ((univ.image x₄).erase x₉) := by
+  [ambiguous|98] 'image'                          -> Finset.image                                            | · have : univ.image x₄ = insert x₉ ((univ.image x₄).erase x₉) := by
+  [ambiguous|161] 'insert'                         -> Insert.insert                                           | · have : univ.image x₄ = insert x₉ ((univ.image x₄).erase x₉) := by
+  [ambiguous|60] 'univ'                           -> Finset.univ                                             | · have : univ.image x₄ = insert x₉ ((univ.image x₄).erase x₉) := by
+  [ambiguous|98] 'image'                          -> Finset.image                                            | · have : univ.image x₄ = insert x₉ ((univ.image x₄).erase x₉) := by
+  [ambiguous|92] 'erase'                          -> Finset.erase                                            | · have : univ.image x₄ = insert x₉ ((univ.image x₄).erase x₉) := by
+  [ambiguous|31] 'congr_arg'                      -> congr_arg                                               | refine congr_arg _ ?_
+  [ambiguous|9] 'submatrix'                      -> Matrix.BlockTriangular.submatrix                        | have h₂ : BlockTriangular (x₃.toSquareBlockProp fun x₁₀ => x₄ x₁₀ ≠ x₉) x₁₁ := h₀.submatrix
+  [ambiguous|98] 'image'                          -> Finset.image                                            | have h₃ : image x₁₁ univ = (image x₄ univ).erase x₉ := by
+  [ambiguous|60] 'univ'                           -> Finset.univ                                             | have h₃ : image x₁₁ univ = (image x₄ univ).erase x₉ := by
+  [ambiguous|98] 'image'                          -> Finset.image                                            | have h₃ : image x₁₁ univ = (image x₄ univ).erase x₉ := by
+  [ambiguous|60] 'univ'                           -> Finset.univ                                             | have h₃ : image x₁₁ univ = (image x₄ univ).erase x₉ := by
+  [ambiguous|92] 'erase'                          -> Finset.erase                                            | have h₃ : image x₁₁ univ = (image x₄ univ).erase x₉ := by
+  [ambiguous|74] 'rfl'                            -> rfl                                                     | refine Finset.prod_congr rfl fun x₁₂ h₄ => ?_
+  [ambiguous|363] 'symm'                           -> Equiv.symm                                              | rw [toSquareBlock_def, ← Matrix.det_reindex_self x₁₃.symm]
+  [ambiguous|17] 'lt_of_le_of_ne'                 -> lt_of_le_of_ne                                          | apply lt_of_le_of_ne _ h₇
+  [ambiguous|60] 'univ'                           -> Finset.univ                                             | exact Finset.le_max' (univ.image x₄) _ (mem_image_of_mem _ (mem_univ _))
+  [ambiguous|98] 'image'                          -> Finset.image                                            | exact Finset.le_max' (univ.image x₄) _ (mem_image_of_mem _ (mem_univ _))
+  [ambiguous|4] 'mem_univ'                       -> Finset.mem_univ                                         | exact Finset.le_max' (univ.image x₄) _ (mem_image_of_mem _ (mem_univ _))
+============================== ROW 126406 b
+  [ambiguous|28] 'eq_iff'                         -> Function.Injective.eq_iff                               | map_intCast_injective.eq_iff
+============================== ROW 127296 a
+  [ambiguous|37] 'add_zero'                       -> add_zero                                                | simp only [fromBlocks_multiply, Matrix.mul_zero, Matrix.zero_mul, add_zero, zero_add,
+  [ambiguous|38] 'zero_add'                       -> zero_add                                                | simp only [fromBlocks_multiply, Matrix.mul_zero, Matrix.zero_mul, add_zero, zero_add,
+  [ambiguous|20] 'add_sub_cancel'                 -> add_sub_cancel                                          | Matrix.mul_assoc, add_sub_cancel]
+============================== ROW 129622 b
+  [ambiguous|12] 'indep'                          -> Matroid.IsBasis'.indep                                  | h₀.indep.contract_dep_iff, singleton_union, h₀.indep.insert_dep_iff, h₀.closure_eq_closure]
+  [ambiguous|3] 'contract_dep_iff'               -> Matroid.Indep.contract_dep_iff                          | h₀.indep.contract_dep_iff, singleton_union, h₀.indep.insert_dep_iff, h₀.closure_eq_closure]
+  [ambiguous|12] 'indep'                          -> Matroid.IsBasis'.indep                                  | h₀.indep.contract_dep_iff, singleton_union, h₀.indep.insert_dep_iff, h₀.closure_eq_closure]
+  [ambiguous|68] 'subset'                         -> Matroid.IsBasis'.subset                                 | · simp [h₁, h₀.subset h₁]
+  [ambiguous|15] 'and_comm'                       -> and_comm                                                | simp [h₁, and_comm]
+============================== ROW 138464 a
+  [ambiguous|22] 'aestronglyMeasurable'           -> MeasureTheory.MemLp.aestronglyMeasurable                | simp [← toReal_eLpNorm h₀.aestronglyMeasurable, ENNReal.toReal_eq_zero_iff, h₀.eLpNorm_ne_top,
+  [not_suffi|406] '1'                              -> And.left                                                | eLpNorm_eq_zero_iff h₀.1 h₁]
+============================== ROW 138970 b
+  [not_suffi|1194] '2'                              -> Iff.mpr                                                 | exact measure_iUnion_congr_of_subset (Bool.forall_bool.2 ⟨h₂, h₀⟩) (Bool.forall_bool.2 ⟨h₃, h₁⟩)
+  [not_suffi|1194] '2'                              -> Iff.mpr                                                 | exact measure_iUnion_congr_of_subset (Bool.forall_bool.2 ⟨h₂, h₀⟩) (Bool.forall_bool.2 ⟨h₃, h₁⟩)
+============================== ROW 139901 b
+  [ambiguous|18] 'zero_le'                        -> zero_le                                                 | rw [← Finset.sum_Ico_consecutive _ (Nat.succ_le_succ zero_le)
+  [not_suffi|0] 'ℕ'                              -> Nat                                                     | {x₉ : ℕ | upperCrossingTime x₁ x₂ x₃ x₄ x₉ x₅ < x₄}.indicator 1 x₈ = 1 := by
+  [ambiguous|18] 'indicator'                      -> Set.indicator                                           | {x₉ : ℕ | upperCrossingTime x₁ x₂ x₃ x₄ x₉ x₅ < x₄}.indicator 1 x₈ = 1 := by
+  [not_suffi|1194] '2'                              -> Iff.mpr                                                 | · exact upperCrossingTime_lt_of_le_upcrossingsBefore (zero_lt_iff.2 h₁) h₀
+  [not_suffi|406] '1'                              -> Iff.mp                                                  | (Nat.lt_succ_iff.1 h₃.2)
+  [not_suffi|1194] '2'                              -> And.right                                               | (Nat.lt_succ_iff.1 h₃.2)
+  [not_suffi|0] 'ℕ'                              -> Nat                                                     | {x₉ : ℕ | upperCrossingTime x₁ x₂ x₃ x₄ x₉ x₅ < x₄}.indicator 1 x₈ = 0 := by
+  [ambiguous|18] 'indicator'                      -> Set.indicator                                           | {x₉ : ℕ | upperCrossingTime x₁ x₂ x₃ x₄ x₉ x₅ < x₄}.indicator 1 x₈ = 0 := by
+  [ambiguous|34] 'not_lt'                         -> not_lt                                                  | simp only [Set.mem_ofPred_eq, not_lt]
+  [not_suffi|406] '1'                              -> And.left                                                | exact (upperCrossingTime_eq_of_upcrossingsBefore_lt h₀ h₃.1).symm.le
+  [ambiguous|363] 'symm'                           -> Eq.symm                                                 | exact (upperCrossingTime_eq_of_upcrossingsBefore_lt h₀ h₃.1).symm.le
+  [ambiguous|100] 'le'                             -> Eq.le                                                   | exact (upperCrossingTime_eq_of_upcrossingsBefore_lt h₀ h₃.1).symm.le
+  [ambiguous|74] 'rfl'                            -> rfl                                                     | rw [Finset.sum_congr rfl h₂, Finset.sum_congr rfl h₄, Finset.sum_const, Finset.sum_const,
+  [ambiguous|74] 'rfl'                            -> rfl                                                     | rw [Finset.sum_congr rfl h₂, Finset.sum_congr rfl h₄, Finset.sum_const, Finset.sum_const,
+  [ambiguous|9] 'smul_eq_mul'                    -> smul_eq_mul                                             | smul_eq_mul, mul_one, smul_eq_mul, mul_zero, Nat.card_Ico, Nat.add_succ_sub_one,
+  [ambiguous|47] 'mul_one'                        -> mul_one                                                 | smul_eq_mul, mul_one, smul_eq_mul, mul_zero, Nat.card_Ico, Nat.add_succ_sub_one,
+  [ambiguous|9] 'smul_eq_mul'                    -> smul_eq_mul                                             | smul_eq_mul, mul_one, smul_eq_mul, mul_zero, Nat.card_Ico, Nat.add_succ_sub_one,
+  [ambiguous|41] 'mul_zero'                       -> MulZeroClass.mul_zero                                   | smul_eq_mul, mul_one, smul_eq_mul, mul_zero, Nat.card_Ico, Nat.add_succ_sub_one,
+  [ambiguous|37] 'add_zero'                       -> add_zero                                                | add_zero, add_zero]
+  [ambiguous|37] 'add_zero'                       -> add_zero                                                | add_zero, add_zero]
+============================== ROW 139973 a
+  [ambiguous|3] 'withDensity_apply'              -> MeasureTheory.withDensity_apply                         | rw [withDensity_apply _ h₀]
+============================== ROW 140300 b
+  [not_suffi|406] '1'                              -> Iff.mp                                                  | filter_upwards [(meromorphicOrderAt_ne_top_iff_eventually_ne_zero (h₀ x₆ h₂)).1 (h₁ x₆ h₂)]
+============================== ROW 140619 b
+  [ambiguous|3] 'eq_empty_or_nonempty'           -> Set.eq_empty_or_nonempty                                | rcases eq_empty_or_nonempty x₁ with h₁ | h₂
+  [ambiguous|100] 'le'                             -> Eq.le                                                   | · exact (coveringNumber_eq_one_of_ediam_le h₂ h₀).le
+============================== ROW 140640 a
+  [ambiguous|6] 'cthickening'                    -> Metric.cthickening                                      | simp [mem_closure_iff_infEDist_zero, cthickening, ENNReal.ofReal_eq_zero.2 h₀]
+  [not_suffi|1194] '2'                              -> Iff.mpr                                                 | simp [mem_closure_iff_infEDist_zero, cthickening, ENNReal.ofReal_eq_zero.2 h₀]
+============================== ROW 141807 a
+  [ambiguous|375] 'id'                             -> id                                                      | id, Fintype.sum_apply, imp_true_iff, Finsupp.coe_lsum, LinearMap.coe_comp, comp_apply,
+  [ambiguous|153] 'comp_apply'                     -> Function.comp_apply                                     | id, Fintype.sum_apply, imp_true_iff, Finsupp.coe_lsum, LinearMap.coe_comp, comp_apply,
+============================== ROW 146609 a
+  [ambiguous|74] 'rfl'                            -> rfl                                                     | rfl
+============================== ROW 151448 a
+  [ambiguous|153] 'comp_apply'                     -> Function.comp_apply                                     | rw [agmSequences, agmSequences, iterate_succ', comp_apply]
+============================== ROW 153962 a
+  [ambiguous|31] 'congr_arg'                      -> congr_arg                                               | convert! congr_arg Finset.val (image_Ico_mod x₀ x₁)
+  [ambiguous|14] 'nodup'                          -> Finset.nodup                                            | refine ((nodup_map_iff_inj_on (Finset.Ico _ _).nodup).2 <| ?_).dedup.symm
+  [not_suffi|1194] '2'                              -> Iff.mpr                                                 | refine ((nodup_map_iff_inj_on (Finset.Ico _ _).nodup).2 <| ?_).dedup.symm
+  [ambiguous|7] 'dedup'                          -> Multiset.Nodup.dedup                                    | refine ((nodup_map_iff_inj_on (Finset.Ico _ _).nodup).2 <| ?_).dedup.symm
+  [ambiguous|363] 'symm'                           -> Eq.symm                                                 | refine ((nodup_map_iff_inj_on (Finset.Ico _ _).nodup).2 <| ?_).dedup.symm
+============================== ROW 157624 a
+  [ambiguous|31] 'prop'                           -> Subtype.prop                                            | simp_rw [completeFamily, dif_neg x₅.prop, sum_expMap_symm_apply (coe_ne_zero _),
+  [ambiguous|17] 'coe_ne_zero'                    -> NumberField.Units.coe_ne_zero                           | simp_rw [completeFamily, dif_neg x₅.prop, sum_expMap_symm_apply (coe_ne_zero _),
+  [ambiguous|188] 'zero'                           -> Submodule.zero                                          | | zero => simp
+  [ambiguous|452] 'add'                            -> Submodule.add                                           | | add _ _ _ _ h₀ h₂ => simp [sum_add_distrib, h₀, h₂]
+  [ambiguous|257] 'smul'                           -> Submodule.smul                                          | | smul _ _ _ h₀ => simp [← mul_sum, h₀]
+  [ambiguous|4] 'mul_sum'                        -> Finset.mul_sum                                          | | smul _ _ _ h₀ => simp [← mul_sum, h₀]
+============================== ROW 157817 a
+  [ambiguous|6] 'mpr'                            -> Iff.mpr                                                 | := fun x₄ h₃ ↦ (h₁ x₄).mpr <| ((h₀ x₄).mp h₃).trans_le h₂
+  [ambiguous|12] 'mp'                             -> Iff.mp                                                  | := fun x₄ h₃ ↦ (h₁ x₄).mpr <| ((h₀ x₄).mp h₃).trans_le h₂
+  [ambiguous|9] 'trans_le'                       -> LT.lt.trans_le                                          | := fun x₄ h₃ ↦ (h₁ x₄).mpr <| ((h₀ x₄).mp h₃).trans_le h₂
+============================== ROW 161511 a
+  [ambiguous|3] 'lift_natCast'                   -> Ordinal.lift_natCast                                    | lift_natCast x₀
+============================== ROW 166290 b
+  [not_suffi|1194] '2'                              -> Iff.mpr                                                 | rw [List.dlookup_eq_none.2]
+  [ambiguous|3] 'not_exists'                     -> not_exists                                              | simp only [List.keys, not_exists, Prod.toSigma, exists_and_right, exists_eq_right, List.mem_map,
+  [not_suffi|406] '1'                              -> And.left                                                | exact h₀ (List.of_mem_zip h₁).1
+============================== ROW 166293 b
+  [ambiguous|12] 'zip'                            -> List.zip                                                | cases h₂ : List.dlookup x₃ (List.map Prod.toSigma (x₁.zip x₂)) with
+  [ambiguous|31] 'none'                           -> Option.none                                             | | none =>
+  [ambiguous|57] 'mem_iff'                        -> List.Perm.mem_iff                                       | rw [h₁.mem_iff]
+  [ambiguous|20] 'some'                           -> Option.some                                             | | some x₄ =>
+  [ambiguous|3] 'Nodup'                          -> List.Nodup                                              | have h₃ : x₂.Nodup := h₁.nodup_iff.1 h₀
+  [not_suffi|406] '1'                              -> Iff.mp                                                  | have h₃ : x₂.Nodup := h₁.nodup_iff.1 h₀
+  [ambiguous|43] 'length'                         -> List.length                                             | replace h₁ : x₁.length = x₂.length := h₁.length_eq
+  [ambiguous|43] 'length'                         -> List.length                                             | replace h₁ : x₁.length = x₂.length := h₁.length_eq
+  [ambiguous|10] 'length_eq'                      -> List.Perm.length_eq                                     | replace h₁ : x₁.length = x₂.length := h₁.length_eq
+  [ambiguous|105] 'nil'                            -> List.nil                                                | | nil => contradiction
+  [ambiguous|112] 'cons'                           -> List.cons                                               | | cons x₅ x₁ h₄ =>
+  [ambiguous|11] 'map_cons'                       -> List.map_cons                                           | simp only [zip_cons_cons, map_cons, Prod.toSigma_mk, dlookup, eq_rec_constant,
+  [ambiguous|3] 'true_or'                        -> true_or                                                 | simp only [List.mem_cons, true_or]
+  [not_suffi|1194] '2'                              -> And.right                                               | apply (List.of_mem_zip h₂).2
+  [ambiguous|14] 'comp_def'                       -> Function.comp_def                                       | simp only [List.NodupKeys, List.keys, comp_def, Prod.fst_toSigma, List.map_map]
+  [ambiguous|19] 'le_of_eq'                       -> le_of_eq                                                | rwa [List.map_fst_zip (le_of_eq h₇)]
+============================== ROW 168346 a
+  [ambiguous|7] 'eval₂'                          -> Polynomial.eval₂                                        | (fun x₂ ↦ MvPolynomial.eval₂ x₄ x₅ (x₂.homogenize x₃) = x₂.eval₂ x₄ (x₅ 0)) (N := x₃)
+============================== ROW 169293 a
+  [ambiguous|22] 'pow_zero'                       -> pow_zero                                                | · rw [h₀, coe_expand, pow_zero, mul_zero, ← C_1, eval₂_hom, natDegree_C]
+  [ambiguous|41] 'mul_zero'                       -> MulZeroClass.mul_zero                                   | · rw [h₀, coe_expand, pow_zero, mul_zero, ← C_1, eval₂_hom, natDegree_C]
+  [ambiguous|3] 'C_1'                            -> Polynomial.C_1                                          | · rw [h₀, coe_expand, pow_zero, mul_zero, ← C_1, eval₂_hom, natDegree_C]
+  [ambiguous|77] 'map_zero'                       -> map_zero                                                | · rw [h₁, map_zero, natDegree_zero, zero_mul]
+  [ambiguous|44] 'zero_mul'                       -> MulZeroClass.zero_mul                                   | · rw [h₁, map_zero, natDegree_zero, zero_mul]
+  [ambiguous|13] 'expand'                         -> Polynomial.expand                                       | have h₂ : expand x₀ x₁ x₂ ≠ 0 := mt (expand_eq_zero h₀).1 h₁
+  [ambiguous|5] 'mt'                             -> mt                                                      | have h₂ : expand x₀ x₁ x₂ ≠ 0 := mt (expand_eq_zero h₀).1 h₁
+  [not_suffi|406] '1'                              -> Iff.mp                                                  | have h₂ : expand x₀ x₁ x₂ ≠ 0 := mt (expand_eq_zero h₀).1 h₁
+  [not_suffi|0] 'ℕ'                              -> Nat                                                     | rw [← Nat.cast_inj (R := WithBot ℕ), ← degree_eq_natDegree h₂]
+  [ambiguous|35] 'le_antisymm'                    -> le_antisymm                                             | refine le_antisymm ((degree_le_iff_coeff_zero _ _).2 fun x₃ h₃ => ?_) ?_
+  [not_suffi|1194] '2'                              -> Iff.mpr                                                 | refine le_antisymm ((degree_le_iff_coeff_zero _ _).2 fun x₃ h₃ => ?_) ?_
+  [ambiguous|6] 'leadingCoeff'                   -> Polynomial.leadingCoeff                                 | rw [coeff_expand_mul h₀, ← leadingCoeff]
+  [ambiguous|5] 'mt'                             -> mt                                                      | exact mt leadingCoeff_eq_zero.1 h₁
+  [ambiguous|3] 'leadingCoeff_eq_zero'           -> Polynomial.leadingCoeff_eq_zero                         | exact mt leadingCoeff_eq_zero.1 h₁
+  [not_suffi|406] '1'                              -> Iff.mp                                                  | exact mt leadingCoeff_eq_zero.1 h₁
+============================== ROW 169734 b
+  [ambiguous|48] 'reverse'                        -> Polynomial.reverse                                      | simp [reverse]
+============================== ROW 177451 b
+  [ambiguous|3] 'vertices'                       -> Quiver.Path.vertices                                    | obtain ⟨x₇, h₁, rfl⟩ : ∃ x₇, ∃ h₁ : x₇ < x₃.vertices.length, x₄ = x₃.vertices[x₇] :=
+  [ambiguous|43] 'length'                         -> List.length                                             | obtain ⟨x₇, h₁, rfl⟩ : ∃ x₇, ∃ h₁ : x₇ < x₃.vertices.length, x₄ = x₃.vertices[x₇] :=
+  [ambiguous|3] 'vertices'                       -> Quiver.Path.vertices                                    | obtain ⟨x₇, h₁, rfl⟩ : ∃ x₇, ∃ h₁ : x₇ < x₃.vertices.length, x₄ = x₃.vertices[x₇] :=
+  [ambiguous|12] 'mp'                             -> Iff.mp                                                  | exists_mem_iff_getElem.mp ⟨x₄, h₀, rfl⟩
+  [ambiguous|74] 'rfl'                            -> rfl                                                     | exists_mem_iff_getElem.mp ⟨x₄, h₀, rfl⟩
+============================== ROW 178697 b
+  [not_suffi|0] 'ℚ'                              -> Rat                                                     | · have : (x₀ : ℚ) ≠ 0 := by rwa [← intCast_inj]  at h₀
+  [ambiguous|17] 'div_self'                       -> div_self                                                | simp only [Int.ediv_self h₀, Int.cast_one, div_self this]
+============================== ROW 181807 a
+  [ambiguous|3] 'sub_nonneg'                     -> sub_nonneg                                              | simp only [volume_pi_Ioc, ENNReal.toReal_prod, ENNReal.toReal_ofReal (sub_nonneg.2 (h₀ _))]
+  [not_suffi|1194] '2'                              -> Iff.mpr                                                 | simp only [volume_pi_Ioc, ENNReal.toReal_prod, ENNReal.toReal_ofReal (sub_nonneg.2 (h₀ _))]
+============================== ROW 182531 a
+  [ambiguous|7] 'add_hom'                        -> Rep.add_hom                                             | simp [add_hom, Representation.IntertwiningMap.add_comp]
+============================== ROW 182809 a
+  [ambiguous|74] 'rfl'                            -> rfl                                                     | := rfl
+============================== ROW 193573 b
+  [ambiguous|81] 'right'                          -> And.right                                               | h₀.right
+============================== ROW 199870 b
+  [ambiguous|4] "distribMulActionHom_ext'"       -> SkewMonoidAlgebra.distribMulActionHom_ext'              | apply distribMulActionHom_ext'
+  [ambiguous|5] 'singleAddHom_apply'             -> SkewMonoidAlgebra.singleAddHom_apply                    | simp [singleAddHom_apply, h₀]
+============================== ROW 202167 b
+  [ambiguous|4] 'chartAt'                        -> chartAt                                                 | have h₄ : ContinuousWithinAt ((chartAt x₁ (x₇ x₈)) ∘ x₇) x₉ x₈ :=
+  [ambiguous|4] 'chartAt'                        -> chartAt                                                 | ((chartAt x₁ (x₇ x₈)).continuousAt (by simp)).comp_continuousWithinAt h₃
+  [ambiguous|37] 'continuousAt'                   -> OpenPartialHomeomorph.continuousAt                      | ((chartAt x₁ (x₇ x₈)).continuousAt (by simp)).comp_continuousWithinAt h₃
+  [ambiguous|15] 'eventually'                     -> Filter.Tendsto.eventually                               | exact (h₃.eventually <| (chartAt x₁ (x₇ x₈)).eventually_left_inverse
+  [ambiguous|4] 'chartAt'                        -> chartAt                                                 | exact (h₃.eventually <| (chartAt x₁ (x₇ x₈)).eventually_left_inverse
+  [ambiguous|3] 'eventually_left_inverse'        -> OpenPartialHomeomorph.eventually_left_inverse           | exact (h₃.eventually <| (chartAt x₁ (x₇ x₈)).eventually_left_inverse
+  [ambiguous|3] 'mem_chart_source'               -> mem_chart_source                                        | (mem_chart_source x₁ (x₇ x₈))).mono fun x₁₀ ↦ congr_arg x₅
+  [ambiguous|353] 'mono'                           -> Filter.Eventually.mono                                  | (mem_chart_source x₁ (x₇ x₈))).mono fun x₁₀ ↦ congr_arg x₅
+  [ambiguous|31] 'congr_arg'                      -> congr_arg                                               | (mem_chart_source x₁ (x₇ x₈))).mono fun x₁₀ ↦ congr_arg x₅
+============================== ROW 208344 a
+  [ambiguous|74] 'rfl'                            -> rfl                                                     | rfl
+============================== ROW 210220 b
+  [ambiguous|74] 'rfl'                            -> rfl                                                     | rfl
+============================== ROW 210698 a
+  [ambiguous|74] 'rfl'                            -> rfl                                                     | := rfl
+============================== ROW 210699 a
+  [ambiguous|74] 'rfl'                            -> rfl                                                     | := rfl
+============================== ROW 214046 a
+  [leading_d|270] '.refl'                          -> TuringReducible.refl                                    | := .refl _
+============================== ROW 214213 b
+  [leading_d|41] '.imp'                           -> And.imp                                                 | of_mulHom x₂ (fun _ _ _ _ _ ↦ .imp (h₀ ·) (h₀ ·))
+============================== ROW 215627 b
+  [ambiguous|74] 'rfl'                            -> rfl                                                     | := rfl
+============================== ROW 216085 a
+  [ambiguous|74] 'rfl'                            -> rfl                                                     | := rfl
+============================== ROW 216176 a
+  [ambiguous|74] 'rfl'                            -> rfl                                                     | rfl
+============================== ROW 218892 a
+  [ambiguous|13] 'isUnit'                         -> Ne.isUnit                                               | (dblZ_ne_zero_of_Y_ne h₀ h₁ h₂ h₃ h₄ h₅).isUnit
+============================== ROW 222232 a
+  [ambiguous|74] 'rfl'                            -> rfl                                                     | rfl
+============================== ROW 222385 a
+  [ambiguous|74] 'rfl'                            -> rfl                                                     | rfl
+============================== ROW 223437 b
+  [ambiguous|31] 'none'                           -> Option.none                                             | · obtain ⟨x₁₂, h₃⟩ := h₀ (x₁₀, none)
+============================== ROW 224660 a
+  [ambiguous|4] 'add_add_add_comm'               -> add_add_add_comm                                        | simp_rw [glueDist, add_add_add_comm _ x₅, add_assoc]
+  [ambiguous|34] 'add_assoc'                      -> add_assoc                                               | simp_rw [glueDist, add_add_add_comm _ x₅, add_assoc]
+  [ambiguous|5] 'add_left_comm'                  -> add_left_comm                                           | rw [add_left_comm, add_assoc, ← two_mul]
+  [ambiguous|34] 'add_assoc'                      -> add_assoc                                               | rw [add_left_comm, add_assoc, ← two_mul]
+  [ambiguous|14] 'two_mul'                        -> two_mul                                                 | rw [add_left_comm, add_assoc, ← two_mul]
+  [ambiguous|8] 'dist_comm'                      -> dist_comm                                               | rw [dist_comm x₁₀]
+  [not_suffi|406] '1'                              -> Iff.mp                                                  | linarith [dist_triangle4 x₈ (x₃ x₁₁) (x₃ x₁₂) x₁₀, dist_triangle_left (x₄ x₁₁) (x₄ x₁₂) x₉, (abs_le.1 (h₀ x₁₁ 
+  [not_suffi|1194] '2'                              -> And.right                                               | linarith [dist_triangle4 x₈ (x₃ x₁₁) (x₃ x₁₂) x₁₀, dist_triangle_left (x₄ x₁₁) (x₄ x₁₂) x₉, (abs_le.1 (h₀ x₁₁ 
+============================== ROW 227199 b
+  [ambiguous|23] 'subset_closure'                 -> subset_closure                                          | (closedConvexHull_min (subset_trans (subset_convexHull x₀ x₂) subset_closure)
+============================== ROW 234781 b
+  [ambiguous|12] 'compContinuousLinearMap'        -> FormalMultilinearSeries.compContinuousLinearMap         | ((formalMultilinearSeries_geometric x₀ x₁).compContinuousLinearMap (-ContinuousLinearMap.id x₀ x₁))
+============================== ROW 235956 a
+  [ambiguous|3] 'pow_eq_pow_iff_modEq'           -> pow_eq_pow_iff_modEq                                    | rwa [pow_eq_pow_iff_modEq, orderOf_eq_zero_iff.mpr h₀, modEq_zero_iff] at h₁
+  [ambiguous|6] 'mpr'                            -> Iff.mpr                                                 | rwa [pow_eq_pow_iff_modEq, orderOf_eq_zero_iff.mpr h₀, modEq_zero_iff] at h₁
+============================== ROW 240101 b
+  [ambiguous|7] 'mem_Icc'                        -> Set.mem_Icc                                             | simp_all only [mem_Icc, and_true, true_and]
+  [ambiguous|4] 'and_true'                       -> and_true                                                | simp_all only [mem_Icc, and_true, true_and]
+  [ambiguous|4] 'true_and'                       -> true_and                                                | simp_all only [mem_Icc, and_true, true_and]
+  [not_suffi|406] '1'                              -> And.left                                                | exact fun _ h₁ _ ↦ h₀.1.trans h₁
+  [ambiguous|344] 'trans'                          -> LE.le.trans                                             | exact fun _ h₁ _ ↦ h₀.1.trans h₁
+============================== ROW 241112 a
+  [ambiguous|5] 'le_sSup'                        -> le_sSup                                                 | le_sSup ⟨x₃, rfl⟩
+  [ambiguous|74] 'rfl'                            -> rfl                                                     | le_sSup ⟨x₃, rfl⟩
+============================== ROW 242447 b
+  [ambiguous|17] 'lt_of_le_of_ne'                 -> lt_of_le_of_ne                                          | · apply lt_of_le_of_ne h₃ (ne_of_not_le h₂).symm
+  [ambiguous|363] 'symm'                           -> Ne.symm                                                 | · apply lt_of_le_of_ne h₃ (ne_of_not_le h₂).symm
+============================== ROW 243022 a
+  [ambiguous|5] 'mem_nhds'                       -> IsOpen.mem_nhds                                         | exact (mdifferentiableWithinAt_inter (h₂.mem_nhds h₃)).1 (h₄ x₁₃ ⟨h₁, h₃⟩)
+  [not_suffi|406] '1'                              -> Iff.mp                                                  | exact (mdifferentiableWithinAt_inter (h₂.mem_nhds h₃)).1 (h₄ x₁₃ ⟨h₁, h₃⟩)
+============================== ROW 244072 b
+  [ambiguous|3] 'min_comm'                       -> min_comm                                                | := min_comm x₂ x₁ ▸ min_eq_left h₀
+  [ambiguous|6] 'min_eq_left'                    -> min_eq_left                                             | := min_comm x₂ x₁ ▸ min_eq_left h₀
+============================== ROW 244220 a
+  [ambiguous|4] 'coe_mapRingHom'                 -> Polynomial.coe_mapRingHom                               | simpa only [RingHom.mem_ker, RingHom.coe_comp, coe_evalRingHom, coe_mapRingHom,
+============================== ROW 244370 a
+  [not_suffi|406] '1'                              -> Iff.mp                                                  | monotoneOn_univ.1 <| monotoneOn_of_frequently_monotoneOn_of_tendsto
+  [ambiguous|353] 'mono'                           -> Filter.Frequently.mono                                  | (h₁.mono fun _ h₃ ↦ h₃.monotoneOn _) fun x₉ _ ↦ h₂ x₉
+  [ambiguous|4] 'monotoneOn'                     -> Monotone.monotoneOn                                     | (h₁.mono fun _ h₃ ↦ h₃.monotoneOn _) fun x₉ _ ↦ h₂ x₉
+============================== ROW 245691 b
+  [ambiguous|74] 'rfl'                            -> rfl                                                     | := rfl
+============================== ROW 247141 b
+  [ambiguous|48] 'one_mul'                        -> one_mul                                                 | := by rw [le_div_iff_of_neg h₀, one_mul]
+============================== ROW 248387 a
+  [ambiguous|26] 'zero_mem'                       -> ZeroMemClass.zero_mem                                   | · exact cfc_cases _ x₃ x₅ (zero_mem _) fun h₂ h₁ ↦ ⟨_, rfl⟩
+  [ambiguous|74] 'rfl'                            -> rfl                                                     | · exact cfc_cases _ x₃ x₅ (zero_mem _) fun h₂ h₁ ↦ ⟨_, rfl⟩
+  [ambiguous|33] 'extend'                         -> Function.extend                                         | · exact ⟨Subtype.val.extend x₅ 0, cfcHom_eq_cfc_extend _ h₁ _ |>.symm⟩
+  [ambiguous|363] 'symm'                           -> Eq.symm                                                 | · exact ⟨Subtype.val.extend x₅ 0, cfcHom_eq_cfc_extend _ h₁ _ |>.symm⟩
+============================== ROW 249918 a
+  [ambiguous|17] 'zero_smul'                      -> zero_smul                                               | · rw [zero_smul, zero_mem_asymptoticCone, ← asymptoticCone_nonempty (k := x₀)]; exact ⟨x₅, h₁⟩

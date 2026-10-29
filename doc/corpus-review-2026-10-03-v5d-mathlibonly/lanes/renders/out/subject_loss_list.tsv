@@ -1,0 +1,94 @@
+1448	sig	L1	AddAction.BlockMem.coe_top	(x₀ : Type u_1) [AddGroup x₀] {x₁ : Type u_2} [AddAction x₀ x₁] (x₂ : x₁) : Eq.{u_2 + 1} (α := Set x₁) (↑⊤) Set.univ
+2699	stmt	L3	AddCircle.coe_zero	{x₀ : Type u_1} [AddCommGroup.{u_1} x₀] (x₁ : x₀) : Eq.{u_1 + 1} (↑(0 : x₀) : HasQuotient.Quotient.{u_1, u_1} x₀ (AddSubgroup.zmultiples.{u_1} x₁)) (0 : AddCircle.{u_1} x₁)
+6613	sig	L0	AddHom.eq_of_eqOn_top	{x₀ : Type u_1} {x₁ : Type u_2} [Add x₀] [Add x₁] {x₂ x₃ : x₀ →ₙ+ x₁} (h₀ : Set.EqOn ⇑x₂ ⇑x₃ ↑⊤) : x₂ = x₃
+9051	sig	L0	AddMonoidHom.eq_of_eqOn_top	{x₀ : Type u_1} [AddGroup x₀] {x₁ : Type u_7} [AddMonoid x₁] {x₂ x₃ : x₀ →+ x₁} (h₀ : Set.EqOn ⇑x₂ ⇑x₃ ↑⊤) : x₂ = x₃
+9052	sig	L0	AddMonoidHom.eq_of_eqOn_topM	{x₀ : Type u_1} {x₁ : Type u_2} [AddZeroClass x₀] [AddZeroClass x₁] {x₂ x₃ : x₀ →+ x₁} (h₀ : Set.EqOn ⇑x₂ ⇑x₃ ↑⊤) : x₂ = x₃
+11128	sig	L3	AddSubgroup.coe_top	{x₀ : Type u_1} [AddGroup.{u_1} x₀] : Eq.{u_1 + 1} (↑Top.top.{u_1} : Set.{u_1} x₀) Set.univ.{u_1}
+12942	sig	L3	AddSubmonoid.coe_top	{x₀ : Type u_1} [AddZeroClass.{u_1} x₀] : Eq.{u_1 + 1} (↑Top.top.{u_1} : Set.{u_1} x₀) Set.univ.{u_1}
+13799	sig	L3	AddSubsemigroup.coe_bot	{x₀ : Type u_1} [Add.{u_1} x₀] : Eq.{u_1 + 1} (↑Bot.bot.{u_1} : Set.{u_1} x₀) EmptyCollection.emptyCollection.{u_1}
+13822	sig	L3	AddSubsemigroup.coe_top	{x₀ : Type u_1} [Add.{u_1} x₀] : Eq.{u_1 + 1} (↑Top.top.{u_1} : Set.{u_1} x₀) Set.univ.{u_1}
+22712	stmt	L3	AffineSubspace.bot_coe	₀ : Type u_1) (x₁ : Type u_2) (x₂ : Type u_3) [Ring.{u_1} x₀] [AddCommGroup.{u_2} x₁] [Module.{u_1, u_2} x₀ x₁] [x₃ : AddTorsor.{u_2, u_3} x₁ x₂] : Eq.{u_3 + 1} (↑Bot.bot.{u_3} : Set.{u_3} x₂) EmptyCollection.emptyCollection.{u_3}
+23115	stmt	L3	AffineSubspace.top_coe	(x₀ : Type u_1) (x₁ : Type u_2) (x₂ : Type u_3) [Ring.{u_1} x₀] [AddCommGroup.{u_2} x₁] [Module.{u_1, u_2} x₀ x₁] [x₃ : AddTorsor.{u_2, u_3} x₁ x₂] : Eq.{u_3 + 1} (↑Top.top.{u_3} : Set.{u_3} x₂) Set.univ.{u_3}
+49663	stmt	L3	BooleanSubalgebra.coe_top	{x₀ : Type u_2} [BooleanAlgebra.{u_2} x₀] : Eq.{u_2 + 1} (↑Top.top.{u_2} : Set.{u_2} x₀) Set.univ.{u_2}
+49836	stmt	L1	BooleanSubalgebra.val_bot	{x₀ : Type u_2} [BooleanAlgebra x₀] {x₁ : BooleanSubalgebra x₀} : Eq.{u_2 + 1} (α := x₀) ↑⊥ ⊥
+49847	stmt	L1	BooleanSubalgebra.val_top	{x₀ : Type u_2} [BooleanAlgebra x₀] {x₁ : BooleanSubalgebra x₀} : Eq.{u_2 + 1} (α := x₀) ↑⊤ ⊤
+56915	stmt	L1	CategoryTheory.Abelian.Ext.mk₀_hom	) : CategoryTheory.Abelian.Ext.hom.{w', w, v, u} (CategoryTheory.Abelian.Ext.mk₀ x₃) = CategoryTheory.ShiftedHom.mk₀ (↑0) CategoryTheory.Abelian.Ext.mk₀._proof_1 (CategoryTheory.Functor.map (DerivedCategory.singleFunctor x₀ 0) x₃)
+137545	stmt	L3	ClopenUpperSet.coe_bot	{x₀ : Type u_1} [TopologicalSpace.{u_1} x₀] [LE.{u_1} x₀] : Eq.{u_1 + 1} (↑Bot.bot.{u_1} : Set.{u_1} x₀) EmptyCollection.emptyCollection.{u_1}
+137550	stmt	L3	ClopenUpperSet.coe_top	{x₀ : Type u_1} [TopologicalSpace.{u_1} x₀] [LE.{u_1} x₀] : Eq.{u_1 + 1} (↑Top.top.{u_1} : Set.{u_1} x₀) Set.univ.{u_1}
+137716	stmt	L3	ClosedSubmodule.coe_top	{x₀ : Type u_2} {x₁ : Type u_3} [Semiring.{u_2} x₀] [AddCommMonoid.{u_3} x₁] [TopologicalSpace.{u_3} x₁] [Module.{u_2, u_3} x₀ x₁] : Eq.{u_3 + 1} (↑Top.top.{u_3} : Set.{u_3} x₁) Set.univ.{u_3}
+137871	stmt	L1	ClosedSubmodule.toSubmodule_bot	{x₀ : Type u_2} {x₁ : Type u_3} [Semiring x₀] [AddCommMonoid x₁] [TopologicalSpace x₁] [Module x₀ x₁] [T1Space x₁] : Eq.{u_3 + 1} (α := Submodule x₀ x₁) ↑⊥ ⊥
+137886	stmt	L1	ClosedSubmodule.toSubmodule_top	{x₀ : Type u_2} {x₁ : Type u_3} [Semiring x₀] [AddCommMonoid x₁] [TopologicalSpace x₁] [Module x₀ x₁] : Eq.{u_3 + 1} (α := Submodule x₀ x₁) ↑⊤ ⊤
+144753	stmt	L1	Complementeds.coe_bot	{x₀ : Type u_1} [Lattice x₀] [BoundedOrder x₀] : Eq.{u_1 + 1} (α := x₀) ↑⊥ ⊥
+144765	stmt	L1	Complementeds.coe_top	{x₀ : Type u_1} [Lattice x₀] [BoundedOrder x₀] : Eq.{u_1 + 1} (α := x₀) ↑⊤ ⊤
+145269	stmt	L1	CompleteSublattice.coe_bot	{x₀ : Type u_1} [CompleteLattice x₀] {x₁ : CompleteSublattice x₀} : Eq.{u_1 + 1} (α := x₀) ↑⊥ ⊥
+145278	stmt	L1	CompleteSublattice.coe_top	{x₀ : Type u_1} [CompleteLattice x₀] {x₁ : CompleteSublattice x₀} : Eq.{u_1 + 1} (α := x₀) ↑⊤ ⊤
+161716	stmt	L3	ConvexCone.coe_bot	{x₀ : Type u_2} {x₁ : Type u_4} [Semiring.{u_2} x₀] [PartialOrder.{u_2} x₀] [AddCommMonoid.{u_4} x₁] [SMul.{u_2, u_4} x₀ x₁] : Eq.{u_4 + 1} (↑Bot.bot.{u_4} : Set.{u_4} x₁) EmptyCollection.emptyCollection.{u_4}
+183082	stmt	L1	Filter.Germ.const_bot	{x₀ : Type u_1} {x₁ : Type u_2} {x₂ : Filter x₀} [Bot x₁] : Eq (α := Filter.Germ x₂ x₁) ↑⊥ ⊥
+183115	stmt	L1	Filter.Germ.const_top	{x₀ : Type u_1} {x₁ : Type u_2} {x₂ : Filter x₀} [Top x₁] : Eq (α := Filter.Germ x₂ x₁) ↑⊤ ⊤
+189810	sig	L3	Fin.val_zero	(x₀ : ℕ) [NeZero.{0} x₀] : Eq.{1} (↑(0 : Fin x₀) : ℕ) (0 : ℕ)
+202040	stmt	L3	FirstOrder.Language.ElementarySubstructure.coe_top	{x₀ : FirstOrder.Language.{u_2, u_3}} {x₁ : Type u_1} [FirstOrder.Language.Structure.{u_2, u_3, u_1} x₀ x₁] : Eq.{u_1 + 1} (↑Top.top.{u_1} : Set.{u_1} x₁) Set.univ.{u_1}
+202407	stmt	L1	FirstOrder.Language.Hom.eq_of_eqOn_top	rstOrder.Language.{u, v}} {x₁ : Type w} {x₂ : Type u_1} [FirstOrder.Language.Structure x₀ x₁] [FirstOrder.Language.Structure x₀ x₂] {x₃ x₄ : FirstOrder.Language.Hom x₀ x₁ x₂} (h₀ : Set.EqOn.{w, u_1} (β := x₂) ⇑x₃ ⇑x₄ ↑⊤) : x₃ = x₄
+202990	stmt	L3	FirstOrder.Language.Substructure.coe_top	{x₀ : FirstOrder.Language.{u, v}} {x₁ : Type w} [FirstOrder.Language.Structure.{u, v, w} x₀ x₁] : Eq.{w + 1} (↑Top.top.{w} : Set.{w} x₁) Set.univ.{w}
+221235	stmt	L3	HomogeneousIdeal.coe_top	{u_3} x₂] [DecidableEq.{u_1 + 1} x₀] [AddMonoid.{u_1} x₀] [SetLike.{u_2, u_3} x₁ x₂] [AddSubmonoidClass.{u_2, u_3} x₁ x₂] {x₃ : x₀ → x₁} [GradedRing.{u_1, u_3, u_2} x₃] : Eq.{u_3 + 1} (↑Top.top.{u_3} : Set.{u_3} x₂) Set.univ.{u_3}
+233687	sig	L3	Int.clogZPowGi	 1} (f := LT.lt.{u_1} (0 : x₀)) (g := LT.lt.{u_1} (↑(0 : ℕ) : x₀)) (congrArg.{u_1 + 1, u_1 + 1} LT.lt.{u_1} (Eq.symm.{u_1 + 1} Nat.cast_zero.{u_1})) (↑x₁ : x₀)) Nat.cast_lt._simp_1.{u_1})) (LT.lt.trans.{0} zero_lt_one.{0} h₀)) x₃)
+236797	sig	L3	Int.zpowLogGi	 + 1, u_1 + 1} LT.lt.{u_1} (Eq.symm.{u_1 + 1} Nat.cast_zero.{u_1})) (↑x₁ : x₀)) Nat.cast_lt._simp_1.{u_1})) (LT.lt.trans.{0} zero_lt_one.{0} h₀)) x₂)) fun (x₃ : (↑(Set.Ioi.{u_1} (0 : x₀)) : Type u_1)) ↦ Int.log.{u_1} x₁ (↑x₃ : x₀)
+312318	stmt	L3	LieSubalgebra.top_coe	{x₀ : Type u} {x₁ : Type v} [CommRing.{u} x₀] [LieRing.{v} x₁] [LieAlgebra.{u, v} x₀ x₁] : Eq.{v + 1} (↑Top.top.{v} : Set.{v} x₁) Set.univ.{v}
+312387	stmt	L1	LieSubmodule.bot_toSubmodule	{x₀ : Type u} {x₁ : Type v} {x₂ : Type w} [CommRing x₀] [LieRing x₁] [AddCommGroup x₂] [Module x₀ x₂] [LieRingModule x₁ x₂] : Eq.{w + 1} (α := Submodule x₀ x₂) ↑⊥ ⊥
+312727	stmt	L3	LieSubmodule.top_coe	{x₀ : Type u} {x₁ : Type v} {x₂ : Type w} [CommRing.{u} x₀] [LieRing.{v} x₁] [AddCommGroup.{w} x₂] [Module.{u, w} x₀ x₂] [LieRingModule.{v, w} x₁ x₂] : Eq.{w + 1} (↑Top.top.{w} : Set.{w} x₂) Set.univ.{w}
+312729	stmt	L1	LieSubmodule.top_toSubmodule	{x₀ : Type u} {x₁ : Type v} {x₂ : Type w} [CommRing x₀] [LieRing x₁] [AddCommGroup x₂] [Module x₀ x₂] [LieRingModule x₁ x₂] : Eq.{w + 1} (α := Submodule x₀ x₂) ↑⊤ ⊤
+331886	sig	L3	LowerSet.coe_bot	{x₀ : Type u_1} [LE.{u_1} x₀] : Eq.{u_1 + 1} (↑Bot.bot.{u_1} : Set.{u_1} x₀) EmptyCollection.emptyCollection.{u_1}
+331932	sig	L3	LowerSet.coe_top	{x₀ : Type u_1} [LE.{u_1} x₀] : Eq.{u_1 + 1} (↑Top.top.{u_1} : Set.{u_1} x₀) Set.univ.{u_1}
+350646	stmt	L1	MeasurableSet.coe_bot	{x₀ : Type u_1} [MeasurableSpace x₀] : Eq.{u_1 + 1} (α := Set x₀) ↑⊥ ⊥
+350648	stmt	L1	MeasurableSet.coe_empty	{x₀ : Type u_1} [MeasurableSpace x₀] : Eq.{u_1 + 1} (α := Set x₀) ↑∅ ∅
+350654	stmt	L1	MeasurableSet.coe_top	{x₀ : Type u_1} [MeasurableSpace x₀] : Eq.{u_1 + 1} (α := Set x₀) ↑⊤ ⊤
+372909	stmt	L0	MonoidHom.eq_of_eqOn_top	{x₀ : Type u_1} [Group x₀] {x₁ : Type u_7} [Monoid x₁] {x₂ x₃ : x₀ →* x₁} (h₀ : Set.EqOn ⇑x₂ ⇑x₃ ↑⊤) : x₂ = x₃
+372910	stmt	L0	MonoidHom.eq_of_eqOn_topM	{x₀ : Type u_1} {x₁ : Type u_2} [MulOneClass x₀] [MulOneClass x₁] {x₂ x₃ : x₀ →* x₁} (h₀ : Set.EqOn ⇑x₂ ⇑x₃ ↑⊤) : x₂ = x₃
+374789	stmt	L1	MulAction.BlockMem.coe_top	(x₀ : Type u_1) [Group x₀] {x₁ : Type u_2} [MulAction x₀ x₁] (x₂ : x₁) : Eq.{u_2 + 1} (α := Set x₁) (↑⊤) Set.univ
+376997	stmt	L0	MulHom.eq_of_eqOn_top	{x₀ : Type u_1} {x₁ : Type u_2} [Mul x₀] [Mul x₁] {x₂ x₃ : x₀ →ₙ* x₁} (h₀ : Set.EqOn ⇑x₂ ⇑x₃ ↑⊤) : x₂ = x₃
+393724	stmt	L0	NonUnitalRingHom.eq_of_eqOn_set_top	{x₀ : Type u} {x₁ : Type v} [NonUnitalNonAssocRing x₀] [NonUnitalNonAssocRing x₁] {x₂ x₃ : x₀ →ₙ+* x₁} (h₀ : Set.EqOn ⇑x₂ ⇑x₃ ↑⊤) : x₂ = x₃
+393725	stmt	L0	NonUnitalRingHom.eq_of_eqOn_stop	{x₀ : Type u} {x₁ : Type v} [NonUnitalNonAssocSemiring x₀] {x₂ : Type u_1} [FunLike x₂ x₀ x₁] {x₃ x₄ : x₂} (h₀ : Set.EqOn ⇑x₃ ⇑x₄ ↑⊤) : x₃ = x₄
+394968	stmt	L3	NonUnitalSubring.coe_top	{x₀ : Type u} [NonUnitalNonAssocRing.{u} x₀] : Eq.{u + 1} (↑Top.top.{u} : Set.{u} x₀) Set.univ.{u}
+395313	stmt	L3	NonUnitalSubsemiring.coe_top	{x₀ : Type u} [NonUnitalNonAssocSemiring.{u} x₀] : Eq.{u + 1} (↑Top.top.{u} : Set.{u} x₀) Set.univ.{u}
+398992	stmt	L0	NumberField.Units.coe_one	{x₀ : Type u_1} [Field x₀] : (Algebra.algebraMap (𝓞 x₀) x₀) ↑1 = 1
+401198	sig	L3	OpenAddSubgroup.coe_top	{x₀ : Type u_1} [AddGroup.{u_1} x₀] [TopologicalSpace.{u_1} x₀] : Eq.{u_1 + 1} (↑Top.top.{u_1} : Set.{u_1} x₀) Set.univ.{u_1}
+401285	sig	L1	OpenAddSubgroup.toAddSubgroup_top	{x₀ : Type u_1} [AddGroup x₀] [TopologicalSpace x₀] : Eq.{u_1 + 1} (α := AddSubgroup x₀) ↑⊤ ⊤
+401963	stmt	L3	OpenSubgroup.coe_top	{x₀ : Type u_1} [Group.{u_1} x₀] [TopologicalSpace.{u_1} x₀] : Eq.{u_1 + 1} (↑Top.top.{u_1} : Set.{u_1} x₀) Set.univ.{u_1}
+402055	stmt	L1	OpenSubgroup.toSubgroup_top	{x₀ : Type u_1} [Group x₀] [TopologicalSpace x₀] : Eq.{u_1 + 1} (α := Subgroup x₀) ↑⊤ ⊤
+403616	stmt	L3	Order.Ideal.coe_top	{x₀ : Type u_1} [LE.{u_1} x₀] [IsDirectedOrder.{u_1} x₀] [Nonempty.{u_1 + 1} x₀] : Eq.{u_1 + 1} (↑Top.top.{u_1} : Set.{u_1} x₀) Set.univ.{u_1}
+437274	stmt	L1	ProperCone.toPointedCone_bot	{x₀ : Type u_2} {x₁ : Type u_3} [Semiring x₀] [PartialOrder x₀] [IsOrderedRing x₀] [AddCommMonoid x₁] [TopologicalSpace x₁] [Module x₀ x₁] [T1Space x₁] : Eq.{u_3 + 1} (α := PointedCone x₀ x₁) ↑⊥ ⊥
+451232	stmt	L1	Representation.invtSubmodule.coe_bot	{x₀ : Type u_1} {x₁ : Type u_2} {x₂ : Type u_3} [CommSemiring x₀] [Monoid x₁] [AddCommMonoid x₂] [Module x₀ x₂] (x₃ : Representation x₀ x₁ x₂) : Eq.{u_3 + 1} (α := Submodule x₀ x₂) ↑⊥ ⊥
+451233	stmt	L1	Representation.invtSubmodule.coe_top	{x₀ : Type u_1} {x₁ : Type u_2} {x₂ : Type u_3} [CommSemiring x₀] [Monoid x₁] [AddCommMonoid x₂] [Module x₀ x₂] (x₃ : Representation x₀ x₁ x₂) : Eq.{u_3 + 1} (α := Submodule x₀ x₂) ↑⊤ ⊤
+454745	stmt	L0	RingHom.eq_of_eqOn_set_top	{x₀ : Type u} [NonAssocRing x₀] {x₁ : Type v} [Semiring x₁] {x₂ x₃ : x₀ →+* x₁} (h₀ : Set.EqOn ⇑x₂ ⇑x₃ ↑⊤) : x₂ = x₃
+454746	stmt	L0	RingHom.eq_of_eqOn_stop	{x₀ : Type u} {x₁ : Type v} [NonAssocSemiring x₀] [NonAssocSemiring x₁] {x₂ x₃ : x₀ →+* x₁} (h₀ : Set.EqOn ⇑x₂ ⇑x₃ ↑⊤) : x₂ = x₃
+454747	stmt	L0	RingHom.eq_of_eqOn_subfield_top	{x₀ : Type u} [DivisionRing x₀] {x₁ : Type v} [Semiring x₁] {x₂ x₃ : x₀ →+* x₁} (h₀ : Set.EqOn ⇑x₂ ⇑x₃ ↑⊤) : x₂ = x₃
+456882	stmt	L1	RootPairing.coe_bot	{x₀ : Type u_1} {x₁ : Type u_2} {x₂ : Type u_3} {x₃ : Type u_4} [CommRing x₁] [AddCommGroup x₂] [Module x₁ x₂] [AddCommGroup x₃] [Module x₁ x₃] (x₄ : RootPairing x₀ x₁ x₂ x₃) : Eq.{u_3 + 1} (α := Submodule x₁ x₂) ↑⊥ ⊥
+456885	stmt	L1	RootPairing.coe_top	{x₀ : Type u_1} {x₁ : Type u_2} {x₂ : Type u_3} {x₃ : Type u_4} [CommRing x₁] [AddCommGroup x₂] [Module x₁ x₂] [AddCommGroup x₃] [Module x₁ x₃] (x₄ : RootPairing x₀ x₁ x₂ x₃) : Eq.{u_3 + 1} (α := Submodule x₁ x₂) ↑⊤ ⊤
+466278	stmt	L1	Set.Ici.coe_top	{x₀ : Type u_1} [Preorder x₀] [OrderTop x₀] (x₁ : x₀) : Eq.{u_1 + 1} (α := x₀) ↑⊤ ⊤
+466484	stmt	L1	Set.Iic.coe_bot	{x₀ : Type u_1} [Preorder x₀] [OrderBot x₀] (x₁ : x₀) : Eq.{u_1 + 1} (α := x₀) ↑⊥ ⊥
+476951	stmt	L1	SimpleGraph.Finsubgraph.coe_bot	{x₀ : Type u} {x₁ : SimpleGraph x₀} : Eq.{u + 1} (α := SimpleGraph.Subgraph x₁) ↑⊥ ⊥
+476972	stmt	L1	SimpleGraph.Finsubgraph.coe_top	{x₀ : Type u} {x₁ : SimpleGraph x₀} [Finite x₀] : Eq.{u + 1} (α := SimpleGraph.Subgraph x₁) ↑⊤ ⊤
+524257	stmt	L3	Subfield.coe_top	{x₀ : Type u} [DivisionRing.{u} x₀] : Eq.{u + 1} (↑Top.top.{u} : Set.{u} x₀) Set.univ.{u}
+525056	stmt	L3	Subgroup.coe_top	{x₀ : Type u_1} [Group.{u_1} x₀] : Eq.{u_1 + 1} (↑Top.top.{u_1} : Set.{u_1} x₀) Set.univ.{u_1}
+526658	stmt	L3	Sublattice.coe_bot	{x₀ : Type u_2} [Lattice.{u_2} x₀] : Eq.{u_2 + 1} (↑Bot.bot.{u_2} : Set.{u_2} x₀) EmptyCollection.emptyCollection.{u_2}
+526685	stmt	L3	Sublattice.coe_top	{x₀ : Type u_2} [Lattice.{u_2} x₀] : Eq.{u_2 + 1} (↑Top.top.{u_2} : Set.{u_2} x₀) Set.univ.{u_2}
+530195	stmt	L3	Submodule.top_coe	{x₀ : Type u_1} {x₁ : Type u_3} [Semiring.{u_1} x₀] [AddCommMonoid.{u_3} x₁] [Module.{u_1, u_3} x₀ x₁] : Eq.{u_3 + 1} (↑Top.top.{u_3} : Set.{u_3} x₁) Set.univ.{u_3}
+530764	stmt	L3	Submonoid.coe_top	{x₀ : Type u_1} [MulOneClass.{u_1} x₀] : Eq.{u_1 + 1} (↑Top.top.{u_1} : Set.{u_1} x₀) Set.univ.{u_1}
+531825	stmt	L3	Subring.coe_top	{x₀ : Type u} [NonAssocRing.{u} x₀] : Eq.{u + 1} (↑Top.top.{u} : Set.{u} x₀) Set.univ.{u}
+532330	stmt	L3	Subsemigroup.coe_bot	{x₀ : Type u_1} [Mul.{u_1} x₀] : Eq.{u_1 + 1} (↑Bot.bot.{u_1} : Set.{u_1} x₀) EmptyCollection.emptyCollection.{u_1}
+532352	stmt	L3	Subsemigroup.coe_top	{x₀ : Type u_1} [Mul.{u_1} x₀] : Eq.{u_1 + 1} (↑Top.top.{u_1} : Set.{u_1} x₀) Set.univ.{u_1}
+532795	stmt	L3	Subsemiring.coe_top	{x₀ : Type u} [NonAssocSemiring.{u} x₀] : Eq.{u + 1} (↑Top.top.{u} : Set.{u} x₀) Set.univ.{u}
+542144	stmt	L3	TopologicalSpace.Clopens.coe_bot	{x₀ : Type u_2} [TopologicalSpace.{u_2} x₀] : Eq.{u_2 + 1} (↑Bot.bot.{u_2} : Set.{u_2} x₀) EmptyCollection.emptyCollection.{u_2}
+542161	stmt	L3	TopologicalSpace.Clopens.coe_top	{x₀ : Type u_2} [TopologicalSpace.{u_2} x₀] : Eq.{u_2 + 1} (↑Top.top.{u_2} : Set.{u_2} x₀) Set.univ.{u_2}
+542238	stmt	L3	TopologicalSpace.Closeds.coe_bot	{x₀ : Type u_2} [TopologicalSpace.{u_2} x₀] : Eq.{u_2 + 1} (↑Bot.bot.{u_2} : Set.{u_2} x₀) EmptyCollection.emptyCollection.{u_2}
+542262	stmt	L3	TopologicalSpace.Closeds.coe_top	{x₀ : Type u_2} [TopologicalSpace.{u_2} x₀] : Eq.{u_2 + 1} (↑Top.top.{u_2} : Set.{u_2} x₀) Set.univ.{u_2}
+542396	stmt	L3	TopologicalSpace.CompactOpens.coe_bot	{x₀ : Type u_1} [TopologicalSpace.{u_1} x₀] : Eq.{u_1 + 1} (↑Bot.bot.{u_1} : Set.{u_1} x₀) EmptyCollection.emptyCollection.{u_1}
+542414	stmt	L3	TopologicalSpace.CompactOpens.coe_top	{x₀ : Type u_1} [TopologicalSpace.{u_1} x₀] [CompactSpace.{u_1} x₀] : Eq.{u_1 + 1} (↑Top.top.{u_1} : Set.{u_1} x₀) Set.univ.{u_1}
+542505	stmt	L3	TopologicalSpace.Compacts.coe_bot	{x₀ : Type u_1} [TopologicalSpace.{u_1} x₀] : Eq.{u_1 + 1} (↑Bot.bot.{u_1} : Set.{u_1} x₀) EmptyCollection.emptyCollection.{u_1}
+542520	stmt	L3	TopologicalSpace.Compacts.coe_top	{x₀ : Type u_1} [TopologicalSpace.{u_1} x₀] [CompactSpace.{u_1} x₀] : Eq.{u_1 + 1} (↑Top.top.{u_1} : Set.{u_1} x₀) Set.univ.{u_1}
+543013	stmt	L3	TopologicalSpace.NonemptyCompacts.coe_top	{x₀ : Type u_1} [TopologicalSpace.{u_1} x₀] [CompactSpace.{u_1} x₀] [Nonempty.{u_1 + 1} x₀] : Eq.{u_1 + 1} (↑Top.top.{u_1} : Set.{u_1} x₀) Set.univ.{u_1}
+543356	stmt	L3	TopologicalSpace.Opens.coe_bot	{x₀ : Type u_2} [TopologicalSpace.{u_2} x₀] : Eq.{u_2 + 1} (↑Bot.bot.{u_2} : Set.{u_2} x₀) EmptyCollection.emptyCollection.{u_2}
+543385	stmt	L3	TopologicalSpace.Opens.coe_top	{x₀ : Type u_2} [TopologicalSpace.{u_2} x₀] : Eq.{u_2 + 1} (↑Top.top.{u_2} : Set.{u_2} x₀) Set.univ.{u_2}
+543709	stmt	L3	TopologicalSpace.PositiveCompacts.coe_top	{x₀ : Type u_1} [TopologicalSpace.{u_1} x₀] [CompactSpace.{u_1} x₀] [Nonempty.{u_1 + 1} x₀] : Eq.{u_1 + 1} (↑Top.top.{u_1} : Set.{u_1} x₀) Set.univ.{u_1}
+565767	stmt	L1	WithBot.coe_top	{x₀ : Type u_1} [Top x₀] : Eq.{u_1 + 1} (α := WithBot x₀) ↑⊤ ⊤
+567255	sig	L1	WithTop.coe_bot	{x₀ : Type u_1} [Bot x₀] : Eq.{u_1 + 1} (α := WithTop x₀) ↑⊥ ⊥
+567793	stmt	L0	WithTop.sub_top	{x₀ : Type u_1} [Sub x₀] [Bot x₀] {x₁ : WithTop x₀} : x₁ - ⊤ = ↑⊥

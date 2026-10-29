@@ -1,0 +1,189 @@
+{
+ "n_ok_stmt_rows": 185361,
+ "n_stmt_renders_scanned": 185361,
+ "level": {
+  "0": 154972,
+  "1": 15907,
+  "2": 1220,
+  "3": 10788,
+  "4": 1030,
+  "5": 443,
+  "6": 1001
+ },
+ "status": {
+  "alpha": 152865,
+  "exact": 1887,
+  "alpha_norm": 7161,
+  "defeq_inst": 6674,
+  "alpha_univ": 16742,
+  "alpha_aux": 32
+ },
+ "aux_in_statement": 1327,
+ "aux_examples": [
+  [
+   490,
+   "{x₀ : Type u_1} {x₁ : Type u_2} {x₂ : Type u_3}\n  [TopologicalSpace x₀] [TopologicalSpace x₁] [CommRing x₂] [TopologicalSpace x₂]\n  [IsTopologicalRing x₂] (x₃ :"
+  ],
+  [
+   492,
+   "{x₀ : Type u_1} {x₁ : Type u_2} {x₂ : Type u_3}\n  [TopologicalSpace x₀] [TopologicalSpace x₁] [CommRing x₂] [TopologicalSpace x₂]\n  [IsTopologicalRing x₂] (x₃ :"
+  ],
+  [
+   1406,
+   "{x₀ : Type u_1} {x₁ : Type u_2} [AddCommGroup x₀]\n  [LinearOrder x₀] [IsOrderedAddMonoid x₀] {x₂ x₃ : x₀} [h₀ : Fact (0 < x₂)] [Archimedean x₀]\n  {x₄ : x₀ → x₁}"
+  ],
+  [
+   1414,
+   "{x₀ : Type u_1} {x₁ : Type u_2} [AddCommGroup x₀]\n  [LinearOrder x₀] [IsOrderedAddMonoid x₀] {x₂ x₃ : x₀} [h₀ : Fact (0 < x₂)] [Archimedean x₀]\n  {x₄ : x₀ → x₁}"
+  ],
+  [
+   1455,
+   "{x₀ : Type u_2} [Preorder x₀]\n  {x₁ : x₀ → Type u_3} [(x₂ : x₀) → AddCommMonoid (x₁ x₂)]\n  {x₃ : (x₄ x₅ : x₀) → x₄ ≤ x₅ → x₁ x₄ →+ x₁ x₅} [DecidableEq x₀] (x₆ :"
+  ],
+  [
+   1458,
+   "{x₀ : Type u_2} [Preorder x₀] {x₁ : x₀ → Type u_3}\n  [(x₂ : x₀) → AddCommMonoid (x₁ x₂)] {x₃ : (x₄ x₅ : x₀) → x₄ ≤ x₅ → x₁ x₄ →+ x₁ x₅}\n  [DecidableEq x₀] :\n  ("
+  ],
+  [
+   1460,
+   "{x₀ : Type u_2} [Preorder x₀]\n  {x₁ : x₀ → Type u_3} [(x₂ : x₀) → AddCommMonoid (x₁ x₂)]\n  {x₃ : (x₄ x₅ : x₀) → x₄ ≤ x₅ → x₁ x₄ →+ x₁ x₅} [DecidableEq x₀] {x₆ :"
+  ],
+  [
+   3423,
+   "{x₀ : Type u_1} {x₁ : Type u_2}\n  {x₂ : Type u_8} [CommSemiring x₀] [CommSemiring x₁] [AddCommMonoid x₂] (x₃ : x₀ →+* x₁) :\n  RingHom.comp (AlgHom.toRingHom (Bi"
+  ],
+  [
+   6882,
+   "{x₀ : Type u_5} [CommRing x₀] (x₁ : Ideal x₀)\n  {x₂ : Type u_6} {x₃ : Type u_7} [CommRing x₂] [CommRing x₃] [Algebra x₂ x₃] [Algebra x₂ x₀]\n  (x₄ : (x₅ : ℕ) → x"
+  ],
+  [
+   6906,
+   "{x₀ : Type u_1} [CommRing x₀] (x₁ : Ideal x₀)\n  (x₂ : AdicCompletion x₁ x₀) :\n  (Ideal.Quotient.factor\n        (have h₀ : x₁ ^ 1 ≤ x₁ := AdicCompletion.factorₐ_"
+  ]
+ ],
+ "machine_binder_x_scmdb": 3984,
+ "explicit_universes_dotbrace": 24134,
+ "explicit_universes_by_level": {
+  "1": 9654,
+  "2": 1220,
+  "3": 10787,
+  "4": 1030,
+  "5": 443,
+  "6": 1000
+ },
+ "length_chars": {
+  "<200": 92853,
+  "200-499": 73355,
+  "500-999": 14257,
+  ">=1000": 4896
+ },
+ "scoped_notation_head_vs_notation": {
+  "CategoryStruct.comp (≫)": {
+   "notation": 3198,
+   "head": 3815
+  },
+  "CategoryStruct.id (𝟙)": {
+   "notation": 747,
+   "head": 1090
+  },
+  "Functor (⥤)": {
+   "head": 4288,
+   "notation": 1258
+  },
+  "MonoidalCategoryStruct.tensorObj (⊗)": {
+   "notation": 101,
+   "head": 497
+  },
+  "MonoidalCategoryStruct.tensorHom (⊗ₘ)": {
+   "head": 191,
+   "notation": 65
+  },
+  "nhds (𝓝)": {
+   "head": 488,
+   "notation": 3258
+  }
+ },
+ "scoped_notation_head_vs_notation_L0_only": {
+  "CategoryStruct.comp (≫)": {
+   "notation": 2730,
+   "head": 2673
+  },
+  "CategoryStruct.id (𝟙)": {
+   "notation": 609,
+   "head": 758
+  },
+  "Functor (⥤)": {
+   "notation": 1125,
+   "head": 2290
+  },
+  "MonoidalCategoryStruct.tensorObj (⊗)": {
+   "notation": 101,
+   "head": 267
+  },
+  "MonoidalCategoryStruct.tensorHom (⊗ₘ)": {
+   "notation": 59,
+   "head": 161
+  },
+  "nhds (𝓝)": {
+   "head": 200,
+   "notation": 3108
+  }
+ },
+ "binder_notation_spanned": {
+  "∑": {
+   "no_span": 3464,
+   "spanned": 12
+  },
+  "∏": {
+   "no_span": 2124,
+   "spanned": 11
+  },
+  "⨆": {
+   "no_span": 1414,
+   "spanned": 74
+  },
+  "⨅": {
+   "no_span": 883,
+   "spanned": 88
+  },
+  "⋂": {
+   "no_span": 807
+  },
+  "⋃": {
+   "no_span": 1716,
+   "spanned": 14
+  }
+ },
+ "binder_notation_no_span_examples(rows)": {
+  "∑": [
+   72,
+   131,
+   330
+  ],
+  "∏": [
+   163,
+   164,
+   347
+  ],
+  "⨆": [
+   32,
+   94,
+   322
+  ],
+  "⨅": [
+   31,
+   93,
+   8370
+  ],
+  "⋂": [
+   265,
+   266,
+   268
+  ],
+  "⋃": [
+   95,
+   376,
+   402
+  ]
+ }
+}

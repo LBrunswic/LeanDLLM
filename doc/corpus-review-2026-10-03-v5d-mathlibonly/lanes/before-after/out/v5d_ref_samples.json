@@ -1,0 +1,6836 @@
+{
+ "seed": 20261003,
+ "seen": {
+  "v5d|nondenoting:notation": 240944,
+  "v5d|denoting:C_case_label": 634,
+  "v5d|denoting:B_local_proof": 32068,
+  "v5d|denoting:E_tactic_word": 1956,
+  "v5d|nondenoting:label": 14280,
+  "v5d|nondenoting:auxlocal": 873,
+  "v5d|pattern_rfl_with_ref": 396,
+  "v5d|denoting:D_notation_token": 401,
+  "v5d|nondenoting:option": 1312,
+  "v5d|denoting:B_local_stmt": 583,
+  "v5d|denoting:H_field_label": 426,
+  "v5d|denoting_on_linestart_field_label": 40,
+  "v5d|denoting:B_local_section": 650,
+  "v5d|denoting:A_pattern_rfl": 36,
+  "v5d|denoting:E_keyword": 37,
+  "v5d|denoting:D_notation_other": 32
+ },
+ "samples": {
+  "v5d|nondenoting:notation": [
+   [
+    224312,
+    "Set.iInter",
+    "term",
+    "ident",
+    "_⟩\n  by_contra! h₃\n  suffices (1 / 2) ^ x₁₃ ≤ x₃ (⟦⋂ x₁₄ : ℕ, {x₁₅ | x₆ x₁₃ x₁₄ x₁₅ < min (x₅ x₁₃ x₁₅) (x₁₂ x₁₃)}⟧) by\n    refine (by simp : ¬ (1 / 2 : ℝ≥"
+   ],
+   [
+    195857,
+    "Iff.intro",
+    "term",
+    "ident",
+    ":=\n  ⟦⟨Setoid.symm, Setoid.symm⟩⟧"
+   ],
+   [
+    239427,
+    "Asymptotics.IsBigO",
+    "term",
+    "ident",
+    ":=\n  calc\n    ⟦log =O[atTop] fun x₂ => x₀ * log x₂⟧ := isBigO_self_const_mul h₀.ne' _ _\n   "
+   ],
+   [
+    244760,
+    "Iff.intro",
+    "term",
+    "ident",
+    ":= by\n  refine ⟦⟨fun h₁ => ?_, (· ▸ rfl)⟩⟧\n  contrapose h₁\n  obtain h₀ | h₀ := h₀\n"
+   ],
+   [
+    110390,
+    "Real",
+    "term",
+    "ident",
+    "= by\n  classical\n  exact if h₁ : DifferentiableAt ⟦ℝ⟧ x₁ x₂ then h₀.hasFDerivAt_eq_zero h₁.ha"
+   ],
+   [
+    164284,
+    "Not",
+    "term",
+    "ident",
+    ":= by\n  rintro x₈ (⟨h₂, h₃⟩ | ⟨h₂, h₃ : ⟦x₈ ∉ x₃⟧⟩)\n  · rw [piecewise_eq_of_mem _ _ _ h₃,"
+   ],
+   [
+    224222,
+    "fwdDiff",
+    "term",
+    "ident",
+    "e (x₄ + 1), x₄.choose x₈ • Δ_[1]^[x₃ + x₈] x₂ 0 = ⟦Δ_[1]⟧^[x₃] x₂ x₄ := by\n    simpa only [← Func"
+   ],
+   [
+    71707,
+    "Classical.or_iff_not_imp_left",
+    "term",
+    "ident",
+    ":= by ⟦tauto⟧"
+   ],
+   [
+    13860,
+    "id",
+    "term",
+    "ident",
+    " ⟨(x₃ (x₉ x₁₃)).hom⟩\n        isOver_map x₁₃ := by ⟦cat_disch⟧ }\n    have (x₁₃ : x₁.left) : Etale (x₁₅"
+   ],
+   [
+    66732,
+    "Real",
+    "term",
+    "ident",
+    "                       \n  rw [show ∀ x₁₈ x₁₉ x₇ : ⟦ℝ⟧, dist x₁₈ x₁₉ < x₇ ↔ x₁₈ < x₁₉ + x₇ ∧ x"
+   ],
+   [
+    77967,
+    "Complex",
+    "term",
+    "termℂ",
+    " _\n  have h₂ : HasDerivAt (Complex.cos ∘ fun x₃ : ⟦ℂ⟧ => (x₃ * (2 * x₀))) _ x₁ :=\n    HasDeri"
+   ],
+   [
+    112348,
+    "Set.iUnion",
+    "term",
+    "ident",
+    " x₁₄ : Set x₀ := ⋃ x₁₀ ∈ x₉ᶜ, x₂ x₁₀\n  have h₅ : (⟦⋃ x₁₅, x₂ x₁₅⟧) = x₁₃ ∪ x₁₄ := iSup_split x₂ (· ∈ x₉)\n"
+   ],
+   [
+    144953,
+    "Membership.mem",
+    "term",
+    "ident",
+    "\n  rw [eq_bot_iff]\n  intro x₁₂ h₃\n  have : ∀ x₁₃, ⟦x₁₃ ∈ Finset.univ⟧ → x₄ x₁₃ (x₁₂ x₁₃) = 1 :=\n    Subgroup."
+   ],
+   [
+    102185,
+    "Set.image",
+    "term",
+    "ident",
+    " Set x₁))\n    intro h₈ x₁₅\n    have : ∀ x₁₅ ≤ x₄, ⟦single x₀ x₁₅ '' (x₃.N x₁₅ : Set x₁)⟧ ⊆ x₁₄ := fun x₁₅ h₉ =>\n                "
+   ],
+   [
+    252601,
+    "inferInstance",
+    "term",
+    "ident",
+    "w Set.Finite _ from h₀,\n    show x₃.HasSupport by ⟦infer_instance⟧]"
+   ],
+   [
+    160024,
+    "OrderIso",
+    "term",
+    "ident",
+    "trictMono.strictMonoOn .univ).orderIso\n  let x₆ : ⟦x₂ '' .univ ≃o x₃ '' .univ⟧ :=\n    { __ := Equiv.setCongr (by simpa"
+   ],
+   [
+    253115,
+    "Exists.intro",
+    "term",
+    "ident",
+    "DenseEmbedding.subtypeEmb_coe] using! h₉\n  refine ⟦⟨x₁₃, (tendsto_comap'_iff ?_).1 h₉⟩⟧\n  rw [Subtype.range_coe_subtype]\n  exac"
+   ],
+   [
+    226521,
+    "CovBy",
+    "term",
+    "ident",
+    "  rintro _ ⟨x₁, rfl | rfl⟩\n    · rcases em (∃ x₂, ⟦x₁ ⋖ x₂⟧) with ⟨x₂, h₁⟩ | h₂\n      · rw [h₁.Ioi_"
+   ],
+   [
+    156486,
+    "Inv.inv",
+    "term",
+    "ident",
+    "ub_neg_eq_add, ← neg_mul]\n  have h₀ : Tendsto (-(↑⟦x₁⁻¹⟧ : x₀) * ·) (𝓝 0) (𝓝 0) :=\n    (mulLeft_"
+   ],
+   [
+    138533,
+    "Bool.false",
+    "term",
+    "ident",
+    "condExp_condExp_of_le (x₅.mono h₅) (x₅.le x₉)\n    ⟦filter_upwards [this] with x₁₀ h₆⟧\n    rw [Pi.sub_apply, Pi.zero_apply, h₆"
+   ],
+   [
+    173041,
+    "Lean.Meta.DSimp.Config.zeta",
+    "term",
+    "ident",
+    "_integrable_exp_mul _\n  rw [← ae_all_iff] at h₁\n  ⟦filter_upwards [h₁] with x₁₂ h₁ x₁₄⟧\n  exact integrable_exp_mul_of_le_of_le "
+   ],
+   [
+    187009,
+    "Iff.intro",
+    "term",
+    "ident",
+    ":= by\n  refine ⟦⟨fun h₁ ↦ ?_, ?_⟩⟧\n  · exact OrderHom.eq_id_of_injective _"
+   ],
+   [
+    84200,
+    "And",
+    "term",
+    "ident",
+    "                     ∃ x₄ x₇, x₄ + x₇ = x₀ - x₁ ∧ ⟦x₄ = x₅ ∧ x₇ + x₁ = x₆⟧ :=\n    fun x₅ x₆ ↦ by rw [exists_comm];"
+   ],
+   [
+    223066,
+    "Real",
+    "term",
+    "termℝ",
+    "e : (fun x₃ => (-x₃).exp * (x₀ * x₃ ^ (x₀ - 1)) : ⟦ℝ⟧ → ℂ) =\n      (fun x₃ => x₀ * ((-x₃).exp"
+   ],
+   [
+    83414,
+    "Finset.card",
+    "term",
+    "ident",
+    "ul_card_image _ _ (fun x₃ _ =>\n    calc\n      _ = ⟦#(x₁ - C x₃).roots.toFinset⟧ :=\n        congr_arg card (by simp [Fin"
+   ],
+   [
+    222197,
+    "Exists.intro",
+    "term",
+    "ident",
+    " (fun x₄ h₁ ↦ Submodule.subset_span ?_))⟩\n  exact ⟦⟨x₄, Set.mem_sdiff_singleton.mpr ⟨trivial, Finset.ne_of_mem_erase h₁⟩, rfl⟩⟧"
+   ],
+   [
+    49799,
+    "Exists.intro",
+    "term",
+    "ident",
+    "₀\n    obtain ⟨x₆, x₇, x₈, h₁, h₂⟩ := h₀\n    exact ⟦⟨x₆.left, x₇.left, x₈.left, ⟨x₆, x₈, 𝟙 _, h₁, by simp⟩, congr($(h₂).left)⟩⟧\n  · rw [generate_le_iff]\n    rintro x₄ "
+   ],
+   [
+    231613,
+    "Filter.mp_mem",
+    "term",
+    "ident",
+    ":= by\n  ⟦filter_upwards [h₀, h₁] using by grind⟧"
+   ],
+   [
+    102186,
+    "Set.iUnion",
+    "term",
+    "ident",
+    "s_of_iSup_eq\n        ⟨fun x₅ => Submodule.span _ (⟦⋃ (x₆ : ℕ) (_ : x₆ ≤ x₅), single x₀ x₆ '' ↑(x₃.N x₆)⟧), ?_⟩ ?_\n    · intro x₇ x₈ h₂\n      rw "
+   ],
+   [
+    80260,
+    "Filter.Eventually",
+    "term",
+    "ident",
+    ":=\n  calc\n    _ ↔ ∃ x₇ ∈ x₁, ⟦∀ᶠ x₈ in x₂, x₈ ∈ x₇ → x₃ x₈⟧ :=\n      eventually_smallSets' fun _ _ "
+   ],
+   [
+    119283,
+    "nhds",
+    "term",
+    "ident",
+    "              \n  have : Tendsto (x₅ ∘ x₁₁) atTop (⟦𝓝⟧ 0) := by\n    have : Tendsto (fun x₉ ↦ x"
+   ],
+   [
+    225826,
+    "And.intro",
+    "term",
+    "ident",
+    "⟩\n    let x₉ := Set.piecewise x₈ x₇ x₃\n    refine ⟦⟨x₉, ?_, ?_, ?_⟩⟧\n    · have : x₅ ∈ x₈ ∩ insert x₅ x₄ := "
+   ],
+   [
+    128461,
+    "Not",
+    "term",
+    "ident",
+    ":= by\n  let x₈ x₉ := x₄ x₉ < x₅\n  let x₁₀ x₉ := ⟦¬x₄ x₉ < x₅⟧\n  have h₁ : x₃⁻¹.toBlock x₁₀ x₈ * x₃.to"
+   ],
+   [
+    17636,
+    "Nat",
+    "term",
+    "termℕ",
+    " => _\n  intro x₁₁ h₅\n  obtain ⟨x₁₂, h₆⟩ : ∃ x₁₂ : ⟦ℕ⟧, ∀ x₁₃ : ℕ, x₁₂ ≤ x₁₃ → ‖x₁ x₁₃‖ ≤ x₁₁ "
+   ],
+   [
+    22977,
+    "id",
+    "term",
+    "ident",
+    "y\n  rw [← cancel_epi (x₂.pOpcycles x₆ x₇ x₈),\n    ⟦x₂.p_opcyclesMap⟧ x₆ x₇ x₆ x₇ (𝟙 _) (𝟙 _),\n    Functor.ma"
+   ],
+   [
+    209447,
+    "And.intro",
+    "term",
+    "ident",
+    "imp only [lt_irrefl, false_or] at h₁₀\n      exact ⟦⟨0, ⟨neg_lt_zero.2 h₁₀, h₁₀⟩, isBigO_zero _ _⟩⟧\n    exact ⟨x₂₁, h₀ ⟨h₁₁, h₃⟩,\n      isB"
+   ],
+   [
+    172536,
+    "MeasureTheory.Measure.restrict",
+    "term",
+    "ident",
+    "                                     \n  have h₅ : ⟦∫⁻ x₁₀ in closedBall 0 x₂, .ofReal (rexp (x₁₁ * ‖x₁₀‖ ^ 2)) ∂x₁⟧\n      ≤ x₁ {x₁₀ | ‖x₁₀‖ ≤ x₂} * .ofReal"
+   ],
+   [
+    199377,
+    "Iff.rfl",
+    "term",
+    "ident",
+    "o (rfl | h₀) x₂ x₃\n    · simp [Fin.val_inj]\n    · ⟦rw [Nat.mod_eq_of_lt (x₂.2.trans_le h₀), Nat.mod_eq_of_lt (x₃.2.trans_le h₀), Fin.val_inj]⟧"
+   ],
+   [
+    134377,
+    "Bool.false",
+    "term",
+    "ident",
+    "\n  refine (prod_eq ?_).symm\n  intro x₅ x₆ h₀ h₁\n  ⟦simp_rw [map_apply measurable_swap (h₀.prod h₁), preimage_swap_prod, prod_prod, mul_comm]⟧"
+   ],
+   [
+    166646,
+    "Eq.symm",
+    "term",
+    "ident",
+    "x₀ (-x₁)\n    linear_combination (norm := ring_nf) ⟦(2 * (X : x₀[X])) * h₀ - h₁ + h₂ - h₃⟧"
+   ],
+   [
+    73449,
+    "Membership.mem",
+    "term",
+    "ident",
+    "_iff, h₁]\n  replace h₃ : (∀ x₉ ∈ x₁, x₂ x₉ ≠ ⊤) ∧ ⟦∀ x₉ ∈ x₁, x₃ x₉ ≠ ⊤⟧ := by\n    simpa [ENNReal.rpow_eq_top_if"
+   ],
+   [
+    248661,
+    "Union.union",
+    "term",
+    "ident",
+    "t_of_le (zero_lt_one' ℝ≥0) (h₁ x₆ h₄)\n  have h₅ : ⟦(x₂ : Set x₀) ∪ (x₃ : Set x₀)⟧ ⊆ tsupport x₅ := subset_trans h₃ subset"
+   ],
+   [
+    24677,
+    "CategoryTheory.bicategoricalComp",
+    "term",
+    "ident",
+    "x₂₁ ⊗≫ ((x₁₀ ≫ x₁₈) ◁ x₂₅ ≫ x₂₂ ▷ (x₁₉ ≫ x₁₅)) ⊗≫ ⟦x₁₆ ◁ x₂₃ ▷ x₁₅ ⊗≫ 𝟙 _⟧ := by\n      bicategory\n    _ = _ := by\n"
+   ],
+   [
+    138402,
+    "Lean.Meta.Simp.Config.failIfUnchanged",
+    "term",
+    "ident",
+    "{x₇} (x₁₂ x₁₅)) ∂x₃ (default : x₁₁) := by\n        ⟦simp_rw [lmarginal,\n          measurePreserving_piUnique (fun x₁₃ : ({x₇} : Finset x₀) ↦ x₃ x₁₃) |>.symm _\n            |>.lintegral_map_equiv, x₁₂, x₁₁]⟧\n    _ = ∫⁻ x₁₆, x₅ (Function.update x₁₄"
+   ],
+   [
+    139355,
+    "MeasureTheory.Measure.restrict",
+    "term",
+    "ident",
+    "₅, condExpL1CLM x₁ h₀ x₄ x₆ x₁₃ ∂x₄) = fun x₁₁ => ⟦∫ x₁₃ in x₁₀ x₁₁ ∩ x₅, x₆ x₁₃ ∂x₄⟧ :=\n    funext fun x₁₁ =>\n      setInteg"
+   ],
+   [
+    136421,
+    "Filter.Eventually",
+    "term",
+    "ident",
+    "measure_closedBall_lt_top.ne]\n    have h₉ :\n      ⟦∀ᶠ x₁₀ : ℝ in 𝓝[>] 0, x₁ (closedBall 0 x₁₀ + x₂ '' closedBall 0 1) < x₃ * x₁ (closedBall 0 1)⟧ :=\n      (tendsto_order.1 h₇).2 _ h₈\n  "
+   ],
+   [
+    59281,
+    "Nat",
+    "term",
+    "termℕ",
+    ":= by\n  suffices ∀ x₁ : ⟦ℕ⟧, ⌊1 - x₀.re⌋₊ = x₁ → Tendsto (GammaSeq "
+   ],
+   [
+    73998,
+    "Bool.false",
+    "term",
+    "ident",
+    "zero_lt_one, (ENNReal.div_pos_iff.mpr ⟨h₂.ne', by ⟦finiteness⟧⟩)⟩)\n    · refine ⟨x₅, h₃.trans_lt ?_⟩\n "
+   ],
+   [
+    248493,
+    "Subtype.mk",
+    "term",
+    "ident",
+    "rfl, fun x₇ h₄ ↦ ?_⟩,\n    fun ⟨x₆, h₀, h₁, h₂⟩ ↦ ⟨⟦⟨x₆, h₀⟩⟧,\n      fun h₃ ↦ h₁ (by rwa [AddSubmonoi"
+   ],
+   [
+    142002,
+    "NNNorm.nnnorm",
+    "term",
+    "ident",
+    "nnnorm _\n          _ ≤ Fintype.card x₃ • (‖x₉‖₊ * ⟦‖x₈‖₊⟧) := nsmul_le_nsmul_right (x₉.le_opNNNor"
+   ],
+   [
+    153639,
+    "And.intro",
+    "term",
+    "ident",
+    "\n      · rw [not_lt] at h₁₂\n        refine Or.inr ⟦⟨x₆ + (x₈ - x₆) % x₇, ⟨⟨?_1, ?_2⟩, ?_1, ?_3⟩, (x₈ - x₆) / x₇, ?_4⟩⟧\n        · rw [← add_tsub_cancel_of_le h"
+   ],
+   [
+    73356,
+    "Exists",
+    "term",
+    "ident",
+    "zero_lt_one.trans h₂).ne'\n  obtain ⟨x₃, h₅, h₆⟩ : ⟦∃ x₃ : ℤ, x₁ ^ x₃ < x₀ ∧ x₀ ≤ x₁ ^ (x₃ + 1)⟧ := by\n    refine NNReal.exists_mem_Ioc_"
+   ],
+   [
+    68670,
+    "dite",
+    "term",
+    "ident",
+    "rw [alternatingWord_succ', wordProd_cons, h₀]\n    ⟦by_cases h₁ : Even x₆⟧\n    · have h₂ : ¬ Even (x₆ + 1) := by s"
+   ],
+   [
+    21253,
+    "Cardinal.aleph0",
+    "term",
+    "Cardinal.termℵ₀",
+    "h₀]\n    exact le_max_left _ _\n  · rcases le_or_gt ⟦ℵ₀⟧ x₁ with h₁ | h₁\n    · rw [add_comm, add"
+   ],
+   [
+    140752,
+    "Lean.Meta.DSimp.Config.zeta",
+    "term",
+    "ident",
+    "etric.equicontinuousAt_iff_right]\n  intro x₈ h₂\n  ⟦filter_upwards [h₀ (Iio_mem_nhds h₂), h₁] using fun x₉ h₃ h₄ x₁₀ => (h₄ x₁₀).trans_lt h₃⟧"
+   ],
+   [
+    15556,
+    "CategoryTheory.CategoryStruct.comp",
+    "term",
+    "ident",
+    "\n  trans x₂.map (SSet.toTopSimplex.inv.app ⦋x₁⦌ ≫ ⟦SSet.toTop.map (SSet.yonedaEquiv.symm x₄) ≫\n      sSetTopAdj.counit.app x₃⟧)\n  · dsimp [singularChainComplexFunctor"
+   ],
+   [
+    15976,
+    "Lean.Meta.Simp.Config.failIfUnchanged",
+    "term",
+    "ident",
+    "_add]; exact h₁.add h₂\n  · convert! h₁.mul h₀\n    ⟦simp_rw [pow_succ, aeval_mul, ← mul_assoc, aeval_X]⟧"
+   ],
+   [
+    196435,
+    "Classical.byContradiction",
+    "term",
+    "ident",
+    "let h₃ := Set.disjoint_iff.mp x₆.disjoint_right\n  ⟦by_contra! h₄⟧\n  suffices Set.univ = (x₆ : Set x₀) by "
+   ],
+   [
+    243343,
+    "Lean.Meta.Simp.Config.failIfUnchanged",
+    "term",
+    "ident",
+    ":= by\n  ⟦simp_rw [measurable_iff_comap_le, MeasurableSpace.pi, MeasurableSpace.comap_iSup,\n    MeasurableSpace.comap_comp, Function.comp_def, iSup_le_iff]⟧"
+   ],
+   [
+    173083,
+    "Set.preimage",
+    "term",
+    "ident",
+    " x₂₈ x₂₅ x₂₄) ⁻¹' x₂₆.domRestrict ⁻¹' x₂₇ =\n      ⟦(fun x₂₄ (x₂₅ : x₂₆) ↦ x₂₈ x₂₅ x₂₄) ⁻¹' x₂₇⟧ := rfl\n  simp_rw [h₅] at *\n  have _ : C"
+   ]
+  ],
+  "v5d|denoting:C_case_label": [
+   [
+    170450,
+    "PosNum.bit0",
+    "term",
+    "term",
+    "ident",
+    "| 1, x₂ => by simp [one_add]\n  | ⟦bit0⟧ x₃, 1 => congr_arg bit0 (add_one x₃)\n  "
+   ],
+   [
+    11080,
+    "IsAlgebraic",
+    "term",
+    "term",
+    "ident",
+    "ift]\n  choose x₃ h₀ h₁ using fun x₄ : { x₄ : x₁ | ⟦IsAlgebraic⟧ x₀ x₄ } => x₄.coe_prop\n  refine lift_mk"
+   ],
+   [
+    188934,
+    "Option.none",
+    "term",
+    "term",
+    "ident",
+    "x₂ → x₀ := fun x₉ x₁₀ =>\n    match x₁₀ with\n    | ⟦none⟧ => x₉ none\n    | some x₁₁ => x₆ (x₉ ∘ s"
+   ],
+   [
+    18072,
+    "CategoryTheory.WithInitial.of",
+    "leading_dot",
+    "term",
+    "Lean.Parser.Term.dotIdent",
+    ":=\n  match x₀, x₁, x₂ with\n  | ⟦.of⟧ x₀, .of x₁, .of x₂ => by\n    change inl"
+   ],
+   [
+    162224,
+    "Ordnode.node",
+    "term",
+    "term",
+    "ident",
+    "| nil => rfl\n  | ⟦node⟧ _ x₅ x₆ x₇ => by\n    have : @cmpLE x₀ᵒᵈ"
+   ],
+   [
+    197773,
+    "SimpleGraph.Walk.cons",
+    "term",
+    "term",
+    "ident",
+    "| nil => .cons_cons h₀ (.singleton _)\n  | ⟦cons⟧ h₁ x₆ => .cons_cons h₀ (isChain_adj_con"
+   ],
+   [
+    35492,
+    "CategoryTheory.Limits.WalkingParallelPair.zero",
+    "term",
+    "term",
+    "ident",
+    "| ⟦zero⟧ => h₀\n  | one => by\n    have : x₇ ≫ ι x"
+   ],
+   [
+    171418,
+    "Quiver.Path.cons",
+    "term",
+    "term",
+    "ident",
+    "| Path.nil => rfl\n  | ⟦Path.cons⟧ x₄ x₅ => by dsimp; rw [mapPath_id x₄]"
+   ],
+   [
+    181604,
+    "Or.inr",
+    "term",
+    "term",
+    "ident",
+    "Or.inr h₁ => by simp [h₁, tan_eq_sin_div_cos]\n  | ⟦Or.inr⟧ h₂, _ => by simp [h₂.symm]"
+   ],
+   [
+    19384,
+    "Int.ofNat",
+    "term",
+    "term",
+    "ident",
+    "| ⟦Int.ofNat⟧ x₆ => by rw [zsmulRec, Int.ofNat_eq_nat"
+   ],
+   [
+    14848,
+    "Opposite.op",
+    "leading_dot",
+    "term",
+    "Lean.Parser.Term.dotIdent",
+    ": x₂₈.pt ⟶ x₂₅.pt := x₂₆.lift ⟨x₂₈.pt, ⟨fun\n    | ⟦.op⟧ (.single x₁₈) => x₂₈.π.app _ ≫ inv (x₂₄"
+   ],
+   [
+    170473,
+    "PosNum.bit1",
+    "term",
+    "term",
+    "ident",
+    " x₂ := to_nat_pos x₂\n    Nat.add_le_add h₀ h₀\n  | ⟦bit1⟧ x₂, 1 => Nat.succ_lt_succ <| to_nat_pos"
+   ],
+   [
+    35135,
+    "CategoryTheory.Limits.WalkingParallelPair.zero",
+    "term",
+    "term",
+    "ident",
+    "| ⟦zero⟧ => by simp only [x₅.app_zero_eq_comp_π_"
+   ],
+   [
+    162113,
+    "Option.some",
+    "term",
+    "term",
+    "ident",
+    "| none, _, _ => ⟨⟩\n  | some _, none, _ => ⟨⟩\n  | ⟦some⟧ _, some _, h₀ => h₀.to_lt"
+   ],
+   [
+    18765,
+    "BinaryTree.nil",
+    "term",
+    "term",
+    "ident",
+    "| ⟦nil⟧, h₁ => by trivial\n  | node _ _ _, _ => "
+   ],
+   [
+    18077,
+    "CategoryTheory.WithInitial.of",
+    "leading_dot",
+    "term",
+    "Lean.Parser.Term.dotIdent",
+    ":=\n  match x₀, x₁, x₂ with\n  | ⟦.of⟧ x₀, .of x₁, .of x₂ => by\n    change inr"
+   ],
+   [
+    188516,
+    "Dist.dist",
+    "term",
+    "term",
+    "ident",
+    "_iff.mp h₁\n    refine\n      (h₀ { x₁₀ : x₂ × x₂ | ⟦dist⟧ x₁₀.fst x₁₀.snd < x₉ } <| dist_mem_unif"
+   ],
+   [
+    246052,
+    "Sum.inl",
+    "term",
+    "term",
+    "ident",
+    "intro\n    (fun ⟨x₂⟩ ↦\n      match x₂ with\n      | ⟦Sum.inl⟧ x₃ => Or.inl ⟨x₃⟩\n      | Sum.inr x₄ =>"
+   ],
+   [
+    162252,
+    "Ordnode.node",
+    "term",
+    "term",
+    "ident",
+    "| nil => rfl\n  | ⟦node⟧ _ x₂ _ x₃ => by\n    rw [toList_node, Li"
+   ],
+   [
+    246042,
+    "Or.inr",
+    "term",
+    "term",
+    "ident",
+    " x₂ with\n    | Or.inl ⟨x₃⟩ => ⟨PSum.inl x₃⟩\n    | ⟦Or.inr⟧ ⟨x₄⟩ => ⟨PSum.inr x₄⟩"
+   ],
+   [
+    213975,
+    "Turing.TM2to1.StAct.peek",
+    "term",
+    "term",
+    "ident",
+    "| StAct.push _ => rfl\n  | ⟦StAct.peek⟧ x₁₀ => by unfold stWrite; rw [Function."
+   ],
+   [
+    153274,
+    "Nat.succ",
+    "term",
+    "term",
+    "ident",
+    "\n    exfalso\n    exact not_succ_le_zero x₃ h₀\n  | ⟦succ⟧ x₂, succ x₃ => fun h₀ => by\n    rw [suc"
+   ],
+   [
+    253965,
+    "Int.negSucc",
+    "leading_dot",
+    "term",
+    "Lean.Parser.Term.dotIdent",
+    "ow_succ]\n  | -1 => by simp [Int.add_left_neg]\n  | ⟦.negSucc⟧ (x₃ + 1) => by\n    rw [zpow_negSucc, po"
+   ],
+   [
+    153113,
+    "Nat.succ",
+    "term",
+    "term",
+    "ident",
+    "| ⟦succ⟧ _, _, _, h₀ => Nat.dvd_trans (Nat.dvd_m"
+   ],
+   [
+    162108,
+    "Ordnode.nil",
+    "term",
+    "term",
+    "ident",
+    "| ⟦nil⟧, none, _ => ⟨⟩\n  | nil, some _, h₁ => l"
+   ],
+   [
+    59231,
+    "ULift.up",
+    "leading_dot",
+    "term",
+    "Lean.Parser.Term.dotIdent",
+    " x₄ : match x₃ with | .up true => PUnit.{u + 1} | ⟦.up⟧ false => x₂,\n          match x₃ with\n  "
+   ],
+   [
+    69648,
+    "IsTop",
+    "term",
+    "term",
+    "ident",
+    "₂, h₃⟩\n  refine ⟨x₅ \\ ({ x₆ | IsBot x₆ } ∪ { x₆ | ⟦IsTop⟧ x₆ }), ?_, ?_, ?_, fun x₆ h₄ => ?_, fun"
+   ],
+   [
+    55847,
+    "Nat.succ",
+    "term",
+    "term",
+    "ident",
+    ":=\n  match x₃ with\n  | Nat.zero => by simp\n  | ⟦Nat.succ⟧ x₃ => (choose_modEq_choose_mul_prod_ran"
+   ],
+   [
+    18088,
+    "CategoryTheory.WithInitial.of",
+    "leading_dot",
+    "term",
+    "Lean.Parser.Term.dotIdent",
+    ":=\n  match x₀, x₁, x₂, x₃, x₄ with\n  | ⟦.of⟧ x₀, .of x₁, .of x₂, x₃, x₄ => by\n    ch"
+   ],
+   [
+    197889,
+    "SimpleGraph.Walk.cons",
+    "leading_dot",
+    "term",
+    "Lean.Parser.Term.dotIdent",
+    "| .nil, h₂ => rfl\n  | ⟦.cons⟧ (v := x₈) h₃ x₉, h₂ => by simp [map_ind"
+   ],
+   [
+    201321,
+    "Option.some",
+    "term",
+    "term",
+    "ident",
+    "_ _) h₂\n  | none, some _, h₂ => False.elim h₂\n  | ⟦some⟧ (_, _), none, h₂ => False.elim h₂"
+   ],
+   [
+    197773,
+    "SimpleGraph.Walk.nil",
+    "term",
+    "term",
+    "ident",
+    "| ⟦nil⟧ => .cons_cons h₀ (.singleton _)\n  | con"
+   ],
+   [
+    201403,
+    "Option.some",
+    "term",
+    "term",
+    "ident",
+    "₉ x₁₀} h₀ =>\n      match x₉, x₁₀, h₀ with\n      | ⟦some⟧ (x₁₁, x₇), some (x₁₂, x₈), ⟨h₁, h₂⟩ => "
+   ],
+   [
+    152527,
+    "Bool.false",
+    "term",
+    "term",
+    "ident",
+    "| true, _, _, h₀ => by dsimp [bit]; lia\n  | ⟦false⟧, _, _, h₀ => by dsimp [bit]; lia"
+   ],
+   [
+    135793,
+    "MeasureTheory.Integrable",
+    "term",
+    "term",
+    "ident",
+    "\n  let x₁₃ : ℕ → x₀ → x₅ := fun x₁₁ =>\n    {x₁₂ | ⟦Integrable⟧ (x₆ x₁₂) (x₄ x₁₂)}.indicator fun x₁₂ =>"
+   ],
+   [
+    36575,
+    "Option.some",
+    "term",
+    "term",
+    "ident",
+    "| ⟦some⟧ WalkingPair.left => h₀\n  | some Walking"
+   ],
+   [
+    253966,
+    "Int.negSucc",
+    "leading_dot",
+    "term",
+    "Lean.Parser.Term.dotIdent",
+    "pow_natCast, pow_succ]\n  | -1 => by simp [h₀]\n  | ⟦.negSucc⟧ (x₃ + 1) => by\n    rw [Int.negSucc_eq, "
+   ],
+   [
+    61792,
+    "Int.negSucc",
+    "term",
+    "term",
+    "ident",
+    "ast, Int.ofNat_eq_natCast] using x₁.pow x₅ h₀\n  | ⟦Int.negSucc⟧ x₅, x₆, x₇, h₀ => by simpa only [zpow_n"
+   ],
+   [
+    2045,
+    "AddConGen.Rel.refl",
+    "term",
+    "term",
+    "ident",
+    "| ⟦refl⟧ _ => .refl _\n  | symm h₁ => .symm <| h₁"
+   ],
+   [
+    56933,
+    "Int.ofNat",
+    "leading_dot",
+    "term",
+    "Lean.Parser.Term.dotIdent",
+    ":=\n  match x₄, x₅ with\n  | ⟦.ofNat⟧ x₄, .ofNat x₅ => x₂.shape _ _ (by simp "
+   ],
+   [
+    152418,
+    "Nat.succ",
+    "term",
+    "term",
+    "ident",
+    "by rw [ascFactorial_zero, descFactorial_zero]\n  | ⟦succ⟧ x₂ => by\n    rw [Nat.add_succ, succ_des"
+   ],
+   [
+    156747,
+    "Num.pos",
+    "term",
+    "term",
+    "ident",
+    ", 0 => rfl\n  | 0, pos x₂ => (zero_mul _).symm\n  | ⟦pos⟧ x₃, 0 => rfl\n  | pos x₃, pos x₂ => PosN"
+   ],
+   [
+    181892,
+    "RegularExpression.star",
+    "term",
+    "term",
+    "ident",
+    "ap_add]\n  | x₅ * x₆ => by simp [matches'_map]\n  | ⟦star⟧ x₅ => by simp [matches'_map]"
+   ],
+   [
+    174999,
+    "Filter.Tendsto",
+    "term",
+    "term",
+    "ident",
+    "OfSet h₀ x₈]) x₆) atTop atTop})]\n  suffices {x₆ | ⟦Tendsto⟧ (fun x₇ => ∑ x₈ ∈ Finset.range x₇,\n    "
+   ],
+   [
+    59231,
+    "ULift.up",
+    "leading_dot",
+    "term",
+    "Lean.Parser.Term.dotIdent",
+    "_ ≤ ⨆ x₃ : ULift.{u} Bool, ⨅ x₄ : match x₃ with | ⟦.up⟧ true => PUnit.{u + 1} | .up false => x₂"
+   ],
+   [
+    220355,
+    "WithTop.some",
+    "term",
+    "term",
+    "ident",
+    "| ⊤, x₆, x₇ => by simp\n  | ⟦some⟧ x₈, ⊤, x₇ => by simp\n  | some x₈, some "
+   ],
+   [
+    197717,
+    "SimpleGraph.Walk.nil",
+    "term",
+    "term",
+    "ident",
+    "| ⟦nil⟧, h₂ => ⟨_, h₂, nil, rfl⟩\n  | cons h₃ x₈"
+   ],
+   [
+    253642,
+    "Nat.succ",
+    "term",
+    "term",
+    "ident",
+    "| 0, x₃ => (exists_vector_zero x₃).symm\n  | ⟦succ⟧ _, x₃ =>\n    Iff.trans (exists_congr fu"
+   ],
+   [
+    36533,
+    "Option.none",
+    "term",
+    "term",
+    "ident",
+    "r.left => h₀\n  | some WalkingPair.right => h₁\n  | ⟦none⟧ => by rw [← x₆.w inl, reassoc_of% h₀]"
+   ],
+   [
+    157932,
+    "Ordering.eq",
+    "term",
+    "term",
+    "ident",
+    " repr x₀ > repr x₁)=> (ne_of_gt h₁ h₀).elim\n    | ⟦Ordering.eq⟧, h₁ => h₁,\n    congr_arg _⟩"
+   ],
+   [
+    225099,
+    "Sum.inl",
+    "leading_dot",
+    "term",
+    "Lean.Parser.Term.dotIdent",
+    "h₀, x₅, ⟨h₄, by simp⟩⟩\n  let x₆ : ℕ ⊕ ℕ → ℕ\n    | ⟦.inl⟧ x₇ => x₇\n    | .inr x₈ => x₅ - x₈\n  let"
+   ],
+   [
+    61793,
+    "ConGen.Rel.trans",
+    "term",
+    "term",
+    "ident",
+    "=> .refl _\n  | symm h₁ => .symm <| h₁.star h₀\n  | ⟦trans⟧ h₂ h₃ => .trans  (h₂.star h₀) (h₃.star "
+   ],
+   [
+    235463,
+    "Or.inr",
+    "term",
+    "term",
+    "ident",
+    "p_of_le_left <| le_iSup (fun _ => x₃ _) _\n      | ⟦Or.inr⟧ _ => le_sup_of_le_right <| le_iSup (fun"
+   ],
+   [
+    157944,
+    "ONote.oadd",
+    "term",
+    "term",
+    "ident",
+    "| 0, _ => rfl\n  | ⟦oadd⟧ x₂ x₃ x₄, h₀ => by\n    simp only [HMul."
+   ],
+   [
+    228989,
+    "Int.ofNat",
+    "term",
+    "term",
+    "ident",
+    "| ⟦Int.ofNat⟧ x₃ => by simpa using continuous_pow x₃\n"
+   ],
+   [
+    170450,
+    "PosNum.bit0",
+    "term",
+    "term",
+    "ident",
+    "g bit1 (add_one x₃)\n  | bit0 _, bit0 _ => rfl\n  | ⟦bit0⟧ x₃, bit1 x₂ => congr_arg bit0 (add_succ"
+   ],
+   [
+    201517,
+    "Nat.succ",
+    "term",
+    "term",
+    "ident",
+    "| 0, _ => rfl\n  | ⟦succ⟧ x₃, x₄ => by\n    change get (even x₄) ("
+   ],
+   [
+    18088,
+    "CategoryTheory.WithInitial.star",
+    "leading_dot",
+    "term",
+    "Lean.Parser.Term.dotIdent",
+    "ory.id_comp x₃, Category.id_comp x₄] using h₀\n  | ⟦.star⟧, .of x₁, .of x₂, x₃, x₄ => by\n      sim"
+   ],
+   [
+    170450,
+    "PosNum.bit1",
+    "term",
+    "term",
+    "ident",
+    "t0 (add_succ x₃ x₂)\n  | bit1 _, bit0 _ => rfl\n  | ⟦bit1⟧ x₃, bit1 x₂ => congr_arg bit1 (add_succ"
+   ],
+   [
+    73255,
+    "ENNReal.ofNNReal",
+    "term",
+    "term",
+    "ident",
+    "| ⟦ofNNReal⟧ _, _ => rfl\n  | ⊤, h₀ => (h₀ rfl).elim"
+   ]
+  ],
+  "v5d|denoting:B_local_proof": [
+   [
+    228182,
+    "LT.lt.le",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "] using this\n    fun_prop (discharger := simp [h₀.⟦le⟧])\n  · simp_rw [funext fun x₃ ↦ fderiv_n"
+   ],
+   [
+    13536,
+    "AlgebraicGeometry.Scheme.affineCover",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "c_opens.exists_subset_of_mem_open h₃\n        ((x₀.⟦affineCover⟧.f (x₀.affineCover.idx x₃)).continuous.i"
+   ],
+   [
+    14371,
+    "PrimeSpectrum.basicOpen",
+    "term",
+    "term",
+    "ident",
+    "     (fun x₈ : x₆ ↦ (basicOpen x₈.1).1) (fun _ ↦ (⟦basicOpen⟧ _).2)\n      (by simpa [← Set.compl_iInt"
+   ],
+   [
+    169961,
+    "Polynomial.eval_C",
+    "term",
+    "term",
+    "ident",
+    "lynomial.induction_on x₃ (fun x₅ ↦ by rw [smul_C, ⟦eval_C⟧, eval_C])\n    (fun x₃ x₆ h₀ h₁ ↦ by rw "
+   ],
+   [
+    210985,
+    "Quiver.Hom.unop",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "≤ x₁ := iSup_le <| fun x₁₆ => leOfHom x₁₆.1.hom.1.⟦unop⟧\n  have h₄ : ∀ x₁₅, x₁₅ ∈ x₆ → unop x₁₅."
+   ],
+   [
+    138165,
+    "Filter.Eventually.exists",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "mage_of_lt_det x₄ x₈ h₉).and self_mem_nhdsWithin).⟦exists⟧ with ⟨x₉, h₁₀, h₁₁⟩\n    refine ⟨min x₉ "
+   ],
+   [
+    201384,
+    "Stream'.WSeq.head_terminates_iff",
+    "term",
+    "term",
+    "ident",
+    ":=\n  (head_terminates_iff _).2 <| by\n    rcases (⟦head_terminates_iff⟧ _).1 h₀ with ⟨⟨x₂, h₁⟩⟩\n    simp? [tail"
+   ],
+   [
+    96802,
+    "HahnEmbedding.ArchimedeanStrata.stratum",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "val, h₀⟩\n  have h₃ : x₅.val = x₈.sum fun x₇ ↦ (x₃.⟦stratum⟧ x₇).subtype := by\n    simp [x₈, DFinsup"
+   ],
+   [
+    59727,
+    "NoMaxOrder.exists_gt",
+    "term",
+    "term",
+    "ident",
+    "m_eq_abs, abs_of_pos (Real.exp_pos _)]\n    rcases ⟦exists_gt⟧ |im x₀| with ⟨x₂, h₂⟩\n    refine ⟨Real."
+   ],
+   [
+    14385,
+    "CategoryTheory.Functor.map",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    ").2.preimage (x₁.map x₁₉).continuous))\n      ((x₁.⟦map⟧ x₁₈).app (x₁₄ x₁₂) (x₁₅ x₁₂) |_ (x₁.map"
+   ],
+   [
+    75287,
+    "UpperHalfPlane.ne_zero",
+    "term",
+    "term",
+    "ident",
+    "fun x₄ h₀ ↦ by simpa using! linear_left_summable (⟦ne_zero⟧ x₀) x₄ le_rfl"
+   ],
+   [
+    124623,
+    "IsOpen.mem_nhds",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    " isOpen_iff_mem_nhds.2 fun x₁₀ h₅ ↦ inter_mem (h₂.⟦mem_nhds⟧ h₅.1) ?_\n    replace h₄ : IsLocalMax (‖"
+   ],
+   [
+    66777,
+    "IsCompact.image",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "ve h₃ : MapsTo (x₄ '' ·) x₁₀ x₈ := fun x₉ h₄ ↦ h₄.⟦image⟧ x₄.continuous\n  have h₅ : MapsTo (x₅ ''"
+   ],
+   [
+    172556,
+    "MeasureTheory.Measure.map",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "fun_prop)]\n      congr\n    _ = (x₈.map x₉ ⊗ₘ x₁₁).⟦map⟧ (Prod.map id x₁₂) := by rw [h₀.map_eq]\n"
+   ],
+   [
+    214941,
+    "Set.domRestrict",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "  map_add' := fun x₁₂ x₁₃ ↦ by exact congr_arg x₉.⟦domRestrict⟧ (map_add x₆ x₁₂ x₁₃) }\n  refine Uniform"
+   ],
+   [
+    127426,
+    "IsUnit.nonempty_invertible",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "₀\n    cases this.nonempty_invertible\n    cases h₀.⟦nonempty_invertible⟧\n    rw [Ring.inverse_invertible, Ring.i"
+   ],
+   [
+    153421,
+    "False.elim",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "h h₁ | rfl\n        exacts [(h₇ h₁ (le_refl _) h₄).⟦elim⟧, rfl]\n    · rw [findGreatest_of_not h₄,"
+   ],
+   [
+    136419,
+    "Filter.Eventually.and",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "rcases ((addHaar_image_le_mul_of_det_lt x₄ x₈ h₃).⟦and⟧ self_mem_nhdsWithin).exists with ⟨x₉, h"
+   ],
+   [
+    223068,
+    "Real.sin",
+    "term",
+    "term",
+    "ident",
+    "valIntegral.integral_comp_sub_left (fun x₂ ↦ log (⟦sin⟧ x₂)), sub_self,\n    (by linarith : π - "
+   ],
+   [
+    47722,
+    "CategoryTheory.Retract.i",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "x₄ x₅} x₆ x₇ _ ↦ ?_)\n  rcases h₀.factors (x₆ ≫ x₃.⟦i⟧) x₇ with ⟨x₈, h₁⟩\n  use x₈ ≫ x₃.r\n  sim"
+   ],
+   [
+    229827,
+    "Iff.mpr",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    ":=\n  fun _ h₁ ↦ h₁.mono <| le_principal_iff.⟦mpr⟧ <| mem_principal.mpr h₀"
+   ],
+   [
+    246500,
+    "Set.Ioc",
+    "term",
+    "term",
+    "ident",
+    "_derivWithin_ne_zero this\n      have h₁₂ : ∀ x₄ ∈ ⟦Ioc⟧ x₁ x₃, ContinuousWithinAt x₀ (Icc x₁ x₃"
+   ],
+   [
+    62861,
+    "Iff.mpr",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "at.1 (h₀.of_le <| ENat.one_le_iff_ne_zero_withTop.⟦mpr⟧ h₁)\n    with ⟨x₇, h₂, x₈, h₃⟩\n  rcases "
+   ],
+   [
+    140085,
+    "MeromorphicAt.add",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    ":= fun x₄ ↦ (h₀ x₄).⟦add⟧ (h₁ x₄)"
+   ],
+   [
+    20154,
+    "BoxIntegral.Box.upper",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "rt_to ‖x₁₅ (x₁₃ (x₂.lower x₃) x₁₄) - x₁₅ (x₁₃ (x₂.⟦upper⟧ x₃) x₁₄)‖ ≤ _\n    · congr 1\n      have "
+   ],
+   [
+    241838,
+    "IsOpen.measurableSet",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "ine setLIntegral_congr_fun polarCoord.open_target.⟦measurableSet⟧ (fun x₄ h₀ ↦ ?_)\n      rw [abs_of_pos h"
+   ],
+   [
+    166319,
+    "PointedCone.IsFaceOf.le",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "se le_inf_iff.mpr ⟨Set.inter_subset_left.trans h₀.⟦le⟧, Set.inter_subset_right.trans h₁.le⟩\n  "
+   ],
+   [
+    126723,
+    "Polynomial.X",
+    "term",
+    "term",
+    "ident",
+    "(1 : Matrix x₁ x₁ x₀[X]) x₆) =\n      (fun x₆ => ((⟦X⟧ : x₀[X]) • x₂.map C) x₆) + (fun x₆ => ("
+   ],
+   [
+    174205,
+    "MeasureTheory.Measure.map",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "istrib x₆ x₁₁ x₄) ×ₖ condDistrib x₅ x₁₁ x₄) ∘ₘ x₄.⟦map⟧ x₁₁ =\n      (Kernel.id ×ₖ (condDistrib "
+   ],
+   [
+    231832,
+    "Set.Icc",
+    "term",
+    "term",
+    "ident",
+    "₀ h₂₁\n    grind\n  have h₂₂ : volume (⋃ x₁₂ : x₁₅, ⟦Icc⟧ x₁₂.val.1 x₁₂.val.2) = ENNReal.ofReal ("
+   ],
+   [
+    28133,
+    "CategoryTheory.Functor.obj",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "⟩ : ∃ (x₁₆ : x₇) (x₁₇ : (x₁₈ : x₁) → (x₂.obj x₁₈).⟦obj⟧ (x₈.obj x₁₆)),\n      ∀ (x₁₈ : x₁), x₁₅."
+   ],
+   [
+    32981,
+    "CategoryTheory.preadditiveYoneda",
+    "term",
+    "term",
+    "ident",
+    "sEpimorphisms_yoneda_obj]\n  refine\n    ⟨fun h₀ : (⟦preadditiveYoneda⟧.obj x₁ ⋙ (forget AddCommGrpCat)).Preser"
+   ],
+   [
+    153132,
+    "Nat.primeFactorsList",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "vd _\n  use (x₁.primeFactorsList.diff x₀.succ.succ.⟦primeFactorsList⟧).prod\n  nth_rw 1 [← Nat.prod_primeFacto"
+   ],
+   [
+    135909,
+    "MeasureTheory.Supermartingale.integrable",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    " ↦ ?_, fun x₉ ↦ (integrable_congr (h₂ x₉)).mp (h₀.⟦integrable⟧ x₉)⟩\n  filter_upwards [condExp_ae_le h₀"
+   ],
+   [
+    184677,
+    "Algebra.algebraMap",
+    "term",
+    "term",
+    "ident",
+    "' (x₂₁ x₂₀) :=\n    (IsLocalization.map (x₂₁ x₂₀) (⟦algebraMap⟧ S (Localization.Away x₂₀.val))\n      (M"
+   ],
+   [
+    31955,
+    "CategoryTheory.GrothendieckTopology.Cover.Arrow",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "                      \n  ext1 x₂₆\n  let x₃₅ : x₁₇.⟦Arrow⟧ := x₂₆.fromMiddle\n  specialize h₁ x₃₅\n "
+   ],
+   [
+    133870,
+    "Equiv.symm",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "₁₀ ↦ x₄ x₁₀.1 x₁₀.2) (Equiv.sigmaEquivProd x₀ x₁).⟦symm⟧ |>.symm\n  all_goals fun_prop"
+   ],
+   [
+    198527,
+    "SimpleGraph.eccent_eq_zero_of_subsingleton",
+    "term",
+    "term",
+    "ident",
+    ":= by\n  refine ⟨fun h₀ ↦ ?_, fun _ ↦ ⟦eccent_eq_zero_of_subsingleton⟧ x₂⟩\n  contrapose! h₀\n  exact eccent_ne_"
+   ],
+   [
+    103371,
+    "IsDedekindDomain.HeightOneSpectrum",
+    "term",
+    "term",
+    "ident",
+    "nt x₁ x₉.asIdeal,\n      (DFinsupp.lsum ℕ fun x₉ : ⟦HeightOneSpectrum⟧ x₀ ↦\n      (primaryComponent x₁ x₉.asId"
+   ],
+   [
+    250028,
+    "Polynomial.leadingCoeff_eq_zero",
+    "term",
+    "term",
+    "ident",
+    "⟩ := h₁\n  refine ⟨x₄.comp (X ^ x₃), ⟨fun h₄ ↦ h₂ (⟦leadingCoeff_eq_zero⟧.mp ?_), ?_⟩⟩\n  · rwa [← leadingCoeff_eq"
+   ],
+   [
+    125894,
+    "Iff.not",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "   refine fun h₅ ↦ fixpointPolynomial_eq_zero_iff.⟦not⟧.mpr h₀ ?_\n      simp [fixpointPolynomia"
+   ],
+   [
+    251756,
+    "MeasureTheory.integral_neg_eq_self",
+    "term",
+    "term",
+    "ident",
+    "inrank ℝ x₁ * x₃ (x₁₃ • x₁₂)) • x₇ (x₈ - x₁₂)), ← ⟦integral_neg_eq_self⟧]\n  simp [sub_eq_add_neg]"
+   ],
+   [
+    241599,
+    "Filter.mem_of_superset",
+    "term",
+    "term",
+    "ident",
+    "_le_uniformity.antisymm <| le_lift'.2 fun x₂ h₀ ↦ ⟦mem_of_superset⟧ h₀ <|\n    have := isRefl_of_mem_uniform"
+   ],
+   [
+    198613,
+    "SimpleGraph.ediam_top",
+    "term",
+    "term",
+    "ident",
+    ":= by\n  refine ⟨fun h₀ ↦ ?_, fun h₀ ↦ h₀ ▸ ⟦ediam_top⟧⟩\n  rw [eq_top_iff_forall_eccent_eq_one]"
+   ],
+   [
+    126062,
+    "Matrix.IsHermitian.eigenvalues_mem_spectrum_real",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "ike.ofReal ∘ x₃ ∘ fun x₄ ↦ ⟨h₀.eigenvalues x₄, h₀.⟦eigenvalues_mem_spectrum_real⟧ x₄⟩)\n        = (0 : Matrix x₀ x₀ x₁) :="
+   ],
+   [
+    188471,
+    "SeminormFamily.basisSets_iff",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "ets_iff.mp h₀ with ⟨x₇, x₈, h₂, h₀⟩\n    rcases x₃.⟦basisSets_iff⟧.mp h₁ with ⟨x₉, x₁₀, h₃, h₁⟩\n    use (("
+   ],
+   [
+    120381,
+    "Ideal.primeCompl",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "dModule.map_units (LocalizedModule.mkLinearMap x₈.⟦primeCompl⟧ x₁)\n      ext\n      simp only [coe_comp"
+   ],
+   [
+    185880,
+    "Or.elim",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    ":=\n  ⟨fun x₂ h₀ x₃ x₄ h₁ ↦ h₁.eq_or_lt.⟦elim⟧ (fun h₁ ↦ (smul_left_injective _ h₀.ne'"
+   ],
+   [
+    8681,
+    "AkraBazziRecurrence.p",
+    "term",
+    "term",
+    "ident",
+    "₁₇\n          exact le_of_lt h₁₇.2\n      _ ≥ x₁₃ ^ ⟦p⟧ x₃ x₄ * #(Ico (x₅ x₁₄ x₁₃) x₁₃) • (x₁₁ "
+   ],
+   [
+    110354,
+    "OpenPartialHomeomorph.open_source",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    " ↦ ⟨?_, h₁₉⟩).isOpen_inter_preimage h₁₁ (x₁₃ x₁₆).⟦open_source⟧,\n    fun x₂₁ ↦ if x₂₁.1 ≤ x₁₄ x₁₇ then "
+   ],
+   [
+    172049,
+    "PrimeSpectrum.asIdeal",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "ngleton]\n  constructor <;> intro h₀\n  · rcases x₁.⟦asIdeal⟧.exists_le_maximal x₁.2.1 with ⟨x₂, h₁, "
+   ],
+   [
+    217927,
+    "MeasureTheory.Measure.restrict",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "surableSet_toMeasurable _ _\n  have h₁ : ∀ᵐ x₈ ∂x₂.⟦restrict⟧ x₄, x₇.indicator 1 x₈ = (1 : ℝ≥0∞) := b"
+   ],
+   [
+    243144,
+    "Set.eq_empty_of_isEmpty",
+    "term",
+    "term",
+    "ident",
+    "∀ x₉, range (fun x₁₀ ↦ x₅ x₁₀ x₉) = ∅ := fun x₉ ↦ ⟦eq_empty_of_isEmpty⟧ _\n    simp [this]\n  have h₂ : ∀ (x₁₀ : "
+   ],
+   [
+    224490,
+    "Iff.mpr",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "    exact ⟨fun h₇ ↦ Nat.Prime.not_coprime_iff_dvd.⟦mpr⟧\n        ⟨x₁, h₂.out, dvd_pow_self x₁ (f"
+   ],
+   [
+    9653,
+    "Iff.mp",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    " [Algebra.smul_def, x₂₃] using! x₂₃.eq_symm_apply.⟦mp⟧ h₂₀\n    simp [this, Classical.choose_sp"
+   ],
+   [
+    233930,
+    "Rep.toAdditive",
+    "term",
+    "term",
+    "ident",
+    "ofAlgebraAutOnUnits x₀ x₁) x₂ h₀\n    1 (by simp) ⟨⟦toAdditive⟧.symm <| ofMul x₇, by simp_all⟩\n  rcases"
+   ],
+   [
+    133292,
+    "LT.lt.ne'",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    " rcases (x₆ x₈).exists_isOpen_lt_add h₁₄ (h₁₁ x₈).⟦ne'⟧ with ⟨x₁₃, h₁₅, h₁₆, h₁₇⟩\n    rw [h₁₃, "
+   ],
+   [
+    114046,
+    "IsUniformInducing.comp",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    ":= by\n  refine ⟨fun h₁ ↦ ?_, h₀.⟦comp⟧⟩\n  rw [isUniformInducing_iff, ← h₀.coma"
+   ],
+   [
+    250737,
+    "Metric.eventually_nhds_iff_ball",
+    "term",
+    "term",
+    "ident",
+    "with ⟨x₁₀, h₅, h₆⟩\n  refine .of_bound x₉ ?_\n  rw [⟦eventually_nhds_iff_ball⟧]\n  refine ⟨x₁₀, h₅, fun x₁₁ h₇ ↦ ?_⟩\n  "
+   ],
+   [
+    222692,
+    "Polynomial.eraseLead",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "x₁.eraseLead).eraseLead =\n        (X - C x₂) * x₁.⟦eraseLead⟧ - monomial x₁.natDegree x₁.nextCoeff :="
+   ]
+  ],
+  "v5d|denoting:E_tactic_word": [
+   [
+    20121,
+    "Dist.dist",
+    "term",
+    "term",
+    "ident",
+    "       rw [← dist_eq_norm]\n        calc\n          ⟦dist⟧ (x₃ x₂₁) (x₃ x₂₂) ≤ dist (x₃ x₂₁) (x₃ x"
+   ],
+   [
+    90806,
+    "rfl",
+    "term",
+    "term",
+    "ident",
+    ".imp (IsQF.of_isAtomic (IsAtomic.equal _ _)) _ => ⟦rfl⟧\n  | _, IsQF.imp (IsQF.of_isAtomic (IsAt"
+   ],
+   [
+    142247,
+    "Module.End.isSemisimple_of_squarefree_aeval_eq_zero",
+    "term",
+    "term",
+    "ident",
+    "eq_annihilator x₁ x₂ ▸ h₀.annihilator_isRadical\n  ⟦isSemisimple_of_squarefree_aeval_eq_zero⟧ ((minpoly.isRadical x₁ _).squarefree <|"
+   ],
+   [
+    23191,
+    "CategoryTheory.ComposableArrows.mk₄",
+    "term",
+    "term",
+    "ident",
+    ") (0 : _ ⟶ _) (x₁.map' 0 1) (x₁.map' 1 2) ⟶\n      ⟦mk₄⟧ (0 : (0 : x₀) ⟶ (0 : x₀)) (0 : _ ⟶ _) ("
+   ],
+   [
+    223314,
+    "PowerSeries.WithPiTopology.multipliable_one_add_of_tendsto_order_atTop_nhds_top",
+    "term",
+    "term",
+    "ident",
+    ":= by\n  simpa [sub_eq_add_neg] using\n    ⟦multipliable_one_add_of_tendsto_order_atTop_nhds_top⟧ x₀ (tendsto_order_neg_X_pow x₀ x₁)"
+   ],
+   [
+    90806,
+    "rfl",
+    "term",
+    "term",
+    "ident",
+    "| _, IsQF.falsum => ⟦rfl⟧\n  | _, IsQF.of_isAtomic (IsAtomic.equal"
+   ],
+   [
+    138566,
+    "Dist.dist",
+    "term",
+    "term",
+    "ident",
+    "rans _ h₃₈\n      intro x₂₀ h₄₁\n      calc\n        ⟦dist⟧ x₂₀ x₁₆ ≤ dist x₂₀ (x₁₄ x₁₁) + dist (x₁"
+   ],
+   [
+    122260,
+    "rfl",
+    "term",
+    "term",
+    "ident",
+    "| [] => ⟦rfl⟧\n  | [_] => rfl\n  | x₂::x₃::x₄ => by\n   "
+   ],
+   [
+    137566,
+    "MeasureTheory.integrableOn_image_iff_integrableOn_abs_det_fderiv_smul",
+    "term",
+    "term",
+    "ident",
+    "= by\n  simpa only [det_toSpanSingleton] using\n    ⟦integrableOn_image_iff_integrableOn_abs_det_fderiv_smul⟧ volume h₀\n      (fun x₇ h₃ => (h₁ x₇ h₃"
+   ],
+   [
+    43755,
+    "CategoryTheory.Limits.preservesColimit_of_preserves_colimit_cocone",
+    "term",
+    "term",
+    "ident",
+    " ⟶ x₇), x₂.map (cokernel.π x₆) ≫ x₉ = x₈ from\n    ⟦preservesColimit_of_preserves_colimit_cocone⟧ (cokernelIsCokernel x₆)\n      ((Cokerne"
+   ],
+   [
+    136483,
+    "MeasureTheory.ae_of_ae_restrict_of_ae_restrict_compl",
+    "term",
+    "term",
+    "ident",
+    "rable\n  suffices x₅ =ᵐ[x₄.restrict x₉] 0 from\n    ⟦ae_of_ae_restrict_of_ae_restrict_compl⟧ _ this h₅\n  refine measure_eq_zero_of_t"
+   ],
+   [
+    212277,
+    "rfl",
+    "term",
+    "term",
+    "ident",
+    "| ⟨_, _, _, _⟩, ⟨_, _, _, _⟩, rfl => ⟦rfl⟧"
+   ],
+   [
+    87395,
+    "Finset.eq_of_powersetCard_eq",
+    "term",
+    "term",
+    "ident",
+    "| _, rfl, _, h₂, h₃ => ⟦eq_of_powersetCard_eq⟧ h₂.symm h₀ h₁ h₃"
+   ],
+   [
+    170843,
+    "Nat.largeSchroder",
+    "term",
+    "term",
+    "ident",
+    "(x₀ - x₂) =\n      ∑ x₂ ∈ range x₀, if 0 < x₂ then ⟦largeSchroder⟧ (x₂ - 1) * largeSchroder (x₀ - x₂) else"
+   ],
+   [
+    190045,
+    "Set.Ioo_subset_Ioo_union_Ico",
+    "term",
+    "term",
+    "ident",
+    "s_le h₁⟩) fun h₂ => ⟨h₀.trans_le h₂.1, h₂.2⟩)\n    ⟦Ioo_subset_Ioo_union_Ico⟧"
+   ],
+   [
+    53924,
+    "CategoryTheory.isRightAdjoint_triangle_lift_monadic",
+    "term",
+    "term",
+    "ident",
+    "int (x₆ ⋙ x₇)).ofNatIsoRight x₈).isRightAdjoint\n  ⟦isRightAdjoint_triangle_lift_monadic⟧ x₅"
+   ],
+   [
+    153263,
+    "rfl",
+    "term",
+    "term",
+    "ident",
+    "| 0 => ⟦rfl⟧\n  | x₁ + 1 => by\n    rw [doubleFactoria"
+   ],
+   [
+    86532,
+    "Finset.le_sum_schlomilch'",
+    "term",
+    "term",
+    "ident",
+    ":= by\n  convert!\n    ⟦le_sum_schlomilch'⟧ h₀ (fun x₄ => pow_pos zero_lt_two x₄)\n "
+   ],
+   [
+    139184,
+    "MeasureTheory.withDensity_eq_iff_of_sigmaFinite",
+    "term",
+    "term",
+    "ident",
+    ":=\n  map_eq_withDensity_pdf x₅ x₃ x₄ ▸\n    ⟦withDensity_eq_iff_of_sigmaFinite⟧ (measurable_pdf x₅ x₃ x₄).aemeasurable "
+   ],
+   [
+    215340,
+    "Multiset.exists_mem_of_rel_of_mem",
+    "term",
+    "term",
+    "ident",
+    "cons]; exact (factors_prod h₃).symm.mul_left _)\n  ⟦exists_mem_of_rel_of_mem⟧ this (by simp)"
+   ],
+   [
+    80310,
+    "rfl",
+    "term",
+    "term",
+    "ident",
+    "| ⟨_, _, _, _⟩, ⟨_, _, _, _⟩, rfl => ⟦rfl⟧"
+   ],
+   [
+    55388,
+    "Filter.comap",
+    "term",
+    "term",
+    "ident",
+    ":=\n  ⟨‹_›,\n    calc\n      ⟦comap⟧ x₄ x₃ ×ˢ comap x₄ x₃ = comap (Prod.map "
+   ],
+   [
+    61669,
+    "Computation.rmap",
+    "term",
+    "term",
+    "ident",
+    "inl x₆ => Sum.inl x₆\n            | Sum.inr x₁₂ => ⟦rmap⟧ (fun x₁₃ => x₁₃ :: x₁₂) (destruct x₇))\n"
+   ],
+   [
+    122880,
+    "List.nil_notMem_splitByLoop",
+    "term",
+    "term",
+    "ident",
+    "ch x₂ with\n  | nil => not_mem_nil\n  | cons _ _ => ⟦nil_notMem_splitByLoop⟧"
+   ],
+   [
+    223800,
+    "Filter.Tendsto",
+    "term",
+    "term",
+    "ident",
+    "uousOn h₁) h₁₇).integrableOn_Icc\n  have h₂₀ :\n    ⟦Tendsto⟧ (fun x₁₅ => ∫ x₁₆ in Box.Icc ((x₁₄ x₁₅)"
+   ],
+   [
+    180074,
+    "Real.dimH_of_mem_nhds",
+    "term",
+    "term",
+    "ident",
+    ":=\n  let ⟨_, h₁⟩ := h₀\n  ⟦dimH_of_mem_nhds⟧ (mem_interior_iff_mem_nhds.1 h₁)"
+   ],
+   [
+    152425,
+    "Nat.add_div_eq_of_add_mod_lt",
+    "term",
+    "term",
+    "ident",
+    ":=\n  if h₁ : x₂ = 0 then by simp [h₁]\n  else\n    ⟦add_div_eq_of_add_mod_lt⟧\n      (by\n        rw [Nat.mod_eq_zero_o"
+   ],
+   [
+    163426,
+    "rfl",
+    "term",
+    "term",
+    "ident",
+    "l_succ, zero_add, add_comm]\n  | _, _ + 1, _, _ => ⟦rfl⟧"
+   ],
+   [
+    9549,
+    "Algebra.FinitePresentation.equiv",
+    "term",
+    "term",
+    "ident",
+    "ngHom.ker x₃) := FinitePresentation.quotient h₁\n  ⟦equiv⟧ (Ideal.quotientKerAlgEquivOfSurjective "
+   ],
+   [
+    216277,
+    "Complex.hasSum_taylorSeries_on_ball",
+    "term",
+    "term",
+    "ident",
+    ":= by\n  convert!\n    ⟦hasSum_taylorSeries_on_ball⟧ (differentiableOn_cuspFunction_ball h₀ "
+   ],
+   [
+    169272,
+    "Polynomial.natDegree",
+    "term",
+    "term",
+    "ident",
+    "s_imp, Finset.mem_univ_val]\n  intro x₄\n  calc\n    ⟦natDegree⟧ (sign x₄ • ∏ x₅ : x₀, (X • x₂.map C + x"
+   ],
+   [
+    154497,
+    "Nat.ofDigits_mod_pow_eq_ofDigits_take",
+    "term",
+    "term",
+    "ident",
+    ":= by\n  convert!\n    ⟦ofDigits_mod_pow_eq_ofDigits_take⟧ x₁ (zero_lt_of_lt h₀) (x₀.digits x₂)\n  "
+   ],
+   [
+    217494,
+    "ValueDistribution.characteristic",
+    "term",
+    "term",
+    "ident",
+    ":= calc\n  ⟦characteristic⟧ x₀ ⊤ x₁\n      = circleAverage (fun x₅ ↦"
+   ],
+   [
+    125047,
+    "rfl",
+    "term",
+    "term",
+    "ident",
+    "| _, _, _, ⟨rfl⟩, ⟨rfl⟩ => ⟦rfl⟧"
+   ],
+   [
+    216689,
+    "Urysohns.CU.approx",
+    "term",
+    "term",
+    "ident",
+    "ox x₄ x₂ x₆ := approx_nonneg _ _ _\n  · calc\n      ⟦approx⟧ x₅ x₃ x₆ ≤ 1 := approx_le_one _ _ _\n   "
+   ],
+   [
+    19777,
+    "Set.Ioc_subset_Ioc",
+    "term",
+    "term",
+    "ident",
+    "_le_upper\n  tfae_have 4 → 2\n  | h₀, x₃, h₁, x₄ => ⟦Ioc_subset_Ioc⟧ (h₀.1 x₄) (h₀.2 x₄) (h₁ x₄)\n  tfae_fini"
+   ],
+   [
+    77679,
+    "Dist.dist",
+    "term",
+    "term",
+    "ident",
+    ":=\n  calc\n    ⟦dist⟧ (x₆ • x₈ +ᵥ x₄) (x₇ • x₈ +ᵥ x₅) * dist "
+   ],
+   [
+    223925,
+    "Real.log",
+    "term",
+    "term",
+    "ident",
+    " x₁ ∈ primesLE ⌊x₀⌋₊, (log x₁ + (if x₁ ≤ √x₀ then ⟦log⟧ √x₀ else 0)) := by\n    refine sum_le_su"
+   ],
+   [
+    169649,
+    "Polynomial.map",
+    "term",
+    "term",
+    "ident",
+    "_dvd_of_aeval_eq_zero_im_ne_zero h₀ h₁\n  calc\n    ⟦map⟧ (algebraMap ℝ ℂ) (X ^ 2 - C (2 * x₁.re)"
+   ],
+   [
+    18389,
+    "Metric.closedBall",
+    "term",
+    "term",
+    "ident",
+    "₀.index x₁₉)) (x₁₀.r (x₁₀.index x₁₉)) ∩\n          ⟦closedBall⟧ (x₁₀.c (x₁₀.index x₁₇)) (x₁₀.r (x₁₀.ind"
+   ],
+   [
+    62111,
+    "rfl",
+    "term",
+    "term",
+    "ident",
+    ").resolve_left\n              x₆.2.2.2))\n          ⟦rfl⟧ }\n  classical\n    have h₀ : Fintype.car"
+   ],
+   [
+    201019,
+    "Filter.Tendsto",
+    "term",
+    "term",
+    "ident",
+    "                                 \n  have h₃ :\n    ⟦Tendsto⟧ (fun x₃ => (x₀ x₃ - x₀ x₂) / (x₃ - x₂))"
+   ],
+   [
+    60006,
+    "rfl",
+    "term",
+    "term",
+    "ident",
+    "| ⟨_, _⟩ => ⟦rfl⟧"
+   ],
+   [
+    122592,
+    "rfl",
+    "term",
+    "term",
+    "ident",
+    "l\n  | _, [], _ :: _, _ => rfl\n  | _, [], [], _ => ⟦rfl⟧"
+   ],
+   [
+    43761,
+    "CategoryTheory.Limits.preservesLimit_of_preserves_limit_cone",
+    "term",
+    "term",
+    "ident",
+    "nel x₆)), x₉ ≫ x₂.map (kernel.ι x₆) = x₈ from\n    ⟦preservesLimit_of_preserves_limit_cone⟧ (kernelIsKernel x₆)\n      ((KernelFork."
+   ],
+   [
+    217761,
+    "VectorField.mlieBracketWithin_smul_right",
+    "term",
+    "term",
+    "ident",
+    " [mfderivWithin_const, mvfderivWithin] using!\n    ⟦mlieBracketWithin_smul_right⟧ (mdifferentiableWithinAt_const (c := x₁"
+   ],
+   [
+    156761,
+    "rfl",
+    "term",
+    "term",
+    "ident",
+    "| 0 => ⟦rfl⟧\n  | pos x₁ => by\n    rw [ppred, Option."
+   ],
+   [
+    156560,
+    "NormedSpace.exp_add_of_commute",
+    "term",
+    "term",
+    "ident",
+    "m_iff, star_exp, skewAdjoint.mem_iff.mp h₀, ←\n    ⟦exp_add_of_commute⟧ (Commute.refl x₁).neg_left, ← exp_add_o"
+   ],
+   [
+    201161,
+    "rfl",
+    "term",
+    "term",
+    "ident",
+    "| 0 => ⟦rfl⟧\n  | x₄ + 1 => congr_arg tail (dropn_add"
+   ],
+   [
+    158806,
+    "rfl",
+    "term",
+    "term",
+    "ident",
+    "| some _, _ => ⟦rfl⟧"
+   ],
+   [
+    98127,
+    "Filter.Tendsto",
+    "term",
+    "term",
+    "ident",
+    "                                \n  have h₂₀ :\n    ⟦Tendsto⟧\n      (fun x₁₈ => ∑ x₂₂ ∈ compPartialSu"
+   ],
+   [
+    249415,
+    "IntermediateField.eq_bot_of_isPurelyInseparable_of_isSeparable",
+    "term",
+    "term",
+    "ident",
+    "mp (inf_le_right (a := separableClosure x₀ x₁))\n  ⟦eq_bot_of_isPurelyInseparable_of_isSeparable⟧ _"
+   ],
+   [
+    139711,
+    "Dist.dist",
+    "term",
+    "term",
+    "ident",
+    "x₆ x₁₇) (x₅ x₁₂ x₁₇) ▸ (h₂₀ x₁₇ h₂₅).le :\n        ⟦dist⟧ (x₅ x₁₂ x₁₇) (x₆ x₁₇) ≤ x₁₁.toReal / (3"
+   ],
+   [
+    137185,
+    "Filter.Tendsto",
+    "term",
+    "term",
+    "ident",
+    ":= by\n  have :\n    ⟦Tendsto⟧ (fun x₉ : ℝ≥0∞ => LpAddConst x₄ * (x₉ +"
+   ],
+   [
+    111519,
+    "IsModuleTopology.continuous_of_linearMap",
+    "term",
+    "term",
+    "ident",
+    "dd x₂ := IsModuleTopology.toContinuousAdd x₀ x₂\n  ⟦continuous_of_linearMap⟧ (LinearEquiv.neg x₀).toLinearMap"
+   ],
+   [
+    155723,
+    "NonUnitalSubring.ext",
+    "term",
+    "term",
+    "ident",
+    "| x₁, x₂, h₀ => ⟦ext⟧ (SetLike.ext_iff.mp h₀ :)"
+   ],
+   [
+    55975,
+    "rfl",
+    "term",
+    "term",
+    "ident",
+    "| 0 => ⟦rfl⟧\n  | x₂ + 1 => by\n    simp [coe_pow x₂, "
+   ],
+   [
+    207596,
+    "Subsemigroup.closure_le",
+    "term",
+    "term",
+    "ident",
+    "= fun ⟨_, h₆⟩ ⟨_, h₇⟩ ↦ ⟨_, h₂ _ _ _ _ h₆ h₇⟩ }\n  ⟦closure_le⟧ (S := x₈) |>.mpr (fun x₉ h₈ ↦ ⟨subset_c"
+   ],
+   [
+    142585,
+    "Module.Finite.of_localizationSpan'",
+    "term",
+    "term",
+    "ident",
+    "Module.mkLinearMap (Submonoid.powers x₅.val) x₁\n  ⟦of_localizationSpan'⟧ x₂ h₀ x₄ h₁"
+   ],
+   [
+    90805,
+    "rfl",
+    "term",
+    "term",
+    "ident",
+    ".imp (IsQF.of_isAtomic (IsAtomic.equal _ _)) _ => ⟦rfl⟧\n  | _, _, IsQF.imp (IsQF.of_isAtomic (I"
+   ]
+  ],
+  "v5d|nondenoting:label": [
+   [
+    123654,
+    "List.Forall₂.cons",
+    "term",
+    "ident",
+    ":= by\n  induction h₀ with\n  | nil => rfl\n  | ⟦cons⟧ h₁ _ h₂ => exact congr_arg₂ _ h₁ h₂"
+   ],
+   [
+    211995,
+    "TopologicalSpace.Compacts.isCompact'",
+    "field",
+    "ident",
+    "n x₄ h₁ => ⟨\n      { carrier := x₂ ⁻¹' x₄\n        ⟦isCompact'⟧ := h₀.isCompact_preimage' x₄.isCompact "
+   ],
+   [
+    61286,
+    "Iff.mp",
+    "field",
+    "ident",
+    "where\n  ⟦mp⟧ := by grind\n  mpr h₀ := ext h₀.1 h₀.2"
+   ],
+   [
+    209657,
+    "List.cons",
+    "term",
+    "ident",
+    " Majorized.const (h₁.tendsto_atTop (by simp))\n  | ⟦cons⟧ x₃ x₄ h₂ =>\n    cases x₂ with\n    | nil"
+   ],
+   [
+    203337,
+    "Subgroup.one",
+    "term",
+    "ident",
+    "  induction h₁ using closure_induction'' with\n  | ⟦one⟧ => exact ⟨1, one_mem _, 1, one_mem _, m"
+   ],
+   [
+    105203,
+    "Nat.succ",
+    "term",
+    "ident",
+    "   induction x₁ with\n    | zero => exact h₀\n    | ⟦succ⟧ x₁ h₃ => exact h₁ _ h₃\n  | negSucc x₁ ="
+   ],
+   [
+    168382,
+    "ZeroHom.toFun",
+    "field",
+    "ident",
+    ":= by\n  let x₂ : x₀[X] →+ x₁ :=\n    { ⟦toFun⟧ := eval₂ x₃ x₆\n      map_zero' := eval₂"
+   ],
+   [
+    47129,
+    "Aesop.Options.introsTransparency?",
+    "field",
+    "ident",
+    "x₂₆).exists_lift x₂₇ x₂₈ x₂₉ x₂₃ h₁ h₂ h₃\n  rw [← ⟦pullHom_pullHom'_assoc⟧ x₁₆ x₃₀ (x₁₀ x₂₄ x₂₅ x₂₆).p _ (x₁₀ x₂₄ "
+   ],
+   [
+    222351,
+    "Nat.succ",
+    "term",
+    "ident",
+    " 1\n    induction x₀ with\n    | zero => simp\n    | ⟦succ⟧ x₀ h₁ =>\n      simp_rw [Finset.sum_rang"
+   ],
+   [
+    222587,
+    "CategoryTheory.ShortComplex.ShortExact.exact",
+    "field",
+    "ident",
+    "cokernel.condition x₅)).ShortExact :=\n          { ⟦exact⟧ := ShortComplex.exact_cokernel x₅ }\n   "
+   ],
+   [
+    211973,
+    "IsUniformInducing.comap_uniformity",
+    "field",
+    "ident",
+    "where\n  injective := toCompacts_injective\n  ⟦comap_uniformity⟧ := Filter.comap_comap"
+   ],
+   [
+    34682,
+    "Aesop.Options.introsTransparency?",
+    "field",
+    "ident",
+    ":= by\n  ⟦cat_disch⟧"
+   ],
+   [
+    44277,
+    "Nat.succ",
+    "term",
+    "ident",
+    "= by\n  induction x₄ with\n  | zero => exact h₀\n  | ⟦succ⟧ x₄ h₁ => grw [extensionProductIter_succ"
+   ],
+   [
+    98081,
+    "HasFPowerSeriesOnBall.r_le",
+    "field",
+    "ident",
+    ":=\n  { ⟦r_le⟧ := h₀.r_le\n    r_pos := h₀.r_pos\n    ha"
+   ],
+   [
+    226328,
+    "Nat.zero",
+    "term",
+    "ident",
+    " ≤ x₁\n  · induction x₂ generalizing x₁ with\n    | ⟦zero⟧ => simp [eval_at_0]\n    | succ x₂ h₁ =>"
+   ],
+   [
+    144480,
+    "Iff.mpr",
+    "field",
+    "ident",
+    "fg.1 <| h₀.equiv <| toAdditiveAlgEquiv x₀ x₀ x₁\n  ⟦mpr⟧ _ := inferInstance"
+   ],
+   [
+    196897,
+    "SimpleGraph.IsSRGWith.card",
+    "field",
+    "ident",
+    "where\n  ⟦card⟧ := h₀.card\n  regular := h₀.compl_is_reg"
+   ],
+   [
+    3618,
+    "AddSubsemigroup.add_mem'",
+    "field",
+    "ident",
+    "support → ∃ x₁₀ ∈ x₂, ∃ x₁₁, x₉ = x₁₁ + x₁₀ }\n    ⟦add_mem'⟧ {x₃ x₁₂} h₀ h₁ x₉ h₂ := (Finset.mem_uni"
+   ],
+   [
+    109201,
+    "Iff.mp",
+    "field",
+    "ident",
+    "where\n  ⟦mp⟧ h₀ := by convert! h₀.comp_homeomorph x₆"
+   ],
+   [
+    37952,
+    "SuccOrder.succ",
+    "term",
+    "ident",
+    "t (x₈.lt_top (Classical.arbitrary _))).elim\n    | ⟦succ⟧ x₉ h₂ _ =>\n      obtain ⟨x₁₀, rfl⟩ := ("
+   ],
+   [
+    167300,
+    "Polynomial.monomial",
+    "term",
+    "ident",
+    "  | add x₃ x₄ h₀ h₁ => simp [map_add, h₀, h₁]\n  | ⟦monomial⟧ x₅ x₆ => simp [aeval_monomial, MulOppos"
+   ],
+   [
+    308,
+    "AbsoluteValue.IsEuclidean.map_lt_map_iff'",
+    "field",
+    "ident",
+    ":=\n  { ⟦map_lt_map_iff'⟧ := fun {x₀ x₁} =>\n       show abs x₀ < "
+   ],
+   [
+    49386,
+    "Aesop.Options.introsTransparency?",
+    "field",
+    "ident",
+    ":= by\n  ⟦cat_disch⟧"
+   ],
+   [
+    40632,
+    "CategoryTheory.Limits.IsZero.unique_from",
+    "field",
+    "ident",
+    "_to x₁ := nonempty_unique (Mon.trivial x₀ ⟶ x₁)\n  ⟦unique_from⟧ x₁ := nonempty_unique (x₁ ⟶ Mon.trivial"
+   ],
+   [
+    222547,
+    "Aesop.Options.terminal",
+    "field",
+    "ident",
+    "iprod.inl : _ ⟶ mid x₁ x₂ x₃).f x₄, by simp,\n    ⟨⟦{⟧ r := (biprod.fst : mid x₁ x₂ x₃ ⟶ _).f "
+   ],
+   [
+    240241,
+    "OneHom.toFun",
+    "field",
+    "ident",
+    "\n  let x₃ : (x₂ ≃ₐ[x₁] x₂) →* Gal(x₂/x₀) :=\n    { ⟦toFun⟧ := fun x₄ =>\n        AlgEquiv.ofAlgHom "
+   ],
+   [
+    174212,
+    "Aesop.Options.introsTransparency?",
+    "field",
+    "ident",
+    "xact (integrable_indicator_iff ((h₁.le h₀) h₃)).2 ⟦integrableOn_const⟧"
+   ],
+   [
+    40326,
+    "CategoryTheory.LocalizerMorphism.RightResolution.hw",
+    "field",
+    "ident",
+    "₅.inv ≫ x₁₀.functor.map x₁₆.w ≫ x₁₂.hom.app _\n    ⟦hw⟧ := (x₇.arrow_mk_iso_iff (Arrow.isoMk x₁"
+   ],
+   [
+    231889,
+    "Iff.mp",
+    "field",
+    "ident",
+    "where\n  ⟦mp⟧ := fun ⟨x₂, h₀⟩ ↦ by\n    rw [frobeniusN"
+   ],
+   [
+    89985,
+    "Finsupp.single",
+    "term",
+    "ident",
+    "   induction x₅ using induction_linear with\n    | ⟦single⟧ x₆ x₇ =>\n        rw [lmapDomain_apply, "
+   ],
+   [
+    216814,
+    "AddSubsemigroup.add_mem'",
+    "field",
+    "ident",
+    "ier := x₂ ∘ algebraMap x₃ x₀ ⁻¹' Iio (1 : x₁)\n    ⟦add_mem'⟧ := fun {x₅ x₆} h₂ h₃ ↦ by simpa using m"
+   ],
+   [
+    50416,
+    "CategoryTheory.Retract.r",
+    "field",
+    "ident",
+    " exact\n    { i := Arrow.homMk (𝟙 _) h₁.lift\n      ⟦r⟧ := Arrow.homMk (𝟙 _) (πObj x₁ x₂ x₅) }"
+   ],
+   [
+    88759,
+    "Or.inr",
+    "term",
+    "ident",
+    "_or_nonempty with\n    | inl h₀ => simp [h₀]\n    | ⟦inr⟧ h₀ =>\n      simp only [Finset.coe_inser"
+   ],
+   [
+    159326,
+    "RelSeries.toFun",
+    "field",
+    "ident",
+    "eries x₀ := {\n      length := x₂.length - 1\n      ⟦toFun⟧ := fun ⟨x₄, h₁⟩ => (x₂ ⟨x₄+1, by lia⟩)."
+   ],
+   [
+    72064,
+    "Or.inr",
+    "term",
+    "ident",
+    "  | inl h₀ =>\n    rw [if_pos h₀, h₀, dp_zero]\n  | ⟦inr⟧ h₀ =>\n    rw [if_neg (ne_of_gt h₀), ← z"
+   ],
+   [
+    52104,
+    "Aesop.Options.introsTransparency?",
+    "field",
+    "ident",
+    "inal_natIso_iff\n    (NatIso.ofComponents (fun _ ↦ ⟦CostructuredArrow.isoMk⟧ (Iso.refl _)))"
+   ],
+   [
+    92327,
+    "Nat.succ",
+    "term",
+    "ident",
+    "rw [pow_zero]; exact one_mem_inv_coe_ideal h₀\n  | ⟦succ⟧ x₇ h₇ => rw [pow_succ']; exact h₃ _ h₇"
+   ],
+   [
+    29011,
+    "CategoryTheory.Functor.EssSurj.mem_essImage",
+    "field",
+    "ident",
+    "where\n  ⟦mem_essImage⟧ x₈ := ⟨_, ⟨essSurj.sheafIso x₆ x₈⟩⟩"
+   ],
+   [
+    37978,
+    "CategoryTheory.Limits.HasColimitsOfShape.has_colimit",
+    "field",
+    "ident",
+    ":=\n  fun _ : Type w =>\n  { ⟦has_colimit⟧ := fun x₇ =>\n      HasColimit.mk\n      "
+   ],
+   [
+    18079,
+    "Aesop.Options.introsTransparency?",
+    "field",
+    "ident",
+    "_, .star, _ => by cat_disch\n  | _, _, .star => by ⟦cat_disch⟧"
+   ],
+   [
+    134745,
+    "ProbabilityTheory.HasLaw.map_eq",
+    "field",
+    "ident",
+    "re\n  aemeasurable := h₀.measurable.aemeasurable\n  ⟦map_eq⟧ := h₀.map_eq"
+   ],
+   [
+    222982,
+    "Nat.succ",
+    "term",
+    "ident",
+    "zero => simp [isMonicOfDegree_zero_iff.mp h₂]\n  | ⟦succ⟧ x₅ h₃ =>\n    obtain ⟨x₇, x₈, h₄, h₅, h₆"
+   ],
+   [
+    127142,
+    "List.nil",
+    "term",
+    "ident",
+    "ap]\n    induction x₁₂ generalizing x₁₃ with\n    | ⟦nil⟧ => simpa\n    | cons x₁₄ x₁₂ h₇ =>\n     "
+   ],
+   [
+    211868,
+    "TopologicalSpace.IsTopologicalBasis.eq_generateFrom",
+    "field",
+    "ident",
+    ":= sUnion_eq_univ_iff.2 fun x₇ ↦ (h₀ x₇).ex_mem\n  ⟦eq_generateFrom⟧ := ext_nhds fun x₇ ↦ by\n    simpa only "
+   ],
+   [
+    49803,
+    "Aesop.Options.introsTransparency?",
+    "field",
+    "ident",
+    "ing (h₀ =≫ (x₃.X x₄).hom).symm), by cat_disch, by ⟦cat_disch⟧⟩"
+   ],
+   [
+    206424,
+    "Submodule.toAddSubmonoid",
+    "field",
+    "ident",
+    ":= by\n  let x₃ : Submodule x₀ x₁ :=\n    { ⟦toAddSubmonoid⟧ := sSup (toAddSubmonoid '' x₂)\n      sm"
+   ],
+   [
+    99719,
+    "Aesop.Options.introsTransparency?",
+    "field",
+    "ident",
+    "omologyπ x₅) (by simp)\n  let x₁₀ : x₉ ⟶ x₈ :=\n    ⟦{⟧ τ₁ := x₃.pOpcycles x₄\n      τ₂ := 𝟙 _\n "
+   ],
+   [
+    231817,
+    "OrderTop.le_top",
+    "field",
+    "ident",
+    "BoundedOrder x₆ :=\n    { top := ⟨x₂, h₂, le_rfl⟩, ⟦le_top⟧ x₁ := x₁.2.2, bot := ⟨x₁, le_rfl, h₂⟩, "
+   ],
+   [
+    130639,
+    "MeasurableEmbedding.injective",
+    "field",
+    "ident",
+    "where\n  ⟦injective⟧ := Subtype.coe_injective\n  measurable :"
+   ],
+   [
+    57107,
+    "Aesop.Options.introsTransparency?",
+    "field",
+    "ident",
+    ":= by\n  ⟦cat_disch⟧"
+   ],
+   [
+    202115,
+    "HasGroupoid.compatible",
+    "field",
+    "ident",
+    ":=\n  let _ := ChartedSpace.comp x₀ x₁ x₂\n  { ⟦compatible⟧ := by\n      rintro _ _ ⟨x₆, h₁, x₇, h₂,"
+   ],
+   [
+    34173,
+    "Aesop.Options.terminal",
+    "field",
+    "ident",
+    ":= by\n  ⟦cat_disch⟧"
+   ],
+   [
+    53897,
+    "CategoryTheory.IsPreconnected.iso_constant",
+    "field",
+    "ident",
+    "where\n  ⟦iso_constant⟧ x₃ x₄ :=\n    ⟨calc\n        x₃ ≅ x₂.inve"
+   ],
+   [
+    136669,
+    "Iff.mpr",
+    "field",
+    "ident",
+    "easurableEquiv.coe_toLp, h₀, charFunDual_prod']\n  ⟦mpr⟧ h₀ := by rw [h₀]; exact charFunDual_pro"
+   ],
+   [
+    175785,
+    "List.nil",
+    "term",
+    "ident",
+    "ne le_trans h₆ ?_\n        cases x₉ with\n        | ⟦nil⟧ => exact (List.nil_lt_cons x₈ []).le\n  "
+   ],
+   [
+    234830,
+    "HasGroupoid.compatible",
+    "field",
+    "ident",
+    "upoid_of_le h₀ inf_le_right⟩),\n  fun ⟨h₁, h₂⟩ ↦ { ⟦compatible⟧ := fun h₃ h₄ ↦ ⟨h₁.compatible h₃ h₄, h₂"
+   ],
+   [
+    30140,
+    "CategoryTheory.Functor.IsRightKanExtension.nonempty_isUniversal",
+    "field",
+    "ident",
+    "where\n  ⟦nonempty_isUniversal⟧ := ⟨IsTerminal.ofIso (x₃.isUniversalOfI"
+   ],
+   [
+    213200,
+    "Equiv.invFun",
+    "field",
+    "ident",
+    " x₅ := {\n    toFun := fun ⟨x₅, x₆⟩ ↦ ⟨x₅, x₆⟩\n    ⟦invFun⟧ := fun ⟨x₅, x₆⟩ ↦ ⟨⟨x₅, this x₅ x₆⟩, x₆"
+   ],
+   [
+    29005,
+    "Nat.zero",
+    "term",
+    "ident",
+    "     induction x₅ generalizing x₁ x₆ with\n      | ⟦zero⟧ =>\n          rw [map_id, id_comp]\n     "
+   ],
+   [
+    30042,
+    "CategoryTheory.Functor.IsCardinalAccessible.preservesColimitOfShape",
+    "field",
+    "ident",
+    "where\n  ⟦preservesColimitOfShape⟧ {x₇ _ _} := ⟨fun {x₈} ↦ ⟨fun {x₉} x₁₀ ↦"
+   ]
+  ],
+  "v5d|nondenoting:auxlocal": [
+   [
+    22154,
+    "Cardinal.preBeth_nat",
+    "auxlocal",
+    "ident",
+    " x₂ + 1 => by simp [Function.iterate_succ_apply', ⟦preBeth_nat⟧]"
+   ],
+   [
+    121519,
+    "List.Perm.kunion_left",
+    "auxlocal",
+    "Lean.Parser.Term.identProj",
+    " h₀\n  | x₅ :: x₆, _, _, h₁, h₀ => ((h₀.kerase h₁).⟦kunion_left⟧ x₆ <| h₁.kerase x₅.1).cons x₅"
+   ],
+   [
+    221639,
+    "ZFSet.rank_vonNeumann",
+    "auxlocal",
+    "ident",
+    "t_vonNeumann]) <| le_of_forall_lt fun x₁ h₀ ↦\n    ⟦rank_vonNeumann⟧ x₁ ▸ rank_lt_of_mem (vonNeumann_mem_of_"
+   ],
+   [
+    121356,
+    "List.Lex.imp",
+    "auxlocal",
+    "ident",
+    "| _, _, nil => nil\n  | _, _, cons h₁ => cons (⟦imp⟧ h₀ _ _ h₁)\n  | _, _, rel x₁ => rel (h₀ "
+   ],
+   [
+    206277,
+    "Submodule.span_pow",
+    "auxlocal",
+    "ident",
+    "one_set]\n  | x₄ + 1 => by rw [pow_succ, pow_succ, ⟦span_pow⟧ x₂ x₄, span_mul_span]"
+   ],
+   [
+    121279,
+    "List.IsChain.count_not_cons",
+    "auxlocal",
+    "Lean.Parser.Term.identProj",
+    "\n  | x₄, x₅ :: x₆, h₁ => by\n    grind [h₁.of_cons.⟦count_not_cons⟧]"
+   ],
+   [
+    201161,
+    "Stream'.Seq.dropn_add",
+    "auxlocal",
+    "ident",
+    "| 0 => rfl\n  | x₄ + 1 => congr_arg tail (⟦dropn_add⟧ x₁ _ x₄)"
+   ],
+   [
+    163543,
+    "PSet.rank_congr",
+    "auxlocal",
+    "ident",
+    "⟨x₃, h₃⟩ := h₀ x₂\n      exists x₃\n      rw [← h₂, ⟦rank_congr⟧ h₃]\n    · obtain ⟨x₃, h₃⟩ := h₁ x₂\n    "
+   ],
+   [
+    167942,
+    "Polynomial.degree_pow'",
+    "auxlocal",
+    "ident",
+    " h₀\n    rw [pow_succ, degree_mul' h₂, succ_nsmul, ⟦degree_pow'⟧ h₁]"
+   ],
+   [
+    162102,
+    "Ordnode.Balanced.dual",
+    "auxlocal",
+    "Lean.Parser.Term.identProj",
+    "size_dual, size_dual]; exact h₀.symm, h₂.dual, h₁.⟦dual⟧⟩"
+   ],
+   [
+    61793,
+    "ConGen.Rel.star",
+    "auxlocal",
+    "Lean.Parser.Term.identProj",
+    "₃ => by\n    rw [star_mul, star_mul]\n    exact (h₃.⟦star⟧ h₀).mul (h₂.star h₀)"
+   ],
+   [
+    170450,
+    "PosNum.add_succ",
+    "auxlocal",
+    "ident",
+    " _ => rfl\n  | bit1 x₃, bit1 x₂ => congr_arg bit1 (⟦add_succ⟧ x₃ x₂)"
+   ],
+   [
+    168057,
+    "Polynomial.dickson_two_one_eq_chebyshev_S",
+    "auxlocal",
+    "ident",
+    "ast_add, Nat.cast_two, Chebyshev.S_add_two,\n      ⟦dickson_two_one_eq_chebyshev_S⟧ (x₂ + 1), dickson_two_one_eq_chebyshev_"
+   ],
+   [
+    123175,
+    "List.rel_filter",
+    "auxlocal",
+    "ident",
+    " [filter_cons_of_neg h₃, filter_cons_of_neg this, ⟦rel_filter⟧ h₀ h₂]"
+   ],
+   [
+    228443,
+    "contMDiff_pow",
+    "auxlocal",
+    "ident",
+    "_const]\n  | x₈ + 1 => by simpa [pow_succ] using! (⟦contMDiff_pow⟧ _).mul contMDiff_id"
+   ],
+   [
+    122784,
+    "List.mem_or_mem_of_zipWith_swap_prod_ne",
+    "auxlocal",
+    "ident",
+    " _) (by rintro rfl; exact .head _)\n    else\n     (⟦mem_or_mem_of_zipWith_swap_prod_ne⟧ h₁).imp (.tail _) (.tail _)"
+   ],
+   [
+    182297,
+    "Relation.EqvGen.eqvGen_le",
+    "auxlocal",
+    "ident",
+    "ot_.refl _\n  | _, _, .symm _ _ h₁ => _root_.symm (⟦eqvGen_le⟧ h₀ _ _ h₁)\n  | _, _, .trans _ _ _ h₁ h₂"
+   ],
+   [
+    123520,
+    "List.tails_eq_inits",
+    "auxlocal",
+    "ident",
+    "| [] => by simp\n  | x₂ :: x₃ => by simp [⟦tails_eq_inits⟧ x₃]"
+   ],
+   [
+    181887,
+    "RegularExpression.map_map",
+    "auxlocal",
+    "ident",
+    "| char _ => rfl\n  | x₆ + x₇ => by simp only [map, ⟦map_map⟧]\n  | x₆ * x₇ => by simp only [map, map_"
+   ],
+   [
+    123552,
+    "List.tendsto_nhds",
+    "auxlocal",
+    "ident",
+    "=> by\n    rw [tendsto_cons_iff]; exact h₁ x₉ x₈ (@⟦tendsto_nhds⟧ _ _ _ h₀ h₁ x₉)"
+   ],
+   [
+    182298,
+    "Relation.EqvGen.eqvGen_mono",
+    "auxlocal",
+    "ident",
+    "h₁)\n  | _, _, .trans _ _ _ h₁ h₂ => .trans _ _ _ (⟦eqvGen_mono⟧ h₀ _ _ h₁) (eqvGen_mono h₀ _ _ h₂)\n  | "
+   ],
+   [
+    157924,
+    "ONote.oadd_mul_nfBelow",
+    "auxlocal",
+    "ident",
+    "ro\n  | oadd x₆ x₇ x₈, x₉, h₁ => by\n    have h₂ := ⟦oadd_mul_nfBelow⟧ h₀ h₁.snd\n    by_cases h₃ : x₆ = 0 <;> "
+   ],
+   [
+    153880,
+    "Nat.minSqFacAux_has_prop",
+    "auxlocal",
+    "ident",
+    "lt (by gcongr) (Nat.minFac_lemma x₀ x₁ h₃)\n      @⟦minSqFacAux_has_prop⟧ x₅ (x₁ + 2) (pos_of_dvd_of_pos h₉ h₀) ("
+   ],
+   [
+    122217,
+    "List.forall₂_drop",
+    "auxlocal",
+    "ident",
+    ", Forall₂.cons h₁ h₂ => by simp [And.intro h₁ h₂, ⟦forall₂_drop⟧ x₆]"
+   ],
+   [
+    69755,
+    "Denumerable.lower_raise",
+    "auxlocal",
+    "ident",
+    "=> by rw [raise, lower, Nat.add_sub_cancel_right, ⟦lower_raise⟧ x₃]"
+   ],
+   [
+    154383,
+    "Nat.prod_Icc_factorial",
+    "auxlocal",
+    "ident",
+    "torial_succ,\n      Ico_add_one_right_eq_Icc 1 x₂, ⟦prod_Icc_factorial⟧ x₂, superFactorial, factorial, mul_comm"
+   ],
+   [
+    154259,
+    "Nat.pow_succ_le_ascFactorial",
+    "auxlocal",
+    "ident",
+    "t.le_trans (Nat.pow_le_pow_left (le_succ x₀) x₂) (⟦pow_succ_le_ascFactorial⟧ x₀.succ x₂))"
+   ],
+   [
+    190143,
+    "Set.MapsTo.iterate",
+    "auxlocal",
+    "ident",
+    "| 0 => fun _ => id\n  | x₄ + 1 => (⟦MapsTo.iterate⟧ h₀ x₄).comp h₀"
+   ],
+   [
+    96299,
+    "Group.IsPerfect.lowerCentralSeries_eq_top",
+    "auxlocal",
+    "ident",
+    " + 1 =>\n    rw [Subgroup.lowerCentralSeries_succ, ⟦lowerCentralSeries_eq_top⟧, commutator_eq_self]"
+   ],
+   [
+    121977,
+    "List.dProdIndex_eq_map_sum",
+    "auxlocal",
+    "ident",
+    " match x₂ with\n  | [] => simp\n  | x₄::x₅ => simp [⟦List.dProdIndex_eq_map_sum⟧ x₅ x₃]"
+   ],
+   [
+    61769,
+    "Con.pow",
+    "auxlocal",
+    "ident",
+    ", x₅, x₆, h₀ => by simpa [pow_succ] using x₁.mul (⟦Con.pow⟧ x₁ x₇ h₀) h₀"
+   ],
+   [
+    94814,
+    "Function.iterate_invariant",
+    "auxlocal",
+    "ident",
+    "  | x₅ + 1 => by rwa [iterate_succ, ← comp_assoc, ⟦iterate_invariant⟧ h₀ x₅]"
+   ],
+   [
+    154637,
+    "Nat.succ_descFactorial",
+    "auxlocal",
+    "ident",
+    "ial_zero]\n  | x₂ + 1 => by\n    rw [descFactorial, ⟦succ_descFactorial⟧ _ x₂, descFactorial_succ, succ_sub_succ"
+   ],
+   [
+    195609,
+    "SetLike.pow_mem_graded",
+    "auxlocal",
+    "ident",
+    "_succ', succ_nsmul']\n    exact mul_mem_graded h₀ (⟦pow_mem_graded⟧ x₄ h₀)"
+   ],
+   [
+    154603,
+    "Nat.stirlingSecond_eq_zero_of_lt",
+    "auxlocal",
+    "ident",
+    "h₀ => by\n    simp only [stirlingSecond_succ_succ, ⟦stirlingSecond_eq_zero_of_lt⟧ (Nat.lt_of_succ_lt_succ h₀),\n      stir"
+   ],
+   [
+    241574,
+    "length_permsOfList",
+    "auxlocal",
+    "ident",
+    " => by\n    simp [Nat.factorial_succ, permsOfList, ⟦length_permsOfList⟧, succ_mul, add_comm]"
+   ],
+   [
+    178501,
+    "Rack.toEnvelGroup.mapAux.well_def",
+    "auxlocal",
+    "ident",
+    " _, _, PreEnvelGroupRel'.trans x₇ x₈ => Eq.trans (⟦well_def⟧ x₂ x₇) (well_def x₂ x₈)\n  | _, _, PreEn"
+   ],
+   [
+    93138,
+    "FreeGroup.Red.Step.diamond_aux",
+    "auxlocal",
+    "ident",
+    "=>\n    let ⟨h₁, h₂⟩ := List.cons.inj h₀\n    match ⟦Step.diamond_aux⟧ h₂ with\n    | Or.inl h₃ => Or.inl <| by"
+   ],
+   [
+    179917,
+    "Real.cos_pi_over_two_pow",
+    "auxlocal",
+    "ident",
+    "y\n    rw [pow_succ, div_mul_eq_div_div, cos_half, ⟦cos_pi_over_two_pow⟧ x₁, sqrtTwoAddSeries,\n      add_div_eq_"
+   ],
+   [
+    67408,
+    "ContinuousOn.iterate",
+    "auxlocal",
+    "Lean.Parser.Term.identProj",
+    "| 0 => continuousOn_id\n  | (x₄ + 1) => (h₀.⟦iterate⟧ h₁ x₄).comp h₀ h₁"
+   ],
+   [
+    153274,
+    "Nat.factorial_mul_descFactorial",
+    "auxlocal",
+    "ident",
+    "oc, Nat.mul_comm (x₂ - x₃)!,\n      Nat.mul_assoc, ⟦factorial_mul_descFactorial⟧ (Nat.succ_le_succ_iff.1 h₀), factorial_"
+   ],
+   [
+    224207,
+    "newton_seq_dist_to_a",
+    "auxlocal",
+    "ident",
+    "newton_seq_gen h₀) (x₅ + 1) - x₃‖ := by\n      rw [⟦newton_seq_dist_to_a⟧ (x₅ + 1) (succ_pos _)]; apply newton_se"
+   ],
+   [
+    157944,
+    "ONote.scale_eq_mul",
+    "auxlocal",
+    "ident",
+    "pr_inj.1 (by simp)]\n    · simp [h₁, Mul.mul, mul, ⟦scale_eq_mul⟧, (· * ·)]"
+   ],
+   [
+    178501,
+    "Rack.toEnvelGroup.mapAux.well_def",
+    "auxlocal",
+    "ident",
+    "r_mul x₉ x₁₀ => by\n    simp [toEnvelGroup.mapAux, ⟦well_def⟧ x₂ x₉, well_def x₂ x₁₀]\n  | _, _, congr"
+   ],
+   [
+    170473,
+    "PosNum.cmp_to_nat",
+    "auxlocal",
+    "ident",
+    "it1 x₂, bit1 x₃ => by\n    dsimp [cmp]\n    have := ⟦cmp_to_nat⟧ x₂ x₃; revert this; cases cmp x₂ x₃ <;>"
+   ],
+   [
+    168051,
+    "Polynomial.dickson_one_one_eq_chebyshev_C",
+    "auxlocal",
+    "ident",
+    "o,\n      dickson_one_one_eq_chebyshev_C (x₂ + 1), ⟦dickson_one_one_eq_chebyshev_C⟧ x₂]\n    push_cast\n    ring"
+   ],
+   [
+    2045,
+    "AddConGen.Rel.star",
+    "auxlocal",
+    "Lean.Parser.Term.identProj",
+    "tar_add, star_add]\n    exact (h₂.star h₀).add (h₃.⟦star⟧ h₀)"
+   ],
+   [
+    162156,
+    "Ordnode.Valid'.dual",
+    "auxlocal",
+    "ident",
+    "₃, h₄⟩, ⟨h₅, h₆, h₇⟩⟩ =>\n    let ⟨h₈, h₉, h₁₀⟩ := ⟦Valid'.dual⟧ ⟨h₁, h₃, h₆⟩\n    let ⟨h₁₁, h₁₂, h₁₃⟩ :="
+   ],
+   [
+    122566,
+    "List.length_destutter'_cotrans_ge",
+    "auxlocal",
+    "ident",
+    "eg =>\n        simp only [if_neg h₃]\n        exact ⟦length_destutter'_cotrans_ge⟧ h₁"
+   ],
+   [
+    170511,
+    "PosNum.to_nat_pos",
+    "auxlocal",
+    "ident",
+    "1 => Nat.zero_lt_one\n  | bit0 x₁ =>\n    let h₀ := ⟦to_nat_pos⟧ x₁\n    add_pos h₀ h₀\n  | bit1 x₂ => Nat"
+   ],
+   [
+    162197,
+    "Ordnode.all_dual",
+    "auxlocal",
+    "ident",
+    "₅ =>\n    ⟨fun ⟨h₀, h₁, h₂⟩ => ⟨all_dual.1 h₂, h₁, ⟦all_dual⟧.1 h₀⟩, fun ⟨h₂, h₁, h₀⟩ =>\n      ⟨all_d"
+   ],
+   [
+    166566,
+    "Polynomial.C_mul_X_pow_eq_monomial",
+    "auxlocal",
+    "ident",
+    "_\n  | x₃ + 1 => by\n    rw [pow_succ, ← mul_assoc, ⟦C_mul_X_pow_eq_monomial⟧, X, monomial_mul_monomial, mul_one]"
+   ],
+   [
+    121351,
+    "List.IsZeckendorfRep.sum_fib_lt",
+    "auxlocal",
+    "ident",
+    ").sum < fib x₄ + fib (x₄ - 1) := by gcongr; exact ⟦sum_fib_lt⟧ h₁.2 this\n      _ ≤ fib x₃ := by\n      "
+   ],
+   [
+    123530,
+    "List.takeI_nil",
+    "auxlocal",
+    "ident",
+    "| 0 => rfl\n  | _ + 1 => congr_arg (cons _) (⟦takeI_nil⟧ _)"
+   ],
+   [
+    121232,
+    "List.HasPeriod.getElem?_mod",
+    "auxlocal",
+    "Lean.Parser.Term.identProj",
+    "ave h₇ : x₃[(x₂ - x₁) % x₁]? = x₃[x₂ - x₁]? := h₀.⟦getElem?_mod⟧ x₁ (x₂ - x₁) x₃ h₆\n        rw [hasPerio"
+   ],
+   [
+    245982,
+    "nodup_permsOfList",
+    "auxlocal",
+    "ident",
+    "₀.of_cons\n    have h₂ : (permsOfList x₃).Nodup := ⟦nodup_permsOfList⟧ h₁\n    have h₃ : ∀ {x₄ : Perm x₀}, x₄ ∈"
+   ],
+   [
+    121440,
+    "List.Nodup.set",
+    "auxlocal",
+    "Lean.Parser.Term.identProj",
+    "h₃ => h₁ (h₃ ▸ mem_cons_self),\n        h₀.of_cons.⟦set⟧ (mt (mem_cons_of_mem _) h₁)⟩"
+   ],
+   [
+    157888,
+    "ONote.add_nfBelow",
+    "auxlocal",
+    "ident",
+    " | oadd x₃ x₄ x₅, x₆, h₁, h₀ => by\n    have h₂ := ⟦add_nfBelow⟧ (h₁.snd.mono <| le_of_lt h₁.lt) h₀\n    "
+   ],
+   [
+    154810,
+    "Nat.zero_ascFactorial",
+    "auxlocal",
+    "ident",
+    "ul]\n  | (x₁ + 1) => by\n    rw [ascFactorial_succ, ⟦zero_ascFactorial⟧ x₁, Nat.mul_zero]"
+   ],
+   [
+    183659,
+    "Ring.smeval_ascPochhammer_neg_add",
+    "auxlocal",
+    "ident",
+    "scPochhammer_succ_right, smeval_mul, ← add_assoc, ⟦smeval_ascPochhammer_neg_add⟧ x₀ x₂,\n      zero_mul]"
+   ]
+  ],
+  "v5d|pattern_rfl_with_ref": [
+   [
+    53797,
+    [
+     "Iff.intro"
+    ],
+    [
+     "term"
+    ],
+    "₁ =>\n    h₀ _ _ fun x₁₁ h₂ x₁₂ => by\n      obtain ⟦rfl⟧ := (ObjectProperty.singleton_iff _ _).1"
+   ],
+   [
+    53930,
+    [
+     "Iff.intro"
+    ],
+    [
+     "term"
+    ],
+    "₁ =>\n    h₀ _ _ fun x₁₁ h₂ x₁₂ => by\n      obtain ⟦rfl⟧ := (ObjectProperty.singleton_iff _ _).1"
+   ],
+   [
+    185001,
+    [
+     "Filter.HasBasis.mk"
+    ],
+    [
+     "term"
+    ],
+    " [true_and]\n    constructor\n    · rintro ⟨-, ⟨x₈, ⟦rfl⟧⟩, h₁⟩\n      use x₈\n      suffices h₂ : "
+   ],
+   [
+    213581,
+    [
+     "rfl"
+    ],
+    [
+     "term"
+    ],
+    ":=\n  ext (add_zero 0).symm ⟦rfl⟧"
+   ],
+   [
+    213586,
+    [
+     "rfl"
+    ],
+    [
+     "term"
+    ],
+    ":=\n  ext (smul_zero _).symm ⟦rfl⟧"
+   ],
+   [
+    197112,
+    [
+     "exists_prop",
+     "Iff.mpr"
+    ],
+    [
+     "term",
+     "term"
+    ],
+    "    intro x₇ x₈ h₀\n      obtain (⟨h₂, rfl⟩ | ⟨h₃, ⟦rfl⟧⟩) := h₀\n      · exact h₁ ⟨x₇, _⟩\n      "
+   ],
+   [
+    130021,
+    [
+     "Iff.intro"
+    ],
+    [
+     "term"
+    ],
+    "IsRestriction.exists_eq_delete, by rintro ⟨x₄, -, ⟦rfl⟧⟩; apply delete_isRestriction⟩"
+   ],
+   [
+    246423,
+    [
+     "Iff.intro"
+    ],
+    [
+     "term"
+    ],
+    ").1 <| h₀ ▸ associated_normalize _, by\n    rintro ⟦rfl⟧; exact normalize_zero⟩"
+   ],
+   [
+    56649,
+    [
+     "Iff.intro"
+    ],
+    [
+     "term"
+    ],
+    "act ⟨fun h₀ ↦ ⟨x₃, h₀.closure_eq⟩, by rintro ⟨x₄, ⟦rfl⟧⟩; exact x₁.isClosed_closure _⟩"
+   ],
+   [
+    123801,
+    [
+     "Iff.intro"
+    ],
+    [
+     "term"
+    ],
+    ":=\n  ⟨by\n    rintro ⟨x₄, rfl⟩\n    obtain ⟨x₇, x₈, ⟦rfl⟧⟩ := IsLocalization.exists_mk'_eq x₂ x₄\n"
+   ],
+   [
+    177433,
+    [
+     "Iff.intro"
+    ],
+    [
+     "term"
+    ],
+    "ing congr_arg length h₁).1 h₁,\n   by rintro ⟨rfl, ⟦rfl⟧⟩; rfl⟩"
+   ],
+   [
+    157036,
+    [
+     "Iff.intro"
+    ],
+    [
+     "term"
+    ],
+    " ⟨fun h₀ x₅ => h₀ (mk x₅), by rintro h₁ ⟨x₆, ⟨x₅, ⟦rfl⟧⟩⟩; exact h₁ x₅⟩"
+   ],
+   [
+    240034,
+    [
+     "And.intro",
+     "Exists.intro",
+     "And.intro"
+    ],
+    [
+     "term",
+     "term",
+     "term"
+    ],
+    " rfl⟩, fun x₉ ↦ by\n      rintro ⟨_, ⟨_, ⟨x₁₀, h₅, ⟦rfl⟧⟩, rfl⟩, x₁₁, h₆, h₇⟩\n      have := h₀.2"
+   ],
+   [
+    213574,
+    [
+     "rfl"
+    ],
+    [
+     "term"
+    ],
+    ":=\n  ext ⟦rfl⟧ <| by simp [snd_pow_eq_sum, List.map_co"
+   ],
+   [
+    63454,
+    [
+     "Iff.intro"
+    ],
+    [
+     "term"
+    ],
+    ":=\n  ⟨Rewrites.exists_parts, by rintro ⟨x₇, x₈, ⟦rfl⟧, rfl⟩; apply rewrites_of_exists_parts⟩"
+   ],
+   [
+    185974,
+    [
+     "Iff.intro"
+    ],
+    [
+     "term"
+    ],
+    ":=\n  ⟨by rintro ⟦rfl⟧; simp,\n    fun h₁ ↦ (existsUnique_of_le"
+   ],
+   [
+    61520,
+    [
+     "Iff.intro"
+    ],
+    [
+     "term"
+    ],
+    "_).1 h₆),\n        fun h₄ => by {\n          obtain ⟦rfl⟧ | rfl := h₄ <;> simpa [ComputablePred, "
+   ],
+   [
+    223444,
+    [
+     "Exists.intro",
+     "And.intro"
+    ],
+    [
+     "term",
+     "term"
+    ],
+    " by rintro rfl; simp at *)\n    (.inr <| by rintro ⟦rfl⟧; simp at *)).1 h₀⟩"
+   ],
+   [
+    150235,
+    [
+     "Iff.intro",
+     "And.intro"
+    ],
+    [
+     "term",
+     "term"
+    ],
+    "fun x₃ x₄ h₂ => by\n      obtain ⟨x₅, x₆, x₇, rfl, ⟦rfl⟧⟩ := exists_finset_rename₂ x₃ x₄\n      r"
+   ],
+   [
+    125040,
+    [
+     "Mathlib.Meta.NormNum.IsInt.mk"
+    ],
+    [
+     "term"
+    ],
+    ":= ⟨by\n  obtain ⟨⟨rfl⟩, ⟨⟦rfl⟧⟩⟩ := h₀, h₁\n  simp only [Nat.blt_eq] at"
+   ],
+   [
+    186407,
+    [
+     "Iff.intro"
+    ],
+    [
+     "term"
+    ],
+    "⟨(inv x₃).app _ x₄, by simpa⟩, by rintro ⟨x₄, h₀, ⟦rfl⟧⟩; simpa⟩"
+   ],
+   [
+    177433,
+    [
+     "Iff.intro"
+    ],
+    [
+     "term"
+    ],
+    "₀] using congr_arg length h₁).1 h₁,\n   by rintro ⟨⟦rfl⟧, rfl⟩; rfl⟩"
+   ],
+   [
+    122114,
+    [
+     "Iff.intro"
+    ],
+    [
+     "term"
+    ],
+    ":=\n  ⟨by rintro ⟦rfl⟧ _ _; rfl, ext_getElem?'⟩"
+   ],
+   [
+    179356,
+    [
+     "Iff.intro"
+    ],
+    [
+     "term"
+    ],
+    " contrapose!; exact Gamma_ne_zero, by rintro ⟨x₂, ⟦rfl⟧⟩; exact Gamma_neg_nat_eq_zero x₂⟩"
+   ],
+   [
+    51287,
+    [
+     "Iff.intro"
+    ],
+    [
+     "term"
+    ],
+    ", MonoOver.bot_left, comp_zero],\n   by\n    rintro ⟦rfl⟧\n    exact ⟨0, by simp⟩⟩"
+   ],
+   [
+    244610,
+    [
+     "Iff.intro"
+    ],
+    [
+     "term"
+    ],
+    "t h₀, eq_one_of_mul_left h₀⟩, by\n    rintro ⟨rfl, ⟦rfl⟧⟩\n    exact mul_one _⟩"
+   ],
+   [
+    216006,
+    [
+     "rfl"
+    ],
+    [
+     "term"
+    ],
+    ":=\n  ext ⟦rfl⟧"
+   ],
+   [
+    179671,
+    [
+     "Iff.intro"
+    ],
+    [
+     "term"
+    ],
+    ":= by\n  refine ⟨fun h₀ ↦ ?_, by rintro (rfl | ⟦rfl⟧) <;> simp⟩\n  contrapose! h₀\n  obtain h₁"
+   ],
+   [
+    85158,
+    [
+     "Iff.intro"
+    ],
+    [
+     "term"
+    ],
+    "=\n  ⟨CovBy.exists_finset_cons, by rintro ⟨x₄, h₁, ⟦rfl⟧⟩; exact covBy_cons _⟩"
+   ],
+   [
+    57370,
+    [
+     "CategoryTheory.IsSplitEpi.mk",
+     "Nonempty.intro"
+    ],
+    [
+     "term",
+     "term"
+    ],
+    "ojective.factorThru (𝟙 x₁) x₆) (by\n      rintro _ ⟦rfl⟧\n      apply (x₂.isZero_of_isStrictlyLE "
+   ],
+   [
+    192820,
+    [
+     "Iff.intro"
+    ],
+    [
+     "term"
+    ],
+    ":= by\n  refine\n    ⟨?_, by\n      rintro ⟨x₃, ⟦rfl⟧⟩\n      exact isAtom_singleton x₃⟩\n  rw "
+   ],
+   [
+    191026,
+    [
+     "Iff.intro"
+    ],
+    [
+     "term"
+    ],
+    ":=\n  ⟨CovBy.exists_set_insert, by rintro ⟨x₄, h₀, ⟦rfl⟧⟩; exact covBy_insert h₀⟩"
+   ],
+   [
+    68912,
+    [
+     "Iff.intro"
+    ],
+    [
+     "term"
+    ],
+    "m_coe_iff, mem_cons] at h₀ h₂\n    rcases h₀ with (⟦rfl⟧ | h₀) <;> rcases h₂ with (rfl | h₂)\n   "
+   ],
+   [
+    213575,
+    [
+     "rfl"
+    ],
+    [
+     "term"
+    ],
+    ":=\n  ext ⟦rfl⟧ (smul_zero x₃).symm"
+   ],
+   [
+    99787,
+    [
+     "Iff.intro"
+    ],
+    [
+     "term"
+    ],
+    ":= by\n  refine ⟨by rintro ⟦rfl⟧; simp, fun ⟨h₀, h₁⟩ ↦ ?_⟩\n  rw [← cance"
+   ],
+   [
+    73518,
+    [
+     "Iff.intro"
+    ],
+    [
+     "term"
+    ],
+    ":=\n  ⟨fun h₁ ↦ h₁.conj_eq, by rintro ⟦rfl⟧; exact .conjExponent h₀⟩"
+   ],
+   [
+    117079,
+    [
+     "Exists.intro",
+     "And.intro",
+     "rfl"
+    ],
+    [
+     "term",
+     "term",
+     "term"
+    ],
+    "l⟩)\n    exacts [⟨x₄, x₁₀, h₃, rfl⟩, ⟨x₇, x₁₀, h₃, ⟦rfl⟧⟩]"
+   ],
+   [
+    150897,
+    [
+     "dite"
+    ],
+    [
+     "term"
+    ],
+    "f_pos_left _ <| pos_iff_ne_zero.2 ?_\n      rintro ⟦rfl⟧\n      simp at h₃"
+   ],
+   [
+    152217,
+    [
+     "Iff.intro"
+    ],
+    [
+     "term"
+    ],
+    ":= by\n  refine ⟨?_, by rintro ⟦rfl⟧; rfl⟩\n  rintro ⟨x₂, rfl⟩\n  rcases prime"
+   ],
+   [
+    36553,
+    [
+     "CategoryTheory.Mono.mk"
+    ],
+    [
+     "term"
+    ],
+    "ullbackCone.IsLimit.lift' x₄ _ _ h₀ with ⟨_, rfl, ⟦rfl⟧⟩\n    rfl⟩"
+   ],
+   [
+    197112,
+    [
+     "exists_prop",
+     "Iff.mpr"
+    ],
+    [
+     "term",
+     "term"
+    ],
+    "sub := by\n      intro x₇ x₈ h₀\n      obtain (⟨h₂, ⟦rfl⟧⟩ | ⟨h₃, rfl⟩) := h₀\n      · exact h₁ ⟨x"
+   ],
+   [
+    53811,
+    [
+     "Iff.intro"
+    ],
+    [
+     "term"
+    ],
+    " h₁ =>\n    h₀ _ fun x₁₀ h₂ x₁₁ => by\n      obtain ⟦rfl⟧ := (ObjectProperty.singleton_iff _ _).1"
+   ],
+   [
+    122784,
+    [
+     "dite"
+    ],
+    [
+     "term"
+    ],
+    " (by simpa [h₁] using h₀)).imp\n        (by rintro ⟦rfl⟧; exact .head _) (by rintro rfl; exact ."
+   ],
+   [
+    146241,
+    [
+     "Subtype.mk"
+    ],
+    [
+     "term"
+    ],
+    "        rwa [← map_smulₛₗ, h₄]\n      obtain ⟨x₁₂, ⟦rfl⟧⟩ := h₁.surjective x₁₁\n      simpa only "
+   ],
+   [
+    103116,
+    [
+     "Iff.intro"
+    ],
+    [
+     "term"
+    ],
+    "urjective]\n  exact\n    ⟨by\n      rintro ⟨x₄, ⟨h₀, ⟦rfl⟧⟩⟩\n      exact h₀.1, fun h₀ => ⟨⟨x₄, 0⟩,"
+   ],
+   [
+    30063,
+    [
+     "CategoryTheory.Functor.IsCoverDense.mk"
+    ],
+    [
+     "term"
+    ],
+    "ata x₃ x₄ x₇).mem₀\n    rintro x₈ _ ⟨_, x₉, _, h₀, ⟦rfl⟧⟩\n    cases h₀\n    exact ⟨{ fac := rfl, "
+   ],
+   [
+    53763,
+    [
+     "Iff.intro"
+    ],
+    [
+     "term"
+    ],
+    " h₁ =>\n    h₀ _ fun x₁₀ h₂ x₁₁ => by\n      obtain ⟦rfl⟧ := (ObjectProperty.singleton_iff _ _).1"
+   ],
+   [
+    216057,
+    [
+     "Iff.intro"
+    ],
+    [
+     "term"
+    ],
+    ":=\n  ⟨by rintro ⟨x₆, ⟦rfl⟧⟩; exact ⟨x₆, by simp⟩, by intro ⟨x₆, h₀"
+   ],
+   [
+    186109,
+    [
+     "Iff.intro"
+    ],
+    [
+     "term"
+    ],
+    "plex h₁).unique h₂ (h₀.δ_index h₁),\n    by rintro ⟦rfl⟧; apply δ_index⟩"
+   ],
+   [
+    56162,
+    [
+     "WellFounded.intro"
+    ],
+    [
+     "term"
+    ],
+    "\n    refine fun x₄ => ⟨x₄, ?_⟩\n    rintro x₆ ⟨x₂, ⟦rfl⟧, _⟩\n    exact h₀ x₂⟩"
+   ],
+   [
+    249851,
+    [
+     "Iff.intro"
+    ],
+    [
+     "term"
+    ],
+    ":= by\n  refine ⟨fun h₄ ↦ ?_, by rintro ⟨rfl, ⟦rfl⟧⟩; rfl⟩\n  simp only [eq_iff_le_not_lt, h"
+   ],
+   [
+    186242,
+    [
+     "Nonempty.intro"
+    ],
+    [
+     "term"
+    ],
+    "_iff]\n        apply x₄.isPushout_aux₁)\n    obtain ⟦rfl⟧ := x₀.unique_nonDegenerate_map (x := (("
+   ],
+   [
+    178956,
+    [
+     "Iff.intro"
+    ],
+    [
+     "term"
+    ],
+    ":= by\n  refine ⟨by rintro ⟨x₃, ⟦rfl⟧⟩; simp, ?_⟩\n  rw [Polynomial.natDegree_"
+   ],
+   [
+    108200,
+    [
+     "Exists.intro",
+     "And.intro"
+    ],
+    [
+     "term",
+     "term"
+    ],
+    "e_singleton x₆, fun x₈ h₁ ↦ h₁ ▸ x₇, by rintro x₆ ⟦rfl⟧; simpa, by simp⟩"
+   ],
+   [
+    244705,
+    [
+     "Iff.intro"
+    ],
+    [
+     "term"
+    ],
+    "htStrictMono x₀\n  refine ⟨fun h₂ ↦ ?_, by rintro ⟨⟦rfl⟧, rfl⟩; rfl⟩\n  simp only [eq_iff_le_not_"
+   ],
+   [
+    244705,
+    [
+     "Iff.intro"
+    ],
+    [
+     "term"
+    ],
+    "ictMono x₀\n  refine ⟨fun h₂ ↦ ?_, by rintro ⟨rfl, ⟦rfl⟧⟩; rfl⟩\n  simp only [eq_iff_le_not_lt, h"
+   ],
+   [
+    241133,
+    [
+     "Iff.intro"
+    ],
+    [
+     "term"
+    ],
+    ":=\n  ⟨exists_one_le_mul_of_le, by rintro ⟨x₄, h₀, ⟦rfl⟧⟩; exact le_mul_of_one_le_right' h₀⟩"
+   ],
+   [
+    112527,
+    [
+     "Iff.intro"
+    ],
+    [
+     "term"
+    ],
+    ":=\n  ⟨h₀.dvd_of_pow_eq_one x₃, by\n    rintro ⟨x₄, ⟦rfl⟧⟩; simp only [pow_mul, h₀.pow_eq_one, on"
+   ],
+   [
+    36581,
+    [
+     "CategoryTheory.Epi.mk"
+    ],
+    [
+     "term"
+    ],
+    "outCocone.IsColimit.desc' x₄ _ _ h₀ with ⟨_, rfl, ⟦rfl⟧⟩\n    rfl⟩"
+   ],
+   [
+    197920,
+    [
+     "Iff.intro"
+    ],
+    [
+     "term"
+    ],
+    "x₆.support ↔ x₄ ∈ x₆.support :=\n      ⟨by rintro (⟦rfl⟧ | h₀) <;> simp [*], by simp +contextual"
+   ]
+  ],
+  "v5d|denoting:D_notation_token": [
+   [
+    8744,
+    "Filter.atTop",
+    "term",
+    "term",
+    "ident",
+    "> ‖x₁₀ (x₅ x₉ x₁₃) - x₁₀ (x₄ x₉ * x₁₃)‖)\n      ≤ᶠ[⟦atTop⟧] fun (x₁₃ : ℕ) => ‖(x₄ x₉) ^ (p x₃ x₄) "
+   ],
+   [
+    147155,
+    "Prod.fst",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "x₁.2))\n      (comap (fun x₂ : x₀ᵐᵒᵖ × x₀ᵐᵒᵖ => x₂.⟦1⟧⁻¹ * x₂.2) (𝓝 1))\n    = comap (fun x₂ : "
+   ],
+   [
+    222989,
+    "Prod.fst",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "x₂\n        _ ≤ ‖x₇.1‖ * ‖x₁ - algebraMap ℝ x₀ (x₇.⟦1⟧⁻¹ * x₇.2)‖ := by gcongr; exact h₁ _\n   "
+   ],
+   [
+    95556,
+    "GenContFract.IntFractPair.fr",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    " some x₄ ∧ x₄.fr ≠ 0\n        ∧ IntFractPair.of x₄.⟦fr⟧⁻¹ = x₃ :=\n    succ_nth_stream_eq_some_i"
+   ],
+   [
+    203152,
+    "Prod.snd",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    " x₁ × x₂ ≃ x₂ × x₁ :=\n    Equiv.mk (fun x₄ => ⟨x₄.⟦2⟧⁻¹, x₄.1⁻¹⟩) (fun x₄ => ⟨x₄.2⁻¹, x₄.1⁻¹⟩"
+   ],
+   [
+    1362,
+    "MeasureTheory.MeasureSpace.volume",
+    "term",
+    "term",
+    "ident",
+    "d]\n      have h₆ : ∀ x₅, (x₄ x₅ +ᵥ x₃ : Set _) =ᵐ[⟦volume⟧] x₃ := fun x₅ => by\n        rw [vadd_eq"
+   ],
+   [
+    95566,
+    "GenContFract.IntFractPair.fr",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "ef] using h₁\n    rwa [← this]\n  exact floor_le x₃.⟦fr⟧⁻¹"
+   ],
+   [
+    8563,
+    "IsUnit.unit",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "\n  ext x₄; simpa [smul_eq_map, map_top] using ⟨h₀.⟦unit⟧⁻¹ • x₄, smul_inv_smul h₀.unit _⟩"
+   ],
+   [
+    95571,
+    "GenContFract.IntFractPair.fr",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "_eq_some_iff.1 h₆\n  let x₁₁ := x₅.b * (x₆.b + x₁₀.⟦fr⟧⁻¹ * x₅.b)\n                             "
+   ],
+   [
+    224063,
+    "Filter.atTop",
+    "term",
+    "term",
+    "ident",
+    "e h₉ : (deriv fun x₆ : ℝ ↦ ‖(x₆ : ℂ) ^ (-x₂)‖) =ᶠ[⟦atTop⟧] fun x₆ ↦ -x₂.re * x₆ ^ (-(x₂.re + 1)) "
+   ],
+   [
+    8743,
+    "Filter.atTop",
+    "term",
+    "term",
+    "ident",
+    " 2) := by simp_rw [mul_div, mul_one]\n        _ =Θ[⟦atTop⟧] fun (x₁₃ : ℕ) => (x₄ x₉) ^ (p x₃ x₄) *"
+   ],
+   [
+    8744,
+    "Filter.atTop",
+    "term",
+    "term",
+    "ident",
+    " (x₄ x₉ * x₁₃) - ε x₁₃)‖ :=\n        h₅\n      _ =ᶠ[⟦atTop⟧] fun (x₁₃ : ℕ) => (x₄ x₉) ^ (p x₃ x₄) *"
+   ],
+   [
+    131837,
+    "MeasureTheory.FiniteMeasure.mass",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "N h₁]\n  have h₇ :\n    Tendsto (fun x₈ ↦ (⟨(x₅ x₈).⟦mass⟧⁻¹, (x₅ x₈).testAgainstNN x₆⟩ : ℝ≥0 × ℝ≥"
+   ],
+   [
+    139279,
+    "Prod.fst",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "uffices map (fun x₃ : x₀ × x₀ => (x₃.2 * x₃.1, x₃.⟦1⟧⁻¹)) (x₁.prod x₁) (x₂⁻¹ ×ˢ x₂⁻¹) = 0 by\n"
+   ],
+   [
+    95661,
+    "GenContFract.IntFractPair.fr",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "                 \n    replace h₁ : x₁ = (x₁₂ + x₃.⟦fr⟧⁻¹ * x₁₀) / (x₁₃ + x₃.fr⁻¹ * x₁₁) := by\n"
+   ],
+   [
+    239431,
+    "Filter.atTop",
+    "term",
+    "term",
+    "ident",
+    "  have h₃ : (fun x₆ ↦ (x₆ : x₀) ^ x₁ : ℕ → x₀) =o[⟦atTop⟧] fun x₆ ↦ (x₃ / ‖x₂‖) ^ x₆ :=\n    isLit"
+   ],
+   [
+    141700,
+    "Complex.im",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "ul_eq_mul]\n    fin_cases x₈\n    · change (x₀ : ℂ).⟦im⟧⁻¹ * (x₄ x₇).im = x₇ 0\n      rw [h₀, add"
+   ],
+   [
+    209490,
+    "Filter.atTop",
+    "term",
+    "term",
+    "ident",
+    " x₅.replaceFun x₆ ∧ x₅.Approximates ∧ x₅.toFun =ᶠ[⟦atTop⟧] x₆\n  apply Approximates.coind x₄ ⟨x₂, "
+   ],
+   [
+    105689,
+    "IntermediateField.Lifts.carrier",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "x₇.carrier x₂ := x₇.emb.toAlgebra\n  let x₁₀ := x₇.⟦carrier⟧⟮x₉⟯ →ₐ[x₇.carrier] x₂\n  have := finiteD"
+   ],
+   [
+    169546,
+    "Ideal.ResidueField",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    ", Ideal.mem_map_C_iff] using! h₁ h₃\n  let x₆ : x₄.⟦ResidueField⟧[X] ≃ₐ[x₄.ResidueField] x₄.Fiber x₁ :=\n "
+   ],
+   [
+    87007,
+    "Prod.snd",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "Prod.exists]\n  refine ⟨fun h₁ => ⟨x₁₀.1.1 * x₁₀.2.⟦2⟧⁻¹, _, _, h₁.1, by simp [x₂, mul_right_c"
+   ],
+   [
+    111637,
+    "IsUnit.unit",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    ":= by\n  rw [← Units.isUnit_mul_units _ h₁.⟦unit⟧⁻¹, add_mul, IsUnit.mul_val_inv]\n  repla"
+   ],
+   [
+    8723,
+    "Filter.atTop",
+    "term",
+    "term",
+    "ident",
+    "    (fun x₃ => x₀ * x₃ ^ (x₀ - 1) * (1 - ε x₃)) ~[⟦atTop⟧] fun x₃ => x₀ * x₃ ^ (x₀ - 1) * 1 :=\n  "
+   ],
+   [
+    8743,
+    "Filter.atTop",
+    "term",
+    "term",
+    "ident",
+    "Top (p x₃ x₄)) (isBigO_refl _ _)\n            _ =O[⟦atTop⟧] fun x₁₁ => x₁₁ ^ ((p x₃ x₄) - 1) * 1 :"
+   ],
+   [
+    184791,
+    "IsUnit.unit",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    " at h₂ h₃\n  refine ⟨(isUnit_of_map_unit x₂ x₅ h₃).⟦unit⟧⁻¹ * x₄, ?_⟩\n  apply h₃.mul_right_inject"
+   ],
+   [
+    168776,
+    "IsUnit.unit",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "simp [h₁])\n    exact ⟨C (h₂.unit⁻¹).1 * x₃, C (h₂.⟦unit⟧⁻¹).1 * x₄, by simp only [mul_assoc, ← m"
+   ],
+   [
+    109967,
+    "Polynomial.leadingCoeff",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "x₅ : x₀[X], x₅.map (algebraMap x₀ x₁) = x₃ * C x₃.⟦leadingCoeff⟧⁻¹ by\n    obtain ⟨x₅, h₄⟩ := h₃\n    use "
+   ],
+   [
+    101699,
+    "Filter.atTop",
+    "term",
+    "term",
+    "ident",
+    " rw [h]\n    have : (fun x₄ ↦ F_nat 0 0 x₄ - 1) =O[⟦atTop⟧] fun x₄ ↦ rexp (-π * x₄) / (1 - rexp (-"
+   ],
+   [
+    8735,
+    "Filter.atTop",
+    "term",
+    "term",
+    "ident",
+    "₁₀) ^ 2) := by simp_rw [← mul_div_assoc]\n    _ =Θ[⟦atTop⟧] fun (x₁₀ : ℕ) => 1 / (log x₁₀) ^ 2 := "
+   ],
+   [
+    10298,
+    "IsUnit.unit",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    ": x₄.jacobiMatrix.det * x₄.σ ↑(x₄.jacobian_isUnit.⟦unit⟧⁻¹) - 1 ∈ x₄.ker := by\n    simp [PreSubm"
+   ],
+   [
+    197786,
+    "SimpleGraph.Walk.support",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "cle_iff h₃ |>.mpr ⟨h₁, fun h₄ ↦ ?_⟩\n    have : x₃.⟦support⟧[0] = x₃.support[x₃.length - 1] := by\n  "
+   ],
+   [
+    8743,
+    "Filter.atTop",
+    "term",
+    "term",
+    "ident",
+    "w [norm_sub_rev]; exact le_norm_self _\n      _ ≤ᶠ[⟦atTop⟧] fun (x₁₃ : ℕ) => ‖(x₄ x₉) ^ (p x₃ x₄) "
+   ],
+   [
+    147157,
+    "Prod.fst",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "₂.1⁻¹) (𝓝 1))\n    = comap (fun x₂ : x₀ × x₀ => x₂.⟦1⟧⁻¹ * x₂.2) (𝓝 1)\n  have : 𝓝 (1 : x₀) = c"
+   ],
+   [
+    244208,
+    "Polynomial.leadingCoeff",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "_of_monic\n  · exact Associated.irreducible ⟨⟨C x₃.⟦leadingCoeff⟧⁻¹, C x₃.leadingCoeff,\n      by rwa [← C"
+   ],
+   [
+    141697,
+    "ModularGroup.T",
+    "term",
+    "term",
+    "ident",
+    "textual [-sl_moeb, or_imp, this]\n    rw [mul_smul ⟦T⟧⁻¹, inv_smul_eq_iff, ← eq_inv_smul_iff ("
+   ],
+   [
+    94886,
+    "Filter.atTop",
+    "term",
+    "term",
+    "ident",
+    ":= by\n  have h₀ : (fun x₂ ↦ log x₂ - log ‖x₁‖) =Θ[⟦atTop⟧] log :=\n    (IsEquivalent.sub_isLittleO"
+   ],
+   [
+    209669,
+    "Filter.atTop",
+    "term",
+    "term",
+    "ident",
+    "ave h₂ : Real.log ∘ toFun (x₀ :: x₁) (x₂ :: x₃) ~[⟦atTop⟧]\n      x₀ • Real.log ∘ x₂ :=\n    (toLog"
+   ],
+   [
+    8744,
+    "Filter.atTop",
+    "term",
+    "term",
+    "ident",
+    "> x₁₀ (x₅ x₉ x₁₃) - x₁₀ (x₄ x₉ * x₁₃))\n      _ =O[⟦atTop⟧] fun x₁₃ => (deriv x₁₀ x₁₃) * (x₅ x₉ x₁"
+   ],
+   [
+    168662,
+    "IsUnit.unit",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "\n  obtain ⟨x₄, x₅, h₂⟩ := h₁\n  let x₆ : x₀ := ↑h₀.⟦unit⟧⁻¹\n  have : natDegree (x₄ * x₁) = natDeg"
+   ],
+   [
+    238537,
+    "Filter.atTop",
+    "term",
+    "term",
+    "ident",
+    " (x₁.comp (ContinuousMap.mk _ continuous_neg)) =O[⟦atTop⟧] fun x₈ : ℝ => |x₈| ^ (-x₂) := by\n    c"
+   ],
+   [
+    239429,
+    "Filter.atTop",
+    "term",
+    "term",
+    "ident",
+    "    gcongr\n        exact le_max_left _ _\n    _ =o[⟦atTop⟧] fun x₅ => (x₅ ^ (x₀ / x₄)) ^ x₄ :=\n   "
+   ],
+   [
+    168768,
+    "IsUnit.unit",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "it⁻¹] at h₁\n    have : h₀.unit⁻¹ • (x₁ * x₂) = h₀.⟦unit⟧⁻¹ • x₁ * x₂ := by\n      ext\n      simp "
+   ],
+   [
+    203152,
+    "Prod.snd",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "iv.mk (fun x₄ => ⟨x₄.2⁻¹, x₄.1⁻¹⟩) (fun x₄ => ⟨x₄.⟦2⟧⁻¹, x₄.1⁻¹⟩)\n      (fun x₄ => Prod.ext ("
+   ],
+   [
+    8734,
+    "Filter.atTop",
+    "term",
+    "term",
+    "ident",
+    " => deriv (fun x₅ => x₅ ^ x₀ * (1 - ε x₅)) x₄) =Θ[⟦atTop⟧] fun x₅ => x₀ * x₅ ^ (x₀ - 1) :=\n      "
+   ],
+   [
+    8648,
+    "Filter.atTop",
+    "term",
+    "term",
+    "ident",
+    "=>\n        have h₄ : (fun x₃ => x₀ x₃ * x₁ x₃) =ᶠ[⟦atTop⟧] fun x₃ => -|x₀ x₃| * |x₁ x₃| := by\n   "
+   ],
+   [
+    229011,
+    "Prod.fst",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "at x₁₂)\n  have h₆ : ∀ x₁₁, { x₁₅ : x₀ × x₀ | ‖x₁₅.⟦1⟧⁻¹ * x₁₅.2‖ < x₃ (x₁₁ + 1) } ∈ 𝓤 x₀ := f"
+   ],
+   [
+    8708,
+    "Filter.atTop",
+    "term",
+    "term",
+    "ident",
+    " (fun x₄ => x₄ ^ x₀ * (1 + ε x₄)) x₃‖)\n        =ᶠ[⟦atTop⟧] fun x₄ => x₄⁻¹ / (log x₄ ^ 2) := by\n  "
+   ],
+   [
+    145408,
+    "IsUnit.unit",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "₂, h₂⟩ := h₁\n    use Finsupp.single x₁₂ ((h₀ x₁₂).⟦unit⟧⁻¹ • x₆), 0\n    constructor\n    · simp o"
+   ],
+   [
+    92060,
+    "Composition.blocks",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "tain ⟨x₉, h₃⟩ : ∃ (x₉ : Fin x₇.blocks.length), x₇.⟦blocks⟧[x₉] = x₈ :=\n      List.get_of_mem h₁\n  "
+   ],
+   [
+    8722,
+    "Filter.atTop",
+    "term",
+    "term",
+    "ident",
+    "   (fun x₃ => -(x₃ ^ (x₀ - 1) / (log x₃ ^ 2))) =o[⟦atTop⟧] fun x₃ => x₃ ^ (x₀ - 1) / 1 := by\n    "
+   ],
+   [
+    18380,
+    "Besicovitch.TauPackage.τ",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "ans x₂.one_lt_tau) (x₂.rpos _)) h₂\n  have h₄ : x₂.⟦τ⟧⁻¹ * x₂.R x₂.lastStep < x₂.R x₂.lastStep"
+   ],
+   [
+    203152,
+    "Prod.fst",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "un x₄ => ⟨x₄.2⁻¹, x₄.1⁻¹⟩) (fun x₄ => ⟨x₄.2⁻¹, x₄.⟦1⟧⁻¹⟩)\n      (fun x₄ => Prod.ext (inv_inv "
+   ],
+   [
+    140077,
+    "ENNReal.toReal",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "_zero.bddAbove_range_of_cofinite\n    use x₁₀ ^ x₄.⟦toReal⟧⁻¹\n    rintro x₉ ⟨x₈, rfl⟩\n    have : 0 "
+   ],
+   [
+    111637,
+    "IsUnit.unit",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    " refine IsNilpotent.isUnit_one_add ?_\n  exact (h₁.⟦unit⟧⁻¹.isUnit.isNilpotent_mul_unit_of_commut"
+   ],
+   [
+    62847,
+    "ContDiffBump.rIn",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    " : x₁ =>\n    ((x₆ x₈).rOut / (x₆ x₈).rIn, (x₆ x₈).⟦rIn⟧⁻¹ • (x₄ x₈ - x₃ x₈))) x₅ x₈\n  refine (("
+   ],
+   [
+    223293,
+    "Prod.snd",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    ": (1 / 2 : ℚ) * #x₁ < #{x₃ ∈ x₁ ×ˢ x₁ | x₃.1 * x₃.⟦2⟧⁻¹ = x₂} := by\n    convert! lt_card_mul_"
+   ],
+   [
+    170712,
+    "IsUnit.unit",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    ") - (x₁.trunc x₈ : x₀⟦X⟧) * x₁₀ * h₀.isUnit_shift.⟦unit⟧⁻¹ := by\n      trans x₇ + x₁ * (x₆ - x₁₁"
+   ],
+   [
+    198409,
+    "SimpleGraph.Walk.support",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    " ⟨x₆, x₇, h₂, h₃⟩ := h₁\n    refine ⟨⟨⟨fun x₂ ↦ x₇.⟦support⟧[x₂.succ]'(?_), ?_⟩, ?_⟩⟩\n    · grind [h"
+   ],
+   [
+    102685,
+    "RelSeries.toList",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "em_zero_eq_head, Ideal.under_def]\n      have : x₂.⟦toList⟧[0] = (PrimeSpectrum.comap (algebraMap x"
+   ],
+   [
+    112065,
+    "IsUnit.unit",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "s.unit (by simpa using h₈) ?_\n  have : -1 + ↑this.⟦unit⟧⁻¹ = -this.unit⁻¹ * x₇ := by\n    trans t"
+   ]
+  ],
+  "v5d|nondenoting:option": [
+   [
+    13858,
+    "Lean.Meta.ApplyConfig.allowSynthFailures",
+    "term",
+    "ident",
+    "e.Γ.rightOp).leftOp.obj x₁₂) := by\n        apply +⟦allowSynthFailures⟧ Scheme.component_nontrivial\n        sim"
+   ],
+   [
+    16858,
+    "ArithmeticFunction.zeta_apply",
+    "term",
+    "ident",
+    "Coe_apply, coe_mul, one_eq_delta, LSeries_delta, -⟦zeta_apply⟧]"
+   ],
+   [
+    154536,
+    "Lean.Grind.Config.mbtc",
+    "term",
+    "ident",
+    "                                    \n        lia +⟦mbtc⟧\n    _ = 6 * (x₀ + 2).smallSchroder +\n  "
+   ],
+   [
+    70008,
+    "Lean.Meta.Simp.Config.contextual",
+    "term",
+    "ident",
+    "refix_iff_eq_take, h₀] using h₁\n  mpr := by simp +⟦contextual⟧ [pullSub]"
+   ],
+   [
+    27930,
+    "Lean.Meta.DSimp.Config.instances",
+    "term",
+    "ident",
+    ":= by\n  dsimp +⟦instances⟧ only [id]"
+   ],
+   [
+    121448,
+    "Lean.Meta.Simp.Config.contextual",
+    "term",
+    "ident",
+    "fun h₂ => (nodup_cons.1 h₀).1 (h₂ ▸ h₁)\n    simp +⟦contextual⟧ [List.mem_filter, this, h₁]"
+   ],
+   [
+    147978,
+    "Lean.Meta.Simp.Config.contextual",
+    "term",
+    "ident",
+    ":=\n  Multiset.induction_on x₃ (by simp) (by simp +⟦contextual⟧)"
+   ],
+   [
+    165312,
+    "Complex.I",
+    "term",
+    "ident",
+    ":= by\n  suffices ‖x₄ (x₅ * I * -⟦I⟧)‖ ≤ x₃ by simpa [mul_assoc] using this\n"
+   ],
+   [
+    168988,
+    "Lean.Meta.Simp.Config.contextual",
+    "term",
+    "ident",
+    "ial.induction_on x₃ (by simp)\n    (by\n      simp +⟦contextual⟧ only [Polynomial.map_add, add_comp, for"
+   ],
+   [
+    29126,
+    "CategoryTheory.Functor.OplaxRightLinear.δᵣ_associativity",
+    "term",
+    "ident",
+    ":= by\n  simpa [-⟦δᵣ_associativity⟧, -δᵣ_associativity_assoc] using\n    x₂."
+   ],
+   [
+    181669,
+    "Module.finrank",
+    "term",
+    "ident",
+    "       zero_lt_one |>.comp h₂ |>.const_mul (π ^ (-⟦finrank⟧ ℝ x₀ / 2 : ℝ))\n      rw [mul_zero] at h"
+   ],
+   [
+    9546,
+    "Lean.Meta.Simp.Config.instances",
+    "term",
+    "ident",
+    "liftₐ_apply, Ideal.Quotient.lift_mk]\n    simp_rw +⟦instances⟧ [RingHom.coe_coe]\n    rw [h₇]\n    apply"
+   ],
+   [
+    205589,
+    "Lean.Meta.Simp.Config.contextual",
+    "term",
+    "ident",
+    "x₄ h₁ x₃ _ ↦ ⟨⟨x₄, h₁⟩ ⊗ₜ x₃, by simp⟩) (by simp +⟦contextual⟧ [add_mem])\n  rintro _ ⟨x₅, rfl⟩\n  exact"
+   ],
+   [
+    181640,
+    "Mathlib.Tactic.Linarith.LinarithConfig.splitNe",
+    "term",
+    "ident",
+    ") (by simp [h₀, neg_eq_iff_eq_neg]) (by linarith +⟦splitNe⟧)).congr (by simp)\n  wlog hb₁ : 1 < x₀ g"
+   ],
+   [
+    180247,
+    "Inner.inner",
+    "term",
+    "ident",
+    "tion_eq_integral x₄ h₀ h₁ _\n  _ = ∫ x₈, ∫ x₉, 𝐞 (-⟦inner⟧ ℝ x₈ x₇) • 𝐞 (-inner ℝ x₉ x₇) • x₄ (x₅ "
+   ],
+   [
+    140431,
+    "Lean.Meta.Simp.Config.contextual",
+    "term",
+    "ident",
+    " x₂)).mem_nhds h₀)\n  exact ⟨x₄, fun h₂ ↦ by simp +⟦contextual⟧ [h₂, ← exists_prop, mem_of_mem_nhds] at"
+   ],
+   [
+    123022,
+    "Lean.Meta.Simp.Config.contextual",
+    "term",
+    "ident",
+    " ↔ ∀ x₆, x₆ ≠ x₃ → x₆ ≠ x₂ → x₆ ∉ x₁ by\n    simp +⟦contextual⟧ [count_replicate, h₀, this, count_eq_ze"
+   ],
+   [
+    39099,
+    "Lean.Meta.ApplyConfig.allowSynthFailures",
+    "term",
+    "ident",
+    "where\n  preserves _ := by\n    apply +⟦allowSynthFailures⟧ preservesColimitsOfShape_unop\n    exact"
+   ],
+   [
+    15073,
+    "Lean.Meta.ApplyConfig.allowSynthFailures",
+    "term",
+    "ident",
+    "\n    simp only [CommRingCat.hom_ofHom]\n    apply +⟦allowSynthFailures⟧ h₁\n    exact h₃ x₂₅\n  · introv h₅ h₆ x₂"
+   ],
+   [
+    83606,
+    "AList.entries_insert",
+    "term",
+    "ident",
+    "entries_insert_of_notMem (mt mem_toFinmap.1 h₀), -⟦entries_insert⟧]"
+   ],
+   [
+    165510,
+    "Lean.Meta.Simp.Config.unfoldPartialApp",
+    "term",
+    "ident",
+    ":= by\n  simp +⟦unfoldPartialApp⟧ [← iInf_subtype'', ← induced_precomp' ("
+   ],
+   [
+    224112,
+    "Lean.Meta.Simp.Config.contextual",
+    "term",
+    "ident",
+    "_eventually_cofinite.mp <| .of_forall <| by simp +⟦contextual⟧"
+   ],
+   [
+    53946,
+    "Lean.Meta.ApplyConfig.allowSynthFailures",
+    "term",
+    "ident",
+    "ducts]\n  dsimp only [pointwiseCocone_pt]\n  apply +⟦allowSynthFailures⟧ comp_preservesFiniteProducts\n  have : ∀"
+   ],
+   [
+    30808,
+    "CategoryTheory.Functor.pointwiseRightKanExtensionCompIsoOfPreserves_hom_fac",
+    "term",
+    "ident",
+    ":= by\n  simpa [-⟦pointwiseRightKanExtensionCompIsoOfPreserves_hom_fac⟧] using\n    NatTrans.congr_app (pointwis"
+   ],
+   [
+    223750,
+    "RootPairing.indexNeg_neg",
+    "term",
+    "ident",
+    "x₁₂ := by rw [h₉, h₄]; module\n          simp [e, -⟦indexNeg_neg⟧, h₉, mul_add]\n        · replace h₉ : x₄"
+   ],
+   [
+    7369,
+    "Lean.Parser.Tactic.DecideConfig.revert",
+    "term",
+    "ident",
+    "e h₀ : x₄.rev = Fin.succAbove x₄ x₅ := by decide +⟦revert⟧\n  simp [h₀, faceOpposite_point_eq_point"
+   ],
+   [
+    60107,
+    "Complex.log",
+    "term",
+    "ident",
+    "sDerivAt (fun x₁ : ℂ ↦ 2 * (2 * π : ℂ) ^ (-x₁)) (-⟦log⟧ (2 * π) / π) 1 := by\n    have := (hasDe"
+   ],
+   [
+    178272,
+    "RCLike.I",
+    "term",
+    "ident",
+    "this)]\n    convert! norm_le_re_iff_eq_norm (z := -⟦I⟧ * x₁) using 2\n    all_goals simp [neg_m"
+   ],
+   [
+    177707,
+    "Mathlib.Tactic.Push.Config.distrib",
+    "term",
+    "ident",
+    ":= by\n  classical\n  contrapose! +⟦distrib⟧\n  rw [mk_le_mk, comm_of (· ≈ ·)]"
+   ],
+   [
+    144155,
+    "Lean.Meta.Simp.Config.contextual",
+    "term",
+    "ident",
+    "_tail h₀\n  · revert h₀; cases x₆.toList <;> simp +⟦contextual⟧"
+   ],
+   [
+    115433,
+    "LaurentPolynomial.single_eq_C_mul_T",
+    "term",
+    "ident",
+    " · ext x₃\n    have : x₃ ≠ x₁ := by lia\n    simp [-⟦single_eq_C_mul_T⟧, single_eq_of_ne this]"
+   ],
+   [
+    41168,
+    "CategoryTheory.MonoidalCategory.tensor_obj",
+    "term",
+    "ident",
+    "= _\n  simp [braiding, braidingHomCorepresenting, -⟦tensor_obj⟧]"
+   ],
+   [
+    165452,
+    "Lean.Meta.Simp.Config.contextual",
+    "term",
+    "ident",
+    "intro ⟨x₉, x₁₀, h₁, rfl⟩\n    exact ⟨x₉, by simpa +⟦contextual⟧⟩"
+   ],
+   [
+    60139,
+    "Complex.I",
+    "term",
+    "ident",
+    "oc (_ / _), ← mul_assoc, show -I / 2 * (1 + 1) = -⟦I⟧ by ring]\n  congr 1\n  rw [mul_pow, pow_s"
+   ],
+   [
+    162938,
+    "Lean.Meta.DSimp.Config.instances",
+    "term",
+    "ident",
+    "by\n  ext x₆ x₇\n  rw [toMatrix_mul_apply]\n  dsimp +⟦instances⟧ [toMatrix, PEquiv.trans]\n  cases x₄ x₆ "
+   ],
+   [
+    149990,
+    "Lean.Meta.Simp.Config.contextual",
+    "term",
+    "ident",
+    "Nilpotent (x₂ - C (x₂.coeff 0)) := by\n      simp +⟦contextual⟧ [isNilpotent_iff, apply_ite, eq_comm, h"
+   ],
+   [
+    207003,
+    "Lean.Meta.Simp.Config.contextual",
+    "term",
+    "ident",
+    "d_subset Finset.subset_union_right ?_\n      simp +⟦contextual⟧ [Function.support_subset_iff'.1 h₅]\n  m"
+   ],
+   [
+    69479,
+    "Lean.Meta.Simp.Config.unfoldPartialApp",
+    "term",
+    "ident",
+    " · rintro x₉ ⟨x₁₁⟩\n        apply h₀\n      · simp +⟦unfoldPartialApp⟧ only [Function.swap]\n        exact IsWe"
+   ],
+   [
+    9618,
+    "MvPolynomial.map_aeval",
+    "term",
+    "ident",
+    "all [← Ideal.Quotient.eq_zero_iff_mem (I := x₃), -⟦map_aeval⟧]\n      show RingHom.ker _ ^ 2 ≤ RingHom"
+   ],
+   [
+    205715,
+    "Lean.Meta.Simp.Config.contextual",
+    "term",
+    "ident",
+    "s h₀, .symm <| Finset.sum_subset h₀ ?_⟩\n    simp +⟦contextual⟧ [Function.support_subset_iff'.1 h₁]\n  m"
+   ],
+   [
+    119111,
+    "LinearMap.baseChange_tmul",
+    "term",
+    "ident",
+    ":= by\n  ext\n  simp [baseChange_eq_ltensor, -⟦baseChange_tmul⟧]"
+   ],
+   [
+    145196,
+    "Lean.Meta.Simp.Config.contextual",
+    "term",
+    "ident",
+    "where\n  mp := by simp +⟦contextual⟧\n  mpr h₀ := DFunLike.ext x₃ x₄\n    fun "
+   ],
+   [
+    173650,
+    "Lean.Meta.Simp.Config.unfoldPartialApp",
+    "term",
+    "ident",
+    "on ?_ ?_ (x₁₃ x₁₄)\n  · intro x₁₈ x₂₁ h₅\n    simp +⟦unfoldPartialApp⟧ only [SimpleFunc.const_zero,\n      Simp"
+   ],
+   [
+    59571,
+    "Complex.I",
+    "term",
+    "ident",
+    "₂ : x₂ < 0⟩\n    rw [← arg_neg_I, ← arg_real_mul (-⟦I⟧) (neg_pos.2 h₂), mk_eq_add_mul_I]\n    s"
+   ],
+   [
+    167001,
+    "Polynomial.X",
+    "term",
+    "ident",
+    "onic]\n  calc\n    ((-1) ^ x₁.natDegree * x₁.comp (-⟦X⟧)).leadingCoeff =\n        (x₁.comp (-X) "
+   ],
+   [
+    101829,
+    "Complex.I",
+    "syntax",
+    "ident",
+    "lf (neg_ne_zero.mpr I_ne_zero)] :\n      1 / x₁ = -⟦I⟧ / (-I * x₁) ^ (1 : ℂ)), div_mul_div_com"
+   ],
+   [
+    169889,
+    "Polynomial.derivative",
+    "term",
+    "ident",
+    " obtain ⟨x₆, h₁⟩ := h₁.exists_left_inv\n  refine ⟨-⟦derivative⟧ x₅, x₅ + C x₆, ?_⟩\n  have h₂ : derivati"
+   ],
+   [
+    150989,
+    "Lean.Meta.Simp.Config.instances",
+    "term",
+    "ident",
+    ":= by\n  ext; simp +⟦instances⟧ [subst, DiscreteUniformity.eq_bot]"
+   ],
+   [
+    11334,
+    "Lean.Meta.Simp.Config.instances",
+    "term",
+    "ident",
+    "P := x₀) (Scheme.coverOfIsIso.{u} (𝟙 _))]\n  simp +⟦instances⟧"
+   ],
+   [
+    222878,
+    "Lean.Meta.Simp.Config.contextual",
+    "term",
+    "ident",
+    "ne_eq, mem_support]\n  intro\n  contrapose!\n  simp +⟦contextual⟧"
+   ],
+   [
+    165924,
+    "Lean.Meta.Simp.Config.contextual",
+    "term",
+    "ident",
+    "intro ⟨x₉, x₁₀, h₁, rfl⟩\n    exact ⟨x₉, by simpa +⟦contextual⟧⟩"
+   ],
+   [
+    77690,
+    "Lean.Meta.Simp.Config.zeta",
+    "term",
+    "ident",
+    "= √(x₈ * x₈ + x₁₁ * x₁₁)\n  use ⟨x₁₂, x₁₃⟩\n  simp -⟦zeta⟧ -proj only\n  have h₈ : x₄ = (1 : ℝ) • ("
+   ],
+   [
+    59268,
+    "MeromorphicOn.divisor",
+    "term",
+    "ident",
+    "r x₃ x₇) x₉)\n        * ∏ᶠ (x₉ : ℂ), (x₂ - x₉) ^ (-⟦divisor⟧ x₃ x₈) x₉) • meromorphicTrailingCoeffAt"
+   ],
+   [
+    122528,
+    "Lean.Meta.Simp.Config.contextual",
+    "term",
+    "ident",
+    "⟨x₇, x₆⟩\n    dsimp\n    split_ifs with h <;> simp +⟦contextual⟧ [h]"
+   ],
+   [
+    205517,
+    "Lean.Meta.Simp.Config.contextual",
+    "term",
+    "ident",
+    "e.smul_mem_smul h₁ ⟨x₁₀, h₂, x₈, rfl⟩\n    · simp +⟦contextual⟧ only [IsLocalizedModule.mk'_add, add_me"
+   ],
+   [
+    126671,
+    "Matrix.diagonal_neg",
+    "term",
+    "ident",
+    ", x₆, fromBlocks_multiply, smul_eq_mul_diagonal, -⟦diagonal_neg⟧]\n  have h₁ : x₆ * x₅ = fromBlocks (-sca"
+   ],
+   [
+    20970,
+    "Lean.Meta.Simp.Config.singlePass",
+    "term",
+    "ident",
+    "\n        | add x₁ x₂ _ _ h₄ h₅ =>\n          simp +⟦singlePass⟧ only [← Unitization.isSelfAdjoint_inr ("
+   ],
+   [
+    211679,
+    "Lean.Meta.Simp.Config.singlePass",
+    "term",
+    "ident",
+    ":= by\n  simp_rw +⟦singlePass⟧ [← compl_compl x₁, Set.inter_compl_none"
+   ],
+   [
+    11824,
+    "Lean.Meta.ApplyConfig.allowSynthFailures",
+    "term",
+    "ident",
+    ":= by\n  apply +⟦allowSynthFailures⟧ Functor.ReflectsIsomorphisms.reflects\n "
+   ],
+   [
+    231770,
+    "Lean.Meta.Simp.Config.zeta",
+    "term",
+    "ident",
+    "           \n  apply mem_iUnion.2 ⟨x₂₉, _⟩\n  simp -⟦zeta⟧ only [x₂₇, h₃₃, mem_inter_iff, h₃₂, and"
+   ]
+  ],
+  "v5d|denoting:B_local_stmt": [
+   [
+    225688,
+    "Equiv.Perm.cycleType",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "pe_eq, h₂]\n  interval_cases h₄ : Multiset.card x₀.⟦cycleType⟧\n  · exact (h₁ (card_cycleType_eq_zero.1"
+   ],
+   [
+    75482,
+    "Equiv.Perm",
+    "term",
+    "term",
+    "ident",
+    "ive.ne_iff, not_iff_comm]\n    by_cases h₃ : (x₃ : ⟦Perm⟧ x₁.cycleFactorsFinset) x₉ = x₉\n    · si"
+   ],
+   [
+    251552,
+    "Set.Icc",
+    "term",
+    "term",
+    "ident",
+    "sDerivWithinAt (fun x₈ => taylorWithinEval x₁ x₆ (⟦Icc⟧ x₂ x₃) x₈ x₅)\n      (((↑x₆ !)⁻¹ * (x₅ -"
+   ],
+   [
+    131796,
+    "MeasureTheory.FiniteMeasure",
+    "term",
+    "term",
+    "ident",
+    ") :\n      Measurable fun x₅ : (FiniteMeasure x₀ × ⟦FiniteMeasure⟧ x₁) ↦\n      x₅.1.toMeasure x₃ * x₅.2.to"
+   ],
+   [
+    157863,
+    "Set.Ioo",
+    "term",
+    "term",
+    "ident",
+    "₀ ↦ (h₇ _ (h₉ h₁₀))) h₈\n  · have h₉ : Ico x₈ x₇ ⊆ ⟦Ioo⟧ x₆ x₇ := Ico_subset_Ioo_left h₁.1\n    e"
+   ],
+   [
+    228151,
+    "Insert.insert",
+    "term",
+    "term",
+    "ident",
+    "@self_mem_nhdsWithin _ _ x₅ x₁₀\n      have : x₅ ∈ ⟦insert⟧ x₅ x₃ := by simp\n      exact insert_eq_"
+   ],
+   [
+    52089,
+    "HomotopicalAlgebra.Precylinder.LeftHomotopy.h₀",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "     simp [x₆.map_comp, ← x₇.map_comp, dsimp% x₃₂.⟦h₀⟧, x₂₇.property,\n        dsimp% x₈.hom.na"
+   ],
+   [
+    122358,
+    "List.length",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    " + x₁ < x₂.length := by lia\n    have h₄ : x₁ < x₂.⟦length⟧ := by lia\n    have : x₄ + x₁ - (List.ta"
+   ],
+   [
+    137713,
+    "Set.Iio",
+    "term",
+    "term",
+    "ident",
+    "nction.update (x₄ * x₅) x₁ x₂\n  have h₅ : ∀ x₁₂ ∈ ⟦Iio⟧ x₁, HasDerivAt x₁₁ (x₆ x₁₂ * x₅ x₁₂ + x"
+   ],
+   [
+    57179,
+    "ComplexShape.Rel",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "opy.nullHomotopicMap'_f (show (ComplexShape.up ℤ).⟦Rel⟧ (x₆ - 1) x₆ by simp)\n    (show (Complex"
+   ],
+   [
+    57179,
+    "ComplexShape.Rel",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "x₆ - 1) x₆ by simp)\n    (show (ComplexShape.up ℤ).⟦Rel⟧ x₆ (x₆ + 1) by simp)]\n  abel"
+   ],
+   [
+    222614,
+    "Finset.sup",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "                                \n  set x₁₁ := x₁₀.⟦sup⟧ id\n  suffices x₇ ≤ x₁₁ by\n    obtain ⟨x"
+   ],
+   [
+    18717,
+    "Bimod.TensorBimod.X",
+    "term",
+    "term",
+    "ident",
+    "orLeft _).map (coequalizer.π _ _))).1 ?_\n  dsimp [⟦X⟧]\n  slice_lhs 1 2 => rw [whisker_exchang"
+   ],
+   [
+    116674,
+    "LieModule.Weight",
+    "term",
+    "term",
+    "ident",
+    "nset.sum_filter_add_sum_filter_not (p := fun x₆ : ⟦Weight⟧ x₀ x₁ x₂ ↦ x₆.IsNonZero)]\n    simp [thi"
+   ],
+   [
+    93128,
+    "FreeGroup.startsWith",
+    "term",
+    "term",
+    "ident",
+    "₁₀ := x₉.toWord with h₂\n    have h₃ : (⟨x₉, h₁⟩ : ⟦startsWith⟧ x₃) = ⟨mk x₉.toWord, by simp [x₉.mk_toW"
+   ],
+   [
+    60122,
+    "Metric.ball",
+    "term",
+    "term",
+    "ident",
+    "sSum := fun {x₆} h₄ => by\n    have h₅ : x₂ + x₆ ∈ ⟦ball⟧ x₂ x₁ := by\n      simpa only [add_mem_b"
+   ],
+   [
+    251038,
+    "Finset.Icc",
+    "term",
+    "term",
+    "ident",
+    " 2 ≤ ⌊x₃⌋₊ := Nat.le_floor h₄\n  have h₇ : ∑ x₁₀ ∈ ⟦Icc⟧ 0 ⌊x₃⌋₊, x₂ ↑x₁₀ * x₁ x₁₀ = x₂ (2 :) * "
+   ],
+   [
+    102764,
+    "IsDedekindDomain.HeightOneSpectrum",
+    "term",
+    "term",
+    "ident",
+    "trum x₀ | x₃.maxPowDividing x₁ ≠ 1} ⊆\n      {x₃ : ⟦HeightOneSpectrum⟧ x₀ |\n        ((Associates.mk x₃.asIdeal"
+   ],
+   [
+    116077,
+    "LieAlgebra.rootSpace",
+    "term",
+    "term",
+    "ident",
+    " := ({⁅x₁₃, x₁₄⁆ | (x₁₃ ∈ rootSpace x₂ x₄) (x₁₄ ∈ ⟦rootSpace⟧ x₂ (-x₄))} : Set x₂)\n  suffices x₂.subt"
+   ],
+   [
+    129118,
+    "Matroid.E",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "it h₃.1 h₃.2) h₄,\n    fun h₂ ↦ ?_⟩\n  have h₅ : x₁.⟦E⟧ \\ {x₂} ⊆ x₁.closure (x₃ \\ {x₂}) := by\n "
+   ],
+   [
+    224631,
+    "Filter.comap",
+    "term",
+    "term",
+    "ident",
+    "₈⟩\n  have :\n    ∃ x₂₅ ∈ comap x₅ (𝓝 x₁₀), ∃ x₂₆ ∈ ⟦comap⟧ x₆ (𝓝 x₁₁), ∀ (x₂₇) (_ : x₂₇ ∈ x₂₅) (x₂"
+   ],
+   [
+    59650,
+    "Metric.closedBall",
+    "term",
+    "term",
+    "ident",
+    "                                     \n  set x₉ := ⟦closedBall⟧ x₁ x₃ \\ ball x₁ x₂\n  obtain ⟨x₁₀, rfl⟩ "
+   ],
+   [
+    222903,
+    "Metric.ball",
+    "term",
+    "term",
+    "ident",
+    ":= by\n  have : Disjoint {x₁} (⟦ball⟧ x₂ x₀)ᶜ := by simpa\n  obtain ⟨x₆, h₁, h"
+   ],
+   [
+    230346,
+    "Set.Ico",
+    "term",
+    "term",
+    "ident",
+    ":= by\n  have h₈ : ∀ x₁₅ ∈ ⟦Ico⟧ x₆ x₇, dist (x₁ x₁₅ (x₄ x₁₅)) (x₁ x₁₅ ("
+   ],
+   [
+    60934,
+    "Nat.factorial",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "ct Nat.factorial_mul_pow_le_factorial\n    _ = (x₁.⟦factorial⟧ : x₀)⁻¹ * ∑ x₅ ∈ range (x₂ - x₁), (x₁.s"
+   ],
+   [
+    60528,
+    "Metric.sphere",
+    "term",
+    "term",
+    "ident",
+    "y\n  have h₂ : 0 ≤ x₂ := by\n    obtain ⟨x₆, h₃⟩ : (⟦sphere⟧ x₁ x₃).Nonempty := NormedSpace.sphere_n"
+   ],
+   [
+    172423,
+    "PrincipalIdealRing.factors",
+    "term",
+    "term",
+    "ident",
+    ":= by\n  unfold ⟦factors⟧; rw [dif_neg h₀]\n  exact Classical.choo"
+   ],
+   [
+    91200,
+    "FirstOrder.Language.Relations",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "e h₂ : x₂.onRelation x₁₃ ∈ Set.range fun x₁₃ : x₀.⟦Relations⟧ x₁₀ => x₂.onRelation x₁₃ := ⟨x₁₃, rfl⟩\n"
+   ],
+   [
+    139741,
+    "Set.Iic",
+    "term",
+    "term",
+    "ident",
+    " (-x₆)) x₆ := by\n    intro x₆ h₃\n    have : -x₆ ∈ ⟦Iic⟧ x₃ := by grind\n    simpa using HasDeriv"
+   ],
+   [
+    198357,
+    "SimpleGraph.CompleteEquipartiteSubgraph.parts",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    " ⟨x₁₀, h₁₀, h₂⟩ : ∃ x₁₀ ∉ x₉.parts, insert x₁₀ x₉.⟦parts⟧ = x₈.parts := by\n        refine exists_"
+   ],
+   [
+    151090,
+    "MvQPF.P",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "ppendContents x₅ fun x₈ => ⟦x₆ x₈⟧⟩) = ⟦wrepr (x₂.⟦P⟧.wMk x₄ x₅ x₆)⟧ := by\n    apply Quot.sou"
+   ],
+   [
+    231937,
+    "Set.Ioo",
+    "term",
+    "term",
+    "ident",
+    "h₅, h₁⟩ : ∃ x₇ ∈ Ioo x₃ x₄, IsExtrOn (extendFrom (⟦Ioo⟧ x₃ x₄) x₂) (Icc x₃ x₄) x₇ :=\n    exists"
+   ],
+   [
+    250239,
+    "Star.star",
+    "term",
+    "term",
+    "ident",
+    "                                     \n  set x₃ := ⟦star⟧ x₁ * x₁ with h₀\n  have h₁ : IsSelfAdjoi"
+   ],
+   [
+    3618,
+    "AddMonoidAlgebra.coeff",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "x₁) := {\n    carrier := { x₈ | ∀ x₉ : x₁, x₉ ∈ x₈.⟦coeff⟧.support → ∃ x₁₀ ∈ x₂, ∃ x₁₁, x₉ = x₁₁ +"
+   ],
+   [
+    237848,
+    "Max.max",
+    "term",
+    "term",
+    "ident",
+    "mage _ _\n  have h₇ :\n    ∀ x₁₂ ∈ Ioo (min x₀ x₁) (⟦max⟧ x₀ x₁),\n      HasDerivWithinAt (fun x₁₀"
+   ],
+   [
+    142303,
+    "Module.finrank",
+    "term",
+    "term",
+    "ident",
+    " have h₆ : ∀ x₄, x₄ ≤ (finrank x₀ x₁).succ → x₄ ≤ ⟦finrank⟧ x₀ x₁ := fun x₄ h₂ =>\n    (h₁ x₄ h₂).tr"
+   ],
+   [
+    212555,
+    "MeasureTheory.FiniteMeasure",
+    "term",
+    "term",
+    "ident",
+    " rw [nhdsWithin]\n    have h₃ : Tendsto (fun (x₉ : ⟦FiniteMeasure⟧ x₁) ↦ ∫ x₁₀, x₇ x₁₀ ∂x₉) (𝓝 x₅) (𝓝 (∫ ("
+   ],
+   [
+    142303,
+    "Module.finrank",
+    "term",
+    "term",
+    "ident",
+    "finrank_le _)\n  exact Nat.not_succ_le_self _ (h₆ (⟦finrank⟧ x₀ x₁).succ (finrank x₀ x₁).succ.le_ref"
+   ],
+   [
+    76067,
+    "Equiv.Perm",
+    "term",
+    "term",
+    "ident",
+    " isCycle_of_prime_order'' h₀ h₅\n  have h₇ : (x₆ : ⟦Perm⟧ x₀).support = ⊤ :=\n    Finset.eq_univ_o"
+   ],
+   [
+    237775,
+    "Set.Ioo",
+    "term",
+    "term",
+    "ident",
+    "Real.enorm_eq] using h₈\n  have h₁₁ : ∫⁻ x₆ : ℝ in ⟦Ioo⟧ x₂ x₃, x₇ x₆ = ENNReal.ofReal (∫ x₆ in "
+   ],
+   [
+    224631,
+    "Filter.comap",
+    "term",
+    "term",
+    "ident",
+    ") (x₂₃.1.2 - x₂₃.1.1, x₂₃.2.2 - x₂₃.2.1))\n      ((⟦comap⟧ x₂₀ <| 𝓝 (x₁₀, x₁₀)) ×ˢ (comap x₂₂ <| 𝓝"
+   ],
+   [
+    96754,
+    "HNNExtension.NormalWord",
+    "term",
+    "term",
+    "ident",
+    "ReducedWord x₀ x₁ x₂,\n      x₇.head = 1 → ∃ x₁₀ : ⟦NormalWord⟧ x₆, x₁₀.prod x₃ = x₇.prod x₃ ∧\n      x₁"
+   ],
+   [
+    230345,
+    "Set.Ico",
+    "term",
+    "term",
+    "ident",
+    ":=\n  have h₆ : ∀ x₁₂ ∈ ⟦Ico⟧ x₅ x₆, x₃ x₁₂ ∈ @univ x₀ := fun _ _ => "
+   ],
+   [
+    141001,
+    "TopologicalSpace.NonemptyCompacts",
+    "term",
+    "term",
+    "ident",
+    "_two]\n  exact LipschitzWith.uncurry\n    (fun x₂ : ⟦NonemptyCompacts⟧ x₀ => lipschitz_infDist_pt (x₂ : Set x₀"
+   ],
+   [
+    214033,
+    "Turing.ToPartrec.Code.eval",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "tepNormal x₀ Cont.halt x₂) x₆ →\n        ∃ x₇ ∈ x₀.⟦eval⟧ x₂, ∃ x₈ ∈ if List.headI x₇ = 0 then pu"
+   ],
+   [
+    185237,
+    "RootPairing.Base.support",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "LinearMap x₀ x₁ x₁ ''\n    (range <| fun (x₁₃ : x₅.⟦support⟧) x₁₄ ↦ (x₄.pairingIn ℤ x₁₄ x₁₃ : x₁))) "
+   ],
+   [
+    251551,
+    "Set.uIoo",
+    "term",
+    "term",
+    "ident",
+    "                                        \n  grind [⟦uIoo⟧, smul_eq_mul, taylorWithinEval_self]"
+   ],
+   [
+    229563,
+    "Set.Ioo",
+    "term",
+    "term",
+    "ident",
+    "bleAt (Ioo_mem_nhds h₆.1 h₆.2)\n  have h₇ : ∀ x₈ ∈ ⟦Ioo⟧ x₀ x₁, DifferentiableAt ℝ x₄ x₈ := fun "
+   ],
+   [
+    241086,
+    "Set.Icc",
+    "term",
+    "term",
+    "ident",
+    ":= by\n  have h₄ : ∀ x₁₂ ∈ ⟦Icc⟧ x₅ x₆, ∀ x₁₃ ∈ Ioi x₄, x₀ x₁₂ ≤ gronwal"
+   ],
+   [
+    98948,
+    "Function.support",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    " by\n  classical\n  let x₄ := Equiv.Set.sumCompl x₂.⟦support⟧\n  have h₀ : x₂ ∘ x₄ = Sum.elim (fun x₅ "
+   ],
+   [
+    96754,
+    "HNNExtension.NormalWord.ReducedWord.toList",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "]\n      exact this x₇ h₀\n    · rcases this ⟨1, x₇.⟦toList⟧, x₇.chain⟩ rfl with ⟨x₁₀, h₁⟩\n      exa"
+   ],
+   [
+    11748,
+    "AlgebraicGeometry.Scheme.Opens.ι",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "so_iff x₁₀]\n    exact h₁ x₉\n  apply (⨆ x₉, x₅ x₉).⟦x₄⟧.image_injective\n  dsimp\n  rw [Scheme.Ho"
+   ],
+   [
+    150243,
+    "Prod.fst",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "ter_add_sum_filter_not {x₅ ∈ antidiagonal x₂ | x₅.⟦fst⟧ < x₂}\n    (fun x₅ ↦ 0 < x₅.fst) (fun x₅"
+   ],
+   [
+    98948,
+    "Function.support",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "pport\n  have h₀ : x₂ ∘ x₄ = Sum.elim (fun x₅ : x₂.⟦support⟧ ↦ x₂ x₅.val) 0 := by\n    ext1 x₅\n    si"
+   ],
+   [
+    224630,
+    "Filter.comap",
+    "term",
+    "term",
+    "ident",
+    "sto_const_nhds : Tendsto (fun _ : x₁ × x₁ => x₉) (⟦comap⟧ x₁₅ <| 𝓝 (x₈, x₈)) (𝓝 x₉))\n    rw [nhds"
+   ],
+   [
+    237775,
+    "Set.Ioo",
+    "term",
+    "term",
+    "ident",
+    ": ℝ → ℝ := (↑) ∘ x₇\n  have h₁₀ : IntegrableOn x₈ (⟦Ioo⟧ x₂ x₃) := by\n    refine ⟨x₇.measurable."
+   ],
+   [
+    157853,
+    "Set.Icc",
+    "term",
+    "term",
+    "ident",
+    "₅ := ⟨by linarith, by linarith⟩\n    have : ∀ x₉ ∈ ⟦Icc⟧ x₄ x₅, x₂ x₉ = picard x₁ x₈ (x₂ x₈) x₂ "
+   ],
+   [
+    231938,
+    "Set.uIoo",
+    "term",
+    "term",
+    "ident",
+    "₅, h₁⟩ : ∃ x₇ ∈ uIoo x₃ x₄, IsExtrOn (extendFrom (⟦uIoo⟧ x₃ x₄) x₂) (uIcc x₃ x₄) x₇ :=\n    exist"
+   ],
+   [
+    203726,
+    "MulAction.stabilizer",
+    "term",
+    "term",
+    "ident",
+    "ow Subgroup.comap x₃.subtype (stabilizer x₀ x₂) = ⟦stabilizer⟧ x₃ x₂ from rfl, h₀]"
+   ],
+   [
+    201404,
+    "Stream'.WSeq.join",
+    "term",
+    "term",
+    "ident",
+    "] at h₁₆\n          refine ⟨some (x₃₀, append x₃₁ (⟦join⟧ x₂₂)), ?_, ?_⟩\n          · simp +unfold"
+   ]
+  ],
+  "v5d|denoting:H_field_label": [
+   [
+    184549,
+    "Algebra.FinitePresentation",
+    "term",
+    "term",
+    "ident",
+    "₀ h₀ h₁\n  algebraize [f]\n  replace h₁ : ∀ x₁ ∈ s, ⟦Algebra.FinitePresentation⟧ x₀ (Localization.Away (x₁ : S)) := by\n "
+   ],
+   [
+    228374,
+    "ContinuousWithinAt",
+    "term",
+    "term",
+    "ident",
+    "t (extChartAt x₇ (x₉ x₁₁) ∘ x₉) x₁₀ x₁₁ ↔\n        ⟦ContinuousWithinAt⟧ x₉ x₁₀ x₁₁ :=\n      and_iff_left_of_imp"
+   ],
+   [
+    185398,
+    "OrderIso.addRight",
+    "term",
+    "term",
+    "ident",
+    "oot x₇ - x₈ • x₄.root x₅ ∈ range x₄.root} =\n      ⟦OrderIso.addRight⟧ 1 '' {x₉ | x₄.root x₆ - x₉ • x₄.root x₅"
+   ],
+   [
+    90409,
+    "Function.update",
+    "term",
+    "term",
+    "ident",
+    "_eq _ _ h₀, Fintype.card_piFinset]\n    _ = ∏ x₁₀, ⟦Function.update⟧ (fun x₁₀ ↦ #(x₃ x₁₀)) x₅ 1 x₁₀ :=\n     "
+   ],
+   [
+    37944,
+    "CategoryTheory.Limits.HasColimit",
+    "term",
+    "term",
+    "ident",
+    "lc\n    HasColimitsOfShape x₀ x₁ ↔ ∀ x₂ : x₀ ⥤ x₁, ⟦HasColimit⟧ x₂ :=\n      ⟨fun h₀ => h₀.has_colimit, "
+   ],
+   [
+    173646,
+    "ProbabilityTheory.Kernel.lmarginalPartialTraj",
+    "term",
+    "term",
+    "ident",
+    "lPartialTraj x₂ x₁₆ (x₉ x₃₆) (x₇ x₃₆) x₄₀ =\n      ⟦lmarginalPartialTraj⟧ x₂ x₁₆ (x₁₆ + 1) (x₃₉ x₃₆) x₄₀ := by\n  "
+   ],
+   [
+    243051,
+    "ContinuousWithinAt",
+    "term",
+    "term",
+    "ident",
+    "t (extChartAt x₇ (x₉ x₁₀) ∘ x₉) x₁₁ x₁₀ ↔\n        ⟦ContinuousWithinAt⟧ x₉ x₁₁ x₁₀ :=\n      and_iff_left_of_imp"
+   ],
+   [
+    217819,
+    "VectorField.mpullbackWithin",
+    "term",
+    "term",
+    "ident",
+    "₁₀ (mlieBracketWithin x₇ x₁₁ x₁₃ x₁₇) x₁₅ =\n      ⟦mpullbackWithin⟧ x₃ x₇ x₁₀ (mlieBracketWithin x₇ x₁₁ x₁₃"
+   ],
+   [
+    103709,
+    "Module.finrank",
+    "term",
+    "term",
+    "ident",
+    "lgebraMap x₀ x₁) x₄)).toFinset.attach,\n           ⟦finrank⟧ (x₀ ⧸ x₄) (x₁ ⧸ (x₇ : Ideal x₁) ^ x₆ x₇"
+   ],
+   [
+    30105,
+    "CategoryTheory.Functor.LeftExtension.mk",
+    "term",
+    "term",
+    "ident",
+    "| (LeftExtension.precomp₂ x₅ x₈).obj <|\n          ⟦LeftExtension.mk⟧ x₉ x₁₂ :=\n      StructuredArrow.isoMk ("
+   ],
+   [
+    138292,
+    "Filter.Tendsto",
+    "term",
+    "term",
+    "ident",
+    "fun x₁₄ => ∫⁻ x₁₃, x₄ x₁₄ x₁₃ ∂x₂) x₅)) ∧\n        ⟦Tendsto⟧ x₁₁ atTop x₅ :=\n      exists_seq_tendst"
+   ],
+   [
+    9808,
+    "MvPolynomial.monomial",
+    "term",
+    "term",
+    "ident",
+    " x₁₁ (coeff (x₈.symm (x₁₀, x₁₁)) x₇)) =\n          ⟦monomial⟧ (x₈.symm (0, x₁₁)) (coeff (x₈.symm (x₁₀"
+   ],
+   [
+    209665,
+    "Tactic.ComputeAsymptotics.UnitMonomial.toFun",
+    "term",
+    "term",
+    "ident",
+    "ial.toFun (x₂ :: x₃) (x₄ :: x₅) =\n                ⟦UnitMonomial.toFun⟧ x₃ x₅ := by\n        ext x₆; simp [UnitM"
+   ],
+   [
+    175156,
+    "ENNReal.ofReal",
+    "term",
+    "term",
+    "ident",
+    "x₁₇ (x₁₈ x₁₄)]|} ≤\n            ∑ x₁₄ ∈ range x₂₂, ⟦ENNReal.ofReal⟧ (Var[x₁₇ (x₁₈ x₁₄)] / (x₁₈ x₁₄ * x₈) ^ "
+   ],
+   [
+    103887,
+    "IncidenceAlgebra.mu",
+    "term",
+    "term",
+    "ident",
+    "h₁).2\n    _ = ∑ x₅ ∈ Icc (ofDual x₃) (ofDual x₂), ⟦mu⟧ x₀ x₅ (ofDual x₂) := by simp [Icc_order"
+   ],
+   [
+    224643,
+    "EDist.edist",
+    "term",
+    "term",
+    "ident",
+    "x₃ (x₇ x₁₀)),\n      x₈ < ∑ x₁₀ ∈ Finset.range x₆, ⟦edist⟧ (x₉ (x₁₀ + 1)) (x₉ x₁₀) := by\n    have "
+   ],
+   [
+    168525,
+    "Polynomial.monomial",
+    "term",
+    "term",
+    "ident",
+    "* x₉ * (↑(x₁₀.choose x₁₂.2) * x₁₁)) =\n            ⟦monomial⟧ (x₈ + x₁₀ - x₁) (↑(x₈.choose x₁₂.1) * ↑"
+   ],
+   [
+    232066,
+    "Metric.closedBall",
+    "term",
+    "term",
+    "ident",
+    " / 2) ^ x₅) =\n        ⋂ (x₅ : ℕ) (h₂₂ : x₅ ≤ x₉), ⟦closedBall⟧ (x₂ (x₇ x₅)) ((1 / 2) ^ x₅) := by\n     "
+   ],
+   [
+    230883,
+    "EDist.edist",
+    "term",
+    "term",
+    "ident",
+    "le _ _ _\n      _ = ∑ x₁₅ ∈ Finset.range (x₇ + 1), ⟦edist⟧ (x₂ (x₁₇ (x₁₅ + 1))) (x₂ (x₁₇ x₁₅)) := "
+   ],
+   [
+    13858,
+    "Nonempty",
+    "term",
+    "term",
+    "ident",
+    "       ∃ x₁₃ : x₁₁.I₀, ∀ {x₁₂} (x₁₄ : x₁₂ ⟶ x₁₀), ⟦Nonempty⟧ ((x₁₁.pullback₁ (x₁.map x₁₄)).X x₁₃) :="
+   ],
+   [
+    15015,
+    "RingHomClass.toRingHom",
+    "term",
+    "term",
+    "ident",
+    " Algebra.TensorProduct.includeLeftRingHom =\n      ⟦RingHomClass.toRingHom⟧ Algebra.TensorProduct.includeRight := r"
+   ],
+   [
+    105796,
+    "Algebra.adjoin",
+    "term",
+    "term",
+    "ident",
+    " (x₃.toSubalgebra : Set x₂)).toSubalgebra =\n      ⟦Algebra.adjoin⟧ x₁ (x₃.toSubalgebra : Set x₂) :=\n    x₃"
+   ],
+   [
+    178470,
+    "List.TFAE",
+    "term",
+    "term",
+    "ident",
+    "p} (h₀ : x₁₄ → List.TFAE [x₁₅, x₁₆, x₁₇]) :\n      ⟦List.TFAE⟧ [x₁₄ ∧ x₁₅, x₁₄ ∧ x₁₆, x₁₄ ∧ x₁₇] := by"
+   ],
+   [
+    223182,
+    "Function.Surjective",
+    "term",
+    "term",
+    "ident",
+    "\n    have h₃ (x₁₇ : x₂.FullSubcategory) :\n        ⟦Function.Surjective⟧ (x₁₇.obj.presheafFiber.map x₁₆) := by\n "
+   ],
+   [
+    217898,
+    "Metric.closedBall",
+    "term",
+    "term",
+    "ident",
+    "all x₁₈ (x₁₉ x₁₈) ⊆ ⋃ x₂₁ : { x₂₁ // x₂₁ ∉ x₂₉ }, ⟦closedBall⟧ (x₇ x₂₁) (3 * x₆ x₂₁) := by\n    intro x"
+   ],
+   [
+    83689,
+    "Fin",
+    "term",
+    "term",
+    "ident",
+    "₂.parts // #x₁₁.1 = #x₁ / #x₂.parts + 1 } ≃\n      ⟦Fin⟧ (#x₁ % #x₂.parts) := (Equiv.Set.sep ..)"
+   ],
+   [
+    163109,
+    "ite",
+    "term",
+    "term",
+    "ident",
+    "m) this)\n    _ = ite (x₂ = x₂) (x₁ x₂) 0 + ∑' x₄, ⟦ite⟧ (x₄ = x₂) 0 (x₁ x₄) := by rw [eq_self_i"
+   ],
+   [
+    12109,
+    "AlgebraicGeometry.Scheme.homOfLE",
+    "term",
+    "term",
+    "ident",
+    "topIso _).inv ≫ (Scheme.isoOfEq _ h₂).inv =\n      ⟦Scheme.homOfLE⟧ _ (le_top.trans_eq h₂.symm) := by\n    s"
+   ],
+   [
+    135583,
+    "MeasureTheory.eLpNorm",
+    "term",
+    "term",
+    "ident",
+    "proxOn x₃ h₀ x₅ x₆ h₂ x₈ x₉ - x₆) x₂ x₄ ≤\n        ⟦eLpNorm⟧ (fun x₉ => ‖x₃ x₉ - x₆‖ + ‖x₃ x₉ - x₆‖)"
+   ],
+   [
+    9648,
+    "IsLocalization.lift",
+    "term",
+    "term",
+    "ident",
+    "p, AlgHom.commutes]\n  let : x₁ →ₐ[x₀] x₃ :=\n    { ⟦IsLocalization.lift⟧ this with commutes' := IsLocalization.l"
+   ],
+   [
+    237560,
+    "Real.log",
+    "term",
+    "term",
+    "ident",
+    ")))\n        - π / 2 * log 2 - ∫ x₁ in 0..(π / 2), ⟦log⟧ (sin x₁) := by\n      simp [← sin_pi_div"
+   ],
+   [
+    230902,
+    "EDist.edist",
+    "term",
+    "term",
+    "ident",
+    " x₁₀))\n          ≤ ∑ x₁₀ ∈ Finset.range (x₆ + 2), ⟦edist⟧ (x₂ (x₉ (x₁₀ + 1))) (x₂ (x₉ x₁₀)) := by"
+   ],
+   [
+    149847,
+    "LinearIndependent",
+    "term",
+    "term",
+    "ident",
+    " x₂ → x₁) (h₈ : LinearIndependent x₀ x₁₃) :\n      ⟦LinearIndependent⟧ x₀ (x₁₃ · ^ x₃) := by\n    simpa only [F"
+   ],
+   [
+    60713,
+    "derivWithin",
+    "term",
+    "term",
+    "ident",
+    " + 1) (fun (x₃ : ℂ) ↦ (1 + x₃) ^ x₀) x₅ =\n        ⟦derivWithin⟧ (iteratedDerivWithin x₂ (fun x₃ ↦ (1 + "
+   ],
+   [
+    377,
+    "Dist.dist",
+    "term",
+    "term",
+    "ident",
+    "x₇))).toReal =\n        ∑ x₇ ∈ Finset.range x₁₀.1, ⟦dist⟧ (x₃ (x₁₀.2.val x₇)) (x₃ (x₁₀.2.val (x₇ "
+   ],
+   [
+    61365,
+    "List.take",
+    "term",
+    "term",
+    "ident",
+    "e (sum (take x₃ x₂.blocks)) x₁.blocks =\n          ⟦take⟧ (sum (take x₃ x₂.blocks)) (take (sum (t"
+   ],
+   [
+    163236,
+    "ite",
+    "term",
+    "term",
+    "ident",
+    "s <;> simp only [tsum_zero]\n    _ = ∑' (x₈) (x₇), ⟦ite⟧ (x₇ ∈ x₅) (x₂ x₈ * dite (x₂ x₈ = 0) (fu"
+   ],
+   [
+    224346,
+    "Function.Bijective",
+    "term",
+    "term",
+    "ident",
+    "x₁₀.LiesOver x₂ := .trans _ x₅ _\n  have h₁₅ :\n    ⟦Function.Bijective⟧ (Ideal.ResidueField.mapₐ x₂ x₁₀ (Algebr"
+   ],
+   [
+    38081,
+    "CategoryTheory.Limits.HasTerminal",
+    "term",
+    "term",
+    "ident",
+    "₀ => HasLimitsOfShape.mk⟩\n    _ ↔ ∀ x₂ : x₀ ⥤ x₁, ⟦HasTerminal⟧ (Cone x₂) := forall_congr' hasLimit_iff"
+   ],
+   [
+    112144,
+    "Fintype.card",
+    "term",
+    "term",
+    "ident",
+    "orbitRel x₁ x₂)) = Quotient.mk'' x₄ } =\n          ⟦card⟧ (orbit x₁ x₄) :=\n      fun x₄ => by sim"
+   ],
+   [
+    226319,
+    "bernstein",
+    "term",
+    "term",
+    "ident",
+    "ngr\n        apply h₄\n      _ = x₆ * ∑ x₁₁ ∈ x₁₀ᶜ, ⟦bernstein⟧ x₄ x₁₁ x₅ := by rw [Finset.mul_sum]\n   "
+   ],
+   [
+    175162,
+    "Filter.Tendsto",
+    "term",
+    "term",
+    "ident",
+    "nti_tendsto (1 : ℝ)\n  have : ∀ x₁₃, ∀ᵐ x₁₄,\n      ⟦Tendsto⟧ (fun x₁₂ : ℕ => (∑ x₁₅ ∈ range ⌊x₁₁ x₁₃"
+   ],
+   [
+    240710,
+    "HasFTaylorSeriesUpToOn",
+    "term",
+    "term",
+    "ident",
+    "(ftaylorSeriesWithin x₀ x₅ x₄) (x₄ ∩ x₁₂) ∧\n      ⟦HasFTaylorSeriesUpToOn⟧ x₁₁ x₆ (ftaylorSeriesWithin x₀ x₆ x₉) ("
+   ],
+   [
+    235534,
+    "Set.Iio",
+    "term",
+    "term",
+    "ident",
+    "Ioo (x₂ x₇) (x₃ x₇) = (⋃ x₇, Ioi (x₂ x₇)) ∩ ⋃ x₇, ⟦Iio⟧ (x₃ x₇) :=\n      iUnion_inter_of_monoto"
+   ],
+   [
+    238888,
+    "Filter.Tendsto",
+    "term",
+    "term",
+    "ident",
+    "ass ≤ x₃ ∧ x₁₂ (partialSups x₂ x₈)ᶜ = 0},\n        ⟦Tendsto⟧ (fun (x₁₂ : FiniteMeasure x₀) ↦ x₁₂.res"
+   ],
+   [
+    132308,
+    "MeasureTheory.AEStronglyMeasurable",
+    "term",
+    "term",
+    "ident",
+    "EStronglyMeasurable x₆ (x₄.restrict x₂) ↔\n        ⟦AEStronglyMeasurable⟧ x₆ (Measure.sum fun x₉ : x₀ => x₄.restr"
+   ],
+   [
+    137691,
+    "MeasureTheory.Integrable",
+    "term",
+    "term",
+    "ident",
+    "ble x₅ (x₂.withDensity fun x₈ => x₄ x₈) ↔\n        ⟦Integrable⟧ x₅ (x₂.withDensity fun x₈ => (h₀.mk x₄ "
+   ],
+   [
+    84347,
+    "Finset.Pi.cons",
+    "term",
+    "term",
+    "ident",
+    "et.mem_cons, mem_insert] using! h₂) =\n            ⟦Pi.cons⟧ x₄ x₂ x₃ x₆ x₇ (by simpa only [Multiset"
+   ],
+   [
+    234930,
+    "IsOpen",
+    "term",
+    "term",
+    "ident",
+    " x₆ : ℕ → Set x₀), (∀ x₇, IsOpen (x₅ x₇)) →\n      ⟦IsOpen⟧ (⋃ x₇, x₅ x₇ \\ closure (x₆ x₇)) := fun "
+   ],
+   [
+    104491,
+    "Submodule.span",
+    "term",
+    "term",
+    "ident",
+    "((↑) : Set.Iic x₄ → x₂)) ⟨x₄, le_refl x₄⟩ ∈\n      ⟦span⟧ x₀ (x₃ ∘ ((↑) : Set.Iic x₄ → x₂) '' Set"
+   ],
+   [
+    163236,
+    "ite",
+    "term",
+    "term",
+    "ident",
+    "fun h₂ => x₃ x₈ h₂ x₇) 0) =\n        ∑' (x₇) (x₈), ⟦ite⟧ (x₇ ∈ x₅) (x₂ x₈ * dite (x₂ x₈ = 0) (fu"
+   ],
+   [
+    67899,
+    "HasDerivWithinAt",
+    "term",
+    "term",
+    "ident",
+    "ap h₃ h₄\n  have h₆ : ∀ x₁₂ ∈ Icc (0 : ℝ) 1,\n      ⟦HasDerivWithinAt⟧ (x₃ ∘ x₁₁) (x₈ (x₁₁ x₁₂) (x₇ - x₆)) (Ic"
+   ],
+   [
+    230922,
+    "EDist.edist",
+    "term",
+    "term",
+    "ident",
+    "₂ (x₆ x₁₁))\n          = ∑ x₁₁ ∈ Finset.Ico x₄ x₅, ⟦edist⟧ (x₂ (x₁₀ (x₁₁ + 1))) (x₂ (x₁₀ x₁₁)) :=\n"
+   ],
+   [
+    10061,
+    "Localization.Away",
+    "term",
+    "term",
+    "ident",
+    "ow x₆).unit, h₀⟩\n  let x₁₂ : x₇.Ring ≃ₐ[x₀]\n      ⟦Localization.Away⟧ (algebraMap _ x₁₁ (AdjoinRoot.mk x₄.f x"
+   ],
+   [
+    150275,
+    "MvPolynomial.X",
+    "term",
+    "term",
+    "ident",
+    "]\n    _ = ∑ x₇ ∈ powersetCard x₃ univ, ∏ x₆ ∈ x₇, ⟦X⟧ x₆ := by rw [map_univ_equiv]"
+   ],
+   [
+    43859,
+    "Nonempty",
+    "term",
+    "term",
+    "ident",
+    "initelyPresentable.{w} x₀).ι x₂) : ∃ x₁₆,\n        ⟦Nonempty⟧ (x₁₅ ⟶ (CostructuredArrow.pre x₁₄ (isFi"
+   ],
+   [
+    142181,
+    "Set.MapsTo",
+    "term",
+    "term",
+    "ident",
+    "₀ x₁}, MapsTo (preReflection x₂ x₈) x₃ x₃ →\n      ⟦MapsTo⟧ (preReflection x₇ ((span x₀ x₃).subtype"
+   ],
+   [
+    217829,
+    "fderivWithin",
+    "term",
+    "term",
+    "ident",
+    "hin x₀ (pullbackWithin x₀ x₄ x₆ x₃) x₃ x₇ =\n      ⟦fderivWithin⟧ x₀ (fun x₁₀ ↦ ((x₉ x₁₀).symm : x₂ →L[x₀"
+   ],
+   [
+    62092,
+    "Configuration.lineCount",
+    "term",
+    "term",
+    "ident",
+    "ount (h₂ x₄))\n      _ = ∑ x₃ ∈ univ.map ⟨x₂, h₁⟩, ⟦lineCount⟧ x₁ x₃ := by rw [sum_map]; dsimp\n      _"
+   ],
+   [
+    226319,
+    "bernstein",
+    "term",
+    "term",
+    "ident",
+    "pa [x₁₀] using h₁₁\n      _ = 1 / 2 * ∑ x₁₁ ∈ x₁₀, ⟦bernstein⟧ x₄ x₁₁ x₅ := by rw [mul_comm, Finset.su"
+   ]
+  ],
+  "v5d|denoting_on_linestart_field_label": [
+   [
+    222485,
+    "ModuleCat.of",
+    "term",
+    "term",
+    "⧸ x₁₄.range) ≃ₛₗ[RingHomClass.toRingHom x₂]\n      ⟦ModuleCat.of⟧ x₁ (x₇ ⧸ x₈.hom.range) :=\n      Submodu"
+   ],
+   [
+    120460,
+    "LinearMap.ker",
+    "term",
+    "term",
+    "bmodule.localized' x₁ x₄ x₅ (ker x₉) ≃ₗ[x₁]\n      ⟦ker⟧ ((map x₄ x₅ x₈ x₉).extendScalarsOfIsLoc"
+   ],
+   [
+    98127,
+    "Filter.atTop",
+    "term",
+    "term",
+    "₁₉ ∈ Finset.Ico 1 x₁₈, x₇ x₁₉ fun _ ↦ x₁₇))\n      ⟦atTop⟧ (atTop ×ˢ 𝓝 (x₅ (x₈ + x₁₇) - x₅ x₈)) :="
+   ],
+   [
+    98127,
+    "Filter.atTop",
+    "term",
+    "term",
+    "mpAlongComposition x₇ x₂₂.2 fun x₂₃ => x₁₇)\n      ⟦atTop⟧ (𝓝 (x₄ (x₅ (x₈ + x₁₇)))) := by\n    simp"
+   ],
+   [
+    98072,
+    "Filter.atTop",
+    "term",
+    "term",
+    " Finset.Ico 1 x₁₆.2, x₆ x₂₁ fun x₂₂ ↦ x₁₄))\n      ⟦atTop⟧ (𝓝 (x₄ (x₇ + x₁₄))) := by simpa [comp_p"
+   ],
+   [
+    20121,
+    "BoxIntegral.BoxAdditiveMap.volume",
+    "term",
+    "term",
+    " (fun x₁₄ => x₃ (x₈.insertNth x₁₂ x₁₄))\n          ⟦BoxAdditiveMap.volume⟧ := fun x₁₂ h₄ =>\n      integrable_of_co"
+   ],
+   [
+    181669,
+    "Filter.atTop",
+    "term",
+    "term",
+    "inrank ℝ x₀ * x₆ (x₈ • (x₃ - x₇))) • x₂ x₇)\n      ⟦atTop⟧ (𝓝 (x₂ x₃)) := by\n    apply tendsto_int"
+   ],
+   [
+    181669,
+    "Filter.atTop",
+    "term",
+    "term",
+    " ((x₈ ^ (1 / 2 : ℝ)) • (x₃ - x₇))) • x₂ x₇)\n      ⟦atTop⟧ (𝓝 (x₂ x₃)) :=\n    h₂.comp (tendsto_rpo"
+   ],
+   [
+    252421,
+    "Classical.choose",
+    "term",
+    "term",
+    "_smul]\n          have : x₆ =ᶠ[𝓝 x₃]\n              ⟦Classical.choose⟧ ((meromorphicOrderAt_eq_int_iff h₂.mero"
+   ],
+   [
+    237562,
+    "Filter.atTop",
+    "term",
+    "term",
+    " ℝ ↦ -(2 * x₀)⁻¹ * cexp (-x₀ * (x₃ : ℂ) ^ 2))\n    ⟦atTop⟧ (𝓝 (-(2 * x₀)⁻¹ * 0)) := by\n    refine "
+   ],
+   [
+    60999,
+    "Filter.atTop",
+    "term",
+    "term",
+    " in (0 : ℝ)..π / 2, cos x₅ ^ (2 * x₃) : ℝ))\n      ⟦atTop⟧ (𝓝 <| _) :=\n    Tendsto.congr (fun x₃ ="
+   ],
+   [
+    251695,
+    "Filter.atTop",
+    "term",
+    "term",
+    " 1) * x₂ x₈ / (⌊x₂ x₈ ^ x₉⌋₊ / x₂ x₈ ^ x₉))\n      ⟦atTop⟧ (𝓝 (1 * x₂ x₈ / 1)) := by\n    refine Te"
+   ],
+   [
+    26104,
+    "CategoryTheory.StructuredArrow.pre",
+    "term",
+    "term",
+    ") (F := 𝟭 _) (R' := x₄ ⋙ x₁₂) x₁₇ x₁₄.hom ⋙\n      ⟦StructuredArrow.pre⟧ _ x₄ x₁₂ :=\n    eqToIso (by\n      congr"
+   ],
+   [
+    52089,
+    "CategoryTheory.Zigzag",
+    "term",
+    "term",
+    "simp% x₈.hom.naturality_assoc x₃₁.i₀])\n  calc\n    ⟦Zigzag⟧ x₂₃ (x₂₁ x₂₇) := .of_inv x₂₈\n    Zigzag"
+   ],
+   [
+    52089,
+    "CategoryTheory.Zigzag",
+    "term",
+    "term",
+    " calc\n    Zigzag x₂₃ (x₂₁ x₂₇) := .of_inv x₂₈\n    ⟦Zigzag⟧ (x₂₁ x₂₇) x₃₃ := .of_hom <|\n      Costr"
+   ],
+   [
+    52089,
+    "CategoryTheory.Zigzag",
+    "term",
+    "term",
+    "k x₃₁.i₀) (by simp [x₂₁, x₃₃, dsimp% x₃₂.h₀])\n    ⟦Zigzag⟧ x₃₃ (x₂₁ x₂₉) := .of_inv <|\n      Costr"
+   ],
+   [
+    52089,
+    "CategoryTheory.Zigzag",
+    "term",
+    "term",
+    "k x₃₁.i₁) (by simp [x₂₁, x₃₃, dsimp% x₃₂.h₁])\n    ⟦Zigzag⟧ (x₂₁ x₂₉) x₂₄ := .of_hom x₃₀"
+   ],
+   [
+    40361,
+    "CategoryTheory.Zigzag",
+    "term",
+    "term",
+    "g_isPreconnected (fun x₉ x₁₀ ↦\n      calc\n        ⟦Zigzag⟧ x₉ { hw := x₃.comp_mem _ _ x₉.hw (h₀ _)"
+   ],
+   [
+    40361,
+    "CategoryTheory.Zigzag",
+    "term",
+    "term",
+    "  Zigzag.of_hom { f := (ι x₆).app x₉.X₁ }\n        ⟦Zigzag⟧ (J := x₄.RightResolution x₈) _ { hw := "
+   ],
+   [
+    40361,
+    "CategoryTheory.Zigzag",
+    "term",
+    "term",
+    "      comm := (x₆.naturality x₉.w).symm }\n        ⟦Zigzag⟧ (J := x₄.RightResolution x₈) _ { hw := "
+   ],
+   [
+    40361,
+    "CategoryTheory.Zigzag",
+    "term",
+    "term",
+    "     comm := (x₆.naturality x₁₀.w).symm }\n        ⟦Zigzag⟧ _ x₁₀ := Zigzag.of_inv { f := (ι x₆).ap"
+   ],
+   [
+    7194,
+    "vectorSpan",
+    "term",
+    "term",
+    ".range (x₃.faceOpposite x₄).points) ⊔\n            ⟦vectorSpan⟧ ℝ (Set.range (x₃.faceOpposite x₅).point"
+   ],
+   [
+    142257,
+    "Set.Iic",
+    "term",
+    "term",
+    "₀[X] (AEval' (LinearMap.restrict x₂ h₀)) ≃o\n      ⟦Iic⟧ (AEval.mapSubmodule x₀ x₁ x₂ ⟨x₃, h₀⟩) "
+   ],
+   [
+    134871,
+    "Filter.atTop",
+    "term",
+    "term",
+    "x₁₁ ≤ ‖x₄ x₉‖₊ }.indicator x₄ x₁₂ - 0‖ ∂x₃)\n      ⟦atTop⟧ (𝓝 0) := by\n    refine tendsto_lintegra"
+   ],
+   [
+    251756,
+    "Filter.atTop",
+    "term",
+    "term",
+    "rank ℝ x₁) * x₃ (x₁₃ • x₁₂)) • x₁₁ x₁₂ ∂x₂)\n      ⟦atTop⟧ (𝓝 (x₁₁ 0)) := by\n    apply tendsto_int"
+   ],
+   [
+    131143,
+    "Filter.atTop",
+    "term",
+    "term",
+    "₉ x₃₆).apprSeq x₄₆ (x₄₃.2 x₃₆) : ℝ≥0) ∂x₁₄)\n      ⟦atTop⟧ (𝓝 (∫⁻ x₄₃, (((Set.univ.pi x₃₇) ×ˢ (Set"
+   ],
+   [
+    131143,
+    "Filter.atTop",
+    "term",
+    "term",
+    "₉ x₃₆).apprSeq x₄₆ (x₄₃.2 x₃₆) : ℝ≥0) ∂x₁₄)\n      ⟦atTop⟧ (𝓝 (∫⁻ x₄₃, (((Set.univ.pi x₃₇) ×ˢ (Set"
+   ],
+   [
+    251991,
+    "Filter.atTop",
+    "term",
+    "term",
+    "eriv x₂ x₁₅ * ∑ x₁₆ ∈ Icc 0 ⌊x₁₅⌋₊, x₁ x₁₆)\n      ⟦atTop⟧ (𝓝 (∫ x₁₅ in Set.Ioi 0, deriv x₂ x₁₅ * "
+   ],
+   [
+    251992,
+    "Filter.atTop",
+    "term",
+    "term",
+    "eriv x₂ x₁₇ * ∑ x₁₆ ∈ Icc 0 ⌊x₁₇⌋₊, x₁ x₁₆)\n      ⟦atTop⟧ (𝓝 (∫ x₁₇ in Set.Ioi 1, deriv x₂ x₁₇ * "
+   ],
+   [
+    178515,
+    "Filter.atTop",
+    "term",
+    "term",
+    "x₁ - 1)) ^ (x₄ : ℝ)⁻¹ * x₀ x₁ ^ logb x₁ x₂)\n      ⟦atTop⟧ (𝓝 (x₀ x₁ ^ logb x₁ x₂)) := by\n    nth_"
+   ],
+   [
+    174094,
+    "Filter.atTop",
+    "term",
+    "term",
+    "₂ x₅) ^ x₀ * (1 - x₂ x₅) ^ (x₅ - x₀) : ℝ)))\n      ⟦atTop⟧ (𝓝 (poissonMeasure x₁ {x₀})) := by\n    "
+   ],
+   [
+    139714,
+    "Filter.atTop",
+    "term",
+    "term",
+    "₉ => (x₂[x₂[x₄ | ⨆ x₉, x₃ x₉] | x₃ x₉]) x₈)\n      ⟦atTop⟧ (𝓝 ((x₂[x₄ | ⨆ x₉, x₃ x₉]) x₈)) :=\n    "
+   ],
+   [
+    139720,
+    "Filter.atTop",
+    "term",
+    "term",
+    " x₇] | x₃ x₇] - x₂[x₄ | ⨆ x₇, x₃ x₇]) 1 x₂)\n      ⟦atTop⟧ (𝓝 0) :=\n    integrable_condExp.tendsto"
+   ],
+   [
+    175153,
+    "Filter.atTop",
+    "term",
+    "term",
+    "x₁₈, ‖(x₄ x₁₆ - x₁₅ x₁₄ x₁₆) x₁₇‖) / x₁₈)\n        ⟦atTop⟧ (𝓝 x₂[(fun x₁₇ ↦ ‖(x₄ 0 - x₁₅ x₁₄ 0) x₁"
+   ],
+   [
+    175155,
+    "Filter.atTop",
+    "term",
+    "term",
+    " • ∑ x₁₆ ∈ Finset.range x₁₅, x₂₀ x₁₆ x₁₄)\n        ⟦atTop⟧ (𝓝 x₂[x₂₀ 0]) := by\n      simp only [sm"
+   ],
+   [
+    10061,
+    "Localization.Away",
+    "term",
+    "term",
+    "ow x₆).unit, h₀⟩\n  let x₁₂ : x₇.Ring ≃ₐ[x₀]\n      ⟦Localization.Away⟧ (algebraMap _ x₁₁ (AdjoinRoot.mk x₄.f x"
+   ],
+   [
+    107240,
+    "Submodule.span",
+    "term",
+    "term",
+    "h₀\n  let x₄ : Algebra.adjoin x₀ {x₂} →ₗ[x₀]\n      ⟦Submodule.span⟧ x₀ {Localization.Away.invSelf (algebraM"
+   ],
+   [
+    9653,
+    "TensorProduct",
+    "term",
+    "term",
+    "rProduct x₄.Ring x₁ Ω[x₄.Ring⁄x₀] →ₗ[x₄.Ring]\n    ⟦TensorProduct⟧ x₈.Ring x₃ Ω[x₈.Ring⁄x₂] :=\n    _root_."
+   ],
+   [
+    143375,
+    "LocalizedModule",
+    "term",
+    "term",
+    "sIdeal ⊗[Localization.AtPrime x₄.asIdeal]\n        ⟦LocalizedModule⟧ x₄.asIdeal.primeCompl x₁ :=\n    Localiz"
+   ],
+   [
+    150097,
+    "MvPolynomial",
+    "term",
+    "term",
+    "ynomial x₁ x₀ ≃ₐ[x₃.asIdeal.ResidueField]\n        ⟦MvPolynomial⟧ x₁ x₃.asIdeal.ResidueField := scalarRTe"
+   ]
+  ],
+  "v5d|denoting:B_local_section": [
+   [
+    12934,
+    "AlgebraicGeometry.Scheme.AffineCover.f",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "  (Scheme.ΓSpecIso _).symm ≪≫ ((x₁.subschemeCover.⟦f⟧ x₂).appIso _).symm ≪≫\n      x₁.subschem"
+   ],
+   [
+    46251,
+    "CategoryTheory.Presieve.BindStruct.g",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    ":=\n  ⟨x₈.Y, x₈.⟦g⟧, x₈.f, x₈.hf, x₈.hg, x₈.fac⟩"
+   ],
+   [
+    41287,
+    "CategoryTheory.MonoidalCategory.LawfulDayConvolutionMonoidalCategoryStruct.ι",
+    "term",
+    "term",
+    "ident",
+    "y corepresentableBy₂'\n    (ι x₀ x₁ x₂ |>.obj x₃) (⟦ι⟧ x₀ x₁ x₂ |>.obj x₄) (ι x₀ x₁ x₂ |>.obj "
+   ],
+   [
+    164957,
+    "Pell.d",
+    "term",
+    "term",
+    "ident",
+    "(d h₀)) ≤ ⟨x₀, -1⟩ := show (_ : Nat) ≤ _ by simp [⟦d⟧]\n    have h₇ : (⟨x₀, 1⟩ * ⟨x₀, -1⟩ : ℤ√"
+   ],
+   [
+    164966,
+    "Pell.d",
+    "term",
+    "term",
+    "ident",
+    "act h₁),\n    fun h₁ =>\n    show ((x₁ * x₁ : ℕ) - (⟦d⟧ h₀ * x₂ * x₂ : ℕ) : ℤ) = 1 by\n      rw "
+   ],
+   [
+    11244,
+    "CategoryTheory.PreZeroHypercover.f",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    " x₅.I₀ ↦ x₅.X x₆) ⟶ x₀ := Sigma.desc (fun x₆ ↦ x₅.⟦f⟧ x₆)\n    refine this (x₂ := (∐ (fun x₆ :"
+   ],
+   [
+    162735,
+    "OrthogonalIdempotents.idem",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    ":= by\n  split\n  · simp [*, (h₀.⟦idem⟧ x₄).eq]\n  · exact h₀.ortho ‹_›"
+   ],
+   [
+    164956,
+    "Pell.d",
+    "term",
+    "term",
+    "ident",
+    ":=\n  let ⟨x₃, h₃⟩ := @Zsqrtd.le_arch (⟦d⟧ h₀) x₁\n  eq_pell_lem h₀ x₃ x₁ h₁ h₂ <|\n"
+   ],
+   [
+    217626,
+    "Valued.v",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    ":= by\n  rw [← map_one x₂.⟦v⟧, ← v.restrict_le_iff]\n  simpa only [map"
+   ],
+   [
+    45494,
+    "CategoryTheory.PreZeroHypercover.Hom.s₀",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    ":=\n  congr($(x₄.inv_hom_id).⟦s₀⟧ x₅)"
+   ],
+   [
+    11146,
+    "CategoryTheory.PreZeroHypercover.f",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "sPullback\n        (isPullback_map (x₁.affineCover.⟦f⟧ _)) h₀) ⟨x₄⟩ ⟨_, rfl⟩\n    obtain ⟨x₂, r"
+   ],
+   [
+    12470,
+    "CategoryTheory.PreZeroHypercover.f",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "by\n  refine Cover.hom_ext (x₁.ulift.pullback₁ (x₁.⟦f⟧ x₇)) _ _ fun x₈ ↦ ?_\n  dsimp only [Prec"
+   ],
+   [
+    159413,
+    "IsMin.isSuccPrelimit",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    ":=\n  isMin_bot.⟦isSuccPrelimit⟧"
+   ],
+   [
+    11146,
+    "MvPolynomial.X",
+    "term",
+    "term",
+    "ident",
+    "l)\n        (arrowIsoΓSpecOfIsAffine _)).mpr h₀.2 (⟦X⟧ x₅)\n    have : (rename fun _ ↦ x₅).comp"
+   ],
+   [
+    170304,
+    "PolynomialLaw.φ",
+    "term",
+    "term",
+    "ident",
+    "ft_of_mem_range_rTensor _ h₄ h₁\n  have h₆ : x₄ ∈ (⟦φ⟧ x₀ x₁₀).range := by\n    rw [h₃]\n    app"
+   ],
+   [
+    217633,
+    "Valued.v",
+    "term",
+    "term",
+    "ident",
+    "tion.induction_on\n    · by_cases h₂ : ∃ x₅ : x₀, (⟦v⟧ : x₀ → x₁) x₅ = x₃\n      · simp [h₂]\n  "
+   ],
+   [
+    12605,
+    "CategoryTheory.PreZeroHypercover.f",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "  rw [← cancel_mono (((normalizationOpenCover x₂).⟦f⟧ ⟨x₃, h₀⟩).app (x₂.fromNormalization ⁻¹ᵁ"
+   ],
+   [
+    13170,
+    "CategoryTheory.PreZeroHypercover.f",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "heaf.eq_of_locally_eq' x₀.sheaf\n    (fun x₆ ↦ (x₄.⟦f⟧ (x₄.idx x₆)).opensRange ⊓ x₁) _ (fun _ "
+   ],
+   [
+    14253,
+    "CategoryTheory.PreZeroHypercover.f",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "₂₀.2.2 ≫ (x₁₈.pullback₁ x₄).f x₂₀.1)\n        (x₁₈.⟦f⟧ x₂₀.1) (by simp [pullback.condition]) ("
+   ],
+   [
+    77646,
+    "EuclideanGeometry.o",
+    "term",
+    "term",
+    "ident",
+    "ub']\n  · rw [dist_eq_norm_vsub']\n  · rw [eq_comm, ⟦o⟧.oangle_rev, ← o.oangle_neg_neg]\n    nth"
+   ],
+   [
+    170309,
+    "PolynomialLaw.φ",
+    "term",
+    "term",
+    "ident",
+    " h₆ (le_of_eq h₈)\n  have h₁₀ : (φ x₀ x₇).range ≤ (⟦φ⟧ x₀ x₁₂).range := le_trans h₇ (le_of_eq "
+   ],
+   [
+    12423,
+    "CategoryTheory.PreZeroHypercover.f",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "f] at h₀\n  use x₁.fromGlued '' x₂ ∩ Set.range (x₁.⟦f⟧ (x₁.idx x₃))\n  use Set.inter_subset_lef"
+   ],
+   [
+    45319,
+    "Action.V",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    ".ι x₆ x₈ ≫ x₇.hom\n    let x₁₀ (x₁₁ : x₀ × (x₆ x₈).⟦V⟧) : x₀ × x₁.V := (x₁₁.1, x₉.hom x₁₁.2)\n "
+   ],
+   [
+    101488,
+    "ComplexShape.Embedding.f",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    ":= by\n  ext x₁₁ x₁₂\n  by_cases h₀ : ∃ x₁₃, x₉.⟦f⟧ x₁₃ = x₁₁\n  · obtain ⟨x₁₃, rfl⟩ := h₀\n "
+   ],
+   [
+    180698,
+    "Real.b_pos",
+    "term",
+    "term",
+    "ident",
+    "= by\n  rw [← rpow_le_rpow_left_iff h₀, rpow_logb (⟦b_pos⟧ h₀) (b_ne_one' h₀) h₁]"
+   ],
+   [
+    222547,
+    "HomologicalComplex.Hom.f",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "₄, inferInstance, (biprod.inl : _ ⟶ mid x₁ x₂ x₃).⟦f⟧ x₄, by simp,\n    ⟨{ r := (biprod.fst : "
+   ],
+   [
+    217624,
+    "Valued.v",
+    "term",
+    "term",
+    "ident",
+    ":= by\n  rw [← ⟦v⟧.restrict_lt_iff, ← (Valuation.RankOne.s"
+   ],
+   [
+    28758,
+    "CategoryTheory.Functor.LaxMonoidal.left_unitality",
+    "term",
+    "term",
+    "ident",
+    ":= by\n  rw [Iso.inv_comp_eq, ⟦left_unitality⟧, Category.assoc, Category.assoc, ← x₂.m"
+   ],
+   [
+    29624,
+    "CategoryTheory.Mon.X",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "where\n  mp := by rintro ⟨x₄, ⟨x₅⟩⟩; exact ⟨x₄.⟦X⟧, ⟨(Mon.forget _).mapIso x₅⟩⟩\n  mpr := b"
+   ],
+   [
+    216852,
+    "Valued.v",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    " h₁ : ((Valued.mk' x₃).v).IsEquiv (Valued.mk' x₄).⟦v⟧ := h₀\n  have h₂ : x₃.restrict.IsEquiv x"
+   ],
+   [
+    27387,
+    "CategoryTheory.Endofunctor.Coalgebra.Hom.h",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "w [IsIso.eq_inv_comp x₄.1, ← Category.assoc, ← x₄.⟦h⟧, Category.assoc]\n        simp }, by cat"
+   ],
+   [
+    18379,
+    "Besicovitch.TauPackage.τ",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    ": x₁ => x₂.c x₇ ∉ x₂.iUnionUpTo x₆ ∧ x₂.R x₆ ≤ x₂.⟦τ⟧ * x₂.r x₇ := by\n      rw [TauPackage.in"
+   ],
+   [
+    100769,
+    "HomologicalComplex.Hom.comm",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    ":=\n  congr_hom (x₇.⟦comm⟧ x₈ x₉) x₁₀"
+   ],
+   [
+    14996,
+    "CategoryTheory.PreZeroHypercover.X",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "f_isAffine (ι := { x₆ // x₇ x₆ = x₉ }) (x₁ ·) (x₅.⟦X⟧ x₉)\n    (fun x₆ ↦ IsOpenImmersion.lift "
+   ],
+   [
+    141630,
+    "ModularGroup.S",
+    "term",
+    "term",
+    "ident",
+    ":= by\n  simp only [⟦S⟧, Int.reduceNeg, cons_mul, Nat.succ_eq_a"
+   ],
+   [
+    170309,
+    "PolynomialLaw.φ",
+    "term",
+    "term",
+    "ident",
+    ".range := le_trans h₆ (le_of_eq h₈)\n  have h₁₀ : (⟦φ⟧ x₀ x₇).range ≤ (φ x₀ x₁₂).range := le_t"
+   ],
+   [
+    13458,
+    "CategoryTheory.PreZeroHypercover.X",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "sts]\n  let x₇ := x₃.idx (x₂ x₆)\n  obtain ⟨x₈ : x₃.⟦X⟧ x₇, h₀ : x₃.f x₇ x₈ = x₂ x₆⟩ := x₃.cove"
+   ],
+   [
+    11345,
+    "CategoryTheory.PreZeroHypercover.X",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    ": _) : IsAffine ((x₆.openCoverOfIsOpenCover _ h₀).⟦X⟧ x₁₃) := (x₁₀ x₁₃).2\n  refine of_source_"
+   ],
+   [
+    164957,
+    "Pell.d",
+    "term",
+    "term",
+    "ident",
+    "           sub_lt_sub h₈ fun h₁₄ : (⟨x₇, -x₈⟩ : ℤ√⟦d⟧ h₀) ≤ ⟨x₀, -1⟩ => by\n              have"
+   ],
+   [
+    53959,
+    "CategoryTheory.Limits.Cocone.ι",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "P := x₉.pt) (x₉.ι.app _) (Sigma.desc fun x₁₄ ↦ x₉.⟦ι⟧.app _))\n    (mapPair (x₁₀.app _) (Sigma"
+   ],
+   [
+    26422,
+    "CategoryTheory.Functor.obj",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    ":= by\n  have : ∀ x₄, x₂.⟦obj⟧ x₄ = x₃.obj x₄ := by\n    intro ⟨x₄, h₃⟩"
+   ],
+   [
+    187071,
+    "SSet.prodStdSimplex.pairingCore.Type₁.hd",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    ":=\n  Subcomplex.N.cast_eq_self _ x₃.⟦hd⟧"
+   ],
+   [
+    19039,
+    "BooleanSubalgebra.bot_mem",
+    "term",
+    "term",
+    "ident",
+    ":= x₂.supClosed.iSup_mem ⟦bot_mem⟧ h₀"
+   ],
+   [
+    10061,
+    "StandardEtalePresentation.P",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "  let h₁ : x₁ ≃ₐ[x₀] x₁₁ := x₄.equivRing.trans x₄.⟦P⟧.equivAwayAdjoinRoot\n  have := IsLocaliz"
+   ],
+   [
+    57543,
+    "CategoryTheory.ShortComplex.f",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "ctorFactors x₀ (up ℤ) x₂).hom.app (mappingCone x₁.⟦f⟧))"
+   ],
+   [
+    50018,
+    "CategoryTheory.SimplicialObject.Splitting.φ",
+    "term",
+    "term",
+    "ident",
+    ":= by\n  simp only [cofan_inj_eq_assoc, ⟦φ⟧, assoc]\n  rw [NatTrans.naturality]"
+   ],
+   [
+    14253,
+    "CategoryTheory.PreZeroHypercover.X",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "m.comp_apply]\n    obtain ⟨x₇ : (x₁₈.pullback₁ x₃).⟦X⟧ x₂₆, h₅⟩ :=\n      Scheme.IsJointlySurje"
+   ],
+   [
+    11730,
+    "CategoryTheory.PreZeroHypercover.f",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "me.Opens.ι _)\n      (congr_arg Opens.carrier (x₁₄.⟦f⟧ x₁₅).opensRange.opensRange_ι.symm), Cat"
+   ],
+   [
+    53904,
+    "CategoryTheory.Limits.PullbackCone.fst",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "k _ (fun x₁₁ ↦ BinaryFan.IsLimit.lift h₀.some x₁₁.⟦fst⟧ x₁₁.snd)\n      (by subsingleton) (by su"
+   ],
+   [
+    49035,
+    "CategoryTheory.ShortComplex.f",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    ":= by\n  have : Mono x₁.op.⟦f⟧ := by dsimp; infer_instance\n  have : Mo"
+   ],
+   [
+    45463,
+    "CategoryTheory.PreOneHypercover.p₂",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "  refine ⟨x₃.Y x₁₂, pullback.lift (x₃.p₁ x₁₂) (x₃.⟦p₂⟧ x₁₂) (x₃.w _), x₁₀, ?_, ?_⟩\n    · use x"
+   ],
+   [
+    164979,
+    "Pell.d",
+    "term",
+    "term",
+    "ident",
+    "₀ x₁\n  have h₂ : (↑(xn h₀ x₁ * xn h₀ x₁) : ℤ) - ↑(⟦d⟧ h₀ * yn h₀ x₁ * yn h₀ x₁) = 1 := by\n   "
+   ],
+   [
+    45463,
+    "CategoryTheory.PreOneHypercover.p₂",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    " use x₃.Y x₁₂, 𝟙 _, pullback.lift (x₃.p₁ x₁₂) (x₃.⟦p₂⟧ x₁₂) (x₃.w _), ⟨x₁₂⟩\n      simp\n    · s"
+   ],
+   [
+    11167,
+    "MvPolynomial.X",
+    "term",
+    "term",
+    "ident",
+    "ast, -eq_intCast] using! DFunLike.congr_fun this (⟦X⟧ x₅)\n  ext1\n  · exact RingHom.ext_int _ "
+   ],
+   [
+    217627,
+    "Valued.v",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "[map_one] using! (Valuation.RankOne.strictMono x₂.⟦v⟧).lt_iff_lt (a := 1)"
+   ],
+   [
+    48775,
+    "CategoryTheory.ShortComplex.f",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    ":= by\n  simp only [← cancel_mono x₁.L₂.⟦f⟧, L₀X₂ToP, assoc, φ₂, φ₁_L₂_f,\n    pullb"
+   ],
+   [
+    217561,
+    "Valued.v",
+    "term",
+    "term",
+    "ident",
+    "hZeroTopology.tendsto_of_ne_zero h₂]\n    simp_rw [⟦v⟧.restrict_inj]\n    apply Valued.locally_"
+   ],
+   [
+    217557,
+    "Valued.v",
+    "term",
+    "term",
+    "ident",
+    ":= by\n  have h₂ : ⟦v⟧ x₄ / v x₃ ≠ 0 := by simp [h₀, h₁]\n  con"
+   ],
+   [
+    13858,
+    "CategoryTheory.PreZeroHypercover.f",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "f_isAffineHom (pullback.snd (x₁.map x₁₂.hom) (x₁₁.⟦f⟧ x₁₃))\n    have (x₁₂ : _) : Nonempty (x₁"
+   ],
+   [
+    13613,
+    "CategoryTheory.PreZeroHypercover.f",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    " x₄.I₀ ↦ x₄.X x₆) ⟶ x₁ := Sigma.desc (fun x₆ ↦ x₄.⟦f⟧ x₆)\n  refine ⟨_, x₅, ⟨fun x₇ ↦ ?_⟩, ?_,"
+   ]
+  ],
+  "v5d|denoting:A_pattern_rfl": [
+   [
+    78085,
+    "rfl",
+    "term",
+    "term",
+    "ident",
+    "h₀⟩ | ⟨h₂⟩\n  · rcases h₁ with h₁ | h₃\n    exacts [⟦rfl⟧, False.elim (Nat.not_prime_zero (CharP."
+   ],
+   [
+    216006,
+    "rfl",
+    "term",
+    "term",
+    "ident",
+    ":=\n  ext ⟦rfl⟧"
+   ],
+   [
+    117079,
+    "rfl",
+    "term",
+    "term",
+    "ident",
+    " ⟨x₇, -, x₁₀, h₃, rfl⟩)\n    exacts [⟨x₄, x₁₀, h₃, ⟦rfl⟧⟩, ⟨x₇, x₁₀, h₃, rfl⟩]"
+   ],
+   [
+    117079,
+    "rfl",
+    "term",
+    "term",
+    "ident",
+    "l⟩)\n    exacts [⟨x₄, x₁₀, h₃, rfl⟩, ⟨x₇, x₁₀, h₃, ⟦rfl⟧⟩]"
+   ],
+   [
+    213563,
+    "rfl",
+    "term",
+    "term",
+    "ident",
+    ":=\n  ext ⟦rfl⟧ (add_zero 0).symm"
+   ],
+   [
+    213567,
+    "rfl",
+    "term",
+    "term",
+    "ident",
+    ":=\n  ext ⟦rfl⟧ <| show (0 : x₁) = x₂ •> (0 : x₁) + (0 "
+   ],
+   [
+    213568,
+    "rfl",
+    "term",
+    "term",
+    "ident",
+    ":=\n  ext ⟦rfl⟧ (by dsimp; rw [smul_zero, add_zero])"
+   ],
+   [
+    213572,
+    "rfl",
+    "term",
+    "term",
+    "ident",
+    ":=\n  ext ⟦rfl⟧ neg_zero.symm"
+   ],
+   [
+    213574,
+    "rfl",
+    "term",
+    "term",
+    "ident",
+    ":=\n  ext ⟦rfl⟧ <| by simp [snd_pow_eq_sum, List.map_co"
+   ],
+   [
+    213575,
+    "rfl",
+    "term",
+    "term",
+    "ident",
+    ":=\n  ext ⟦rfl⟧ (smul_zero x₃).symm"
+   ],
+   [
+    213576,
+    "rfl",
+    "term",
+    "term",
+    "ident",
+    ":=\n  ext ⟦rfl⟧ (sub_zero _).symm"
+   ],
+   [
+    213581,
+    "rfl",
+    "term",
+    "term",
+    "ident",
+    ":=\n  ext (add_zero 0).symm ⟦rfl⟧"
+   ],
+   [
+    213585,
+    "rfl",
+    "term",
+    "term",
+    "ident",
+    ":=\n  ext neg_zero.symm ⟦rfl⟧"
+   ],
+   [
+    213586,
+    "rfl",
+    "term",
+    "term",
+    "ident",
+    ":=\n  ext (smul_zero _).symm ⟦rfl⟧"
+   ],
+   [
+    213587,
+    "rfl",
+    "term",
+    "term",
+    "ident",
+    ":=\n  ext (sub_zero _).symm ⟦rfl⟧"
+   ],
+   [
+    213644,
+    "rfl",
+    "term",
+    "term",
+    "ident",
+    ":=\n  ext ⟦rfl⟧ (by dsimp; rw [smul_zero, zero_add])"
+   ],
+   [
+    24078,
+    "rfl",
+    "term",
+    "term",
+    "ident",
+    ":=\n  ext ⟦rfl⟧ h₀.symm (by simp)"
+   ],
+   [
+    24079,
+    "rfl",
+    "term",
+    "term",
+    "ident",
+    ":=\n  ext h₀ ⟦rfl⟧ (by simp)"
+   ],
+   [
+    61390,
+    "rfl",
+    "term",
+    "term",
+    "ident",
+    "h₁, h₂⟩\n    convert! (x₁.boundaries.orderIsoOfFin ⟦rfl⟧ ⟨x₄, h₁⟩).2\n    have : x₁.boundary ⟨x₄,"
+   ],
+   [
+    59701,
+    "rfl",
+    "term",
+    "term",
+    "ident",
+    "_eq_zero.mp (congr_arg im h₀)), fun h₀ =>\n    ext ⟦rfl⟧ (neg_eq_iff_add_eq_zero.mpr (add_self_e"
+   ],
+   [
+    173,
+    "rfl",
+    "term",
+    "term",
+    "ident",
+    ":=\n  ext ⟦rfl⟧"
+   ],
+   [
+    7703,
+    "rfl",
+    "term",
+    "term",
+    "ident",
+    ":=\n  ext ⟦rfl⟧"
+   ],
+   [
+    210394,
+    "rfl",
+    "term",
+    "term",
+    "ident",
+    ":=\n  ext ⟦rfl⟧"
+   ],
+   [
+    210425,
+    "rfl",
+    "term",
+    "term",
+    "ident",
+    ":=\n  ext ⟦rfl⟧"
+   ],
+   [
+    130749,
+    "rfl",
+    "term",
+    "term",
+    "ident",
+    ":=\n  ext ⟦rfl⟧"
+   ],
+   [
+    130750,
+    "rfl",
+    "term",
+    "term",
+    "ident",
+    ":=\n  ext ⟦rfl⟧"
+   ],
+   [
+    130751,
+    "rfl",
+    "term",
+    "term",
+    "ident",
+    ":=\n  ext ⟦rfl⟧"
+   ],
+   [
+    130752,
+    "rfl",
+    "term",
+    "term",
+    "ident",
+    ":=\n  ext ⟦rfl⟧"
+   ],
+   [
+    130756,
+    "rfl",
+    "term",
+    "term",
+    "ident",
+    ":=\n  ext ⟦rfl⟧"
+   ],
+   [
+    130757,
+    "rfl",
+    "term",
+    "term",
+    "ident",
+    ":=\n  ext ⟦rfl⟧"
+   ],
+   [
+    61973,
+    "rfl",
+    "term",
+    "term",
+    "ident",
+    ":=\n  ext ⟦rfl⟧"
+   ],
+   [
+    175422,
+    "rfl",
+    "term",
+    "term",
+    "ident",
+    "₀⟩ | @⟨x₉, x₁₀, x₁₁, h₀⟩)\n    exacts [Or.inl ⟨h₀, ⟦rfl⟧⟩, Or.inr ⟨h₀, rfl⟩]\n  · revert x₄ x₅\n  "
+   ],
+   [
+    175422,
+    "rfl",
+    "term",
+    "term",
+    "ident",
+    "₁, h₀⟩)\n    exacts [Or.inl ⟨h₀, rfl⟩, Or.inr ⟨h₀, ⟦rfl⟧⟩]\n  · revert x₄ x₅\n    rintro ⟨x₆, x₁₀⟩"
+   ],
+   [
+    160088,
+    "rfl",
+    "term",
+    "term",
+    "ident",
+    ":=\n  ext _ _ ⟦rfl⟧"
+   ],
+   [
+    160157,
+    "rfl",
+    "term",
+    "term",
+    "ident",
+    ":=\n  ext _ _ ⟦rfl⟧"
+   ],
+   [
+    91915,
+    "rfl",
+    "term",
+    "term",
+    "ident",
+    ":=\n  ext ⟦rfl⟧"
+   ]
+  ],
+  "v5d|denoting:E_keyword": [
+   [
+    187084,
+    "CategoryTheory.Limits.IsTerminal.from",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    " := h₀ h₁ h₂\n    ⟨(CommSq.mk (x₂.hom_ext (x₇ ≫ x₂.⟦from⟧ x₀) (Λ[x₅ + 2, x₆].ι ≫ x₂.from Δ[x₅ + 2"
+   ],
+   [
+    187084,
+    "CategoryTheory.Limits.IsTerminal.from",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "₂.hom_ext (x₇ ≫ x₂.from x₀) (Λ[x₅ + 2, x₆].ι ≫ x₂.⟦from⟧ Δ[x₅ + 2]))).lift, by simp⟩"
+   ],
+   [
+    232279,
+    "Filter.Tendsto.if",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "e, mul_ite, mul_zero]\n  refine tendsto_const_nhds.⟦if⟧ ?_\n  simp only [not_le]\n  have : Tendst"
+   ],
+   [
+    44892,
+    "CategoryTheory.Limits.IsTerminal.from",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    ":= by\n  rw [mkIdTerminal.hom_ext (mkIdTerminal.⟦from⟧ x₂) (homMk x₂.hom)]\n  rfl"
+   ],
+   [
+    26777,
+    "CategoryTheory.Limits.IsTerminal.from",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    ":=\n  Category.comp_id x₆.hom ▸ (x₅.⟦from⟧ x₆).w"
+   ],
+   [
+    26779,
+    "CategoryTheory.Limits.IsTerminal.from",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "ism.left (x₅.hom_ext (homMk x₇ rfl : x₈ ⟶ x₄) (x₅.⟦from⟧ x₈))"
+   ],
+   [
+    26781,
+    "CategoryTheory.Limits.IsTerminal.from",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    ":=\n  x₆.hom_ext x₇ (x₆.⟦from⟧ x₅)"
+   ],
+   [
+    27357,
+    "CategoryTheory.Limits.IsTerminal.from",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    ":= by\n  rw [strInv, ← (x₃.⟦from⟧ ⟨x₁.obj x₂.V, x₁.map x₂.str⟩).h, ← x₁.m"
+   ],
+   [
+    53103,
+    "CategoryTheory.Limits.IsTerminal.from",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    " :=\n    Limits.BinaryCofan.IsColimit.desc' x₈ (x₂.⟦from⟧ _ ≫ x₃.inl) (x₂.from _ ≫ x₃.inr)\n  rw ["
+   ],
+   [
+    53103,
+    "CategoryTheory.Limits.IsTerminal.from",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "Cofan.IsColimit.desc' x₈ (x₂.from _ ≫ x₃.inl) (x₂.⟦from⟧ _ ≫ x₃.inr)\n  rw [h₀ x₁₁ (x₁₂ ≫ x₂.from"
+   ],
+   [
+    53103,
+    "CategoryTheory.Limits.IsTerminal.from",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    ".inl) (x₂.from _ ≫ x₃.inr)\n  rw [h₀ x₁₁ (x₁₂ ≫ x₂.⟦from⟧ _) (x₁₃ ≫ x₂.from _) (x₁₄ ≫ x₁₅) (by rw"
+   ],
+   [
+    53103,
+    "CategoryTheory.Limits.IsTerminal.from",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    " x₃.inr)\n  rw [h₀ x₁₁ (x₁₂ ≫ x₂.from _) (x₁₃ ≫ x₂.⟦from⟧ _) (x₁₄ ≫ x₁₅) (by rw [← reassoc_of% h₁"
+   ],
+   [
+    53103,
+    "CategoryTheory.Limits.IsTerminal.from",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "Category.assoc])]\n  obtain ⟨h₅, h₆⟩ := (h₀ x₇ (x₂.⟦from⟧ _) (x₂.from _) x₁₅ h₃.symm h₄.symm).mp "
+   ],
+   [
+    53103,
+    "CategoryTheory.Limits.IsTerminal.from",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "oc])]\n  obtain ⟨h₅, h₆⟩ := (h₀ x₇ (x₂.from _) (x₂.⟦from⟧ _) x₁₅ h₃.symm h₄.symm).mp ⟨x₈⟩\n  rw [h"
+   ],
+   [
+    33321,
+    "CategoryTheory.Limits.IsTerminal.from",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "onempty.{v} _ fun {_} _ _ _ => ⟨⟨x₁, ⟨fun _ => x₂.⟦from⟧ _, fun _ _ _ => x₂.hom_ext _ _⟩⟩⟩"
+   ],
+   [
+    29649,
+    "CategoryTheory.Limits.IsTerminal.from",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "ltered _ (fun _ => ⟨IsFiltered.nonempty.some, ⟨x₃.⟦from⟧ _⟩⟩)\n    (fun {_ x₄} _ _ => ⟨x₄, 𝟙 _, x"
+   ],
+   [
+    30045,
+    "CategoryTheory.Limits.IsTerminal.from",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    " := ⟨⊤_ x₀, (terminalIsTerminal.isTerminalObj x₁).⟦from⟧ PUnit .unit⟩\n  cone_objs := by\n    rint"
+   ],
+   [
+    29653,
+    "CategoryTheory.Limits.IsTerminal.from",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "row x₃ (fromPUnit x₁)) := ⟨.mk (Y := default) (x₂.⟦from⟧ x₃)⟩\n    let : Subsingleton (Structured"
+   ],
+   [
+    35823,
+    "CategoryTheory.Limits.IsTerminal.from",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "   ⟨Types.Limit.mk _ (fun x₆ => Over.mkIdTerminal.⟦from⟧ _) (by simp)⟩\n                         "
+   ],
+   [
+    53790,
+    "CategoryTheory.Limits.IsTerminal.from",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "List.getLast_singleton]\n  exact ⟨Zag.of_hom <| x₂.⟦from⟧ _, Zag.symm <| Zag.of_hom <| x₂.from _⟩"
+   ],
+   [
+    53790,
+    "CategoryTheory.Limits.IsTerminal.from",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "of_hom <| x₂.from _, Zag.symm <| Zag.of_hom <| x₂.⟦from⟧ _⟩"
+   ],
+   [
+    34646,
+    "CategoryTheory.Limits.IsTerminal.from",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    ", h₀, -⟩ := BinaryFan.IsLimit.lift' x₅ (𝟙 x₁) (x₃.⟦from⟧ x₁)\n    exact\n      ⟨⟨x₆,\n          Bin"
+   ],
+   [
+    35827,
+    "CategoryTheory.Limits.IsTerminal.from",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "x₃ fun x₅ => mono_of_mono_fac (x₃.hom_ext (_ ≫ x₄.⟦from⟧ x₅) (x₃.to x₂))"
+   ],
+   [
+    36010,
+    "CategoryTheory.Limits.IsTerminal.from",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    ":=\n  IsSplitMono.mk' ⟨x₃.⟦from⟧ _, x₃.hom_ext _ _⟩"
+   ],
+   [
+    38162,
+    "CategoryTheory.Limits.IsTerminal.from",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    " := fun {x₄ x₅} x₆ x₇ =>\n      haveI := h₀ x₅ (x₇.⟦from⟧ _ ≫ x₆)\n      ⟨⟨inv (x₇.from x₁ ≫ x₆) ≫"
+   ],
+   [
+    38162,
+    "CategoryTheory.Limits.IsTerminal.from",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "  haveI := h₀ x₅ (x₇.from _ ≫ x₆)\n      ⟨⟨inv (x₇.⟦from⟧ x₁ ≫ x₆) ≫ x₇.from x₁, x₇.hom_ext _ _, "
+   ],
+   [
+    38162,
+    "CategoryTheory.Limits.IsTerminal.from",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "₇.from _ ≫ x₆)\n      ⟨⟨inv (x₇.from x₁ ≫ x₆) ≫ x₇.⟦from⟧ x₁, x₇.hom_ext _ _, by rw [assoc, IsIso"
+   ],
+   [
+    38820,
+    "CategoryTheory.Limits.IsTerminal.from",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "(by cases h₀; rfl))\n          fun h₀ => (x₄ _ h₀).⟦from⟧ _\n    · intro x₆ x₇ x₈\n      split_ifs "
+   ],
+   [
+    36008,
+    "CategoryTheory.Limits.IsTerminal.from",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "nonempty_cocone _ _ := ⟨{ pt := x₁, ι.app _ := x₂.⟦from⟧ _ }⟩"
+   ],
+   [
+    32146,
+    "CategoryTheory.Limits.IsTerminal.from",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "ly x₁.superset_covering _ (x₁.pullback_stable (x₃.⟦from⟧ x₆) h₀)\n    rintro x₇ x₈ ⟨x₉, ⟨x₁₀⟩⟩\n  "
+   ],
+   [
+    46191,
+    "CategoryTheory.Limits.IsTerminal.from",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    ":= fun _ _ _ _ _ _ =>\n  ⟨x₄.⟦from⟧ _, fun _ _ _ => x₄.hom_ext _ _, fun _ _"
+   ],
+   [
+    53953,
+    "CategoryTheory.Limits.IsTerminal.from",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    ":= fun x₄ x₅ x₆ => by\n  rw [← cancel_mono (x₃.⟦from⟧ x₁)]\n  apply x₃.hom_ext"
+   ],
+   [
+    214033,
+    "Turing.ToPartrec.Cont.then",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "x₇, h₂, x₈, h₃, h₄⟩ :=\n          h₆ (stepRet (x₁₃.⟦then⟧ (Cont.fix x₀ x₁)) x₁₄) (by rw [stepRet,"
+   ],
+   [
+    79631,
+    "Filter.Tendsto.if",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    ":=\n  (tendsto_inf_left h₀).⟦if⟧ (tendsto_inf_left h₁)"
+   ],
+   [
+    63738,
+    "Continuous.if",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    ":=\n  h₁.⟦if⟧ h₀ h₂"
+   ],
+   [
+    67441,
+    "ContinuousOn.if",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    ":=\n  h₁.⟦if⟧ h₀ h₂"
+   ],
+   [
+    210899,
+    "CategoryTheory.Limits.IsTerminal.from",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "que_iff_exists _ ⟨fun _ _ => _⟩]\n    · refine ⟨x₃.⟦from⟧ _, fun x₅ x₇ h₁ => IsTerminal.hom_ext ?"
+   ]
+  ],
+  "v5d|denoting:D_notation_other": [
+   [
+    77397,
+    "EuclideanGeometry.o",
+    "term",
+    "term",
+    "ident",
+    "_eq_norm_vsub' x₀,\n    vadd_vsub_assoc, add_comm, ⟦o⟧.oangle_add_right_smul_rotation_pi_div_t"
+   ],
+   [
+    77397,
+    "EuclideanGeometry.o",
+    "term",
+    "term",
+    "ident",
+    "),\n      norm_add_sq_eq_norm_sq_add_norm_sq_real (⟦o⟧.inner_smul_rotation_pi_div_two_right _ "
+   ],
+   [
+    77474,
+    "EuclideanGeometry.o",
+    "term",
+    "term",
+    "ident",
+    "q_norm_vsub x₀] at h₁ h₂ h₃\n  rw [oangle, oangle, ⟦o⟧.oangle_eq_two_zsmul_oangle_sub_of_norm_"
+   ],
+   [
+    77505,
+    "EuclideanGeometry.o",
+    "term",
+    "term",
+    "ident",
+    "x₃) by simp]\n  rw [map_smul, smul_smul, add_comm, ⟦o⟧.tan_oangle_add_right_smul_rotation_pi_d"
+   ],
+   [
+    77508,
+    "EuclideanGeometry.o",
+    "term",
+    "term",
+    "ident",
+    "vsub_sub_vsub_cancel_right x₆ x₄ x₂.center,\n      ⟦o⟧.two_zsmul_oangle_sub_eq_two_zsmul_oangl"
+   ],
+   [
+    14021,
+    "AlgebraicGeometry.SheafedSpace.forget",
+    "term",
+    "term",
+    "ident",
+    "x₀).map (colimit.ι x₂ x₃) ≫ (preservesColimitIso (⟦forget⟧ x₀) x₂).hom ≫\n          (HasColimit.iso"
+   ],
+   [
+    14021,
+    "AlgebraicGeometry.SheafedSpace.forget",
+    "term",
+    "term",
+    "ident",
+    "r).hom ≫\n            (TopCat.sigmaIsoSigma ((x₂ ⋙ ⟦forget⟧ x₀).obj ∘ Discrete.mk)).hom) x₇ =\n     "
+   ],
+   [
+    14021,
+    "AlgebraicGeometry.SheafedSpace.forget",
+    "term",
+    "term",
+    "ident",
+    "x₀).map (colimit.ι x₂ x₄) ≫ (preservesColimitIso (⟦forget⟧ x₀) x₂).hom ≫\n          (HasColimit.iso"
+   ],
+   [
+    14021,
+    "AlgebraicGeometry.SheafedSpace.forget",
+    "term",
+    "term",
+    "ident",
+    "r).hom ≫\n            (TopCat.sigmaIsoSigma ((x₂ ⋙ ⟦forget⟧ x₀).obj ∘ Discrete.mk)).hom) x₆ at h₂\n "
+   ],
+   [
+    223800,
+    "BoxIntegral.Box.face",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "  Tendsto (fun x₁₅ => ∫ x₁₆ in Box.Icc ((x₁₄ x₁₅).⟦face⟧ x₁₇), x₃ (x₁₇.insertNth (x₁₈ x₁₅) x₁₆) "
+   ],
+   [
+    223800,
+    "BoxIntegral.Box.face",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "₁₆) x₁₇) atTop\n        (𝓝 <| ∫ x₁₆ in Box.Icc (x₂.⟦face⟧ x₁₇), x₃ (x₁₇.insertNth x₁₉ x₁₆) x₁₇) b"
+   ],
+   [
+    223800,
+    "BoxIntegral.Box.face",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "₃ (x₁₇.insertNth (x₁₈ x₁₅) x₁₆) x₁₇) (Box.Icc (x₂.⟦face⟧ x₁₇)) := fun x₁₅ =>\n    (Box.continuous"
+   ],
+   [
+    223800,
+    "BoxIntegral.Box.face",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "₆ => x₃ (x₁₇.insertNth x₁₉ x₁₆) x₁₇) (Box.Icc (x₂.⟦face⟧ x₁₇)) :=\n    (Box.continuousOn_face_Icc"
+   ],
+   [
+    223800,
+    "BoxIntegral.Box.face",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "  Tendsto (fun x₁₅ => ∫ x₁₆ in Box.Icc ((x₁₄ x₁₅).⟦face⟧ x₁₇), x₃ (x₁₇.insertNth x₁₉ x₁₆) x₁₇) a"
+   ],
+   [
+    223800,
+    "BoxIntegral.Box.face",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    " x₁₆) x₁₇) atTop\n      (𝓝 <| ∫ x₁₆ in Box.Icc (x₂.⟦face⟧ x₁₇), x₃ (x₁₇.insertNth x₁₉ x₁₆) x₁₇) :"
+   ],
+   [
+    223800,
+    "BoxIntegral.Box.face",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    ") := by\n    have h₂₁ : (⋃ x₁₅, Box.Ioo ((x₁₄ x₁₅).⟦face⟧ x₁₇)) = Box.Ioo (x₂.face x₁₇) :=\n      "
+   ],
+   [
+    223800,
+    "BoxIntegral.Box.face",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    " x₁₅, Box.Ioo ((x₁₄ x₁₅).face x₁₇)) = Box.Ioo (x₂.⟦face⟧ x₁₇) :=\n      Box.iUnion_Ioo_of_tendsto"
+   ],
+   [
+    223800,
+    "BoxIntegral.Box.face",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "to_setIntegral_of_monotone (fun x₁₅ => ((x₁₄ x₁₅).⟦face⟧ x₁₇).measurableSet_Ioo)\n      (Box.Ioo."
+   ],
+   [
+    223800,
+    "BoxIntegral.Box.face",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "uousOn_of_continuous h₁)\n      (x₂₀ / ∏ x₂₁, ((x₂.⟦face⟧ x₁₇).upper x₂₁ - (x₂.face x₁₇).lower x₂"
+   ],
+   [
+    223800,
+    "BoxIntegral.Box.face",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "     (x₂₀ / ∏ x₂₁, ((x₂.face x₁₇).upper x₂₁ - (x₂.⟦face⟧ x₁₇).lower x₂₁)) (div_pos h₂₂ (h₂₃ (x₂."
+   ],
+   [
+    223800,
+    "BoxIntegral.Box.face",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "- (x₂.face x₁₇).lower x₂₁)) (div_pos h₂₂ (h₂₃ (x₂.⟦face⟧ x₁₇)))\n    with ⟨x₂₂, h₂₅, h₂₆⟩\n  refin"
+   ],
+   [
+    223800,
+    "BoxIntegral.Box.face",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "fun x₁₅ h₂₇ => ?_\n  have h₂₈ : Box.Icc ((x₁₄ x₁₅).⟦face⟧ x₁₇) ⊆ Box.Icc (x₂.face x₁₇) :=\n    Box"
+   ],
+   [
+    223800,
+    "BoxIntegral.Box.face",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    " h₂₈ : Box.Icc ((x₁₄ x₁₅).face x₁₇) ⊆ Box.Icc (x₂.⟦face⟧ x₁₇) :=\n    Box.le_iff_Icc.1 (Box.face_"
+   ],
+   [
+    223800,
+    "BoxIntegral.Box.face",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "set h₂₈)]\n  calc\n    ‖∫ x₁₆ in Box.Icc ((x₁₄ x₁₅).⟦face⟧ x₁₇), x₃ (x₁₇.insertNth x₁₉ x₁₆) x₁₇ - "
+   ],
+   [
+    223800,
+    "BoxIntegral.Box.face",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    " (x₁₈ x₁₅) x₁₆) x₁₇‖ ≤\n        (x₂₀ / ∏ x₂₁, ((x₂.⟦face⟧ x₁₇).upper x₂₁ - (x₂.face x₁₇).lower x₂"
+   ],
+   [
+    223800,
+    "BoxIntegral.Box.face",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "     (x₂₀ / ∏ x₂₁, ((x₂.face x₁₇).upper x₂₁ - (x₂.⟦face⟧ x₁₇).lower x₂₁)) *\n          (volume (B"
+   ],
+   [
+    223800,
+    "BoxIntegral.Box.face",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "wer x₂₁)) *\n          (volume (Box.Icc ((x₁₄ x₁₅).⟦face⟧ x₁₇))).toReal := by\n      refine norm_s"
+   ],
+   [
+    223800,
+    "BoxIntegral.Box.face",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    " norm_setIntegral_le_of_norm_le_const (((x₁₄ x₁₅).⟦face⟧ x₁₇).measure_Icc_lt_top _)\n        fun "
+   ],
+   [
+    223800,
+    "BoxIntegral.Box.face",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "(x₁₈ x₁₅) x₁₆)) x₁₇\n        _ ≤ x₂₀ / ∏ x₂₁, ((x₂.⟦face⟧ x₁₇).upper x₂₁ - (x₂.face x₁₇).lower x₂"
+   ],
+   [
+    223800,
+    "BoxIntegral.Box.face",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "  _ ≤ x₂₀ / ∏ x₂₁, ((x₂.face x₁₇).upper x₂₁ - (x₂.⟦face⟧ x₁₇).lower x₂₁) :=\n          h₂₆ _ (x₂."
+   ],
+   [
+    223800,
+    "BoxIntegral.Box.face",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "Box.Icc_def, Real.volume_Icc_pi_toReal ((x₁₄ x₁₅).⟦face⟧ x₁₇).lower_le_upper,\n        ← le_div_i"
+   ],
+   [
+    184806,
+    "RingEquiv.surjective",
+    "field_notation",
+    "term",
+    "Lean.Parser.Term.identProj",
+    "osition.respectsIso\n  intro _ _ _ _ x₅\n  exact x₅.⟦surjective⟧"
+   ]
+  ]
+ },
+ "errors": {}
+}

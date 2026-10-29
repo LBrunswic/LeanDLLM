@@ -1,0 +1,11 @@
+# row 73333  ENNReal.eq_top_of_forall_nnreal_le  [ok / alpha]  module Mathlib.Data.ENNReal.Inv
+CHECK record: {"const": 172972, "err": "", "raw": "", "status": "alpha", "t": "check"}
+RENDER record form=stmt level=0 status=alpha tries=[[0, 'alpha']] err=''
+STMT len=53 ↑=1 @=0 ⋯=0 ✝=0 sorry=False «=0 _scmdb=False
+STMT-UNCOVERED identifiers: []
+ALIGN src_lines=2 proof_lines=2 shifted_lines=0 renames={'r': 'x₂', 'h': 'h₀'}
+  renames not in `renamed` (header parameters): {'h': 'h₀'}
+  whitespace-only lines in proof: 0
+PROOF-UNCOVERED identifiers (0):
+OCC-NAME flagged (0) of 2 const occs:
+PREMISES 2; named by a proof occurrence 2; not named in the text: []

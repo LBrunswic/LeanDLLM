@@ -1,0 +1,411 @@
+{
+ "a_missing_signature_OK": {
+  "occurrences": 4140,
+  "rows": 3313,
+  "by_kind": {
+   "internal_aux_name|no_render_record": 1972,
+   "other_name|refused:elab_error": 1421,
+   "other_name|no_render_record": 626,
+   "other_name|refused:mismatch": 78,
+   "other_name|refused:too_long": 43
+  },
+  "examples": {
+   "other_name|refused:elab_error": [
+    [
+     78312,
+     "inferInstance"
+    ],
+    [
+     143267,
+     "inferInstance"
+    ],
+    [
+     11004,
+     "inferInstance"
+    ],
+    [
+     222484,
+     "inferInstance"
+    ],
+    [
+     222485,
+     "inferInstance"
+    ],
+    [
+     58325,
+     "inferInstance"
+    ],
+    [
+     58326,
+     "inferInstance"
+    ],
+    [
+     55614,
+     "inferInstance"
+    ],
+    [
+     55703,
+     "inferInstance"
+    ],
+    [
+     109473,
+     "inferInstance"
+    ],
+    [
+     239142,
+     "inferInstance"
+    ],
+    [
+     239143,
+     "inferInstance"
+    ]
+   ],
+   "internal_aux_name|no_render_record": [
+    [
+     121858,
+     "Fin.prod_univ_getElem._proof_2"
+    ],
+    [
+     87494,
+     "Finset.prod_apply_dite._proof_1"
+    ],
+    [
+     87494,
+     "Finset.prod_apply_dite._proof_2"
+    ],
+    [
+     87528,
+     "Finset.prod_apply_dite._proof_1"
+    ],
+    [
+     87528,
+     "Finset.prod_dite._proof_1"
+    ],
+    [
+     96625,
+     "GrpCat.SurjectiveOfEpiAuxs.instSMulCarrierXWithInfinity._proof_3"
+    ],
+    [
+     143613,
+     "Semiring.toModule._proof_1"
+    ],
+    [
+     143613,
+     "Semiring.toModule._proof_2"
+    ],
+    [
+     196095,
+     "SheafOfModules.pushforwardNatTrans_comp._proof_2"
+    ],
+    [
+     196096,
+     "SheafOfModules.pushforwardNatTrans_id._proof_2"
+    ],
+    [
+     1455,
+     "AddCommGroup.DirectLimit.lift_comp_of._proof_1"
+    ],
+    [
+     1458,
+     "AddCommGroup.DirectLimit.lift_of'._proof_1"
+    ]
+   ],
+   "other_name|no_render_record": [
+    [
+     123075,
+     "List.prod_eq_foldr"
+    ],
+    [
+     123079,
+     "List.insertIdx_succ_cons"
+    ],
+    [
+     123093,
+     "reduceIte"
+    ],
+    [
+     123094,
+     "ite_true"
+    ],
+    [
+     123094,
+     "ite_false"
+    ],
+    [
+     123102,
+     "List.zipWith_cons_cons"
+    ],
+    [
+     82664,
+     "reduceDIte"
+    ],
+    [
+     95615,
+     "Nat.reduceAdd"
+    ],
+    [
+     85640,
+     "dite_true"
+    ],
+    [
+     105243,
+     "Int.reduceNeg"
+    ],
+    [
+     248165,
+     "Nat.zero_eq_one_mod_iff"
+    ],
+    [
+     49233,
+     "Fin.reduceFinMk"
+    ]
+   ],
+   "other_name|refused:mismatch": [
+    [
+     68765,
+     "map_ofNat"
+    ],
+    [
+     149385,
+     "map_ofNat"
+    ],
+    [
+     149416,
+     "map_ofNat"
+    ],
+    [
+     149754,
+     "map_ofNat"
+    ],
+    [
+     150079,
+     "map_ofNat"
+    ],
+    [
+     105315,
+     "map_ofNat"
+    ],
+    [
+     168141,
+     "Nat.one_lt_ofNat"
+    ],
+    [
+     115378,
+     "Pi.ofNat_apply"
+    ],
+    [
+     20848,
+     "map_ofNat"
+    ],
+    [
+     20848,
+     "star_ofNat"
+    ],
+    [
+     12198,
+     "AlgebraicGeometry.ProjIsoSpecTopComponent.toSpec_preimage_basicOpen"
+    ],
+    [
+     12217,
+     "AlgebraicGeometry.ProjIsoSpecTopComponent.ToSpec.preimage_basicOpen"
+    ]
+   ],
+   "other_name|refused:too_long": [
+    [
+     57539,
+     "CochainComplex.mappingCone.mapHomologicalComplexXIso'_hom"
+    ],
+    [
+     57540,
+     "CochainComplex.mappingCone.mapHomologicalComplexXIso'_hom"
+    ],
+    [
+     57463,
+     "CochainComplex.homologySequenceδ_quotient_mapTriangle_obj_assoc"
+    ],
+    [
+     57529,
+     "CochainComplex.mappingCone.mapHomologicalComplexXIso'_hom"
+    ],
+    [
+     13232,
+     "AlgebraicGeometry.morphismRestrict_appLE"
+    ],
+    [
+     15193,
+     "AlgebraicGeometry.LocallyRingedSpace.comp_ring_hom_ext"
+    ],
+    [
+     12905,
+     "AlgebraicGeometry.Scheme.IdealSheafData.ideal_le_comap_ideal"
+    ],
+    [
+     12968,
+     "AlgebraicGeometry.Scheme.IdealSheafData.ideal_le_comap_ideal"
+    ],
+    [
+     12968,
+     "AlgebraicGeometry.Scheme.IdealSheafData.isLocalization_away"
+    ],
+    [
+     13575,
+     "AlgebraicGeometry.Scheme.coprodPresheafObjIso"
+    ],
+    [
+     13577,
+     "AlgebraicGeometry.Scheme.coprodPresheafObjIso"
+    ],
+    [
+     11293,
+     "AlgebraicGeometry.Scheme.coprodPresheafObjIso"
+    ]
+   ]
+  }
+ },
+ "b_statement_level_OK": {
+  "0": {
+   "rows": 149081,
+   "depth1_mean": 9.06,
+   "depth1_median": 7,
+   "instance_role_per_row": 0.01
+  },
+  "1": {
+   "rows": 15243,
+   "depth1_mean": 10.92,
+   "depth1_median": 8,
+   "instance_role_per_row": 0.11
+  },
+  "2": {
+   "rows": 1116,
+   "depth1_mean": 15.55,
+   "depth1_median": 12.0,
+   "instance_role_per_row": 0.09
+  },
+  "3": {
+   "rows": 10269,
+   "depth1_mean": 12.14,
+   "depth1_median": 10,
+   "instance_role_per_row": 0.05
+  },
+  "4": {
+   "rows": 994,
+   "depth1_mean": 14.95,
+   "depth1_median": 13.0,
+   "instance_role_per_row": 0.08
+  },
+  "5": {
+   "rows": 428,
+   "depth1_mean": 17.59,
+   "depth1_median": 16.0,
+   "instance_role_per_row": 0.09
+  },
+  "6": {
+   "rows": 939,
+   "depth1_mean": 32.06,
+   "depth1_median": 26,
+   "instance_role_per_row": 12.59
+  }
+ },
+ "c_statement_chars_v5d_vs_v5c_stmt_source_OK": {
+  "rows": 178070,
+  "ratio_median": 1.606,
+  "ratio_p10": 0.773,
+  "ratio_p90": 3.737,
+  "ratio_p99": 11.044,
+  "v5d_chars_median": 197.0,
+  "v5c_stmt_chars_median": 115.0,
+  "rows_v5d_longer_x2": 61612,
+  "rows_v5d_longer_x5": 9414
+ },
+ "d_signature_readability_markers_distinct_depth1_OK": {
+  "distinct_signatures": 150305,
+  "x_scmdb_or_inst_scmdb": 2762,
+  "explicit_at": 2072,
+  "explicit_universe_args": 17467,
+  "named_arg_(x := )": 9613
+ },
+ "e_v5c_gold_slots_without_type_OK": {
+  "slot_occurrences": 908183,
+  "typeless_occurrences": 53481,
+  "frac": 0.058888,
+  "rows": 44397,
+  "rows_frac": 0.249323,
+  "examples": [
+   [
+    16150,
+    "FunLike",
+    " F α β"
+   ],
+   [
+    16151,
+    "Set.Icc",
+    " (a b : α)"
+   ],
+   [
+    16151,
+    "Set.Ico",
+    " (a b : α)"
+   ],
+   [
+    16152,
+    "Set.Icc",
+    " (a b : α)"
+   ],
+   [
+    16153,
+    "Set.Icc",
+    " (a b : α)"
+   ],
+   [
+    16154,
+    "Set.Icc",
+    " (a b : α)"
+   ],
+   [
+    16155,
+    "Set.Icc",
+    " (a b : α)"
+   ],
+   [
+    16194,
+    "Set",
+    " (α : Type u)"
+   ],
+   [
+    16211,
+    "Module.End",
+    " (R : Type u) (M : Type v) [Semiring R] [AddCommMonoid M] [Module R M]"
+   ],
+   [
+    16212,
+    "Module.End",
+    " (R : Type u) (M : Type v) [Semiring R] [AddCommMonoid M] [Module R M]"
+   ],
+   [
+    16213,
+    "Module.End",
+    " (R : Type u) (M : Type v) [Semiring R] [AddCommMonoid M] [Module R M]"
+   ],
+   [
+    16214,
+    "Module.End",
+    " (R : Type u) (M : Type v) [Semiring R] [AddCommMonoid M] [Module R M]"
+   ],
+   [
+    16215,
+    "Module.End",
+    " (R : Type u) (M : Type v) [Semiring R] [AddCommMonoid M] [Module R M]"
+   ],
+   [
+    16235,
+    "IsSMulRegular",
+    " [SMul R M] (c : R)"
+   ],
+   [
+    16253,
+    "Function.Bijective",
+    " (f : α → β)"
+   ]
+  ]
+ }
+}

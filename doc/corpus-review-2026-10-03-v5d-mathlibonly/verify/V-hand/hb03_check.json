@@ -1,0 +1,201 @@
+{
+ "CategoryTheory.CategoryStruct.comp": {
+  "eof": {
+   "printed|eof_active": 2730,
+   "spelled|eof_inactive": 2673
+  },
+  "decl": {
+   "printed|decl_active": 2730,
+   "spelled|decl_active": 2673
+  },
+  "examples": {
+   "('printed', True, True)": [
+    575,
+    606,
+    635,
+    1631,
+    1633,
+    1635,
+    1637,
+    1703
+   ],
+   "('spelled', False, True)": [
+    11916,
+    11917,
+    11928,
+    13956,
+    14134,
+    14422,
+    15151,
+    15186
+   ]
+  }
+ },
+ "nhds": {
+  "eof": {
+   "printed|eof_active": 3108,
+   "spelled|eof_inactive": 200
+  },
+  "decl": {
+   "printed|decl_active": 3108,
+   "spelled|decl_active": 181,
+   "spelled|decl_inactive": 19
+  },
+  "examples": {
+   "('printed', True, True)": [
+    73178,
+    73179,
+    73651,
+    73652,
+    151699,
+    151700,
+    251799,
+    251800
+   ],
+   "('spelled', False, True)": [
+    284,
+    16319,
+    139732,
+    139733,
+    139738,
+    237739,
+    237740,
+    238006
+   ],
+   "('spelled', False, False)": [
+    55929,
+    60402,
+    60403,
+    66512,
+    66831,
+    104135,
+    110273,
+    110274
+   ]
+  }
+ },
+ "ENNReal": {
+  "eof": {
+   "printed|eof_active": 2631,
+   "spelled|eof_inactive": 522
+  },
+  "decl": {
+   "printed|decl_active": 2631,
+   "spelled|decl_inactive": 12,
+   "spelled|decl_active": 510
+  },
+  "examples": {
+   "('printed', True, True)": [
+    70,
+    71,
+    72,
+    73178,
+    73179,
+    73648,
+    73649,
+    73650
+   ],
+   "('spelled', False, False)": [
+    15852,
+    60993,
+    229133,
+    229137,
+    128337,
+    138062,
+    229932,
+    229970
+   ],
+   "('spelled', False, True)": [
+    65776,
+    73069,
+    176285,
+    73076,
+    73080,
+    73084,
+    73086,
+    73087
+   ]
+  }
+ },
+ "Real.pi": {
+  "eof": {
+   "printed|eof_active": 798,
+   "spelled|eof_inactive": 445
+  },
+  "decl": {
+   "printed|decl_active": 798,
+   "spelled|decl_active": 442,
+   "spelled|decl_inactive": 3
+  },
+  "examples": {
+   "('printed', True, True)": [
+    1296,
+    1439,
+    55863,
+    55864,
+    55865,
+    55866,
+    55867,
+    55878
+   ],
+   "('spelled', False, True)": [
+    7151,
+    7592,
+    180231,
+    180232,
+    59556,
+    59618,
+    59792,
+    59760
+   ],
+   "('spelled', False, False)": [
+    55919,
+    112397,
+    112398
+   ]
+  }
+ },
+ "NNReal": {
+  "eof": {
+   "printed|eof_active": 1623,
+   "spelled|eof_inactive": 223
+  },
+  "decl": {
+   "printed|decl_active": 1623,
+   "spelled|decl_inactive": 14,
+   "spelled|decl_active": 209
+  },
+  "examples": {
+   "('printed', True, True)": [
+    131,
+    73648,
+    73649,
+    73650,
+    130494,
+    151699,
+    151700,
+    232220
+   ],
+   "('spelled', False, False)": [
+    20924,
+    61832,
+    68108,
+    114420,
+    151845,
+    165230,
+    165231,
+    165232
+   ],
+   "('spelled', False, True)": [
+    58942,
+    58943,
+    58944,
+    58945,
+    58975,
+    58979,
+    58990,
+    58992
+   ]
+  }
+ }
+}

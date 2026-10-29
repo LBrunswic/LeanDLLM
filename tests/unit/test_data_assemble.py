@@ -374,3 +374,24 @@ def test_the_achievable_mixture_is_summed_per_example_and_not_over_corpus_totals
 
 def test_the_achievable_mixture_is_empty_when_nothing_was_asked_for():
     assert SlotHistogram().achievable_mix() == {}
+
+
+# ── corpus_v5c: the TARGET is remapped with the proof (ruling 2, 2026-09-26) ─────────────────────
+
+def test_a_target_pointer_follows_its_premise_through_the_shuffle():
+    """THE SILENT FAILURE, target side: a dep-indexed target pointer left unmapped names whatever
+    slot its dep index happens to be after the shuffle — right shape, ids in range, wrong premise."""
+    for i in range(50):
+        ex = example()
+        ex["target"] = [1, V + 1, 2, V + 0]          # the statement names dep 1, then dep 0
+        a = assemble(ex, pools=POOLS, slot_tokens=TOKENS, vocab_size=V, names=NAMES, example_id=i)
+        tptr = [t - V for t in a.target if t >= V]
+        assert tptr == [a.slot_of[1], a.slot_of[0]], i
+        # and the premise sitting in that slot IS the dep the statement named
+        assert list(a.premises[tptr[0]])[1:] == [101] and list(a.premises[tptr[1]])[1:] == [100]
+        assert [t for t in a.target if t < V] == [1, 2]
+
+
+def test_a_text_target_is_passed_through_unchanged():
+    a = build(example_id=3)
+    assert a.target == [1, 2, 3]

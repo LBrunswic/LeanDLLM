@@ -1,0 +1,80 @@
+{
+ "counts": {
+  "coe_typed|sig|alpha": 1403,
+  "coe_typed|sig|alpha_norm": 187,
+  "coe_typed|sig|defeq_inst": 357,
+  "coe_typed|sig|exact": 2,
+  "coe_typed|stmt|alpha": 5329,
+  "coe_typed|stmt|alpha_norm": 268,
+  "coe_typed|stmt|defeq_inst": 349,
+  "coe_typed|stmt|exact": 20,
+  "le_coe_both|sig|defeq_inst": 4,
+  "le_coe_both|stmt|alpha": 11,
+  "le_coe_both|stmt|defeq_inst": 11,
+  "mem_coe_any|sig|defeq_inst": 9,
+  "mem_coe_any|stmt|alpha": 2,
+  "mem_coe_any|stmt|defeq_inst": 41,
+  "mem_coe_bare|sig|defeq_inst": 9,
+  "mem_coe_bare|stmt|alpha": 2,
+  "mem_coe_bare|stmt|defeq_inst": 41,
+  "subset_coe|sig|alpha": 50,
+  "subset_coe|sig|alpha_norm": 9,
+  "subset_coe|sig|alpha_univ": 1,
+  "subset_coe|sig|defeq_inst": 8,
+  "subset_coe|stmt|alpha": 196,
+  "subset_coe|stmt|alpha_norm": 5,
+  "subset_coe|stmt|alpha_univ": 7,
+  "subset_coe|stmt|defeq_inst": 4
+ },
+ "alpha_examples": {
+  "coe_typed|stmt": [],
+  "le_coe_both|stmt": [
+   [
+    480,
+    0,
+    "{x₀ : Type u_5} {x₁ : Type u_6} [Semiring x₀]\n  [Semiring x₁] [PartialOrder x₁] (x₂ : AbsoluteValue x₀ x₁) [IsDomain x₁] [IsOrderedRing x₁]\n  (x₃ : ℕ) : x₂ ↑x₃ ≤ ↑x₃"
+   ],
+   [
+    55861,
+    0,
+    "{x₀ : Type u} {x₁ : ℕ} {x₂ : Set x₀} :\n  Cardinal.mk ↑x₂ ≤ ↑x₁ ↔ ∀ (x₃ : Finset x₀), ↑x₃ ⊆ x₂ → Finset.card x₃ ≤ x₁"
+   ],
+   [
+    148515,
+    0,
+    "{x₀ : ℕ} (x₁ : Composition x₀) {x₂ : Fin x₀}\n  {x₃ : Fin (Composition.length x₁)} :\n  x₂ ∈ Set.range ⇑(Composition.embedding x₁ x₃) ↔\n    Composition.sizeUpTo x₁ ↑x₃ ≤ ↑x₂ ∧ ↑x₂ < Composition.sizeUpTo x₁ (Nat.succ ↑x₃)"
+   ],
+   [
+    175035,
+    0,
+    "{x₀ : EReal} (h₀ : x₀ ≠ ⊤) (x₁ : ℕ) : ∃ (x₂ : ℕ), x₀ * ↑x₁ ≤ ↑x₂"
+   ],
+   [
+    312404,
+    0,
+    "{x₀ : Type u} {x₁ : Type v} {x₂ : Type w} [CommRing x₀]\n  [LieRing x₁] [LieAlgebra x₀ x₁] [AddCommGroup x₂] [Module x₀ x₂] [LieRingModule x₁ x₂]\n  [LieModule x₀ x₁ x₂] {x₃ : LieSubmodule x₀ x₁ x₂} {x₄ : x₁} :\n  Submodule.map ((LieModule.toEnd x₀ x₁ x₂) x₄) ↑x₃ ≤ ↑x₃"
+   ],
+   [
+    314472,
+    0,
+    "{x₀ x₁ : EReal} (h₀ : x₀ < x₁)\n  (h₁ : 0 ≤ x₁) : ∀ᶠ (x₂ : ℕ) in Filter.atTop, ∃ (x₃ : ℕ), x₀ * ↑x₂ ≤ ↑x₃ ∧ ↑x₃ ≤ x₁ * ↑x₂"
+   ]
+  ],
+  "coe_typed|sig": [],
+  "subset_coe|sig": [],
+  "subset_coe|stmt": [],
+  "mem_coe_bare|stmt": [
+   [
+    248847,
+    0,
+    "{x₀ : Type u_1} [Semiring x₀]\n  [LinearOrder x₀] [IsStrictOrderedRing x₀] {x₁ : Type u_2} {x₂ : Type u_3} {x₃ : Type u_4}\n  [CommRing x₂] [FunLike x₁ x₂ x₀] [AddGroupSeminormClass x₁ x₂ x₀] {x₄ : x₁}\n  (h₀ : IsNonarchimedean ⇑x₄) (x₅ : Finset x₃) (x₆ : x₃ → x₂) (x₇ : ℕ) :\n  ∃ (x₈ : ↥(Finset.powerset"
+   ],
+   [
+    381827,
+    0,
+    "(x₀ : Type u_5) (x₁ : Type u_6) [CommSemiring x₁]\n  [Fintype x₀] (x₂ : ℕ) :\n  MvPolynomial.esymm x₀ x₁ x₂ =\n    ∑ x₃ : { x_scmdb0 : Finset x₀ // Finset.card x_scmdb0 = x₂ }, ∏ x₅ ∈ ↑x₃, MvPolynomial.X x₅"
+   ]
+  ],
+  "mem_coe_any|stmt": []
+ }
+}

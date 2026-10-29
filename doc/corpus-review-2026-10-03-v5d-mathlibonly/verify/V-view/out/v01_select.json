@@ -1,0 +1,59 @@
+{
+ "decode_kind_entries": 156,
+ "class_pointers": 127,
+ "class_rows": 102,
+ "class_rows_equal_pins": true,
+ "pins_minus_class": [],
+ "class_minus_pins": [],
+ "class_const_ids_equal_oracle_const_ids": true,
+ "oracle_pairs_equal_pin_pairs": true,
+ "oracle_status": {
+  "elab_error": 102
+ },
+ "oracle_failures": {
+  "rejected:elab_error": 102
+ },
+ "oracle_n_ok": 0,
+ "oracle_view_id": "f73df992c02b3ff376b5cc3237465c04784efe30f367edc5287fc425382ed760",
+ "oracle_database_id": "258bae4d0f4e1d057e86bbacedf579c0f75c05ba05e2ff64134e086686c11316",
+ "char_before_dot": {
+  "¹": 37,
+  "ᶜ": 31,
+  "⟯": 19,
+  "ᵀ": 13,
+  "ᗮ": 10,
+  "✶": 4,
+  "⦌": 3,
+  "⌋": 2,
+  "⁆": 2,
+  "†": 1,
+  "ⁿ": 1,
+  "∞": 1,
+  "‖": 1,
+  "⁰": 1,
+  "₊": 1
+ },
+ "other_entries": {
+  "term|True|).": 20,
+  "count_mismatch|71540|proof": 1,
+  "count_mismatch|92150|proof": 1,
+  "count_mismatch|112434|proof": 1,
+  "count_mismatch|193189|proof": 1,
+  "count_mismatch|197475|proof": 1,
+  "count_mismatch|223792|proof": 1,
+  "count_mismatch|227341|proof": 1,
+  "count_mismatch|234804|proof": 1,
+  "count_mismatch|244394|proof": 1
+ },
+ "rows_by_pointer_count": {
+  "2": 14,
+  "1": 84,
+  "5": 1,
+  "3": 2,
+  "4": 1
+ },
+ "oracle_detail_shapes": {
+  "Invalid field `_root_`": 101,
+  "`simp` made no progress\n\nNote: The target expression is not type-correct under t": 1
+ }
+}

@@ -1,0 +1,7 @@
+# row 235969  innerSL_apply_norm  [refused / uses_local_notation]  module Mathlib.Analysis.InnerProductSpace.LinearMap
+CHECK record: {"const": 720439, "err": "the proof expands a local notation over a local the declaration does not bind (a section variable)", "raw": "", "status": "uses_local_notation", "t": "check", "tags": ["uses_local_notation"]}
+RENDER record form=stmt level=0 status=alpha tries=[[0, 'alpha']] err=''
+  render text: (x₀ : Type u_1) {x₁ : Type u_2} [RCLike x₀]
+  [SeminormedAddCommGroup x₁] [InnerProductSpace x₀ x₁] (x₂ : x₁) : ‖(innerSL x₀) x₂‖ = ‖x₂‖
+STMT len=136 ↑=0 @=0 ⋯=0 ✝=0 sorry=False «=0 _scmdb=False
+STMT-UNCOVERED identifiers: []

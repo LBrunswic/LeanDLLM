@@ -1,0 +1,576 @@
+{
+ "summary": {
+  "n_ok_rows": 86,
+  "n_const_occ": 525,
+  "n_occ_outside_refs": 34,
+  "n_rows_with_outside": 15
+ },
+ "rows": {
+  "1504": {
+   "n_const_occ": 2,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "4841": {
+   "n_const_occ": 1,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "6971": {
+   "n_const_occ": 19,
+   "n_occ_outside_refs": 1,
+   "outside_refs": [
+    "LinearMap.coe_comp"
+   ],
+   "stmt_outside_refs": []
+  },
+  "16080": {
+   "n_const_occ": 8,
+   "n_occ_outside_refs": 2,
+   "outside_refs": [
+    "Set.domRestrict_apply",
+    "Subtype.edist_mk_mk"
+   ],
+   "stmt_outside_refs": []
+  },
+  "18148": {
+   "n_const_occ": 11,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "20070": {
+   "n_const_occ": 5,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "21412": {
+   "n_const_occ": 1,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "22463": {
+   "n_const_occ": 3,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "24277": {
+   "n_const_occ": 2,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "24665": {
+   "n_const_occ": 3,
+   "n_occ_outside_refs": 1,
+   "outside_refs": [
+    "CategoryTheory.Bicategory.conjugateEquiv_apply"
+   ],
+   "stmt_outside_refs": []
+  },
+  "27102": {
+   "n_const_occ": 6,
+   "n_occ_outside_refs": 5,
+   "outside_refs": [
+    "Aesop.Options.introsTransparency?",
+    "Aesop.Options.terminal",
+    "Bool.true",
+    "Lean.Meta.TransparencyMode.default",
+    "Option.some"
+   ],
+   "stmt_outside_refs": []
+  },
+  "31958": {
+   "n_const_occ": 18,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "37099": {
+   "n_const_occ": 4,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "37203": {
+   "n_const_occ": 2,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "38686": {
+   "n_const_occ": 0,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": [
+    "CategoryTheory.Limits.lift_comp_kernelIsoOfEq_hom._proof_1"
+   ]
+  },
+  "41870": {
+   "n_const_occ": 4,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "59656": {
+   "n_const_occ": 7,
+   "n_occ_outside_refs": 2,
+   "outside_refs": [
+    "Bool.false",
+    "Lean.Meta.Simp.Config.failIfUnchanged"
+   ],
+   "stmt_outside_refs": []
+  },
+  "63395": {
+   "n_const_occ": 1,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "68139": {
+   "n_const_occ": 1,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "69498": {
+   "n_const_occ": 2,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "70775": {
+   "n_const_occ": 1,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "71452": {
+   "n_const_occ": 4,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "73333": {
+   "n_const_occ": 2,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "74831": {
+   "n_const_occ": 3,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "81871": {
+   "n_const_occ": 2,
+   "n_occ_outside_refs": 1,
+   "outside_refs": [
+    "Fin.val_fin_lt"
+   ],
+   "stmt_outside_refs": []
+  },
+  "82403": {
+   "n_const_occ": 1,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "87918": {
+   "n_const_occ": 1,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "89912": {
+   "n_const_occ": 1,
+   "n_occ_outside_refs": 1,
+   "outside_refs": [
+    "Finsupp.ofSupportFinite_coe"
+   ],
+   "stmt_outside_refs": []
+  },
+  "90261": {
+   "n_const_occ": 1,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "90837": {
+   "n_const_occ": 9,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "92167": {
+   "n_const_occ": 2,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "95276": {
+   "n_const_occ": 2,
+   "n_occ_outside_refs": 1,
+   "outside_refs": [
+    "Function.comp_def"
+   ],
+   "stmt_outside_refs": []
+  },
+  "98141": {
+   "n_const_occ": 2,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "98491": {
+   "n_const_occ": 1,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "101749": {
+   "n_const_occ": 5,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "102321": {
+   "n_const_occ": 4,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "103906": {
+   "n_const_occ": 3,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "104187": {
+   "n_const_occ": 5,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "104209": {
+   "n_const_occ": 2,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "104695": {
+   "n_const_occ": 2,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "105687": {
+   "n_const_occ": 12,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "108956": {
+   "n_const_occ": 12,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "116147": {
+   "n_const_occ": 1,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "116523": {
+   "n_const_occ": 10,
+   "n_occ_outside_refs": 3,
+   "outside_refs": [
+    "Bool.false",
+    "Lean.Meta.Simp.Config.failIfUnchanged",
+    "LieModule.genWeightSpaceChain_def"
+   ],
+   "stmt_outside_refs": []
+  },
+  "119881": {
+   "n_const_occ": 2,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "122767": {
+   "n_const_occ": 1,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "123102": {
+   "n_const_occ": 12,
+   "n_occ_outside_refs": 3,
+   "outside_refs": [
+    "List.prod_cons",
+    "List.prod_mul_prod_eq_prod_zipWith_mul_prod_drop",
+    "List.zipWith_cons_cons"
+   ],
+   "stmt_outside_refs": []
+  },
+  "125628": {
+   "n_const_occ": 0,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "125852": {
+   "n_const_occ": 55,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "126406": {
+   "n_const_occ": 2,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "129622": {
+   "n_const_occ": 14,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "131460": {
+   "n_const_occ": 2,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "138970": {
+   "n_const_occ": 9,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "139901": {
+   "n_const_occ": 53,
+   "n_occ_outside_refs": 1,
+   "outside_refs": [
+    "Set.mem_ofPred_eq"
+   ],
+   "stmt_outside_refs": []
+  },
+  "140300": {
+   "n_const_occ": 11,
+   "n_occ_outside_refs": 5,
+   "outside_refs": [
+    "Bool.false",
+    "Lean.Meta.DSimp.Config.zeta",
+    "Lean.Meta.Simp.Config.failIfUnchanged",
+    "Set.mem_ofPred_eq"
+   ],
+   "stmt_outside_refs": []
+  },
+  "140619": {
+   "n_const_occ": 4,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "163158": {
+   "n_const_occ": 1,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "166290": {
+   "n_const_occ": 14,
+   "n_occ_outside_refs": 1,
+   "outside_refs": [
+    "Function.comp_apply"
+   ],
+   "stmt_outside_refs": []
+  },
+  "166293": {
+   "n_const_occ": 48,
+   "n_occ_outside_refs": 5,
+   "outside_refs": [
+    "Function.comp_def",
+    "List.zip_cons_cons",
+    "Prod.fst_toSigma",
+    "Prod.toSigma_mk",
+    "dite_eq_ite"
+   ],
+   "stmt_outside_refs": []
+  },
+  "169734": {
+   "n_const_occ": 1,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "172959": {
+   "n_const_occ": 1,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "176415": {
+   "n_const_occ": 1,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "177451": {
+   "n_const_occ": 13,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "178697": {
+   "n_const_occ": 7,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "193573": {
+   "n_const_occ": 1,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "195031": {
+   "n_const_occ": 2,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "195317": {
+   "n_const_occ": 2,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "195384": {
+   "n_const_occ": 3,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "199550": {
+   "n_const_occ": 0,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "199870": {
+   "n_const_occ": 3,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "202167": {
+   "n_const_occ": 15,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "203517": {
+   "n_const_occ": 2,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "208165": {
+   "n_const_occ": 1,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "210220": {
+   "n_const_occ": 1,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "214979": {
+   "n_const_occ": 7,
+   "n_occ_outside_refs": 2,
+   "outside_refs": [
+    "Bool.false",
+    "Lean.Meta.Simp.Config.failIfUnchanged"
+   ],
+   "stmt_outside_refs": []
+  },
+  "215627": {
+   "n_const_occ": 1,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "217274": {
+   "n_const_occ": 1,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "223437": {
+   "n_const_occ": 7,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "227199": {
+   "n_const_occ": 11,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "234781": {
+   "n_const_occ": 12,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "240101": {
+   "n_const_occ": 5,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "240723": {
+   "n_const_occ": 1,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "242447": {
+   "n_const_occ": 5,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "244072": {
+   "n_const_occ": 2,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "245691": {
+   "n_const_occ": 1,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  },
+  "247141": {
+   "n_const_occ": 3,
+   "n_occ_outside_refs": 0,
+   "outside_refs": [],
+   "stmt_outside_refs": []
+  }
+ }
+}

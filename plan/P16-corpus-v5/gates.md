@@ -152,6 +152,65 @@ later commit than the corpus it describes is WR-53 and WR-66's shape, twice obse
 **Nothing pins `shard.n_examples`, deliberately** — P10's rule, unchanged. corpus_v5's size is the
 measurement, not the target.
 
+## `[S43d]` — corpus_v5d, a tokenizer-agnostic database and its first view
+
+Pre-registered 2026-09-30, before the v5d database exists. The maintainer's ruling of 2026-09-29
+makes the tokenizer a downstream choice. So the corpus is a scmd-bench database (scmdb/4: text with a
+reference span per constant occurrence, kernel terms, the graph; no tokens), and a training set is a
+VIEW that LeanDLLM builds of it. The draft that states both rulings is
+`doc/v5d-rulings-DRAFT-2026-09-29.md`, and amendment row 7 in it is still NOT in force.
+
+Two populations are gated. Every row is chosen so it is not green by construction: its instrument is
+a code path the builder does not use, or Lean itself.
+- **The database**: verify re-derived by the reader alone, and the refusal fractions (render,
+  elaboration, stripping, row check). Fidelity is 1.0: `.ilean` agreement, environment types. There
+  are zero comment characters, zero text-provenance occurrences and zero non-canonical locals.
+- **The first view**: the depth-1 recomputation, the gold oracle on a pinned 1,000, one reference =
+  one token, no pointer without a reference, splits without twins or frozen-population leaks, surface
+  probes at AUC ≤ 0.55, and `novel_premises` not a lexicographic slice.
+
+The block records what preceded it: scmd-bench's pilot (38 modules) and its 400-module probe runs
+measured the database's refusal rates on a sample. Two draft bounds missed on the first measurement.
+The maintainer chose to reduce the refusals rather than move them, and none moved.
+
+## `[S43e]` — corpus v5e, the Phase B database's view and the cst2k tokenizer
+
+Signed 2026-10-04, before the view was measured on the Phase B release (scmd-bench `v5e/builder`
+`1ca1aef`, release `v5e-mathlibonly-0b031c70`). The rulings it rests on:
+- Q1: the kernel term is the statement of record.
+- Q2: names are never served; a shown constant is a per-load index token followed by its statement.
+- G3: the kernel-type row check is the check of record.
+- G7 (settled): shown definitions are transparent, with their equation lemmas as companions.
+
+It gates two things.
+- **The view.** The database pin and its kernel row check. Identity on targets and slots. Article
+  14 in every D7 arm. A context independent of the proof. No spelled name anywhere. The whole decoded
+  view passes the kernel-mode gold oracle. The surface tell on the symmetric 64-row context, which
+  cutoff_v1 settled after measuring and which is therefore re-measured here. The splits.
+- **cst2k.** Its certification gates.
+
+One correction was made at signing. The equations gate counts only the shown definitions that have
+lemmas; the few Lean gives none are counted and reported.
+
+## `[S43f]` — the first v5e pilot: D7's named core, three arms
+
+Signed 2026-10-04, before any arm launched.
+- **Design.** Three arms (no core, Lean's core, the top 100 constants) × 2 seeds × 100 epochs at
+  pilot-40M, with the pre-registered 60-epoch fallback.
+- **Score.** Verified pass@32 at v4.33.1, checked in kernel mode, on the complement of the ambient
+  floor, over 1,000 seeded test rows committed before launch.
+- **Decision rule.** A core arm replaces `none` only if its paired gain is positive on both seeds and
+  its bootstrap interval excludes zero.
+
+Three choices were made at signing:
+- the population above, re-cut from the plan's because the older frozen rows may fall in v5e's
+  train split;
+- the gold-removed control is report-only;
+- a stop clause at the epoch-16 checkpoint returns the arms to the maintainer if pointer emission
+  has collapsed. The CPU smoke of 2026-10-04 saw that happen.
+
+A change to the model or the objective re-opens the block.
+
 ## Standing rules that do not move
 
 - `emitted_sorry_count_max = 0`.

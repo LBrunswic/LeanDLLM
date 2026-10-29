@@ -261,6 +261,112 @@ def test_an_identical_config_round_tripped_through_json_does_not_drift(tmp_path)
     require_same_config(meta.config_resolved, CONFIG)
 
 
+# ══ V6 [curriculum]: the two optional fields ═════════════════════════════════════════════════════
+_PLAN: Final[dict] = {"mode": "heldout", "phase": 1, "boundaries": [5, 11],
+                      "trigger": {"decided": [{"phase": 1, "boundary": 5, "reason": "trigger",
+                                               "metric": "heldout_content_loss/init",
+                                               "value": 1.0, "best": 1.0}],
+                                  "best": None, "stall": 0, "n_missing": 0}}
+
+
+def test_a_checkpoint_without_a_curriculum_carries_neither_new_key(tmp_path):
+    """Absent, not null: the meta of a run without `[curriculum]` is byte-for-byte what it was
+    before the fields existed, so nothing that reads or diffs it can tell the difference."""
+    stem = _save(tmp_path)
+    raw = json.loads(stem.with_suffix(".meta.json").read_text(encoding="utf-8"))
+    assert "curriculum" not in raw and "phase" not in raw["data_position"]
+    meta = load(stem).meta
+    assert meta.curriculum is None and meta.data_position.phase is None
+    assert "curriculum" not in meta.as_dict() and "phase" not in meta.as_dict()["data_position"]
+    assert meta.schema == C.CKPT_SCHEMA == 1
+
+
+def test_the_curriculum_plan_and_the_phase_round_trip_through_the_meta(tmp_path):
+    model, opt, ema = _pieces()
+    pos = DataPosition(epoch=9, epoch_seed=42, sampler_index_sha256="cd" * 32, cursor=4,
+                       examples_seen=150, phase=1)
+    stem = save(stem_for(tmp_path, 7), model=model, optimizer=opt, ema=ema, step=7, epoch=9,
+                lr=1e-4, data_position=pos, config_resolved=CONFIG, curriculum=_PLAN)
+    raw = json.loads(stem.with_suffix(".meta.json").read_text(encoding="utf-8"))
+    assert raw["curriculum"] == _PLAN and raw["data_position"]["phase"] == 1
+    meta = load(stem).meta
+    assert meta.curriculum == _PLAN and meta.data_position == pos
+    assert C.CheckpointMeta.from_dict(meta.as_dict()) == meta
+
+
+def test_an_older_meta_without_the_fields_still_loads_and_a_null_reads_as_absent(tmp_path):
+    """`from_dict` ignores unknown keys and defaults missing ones, which is what keeps
+    `CKPT_SCHEMA` at 1: an older reader skips `curriculum`, an older WRITER never emits it."""
+    d = load(_save(tmp_path)).meta.as_dict()
+    assert "curriculum" not in d
+    old = C.CheckpointMeta.from_dict(d)
+    assert old.curriculum is None and old.data_position.phase is None
+    nulled = {**d, "curriculum": None, "data_position": {**d["data_position"], "phase": None}}
+    assert C.CheckpointMeta.from_dict(nulled) == old
+    assert DataPosition.from_dict({**d["data_position"], "phase": 2}).phase == 2
+
+
+# ══ branching (V6 generation 1, `--branch-from`) ═════════════════════════════════════════════════
+def _train_resolved(**kw):
+    from scmd.train.loop import TrainConfig
+
+    base = {"n_examples": 100_000, "warmup_steps": 100}
+    base.update(kw)
+    return TrainConfig(**base).resolved()
+
+
+def test_require_branchable_admits_the_schedule_tail_and_refuses_everything_else():
+    """A cooldown branch moves `schedule_total_steps` (and the derived `schedule_steps`), the WSD
+    shape keys, `cooldown_beta2`, `floor_lr` and the nominal length — and NOTHING that produced the
+    trunk's trajectory up to the branch step. `peak_lr`, `seed` and `micro_batch` each refuse, by
+    name, with the diff."""
+    trunk = _train_resolved(schedule_shape="wsd", decay_frac=0.2)
+    branch = _train_resolved(schedule_shape="wsd", decay_frac=0.25, decay_shape="sqrt",
+                             schedule_total_steps=1_200, cooldown_beta2=0.99, floor_lr=1e-6,
+                             epochs=101)
+    admitted = C.require_branchable(trunk, branch)
+    moved = {ln.strip().split(":")[0] for ln in admitted}
+    assert moved == {"schedule_total_steps", "derived.schedule_steps", "decay_frac", "decay_shape",
+                     "cooldown_beta2", "floor_lr", "epochs", "derived.total_steps"}
+    assert moved <= set(C.BRANCH_ALLOWED)
+    assert C.require_branchable(trunk, dict(trunk)) == [], "an identical config is trivially branchable"
+    for key, value in (("peak_lr", 6e-4), ("seed", 1), ("micro_batch", 16)):
+        with pytest.raises(C.NotBranchable) as exc:
+            C.require_branchable(trunk, _train_resolved(schedule_shape="wsd", decay_frac=0.2,
+                                                        schedule_total_steps=1_200, **{key: value}))
+        msg = str(exc.value)
+        assert f"  {key}: " in msg, "the refusal must name the key that moved"
+        assert "schedule_total_steps" in msg, "the admitted part of the diff is still disclosed"
+    # `allowed` is a parameter, not a constant: a narrower whitelist refuses what the default admits.
+    with pytest.raises(C.NotBranchable, match="cooldown_beta2"):
+        C.require_branchable(trunk, branch, allowed=set(C.BRANCH_ALLOWED) - {"cooldown_beta2"})
+
+
+def test_lineage_round_trips_through_the_meta_and_an_old_meta_loads_without_it(tmp_path):
+    lineage = {"parent_run_id": "trunk", "parent_step": 20, "parent_stem": "/x/step_00000020",
+               "parent_pt_sha256": "ab" * 32, "parent_config_hash": "cd" * 8,
+               "diff": ["  schedule_total_steps: '<absent>' -> 30"], "parent_lineage": None}
+    stem = _save(tmp_path, step=30, lineage=lineage)
+    assert load(stem).meta.lineage == lineage
+    assert C.read_meta(stem).lineage == lineage
+    assert C.read_meta(stem) == load(stem).meta, "read_meta is load's meta half, tensors untouched"
+    assert C.CKPT_SCHEMA == 1, "the field is additive; an old reader still accepts the file"
+    # A checkpoint written before the field existed has no `lineage` key at all.
+    raw = json.loads(C._paths(stem)[1].read_text(encoding="utf-8"))
+    raw.pop("lineage")
+    assert C.CheckpointMeta.from_dict(raw).lineage is None
+    plain = _save(tmp_path, step=40)
+    assert load(plain).meta.lineage is None
+    assert "lineage" in json.loads(C._paths(plain)[1].read_text(encoding="utf-8"))
+
+
+def test_read_meta_refuses_what_validate_refuses(tmp_path):
+    stem = _save(tmp_path)
+    C._paths(stem)[2].unlink()
+    with pytest.raises(IncompleteCheckpoint):
+        C.read_meta(stem)
+
+
 # ══ retention ════════════════════════════════════════════════════════════════════════════════════
 def test_prune_keeps_the_last_n_and_any_pinned_step(tmp_path):
     """§9 wants the epoch-100 checkpoint AND `muennighoff2023scaling`'s best-epoch one for the AR
@@ -382,3 +488,26 @@ save(stem_for(out, 20), model=model, optimizer=opt, ema=Ema(model), step=20, epo
      config_resolved={"k": 1}, _fault_hook=hook)
 raise SystemExit("the fault hook did not fire at " + phase)
 '''
+
+
+def test_keep_all_keeps_every_checkpoint_and_keep_last_zero_is_refused_without_it(tmp_path):
+    """V6 (review F7, `ckpt.keep_all`): the v6 arms are read at a 1x endpoint (step 252,300) and at
+    3x, and `keep_epochs` cannot name a step under `[curriculum]`. `keep_last = 0` used to keep
+    everything by the accident of an empty slice — undocumented, unvalidated, and indistinguishable
+    from a typo. Keeping everything is now a DECLARED intent: `keep_all=True` keeps every stem,
+    `keep_last=0` alone is refused, and `keep_all` beside a pin is refused as two policies."""
+    for step in (10, 20, 30, 40):
+        _save(tmp_path, step=step)
+    assert C.prune(tmp_path, keep_last=1, keep_all=True) == []
+    assert [s.name for s in C.list_checkpoints(tmp_path)] == [
+        "step_00000010", "step_00000020", "step_00000030", "step_00000040"]
+    with pytest.raises(C.CheckpointError, match="keep_all"):
+        C.prune(tmp_path, keep_last=0)
+    with pytest.raises(C.CheckpointError, match="two policies"):
+        C.prune(tmp_path, keep_all=True, pin_first=2)
+    with pytest.raises(C.CheckpointError, match="two policies"):
+        C.prune(tmp_path, keep_all=True, keep_steps=(10,))
+    # nothing was deleted by any of the refusals
+    assert len(C.list_checkpoints(tmp_path)) == 4
+    # the default is the sliding window it always was
+    assert [s.name for s in C.prune(tmp_path, keep_last=2)] == ["step_00000010", "step_00000020"]

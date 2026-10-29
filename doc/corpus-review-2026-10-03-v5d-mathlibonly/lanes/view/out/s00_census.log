@@ -1,0 +1,8 @@
+text row keys ['c', 'check', 'module', 'proof', 'raw', 'renamed', 'row', 'status', 'stmt', 'tags']
+text statuses {'ok': 185361, 'not_written': 67276, 'refused': 1463, 'elab_failed': 61} total 254161
+module switches 89741 modules 7697 re-entered modules 82044
+render keys ['c', 'err', 'form', 'level', 'locals', 'spans', 'status', 'text', 'tries']
+renders 358070 text chars 267043624 max 261870 spans 23833235
+by form/status [(('sig', 'alpha'), 108057), (('sig', 'alpha_aux'), 16), (('sig', 'alpha_norm'), 10054), (('sig', 'alpha_univ'), 30299), (('sig', 'binder_info_mismatch'), 4), (('sig', 'defeq_inst'), 15964), (('sig', 'elab_error'), 86), (('sig', 'exact'), 6420), (('sig', 'inaccessible'), 122), (('sig', 'mismatch'), 2), (('sig', 'too_long'), 223), (('stmt', 'alpha'), 153667), (('stmt', 'alpha_aux'), 32), (('stmt', 'alpha_norm'), 7228), (('stmt', 'alpha_univ'), 17018), (('stmt', 'binder_info_mismatch'), 1), (('stmt', 'defeq_inst'), 6841), (('stmt', 'elab_error'), 30), (('stmt', 'exact'), 1887), (('stmt', 'mismatch'), 47), (('stmt', 'too_long'), 72)]
+span kinds (kind, has_cid) [(('bvar', False), 10733019), (('head', True), 5318384), (('head_abbrev', True), 20), (('label', False), 57837), (('node', False), 6493249), (('notation', True), 1229858), (('other', False), 868)]
+28s

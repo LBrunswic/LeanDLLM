@@ -1,0 +1,151 @@
+{
+ "ar": {
+  "greedy": {
+   "batch0": {
+    "argmax_pad_sha": "a3145bd08a3a276839ac560ddc3cf78a97137b57e5b22361fb675777d0efc5f8",
+    "counters": [
+     0,
+     48,
+     96,
+     48,
+     0,
+     0,
+     0
+    ],
+    "generator_sha": "4ec75b306fb9f6f9066ca5231934629b8abbbaa0332bcdf70eed4facc90801ed",
+    "steps_taken": 24,
+    "y_sha": "02eb9bbec79bf1c436de4f22af4ee896a9def3d94096b933369f6ac9eca9de54"
+   },
+   "batch1": {
+    "argmax_pad_sha": "a3145bd08a3a276839ac560ddc3cf78a97137b57e5b22361fb675777d0efc5f8",
+    "counters": [
+     0,
+     48,
+     96,
+     48,
+     0,
+     0,
+     0
+    ],
+    "generator_sha": "4ec75b306fb9f6f9066ca5231934629b8abbbaa0332bcdf70eed4facc90801ed",
+    "steps_taken": 24,
+    "y_sha": "02eb9bbec79bf1c436de4f22af4ee896a9def3d94096b933369f6ac9eca9de54"
+   }
+  },
+  "t08": {
+   "batch0": {
+    "argmax_pad_sha": "a3145bd08a3a276839ac560ddc3cf78a97137b57e5b22361fb675777d0efc5f8",
+    "counters": [
+     0,
+     54,
+     90,
+     54,
+     0,
+     0,
+     0
+    ],
+    "generator_sha": "7e74a19d57b4788749dfee8c0469e27cd064abc9ea5022efcb6008a4948cf146",
+    "steps_taken": 24,
+    "y_sha": "503dc6abf4347acb4b5f0f2bf36dba9fe9f34c6702f79ca3ae2a8e84d675bace"
+   },
+   "batch1": {
+    "argmax_pad_sha": "a3145bd08a3a276839ac560ddc3cf78a97137b57e5b22361fb675777d0efc5f8",
+    "counters": [
+     0,
+     45,
+     99,
+     45,
+     0,
+     0,
+     0
+    ],
+    "generator_sha": "60a41aed7cd772a543cb929696be69841893bf15617ef0a590adfd64dce0be37",
+    "steps_taken": 24,
+    "y_sha": "7b52fe8b40060e8f99280f543b9fd44ddbab063e9106abf8469e1fe6cff5e168"
+   }
+  },
+  "t08_topk": {
+   "batch0": {
+    "argmax_pad_sha": "a3145bd08a3a276839ac560ddc3cf78a97137b57e5b22361fb675777d0efc5f8",
+    "counters": [
+     0,
+     51,
+     93,
+     51,
+     0,
+     0,
+     0
+    ],
+    "generator_sha": "7e74a19d57b4788749dfee8c0469e27cd064abc9ea5022efcb6008a4948cf146",
+    "steps_taken": 24,
+    "y_sha": "b6dd17e18fbfb229868008752bf4ee067a7f250d05855b95ffb368aaecc2e977"
+   },
+   "batch1": {
+    "argmax_pad_sha": "a3145bd08a3a276839ac560ddc3cf78a97137b57e5b22361fb675777d0efc5f8",
+    "counters": [
+     0,
+     54,
+     90,
+     54,
+     0,
+     0,
+     0
+    ],
+    "generator_sha": "60a41aed7cd772a543cb929696be69841893bf15617ef0a590adfd64dce0be37",
+    "steps_taken": 24,
+    "y_sha": "c373db2b790c4fce61ae4e35ea8f5690f802ba1667201423feca52c0d17c0025"
+   }
+  }
+ },
+ "mdlm": {
+  "default": {
+   "step0": {
+    "corruption_sha": "e73cca97754fd4df95903293767f9aa632392911e8481df2ac8bf5e38e526f29",
+    "denom": "0x1.27bf4e7000000p+7",
+    "generator_sha": "7af3e70a420bbd2b11c326e1743719463831f794c42eb0f3a2178bf8c7f1d53e",
+    "loss_sum": "0x1.5e00fc0000000p+9",
+    "n_masked": 91
+   },
+   "step1": {
+    "corruption_sha": "e4357050041991ff724375d170721d0dc9a424e9aaa4aa004dab7e679ba2148d",
+    "denom": "0x1.1a9e58d800000p+7",
+    "generator_sha": "e9ed8271cf08c552bb8b827b8beb60b6c120ea742f98045ea34c3f0906e54458",
+    "loss_sum": "0x1.5e29720000000p+9",
+    "n_masked": 90
+   }
+  },
+  "p_tac": {
+   "step0": {
+    "corruption_sha": "3d2c7ea929ba5109e0b5e03547bbbc92e69d7a48e4b75c309556ff522fb7a880",
+    "denom": "0x1.1ba8e52800000p+7",
+    "generator_sha": "876abf7b338b9f5b4c2765590292d18224664837aba54c87d814382afbff4d6d",
+    "loss_sum": "0x1.66db8e0000000p+9",
+    "n_masked": 62
+   },
+   "step1": {
+    "corruption_sha": "ffd7a71b48f877bc7a5bb94b1bbf25e024cd90e488041a0b23819253b176b936",
+    "denom": "0x1.0dcdef2000000p+7",
+    "generator_sha": "24baf8b51e15524a3d52e602507ec28b868384fbab2f7a554384a7282ed6a526",
+    "loss_sum": "0x1.48e6f60000000p+9",
+    "n_masked": 98
+   }
+  },
+  "v5e_eos": {
+   "step0": {
+    "corruption_sha": "97548f231b91c737d98fc5b27ae8a2adfb62bed262e850c42a399f6975792dcd",
+    "denom": "0x1.27bf4e7000000p+7",
+    "generator_sha": "7af3e70a420bbd2b11c326e1743719463831f794c42eb0f3a2178bf8c7f1d53e",
+    "loss_sum": "0x1.9bf6a00000000p+8",
+    "n_masked": 91
+   },
+   "step1": {
+    "corruption_sha": "ed8a11b498cad4e53d25e1a47398a14f88ab5521698b2b91b191f2edae7d65cc",
+    "denom": "0x1.1a9e58d800000p+7",
+    "generator_sha": "e9ed8271cf08c552bb8b827b8beb60b6c120ea742f98045ea34c3f0906e54458",
+    "loss_sum": "0x1.87ba180000000p+8",
+    "n_masked": 90
+   }
+  }
+ },
+ "torch": "2.10.0+cu128"
+}

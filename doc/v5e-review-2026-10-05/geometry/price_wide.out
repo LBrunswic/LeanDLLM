@@ -1,0 +1,15 @@
+view /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode  sampled loads 4000
+K mix {16: 0.009, 32: 0.169, 64: 0.595, 128: 0.227} slots p50/p90 50.0 74.0
+slot own p50/p90/p99 11 45 127 | with companions 45 201 557
+P0 shipped: Lt256 · Lp80 padded · Ly384              512/4+6:     733 GFLOP/ex   11.36 ms/ex  x1.00  slots: own whole 0.971, with companions whole 0.731
+P0 shipped: Lt256 · Lp80 padded · Ly384              512/6+6:     968 GFLOP/ex   15.00 ms/ex  x1.32  slots: own whole 0.971, with companions whole 0.731
+P0 shipped: Lt256 · Lp80 padded · Ly384              512/8+6:    1204 GFLOP/ex   18.65 ms/ex  x1.64  slots: own whole 0.971, with companions whole 0.731
+P0 shipped: Lt256 · Lp80 padded · Ly384              512/8+8:    1290 GFLOP/ex   19.98 ms/ex  x1.76  slots: own whole 0.971, with companions whole 0.731
+P0 shipped: Lt256 · Lp80 padded · Ly384              640/6+6:    1477 GFLOP/ex   22.89 ms/ex  x2.02  slots: own whole 0.971, with companions whole 0.731
+P0 shipped: Lt256 · Lp80 padded · Ly384              768/4+6:    1568 GFLOP/ex   24.30 ms/ex  x2.14  slots: own whole 0.971, with companions whole 0.731
+P3 packed cap256 · Lt p2≤256 · Ly p2≤512             512/4+6:     375 GFLOP/ex    5.77 ms/ex  x0.51  slots: own whole 0.997, with companions whole 0.939
+P3 packed cap256 · Lt p2≤256 · Ly p2≤512             512/6+6:     520 GFLOP/ex    8.01 ms/ex  x0.71  slots: own whole 0.997, with companions whole 0.939
+P3 packed cap256 · Lt p2≤256 · Ly p2≤512             512/8+6:     665 GFLOP/ex   10.25 ms/ex  x0.90  slots: own whole 0.997, with companions whole 0.939
+P3 packed cap256 · Lt p2≤256 · Ly p2≤512             512/8+8:     693 GFLOP/ex   10.68 ms/ex  x0.94  slots: own whole 0.997, with companions whole 0.939
+P3 packed cap256 · Lt p2≤256 · Ly p2≤512             640/6+6:     804 GFLOP/ex   12.39 ms/ex  x1.09  slots: own whole 0.997, with companions whole 0.939
+P3 packed cap256 · Lt p2≤256 · Ly p2≤512             768/4+6:     827 GFLOP/ex   12.75 ms/ex  x1.12  slots: own whole 0.997, with companions whole 0.939

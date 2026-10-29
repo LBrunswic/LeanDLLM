@@ -1,0 +1,248 @@
+{
+ "rnd01_exhibits": {
+  "Group": "(x₀ : Type u) : Type u",
+  "CommGroup": "(x₀ : Type u) : Type u",
+  "AddCommGroup": "(x₀ : Type u) : Type u",
+  "Ring": "(x₀ : Type u) : Type u",
+  "CommRing": "(x₀ : Type u) : Type u",
+  "Field": "(x₀ : Type u) : Type u",
+  "Monoid": "(x₀ : Type u) : Type u",
+  "AddMonoid": "(x₀ : Type u) : Type u",
+  "Function.Injective": "{x₀ : Sort u_1} {x₁ : Sort u_2} (x₂ : x₀ → x₁) : Prop",
+  "Function.Surjective": "{x₀ : Sort u_1} {x₁ : Sort u_2} (x₂ : x₀ → x₁) : Prop",
+  "Antivary": "{x₀ : Type u_1} {x₁ : Type u_3} {x₂ : Type u_4} [Preorder x₁] [Preorder x₂]\n  (x₃ : x₀ → x₁) (x₄ : x₀ → x₂) : Prop",
+  "Monovary": "{x₀ : Type u_1} {x₁ : Type u_3} {x₂ : Type u_4} [Preorder x₁] [Preorder x₂]\n  (x₃ : x₀ → x₁) (x₄ : x₀ → x₂) : Prop",
+  "Real.sin": "(x₀ : ℝ) : ℝ",
+  "Real.cos": "(x₀ : ℝ) : ℝ",
+  "Nat.Prime": "(x₀ : ℕ) : Prop"
+ },
+ "rnd01_group_of_Real.sin": {
+  "size": 34,
+  "kinds": {
+   "definition": 34
+  },
+  "sample": [
+   "AkraBazziRecurrence.smoothingFn",
+   "Chebyshev.psi",
+   "Chebyshev.theta",
+   "InformationTheory.klFun",
+   "Real.Gamma",
+   "Real.arccos",
+   "Real.arcosh",
+   "Real.arctan",
+   "Real.arsinh",
+   "Real.artanh",
+   "Real.binEntropy",
+   "Real.conjExponent"
+  ]
+ },
+ "rnd01_group_of_Nat.Prime": {
+  "size": 11,
+  "kinds": {
+   "definition": 9,
+   "class": 2
+  },
+  "sample": [
+   "FermatLastTheoremFor",
+   "LucasLehmer.LucasLehmerTest",
+   "Nat.Abundant",
+   "Nat.AtLeastTwo",
+   "Nat.Deficient",
+   "Nat.IsSemiprime",
+   "Nat.Perfect",
+   "Nat.Prime",
+   "Nat.Pseudoperfect",
+   "Nat.Weird",
+   "Zsqrtd.Nonsquare"
+  ]
+ },
+ "rnd01_group_of_Function.Injective": {
+  "size": 4,
+  "kinds": {
+   "definition": 4
+  },
+  "sample": [
+   "Function.HasLeftInverse",
+   "Function.HasRightInverse",
+   "Function.Injective",
+   "Function.Surjective"
+  ]
+ },
+ "rnd01_group_of_Antivary": {
+  "size": 2,
+  "kinds": {
+   "definition": 2
+  },
+  "sample": [
+   "Antivary",
+   "Monovary"
+  ]
+ },
+ "rnd01_group_of_Group": {
+  "size": 152,
+  "kinds": {
+   "class": 103,
+   "inductive": 26,
+   "definition": 23
+  },
+  "sample": [
+   "Add",
+   "AddCancelCommMonoid",
+   "AddCancelMonoid",
+   "AddCommGroup",
+   "AddCommGroupWithOne",
+   "AddCommMagma",
+   "AddCommMonoid",
+   "AddCommSemigroup",
+   "AddGroup",
+   "AddGroupWithOne",
+   "AddLeftCancelMonoid",
+   "AddLeftCancelSemigroup"
+  ]
+ },
+ "rnd05_cited_refused_constants": 119,
+ "rnd05_top_cited_refused": [
+  [
+   "inferInstance",
+   4573
+  ],
+  [
+   "Equiv.mk",
+   189
+  ],
+  [
+   "Nat.ofNat_pos",
+   159
+  ],
+  [
+   "map_ofNat",
+   75
+  ],
+  [
+   "Nat.ofNat_nonneg",
+   59
+  ],
+  [
+   "Nat.one_lt_ofNat",
+   55
+  ],
+  [
+   "Nat.one_le_ofNat",
+   43
+  ],
+  [
+   "SimplexCategory.Truncated.Hom.tr",
+   36
+  ]
+ ],
+ "rnd03_new_shape_citations": {
+  "ok_rows_citing_any": 329,
+  "per_constant": [
+   [
+    "AffineSubspace.mem_coe",
+    6
+   ],
+   [
+    "DiscreteTiling.PlacedTile.mem_coe",
+    3
+   ],
+   [
+    "DiscreteTiling.Prototile.mem_coe",
+    0
+   ],
+   [
+    "Equiv.Perm.isConj_of_support_equiv",
+    2
+   ],
+   [
+    "Finset.coe_mem",
+    7
+   ],
+   [
+    "Finset.mem_coe",
+    257
+   ],
+   [
+    "Finset.multipliable",
+    2
+   ],
+   [
+    "Finset.prod_finset_coe",
+    0
+   ],
+   [
+    "Finset.tprod_subtype'",
+    1
+   ],
+   [
+    "Flag.mem_coe_iff",
+    0
+   ],
+   [
+    "FractionalIdeal.coe_le_coe",
+    10
+   ],
+   [
+    "FractionalIdeal.mem_coe",
+    22
+   ],
+   [
+    "HallMarriageTheorem.hall_cond_of_restrict",
+    1
+   ],
+   [
+    "LieRinehartSubalgebra.mem_coe",
+    0
+   ],
+   [
+    "LieSubalgebra.mem_coe",
+    0
+   ],
+   [
+    "LieSubmodule.mem_coe",
+    1
+   ],
+   [
+    "LinearMap.le_rank_iff_exists_linearIndependent_finset",
+    1
+   ],
+   [
+    "Ultrafilter.mem_coe",
+    10
+   ],
+   [
+    "VonNeumannAlgebra.mem_carrier",
+    0
+   ],
+   [
+    "finprod_mem_coe_finset",
+    4
+   ],
+   [
+    "le_rank_iff_exists_linearIndependent_finset",
+    0
+   ],
+   [
+    "MeasurableSet.coe_singleton",
+    0
+   ],
+   [
+    "Sublattice.setLike_mem_coe",
+    6
+   ]
+  ]
+ },
+ "rnd03_shape_counts": {
+  "double_coe|sig|alpha": 20,
+  "double_coe|sig|alpha_norm": 4,
+  "double_coe|sig|alpha_univ": 21,
+  "double_coe|sig|defeq_inst": 56,
+  "double_coe|stmt|alpha": 148,
+  "double_coe|stmt|alpha_norm": 7,
+  "double_coe|stmt|alpha_univ": 6,
+  "double_coe|stmt|defeq_inst": 74,
+  "mem_bare|sig|defeq_inst": 9,
+  "mem_bare|stmt|alpha": 2,
+  "mem_bare|stmt|defeq_inst": 41
+ }
+}

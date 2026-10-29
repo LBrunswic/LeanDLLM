@@ -1,0 +1,75 @@
+{
+ "n_rows": 157996,
+ "n_candidates": 101323,
+ "want_rows": 7900,
+ "n_held": 8341,
+ "draw_rows": 7900,
+ "held_equal_splits_json": true,
+ "held_citation_counts": {
+  "1": 8341
+ },
+ "n_singletons": 49841,
+ "repeated_premise_names": {
+  "Real.b_pos": 2
+ },
+ "rank_test": {
+  "auc": 0.488317,
+  "z": -3.5409,
+  "p": 0.0003988305237700572,
+  "p_equals_splits_json": true
+ },
+ "within_singleton": {
+  "n_held": 8341,
+  "n_rest": 41500,
+  "auc": 0.5024,
+  "z": 0.6929,
+  "p": 0.48838243084633987
+ },
+ "singleton_vs_multi": {
+  "n_single": 49841,
+  "n_multi": 51482,
+  "auc": 0.474814,
+  "z": -13.8841,
+  "p": 7.910717037409961e-44
+ },
+ "simulation_seed_77003": {
+  "uniform_all": {
+   "n": 3000,
+   "frac_p_below_0.01": 0.012,
+   "median_p": 0.5110950606810502,
+   "frac_p_below_observed": 0.001
+  },
+  "uniform_within_singleton": {
+   "n": 3000,
+   "frac_p_below_0.01": 0.9626666666666667,
+   "median_p": 2.1143136327311108e-05,
+   "frac_p_below_observed": 0.7673333333333333
+  }
+ },
+ "ks_D": 0.02289,
+ "held_share_by_decile": [
+  0.1174,
+  0.0989,
+  0.0916,
+  0.1026,
+  0.1005,
+  0.0999,
+  0.1009,
+  0.0968,
+  0.1031,
+  0.0884
+ ],
+ "held_fraction_of_each_decile": [
+  0.0966,
+  0.0814,
+  0.0754,
+  0.0845,
+  0.0827,
+  0.0822,
+  0.0831,
+  0.0796,
+  0.0849,
+  0.0727
+ ],
+ "longest_contiguous_held_run": 4
+}

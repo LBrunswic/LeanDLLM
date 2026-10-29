@@ -1,0 +1,28 @@
+# pilot-40M on corpus v6 (the v6b view), arm A1b (X-088; maintainer ruling R12, 2026-10-20): the FILLER CONTROL for
+# A1 — A0's population, uniformly subsampled to A1's row count. Run ONLY on a card that would otherwise
+# idle, never ahead of a priority arm (R12).
+#
+# ONE KNOB, A1's plumbing. `pilot40m-v6.toml` (A0's base) with `data.train_subsample` and the run tier,
+# nothing else: `scmd.train.curriculum.subsample_rows` keeps a seeded uniform subsample of the train
+# universe's rows (each row scored by sha256 of the seed and its CONST ID, the n smallest kept) and only
+# the INDEX STREAM iterates them — the distractor pool and its frequency table, the ambient core, the
+# five held-out slices, the in-loop eval and `n_examples` stay A0's, exactly as A1's
+# `data.train_families` does. So A1 vs A1b holds the row count and moves the COMPOSITION, and A1b vs
+# A0 holds the composition and moves the REPETITION (~78.75 passes over the kept rows at 1x against
+# A0's 30 at 1x). The 1x read is this config with the 1x overrides (`--set run.epochs=30 --set
+# optim.schedule_total_steps=248460`, R19; `pilot40m-v6.toml`'s header), like every arm.
+#
+# n = 201,912 IS A1's KEPT-ROW COUNT ON THE v6b VIEW (`/data/scmd/shards/corpus_v6b_ml_view`,
+# view_id 6e3dd3e5…; the mathlib + init + std rows of its 529,986-row train universe, computed by
+# `family_rows` 2026-10-26, WP-P7 — WP-O's dry run gave the same 201,912), re-pinned in the commit that
+# pinned that view's `view_id` / `n_examples` (it was 217,878 on the v6a view, WP-L, and 226,829 on the
+# stand-in). `tests/unit/test_train_v6_configs.py` asserts n equals the A1 family count whenever the
+# view is present. The seed is the ruling's date; it never moves.
+
+include = "pilot40m-v6.toml"
+
+[run]
+tier = "pilot40m-v6-a1b"
+
+[data]
+train_subsample = { n = 201912, seed = 20261020 }

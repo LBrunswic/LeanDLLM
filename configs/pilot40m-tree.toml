@@ -1,0 +1,42 @@
+# X-067, THE TREE PILOT (`doc/tree-train/workload-2026-10-12.md` §4; D13-D17, D22, D25): pilot-40M
+# 2+9 with the tree decoder, policy `frontier`, the struct PE, K = 500 node kinds, Ln 1,024 — read
+# against X-066 (`pilot40m-v5e-ctl.toml`, the shared flat control, D23) and against the incumbent
+# sequential sampler on the same card (K7).
+#
+# It INCLUDES X-066 and moves only what the tree needs, so `matched_pair_diff(X-066, X-067)` is the
+# tree and nothing else (`tests/unit/test_train_tree.py`):
+#   * `run.model_tier = "pilot_tree"` (`scmd.model.scmd.PILOT_TREE`: PILOT_V5E plus the tree decoder;
+#     `n_cons` / `n_slots` are NOT in the tier — D25 — but the sidecar's TreeVocab's, 587 / 4,674 for
+#     the built sidecar, supplied and checked by the run wiring);
+#   * `data.source = "tree"` and `data.tree_sidecar` (relative to the host's `data_root`; the
+#     sidecar refuses any view, splits or population it was not built on);
+#   * `objective.tree_policy = "frontier"` (D14's default, the sampler-runnable bound);
+#   * `objective.eos_terminator` / `pad_weight` back to their defaults. They are X-066's FLAT
+#     objective (one `<eos>` scored at the proof's end, the `<pad>` tail at 0.1); the tree objective
+#     has no `<pad>` tail and no terminator to weight — a tree ends structurally — and a set knob the
+#     objective does not read is refused (`RunSpec.check_tree`), never ignored.
+# Everything else is the [S43f] `none` arm's (the view 545a1e67…, 161,461 rows, split
+# file+novel_premises, K- and length-bucketing, micro 8 x 8, 100 epochs, compile + flex, the
+# checkpoint policy) with D22's `init_seed_from_run = true` inherited from X-066. The seed is the
+# top-level `seed`, set per launch (`--set seed=1`, `--set seed=2`).
+#
+# NOT YET RUNNABLE ANYWHERE, ON PURPOSE: no host's `gpu.tiers_allowed` names `pilot40m-tree`, and
+# `check_host_allows` refuses the launch until the orchestrator places it. Unmeasured at this
+# geometry: ms/step, peak VRAM (a tree step is estimated at 1.02-1.04x a flat one, arch §2) and
+# whether micro 8 fits a 16 GB card at Ln up to 1,024. The CPU smoke (`micro-tree.toml`) is the
+# only execution so far.
+
+include = "pilot40m-v5e-ctl.toml"
+
+[run]
+tier = "pilot40m-tree"
+model_tier = "pilot_tree"
+
+[data]
+source = "tree"
+tree_sidecar = "scratch/tree-train/sidecar"
+
+[objective]
+tree_policy = "frontier"
+eos_terminator = false
+pad_weight = 1.0

@@ -1,0 +1,11 @@
+# row 70775  Dilation.coe_mul  [ok / alpha]  module Mathlib.Topology.MetricSpace.Dilation
+CHECK record: {"const": 167113, "err": "", "raw": "", "status": "alpha", "t": "check"}
+RENDER record form=stmt level=0 status=alpha tries=[[0, 'alpha']] err=''
+STMT len=85 ↑=0 @=0 ⋯=0 ✝=0 sorry=False «=0 _scmdb=False
+STMT-UNCOVERED identifiers: []
+ALIGN src_lines=2 proof_lines=2 shifted_lines=0 renames={}
+  renames not in `renamed` (header parameters): {}
+  whitespace-only lines in proof: 0
+PROOF-UNCOVERED identifiers (0):
+OCC-NAME flagged (0) of 1 const occs:
+PREMISES 1; named by a proof occurrence 1; not named in the text: []

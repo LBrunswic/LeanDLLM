@@ -1,0 +1,79 @@
+# THE TRAINING VIEW of the v5e-mathlibonly PHASE B release, build 5 (scmdb/5, 0b031c70…; scmd-bench
+# v5e/lean-batch): cst2k FITTED (`Cst2k.load()`, stage `encode`), print and term family (O1), its
+# merges fit on the train-split fit text of `v5e-mathlibonly-b5-cst2k.toml`'s base view. The view_id
+# folds the fitted tokenizer_id. The split is the stand-in view's (`cli2 splits --reuse`), so the fit
+# text stayed train-only. Phase B carries eqns, structures and row_check_kernel; no weaker source is
+# accepted. The [S43e] measurement is this view's.
+# Format and keys: scmd/data/view/spec2.py. Decisions: doc/v5e-view-design-2026-10-04.md and the
+# provisional defaults of 2026-10-04 (cutoff_v1 = SYM-total@64, draw F, companions D4); H by D1's rule.
+[view]
+name = "v5e-mathlibonly-b5-cst2k"
+database_id = "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a"
+
+[database]
+needs = ["premise_rule_v3", "relations", "text_layer", "row_check_kernel", "eqns", "structures"]
+
+[tokenizer]
+key = "cst2k"
+artifact = "scmd/tok/artifacts/cst2k"
+stage = "encode"
+
+[geometry]
+# The maintainer's geometry rulings of 2026-10-05 (relayed from corpus/v5e-train,
+# doc/v5e-review-2026-10-05.md §5-§8 there): Lt is capped at 1,024 and Ly at 512, both refused at
+# build; a slot is read up to 256 tokens (its own view first, companions after; training counts the
+# cut), so Lp = 256 is the length the training side reads and compares. The shard never cuts a slot.
+lt = 1024
+ly = 512
+lp = 256
+k_max = 128
+k_buckets = [16, 32, 64, 128]
+# H by D1's rule (design §8, `[S43e]` "index_overflow_frac_max = 0.001 # D1's rule, which sets H"): the
+# smallest power of two >= 400 whose overflow is <= 0.1% of examples, over what assembly injects. On
+# build 5's stand-in view [m] (doc/v5e-view-build-2026-10-04.md §3B): 0.052 at 512, 0 at 1,024, so
+# H = 1,024; the 512 of the base specs was the design's placeholder "until set". The model's
+# `index_pool` must match.
+index_pool = 1024
+# the encode stage REFUSES a row whose target exceeds Lt or whose proof exceeds Ly, in fitted tokens
+# (counted per family as target_over_lt / proof_over_ly): the training source refuses a target or
+# proof cut at collate. A slot is never refused for length.
+refuse = true
+# proofs get an explicit <eos> on the training side: a proof is refused when it and its <eos> exceed
+# Ly, so every served proof is at most 511 tokens
+proof_eos = true
+
+[target]
+families = ["print", "term"]
+
+[term]
+# off: a term-family stream IS the kernel term (identity 1.0); the lossy transforms stay available
+strip_mdata = false
+drop_autoparam = false
+budget = 50000
+
+[cutoff]
+policy = "sym_total"
+budget = 64
+
+[distractors]
+draw = "F"
+report = ["H_match", "U"]
+
+[companions]
+equations = true
+ctors_max = 8
+
+[filters]
+statuses = ["ok"]
+dedup = "alpha"
+
+[splits]
+seed = 20261004
+file_frac = 0.05
+novel_frac = 0.05
+frozen = "tests/fixtures/eval_populations.json"
+frozen_exclude = ["train400"]
+novel_auc_max = 0.05
+
+[cores]
+arms = ["none", "lean_core", "top100"]

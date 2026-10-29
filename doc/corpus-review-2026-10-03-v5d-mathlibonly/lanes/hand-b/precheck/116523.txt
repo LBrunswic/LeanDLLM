@@ -1,0 +1,19 @@
+# row 116523  LieModule.genWeightSpaceChain_def'  [ok / alpha]  module Mathlib.Algebra.Lie.Weights.Chain
+CHECK record: {"const": 311404, "err": "", "raw": "", "status": "alpha", "t": "check"}
+RENDER record form=stmt level=0 status=alpha tries=[[0, 'alpha']] err=''
+STMT len=353 ↑=0 @=0 ⋯=0 ✝=0 sorry=False «=0 _scmdb=False
+STMT-UNCOVERED identifiers: []
+ALIGN src_lines=3 proof_lines=3 shifted_lines=0 renames={'k': 'x₈', 'p': 'x₅', 'q': 'x₆'}
+  renames not in `renamed` (header parameters): {'p': 'x₅', 'q': 'x₆'}
+  whitespace-only lines in proof: 0
+PROOF-UNCOVERED identifiers (0):
+OCC-NAME flagged (7) of 10 const occs:
+   23-24 'ℤ' -> Int  ['TEXT≠NAME', 'prov=term kind=termℤ original=True']  ctx=«'by\n  have : ∀ (x₈ : ℤ), x₈ ∈ Ioo x₅ x₆ ↔ '»
+   23-24 'ℤ' -> Int  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'by\n  have : ∀ (x₈ : ℤ), x₈ ∈ Ioo x₅ x₆ ↔ '»
+   27-65 'x₈ ∈ Ioo x₅ x₆ ↔ x₈ ∈ Finset.Ioo x₅ x₆' -> Iff  ['TEXT≠NAME', 'NAMED-ARG/FIELD-LABEL?', 'prov=term kind=ident original=False']  ctx=«' have : ∀ (x₈ : ℤ), x₈ ∈ Ioo x₅ x₆ ↔ x₈ ∈ Finset.Ioo x₅ x₆ := by simp\n  simp_r'»
+   27-41 'x₈ ∈ Ioo x₅ x₆' -> Membership.mem  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«' have : ∀ (x₈ : ℤ), x₈ ∈ Ioo x₅ x₆ ↔ x₈ ∈ Finset.Ioo x'»
+   44-65 'x₈ ∈ Finset.Ioo x₅ x₆' -> Membership.mem  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'), x₈ ∈ Ioo x₅ x₆ ↔ x₈ ∈ Finset.Ioo x₅ x₆ := by simp\n  simp_r'»
+   79-118 'simp_rw [genWeightSpaceChain_def, this]' -> Lean.Meta.Simp.Config.failIfUnchanged  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«' x₅ x₆ := by simp\n  simp_rw [genWeightSpaceChain_def, this]'»
+   79-118 'simp_rw [genWeightSpaceChain_def, this]' -> Bool.false  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«' x₅ x₆ := by simp\n  simp_rw [genWeightSpaceChain_def, this]'»
+OVERLAPPING const occ spans: [((23, 24, 'Int'), (23, 24, 'Int')), ((27, 41, 'Membership.mem'), (27, 65, 'Iff')), ((27, 65, 'Iff'), (32, 35, 'Set.Ioo')), ((44, 65, 'Membership.mem'), (49, 59, 'Finset.Ioo')), ((79, 118, 'Bool.false'), (79, 118, 'Lean.Meta.Simp.Config.failIfUnchanged')), ((79, 118, 'Lean.Meta.Simp.Config.failIfUnchanged'), (88, 111, 'LieModule.genWeightSpaceChain_def'))]
+PREMISES 16; named by a proof occurrence 0; not named in the text: ['Eq.refl', 'Eq.trans', 'Finset.mem_Ioo', 'Iff.of_eq', 'Set.mem_Ioo', 'congr', 'congrArg', "congrFun'", 'eq_self', 'forall_congr', 'funext', 'iSup_congr_Prop', 'iff_self', 'implies_true', 'of_eq_true', 'propext']

@@ -92,6 +92,7 @@ def main() -> int:
     t0 = time.time()
     rr_sum, n_pairs, n_zero_gold, n_rows = 0.0, 0, 0, 0
     rr_mid_sum = [0.0]
+    strata: dict[str, list[float]] = {"target_pointed": [0.0, 0], "proof_only": [0.0, 0]}
     per_decl: dict[str, float] = {}
     with torch.no_grad(), ema.average_parameters(model):
         for ci, ch in enumerate(design.chunks):
@@ -109,9 +110,16 @@ def main() -> int:
             proof = batch["proof"]
             k = int(enc.slot_mask.shape[1])
             is_ptr = (proof >= v) & (proof < v + k)
+            # corpus_v5c stratum: a gold slot the TARGET also points at is visible to the query by
+            # design (ruling 3 keeps it as legitimate information), so it is reported apart from
+            # the proof-only slots. The headline is unchanged; a target-pointer shard's MRR is not
+            # comparable with a text-target shard's, and the report says so.
+            tgt = batch["target"]
+            t_is_ptr = (tgt >= v) & (tgt < v + k)
             # rank = 1 + number of real slots scoring strictly higher than the gold slot
             for b in range(proof.shape[0]):
                 slots = sorted(set((proof[b][is_ptr[b]] - v).tolist()))
+                t_slots = set((tgt[b][t_is_ptr[b]] - v).tolist())
                 decl = decl_list[b]
                 n_rows += 1
                 if not slots:
@@ -129,6 +137,9 @@ def main() -> int:
                     rank_mid = rank + ties / 2.0
                     rrs.append(1.0 / rank)
                     rr_sum += 1.0 / rank
+                    strat = "target_pointed" if g in t_slots else "proof_only"
+                    strata[strat][0] += 1.0 / rank
+                    strata[strat][1] += 1
                     rr_mid_sum[0] += 1.0 / rank_mid
                     n_pairs += 1
                 if decl is not None:
@@ -151,6 +162,11 @@ def main() -> int:
            # It is the guard `[S33]`/`[S34]` lean on hardest, node1's card being out.
            "host": cfg.name,
            "mrr": round(mrr, 6), "mrr_midtie": round(rr_mid_sum[0] / n_pairs, 6) if n_pairs else 0.0,
+           "mrr_by_stratum": {k: {"pairs": int(v_[1]), "mrr": round(v_[0] / v_[1], 6) if v_[1] else None}
+                              for k, v_ in strata.items()},
+           "stratum_note": "target_pointed = gold slots the target also points at (visible to the "
+                           "query by design on a target-pointer shard, corpus_v5c ruling 3); not "
+                           "comparable across shards with different target label schemes",
            "n_pairs": n_pairs, "n_rows": n_rows,
            "n_zero_gold": n_zero_gold, "zero_gold_frac": round(n_zero_gold / max(1, n_rows), 6),
            "design_sha": design.design_sha, "ema": True,

@@ -1,0 +1,13 @@
+# row 195384  Set.update_preimage_pi  [ok / alpha]  module Mathlib.Data.Set.Prod
+CHECK record: {"const": 473883, "err": "", "raw": "", "status": "alpha", "t": "check"}
+RENDER record form=stmt level=0 status=alpha tries=[[0, 'alpha']] err=''
+STMT len=257 ↑=0 @=0 ⋯=0 ✝=0 sorry=False «=0 _scmdb=False
+STMT-UNCOVERED identifiers: []
+ALIGN src_lines=9 proof_lines=9 shifted_lines=0 renames={'x': 'x₉', 'h': 'h₂', 'hx': 'h₃', 'j': 'x₁₀', 'hj': 'h₄', 'i': 'x₅', 'hi': 'h₀', 'hf': 'h₁'}
+  renames not in `renamed` (header parameters): {'i': 'x₅', 'hi': 'h₀', 'hf': 'h₁'}
+  whitespace-only lines in proof: 0
+PROOF-UNCOVERED identifiers (1):
+   convert!@64(tactic-start)
+OCC-NAME flagged (1) of 3 const occs:
+   24-59 '⟨fun h₂ => ?_, fun h₃ x₁₀ h₄ => ?_⟩' -> Iff.intro  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'y\n  ext x₉\n  refine ⟨fun h₂ => ?_, fun h₃ x₁₀ h₄ => ?_⟩\n  · convert! h₂ x₅ '»
+PREMISES 14; named by a proof occurrence 3; not named in the text: ['Eq.refl', 'Eq.symm', 'Eq.trans', 'Function.update_self', 'HEq.refl', 'Or.casesOn', 'Set.ext', 'congrArg', 'eq_of_heq', 'eq_self', 'of_eq_true']

@@ -90,13 +90,16 @@ _DEPS: dict[str, dict[str, Any]] = {}
 _IS_PREMISE = None  # set by `_init`; a predicate over constant names
 _IS_THEOREM = None  # `NameUniverse.is_theorem` — proof-carrying constants, not type vocabulary
 _WITH_OCC = True    # the premise-occurrence pass; the one column group that is not free
+_UNI = None         # the NameUniverse, for the v3 re-resolution columns (None without a table)
 
 
-def _load_deps(path: Path) -> tuple[dict[str, dict[str, Any]], int]:
-    """`full_name -> the decl's dep record`, and the collision count. The FIRST record for a name
-    wins and the rest are counted, never merged: a name declared twice is two declarations, and
-    silently unioning their dep sets would manufacture premises for both."""
-    out: dict[str, dict[str, Any]] = {}
+def _load_deps(path: Path) -> tuple[dict[Any, dict[str, Any]], int]:
+    """The decl's dep record under `(module, full_name)` AND, first record wins, under `full_name`;
+    and the collision count (records whose name an earlier record already took). Never merged: a
+    name declared twice is two declarations, and silently unioning their dep sets would manufacture
+    premises for both. The MODULE key is the exact one (corpus_v5c: 1,351 names are declared in
+    several FLT environments with different deps); the name key serves a reader that has no module."""
+    out: dict[Any, dict[str, Any]] = {}
     collisions = 0
     with path.open(encoding="utf-8") as fh:
         for line in fh:
@@ -107,43 +110,65 @@ def _load_deps(path: Path) -> tuple[dict[str, dict[str, Any]], int]:
                 name = d.get("full_name")
                 if name is None:
                     continue
+                mkey = (str(d.get("module") or rec.get("module") or ""), name)
                 if name in out:
                     collisions += 1
+                    out[mkey] = _project_dep(d)
                     continue
-                # PROJECTED, not stored whole. A dep record carries `ambiguous`, `unconfirmed`
-                # and `shadowed` name lists that nothing here reads, and 722k of them is gigabytes
-                # per worker for fields no column consumes.
-                out[name] = {
-                    "deps": tuple(sys.intern(x) for x in d.get("deps", ()) or ()),
-                    "n_deps": d.get("n_deps", 0), "n_ambient": d.get("n_ambient", 0),
-                    "n_unresolved": d.get("n_unresolved", 0),
-                    "n_confirmed": d.get("n_confirmed", 0),
-                    "n_unconfirmed": d.get("n_unconfirmed", 0),
-                    "n_ambiguous": d.get("n_ambiguous", 0),
-                    "shadowed": tuple(d.get("shadowed", ()) or ()),
-                    "n_dot_on_local": d.get("n_dot_on_local", 0),
-                    "n_used_constants": d.get("n_used_constants", 0),
-                }
+                out[name] = out[mkey] = _project_dep(d)
     return out, collisions
+
+
+def _project_dep(d: dict[str, Any]) -> dict[str, Any]:
+    """PROJECTED, not stored whole. A dep record carries `ambiguous`, `unconfirmed` and `shadowed`
+    name lists that nothing here reads, and 722k of them is gigabytes per worker for fields no
+    column consumes."""
+    return {
+        "deps": tuple(sys.intern(x) for x in d.get("deps", ()) or ()),
+        "n_deps": d.get("n_deps", 0), "n_ambient": d.get("n_ambient", 0),
+        "n_unresolved": d.get("n_unresolved", 0),
+        "n_confirmed": d.get("n_confirmed", 0),
+        "n_unconfirmed": d.get("n_unconfirmed", 0),
+        "n_ambiguous": d.get("n_ambiguous", 0),
+        "shadowed": tuple(d.get("shadowed", ()) or ()),
+        "n_dot_on_local": d.get("n_dot_on_local", 0),
+        "n_used_constants": d.get("n_used_constants", 0),
+        # v3: `deps_patch.py`'s provenance stamp, so `has_patch` reads the bytes.
+        "patched": bool(d.get("patched")),
+    }
 
 
 def _init(deps_path: str, env_names: str, premise_prefixes: tuple[str, ...] = (),
           with_occurrences: bool = True) -> None:
-    global _DEPS, _IS_PREMISE, _IS_THEOREM, _WITH_OCC
+    global _DEPS, _IS_PREMISE, _IS_THEOREM, _WITH_OCC, _UNI
     _WITH_OCC = bool(with_occurrences)
     _DEPS, _ = _load_deps(Path(deps_path))
     if env_names:
         from scmd.lean.ambient import DEFAULT_PREMISE_PREFIXES, NameUniverse
         uni = NameUniverse.load(env_names,
                                 premise_prefixes=premise_prefixes or DEFAULT_PREMISE_PREFIXES)
-        _IS_PREMISE = uni.is_premise
+        # v3: private-aware. `used_constants` names a private helper in its mangled form and the
+        # public table never holds it, so `uni.is_premise` alone left every charged private helper
+        # out of `n_charged_outside_base` (2026-09-25).
+        from scmd.data.premise_audit import premise_predicate
+        _IS_PREMISE = premise_predicate(uni)
         _IS_THEOREM = uni.is_theorem
+        _UNI = uni
     else:
         # NOT a silent degradation: `charge_basis` stays 1 but every charged constant counts as
         # ambient, so `n_charged_outside_base` reads 0 everywhere. The driver refuses to write a
         # summary claiming a sufficiency figure without a name table; see `_summarise`.
         _IS_PREMISE = lambda _name: False  # noqa: E731
         _IS_THEOREM = None
+
+
+def _outside(d: dict[str, Any], dep: dict[str, Any] | None,
+             module: str) -> tuple[int, int, int] | None:
+    """The v3 columns. `None` (-> -1) without a name table, a deps record or a proof to lex."""
+    if _UNI is None or dep is None or not d.get("proof_source"):
+        return None
+    from scmd.data.premise_audit import outside_counts
+    return outside_counts(d, dep.get("deps", ()), _UNI, module=module)
 
 
 def _iter_lines(path: Path, start: int, end: int) -> Iterator[str]:
@@ -203,7 +228,7 @@ def _scan(task: tuple[str, int, int, int]) -> dict[str, Any]:
                 n_dropped_no_name += 1
                 continue
             n_decls += 1
-            dep = _DEPS.get(name)
+            dep = _DEPS.get((str(d.get("module") or module), name)) or _DEPS.get(name)
             shape = term_shape(d.get("pp_type"))
             spans = d.get("spans") or ()
             proof = proof_shape(d.get("proof_source"), spans)
@@ -221,7 +246,7 @@ def _scan(task: tuple[str, int, int, int]) -> dict[str, Any]:
                                 shape=shape, proof=proof, prem=None,
                                 charged=charged,
                                 stmt_chars=len(d.get("stmt_source") or "") or -1,
-                                occ=occ))
+                                occ=occ, outside=_outside(d, dep, dmod)))
             ord_in_range.append(my_ord)
             names.append(name)
             modules.append(dmod)
@@ -247,7 +272,7 @@ def _join_premises(rows: list[list[int]], names: list[str], lib_ids, mod_ids,
     """Fill the twelve premise columns in place. Returns coverage counters for the summary."""
     n_rows_joined = n_rows_no_record = 0
     for i, name in enumerate(names):
-        dep = deps.get(name)
+        dep = deps.get((module_tab[int(mod_ids[i])], name)) or deps.get(name)
         if dep is None:
             n_rows_no_record += 1
             continue

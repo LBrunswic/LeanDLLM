@@ -1,0 +1,19 @@
+# X-068, THE TREE-AR CONTROL (K8; `doc/tree-train/workload-2026-10-12.md` §4, D14): the tree pilot
+# (`pilot40m-tree.toml`, X-067) with the decoder CAUSAL and the order policy `preorder` — the full
+# gold canvas in pre-order, every decision scored once at weight 1, one pass
+# (`scmd.model.tree_objective.TreeArObjective`, a right-shifted canvas with `<proof>` first). Read
+# against X-067: same model tier, same data, same everything but the arm and the policy, which are
+# one choice (`RunSpec.check_tree` refuses an AR arm under any other policy and a non-causal
+# `preorder`, so K8 means one thing — proposal-arch §1). `matched_pair_diff(X-067, X-068)` is
+# `tree_policy` alone; `run.arm` is the permitted difference, as for §9's matched pair.
+#
+# Not placed on any host (`gpu.tiers_allowed`); that is the orchestrator's.
+
+include = "pilot40m-tree.toml"
+
+[run]
+arm = "ar"
+tier = "pilot40m-tree-ar"
+
+[objective]
+tree_policy = "preorder"

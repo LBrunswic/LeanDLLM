@@ -1,0 +1,62 @@
+schema = 1
+name = "2026-10-17-top-gpu1-x075-e6d5"
+created_at = "2026-10-17T12:50:00.000Z"
+until = "2026-10-25T12:00:00.000Z"
+host_id = "ws-rtx5080-top-gpu1"
+cuda_visible_devices = "1"
+
+note = """
+2026-10-17, orchestrator b4b5d23f, on the maintainer's request of the same day ("Write the X-075 6+5 queue for top
+GPU1") and the standing "schedule as needed" of 2026-10-16. X-075, the encoder/decoder ladder's 6+5 rung, seeds 1
+then 2, 100 epochs each, trained on a 5080 under the maintainer's 2026-10-13 ruling (the ladder trains on the 5080s
+and draws on a 4090 with X-066).
+
+REPLACES two queues, neither of which can now start: 2026-10-13-top-gpu1-x075-e6d5-s1 (its `until` closed Sat
+2026-10-17 00:00Z) and 2026-10-16-top-gpu1-x075-e6d5-s2 (placed AFTER s1, whose chain launcher waited on an s1
+that nothing would start). Job ids, argv and config are unchanged from those two files; only the deadlines move.
+
+x075-e6d5-s1 was started once, 2026-10-16 18:04Z at b91067d, and stopped 18:05Z before any checkpoint to give
+[S43h] arm 3 this card. Its run directory holds a run_id and a one-minute metrics.jsonl and no checkpoint;
+`--resume` with no checkpoint is `resume_from_scratch`, which rolls the metric index back to 0
+(scmd/train/run.py `resume_latest`). The training code is identical between b91067d and this commit
+(`git diff --stat b91067d HEAD -- scmd configs` touches only scmd/eval/).
+
+Starts when [S43h] arm 3 none_deep s1 reaches epoch 100 on this card, ~Tue 2026-10-20 17:10Z [d] (1.320 s/step
+from node1's archive log, both top cards training). Started by /data/scmd/pm/orch-tt-5080-chain.sh, which
+starts nothing over an unfinished run.
+
+Estimate per seed: 892.4 ms/step 4090 pre-flight [m] (node1, bc173f3; 14.04 GB peak at micro 8) x 1.313
+(fleet-gpu-rates, pilot-40M) ~ 1,172 ms/step [d], ~3.4 d [d]: s1 ~Tue 17:10Z -> ~Sat 2026-10-24 03:00Z, s2 ->
+~Tue 2026-10-27 13:00Z [d]. `until` Sun 2026-10-25 12:00Z lets s2 start after a ~1.4 d slip.
+expected_minutes (X-043, not a schema-1 field): ~4,930 each; timeout_s >= 2x.
+Run from a clean checkout of exp/tree-train at the commit that adds this file or a descendant. Every cut is
+bitwise-resumable and loses <= 1 epoch; `touch /home/ladmin/scmd/pm/tree-train.STOP` stops the running job
+within 30 s + 120 s grace (exit 75).
+"""
+
+[[job]]
+id = "x075-e6d5-s1"
+title = "X-075 6+5 rung, seed 1, 100 epochs (resumable)"
+needs_gpu = false
+timeout_s = 600000
+on_fail = "continue"
+argv = ["/home/ladmin/miniconda3/envs/scmd/bin/python", "tools/run_until.py",
+        "--deadline", "2026-10-28T00:00:00Z", "--stop-file", "/home/ladmin/scmd/pm/tree-train.STOP",
+        "--rss-log", "/home/ladmin/scmd/pm/x075-e6d5-s1.rss.json", "--",
+        "/home/ladmin/miniconda3/envs/scmd/bin/python", "-m", "scmd.train.run",
+        "--config", "configs/pilot40m-v5e-e6d5.toml", "--run-id", "x075-e6d5-s1",
+        "--set", "seed=1", "--resume"]
+
+[[job]]
+id = "x075-e6d5-s2"
+title = "X-075 6+5 rung, seed 2, 100 epochs (resumable)"
+after = ["x075-e6d5-s1"]
+needs_gpu = false
+timeout_s = 600000
+on_fail = "continue"
+argv = ["/home/ladmin/miniconda3/envs/scmd/bin/python", "tools/run_until.py",
+        "--deadline", "2026-11-01T00:00:00Z", "--stop-file", "/home/ladmin/scmd/pm/tree-train.STOP",
+        "--rss-log", "/home/ladmin/scmd/pm/x075-e6d5-s2.rss.json", "--",
+        "/home/ladmin/miniconda3/envs/scmd/bin/python", "-m", "scmd.train.run",
+        "--config", "configs/pilot40m-v5e-e6d5.toml", "--run-id", "x075-e6d5-s2",
+        "--set", "seed=2", "--resume"]

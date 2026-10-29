@@ -1,0 +1,448 @@
+[
+ {
+  "id": "ACC-01",
+  "severity": "major",
+  "claim": "14,802 rows whose source holds an AUTHOR-WRITTEN proof are text status `not_written` (no proof text served) and are described by FORMAT.md as 'an attribute's twin, with no source proof': 14,783 Prop-valued `instance` commands, 11 `where`-clause auxiliary theorems, 8 theorems inside `mutual ... end`. Only commands whose syntax kind ends in `theorem` or equals `lemma` get a row check. They are 22.0% of not_written and 5.8% of all rows; with them, 185,361 ok rows cover 91.9% of the 201,635 authored proofs. CategoryTheory loses 3,635 such rows.",
+  "measured_or_judged": "measured (classification of all 67,276 not_written rows by the declaring command); judged (20 seeded instance rows read: all authored proofs, e.g. a 12-line tactic proof)",
+  "number": 14802,
+  "examples": [
+   "row 46737 CategoryTheory.Pretriangulated.instHasBinaryBiproducts",
+   "row 73463 ENNReal.instMeasurableMul₂",
+   "row 165862 Pi.supConvergenceClass",
+   "ChevalleyThm.MvPolynomialC.degBound_le_degBound (mutual)",
+   "ZMod.algebraOfModule.proof (where)",
+   "Tactic.ComputeAsymptotics.MultiseriesExpansion.monomialRpow_sorted (mutual)"
+  ],
+  "evidence_path": [
+   "/data/scmd/scratch/v5d/ml-review/lanes/accounting/out/s12_nw_table.json",
+   "/data/scmd/scratch/v5d/ml-review/lanes/accounting/out/s4_classes.json",
+   "/data/scmd/scratch/v5d/ml-review/lanes/accounting/out/samples/instances.md",
+   "/data/scmd/scratch/v5d/ml-review/lanes/accounting/out/s13_area_losses.json",
+   "/data/scmd/scratch/v5d/ml-review/lanes/accounting/scripts/s3_join.py",
+   "/data/scmd/scratch/v5d/ml-review/lanes/accounting/scripts/s4_classes.py",
+   "/data/scmd/scratch/v5d/ml-review/lanes/accounting/scripts/s12_nw_table.py"
+  ],
+  "code": [
+   "/home/maxbrain/scmd-bench-v5d-reader/lean/scmd-export/ScmdExport/Elab.lean:1198-1199",
+   "/home/maxbrain/scmd-bench-v5d-reader/lean/scmd-export/ScmdExport/Elab.lean:213-217",
+   "/home/maxbrain/scmd-bench-v5d-reader/scmdb/stages/text.py:141-143",
+   "/home/maxbrain/scmd-bench-v5d-reader/docs/FORMAT.md:223"
+  ]
+ },
+ {
+  "id": "ACC-02",
+  "severity": "major",
+  "claim": "The sufficiency check replaces premises by axioms only inside the theorem's own top-level value. Premises that premise rule v1 reaches through the theorem's internal auxiliaries (_proof_N, _simp_N, matchers) stay real. Reconciled exactly: premises occurring directly in the proof DAG sum to 1,544,235; the 4 transparent rows leave one real each, giving ROUNDTRIP's n_premises_axiomatised 1,544,231. So 321,068 of 1,865,303 premise references (17.2%), in 52,020 rows (20.5%), were never axiomatised. FORMAT.md and roundtrip.py claim every premise is replaced. Practical risk is low (proof irrelevance), but the stated guarantee is untested for 1 row in 5.",
+  "measured_or_judged": "measured (full DAG walk of all 254,161 proofs)",
+  "number": 321068,
+  "examples": [
+   "AbsolutelyContinuousOnInterval.neg (12 premises, 2 never axiomatised)",
+   "Algebra.commute_of_mem_adjoin_singleton_of_commute (8, 3)",
+   "AlgebraicGeometry.Scheme.Pullback.t_snd (17, 6)"
+  ],
+  "evidence_path": [
+   "/data/scmd/scratch/v5d/ml-review/lanes/accounting/out/s8_suff_coverage.json",
+   "/data/scmd/scratch/v5d/ml-review/lanes/accounting/scripts/s8_suff_coverage.py"
+  ],
+  "code": [
+   "/home/maxbrain/scmd-bench-v5d-reader/lean/scmd-export/ScmdExport/Verify.lean:200-206",
+   "/home/maxbrain/scmd-bench-v5d-reader/scmdb/stages/examples.py:221-236",
+   "/home/maxbrain/scmd-bench-v5d-reader/scmdb/stages/roundtrip.py:8-11",
+   "/home/maxbrain/scmd-bench-v5d-reader/docs/FORMAT.md:133-135"
+  ]
+ },
+ {
+  "id": "ACC-03",
+  "severity": "minor",
+  "claim": "Namespace capture. A stmt render is read back at the ROOT scope (Elab.process, Render.lean:921), but the row check elaborates it inside the declaration's namespace and opens (Elab.lean:762). A name the author wrote as `_root_.X` is printed bare and resolves to `<ns>.X`. All 4 `mismatch` refusals have this cause (associator, TensorProduct.comm, TensorProduct.lid twice). Prod.fst/Prod.snd resolve to the functors CategoryTheory.Prod.fst/snd, and id to AffineIsometry.id. A heuristic flags 193 of 869 elab_error rows whose raw form also fails (22.2%, against 0.8% of ok rows). The row check catches every case, so ok rows are unaffected.",
+  "measured_or_judged": "measured (4/4 mismatch; heuristic enrichment over all refused rows and 20,000 ok rows); judged (5 of 20 sampled raw-fail rows)",
+  "number": 197,
+  "examples": [
+   "AddMonoidHom.associator_apply",
+   "Algebra.TensorProduct.comm_toLinearEquiv",
+   "CategoryTheory.Functor.prod_μ_fst",
+   "CategoryTheory.coyonedaPairing_map",
+   "AffineIsometry.coe_id"
+  ],
+  "evidence_path": [
+   "/data/scmd/scratch/v5d/ml-review/lanes/accounting/out/s6_refusal_mechanisms.json",
+   "/data/scmd/scratch/v5d/ml-review/lanes/accounting/out/samples/refused_mismatch.md",
+   "/data/scmd/scratch/v5d/ml-review/lanes/accounting/out/samples/refused_elab_error_raw_fails.md",
+   "/data/scmd/scratch/v5d/ml-review/lanes/accounting/scripts/s6_refusal_mechanisms.py"
+  ],
+  "code": [
+   "/home/maxbrain/scmd-bench-v5d-reader/lean/scmd-export/ScmdExport/Render.lean:918-921",
+   "/home/maxbrain/scmd-bench-v5d-reader/lean/scmd-export/ScmdExport/Elab.lean:762"
+  ]
+ },
+ {
+  "id": "ACC-04",
+  "severity": "minor",
+  "claim": "All 107 `aux_proof_not_standalone` refusals are builder omissions, not theorems that cannot stand alone. ownAuxProofs carries only the declaration's own `_proof_*` and `match_*` constants. A statement-level `_proof_N` then cites an own constant that is missing: `_auto_N` (an auto-param tactic, 81), private `_simp_N` (23), a private `_proof_N` (2) or a realized `congr_simp` (1).",
+  "measured_or_judged": "measured (107/107 error messages classified); judged (8 declarations read: auto-params like `(hk : k ≤ n := by lia)` or `by simp` inside the type)",
+  "number": 107,
+  "examples": [
+   "CategoryTheory.ComposableArrows.IsComplex.zero'",
+   "AlgebraicGeometry.Scheme.Hom.appIso_homOfLE_inv",
+   "CochainComplex.homotopyOp_hom_eq"
+  ],
+  "evidence_path": [
+   "/data/scmd/scratch/v5d/ml-review/lanes/accounting/out/s6_refusal_mechanisms.json",
+   "/data/scmd/scratch/v5d/ml-review/lanes/accounting/out/samples/refused_aux_proof_not_standalone.md"
+  ],
+  "code": [
+   "/home/maxbrain/scmd-bench-v5d-reader/lean/scmd-export/ScmdExport/Elab.lean:681-700 (isOwn at 685-686)",
+   "/home/maxbrain/scmd-bench-v5d-reader/lean/scmd-export/ScmdExport/Elab.lean:707-731"
+  ]
+ },
+ {
+  "id": "ACC-05",
+  "severity": "minor",
+  "claim": "The canonical rename (Article 4) breaks 91 proofs: the raw row passes and the canonical row fails. It renames text that is not a reference to the local: named-argument labels, case tags (`case a.g`), field projections named like a local (`.s`, `.ι`), the rcases `rfl` pattern, auto-param tactic text, and goal binder names that conv/intro rely on. It also collides with author names that already look canonical (`split_ifs with h₀`, `wlog h₁`), which contradicts FORMAT's 'bijection' claim. All are refused, so nothing is silently wrong.",
+  "measured_or_judged": "measured (91 = elab_error rows with an accepted raw status); judged (20/20 sampled rows read, each one a rename artifact)",
+  "number": 91,
+  "examples": [
+   "Affine.Simplex.acuteAngled_reindex_iff",
+   "SimpContFract.determinant",
+   "Succ.rec",
+   "Finset.ciInf_eq_min'_image",
+   "DifferentiableWithinAt.hasFDerivWithinAt",
+   "CategoryTheory.NonPreadditiveAbelian.sub_zero"
+  ],
+  "evidence_path": [
+   "/data/scmd/scratch/v5d/ml-review/lanes/accounting/out/samples/refused_elab_error_raw_ok.md",
+   "/data/scmd/scratch/v5d/ml-review/lanes/accounting/out/s5_refusals.json"
+  ],
+  "code": [
+   "/home/maxbrain/scmd-bench-v5d-reader/lean/scmd-export/ScmdExport/Elab.lean:905 (proofRename)",
+   "/home/maxbrain/scmd-bench-v5d-reader/lean/scmd-export/ScmdExport/Elab.lean:1257-1260",
+   "/home/maxbrain/scmd-bench-v5d-reader/docs/FORMAT.md:227-230"
+  ]
+ },
+ {
+  "id": "ACC-06",
+  "severity": "minor",
+  "claim": "Comment blanking (Article 13) blanks the doc comment that Mathlib's `#adaptation_note /-- ... -/` syntax requires, so 66 proofs no longer parse: 'Adaptation notes must be followed by a /-- comment -/'.",
+  "measured_or_judged": "measured (66 error messages); judged (3 sampled rows read)",
+  "number": 66,
+  "examples": [
+   "Matrix.IsAdjMatrix.compl_inj",
+   "Polynomial.hasseDeriv_coeff",
+   "RootPairing.ext"
+  ],
+  "evidence_path": [
+   "/data/scmd/scratch/v5d/ml-review/lanes/accounting/out/s5_refusals.json",
+   "/data/scmd/scratch/v5d/ml-review/lanes/accounting/out/samples/refused_elab_error_raw_fails.md"
+  ],
+  "code": [
+   "/home/maxbrain/scmd-bench-v5d-reader/lean/scmd-export/ScmdExport/Elab.lean:1256 (Canon.rewrite with the comment spans)",
+   "/home/maxbrain/scmd-bench-v5d-reader/lean/scmd-export/ScmdExport/Canon.lean"
+  ]
+ },
+ {
+  "id": "ACC-07",
+  "severity": "minor",
+  "claim": "41 `no_render` refusals are `ofNat(n)` statements. compareTypes returns `mismatch` while its own firstDiff reports '(no structural difference found)', so the comparator, not the theorem, refuses them.",
+  "measured_or_judged": "measured (renders.jsonl: 41 stmt mismatches, all with nodiff and OfNat)",
+  "number": 41,
+  "examples": [
+   "Nat.ofNat_le",
+   "RCLike.norm_ofNat",
+   "Complex.cpow_ofNat_inv_pow"
+  ],
+  "evidence_path": [
+   "/data/scmd/scratch/v5d/ml-review/lanes/accounting/out/s14_mismatch_nodiff.json",
+   "/data/scmd/scratch/v5d/ml-review/lanes/accounting/out/samples/refused_no_render.md"
+  ],
+  "code": [
+   "/home/maxbrain/scmd-bench-v5d-reader/lean/scmd-export/ScmdExport/Render.lean:596-602"
+  ]
+ },
+ {
+  "id": "ACC-08",
+  "severity": "minor",
+  "claim": "Anonymous `(_ : P)` binders are printed after the colon as implications, so a proof that needs them in its context fails (subst_vars, instance search). 103 raw-fail refusals are attributed by first match: 12.9% of raw-fail rows have such a binder, against 0.5% of ok rows. Mathlib.Tactic.Ring.Common is the most-refused module (32 rows).",
+  "measured_or_judged": "measured (enrichment); judged (2 of 20 sampled rows)",
+  "number": 103,
+  "examples": [
+   "Mathlib.Tactic.Ring.Common.mul_pow_mul",
+   "DerivedCategory.Plus.Qh_map_bijective_of_isKInjective"
+  ],
+  "evidence_path": [
+   "/data/scmd/scratch/v5d/ml-review/lanes/accounting/out/s6_refusal_mechanisms.json"
+  ],
+  "code": []
+ },
+ {
+  "id": "ACC-09",
+  "severity": "minor",
+  "claim": "Writing out a nullary local notation looks the notation up by its token alone, taking the file's FIRST definition. 12 files redefine a token with a different right-hand side; spectrum.scalar_eq gets `algebraMap R A` where `algebraMap 𝕜 A` is in scope.",
+  "measured_or_judged": "measured (12 files; 14 refused rows in them, an upper bound); judged (1 row read)",
+  "number": 12,
+  "examples": [
+   "spectrum.scalar_eq",
+   "Mathlib.CategoryTheory.Limits.Shapes.Pullback.Pasting (8 redefined tokens)"
+  ],
+  "evidence_path": [
+   "/data/scmd/scratch/v5d/ml-review/lanes/accounting/out/s15_dup_local_notation.json",
+   "/data/scmd/scratch/v5d/ml-review/lanes/accounting/scripts/s15_dup_local_notation.py"
+  ],
+  "code": [
+   "/home/maxbrain/scmd-bench-v5d-reader/lean/scmd-export/ScmdExport/Elab.lean:1241"
+  ]
+ },
+ {
+  "id": "ACC-10",
+  "severity": "minor",
+  "claim": "The row check replays namespace, opens and options, but not `attribute [...] in` wrappers (local instance, local ext, -instance). 123 raw-fail refusals carry such a wrapper: 14.2% of raw-fail rows, against 0.05% of ok rows. An estimated ~60% of wrapped theorems are refused. The refusal is right for the served text, which lacks the wrapper, but it is a coverage gap.",
+  "measured_or_judged": "measured (enrichment); judged (5 of 20 sampled rows)",
+  "number": 123,
+  "examples": [
+   "Algebra.FormallyEtale.of_formallyUnramified_of_field",
+   "CategoryTheory.Cokleisli.hom_ext",
+   "PiTensorProduct.norm_eval_le_injectiveSeminorm"
+  ],
+  "evidence_path": [
+   "/data/scmd/scratch/v5d/ml-review/lanes/accounting/out/s6_refusal_mechanisms.json"
+  ],
+  "code": [
+   "/home/maxbrain/scmd-bench-v5d-reader/lean/scmd-export/ScmdExport/Elab.lean:762"
+  ]
+ },
+ {
+  "id": "ACC-11",
+  "severity": "minor",
+  "claim": "9 written theorems whose names start with `_` (Mathlib.Tactic.Group._zpow_trick, AddGroup._neg_neg_trick, ...) passed their row check (alpha) but are excluded as AUX_OF_PARENT, with a namespace recorded as their 'parent'; their 3 to_additive twins go the same way. 23 aliases with Mathlib name typos (`_root_Probability.`, `_root.`) and 2 instances with hygienic names are excluded the same way. This is why 186,833 checks yield 186,824 checked rows.",
+  "measured_or_judged": "measured",
+  "number": 9,
+  "examples": [
+   "Mathlib.Tactic.Group._zpow_trick",
+   "Mathlib.Tactic.AddGroup._zsmul_neg_trick",
+   "ProbabilityTheory._root_Probability.CauchyPDFReal_def"
+  ],
+  "evidence_path": [
+   "/data/scmd/scratch/v5d/ml-review/lanes/accounting/out/s3_join.json",
+   "/data/scmd/scratch/v5d/ml-review/lanes/accounting/out/s4_classes.json"
+  ],
+  "code": [
+   "/home/maxbrain/scmd-bench-v5d-reader/scmdb/stages/examples.py:202-204"
+  ]
+ },
+ {
+  "id": "ACC-12",
+  "severity": "minor",
+  "claim": "Mathlib.CategoryTheory.Bicategory.Product timed out twice at 629.4 s. The budget is 3 × 9.8 s logged build time + 600 s. The time goes to `sig` renders of the module's @[simps!] lemmas: rungs L2-L5 take about 78 s each, L6 gives 0.5-2 M characters (too_long), and swap_mapId_* take about 1,581 s each. The render stage, which has no timeout, spent 5,721 s on 16 of these constants. There is no per-render time budget. Cost: 61 rows are elab_failed (60 @[simps!] lemmas and 1 Prop instance). The file has 0 written theorems, so no ok row is lost; its kernel rows are intact.",
+  "measured_or_judged": "measured (remote _RUNINFO.json of the elab and render stages, copied to remote/)",
+  "number": 61,
+  "examples": [
+   "CategoryTheory.Bicategory.Prod.snd_mapComp_hom (319.9 s)",
+   "CategoryTheory.Bicategory.Prod.swap_mapId_inv (1,581 s, render stage)",
+   "CategoryTheory.Bicategory.instStrictProd"
+  ],
+  "evidence_path": [
+   "/data/scmd/scratch/v5d/ml-review/lanes/accounting/remote/elab_RUNINFO.json",
+   "/data/scmd/scratch/v5d/ml-review/lanes/accounting/remote/render_RUNINFO.json",
+   "/data/scmd/scratch/v5d/ml-review/lanes/accounting/out/s3_join.json"
+  ],
+  "code": [
+   "/home/maxbrain/scmd-bench-v5d-reader/scmdb/stages/elab.py:241",
+   "/home/maxbrain/scmd-bench-v5d-reader/lean/scmd-export/ScmdExport/Render.lean (renderLadderTimed: a character cap, no time cap)",
+   "/home/maxbrain/scmd-bench-v5d-reader/config/elab-weights-v4.33.1.tsv:4359"
+  ]
+ },
+ {
+  "id": "ACC-13",
+  "severity": "minor",
+  "claim": "ROUNDTRIP.json, ELAB.json, RENDER.json and SOURCES.json carry no database_id and are outside MANIFEST.files, so they are bound to the database by no digest. That is by design (FORMAT.md:399-405), but ROUNDTRIP.json is the only evidence for the kernel sufficiency claim. The per-row transparent sets (sufficiency.jsonl) are not released: only the first 20 appear, which here is all 4. VALIDATE.json comes from a second validate run: the first run on this same database_id failed proof_is_rewritten_source on 18 rows, and the reader was then extended (3fe533f). The 5 rows read were legitimate rewrites. All 5 stage files were verified byte-identical to their build stage outputs, and roundtrip and validate took the same database input.",
+  "measured_or_judged": "measured (sha256 against the remote build; stage _KEY.json inputs)",
+  "number": 4,
+  "examples": [
+   "ROUNDTRIP.json = roundtrip-9dd75b5f003ad5d3/roundtrip.json",
+   "VALIDATE.json = validate-23ae3671ed27a2bd/validate.json (validate-e14c1ed5d7555d14 failed)"
+  ],
+  "evidence_path": [
+   "/data/scmd/scratch/v5d/ml-review/lanes/accounting/scripts/s10_alignment_rows.py"
+  ],
+  "code": [
+   "/home/maxbrain/scmd-bench-v5d-reader/docs/FORMAT.md:399-405",
+   "/home/maxbrain/scmd-bench-v5d-reader/scmdb/stages/roundtrip.py:139-141",
+   "/home/maxbrain/scmd-bench-v5d-reader/reader/scmdb_reader.py:902-908"
+  ]
+ },
+ {
+  "id": "ACC-14",
+  "severity": "minor",
+  "claim": "Several verify() check names promise more than their code checks:\n- references_rendered passes on a refused render record. 159 referenced constants (138 of them premises) have no faithful text, touching 8,228 rows.\n- locals_are_canonical reads only the rename's pairs and the locals of accepted renders. 559 ok proofs keep non-canonical binders such as `split_ifs with h`.\n- every_target_theorem_accounted compares per-module counts; identity verified independently, it holds.\n- text_status_accounted checks that a stmt render exists, not that it is faithful; verified, all faithful.\n- occurrences_from_info_trees checks the provenance label only.\n- ambient_closure_reported cannot fail.\n- files_sha256 and database_id cover only the listed files, format and boundary.",
+  "measured_or_judged": "measured (s9) and code reading",
+  "number": 559,
+  "examples": [
+   "row 106 AEMeasurable.isLUB (`split_ifs with h`)",
+   "row 1261 AddChar.sum_eq_ite"
+  ],
+  "evidence_path": [
+   "/data/scmd/scratch/v5d/ml-review/lanes/accounting/out/s9_validation_strength.json",
+   "/data/scmd/scratch/v5d/ml-review/lanes/accounting/scripts/s9_validation_strength.py"
+  ],
+  "code": [
+   "/home/maxbrain/scmd-bench-v5d-reader/reader/scmdb_reader.py:794-806",
+   "/home/maxbrain/scmd-bench-v5d-reader/reader/scmdb_reader.py:1077-1091",
+   "/home/maxbrain/scmd-bench-v5d-reader/reader/scmdb_reader.py:763-769",
+   "/home/maxbrain/scmd-bench-v5d-reader/reader/scmdb_reader.py:812-846",
+   "/home/maxbrain/scmd-bench-v5d-reader/reader/scmdb_reader.py:1063-1065"
+  ]
+ },
+ {
+  "id": "ACC-15",
+  "severity": "minor",
+  "claim": "flags.shares_range ('an attribute-generated twin shares its source range') is set on 19,191 rows, mostly @[simps] lemmas. Only 865 of the 15,359 twins made inside a theorem command (5.6%) carry it, so it cannot identify twins. The text status can.",
+  "measured_or_judged": "measured",
+  "number": 865,
+  "examples": [
+   "AddHom.map_add (to_additive twin, shares_range false)"
+  ],
+  "evidence_path": [
+   "/data/scmd/scratch/v5d/ml-review/lanes/accounting/out/not_written.tsv"
+  ],
+  "code": [
+   "/home/maxbrain/scmd-bench-v5d-reader/scmdb/stages/examples.py:183-188,252",
+   "/home/maxbrain/scmd-bench-v5d-reader/docs/FORMAT.md:114"
+  ]
+ },
+ {
+  "id": "ACC-16",
+  "severity": "minor",
+  "claim": "The `premise` role, which is 'Prop-typed', includes constructors, axioms and Prop-typed definitions: 271,195 of 1,865,303 premise references (14.5%). The largest are Eq.refl (70,932), propext (48,316), Exists.intro (18,843), And.intro (15,625) and Iff.intro (13,245).",
+  "measured_or_judged": "measured",
+  "number": 271195,
+  "examples": [
+   "Eq.refl",
+   "propext",
+   "And.intro"
+  ],
+  "evidence_path": [
+   "/data/scmd/scratch/v5d/ml-review/lanes/accounting/out/s11_premise_kinds.json"
+  ],
+  "code": [
+   "/home/maxbrain/scmd-bench-v5d-reader/scmdb/stages/examples.py:132"
+  ]
+ },
+ {
+  "id": "ACC-17",
+  "severity": "minor",
+  "claim": "A statement's text is context-dependent. 16 of the 89 groups of ok rows with byte-identical statement and proof text are NOT kernel-identical, for example Closeds.coe_bot and Opens.coe_bot.",
+  "measured_or_judged": "measured",
+  "number": 16,
+  "examples": [
+   "TopologicalSpace.Closeds.coe_bot / TopologicalSpace.Opens.coe_bot",
+   "Finset.measurable_fun_prod / Finset.measurable_prod"
+  ],
+  "evidence_path": [
+   "/data/scmd/scratch/v5d/ml-review/lanes/accounting/out/dup_groups.jsonl",
+   "/data/scmd/scratch/v5d/ml-review/lanes/accounting/out/s7_kernel.json"
+  ],
+  "code": []
+ },
+ {
+  "id": "ACC-18",
+  "severity": "minor",
+  "claim": "The remaining refusal classes are right with respect to the served text, but their causes are builder limits:\n- uses_local_notation (232): 20/20 read use file-local notation over section variables (⟪·,·⟫, Coxeter ℓ/π/s, FLT λ/η, notation3); recoverable by writing the notation out.\n- no_render (150): too_long 72, mismatch 47 (41 are ACC-07), elab_error 30, binder_info_mismatch 1.\n- no_split (10): every one is a `: by ...` statement.",
+  "measured_or_judged": "judged (20 + 20 + 10 rows read) and measured (counts)",
+  "number": 392,
+  "examples": [
+   "LinearMap.IsSymmetric.zero",
+   "CoxeterSystem.length_mul_simple_ne",
+   "Equiv.algEquiv_symm_apply (no_split)"
+  ],
+  "evidence_path": [
+   "/data/scmd/scratch/v5d/ml-review/lanes/accounting/out/samples/refused_uses_local_notation.md",
+   "/data/scmd/scratch/v5d/ml-review/lanes/accounting/out/samples/refused_no_render.md",
+   "/data/scmd/scratch/v5d/ml-review/lanes/accounting/out/samples/refused_no_split.md"
+  ],
+  "code": [
+   "/home/maxbrain/scmd-bench-v5d-reader/lean/scmd-export/ScmdExport/Elab.lean:1212,1222,1229-1247"
+  ]
+ },
+ {
+  "id": "ACC-G1",
+  "severity": "good",
+  "claim": "Coverage holds as an IDENTITY, not just a count: {row consts} ∪ {exclusion consts} = the 439,949 target theorem constants, disjoint. Exclusions are AUX_OF_PARENT 174,984 and GENERATED 10,804; NO_VALUE, SORRY, NONSTANDARD_AXIOM and EXCLUDED_BY_SPEC are all 0. Per-module counts agree in all 8,311 modules.",
+  "measured_or_judged": "measured",
+  "number": 439949,
+  "examples": [],
+  "evidence_path": [
+   "/data/scmd/scratch/v5d/ml-review/lanes/accounting/out/s9_validation_strength.json",
+   "/data/scmd/scratch/v5d/ml-review/lanes/accounting/out/s1_constants.json",
+   "/data/scmd/scratch/v5d/ml-review/lanes/accounting/out/s3_join.json"
+  ],
+  "code": []
+ },
+ {
+  "id": "ACC-G2",
+  "severity": "good",
+  "claim": "A crude source grep reconciles to the unit. There are 186,848 comment-blanked theorem/lemma heads against 186,833 theorem-kind declaration commands, and each command has exactly one check record. The +15 is 6 run_cmd template heads (Data.UInt), 2 quotation templates, 8 mutual-block theorems, and −1 for a one-line `variable (p) in protected lemma`. 252 more heads sit inside comments.",
+  "measured_or_judged": "measured",
+  "number": 186833,
+  "examples": [],
+  "evidence_path": [
+   "/data/scmd/scratch/v5d/ml-review/lanes/accounting/out/grep.jsonl",
+   "/data/scmd/scratch/v5d/ml-review/lanes/accounting/out/s2_modules.json",
+   "/data/scmd/scratch/v5d/ml-review/lanes/accounting/scripts/s2_modules.py"
+  ],
+  "code": []
+ },
+ {
+  "id": "ACC-G3",
+  "severity": "good",
+  "claim": "Text statuses are consistent. Every one of the 185,361 ok rows has an accepted check and an accepted stmt render: alpha 152,865, alpha_univ 16,742, alpha_norm 7,161, defeq_inst 6,674, exact 1,887, alpha_aux 32. No refused row has an accepted check. Counts: ok 185,361, refused 1,463, not_written 67,276, elab_failed 61, not_elaborated 0.",
+  "measured_or_judged": "measured",
+  "number": 185361,
+  "examples": [],
+  "evidence_path": [
+   "/data/scmd/scratch/v5d/ml-review/lanes/accounting/out/s9_validation_strength.json"
+  ],
+  "code": []
+ },
+ {
+  "id": "ACC-G4",
+  "severity": "good",
+  "claim": "ROUNDTRIP: all 749,141 constants round-trip Expr.equal, and 439,949 theorems are replayed in the kernel. 254,161 sufficiency checks have 0 failures (within the scope of ACC-02). 4 rows need a real premise body: Acc.rank_eq, PFun.fixInduction_spec and SSet.Subcomplex.Pairing.rank'_eq need Acc.intro (well-founded recursion); IsCardinalFiltered...isCardinalFiltered_aux needs And.intro (iota). ELAB: 569,872 constants are type- and value-equal to their oleans, with 0 errors.",
+  "measured_or_judged": "measured (release JSON) and judged (plausibility)",
+  "number": 4,
+  "examples": [],
+  "evidence_path": [
+   "/data/scmd/scratch/v5d/ml-review/release/ROUNDTRIP.json",
+   "/data/scmd/scratch/v5d/ml-review/release/ELAB.json"
+  ],
+  "code": []
+ },
+ {
+  "id": "ACC-G5",
+  "severity": "good",
+  "claim": "Axioms and flags: rows use only propext, Classical.choice and Quot.sound, and 18,365 rows use no axiom at all. native is 0, which matches the source: native_decide appears only in comments and the linter. instance 17,069, private 2,230. premises equal the premise-role references in 254,161/254,161 rows; 10,559 rows have no premise. Medians: premises 3, vocabulary 23, statement nodes 92, proof nodes 183. Tree sizes are extreme (proof_tree max 1.2e14).",
+  "measured_or_judged": "measured",
+  "number": 254161,
+  "examples": [],
+  "evidence_path": [
+   "/data/scmd/scratch/v5d/ml-review/lanes/accounting/out/s7_kernel.json"
+  ],
+  "code": []
+ },
+ {
+  "id": "ACC-G6",
+  "severity": "good",
+  "claim": "Duplicates are few and genuine. Kernel α-identical statement and proof: 245 groups, 640 rows (395 excess); most are Mathlib's deprecated aliases (e.g. 19 aliases of FunLike.coe_smul), and 388 of the 437 rows sharing both node ids are not_written. Text-identical ok rows: 89 groups, 179 rows (90 excess, 0.05%). These include an upstream Mathlib copy-paste defect: Monotone.convex_lt and Monotone.convex_gt are stated with ≤.",
+  "measured_or_judged": "measured and judged",
+  "number": 90,
+  "examples": [
+   "Monotone.convex_gt/le/lt",
+   "Real.le_rpow_of_log_le / Real.rpow_le_of_le_log",
+   "AddGroupSeminorm.coe_smul := FunLike.coe_smul"
+  ],
+  "evidence_path": [
+   "/data/scmd/scratch/v5d/ml-review/lanes/accounting/out/s7_kernel.json",
+   "/data/scmd/scratch/v5d/ml-review/lanes/accounting/out/dup_groups.jsonl",
+   "/data/scmd/scratch/v5d/ml-review/lanes/accounting/out/s7c_shared_nodes.json"
+  ],
+  "code": []
+ }
+]

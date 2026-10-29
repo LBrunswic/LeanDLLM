@@ -90,7 +90,16 @@ def probe_targets(decls: Sequence[str], assignment: Mapping[str, Mapping[str, st
 #: arriving through the back door. So the pair is ambiguous TOGETHER: `tier_of_checkpoint` answers
 #: `None` for both and the caller's declaration stands, which is what the run's own
 #: `config_resolved` records anyway.
-UNDECIDABLE_FROM_WEIGHTS: frozenset[str] = frozenset({"micro_dual", "micro_null"})
+#: [S43h] (2026-10-13) adds the second such pair: `pilot_v5e_leancore_shown` is `pilot_v5e_leancore`
+#: with `core_shown`, a forward-pass switch with no tensor of its own, so the two are shape-for-shape
+#: identical. Left out, a shown run's weights would read as the hidden-core tier and
+#: `load_eval_model` would OVERRIDE the declared `pilot_v5e_leancore_shown` — the arm scored as the
+#: thing it is compared against. Both names, for the reason the first pair gives.
+UNDECIDABLE_FROM_WEIGHTS: frozenset[str] = frozenset({"micro_dual", "micro_null",
+                                                      "pilot_v5e_leancore",
+                                                      "pilot_v5e_leancore_shown",
+                                                      # [S43h] arm 3: none's model under its own name
+                                                      "pilot_v5e", "pilot_v5e_deep"})
 
 
 def tier_key(cfg: Any) -> tuple:
@@ -101,9 +110,42 @@ def tier_key(cfg: Any) -> tuple:
     then keep passing on a key that no longer matches the one inference uses, which is precisely the
     state the 2026-08-22 collision was found in. The test now imports this.
     """
-    return (cfg.vocab_size, cfg.d, cfg.n_enc, cfg.n_dec, max(cfg.lt, cfg.lp), cfg.ly,
-            cfg.encoder_kind != "set", cfg.sig_vocab if cfg.sig_bag else 0,
-            2 * cfg.d if cfg.dual_key else cfg.d)
+    # The first component is the TIED TABLE'S ROW COUNT, which is what `tier_of_checkpoint` reads
+    # off `encoder.emb.weight`: `vocab_size` for every pre-v5e tier, and `V_tok + n_core` for a
+    # corpus v5e arm — the three D7 arms share `vocab_size` and differ in their core rows alone, so
+    # keying on `vocab_size` would make them collide (and miss every core arm's real weights).
+    return (cfg.vocab_size + getattr(cfg, "n_core", 0), cfg.d, cfg.n_enc, cfg.n_dec,
+            max(cfg.lt, cfg.lp), cfg.ly, cfg.encoder_kind != "set",
+            cfg.sig_vocab if cfg.sig_bag else 0, 2 * cfg.d if cfg.dual_key else cfg.d,
+            bool(getattr(cfg, "ptr_gate", False)),
+            # The tree component is the tree MODE, not `n_cons`: under D25 a registered tree tier
+            # carries no constructor count (it is the sidecar's, supplied at build), so keying on
+            # it would make every tree tier read as its flat base. The mode is (tree, PE, ancestor
+            # bias) — the three things the bytes do show (`tier_of_checkpoint`).
+            _tree_mode(cfg)) + _dv_mode(cfg) + _mgraph_mode(cfg)
+
+
+def _mgraph_mode(cfg: Any) -> tuple:
+    """V-C3a (`ScmdConfig.slot_graph`): `(mode,)` with the block, `()` without — so every tier
+    registered before it keys exactly as it did. The bytes show it as `model/mgraph.q.weight`, and
+    the mode as `model/mgraph.edge.weight`, which only the arm builds (the twin has no edge table):
+    `pilot_v6_mgraph` and its twin are `pilot_v6` in every other component."""
+    mode = getattr(cfg, "slot_graph", "none")
+    return () if mode == "none" else (str(mode),)
+
+
+def _dv_mode(cfg: Any) -> tuple:
+    """A6 (`ScmdConfig.dv`): `(True,)` on a DV tier, `()` otherwise — so every pre-A6 tier's key is
+    the tuple it always was. The bytes show it as `model/dv.kind.weight` (`tier_of_checkpoint`):
+    `pilot_v6_dv` has `pilot_v5e`'s vocabulary, widths and positional tables, and nothing else
+    would separate them."""
+    return (True,) if getattr(cfg, "dv", False) else ()
+
+
+def _tree_mode(cfg: Any) -> tuple:
+    if not getattr(cfg, "tree", False):
+        return ()
+    return (True, str(cfg.tree_pe), bool(cfg.anc_bias))
 
 
 def tier_of_checkpoint(tensors: Any) -> str | None:
@@ -167,13 +209,47 @@ def tier_of_checkpoint(tensors: Any) -> str | None:
             int(pos_e.shape[0]), int(pos_d.shape[0]),
             any(k.startswith("refiner.") for k in keys),
             0 if sig is None else int(sig.shape[0]),
-            int(ptr_k.shape[1]) if ptr_k is not None else int(emb.shape[1]))
+            int(ptr_k.shape[1]) if ptr_k is not None else int(emb.shape[1]),
+            # THE TENTH, the same lesson a fourth time: RV-07(c)'s gated arm is its base plus one
+            # `d -> 1` linear, so the bytes tell them apart only by that tensor's presence.
+            "model/ptr.gate.weight" in tensors,
+            # THE ELEVENTH, a fifth time: a code-tree tier (`ScmdConfig.tree`) is its v5e base plus
+            # the `tree_*` tables, every shared shape identical by D15's design. What the bytes
+            # show is the MODE: `tree_cons` (every tree model), `tree_depth` (the struct PE only,
+            # so its absence is `"preorder"`) and `tree_anc` (the ancestor bias). `n_cons` is NOT
+            # in the key — D25 makes it the sidecar's, and `load_eval_model` reads it separately
+            # (`scmd.model.scmd.tree_shapes_of`).
+            (True, "struct" if "model/tree_depth.weight" in tensors else "preorder",
+             "model/tree_anc" in tensors)
+            if "model/tree_cons.weight" in tensors else ()) + (
+            (True,) if "model/dv.kind.weight" in tensors else ()) + (
+            # THE V-C3a COMPONENT (WP-S2): the slot-graph block is its v6 base plus `mgraph.*`; the
+            # arm carries the edge table, the graph-blind twin does not (`_mgraph_mode`).
+            (("mention_bias" if "model/mgraph.edge.weight" in tensors else "attend"),)
+            if "model/mgraph.q.weight" in tensors else ())
     hits = [n for n, c in TIERS.items() if tier_key(c) == seen]
     return hits[0] if len(hits) == 1 else None
 
 
+def tree_shapes(tensors: Any, vocab: Any = None) -> dict[str, int]:
+    """D25: a code-tree checkpoint's `n_cons` / `n_slots`, read off its own `tree_cons` /
+    `tree_slot` tables (`n_slots + 1` rows), as `build` overrides. `{}` for a checkpoint with no
+    tree tables, so a flat load is untouched. A `tree_pe = "preorder"` model has no slot table; its
+    `n_slots` is then the sidecar vocabulary's when one is given (it shapes nothing in that model)."""
+    cons = tensors.get("model/tree_cons.weight") if hasattr(tensors, "get") else None
+    if cons is None:
+        return {}
+    out = {"n_cons": int(cons.shape[0])}
+    slot = tensors.get("model/tree_slot.weight")
+    if slot is not None:
+        out["n_slots"] = int(slot.shape[0]) - 1
+    elif vocab is not None:
+        out["n_slots"] = int(vocab.n_slots)
+    return out
+
+
 def load_eval_model(cfg: Any, run_id: str, *, model_tier: str, device: str = "cuda",
-                    step: int | None = None) -> Any:
+                    step: int | None = None, tree_vocab: Any = None) -> Any:
     """`(model, ema, meta)` from a run's checkpoint, ready to sample under EMA weights.
 
     §8.1 evaluates the EMA weights, so the caller must sample inside `ema.average_parameters(model)`
@@ -221,11 +297,48 @@ def load_eval_model(cfg: Any, run_id: str, *, model_tier: str, device: str = "cu
               f"are {seen!r} — using the checkpoint. A config cannot know the shape of a run whose "
               f"tier was overridden per-arm (GAP-RUNS-021).", file=sys.stderr)
         model_tier = seen
-    model = build_model(model_tier, causal=(arm == "ar")).to(device)
+    # D25: a tree tier's constructor and slot tables are the CHECKPOINT's size, not the registry's
+    # placeholder. `tree_overrides` reads them off the checkpoint's own tables and refuses a sidecar
+    # vocabulary that disagrees BEFORE build; the post-build check is the sampler's, and also refuses
+    # a tree vocabulary handed to a model that built flat (a tier that resolved to a flat one).
+    model = build_model(model_tier, causal=(arm == "ar"),
+                        **tree_overrides(loaded.tensors, model_tier, tree_vocab)).to(device)
+    if tree_vocab is not None:
+        model.cfg.require_tree_vocab(n_cons=tree_vocab.n_cons, n_slots=tree_vocab.n_slots)
     ema = Ema(model, decay=float(loaded.meta.ema_decay))
     ckpt_mod.restore(loaded, model=model, ema=ema, optimizer=None, rng=False)
     model.eval()
     return model, ema, loaded.meta
+
+
+def tree_overrides(tensors: Any, model_tier: str, tree_vocab: Any = None) -> dict[str, int]:
+    """D25 at a checkpoint load: a tree tier is rebuilt at the CHECKPOINT's own `n_cons` /
+    `n_slots` (`scmd.model.scmd.tree_shapes_of`), never at a registered constant, and those shapes
+    are checked against the sidecar's `TreeVocab` when the caller passes one — a checkpoint trained
+    on another vocabulary reads every constructor and slot id at an unrelated row with nothing
+    raised. `{}` for a flat tier.
+
+    A `tree_pe = "preorder"` checkpoint has no slot table, so its `n_slots` cannot be read off the
+    bytes: the vocab supplies it, and without one the load is refused rather than guessed."""
+    from scmd.model.scmd import TIERS, tree_shapes_of
+
+    if not getattr(TIERS.get(model_tier), "tree", False):
+        return {}
+    shapes = tree_shapes_of(tensors, prefix="model/")
+    if not shapes:
+        raise ValueError(f"model tier {model_tier!r} is a tree tier and the checkpoint has no "
+                         "`tree_cons` table: it is not a tree checkpoint")
+    if tree_vocab is not None:
+        want = {"n_cons": int(tree_vocab.n_cons), "n_slots": int(tree_vocab.n_slots)}
+        bad = {k: (v, want[k]) for k, v in shapes.items() if v != want[k]}
+        if bad:
+            raise ValueError(f"the checkpoint's tree tables {bad} (checkpoint, vocab) are not the "
+                             "sidecar's TreeVocab: it was trained on another vocabulary (D25)")
+        shapes = {**want, **shapes}
+    if "n_slots" not in shapes:
+        raise ValueError(f"model tier {model_tier!r}'s checkpoint has no slot table (tree_pe = "
+                         "'preorder'), so n_slots must come from the sidecar: pass tree_vocab=")
+    return shapes
 
 
 def contexts_for(decls: Sequence[str], *, records: Path, mathlib_root: Path,
@@ -597,4 +710,4 @@ def candidate_rows(result: Any, specs: Sequence[Any], assembled: Sequence[Any], 
 
 
 __all__ = ["CHUNK", "FAILURE_ROWS", "STRATA", "candidate_rows", "contexts_for", "load_eval_model",
-           "pass1_payload", "probe_targets", "structural_row"]
+           "pass1_payload", "probe_targets", "structural_row", "tree_overrides", "tree_shapes"]

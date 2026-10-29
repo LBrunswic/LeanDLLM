@@ -1,0 +1,279 @@
+{
+ "status": {
+  "ok": 185361,
+  "not_written": 67276,
+  "refused": 1463,
+  "elab_failed": 61
+ },
+ "n_ok": 185361,
+ "adaptation_note_by_status_check": {
+  "refused/elab_error": 67
+ },
+ "adaptation_note_examples": [
+  [
+   285,
+   "Mathlib.Analysis.AbsoluteValue.Equivalence",
+   "refused",
+   "elab_error"
+  ],
+  [
+   384,
+   "Mathlib.MeasureTheory.Integral.IntervalIntegral.AbsolutelyContinuousFun",
+   "refused",
+   "elab_error"
+  ],
+  [
+   7531,
+   "Mathlib.Analysis.Normed.Affine.Simplex",
+   "refused",
+   "elab_error"
+  ],
+  [
+   8745,
+   "Mathlib.Computability.AkraBazzi.AkraBazzi",
+   "refused",
+   "elab_error"
+  ],
+  [
+   9625,
+   "Mathlib.RingTheory.Smooth.Local",
+   "refused",
+   "elab_error"
+  ],
+  [
+   10098,
+   "Mathlib.RingTheory.Unramified.LocalStructure",
+   "refused",
+   "elab_error"
+  ],
+  [
+   12741,
+   "Mathlib.AlgebraicGeometry.Normalization",
+   "refused",
+   "elab_error"
+  ],
+  [
+   15459,
+   "Mathlib.AlgebraicTopology.DoldKan.Homotopies",
+   "refused",
+   "elab_error"
+  ]
+ ],
+ "as_aux_lemma_by_status_check": {},
+ "ok_rows_with_split_ifs_with": 644,
+ "ok_split_ifs_with_noncanonical_name": 596,
+ "split_examples": [
+  [
+   106,
+   "Mathlib.MeasureTheory.Constructions.BorelSpace.Order",
+   "split_ifs with h"
+  ],
+  [
+   164,
+   "Mathlib.MeasureTheory.Constructions.Polish.Basic",
+   "split_ifs with hm"
+  ],
+  [
+   1261,
+   "Mathlib.Algebra.Group.AddChar",
+   "split_ifs with h"
+  ],
+  [
+   1264,
+   "Mathlib.NumberTheory.LegendreSymbol.AddCharacter",
+   "split_ifs with h"
+  ],
+  [
+   1282,
+   "Mathlib.Analysis.Fourier.FiniteAbelian.Orthogonality",
+   "split_ifs with h"
+  ],
+  [
+   3523,
+   "Mathlib.Algebra.MonoidAlgebra.Degree",
+   "split_ifs with hr"
+  ],
+  [
+   3738,
+   "Mathlib.Algebra.MonoidAlgebra.Degree",
+   "split_ifs with hr <;> simp [supDegree_single_ne_zero, hr]"
+  ],
+  [
+   7558,
+   "Mathlib.Geometry.Euclidean.Incenter",
+   "split_ifs with h"
+  ],
+  [
+   10985,
+   "Mathlib.LinearAlgebra.Matrix.ToLin",
+   "split_ifs with h <;> simp only at h <;> simp"
+  ],
+  [
+   15489,
+   "Mathlib.AlgebraicTopology.DoldKan.FunctorGamma",
+   "split_ifs with h"
+  ],
+  [
+   15557,
+   "Mathlib.GroupTheory.SpecificGroups.Alternating.Centralizer",
+   "split_ifs with hm'"
+  ],
+  [
+   15560,
+   "Mathlib.GroupTheory.SpecificGroups.Alternating.Centralizer",
+   "split_ifs with hm"
+  ]
+ ],
+ "ok_rows_with_whitespace_only_lines": 1836,
+ "ok_one_token_closures_total": 25256,
+ "ok_one_token_closures": [
+  [
+   "rfl",
+   19340
+  ],
+  [
+   "by simp",
+   1600
+  ],
+  [
+   "Iff.rfl",
+   1424
+  ],
+  [
+   "by grind",
+   695
+  ],
+  [
+   "by ext; simp",
+   635
+  ],
+  [
+   "by rfl",
+   355
+  ],
+  [
+   ".rfl",
+   347
+  ],
+  [
+   "by cat_disch",
+   247
+  ],
+  [
+   "by aesop",
+   195
+  ],
+  [
+   "by decide",
+   72
+  ],
+  [
+   "by ext; rfl",
+   68
+  ],
+  [
+   "inferInstance",
+   60
+  ],
+  [
+   "by fun_prop",
+   45
+  ],
+  [
+   "by simp_all",
+   31
+  ],
+  [
+   "by norm_cast",
+   27
+  ],
+  [
+   "by lia",
+   24
+  ],
+  [
+   "by tauto",
+   21
+  ],
+  [
+   "trivial",
+   20
+  ],
+  [
+   "by ring",
+   11
+  ],
+  [
+   "by infer_instance",
+   7
+  ],
+  [
+   "by constructor",
+   5
+  ],
+  [
+   "⟨⟩",
+   4
+  ],
+  [
+   "by trivial",
+   3
+  ],
+  [
+   "le_rfl",
+   3
+  ],
+  [
+   "by linarith",
+   3
+  ],
+  [
+   "by simp only",
+   2
+  ],
+  [
+   "by aesop_cat",
+   2
+  ],
+  [
+   "Eq.refl _",
+   2
+  ],
+  [
+   "by positivity",
+   2
+  ],
+  [
+   "le_refl _",
+   1
+  ],
+  [
+   "by omega",
+   1
+  ],
+  [
+   "by nlinarith",
+   1
+  ],
+  [
+   "by exact rfl",
+   1
+  ],
+  [
+   "by continuity",
+   1
+  ],
+  [
+   "by subst_vars; rfl",
+   1
+  ]
+ ],
+ "ok_proof_size_whitespace_tokens": {
+  "31-100": 20547,
+  "4-10": 61944,
+  "1": 29405,
+  ">100": 5976,
+  "2-3": 29520,
+  "11-30": 37969
+ }
+}

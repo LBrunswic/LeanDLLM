@@ -1,0 +1,25 @@
+bundle 254161 rows, 236508 names 1553 s
+done 254013 787 1661 s
+	Command being timed: "nice -n 10 /home/jiaming/scmd/v5d-ml/venv/bin/python -u /home/jiaming/scmd/v5d-ml/review/nc11/nc11_all.py"
+	User time (seconds): 1649.27
+	System time (seconds): 13.87
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 27:44.91
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 18280784
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 5162331
+	Voluntary context switches: 474
+	Involuntary context switches: 14570
+	Swaps: 0
+	File system inputs: 70896
+	File system outputs: 1424
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

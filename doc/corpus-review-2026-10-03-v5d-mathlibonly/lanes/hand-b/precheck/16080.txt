@@ -1,0 +1,19 @@
+# row 16080  AntilipschitzWith.to_rightInvOn'  [ok / alpha]  module Mathlib.Topology.MetricSpace.Antilipschitz
+CHECK record: {"const": 38043, "err": "", "raw": "", "status": "alpha", "t": "check"}
+RENDER record form=stmt level=0 status=alpha tries=[[0, 'alpha']] err=''
+STMT len=309 ↑=0 @=0 ⋯=0 ✝=0 sorry=False «=0 _scmdb=False
+STMT-UNCOVERED identifiers: []
+ALIGN src_lines=3 proof_lines=3 shifted_lines=0 renames={'x': 'x₇', 'y': 'x₈', 'g_inv': 'h₂', 'hf': 'h₀', 'g': 'x₅', 'g_maps': 'h₁'}
+  renames not in `renamed` (header parameters): {'g_inv': 'h₂', 'hf': 'h₀', 'g': 'x₅', 'g_maps': 'h₁'}
+  whitespace-only lines in proof: 0
+PROOF-UNCOVERED identifiers (1):
+   using!@99  «Subtype.edist_mk_mk]⏎    using! h₀ ⟨x₅ x₇, h₁ x₇.mem⟩ ⟨x»
+OCC-NAME flagged (6) of 8 const occs:
+   58-61 'mem' -> Subtype.mem  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'strict_apply, h₂ x₇.mem, h₂ x₈.mem, Subtype'»
+   69-72 'mem' -> Subtype.mem  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'y, h₂ x₇.mem, h₂ x₈.mem, Subtype.edist_mk_m'»
+   109-127 '⟨x₅ x₇, h₁ x₇.mem⟩' -> Subtype.mk  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'k_mk]\n    using! h₀ ⟨x₅ x₇, h₁ x₇.mem⟩ ⟨x₅ x₈, h₁ x₈.mem⟩'»
+   123-126 'mem' -> Subtype.mem  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'g! h₀ ⟨x₅ x₇, h₁ x₇.mem⟩ ⟨x₅ x₈, h₁ x₈.mem⟩'»
+   128-146 '⟨x₅ x₈, h₁ x₈.mem⟩' -> Subtype.mk  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«' ⟨x₅ x₇, h₁ x₇.mem⟩ ⟨x₅ x₈, h₁ x₈.mem⟩'»
+   142-145 'mem' -> Subtype.mem  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'.mem⟩ ⟨x₅ x₈, h₁ x₈.mem⟩'»
+OVERLAPPING const occ spans: [((109, 127, 'Subtype.mk'), (123, 126, 'Subtype.mem')), ((128, 146, 'Subtype.mk'), (142, 145, 'Subtype.mem'))]
+PREMISES 3; named by a proof occurrence 1; not named in the text: ['congr', 'congrArg']

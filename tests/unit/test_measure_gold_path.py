@@ -73,6 +73,9 @@ def test_the_shipped_config_is_supported_and_the_modelled_set_is_a_subset_of_the
     {"max_take_per_step": 4},
     {"conf_threshold": 0.5},
     {"guidance_scale": 2.0},
+    {"ptr_first": True},
+    {"ptr_temperature": 1.5, "temperature": 0.7},
+    {"ptr_slots_min": 2},
 ])
 def test_every_unmodelled_knob_is_refused_by_name(kwargs):
     """Refused, and the message says which knob — a `SystemExit` with no name is a puzzle at 3am."""
@@ -88,6 +91,14 @@ def test_the_one_knob_the_replay_does_implement_is_accepted():
     with the temperature, so the whole `DEFAULT_TEMPS` grid still comes out of a single sweep.
     """
     _gold_path()._supported(SamplerConfig(pad_logit_bias=-1.0))
+
+
+@pytest.mark.parametrize("kwargs", [{"early_exit": True}, {"compact": True}, {"shared_memory": True}])
+def test_the_x064_cost_knobs_are_modelled_as_no_ops(kwargs):
+    """X-064's three cost knobs leave the per-row distribution alone (decided beside `_MODELLED`),
+    so a curve under one is accepted — at the default temperature 0, the only regime in which they
+    do not also need the refused `max_take_per_step == 1`."""
+    _gold_path()._supported(SamplerConfig(**kwargs))
 
 
 def test_a_new_sampler_knob_cannot_be_added_without_someone_deciding_about_this_tool():
@@ -109,10 +120,19 @@ def test_a_new_sampler_knob_cannot_be_added_without_someone_deciding_about_this_
     # modes rewrite the pad logit and force the tail as a function of committed `<eos>`, which the
     # replay's eligible-set recursion does not carry; they only apply to eos-trained checkpoints,
     # none of which exists yet. A curve under a non-default `eos_mode` is REFUSED by `_supported`.
+    # `early_exit` / `compact` / `shared_memory` (X-064, decided 2026-10-20 by WP-J): MODELLED as
+    # no-ops — an exact shortcut, a per-row skip of finished rows, and the same decoder function
+    # through another kernel schedule; none changes the per-row distribution `rollout` prices (the
+    # reasons are beside `_MODELLED`). Their `temperature > 0` regime needs `max_take_per_step == 1`,
+    # which stays refused.
+    # `ptr_first` / `ptr_temperature` / `ptr_slots_min` (WP-J, X-087 (iv), 2026-10-20): DECIDED —
+    # left unmodelled. Each changes the take or the draw on the pointer block, so a curve under one
+    # is REFUSED by `_supported`.
     expected = {"steps", "exclude_pad_from_ranking", "temperature", "pad_id", "mask_id",
                 "pad_draw_policy", "top_p", "top_k", "pad_logit_bias", "schedule_domain",
                 "max_take_per_step", "conf_threshold", "guidance_scale", "seq_prefix_frac",
-                "seq_prefix_order", "eos_mode", "eos_id"}
+                "seq_prefix_order", "eos_mode", "eos_id", "early_exit", "compact", "shared_memory",
+                "ptr_first", "ptr_temperature", "ptr_slots_min"}
     assert known == expected, (
         f"SamplerConfig's fields changed: {sorted(known ^ expected)}. Decide what "
         "`tools/measure/gold_path.py` does about it — implement the knob in `rollout` and add it to "

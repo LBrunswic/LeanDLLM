@@ -1,0 +1,5 @@
+served statements: 185361
+L0 print status: alpha 130,197 (70.2%), elab_error 20,763 (11.2%), alpha_univ 16,687 (9.0%), mismatch 9,385 (5.1%), alpha_norm 3,499 (1.9%), defeq_inst 2,976 (1.6%), exact 1,612 (0.9%), binder_info_mismatch 189 (0.1%), alpha_aux 26 (0.0%), omitted 22 (0.0%), noncanonical_local 5 (0.0%)
+L0 print reads back as the same term (any verdict but defeq_inst): 152,021 (82.0%)
+accepted rung: L0 154,972 (83.6%), L1 15,907 (8.6%), L2 1,220 (0.7%), L3 10,788 (5.8%), L4 1,030 (0.6%), L5 443 (0.2%), L6 1,001 (0.5%)
+defeq_inst by accepted rung: L0 2,951, L1 2,597, L2 245, L3 546, L4 227, L5 77, L6 31

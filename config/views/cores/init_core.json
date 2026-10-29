@@ -1,0 +1,5836 @@
+{
+ "format": "scmd-view-core/1",
+ "arm": "init_core",
+ "recipe": "lean_core's 164 constants in lean_core's order, then the next 1000 constants of package lean4 with module root Init or Std, by the number of train rows that reference them (a hole of the row's target or proof), ties by name",
+ "source": {
+  "database_id": "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a",
+  "view_id": "545a1e673ea1b6fbf3cba6a522b9341627db8cf2fd2f6f44d4f4c518377b38b3",
+  "split": "file",
+  "side": "train"
+ },
+ "n_train_rows": 169408,
+ "floor_rows": 6,
+ "lean_core_sha_of_head": "b8ff0459a87ee8687dfc9626f692f6e0fd9c856209fa94129f1b152873576d2c",
+ "constants": [
+  {
+   "name": "rfl",
+   "decl_uid": "0910169a6f9372faee6bc54bc15891bc",
+   "rows": 23996
+  },
+  {
+   "name": "Eq",
+   "decl_uid": "dbb5aefce8ef0c88af7468e49bca566c",
+   "rows": 21759
+  },
+  {
+   "name": "Iff.mpr",
+   "decl_uid": "9ace40de36899e45096b24ac5fc55cbe",
+   "rows": 11561
+  },
+  {
+   "name": "OfNat.ofNat",
+   "decl_uid": "67bcd2651eff178b476fea60384747dc",
+   "rows": 10218
+  },
+  {
+   "name": "Iff.mp",
+   "decl_uid": "206dc0c862eff5e574e04a6c86533dc0",
+   "rows": 9196
+  },
+  {
+   "name": "DecidableEq",
+   "decl_uid": "89958890c446f1f76ec41973891462ec",
+   "rows": 8837
+  },
+  {
+   "name": "Nat",
+   "decl_uid": "d8f057564a329ac3df90f881ef66fb71",
+   "rows": 7211
+  },
+  {
+   "name": "Membership.mem",
+   "decl_uid": "2d9ddb351d0f580e7b1f37e12d9ee566",
+   "rows": 5986
+  },
+  {
+   "name": "Fin",
+   "decl_uid": "64ce6af3ccc6679be40f7f3b339725d4",
+   "rows": 5646
+  },
+  {
+   "name": "Eq.symm",
+   "decl_uid": "81f0dd7295383505af1f77f6127e0765",
+   "rows": 5429
+  },
+  {
+   "name": "Zero.toOfNat0",
+   "decl_uid": "57ee76a57a4c4702af244821dbaeda06",
+   "rows": 4778
+  },
+  {
+   "name": "And.left",
+   "decl_uid": "4f0011cd050c0a93721e86b8a0e9d961",
+   "rows": 4143
+  },
+  {
+   "name": "And.right",
+   "decl_uid": "4b4f650f76bf059d911178359b2dd20b",
+   "rows": 4061
+  },
+  {
+   "name": "Subtype.val",
+   "decl_uid": "2f0ef7b5412f126795eb6820eb485bb5",
+   "rows": 4046
+  },
+  {
+   "name": "One.toOfNat1",
+   "decl_uid": "aaf5fc08d88bfcededa74cda18a1c602",
+   "rows": 3744
+  },
+  {
+   "name": "Iff",
+   "decl_uid": "711e5beb90823afe38cad9aa62a00bd2",
+   "rows": 3728
+  },
+  {
+   "name": "LE.le",
+   "decl_uid": "f23d112663df215e7a022c6d80f38490",
+   "rows": 3466
+  },
+  {
+   "name": "instOfNatNat",
+   "decl_uid": "07579dea8a0ddd963680bafe57ef99aa",
+   "rows": 3246
+  },
+  {
+   "name": "Subtype",
+   "decl_uid": "d9ffa18d706904b7f1d1c5702a48ba37",
+   "rows": 3093
+  },
+  {
+   "name": "Function.Injective",
+   "decl_uid": "830cdf6f99d75d4bbbdba6dfa2ca494e",
+   "rows": 2937
+  },
+  {
+   "name": "Prod.fst",
+   "decl_uid": "4c8c9e70c7a2dfc43e93127650dc5cde",
+   "rows": 2587
+  },
+  {
+   "name": "List",
+   "decl_uid": "6305984d97945930ae8b3f94800b4ecf",
+   "rows": 2579
+  },
+  {
+   "name": "Prod.snd",
+   "decl_uid": "ca4924d32e93a25e9c835e98487af86a",
+   "rows": 2559
+  },
+  {
+   "name": "Nonempty",
+   "decl_uid": "57c48e332e46c647e2ebbe451dd3f764",
+   "rows": 2508
+  },
+  {
+   "name": "HAdd.hAdd",
+   "decl_uid": "a404baea0d51dc4be7102123b20f1060",
+   "rows": 2176
+  },
+  {
+   "name": "instHAdd",
+   "decl_uid": "2d51073c08b66359f192c519faefa3ce",
+   "rows": 2171
+  },
+  {
+   "name": "HMul.hMul",
+   "decl_uid": "0488f1ccddf02571ab17ffb97a8135b9",
+   "rows": 2136
+  },
+  {
+   "name": "instHMul",
+   "decl_uid": "376ed75ab3b522907d704c7f7892fc5f",
+   "rows": 2061
+  },
+  {
+   "name": "Prod",
+   "decl_uid": "f7786590e9435f2b9801f9b92ede20da",
+   "rows": 2042
+  },
+  {
+   "name": "Int",
+   "decl_uid": "bc0299c6c465f0c218a24cd378830091",
+   "rows": 1961
+  },
+  {
+   "name": "Nat.cast",
+   "decl_uid": "9a4428d6ca28caffbd6a951ec34aed1a",
+   "rows": 1938
+  },
+  {
+   "name": "Zero",
+   "decl_uid": "2cbc686412421a838a67342535bb7457",
+   "rows": 1922
+  },
+  {
+   "name": "Iff.rfl",
+   "decl_uid": "2ea3a1918de1dd80b6f35c3b255a5b52",
+   "rows": 1876
+  },
+  {
+   "name": "Ne",
+   "decl_uid": "d3dfe34c0016263b6d264afc1ce6e1ea",
+   "rows": 1876
+  },
+  {
+   "name": "HPow.hPow",
+   "decl_uid": "11769e968e7e164ca24b89a485a8502c",
+   "rows": 1768
+  },
+  {
+   "name": "instHPow",
+   "decl_uid": "eaafd203ca63c6527daa426ece1477fa",
+   "rows": 1766
+  },
+  {
+   "name": "id",
+   "decl_uid": "da1cda23d8da03fd19b750df614a6c4d",
+   "rows": 1681
+  },
+  {
+   "name": "Mul",
+   "decl_uid": "f776e0de35eb956b841e7a1ce55acc1f",
+   "rows": 1663
+  },
+  {
+   "name": "Function.Surjective",
+   "decl_uid": "3a33f78f359bec1a314802744ec2a2cb",
+   "rows": 1652
+  },
+  {
+   "name": "HSMul.hSMul",
+   "decl_uid": "68959ddd689b0eeba065eab2964a5462",
+   "rows": 1637
+  },
+  {
+   "name": "instHSMul",
+   "decl_uid": "f38a15729e40112f5e2467400bb9579b",
+   "rows": 1625
+  },
+  {
+   "name": "LT.lt",
+   "decl_uid": "07ee4ac18d9a45535f24039c2129c552",
+   "rows": 1578
+  },
+  {
+   "name": "Eq.trans",
+   "decl_uid": "43ad7ff8fc71a827aba7aaef30457b51",
+   "rows": 1451
+  },
+  {
+   "name": "Iff.trans",
+   "decl_uid": "76d1f908a76e404ee440284e67ffc947",
+   "rows": 1360
+  },
+  {
+   "name": "Subtype.property",
+   "decl_uid": "2519f68446cb5ebbe00cd0a68dbfacd5",
+   "rows": 1347
+  },
+  {
+   "name": "SMul",
+   "decl_uid": "08ebcfe38e5401c3c57484741f4642d1",
+   "rows": 1331
+  },
+  {
+   "name": "inferInstance",
+   "decl_uid": "87d014afe4d011a49c31c7bad0e6dd90",
+   "rows": 1179
+  },
+  {
+   "name": "Exists",
+   "decl_uid": "9a529f73525df5c7c8f43516d058ea10",
+   "rows": 1147
+  },
+  {
+   "name": "instAddNat",
+   "decl_uid": "7ca9ef42528e0ad55832c1b767346608",
+   "rows": 1135
+  },
+  {
+   "name": "Nat.instNeZeroSucc",
+   "decl_uid": "d778fccb7d8ed08c7e5454c79cf57d71",
+   "rows": 1099
+  },
+  {
+   "name": "Insert.insert",
+   "decl_uid": "820f8b1ebf0bf2e0b7d2ae0533c30cf3",
+   "rows": 1085
+  },
+  {
+   "name": "HSub.hSub",
+   "decl_uid": "a454935a3c96f8036e95c88f6ea26bd2",
+   "rows": 1048
+  },
+  {
+   "name": "instHSub",
+   "decl_uid": "aca3cce15e07789116907f31894f14bd",
+   "rows": 1047
+  },
+  {
+   "name": "Max.max",
+   "decl_uid": "20aef56fc7eb1991909de2f86e8f11cc",
+   "rows": 1045
+  },
+  {
+   "name": "NeZero",
+   "decl_uid": "5a6de236b7dad3aede912c36ef068987",
+   "rows": 1022
+  },
+  {
+   "name": "autoParam",
+   "decl_uid": "78e54e7f8aa8d7a890922a769f2e59fd",
+   "rows": 997
+  },
+  {
+   "name": "One",
+   "decl_uid": "5120eeae14e04d39a76b2570e3dce4f6",
+   "rows": 981
+  },
+  {
+   "name": "And",
+   "decl_uid": "9ff8901d449e9e30746f22ddd7b25e43",
+   "rows": 958
+  },
+  {
+   "name": "eq_comm",
+   "decl_uid": "1092c432cd14617557fc15fcafbb1dfb",
+   "rows": 957
+  },
+  {
+   "name": "Iff.symm",
+   "decl_uid": "607739065504cbefe2a281d5fa65fc21",
+   "rows": 924
+  },
+  {
+   "name": "Singleton.singleton",
+   "decl_uid": "12dd7eb0b57ce2bc4cc39940a919b8d9",
+   "rows": 881
+  },
+  {
+   "name": "DecidablePred",
+   "decl_uid": "b18cafdc8a9e4352360ea980cb73c191",
+   "rows": 866
+  },
+  {
+   "name": "Neg.neg",
+   "decl_uid": "bfef87950dec7d6f923f3e9a33c3bcce",
+   "rows": 830
+  },
+  {
+   "name": "Inv.inv",
+   "decl_uid": "a8afc9a85e5df2bee4b333cf2955bf92",
+   "rows": 786
+  },
+  {
+   "name": "Ne.symm",
+   "decl_uid": "550157af1d9b3011b1d6bc6a7f47b07e",
+   "rows": 782
+  },
+  {
+   "name": "funext",
+   "decl_uid": "4462a31d43c57c7df6f044bea76531ca",
+   "rows": 777
+  },
+  {
+   "name": "Function.comp_apply",
+   "decl_uid": "0edfcc20e4ccf05ca70897ccbc0663fd",
+   "rows": 764
+  },
+  {
+   "name": "Min.min",
+   "decl_uid": "2ab76393b35766672e8166bd01514993",
+   "rows": 730
+  },
+  {
+   "name": "Or.inl",
+   "decl_uid": "144a16658454ad007ac8ef0862e7053a",
+   "rows": 727
+  },
+  {
+   "name": "HDiv.hDiv",
+   "decl_uid": "cde0542580f531cf7db601685055436d",
+   "rows": 715
+  },
+  {
+   "name": "instHDiv",
+   "decl_uid": "d7241a29f4f180d13b1c9bf164dd8249",
+   "rows": 715
+  },
+  {
+   "name": "LE",
+   "decl_uid": "478c4492390de783ab3b6e4713c95c10",
+   "rows": 711
+  },
+  {
+   "name": "Subsingleton",
+   "decl_uid": "f9ef572e62f12a815b4a3fdfb43f1063",
+   "rows": 708
+  },
+  {
+   "name": "Or.inr",
+   "decl_uid": "cd67ed7903e886f835a3607c9cce0902",
+   "rows": 692
+  },
+  {
+   "name": "Function.comp",
+   "decl_uid": "8682bed5a834398cfecb247a15e36bb8",
+   "rows": 683
+  },
+  {
+   "name": "Not",
+   "decl_uid": "01a4948dbf090a06f5a9036706aca9de",
+   "rows": 683
+  },
+  {
+   "name": "instOfNat",
+   "decl_uid": "4d1e7ab5a6b419bf5e1e38c294aac681",
+   "rows": 658
+  },
+  {
+   "name": "Int.cast",
+   "decl_uid": "aa78026754e76d24ba7027d2b5cfe3c1",
+   "rows": 646
+  },
+  {
+   "name": "Function.Injective.eq_iff",
+   "decl_uid": "70859136b83fd3b3ebcbc04f5e7aa1da",
+   "rows": 614
+  },
+  {
+   "name": "Nat.succ",
+   "decl_uid": "a9cb7650805a9148030b7f1af46a056a",
+   "rows": 610
+  },
+  {
+   "name": "instSMulOfMul",
+   "decl_uid": "7df979f5f26fd4df2f1fe61f1525370c",
+   "rows": 609
+  },
+  {
+   "name": "Add",
+   "decl_uid": "7461ca83b587831e25ba0d500f54cb89",
+   "rows": 599
+  },
+  {
+   "name": "ne_eq",
+   "decl_uid": "b35d28da8fcd88a23b74c6b1075ee280",
+   "rows": 583
+  },
+  {
+   "name": "List.length",
+   "decl_uid": "05d2628ac6bc1bbbe0ebc80a96157b64",
+   "rows": 568
+  },
+  {
+   "name": "mt",
+   "decl_uid": "1eb6f675a1012961bbd11232afedcd00",
+   "rows": 561
+  },
+  {
+   "name": "Bool",
+   "decl_uid": "a8f5ff9a0fd5a8d92daa42fbcbfe1db1",
+   "rows": 558
+  },
+  {
+   "name": "Function.comp_def",
+   "decl_uid": "22c7370ee89d22e6ac3389bfc0be9662",
+   "rows": 548
+  },
+  {
+   "name": "Prod.mk",
+   "decl_uid": "791bd402ee47c7507fcac540d6a6c5ba",
+   "rows": 545
+  },
+  {
+   "name": "Decidable",
+   "decl_uid": "c9ef2f83df40f9a8bd4dccff25ee17cb",
+   "rows": 540
+  },
+  {
+   "name": "DecidableRel",
+   "decl_uid": "bbfa644e79dc716aebb6330383f01300",
+   "rows": 540
+  },
+  {
+   "name": "Option",
+   "decl_uid": "b5fb9459eebb6b6a4f67a89999b8da08",
+   "rows": 537
+  },
+  {
+   "name": "Sum",
+   "decl_uid": "da426dc0266baef7c21d8b92e87593c2",
+   "rows": 532
+  },
+  {
+   "name": "Sum.inr",
+   "decl_uid": "cb5c0ff49b6c696c633ac381bbc44cde",
+   "rows": 521
+  },
+  {
+   "name": "List.map",
+   "decl_uid": "c318530ad84901c781112afcfef93a39",
+   "rows": 516
+  },
+  {
+   "name": "False.elim",
+   "decl_uid": "595d1d558c246e543482ac2788f3ad67",
+   "rows": 514
+  },
+  {
+   "name": "Sum.inl",
+   "decl_uid": "ad3445281999fd99d66d389928e5da52",
+   "rows": 510
+  },
+  {
+   "name": "EmptyCollection.emptyCollection",
+   "decl_uid": "d31a5d38cc07828ecaee311147d3b98f",
+   "rows": 495
+  },
+  {
+   "name": "Exists.choose_spec",
+   "decl_uid": "52f772f290fc71f33c7385d113ac602b",
+   "rows": 486
+  },
+  {
+   "name": "instLENat",
+   "decl_uid": "e8e872a6dfea87a92958895c1e457640",
+   "rows": 485
+  },
+  {
+   "name": "Rat",
+   "decl_uid": "40a246f9968d10e81bfd7114e21e4610",
+   "rows": 468
+  },
+  {
+   "name": "Subtype.mk",
+   "decl_uid": "99bbf12ced9bd5321190e645046298cf",
+   "rows": 448
+  },
+  {
+   "name": "Subsingleton.elim",
+   "decl_uid": "c5fb3363fb348aeea03f82d8fcd08d72",
+   "rows": 447
+  },
+  {
+   "name": "Sigma",
+   "decl_uid": "0d0bc0e8db2936c9128f040823c03b13",
+   "rows": 445
+  },
+  {
+   "name": "Option.some",
+   "decl_uid": "9f1e1159c13f7186214585d921696791",
+   "rows": 437
+  },
+  {
+   "name": "if_neg",
+   "decl_uid": "25cfd47452d7ee4a371af8057ddc7666",
+   "rows": 400
+  },
+  {
+   "name": "Fin.succ",
+   "decl_uid": "bef090802100ffbefcb283dd53fd1dea",
+   "rows": 399
+  },
+  {
+   "name": "Subtype.ext",
+   "decl_uid": "7c75b969a90511e4afd33f349c797433",
+   "rows": 385
+  },
+  {
+   "name": "if_pos",
+   "decl_uid": "ce5b31cd7ff102ce46bfd276a9a3c1ab",
+   "rows": 379
+  },
+  {
+   "name": "Sigma.fst",
+   "decl_uid": "988ed9a2e5a68a57ca35afcaeabafe09",
+   "rows": 377
+  },
+  {
+   "name": "Fin.castSucc",
+   "decl_uid": "1f873549f166fc0abb3feafd872d05c2",
+   "rows": 370
+  },
+  {
+   "name": "instLTNat",
+   "decl_uid": "727bab3bb189f0457ae1f478d2190ff1",
+   "rows": 367
+  },
+  {
+   "name": "instNatCastInt",
+   "decl_uid": "0132191218414a8cef42d699670fa7f3",
+   "rows": 361
+  },
+  {
+   "name": "dif_pos",
+   "decl_uid": "6a4ccfeeb40ae5cb3f7f59b8ea12d416",
+   "rows": 356
+  },
+  {
+   "name": "Inter.inter",
+   "decl_uid": "a359f9263e327f9463c757ab71773aa9",
+   "rows": 354
+  },
+  {
+   "name": "Or.elim",
+   "decl_uid": "805d7bcd0d03869bfec39a53df4beca6",
+   "rows": 352
+  },
+  {
+   "name": "true_and",
+   "decl_uid": "9372157c7ca78d85997d0320fa8ddab3",
+   "rows": 350
+  },
+  {
+   "name": "congrArg",
+   "decl_uid": "bf2bd1fcfabe82e0c7e1c19020370d83",
+   "rows": 338
+  },
+  {
+   "name": "trivial",
+   "decl_uid": "f43b825a3c77541fc9cb5a269034471c",
+   "rows": 338
+  },
+  {
+   "name": "Bool.true",
+   "decl_uid": "6e67d24758494250f936d575f88bec57",
+   "rows": 316
+  },
+  {
+   "name": "Option.none",
+   "decl_uid": "2972adb5f26435c794ca5cba72087a22",
+   "rows": 315
+  },
+  {
+   "name": "Classical.not_not",
+   "decl_uid": "9db9ad4b59b82d4d52b27fee31a0a729",
+   "rows": 311
+  },
+  {
+   "name": "dif_neg",
+   "decl_uid": "9627132071be3bf599547847e66ab980",
+   "rows": 311
+  },
+  {
+   "name": "Inhabited.default",
+   "decl_uid": "840f3f5e6c8db53cab6c9741354d500c",
+   "rows": 309
+  },
+  {
+   "name": "Pure.pure",
+   "decl_uid": "75618c90430cd701e00f4f902c13422c",
+   "rows": 305
+  },
+  {
+   "name": "Fin.val",
+   "decl_uid": "415105ee9a7278350011e61fa4feae08",
+   "rows": 302
+  },
+  {
+   "name": "exists_prop",
+   "decl_uid": "2af78bb729587e98396b0781076e2477",
+   "rows": 296
+  },
+  {
+   "name": "Nat.Coprime",
+   "decl_uid": "5c0111d9b2f58e2cddfddaa6d4c167ec",
+   "rows": 295
+  },
+  {
+   "name": "Fin.instOfNat",
+   "decl_uid": "b5719329a4fe6c4ea7425365e1224475",
+   "rows": 294
+  },
+  {
+   "name": "and_comm",
+   "decl_uid": "f272eda42bf8b0e8d90ec5b45f516a8a",
+   "rows": 293
+  },
+  {
+   "name": "Int.instAdd",
+   "decl_uid": "cba4684bddd074eaa7efe33a641e6d00",
+   "rows": 291
+  },
+  {
+   "name": "Sigma.snd",
+   "decl_uid": "6a85c60b7ae34c6a78a17394463ea0a0",
+   "rows": 288
+  },
+  {
+   "name": "Sub",
+   "decl_uid": "741238624d3f57f8db71ace426d457ab",
+   "rows": 283
+  },
+  {
+   "name": "List.prod",
+   "decl_uid": "78cb7d836ee6191fb8e97d6e9686d67e",
+   "rows": 282
+  },
+  {
+   "name": "Function.uncurry",
+   "decl_uid": "8ac8fec6040f28b3894382a7f731c65d",
+   "rows": 273
+  },
+  {
+   "name": "and_imp",
+   "decl_uid": "0d727a5b2e9e099c434c107bdd99b6a1",
+   "rows": 270
+  },
+  {
+   "name": "Prod.map",
+   "decl_uid": "1d7412b0129fbefbd2dabdbc0642ae96",
+   "rows": 268
+  },
+  {
+   "name": "Subtype.ext_iff",
+   "decl_uid": "a00313a896c16b6e27cc1041ceb1e500",
+   "rows": 267
+  },
+  {
+   "name": "Unit",
+   "decl_uid": "4c47d9668d81b5222f14788ff96a2b7e",
+   "rows": 267
+  },
+  {
+   "name": "instDecidableEqFin",
+   "decl_uid": "11d05b37984404cd4298d825d6f4c829",
+   "rows": 265
+  },
+  {
+   "name": "Or.resolve_left",
+   "decl_uid": "3954cb9b8ed8e5b5c1a01cad744eaa8d",
+   "rows": 254
+  },
+  {
+   "name": "Exists.imp",
+   "decl_uid": "a69ba7398fca5ab18567bc994cabc0b0",
+   "rows": 246
+  },
+  {
+   "name": "Classical.not_forall",
+   "decl_uid": "a5c13805121548fee33ef804ca8150a0",
+   "rows": 233
+  },
+  {
+   "name": "Int.natAbs",
+   "decl_uid": "58b436cc8e157ce5b4dfc3e1c521909d",
+   "rows": 232
+  },
+  {
+   "name": "Sigma.mk",
+   "decl_uid": "ba53eb8ff2ece274f558d84659965faf",
+   "rows": 221
+  },
+  {
+   "name": "Fin.last",
+   "decl_uid": "90a5c77850156ed9a82e4c38c28d52c7",
+   "rows": 217
+  },
+  {
+   "name": "LT",
+   "decl_uid": "d13a10c3861cffbebbc43046d16c1de0",
+   "rows": 213
+  },
+  {
+   "name": "forall_congr'",
+   "decl_uid": "0e34a1beeda56c7955ec843b129eb76a",
+   "rows": 212
+  },
+  {
+   "name": "List.Nodup",
+   "decl_uid": "84f61a5086bcbb2ff9509f8b24e12db5",
+   "rows": 211
+  },
+  {
+   "name": "Function.Injective.comp",
+   "decl_uid": "b18c4fa112aba5d769b6241b15dd66fe",
+   "rows": 208
+  },
+  {
+   "name": "Div",
+   "decl_uid": "8828b1b793e62a648ca6ef3717e7c53c",
+   "rows": 204
+  },
+  {
+   "name": "funext_iff",
+   "decl_uid": "9ed60729c1efbd5771d7c4f0d5d4476a",
+   "rows": 204
+  },
+  {
+   "name": "not_false_eq_true",
+   "decl_uid": "65a7ddb0c48b1a5fe98ea2db3227e0d8",
+   "rows": 204
+  },
+  {
+   "name": "Classical.choose_spec",
+   "decl_uid": "ca04cf55adc10bec627d01161d5b2770",
+   "rows": 199
+  },
+  {
+   "name": "instSubNat",
+   "decl_uid": "149c0156ed4e051f206f71636e6e31df",
+   "rows": 199
+  },
+  {
+   "name": "Int.instNegInt",
+   "decl_uid": "7d9e35d0f187ab7dac4aacc4fd153407",
+   "rows": 193
+  },
+  {
+   "name": "ite",
+   "decl_uid": "326501b9f08305fd0cb4c9cf80eef532",
+   "rows": 192
+  },
+  {
+   "name": "PUnit",
+   "decl_uid": "f014f8cc36edb423aa61156ce9ab6e30",
+   "rows": 191
+  },
+  {
+   "name": "and_true",
+   "decl_uid": "79e473ab55b91272a1f869e857933ba8",
+   "rows": 191
+  },
+  {
+   "name": "Function.const",
+   "decl_uid": "61dcdcae6b59ce2d49c2a48b6c80f999",
+   "rows": 189
+  },
+  {
+   "name": "ULift",
+   "decl_uid": "f11ca4b120a18e908c4cf85cf4890bb4",
+   "rows": 189
+  },
+  {
+   "name": "Or",
+   "decl_uid": "5a789dafc8ceaf4c0c33ae4f856adf29",
+   "rows": 188
+  },
+  {
+   "name": "Function.LeftInverse",
+   "decl_uid": "257530f9e61dae0d37487178d2e8be90",
+   "rows": 182
+  },
+  {
+   "name": "absurd",
+   "decl_uid": "88fc5cb69334da103e8582e2a87cf2b5",
+   "rows": 178
+  },
+  {
+   "name": "True",
+   "decl_uid": "abf16c3b307b84ad2f3aba7fdbc52a46",
+   "rows": 177
+  },
+  {
+   "name": "Sum.elim",
+   "decl_uid": "08e1d3454389c0f04d9ab3a459a3e464",
+   "rows": 169
+  },
+  {
+   "name": "not_and",
+   "decl_uid": "e19c496d53eb92a05d6ba45bc955872e",
+   "rows": 168
+  },
+  {
+   "name": "exists_congr",
+   "decl_uid": "851f15a19ac4117bcbd7e30e0005faa4",
+   "rows": 164
+  },
+  {
+   "name": "instMulNat",
+   "decl_uid": "b83e42f80984c767ef2b2bcdf556653f",
+   "rows": 164
+  },
+  {
+   "name": "instNeZeroNatHAdd_1",
+   "decl_uid": "25443a4f45dd43ae39dbbb652fdbb955",
+   "rows": 162
+  },
+  {
+   "name": "not_exists",
+   "decl_uid": "3c900de46e86f8db7c6a5c29cc035cad",
+   "rows": 160
+  },
+  {
+   "name": "Inv",
+   "decl_uid": "295774705bb3e44b776a2b84c40b7e45",
+   "rows": 157
+  },
+  {
+   "name": "Or.resolve_right",
+   "decl_uid": "82fed1731fcba337b5afc80e4d83569c",
+   "rows": 157
+  },
+  {
+   "name": "NeZero.ne",
+   "decl_uid": "791f2619e701b3940941e8c5fb97b210",
+   "rows": 156
+  },
+  {
+   "name": "and_assoc",
+   "decl_uid": "f5ce92f544386af5d1f8784a1363eaf7",
+   "rows": 152
+  },
+  {
+   "name": "Bool.false",
+   "decl_uid": "347f6c4f777cda18943d447b0420af51",
+   "rows": 150
+  },
+  {
+   "name": "Quotient",
+   "decl_uid": "13235cb3817b6a920f96433f95a15b37",
+   "rows": 147
+  },
+  {
+   "name": "not_or",
+   "decl_uid": "c37f7a328b7383dc1b5df731a2c53b68",
+   "rows": 147
+  },
+  {
+   "name": "Exists.choose",
+   "decl_uid": "13aefa4f4062d3e88293ede4826c9281",
+   "rows": 144
+  },
+  {
+   "name": "Nat.zero_le",
+   "decl_uid": "5dc311089b09e7fade89de29f689d853",
+   "rows": 143
+  },
+  {
+   "name": "Or.imp",
+   "decl_uid": "dde98b4db02df8b84aef4b9864ed1f37",
+   "rows": 143
+  },
+  {
+   "name": "Quotient.inductionOn",
+   "decl_uid": "eb61f73b3a3d1c05a4531c2b85a1d502",
+   "rows": 143
+  },
+  {
+   "name": "Dvd.dvd",
+   "decl_uid": "e5e56d44e262c29e56cc25e4b3960a30",
+   "rows": 142
+  },
+  {
+   "name": "Exists.intro",
+   "decl_uid": "7017a5c696df6c92413175dce95dfd0e",
+   "rows": 140
+  },
+  {
+   "name": "Union.union",
+   "decl_uid": "2e70d9ec9d9672dad99052e403b8fc81",
+   "rows": 140
+  },
+  {
+   "name": "forall_and",
+   "decl_uid": "301a5cb5bf41ed62f5214e80b63b90cc",
+   "rows": 140
+  },
+  {
+   "name": "forall_exists_index",
+   "decl_uid": "e3a86a097056e20ad0428e892c3d8502",
+   "rows": 139
+  },
+  {
+   "name": "Prod.swap",
+   "decl_uid": "7c987c52c0d671707edb6f1d438d31e1",
+   "rows": 137
+  },
+  {
+   "name": "Function.RightInverse",
+   "decl_uid": "d08e2a95b25b566c37e6ad22ace8b490",
+   "rows": 135
+  },
+  {
+   "name": "List.nil",
+   "decl_uid": "fd02aa88ea90f876b731ee3364f2307f",
+   "rows": 135
+  },
+  {
+   "name": "Classical.or_iff_not_imp_left",
+   "decl_uid": "01f230bb203bb7605f60921fecfbca00",
+   "rows": 133
+  },
+  {
+   "name": "id_eq",
+   "decl_uid": "eac090a144d737d49ad860fe78e648d0",
+   "rows": 132
+  },
+  {
+   "name": "List.sum",
+   "decl_uid": "aa0d2fb08f22f342e26a76af9dd88e9c",
+   "rows": 129
+  },
+  {
+   "name": "Nat.le_succ",
+   "decl_uid": "ad20df975c667e99096932d12d0fb34f",
+   "rows": 129
+  },
+  {
+   "name": "Pow",
+   "decl_uid": "8696ff2e23c540b147e767c2c9bfdc37",
+   "rows": 129
+  },
+  {
+   "name": "Inhabited",
+   "decl_uid": "ba7b8d2c4e9e49b345524ef13ace290e",
+   "rows": 127
+  },
+  {
+   "name": "Rat.den",
+   "decl_uid": "065c5489dd20f624ebdd0a2c7ef05d3b",
+   "rows": 126
+  },
+  {
+   "name": "forall₂_congr",
+   "decl_uid": "a009fed8610c2c245c1f6327a174f4fa",
+   "rows": 126
+  },
+  {
+   "name": "List.Perm",
+   "decl_uid": "691af96046c05e8ef7b1c4ee4f3cd898",
+   "rows": 125
+  },
+  {
+   "name": "Setoid",
+   "decl_uid": "20022d7807623833d727c50790c2d7af",
+   "rows": 125
+  },
+  {
+   "name": "forall_comm",
+   "decl_uid": "5b90ea6ef8ab9e50a500646100ce0eeb",
+   "rows": 123
+  },
+  {
+   "name": "False",
+   "decl_uid": "d10a928cb631e532e6ffdd7fd597807a",
+   "rows": 121
+  },
+  {
+   "name": "Quot.inductionOn",
+   "decl_uid": "a9802912734359e84554ba8ff32b64b5",
+   "rows": 121
+  },
+  {
+   "name": "congrFun",
+   "decl_uid": "0a89b1c83bc17abbdb5f3ad6669e6916",
+   "rows": 117
+  },
+  {
+   "name": "List.reverse",
+   "decl_uid": "67f2487e2c7ad0fba1f0ccba1dfd97df",
+   "rows": 116
+  },
+  {
+   "name": "Nat.pos_of_ne_zero",
+   "decl_uid": "c87779c1c4492feddcfd414bc1676c30",
+   "rows": 114
+  },
+  {
+   "name": "instDecidableEqNat",
+   "decl_uid": "666dded77bc371bfdf22ac0bf2af50cd",
+   "rows": 114
+  },
+  {
+   "name": "DecidableLE",
+   "decl_uid": "91cb6f8ca2a957558aaf7e4464dd8a10",
+   "rows": 113
+  },
+  {
+   "name": "Nat.succ_ne_zero",
+   "decl_uid": "a952557cf2998039ede0f1d5cbe0e47d",
+   "rows": 112
+  },
+  {
+   "name": "Neg",
+   "decl_uid": "b7ea18a28be59c91d137548fd1c65ed0",
+   "rows": 112
+  },
+  {
+   "name": "Subtype.exists",
+   "decl_uid": "78153e08949ae6c9dda6fe9baa6eef5b",
+   "rows": 111
+  },
+  {
+   "name": "Int.instSub",
+   "decl_uid": "2746f692da62782d39ceff9bf493724f",
+   "rows": 109
+  },
+  {
+   "name": "Subtype.forall",
+   "decl_uid": "7d0ed98f4ef09a22912f1bb605b20a51",
+   "rows": 109
+  },
+  {
+   "name": "Subtype.instLE",
+   "decl_uid": "57ddfa30d1545179b6995715ec1d28e8",
+   "rows": 109
+  },
+  {
+   "name": "Function.Injective.ne",
+   "decl_uid": "6e7da6d9fa775bba533acb534372f876",
+   "rows": 108
+  },
+  {
+   "name": "not_false_iff",
+   "decl_uid": "2daa9fa22c1412997af88fd03e0cfc27",
+   "rows": 108
+  },
+  {
+   "name": "Nat.gcd",
+   "decl_uid": "14c1ade633df482d3706a706cf33738d",
+   "rows": 105
+  },
+  {
+   "name": "Decidable.decide",
+   "decl_uid": "36ce8234f5885f81e7d8a68f57a5cf8b",
+   "rows": 103
+  },
+  {
+   "name": "Fin.rev",
+   "decl_uid": "ce0d54eb16417786a03f8991b575d7b9",
+   "rows": 101
+  },
+  {
+   "name": "Iff.intro",
+   "decl_uid": "0191eabb2a7f1a8a6439a32b585044be",
+   "rows": 101
+  },
+  {
+   "name": "Nat.lt_succ_self",
+   "decl_uid": "ca810b142d7b5c04a2e92b31c3f9efe8",
+   "rows": 100
+  },
+  {
+   "name": "and_congr",
+   "decl_uid": "9bf8a84b416940498a33e9eaa5af43ba",
+   "rows": 100
+  },
+  {
+   "name": "and_iff_right",
+   "decl_uid": "17e455d0f43e4215f73a2480cbcce64b",
+   "rows": 100
+  },
+  {
+   "name": "not_congr",
+   "decl_uid": "404f81b9e22ceff13179291dac493663",
+   "rows": 100
+  },
+  {
+   "name": "apply_ite",
+   "decl_uid": "c0221483313d5403958e437cd0a1f084",
+   "rows": 99
+  },
+  {
+   "name": "Nat.succ_pos",
+   "decl_uid": "586d4bf385a8a225d18a01c8e7e82305",
+   "rows": 98
+  },
+  {
+   "name": "Fin.cast",
+   "decl_uid": "73502206cb38f1ee502ea678acb01491",
+   "rows": 95
+  },
+  {
+   "name": "Quot.mk",
+   "decl_uid": "f397b6cd4760e0d7c70674bad9fa7142",
+   "rows": 95
+  },
+  {
+   "name": "ULift.down",
+   "decl_uid": "57956ffe9de0b360dba20b9eb41ad9cb",
+   "rows": 95
+  },
+  {
+   "name": "Nat.eq_zero_or_pos",
+   "decl_uid": "e48d4ac8e2785e06443b723e25022b91",
+   "rows": 94
+  },
+  {
+   "name": "Prod.forall",
+   "decl_uid": "bbc9a7a2269d9bb3030146011a7895d7",
+   "rows": 94
+  },
+  {
+   "name": "Quotient.mk",
+   "decl_uid": "a6b66a57379c0026b7e7a613d65959f4",
+   "rows": 94
+  },
+  {
+   "name": "and_iff_left",
+   "decl_uid": "efaeac1d0ead002b68faad5ed99d2433",
+   "rows": 94
+  },
+  {
+   "name": "Nat.sub_add_cancel",
+   "decl_uid": "6410c608a530013ff2cdc139ab404dbc",
+   "rows": 92
+  },
+  {
+   "name": "Rat.num",
+   "decl_uid": "1b83b7a11e36c67f2326e2c02f368326",
+   "rows": 92
+  },
+  {
+   "name": "Classical.propDecidable",
+   "decl_uid": "018e7d81819961c870cd2aea5130bed8",
+   "rows": 91
+  },
+  {
+   "name": "Fin.castAdd",
+   "decl_uid": "09bfc48a70ca2f47498dea199d1d6003",
+   "rows": 91
+  },
+  {
+   "name": "Function.Injective.eq_iff'",
+   "decl_uid": "69b5fc5bb0865ab0a2c3527489c22b01",
+   "rows": 91
+  },
+  {
+   "name": "List.Pairwise",
+   "decl_uid": "ac872796fe63491db1183e94abfb78a3",
+   "rows": 90
+  },
+  {
+   "name": "List.cons",
+   "decl_uid": "2c8f174d31d06dbffaa90b7b8c41402f",
+   "rows": 90
+  },
+  {
+   "name": "Rat.instOfNat",
+   "decl_uid": "38e84c1107630998e6ec070e5bad0caa",
+   "rows": 89
+  },
+  {
+   "name": "SDiff.sdiff",
+   "decl_uid": "fa24ca467c915697c72aa6e2559d090b",
+   "rows": 89
+  },
+  {
+   "name": "Max",
+   "decl_uid": "5af1076c6be1b41820c00b4f8c698032",
+   "rows": 88
+  },
+  {
+   "name": "Nat.lt_succ_iff",
+   "decl_uid": "54adc59735657b68ce09c8d3b1b44bf1",
+   "rows": 87
+  },
+  {
+   "name": "GE.ge",
+   "decl_uid": "0d99a051e9f1943d6694b979283faa9b",
+   "rows": 86
+  },
+  {
+   "name": "Fin.natAdd",
+   "decl_uid": "1f1992f26d29bee84352e17e01cf9e48",
+   "rows": 85
+  },
+  {
+   "name": "Function.Surjective.comp",
+   "decl_uid": "eed0243d8dbfeb114a7d00ed4844ecee",
+   "rows": 85
+  },
+  {
+   "name": "Nat.succ_eq_add_one",
+   "decl_uid": "ba0e99bdc3d7a0879389c610345eb3c9",
+   "rows": 85
+  },
+  {
+   "name": "or_false",
+   "decl_uid": "53137270a29a5d3b28f79983d1fb6c9e",
+   "rows": 85
+  },
+  {
+   "name": "ne_of_mem_of_not_mem",
+   "decl_uid": "053ce26b3342db6e62847e6d926b82fa",
+   "rows": 84
+  },
+  {
+   "name": "or_comm",
+   "decl_uid": "262459680bc3abde90dfd321cf5eeb85",
+   "rows": 84
+  },
+  {
+   "name": "Nat.le_of_dvd",
+   "decl_uid": "cb6900a49dde2469c59c4291414badad",
+   "rows": 83
+  },
+  {
+   "name": "false_or",
+   "decl_uid": "a66fca5929940be2f59c5ec283b3f643",
+   "rows": 83
+  },
+  {
+   "name": "Nat.mod_eq_of_lt",
+   "decl_uid": "3ce6ec7ea2754762320d1d1d4385e4cb",
+   "rows": 82
+  },
+  {
+   "name": "exists_and_left",
+   "decl_uid": "cbd7ee3ae2e594ec156414fff7569467",
+   "rows": 82
+  },
+  {
+   "name": "List.prod_cons",
+   "decl_uid": "f4fd4f051db995d0923e14b3493cba69",
+   "rows": 81
+  },
+  {
+   "name": "WellFounded",
+   "decl_uid": "aff7bbdf19c870748e495783238caec5",
+   "rows": 81
+  },
+  {
+   "name": "and_congr_right_iff",
+   "decl_uid": "e245c86bd460633ec50b179d5f73467a",
+   "rows": 81
+  },
+  {
+   "name": "Nonempty.intro",
+   "decl_uid": "70abaa471d58dfa4042f10451abd2dcf",
+   "rows": 80
+  },
+  {
+   "name": "Option.map",
+   "decl_uid": "a98d5021e0a2901ab5670f4cda21ce8e",
+   "rows": 80
+  },
+  {
+   "name": "Rat.instNatCast",
+   "decl_uid": "ecc2fa50e857a50ed5a912249357aad8",
+   "rows": 80
+  },
+  {
+   "name": "GT.gt",
+   "decl_uid": "c963f6990215dc3e6e5efe496e826314",
+   "rows": 79
+  },
+  {
+   "name": "List.instMembership",
+   "decl_uid": "119522b15d1437c692c88d4401292fb9",
+   "rows": 79
+  },
+  {
+   "name": "and_self",
+   "decl_uid": "bcf5a4fac8f61f2181cea844cc87345f",
+   "rows": 79
+  },
+  {
+   "name": "Applicative",
+   "decl_uid": "237501a882d1cb24b8e7d48642e89bd2",
+   "rows": 78
+  },
+  {
+   "name": "PEmpty",
+   "decl_uid": "2c5b1b84d4a473df5798e720c1b30bf2",
+   "rows": 78
+  },
+  {
+   "name": "HMod.hMod",
+   "decl_uid": "23abd5fb7447ac3e3dfc7f9b655803e7",
+   "rows": 77
+  },
+  {
+   "name": "ULift.up",
+   "decl_uid": "89921da12ecb888c6d08e805d8dc1d90",
+   "rows": 77
+  },
+  {
+   "name": "instHMod",
+   "decl_uid": "05fa52b0689fa9f21dd8fe85f89bdcb0",
+   "rows": 77
+  },
+  {
+   "name": "List.getLast",
+   "decl_uid": "e3ff54fe6e8388519c5dca3c1ff9fa76",
+   "rows": 76
+  },
+  {
+   "name": "dite",
+   "decl_uid": "91638801d3b33425317db16e984b505a",
+   "rows": 75
+  },
+  {
+   "name": "Std.Symm",
+   "decl_uid": "1f90f0ec2782471b31ff4a02ad8b1223",
+   "rows": 74
+  },
+  {
+   "name": "forall_const",
+   "decl_uid": "6ecea412f2c9492d759bac0e1db153ec",
+   "rows": 74
+  },
+  {
+   "name": "Nat.one_le_iff_ne_zero",
+   "decl_uid": "171f9d67161a8459271708c1c3e5f549",
+   "rows": 73
+  },
+  {
+   "name": "Prod.ext_iff",
+   "decl_uid": "b038ea3b912f77266fdca6b87050d04f",
+   "rows": 73
+  },
+  {
+   "name": "List.take",
+   "decl_uid": "40dd6080973c66e61d94d08ab1b27ce1",
+   "rows": 72
+  },
+  {
+   "name": "And.intro",
+   "decl_uid": "bfa888deb6b3f8f253222efc59a99f53",
+   "rows": 71
+  },
+  {
+   "name": "Int.gcd",
+   "decl_uid": "710f119d1c55d4c5723f87d32ce3682f",
+   "rows": 71
+  },
+  {
+   "name": "Nat.pos_iff_ne_zero",
+   "decl_uid": "817b3ba87947a292899802df77f36a4f",
+   "rows": 71
+  },
+  {
+   "name": "List.mem_cons",
+   "decl_uid": "ac6ffafbccb078b35629b717eec73a88",
+   "rows": 70
+  },
+  {
+   "name": "Nat.instDvd",
+   "decl_uid": "1ac96d52331f09f0ef7d9c1badc11718",
+   "rows": 70
+  },
+  {
+   "name": "and_congr_right",
+   "decl_uid": "89f8fca4cffc601fc8dc5d5173a8b977",
+   "rows": 70
+  },
+  {
+   "name": "Fin.castLE",
+   "decl_uid": "616a65fb6af2ecfd93c5c76f75779517",
+   "rows": 69
+  },
+  {
+   "name": "Function.LeftInverse.injective",
+   "decl_uid": "80186cedd206831b0ab3b997af16f6da",
+   "rows": 69
+  },
+  {
+   "name": "Nat.instDiv",
+   "decl_uid": "d65da1229e911f5e10b49dad6005470a",
+   "rows": 69
+  },
+  {
+   "name": "NatCast",
+   "decl_uid": "0e06f6f1f85ec4415949861be020a999",
+   "rows": 69
+  },
+  {
+   "name": "Prod.ext",
+   "decl_uid": "a4b561b3cc05f36acb3b633963c163e6",
+   "rows": 69
+  },
+  {
+   "name": "flip",
+   "decl_uid": "1a595b83b8fade5e2e6d5df81194b509",
+   "rows": 68
+  },
+  {
+   "name": "iff_false",
+   "decl_uid": "3333f377d15063d0a5925e2cfc5c5a90",
+   "rows": 68
+  },
+  {
+   "name": "List.mem_map",
+   "decl_uid": "e825e7497e09f9eeee732e7adccbfe2e",
+   "rows": 67
+  },
+  {
+   "name": "PUnit.unit",
+   "decl_uid": "e37a7114b92a2ce4533433ac106c9b6e",
+   "rows": 67
+  },
+  {
+   "name": "Std.Refl",
+   "decl_uid": "8e61e5bf54f8090f007583ff3034a911",
+   "rows": 67
+  },
+  {
+   "name": "exists_eq_right",
+   "decl_uid": "9c2cdeb800b6160dd4fef8d0590dc83e",
+   "rows": 67
+  },
+  {
+   "name": "implies_true",
+   "decl_uid": "fe61a07efd8abe0c91eb82c0dcb70096",
+   "rows": 67
+  },
+  {
+   "name": "List.get",
+   "decl_uid": "4f6e64430f02f1ee37c2c7e7a8816936",
+   "rows": 66
+  },
+  {
+   "name": "Monad.toApplicative",
+   "decl_uid": "fb0227b9d705fd4a587680f33560073f",
+   "rows": 66
+  },
+  {
+   "name": "Quotient.sound",
+   "decl_uid": "4377f89c961e56ee26f9684ac6b7d3b1",
+   "rows": 66
+  },
+  {
+   "name": "Nat.succ_le_iff",
+   "decl_uid": "ed6dfa808871a833cefb16bed877e9c5",
+   "rows": 65
+  },
+  {
+   "name": "Int.negSucc",
+   "decl_uid": "65f98dcf6b1bf9f361057685419ae83b",
+   "rows": 64
+  },
+  {
+   "name": "List.tail",
+   "decl_uid": "47dac22fea7bed1672bae4025f7cb043",
+   "rows": 64
+  },
+  {
+   "name": "Nat.le_add_right",
+   "decl_uid": "b92b612af7cb2dec45e0ae8248013f8b",
+   "rows": 64
+  },
+  {
+   "name": "Or.symm",
+   "decl_uid": "7c882c973c500ed1698aab489af5bddf",
+   "rows": 64
+  },
+  {
+   "name": "Int.instMul",
+   "decl_uid": "4962854762557fbc532041a0bfcdff90",
+   "rows": 63
+  },
+  {
+   "name": "ne_of_apply_ne",
+   "decl_uid": "f013e8cf1d942bc322cef5848912556f",
+   "rows": 63
+  },
+  {
+   "name": "ne_comm",
+   "decl_uid": "eb98d54caadf9684c04a68502aeeaf46",
+   "rows": 61
+  },
+  {
+   "name": "Int.instLTInt",
+   "decl_uid": "6ef937011ba69cead38702c44b067448",
+   "rows": 60
+  },
+  {
+   "name": "List.foldr",
+   "decl_uid": "1f9d1be563edf51868580e2db5b1c2a2",
+   "rows": 60
+  },
+  {
+   "name": "List.map_cons",
+   "decl_uid": "53f9a7e4ef002260b69febde7f7d675d",
+   "rows": 60
+  },
+  {
+   "name": "Nat.mod_lt",
+   "decl_uid": "45af6729ed28ef9b3ce94665eab9e82e",
+   "rows": 60
+  },
+  {
+   "name": "Or.imp_right",
+   "decl_uid": "11841634ec24227764b1d0354103bfa9",
+   "rows": 60
+  },
+  {
+   "name": "Quotient.inductionOn₂",
+   "decl_uid": "69d93e04f4f8d172587994c83cb38832",
+   "rows": 60
+  },
+  {
+   "name": "Rat.instDiv",
+   "decl_uid": "df28f1c5fb47bf3434485a305237909a",
+   "rows": 60
+  },
+  {
+   "name": "Std.Total",
+   "decl_uid": "c2c2b8b3fe8eb1169df15f00f7ed0579",
+   "rows": 60
+  },
+  {
+   "name": "outParam",
+   "decl_uid": "616d594e5c939bb9b104bb99d059807d",
+   "rows": 60
+  },
+  {
+   "name": "List.count",
+   "decl_uid": "d114dd74281f48c10e459665a4cd0a2b",
+   "rows": 59
+  },
+  {
+   "name": "List.ofFn",
+   "decl_uid": "25292609ce63f0229575a450b9842c2d",
+   "rows": 59
+  },
+  {
+   "name": "List.replicate",
+   "decl_uid": "338193feb664e3245e1f6d23d155d4ac",
+   "rows": 58
+  },
+  {
+   "name": "Nat.le_add_left",
+   "decl_uid": "0f437bb1491ec94f9ec8919a5b838b15",
+   "rows": 58
+  },
+  {
+   "name": "Equivalence",
+   "decl_uid": "36f9b799cd509f82f4cad4e5a614ed05",
+   "rows": 57
+  },
+  {
+   "name": "Nat.add_comm",
+   "decl_uid": "ae1cf927aa53e6dff9c5a7ddabb22981",
+   "rows": 57
+  },
+  {
+   "name": "Prod.exists",
+   "decl_uid": "52af71de9cd13f3a7ef496b71a2f9c82",
+   "rows": 57
+  },
+  {
+   "name": "iff_true",
+   "decl_uid": "86be25094dde06d2662761ae21267157",
+   "rows": 57
+  },
+  {
+   "name": "or_imp",
+   "decl_uid": "774501fb28bf5722900647307377e7e4",
+   "rows": 57
+  },
+  {
+   "name": "Classical.choice",
+   "decl_uid": "49f464f59ff670327bff270e3c8a1db2",
+   "rows": 56
+  },
+  {
+   "name": "Fin.isLt",
+   "decl_uid": "d0d84853844fec3f2baa1fc490bc6c13",
+   "rows": 56
+  },
+  {
+   "name": "Int.instLEInt",
+   "decl_uid": "2d307b957db596c82c5ced7dda7f62c6",
+   "rows": 56
+  },
+  {
+   "name": "Nat.instMod",
+   "decl_uid": "64fba7ff0ac3dfcbafc4d95ef1259df5",
+   "rows": 56
+  },
+  {
+   "name": "instDecidableEqSum",
+   "decl_uid": "811b3e9fc3535b6749d8383e9f9d7184",
+   "rows": 56
+  },
+  {
+   "name": "Fin.mk",
+   "decl_uid": "7411a2f0af94bbfc62c8bbbb47520012",
+   "rows": 55
+  },
+  {
+   "name": "List.Sublist",
+   "decl_uid": "c2e0da6c3c5e32f5f7d0b5b09e1948ef",
+   "rows": 55
+  },
+  {
+   "name": "List.head",
+   "decl_uid": "78af5c4d73e8460b697a30bb0347d6e9",
+   "rows": 55
+  },
+  {
+   "name": "Nat.pred",
+   "decl_uid": "ac192b0bfbe05fb8bbdab08e0066b499",
+   "rows": 55
+  },
+  {
+   "name": "Quot.sound",
+   "decl_uid": "5536e5d155e4b7626897447ee8810dd0",
+   "rows": 55
+  },
+  {
+   "name": "eq_iff_true_of_subsingleton",
+   "decl_uid": "b722d016db0f5665b3be55e0bd612e2a",
+   "rows": 55
+  },
+  {
+   "name": "exists_and_right",
+   "decl_uid": "d795ade2897d022a0c8c7bd6814b1fae",
+   "rows": 55
+  },
+  {
+   "name": "if_true",
+   "decl_uid": "fa0db5dd0825e038797bee780ed3785f",
+   "rows": 55
+  },
+  {
+   "name": "Applicative.toPure",
+   "decl_uid": "86552f2bc80dc925f84446bbc5cb0182",
+   "rows": 54
+  },
+  {
+   "name": "Eq.refl",
+   "decl_uid": "49adc6d35307d77c788b83f6d7219982",
+   "rows": 54
+  },
+  {
+   "name": "Exists.elim",
+   "decl_uid": "d3377fee4640299b3091f3a82e2ba69b",
+   "rows": 54
+  },
+  {
+   "name": "Fin.pred",
+   "decl_uid": "28b8cec5071d42ef9031256e8007f146",
+   "rows": 54
+  },
+  {
+   "name": "Functor.map",
+   "decl_uid": "d5156354668f0f567fc7a9a2b6cf8917",
+   "rows": 54
+  },
+  {
+   "name": "Nat.sqrt",
+   "decl_uid": "9343683f0b89e7750af3aa40eb1c1c1a",
+   "rows": 54
+  },
+  {
+   "name": "false_and",
+   "decl_uid": "739c4473e05fbc9b3cb89b6afa9ea6ca",
+   "rows": 54
+  },
+  {
+   "name": "propext",
+   "decl_uid": "b041e5851906b4570f8df5433e581c9b",
+   "rows": 54
+  },
+  {
+   "name": "forall_eq_or_imp",
+   "decl_uid": "c0873f4bfa0129769c29f7a5cda940f1",
+   "rows": 53
+  },
+  {
+   "name": "BEq",
+   "decl_uid": "3375c135292eece0911ae4cb14494fc3",
+   "rows": 52
+  },
+  {
+   "name": "GetElem.getElem",
+   "decl_uid": "a4a36e1b5ce59f4056d9d1ddf7db744e",
+   "rows": 52
+  },
+  {
+   "name": "and_left_comm",
+   "decl_uid": "8697f3e6d1d1f017ddd9f6f9802f3199",
+   "rows": 52
+  },
+  {
+   "name": "Fin.cases",
+   "decl_uid": "c9131ad9ed0a915a8b1035c4a6e40deb",
+   "rows": 51
+  },
+  {
+   "name": "Int.natCast_dvd_natCast",
+   "decl_uid": "46c26d18f6804f24a7d87aeff0ab7da5",
+   "rows": 51
+  },
+  {
+   "name": "List.instGetElemNatLtLength",
+   "decl_uid": "f5a46af33ae6cb3cdd3a54f99db796b5",
+   "rows": 51
+  },
+  {
+   "name": "List.map_map",
+   "decl_uid": "4a52958b89db0ceae1610db2923513e4",
+   "rows": 51
+  },
+  {
+   "name": "Function.Injective.ne_iff",
+   "decl_uid": "bcd907a3a8b04b747de4055185a48ec6",
+   "rows": 50
+  },
+  {
+   "name": "Int.toNat",
+   "decl_uid": "51116be2b9be8338bc02760942bf0f78",
+   "rows": 50
+  },
+  {
+   "name": "Rat.instIntCast",
+   "decl_uid": "82b8eca7b2d541ba75ff9b1de99b4b48",
+   "rows": 50
+  },
+  {
+   "name": "cast",
+   "decl_uid": "b421d6206aed30674e3746bea8a1bd2c",
+   "rows": 50
+  },
+  {
+   "name": "ite_eq_right_iff",
+   "decl_uid": "aad26b3402cef76005d252f601b97e8f",
+   "rows": 50
+  },
+  {
+   "name": "List.drop",
+   "decl_uid": "9f6f27f855a30a992c7061dfa19f51b3",
+   "rows": 49
+  },
+  {
+   "name": "Prod.mk.injEq",
+   "decl_uid": "630e142da3a42fbafe28fb665dc0d835",
+   "rows": 49
+  },
+  {
+   "name": "Std.Associative",
+   "decl_uid": "004ad9e4f28bee7d0bc5f05b9c0df113",
+   "rows": 49
+  },
+  {
+   "name": "Nat.succ_le_of_lt",
+   "decl_uid": "b3b4242c84da58ea7bfc8d80a40e5431",
+   "rows": 48
+  },
+  {
+   "name": "forall_eq",
+   "decl_uid": "04492ee5eddb83536cc0221e0e5baa9a",
+   "rows": 48
+  },
+  {
+   "name": "if_false",
+   "decl_uid": "ef1cb35ef6e91edb4b9387fd9bd73fa1",
+   "rows": 48
+  },
+  {
+   "name": "Classical.or_iff_not_imp_right",
+   "decl_uid": "3ffb62e09f87aa44a39a623c50710af9",
+   "rows": 47
+  },
+  {
+   "name": "LawfulBEq",
+   "decl_uid": "b3bf9611da3022483f55210dafe03f48",
+   "rows": 47
+  },
+  {
+   "name": "List.mem_cons_self",
+   "decl_uid": "32cfcd2ed926c2391f1316c4f1ea69ac",
+   "rows": 47
+  },
+  {
+   "name": "Std.Antisymm",
+   "decl_uid": "a16355d2bd57046c90783fde8abab856",
+   "rows": 47
+  },
+  {
+   "name": "Fin.ext_iff",
+   "decl_uid": "f1af325fc02c671e65f7f370a25da161",
+   "rows": 46
+  },
+  {
+   "name": "List.filter",
+   "decl_uid": "0e8a0e8991ceb37bc4578385fbb1f069",
+   "rows": 46
+  },
+  {
+   "name": "Std.Irrefl",
+   "decl_uid": "3b4428ae686e1cd47b1bc1254560178f",
+   "rows": 46
+  },
+  {
+   "name": "exists_imp",
+   "decl_uid": "9eb65985e26decf6f40eab264a8bc837",
+   "rows": 46
+  },
+  {
+   "name": "not_true_eq_false",
+   "decl_uid": "684c3e74a7db08a43865a31cc6304cfa",
+   "rows": 46
+  },
+  {
+   "name": "Classical.choose",
+   "decl_uid": "43d5a9bd8cbd4ea9b24619eaa8d39088",
+   "rows": 45
+  },
+  {
+   "name": "Zero.ofOfNat0",
+   "decl_uid": "78d4b03626a00b783892cf3cffd0d8ef",
+   "rows": 45
+  },
+  {
+   "name": "LawfulApplicative",
+   "decl_uid": "f3441d1a151eacece9e01123afd4f17a",
+   "rows": 44
+  },
+  {
+   "name": "List.head?",
+   "decl_uid": "043c8e2e7a3cc22a1348f0cd0cbd0dc1",
+   "rows": 44
+  },
+  {
+   "name": "Nat.lcm",
+   "decl_uid": "43e4f73bacb736f8b5ed849c842cf755",
+   "rows": 44
+  },
+  {
+   "name": "Std.Commutative",
+   "decl_uid": "0c77a01b08ef8c912c3e35a881766caf",
+   "rows": 44
+  },
+  {
+   "name": "Fin.lt_def",
+   "decl_uid": "b728b4611d8b4982afc082569393b53b",
+   "rows": 43
+  },
+  {
+   "name": "PLift",
+   "decl_uid": "0170de6e56494670371427b172514fb5",
+   "rows": 43
+  },
+  {
+   "name": "Setoid.r",
+   "decl_uid": "e9276ab895d800a988ef632ddde6473b",
+   "rows": 43
+  },
+  {
+   "name": "Subtype.instDecidableEq",
+   "decl_uid": "871cba7e35aefa9b3d9c6362b4a26158",
+   "rows": 43
+  },
+  {
+   "name": "instLTFin",
+   "decl_uid": "74addbc9d69748cc173d5a9f6349ae82",
+   "rows": 43
+  },
+  {
+   "name": "Nat.exists_eq_succ_of_ne_zero",
+   "decl_uid": "b1151c24cbed7914adfb56f332dbe098",
+   "rows": 42
+  },
+  {
+   "name": "instLEFin",
+   "decl_uid": "c9654c2507d92ce3691c7a847f78461a",
+   "rows": 42
+  },
+  {
+   "name": "Int.instDvd",
+   "decl_uid": "a00be5ccffe73ce237b635acd1ace6f7",
+   "rows": 41
+  },
+  {
+   "name": "List.idxOf",
+   "decl_uid": "eeffa0724a5905074697f93f2d8a2111",
+   "rows": 41
+  },
+  {
+   "name": "Monad",
+   "decl_uid": "97dbc83437eb5452f7047a331da162a3",
+   "rows": 41
+  },
+  {
+   "name": "Nat.le_of_lt_succ",
+   "decl_uid": "0e434ec9c7991b795667fe7ced308d88",
+   "rows": 41
+  },
+  {
+   "name": "Nat.succ_pred_eq_of_pos",
+   "decl_uid": "02b5e47e6bc95e066dca6d5463d273ec",
+   "rows": 41
+  },
+  {
+   "name": "Nonempty.elim",
+   "decl_uid": "39fca281dabe95c781da80eadeb8eebd",
+   "rows": 41
+  },
+  {
+   "name": "and_self_iff",
+   "decl_uid": "8003d6b2bfaa74948e22db4df158091f",
+   "rows": 41
+  },
+  {
+   "name": "congr",
+   "decl_uid": "b72833823eeef465ed004bb14b1882fc",
+   "rows": 41
+  },
+  {
+   "name": "or_true",
+   "decl_uid": "2648bd01572e62982f8c18c32ff55a02",
+   "rows": 41
+  },
+  {
+   "name": "Acc",
+   "decl_uid": "84716d2856c873376eca60aa5f605b6d",
+   "rows": 40
+  },
+  {
+   "name": "Fin.addNat",
+   "decl_uid": "0a2f54b9b78113a4f0e1c5ba1cc4cc55",
+   "rows": 40
+  },
+  {
+   "name": "Eq.rec",
+   "decl_uid": "2faeb5203981f0fc3a0329803950fdc6",
+   "rows": 39
+  },
+  {
+   "name": "List.mem_cons_of_mem",
+   "decl_uid": "2d05c749c3015fc5b013ce72d01df4a2",
+   "rows": 39
+  },
+  {
+   "name": "Rat.divInt",
+   "decl_uid": "4cdc920e58a896a5820d739f21c51db5",
+   "rows": 39
+  },
+  {
+   "name": "Rat.instLT",
+   "decl_uid": "33e13cb18b61332deff81acc7fc6f8ca",
+   "rows": 39
+  },
+  {
+   "name": "Relation.TransGen",
+   "decl_uid": "012b7f89ccd697d895866678825df496",
+   "rows": 39
+  },
+  {
+   "name": "or_iff_right",
+   "decl_uid": "cd2f225fc21f05b0430ffc5ddd15b28b",
+   "rows": 39
+  },
+  {
+   "name": "Eq.mp",
+   "decl_uid": "07aae47727fc019a644f2f78fe21522a",
+   "rows": 38
+  },
+  {
+   "name": "Function.injective_id",
+   "decl_uid": "c8506368420a9d604f379386e6f5876a",
+   "rows": 38
+  },
+  {
+   "name": "List.dropLast",
+   "decl_uid": "d57def36cdc28e98e9db87addbc8262f",
+   "rows": 38
+  },
+  {
+   "name": "List.foldl",
+   "decl_uid": "84fa6409759304d4709a7de858b87b17",
+   "rows": 38
+  },
+  {
+   "name": "and_congr_left_iff",
+   "decl_uid": "a1bc8ad6d2d1c5be4df815c039fdca84",
+   "rows": 38
+  },
+  {
+   "name": "forall_apply_eq_imp_iff₂",
+   "decl_uid": "36a86eac5fbdfb85d16f9d7e9449946f",
+   "rows": 38
+  },
+  {
+   "name": "optParam",
+   "decl_uid": "cdb4f014004f970c5bd6b8d652a728cd",
+   "rows": 38
+  },
+  {
+   "name": "DecidableLT",
+   "decl_uid": "2af2d94bae93346bfbb73b9d43082f5f",
+   "rows": 37
+  },
+  {
+   "name": "Eq.comm",
+   "decl_uid": "3d9f9d4927e04322457322b3409ddd37",
+   "rows": 37
+  },
+  {
+   "name": "HasEquiv.Equiv",
+   "decl_uid": "51661ce55be646734a3d485234e4536b",
+   "rows": 37
+  },
+  {
+   "name": "Int.ofNat_eq_natCast",
+   "decl_uid": "2e298fb37a44704adabb7a0910dc0a3c",
+   "rows": 37
+  },
+  {
+   "name": "Option.isSome",
+   "decl_uid": "efee7e453b15eaaebe5c9f61cc8f8323",
+   "rows": 37
+  },
+  {
+   "name": "and_false",
+   "decl_uid": "4f9e076666540016ddbfbedccc97a383",
+   "rows": 37
+  },
+  {
+   "name": "gt_iff_lt",
+   "decl_uid": "05faa8c52e10adfefaace4b9d705dd2c",
+   "rows": 37
+  },
+  {
+   "name": "or_self",
+   "decl_uid": "dc9fef924b8d38ed5ed686ca8350a801",
+   "rows": 37
+  },
+  {
+   "name": "true_or",
+   "decl_uid": "78a2e34006f01c854f1f48d950c36b59",
+   "rows": 37
+  },
+  {
+   "name": "Fin.is_lt",
+   "decl_uid": "9e32acd6dcb41b067e39ea6df3f256d2",
+   "rows": 36
+  },
+  {
+   "name": "Int.eq_nat_or_neg",
+   "decl_uid": "443e7b26aefdebb08e3653c244a565e3",
+   "rows": 36
+  },
+  {
+   "name": "PLift.down",
+   "decl_uid": "b38accc795d5f3d1e692f1f7e9ae0121",
+   "rows": 36
+  },
+  {
+   "name": "imp_true_iff",
+   "decl_uid": "a070b8388e0a3e6a9b9508d20ae8c623",
+   "rows": 36
+  },
+  {
+   "name": "instHasEquivOfSetoid",
+   "decl_uid": "f78120fbc19bf965894cb1f21d51089c",
+   "rows": 36
+  },
+  {
+   "name": "Int.negOfNat",
+   "decl_uid": "38e00250510917bb7b929d5085655792",
+   "rows": 35
+  },
+  {
+   "name": "NeZero.out",
+   "decl_uid": "1eab8a699aa694821548a38020dc6281",
+   "rows": 35
+  },
+  {
+   "name": "Option.getD",
+   "decl_uid": "78150dc7183fc1e1d064d8762cc4b6af",
+   "rows": 35
+  },
+  {
+   "name": "Subtype.mk.injEq",
+   "decl_uid": "e7e8180bd7f4714d0c2c29572abfd6fc",
+   "rows": 35
+  },
+  {
+   "name": "iff_of_eq",
+   "decl_uid": "c3e7cd7ce73e4544fde26092454f995b",
+   "rows": 35
+  },
+  {
+   "name": "Eq.subst",
+   "decl_uid": "4e213a479b079038cd07d4532360b891",
+   "rows": 34
+  },
+  {
+   "name": "IntCast",
+   "decl_uid": "04cd7f26b259cc62ab3e67e31c7ac26f",
+   "rows": 34
+  },
+  {
+   "name": "Nat.Coprime.symm",
+   "decl_uid": "01e0acaccc3e0c582aa3bb418f2df323",
+   "rows": 34
+  },
+  {
+   "name": "Option.mem_def",
+   "decl_uid": "162cfec81a3ce3497c7817d90e450343",
+   "rows": 34
+  },
+  {
+   "name": "Setoid.symm",
+   "decl_uid": "41c3d4dc9c910336c8dc31269111052d",
+   "rows": 34
+  },
+  {
+   "name": "iff_of_true",
+   "decl_uid": "a0941c023d86e86ee2a6e136b3a10da5",
+   "rows": 34
+  },
+  {
+   "name": "Int.ofNat",
+   "decl_uid": "67cacac0f55dec2699a95d0b3d3f6d3f",
+   "rows": 33
+  },
+  {
+   "name": "List.Perm.trans",
+   "decl_uid": "db0365b3fe76017411574fecde20098b",
+   "rows": 33
+  },
+  {
+   "name": "List.length_cons",
+   "decl_uid": "433d98b63349fd0b86d7406fdb409d9c",
+   "rows": 33
+  },
+  {
+   "name": "Nat.add_assoc",
+   "decl_uid": "74f70d9ee4c5d8ded18fd6f0ee569ee4",
+   "rows": 33
+  },
+  {
+   "name": "Nat.rec",
+   "decl_uid": "a9685e2180360a55c921729c3d13fc30",
+   "rows": 33
+  },
+  {
+   "name": "Nat.recOn",
+   "decl_uid": "aa55e8698bb39e8b0ec423441d0afae0",
+   "rows": 33
+  },
+  {
+   "name": "Quotient.exact",
+   "decl_uid": "c6e96f120e19eb1b09ec31ecb9b57e0a",
+   "rows": 33
+  },
+  {
+   "name": "and_iff_left_iff_imp",
+   "decl_uid": "4ad5424fcacf3cd4f2c44ac549b59252",
+   "rows": 33
+  },
+  {
+   "name": "Function.RightInverse.surjective",
+   "decl_uid": "8158374fe763b83545d45d2b889d7177",
+   "rows": 32
+  },
+  {
+   "name": "imp_false",
+   "decl_uid": "ca950e087502706349863072c3042c7b",
+   "rows": 32
+  },
+  {
+   "name": "ite_true",
+   "decl_uid": "211bbb658fc8191404382674b80f2d6d",
+   "rows": 32
+  },
+  {
+   "name": "List.flatten",
+   "decl_uid": "cdc75436b335d5bb456470b8a23c0ac4",
+   "rows": 31
+  },
+  {
+   "name": "Ordering",
+   "decl_uid": "9be7a17bb7d70ed4536bdf3018db8c9b",
+   "rows": 31
+  },
+  {
+   "name": "Quotient.mk'",
+   "decl_uid": "3ee5bd12ea2a2832c41b9537c47cfe52",
+   "rows": 31
+  },
+  {
+   "name": "and_iff_right_iff_imp",
+   "decl_uid": "c3141c014bd129290bb56b3edd870e69",
+   "rows": 31
+  },
+  {
+   "name": "iff_of_false",
+   "decl_uid": "616816ca9c141c348a312dd8460a9cf2",
+   "rows": 31
+  },
+  {
+   "name": "And.imp",
+   "decl_uid": "3de4f26ab7d38c10f0d93568735c484b",
+   "rows": 30
+  },
+  {
+   "name": "Fin.addCases",
+   "decl_uid": "e9f242345ad840504fb3ff18d8bf4526",
+   "rows": 30
+  },
+  {
+   "name": "Fin.elim0",
+   "decl_uid": "cf592173447b8a33e1282c0de98a6c42",
+   "rows": 30
+  },
+  {
+   "name": "List.Perm.symm",
+   "decl_uid": "0d8d72a32114c2e2ed7b2be84b44b863",
+   "rows": 30
+  },
+  {
+   "name": "List.cons_append",
+   "decl_uid": "fc4020475d5b3c46cbe14b0b601817e5",
+   "rows": 30
+  },
+  {
+   "name": "List.range",
+   "decl_uid": "2dfa68f4822228ad76a4997316e8860e",
+   "rows": 30
+  },
+  {
+   "name": "Nat.mod_add_div",
+   "decl_uid": "4bc8914774b84865d8a52b1f0dca274c",
+   "rows": 30
+  },
+  {
+   "name": "Option.elim",
+   "decl_uid": "8ca3d712b4a0c0762191b16ce58a1add",
+   "rows": 30
+  },
+  {
+   "name": "Quot",
+   "decl_uid": "6949829dce282fa388c28e0dc91d2b3a",
+   "rows": 30
+  },
+  {
+   "name": "Rat.instMul",
+   "decl_uid": "159a917b7b9110e6d6c673aa8110957c",
+   "rows": 30
+  },
+  {
+   "name": "And.imp_right",
+   "decl_uid": "204ceede280d1f7c408805ff6ec65bc4",
+   "rows": 29
+  },
+  {
+   "name": "Function.comp_id",
+   "decl_uid": "93eb7e6e9ab6d563f96110038175352a",
+   "rows": 29
+  },
+  {
+   "name": "Nat.gcd_dvd_left",
+   "decl_uid": "40cd25929a902064abd657feae0a7721",
+   "rows": 29
+  },
+  {
+   "name": "Nat.sub_le",
+   "decl_uid": "1627af2b98bf36a8458b48a64608a3c9",
+   "rows": 29
+  },
+  {
+   "name": "imp_self",
+   "decl_uid": "fb3cd3c879e871a3b8821f90d0f00397",
+   "rows": 29
+  },
+  {
+   "name": "of_decide_eq_true",
+   "decl_uid": "60134e373971f972b6737a3b3118f3aa",
+   "rows": 29
+  },
+  {
+   "name": "Applicative.toFunctor",
+   "decl_uid": "29dbd408f5fb91ee137be75e4e3c5dcb",
+   "rows": 28
+  },
+  {
+   "name": "Empty",
+   "decl_uid": "8115e57e23df369be38584f98dc859de",
+   "rows": 28
+  },
+  {
+   "name": "Function.id_comp",
+   "decl_uid": "a2437a410cca0eb7ba6738d23a66158a",
+   "rows": 28
+  },
+  {
+   "name": "Iff.comm",
+   "decl_uid": "699c72f82f05ca3c28d04ba5b5b965b8",
+   "rows": 28
+  },
+  {
+   "name": "Int.natCast_nonneg",
+   "decl_uid": "bb4858cab6f4ba77b5b6f2ceeed38409",
+   "rows": 28
+  },
+  {
+   "name": "List.cons_ne_nil",
+   "decl_uid": "415cb07f2eb7fd1023968642df3eea41",
+   "rows": 28
+  },
+  {
+   "name": "List.getD",
+   "decl_uid": "16d5265f7f1842915809c03862db4503",
+   "rows": 28
+  },
+  {
+   "name": "Membership",
+   "decl_uid": "291cef06e844d3acf1d855b6d56915db",
+   "rows": 28
+  },
+  {
+   "name": "Nat.add_sub_cancel",
+   "decl_uid": "299f933943bf0099b106439f3b5e630c",
+   "rows": 28
+  },
+  {
+   "name": "Nat.le_zero",
+   "decl_uid": "211872b85431fa120e8fd086e8c8f020",
+   "rows": 28
+  },
+  {
+   "name": "Rat.instLE",
+   "decl_uid": "4365af2f76f81cfa738d4d77a557afc7",
+   "rows": 28
+  },
+  {
+   "name": "exists_eq_left",
+   "decl_uid": "3cd3bbfeb09a0826ca0815177a7225eb",
+   "rows": 28
+  },
+  {
+   "name": "ite_false",
+   "decl_uid": "deef05b890dbf2c698b75893eed56965",
+   "rows": 28
+  },
+  {
+   "name": "le_of_eq_of_le",
+   "decl_uid": "3e647c5ec38681eeb8d2e64a998e0566",
+   "rows": 28
+  },
+  {
+   "name": "or_iff_left",
+   "decl_uid": "3cf2a4edd00928ff26676df976a69873",
+   "rows": 28
+  },
+  {
+   "name": "Id",
+   "decl_uid": "84de13c862e2072430b87996ae987f76",
+   "rows": 27
+  },
+  {
+   "name": "Nat.exists_eq_add_of_le",
+   "decl_uid": "32f8fa98efac8b36729f5b4db794c0f1",
+   "rows": 27
+  },
+  {
+   "name": "Nat.lt_one_iff",
+   "decl_uid": "311755542252a0c074b9c7f8acd50c98",
+   "rows": 27
+  },
+  {
+   "name": "Nat.mul_div_cancel'",
+   "decl_uid": "50d5f7cd1792e592215729fbf6933cdc",
+   "rows": 27
+  },
+  {
+   "name": "Nat.sub_zero",
+   "decl_uid": "92bbcdf6d3f8533bdc360d4bd3534bbe",
+   "rows": 27
+  },
+  {
+   "name": "Std.Trichotomous",
+   "decl_uid": "8a1e64d1e5a84b210cb33e12ffcf851e",
+   "rows": 27
+  },
+  {
+   "name": "and_iff_right_of_imp",
+   "decl_uid": "be9659bc308a95406b5d01a3f91e97ad",
+   "rows": 27
+  },
+  {
+   "name": "eq_iff_iff",
+   "decl_uid": "06f87924f299471d0e3e3ec4cb25e5c7",
+   "rows": 27
+  },
+  {
+   "name": "true_iff",
+   "decl_uid": "a52c18654c204ffd50dd9cf4ddec2a6b",
+   "rows": 27
+  },
+  {
+   "name": "And.symm",
+   "decl_uid": "5fab42951e3df737ec22f8a68f486d09",
+   "rows": 26
+  },
+  {
+   "name": "Eq.mpr",
+   "decl_uid": "d85e7a1f68462f7747d737272d2ec210",
+   "rows": 26
+  },
+  {
+   "name": "Function.surjective_id",
+   "decl_uid": "255d145762e8e48347c90dd4c7fb186a",
+   "rows": 26
+  },
+  {
+   "name": "List.insertIdx",
+   "decl_uid": "472aa15ffe0225a9d35f349f3421073d",
+   "rows": 26
+  },
+  {
+   "name": "List.mem_append",
+   "decl_uid": "ae0f3270161bb349ebc7d1b4061a6add",
+   "rows": 26
+  },
+  {
+   "name": "List.not_mem_nil",
+   "decl_uid": "e9be216f610548aa8d25b32dc033aa07",
+   "rows": 26
+  },
+  {
+   "name": "List.prod_nil",
+   "decl_uid": "7469f82af01cbc64fde4714cfbed9736",
+   "rows": 26
+  },
+  {
+   "name": "Nat.zero_add",
+   "decl_uid": "09111a9ad64c1d66a42b899dc34ed7a1",
+   "rows": 26
+  },
+  {
+   "name": "Ordering.eq",
+   "decl_uid": "2b3ab619726050b16d45975b1aa43bb2",
+   "rows": 26
+  },
+  {
+   "name": "Sum.elim_inl",
+   "decl_uid": "76a57929eed463675676179674e83d4e",
+   "rows": 26
+  },
+  {
+   "name": "Sum.map",
+   "decl_uid": "a638700136fee07ad5d872f6cc2f8d27",
+   "rows": 26
+  },
+  {
+   "name": "instDecidableEqProd",
+   "decl_uid": "c64555c2d8ea1d7ede0d5abb21823ee1",
+   "rows": 26
+  },
+  {
+   "name": "ite_eq_left_iff",
+   "decl_uid": "0ae80dd1ca1d37c5c09c75a5c181b2c1",
+   "rows": 26
+  },
+  {
+   "name": "Decidable.not_not",
+   "decl_uid": "a4b71e133d88044f08b978fd01ef5e61",
+   "rows": 25
+  },
+  {
+   "name": "Id.instMonad",
+   "decl_uid": "5caf133ebbdbac34fcb713fcf16207a4",
+   "rows": 25
+  },
+  {
+   "name": "List.reverse_reverse",
+   "decl_uid": "7d9a7a330609cc7b9a75cc644ed3f9e1",
+   "rows": 25
+  },
+  {
+   "name": "Min",
+   "decl_uid": "20c2e75eb6692ceeca02b384f9490ea0",
+   "rows": 25
+  },
+  {
+   "name": "Nat.zero_lt_of_lt",
+   "decl_uid": "1df853a220aaaf0940dfe2b567c5fa00",
+   "rows": 25
+  },
+  {
+   "name": "Nat.zero_lt_succ",
+   "decl_uid": "5ed8cecce30fcf02921f953618450e80",
+   "rows": 25
+  },
+  {
+   "name": "Option.some.injEq",
+   "decl_uid": "73a5f1b77eeb8db22b57a88945efc40c",
+   "rows": 25
+  },
+  {
+   "name": "Trans.trans",
+   "decl_uid": "945c789239b0d3e87686c1a33547b018",
+   "rows": 25
+  },
+  {
+   "name": "cond",
+   "decl_uid": "96c5b2d8ef49914d2c9c2aaebda4c55c",
+   "rows": 25
+  },
+  {
+   "name": "exists_const",
+   "decl_uid": "509450e455971af12e2444bb8e79e4fc",
+   "rows": 25
+  },
+  {
+   "name": "instDecidableNot",
+   "decl_uid": "ff439a183e2638f6154aef9461801058",
+   "rows": 25
+  },
+  {
+   "name": "ite_self",
+   "decl_uid": "49feec1ec749e9e2c3cf6b1d4b5cda8b",
+   "rows": 25
+  },
+  {
+   "name": "Function.const_apply",
+   "decl_uid": "b5892f04c5c60ff0268b2d7e08eecbed",
+   "rows": 24
+  },
+  {
+   "name": "Function.curry",
+   "decl_uid": "f3cd1e04c2ac0a04f62edfd154d5baad",
+   "rows": 24
+  },
+  {
+   "name": "List.pairwise_cons",
+   "decl_uid": "c4f3823da4ba4dba65dc5a030911f8da",
+   "rows": 24
+  },
+  {
+   "name": "Nat.gcd_dvd_right",
+   "decl_uid": "64838eda08e536c3d975844e9ae25fc9",
+   "rows": 24
+  },
+  {
+   "name": "Nat.le_refl",
+   "decl_uid": "d5c7a5e9fb517faaf642ac8520dc631e",
+   "rows": 24
+  },
+  {
+   "name": "Or.imp_left",
+   "decl_uid": "4fd1718a69e45d99e83f87d458fbcf64",
+   "rows": 24
+  },
+  {
+   "name": "exists_or",
+   "decl_uid": "392fc303271a16d7fc9c2182f84b771a",
+   "rows": 24
+  },
+  {
+   "name": "heq_eq_eq",
+   "decl_uid": "1d8d910265ee17691ce6afbc1d426fd4",
+   "rows": 24
+  },
+  {
+   "name": "not_true",
+   "decl_uid": "5c75de2a99b736762fb7ef071e60aaa3",
+   "rows": 24
+  },
+  {
+   "name": "Classical.not_imp",
+   "decl_uid": "20e5e2cf1f77c8545afd223611344927",
+   "rows": 23
+  },
+  {
+   "name": "Fin.le_def",
+   "decl_uid": "338298dda966c783fcac2b145f751ae5",
+   "rows": 23
+  },
+  {
+   "name": "Fin.val_zero",
+   "decl_uid": "e21b201f461974c244b62538d12f52c6",
+   "rows": 23
+  },
+  {
+   "name": "List.flatMap",
+   "decl_uid": "0ecb1ffc29f958685736e42669cfa171",
+   "rows": 23
+  },
+  {
+   "name": "List.reduceOption",
+   "decl_uid": "88639f871df083f86d290abb7540a38c",
+   "rows": 23
+  },
+  {
+   "name": "Nat.dvd_one",
+   "decl_uid": "7730f4b0f1b60e8fa888e294ff23a60d",
+   "rows": 23
+  },
+  {
+   "name": "Nat.lt_add_one",
+   "decl_uid": "afa98731bdb8fdac9fd4734116a55ddf",
+   "rows": 23
+  },
+  {
+   "name": "Nat.mul_le_mul_left",
+   "decl_uid": "66853df6ac0a0aa2ec0358f5de5aed95",
+   "rows": 23
+  },
+  {
+   "name": "Nat.strongRecOn",
+   "decl_uid": "972e9d243d661922c6701312df9c41d3",
+   "rows": 23
+  },
+  {
+   "name": "Ordering.gt",
+   "decl_uid": "977a7dd438a8240eedd630010b56096d",
+   "rows": 23
+  },
+  {
+   "name": "XorOp",
+   "decl_uid": "e5b5fe2591c270894e4713ecedcda134",
+   "rows": 23
+  },
+  {
+   "name": "or_and_right",
+   "decl_uid": "71c07a3fe0e223677009100699b30385",
+   "rows": 23
+  },
+  {
+   "name": "Fin.castLT",
+   "decl_uid": "90db7c15e75c1bf6993183feb6478f02",
+   "rows": 22
+  },
+  {
+   "name": "Int.instMod",
+   "decl_uid": "bece492d6ab756855e996c33cb6dd9ca",
+   "rows": 22
+  },
+  {
+   "name": "List.erase",
+   "decl_uid": "e62d10c9d6941d9c0e65332c3e27ef9a",
+   "rows": 22
+  },
+  {
+   "name": "List.map_append",
+   "decl_uid": "3ca8e8cfa687f74a8ba66ebe804574e8",
+   "rows": 22
+  },
+  {
+   "name": "List.map_nil",
+   "decl_uid": "8fd3e87784789cbcc01423834d8974b4",
+   "rows": 22
+  },
+  {
+   "name": "Nat.le_sub_one_of_lt",
+   "decl_uid": "8fe68d775369b878cdeb9103dab20e7e",
+   "rows": 22
+  },
+  {
+   "name": "OfNat",
+   "decl_uid": "b67deff1736c3d6f3929b4b24d5fdc34",
+   "rows": 22
+  },
+  {
+   "name": "PSigma.fst",
+   "decl_uid": "b05ff67fba1eb65675d3306adf37bb59",
+   "rows": 22
+  },
+  {
+   "name": "Sum.elim_inr",
+   "decl_uid": "b398020b10ed37b98e9928c1ce1f35a3",
+   "rows": 22
+  },
+  {
+   "name": "Unit.unit",
+   "decl_uid": "d6f1f2d8d3357c2b8f0e43c681f436fb",
+   "rows": 22
+  },
+  {
+   "name": "and_congr_right'",
+   "decl_uid": "b46d8637210e37a6b16cd5775df89882",
+   "rows": 22
+  },
+  {
+   "name": "eq_self_iff_true",
+   "decl_uid": "85297a9f70dd70f4a93ddf1172a20e8e",
+   "rows": 22
+  },
+  {
+   "name": "iff_self_and",
+   "decl_uid": "4e4ad654059bf6389cf56223ff1f331b",
+   "rows": 22
+  },
+  {
+   "name": "le_of_le_of_eq",
+   "decl_uid": "ca1d2701a3e7be1f29a95343f6943714",
+   "rows": 22
+  },
+  {
+   "name": "Bool.forall_bool",
+   "decl_uid": "6581f75209cb77417179b80231878081",
+   "rows": 21
+  },
+  {
+   "name": "Fin.lastCases",
+   "decl_uid": "7b1df9a30368c5f625963c6c685ea501",
+   "rows": 21
+  },
+  {
+   "name": "Fin.zero_le",
+   "decl_uid": "946c865d29ff3e183209540799083d09",
+   "rows": 21
+  },
+  {
+   "name": "Int.emod_nonneg",
+   "decl_uid": "0366b02b892952724ca393c6b007fe28",
+   "rows": 21
+  },
+  {
+   "name": "Int.natAbs_mul",
+   "decl_uid": "fd73bc01823b54fd51503acbef94b380",
+   "rows": 21
+  },
+  {
+   "name": "Int.natAbs_neg",
+   "decl_uid": "37ebe93b55af145d3832bc6931160201",
+   "rows": 21
+  },
+  {
+   "name": "Int.ofNat_zero",
+   "decl_uid": "7d335ecc554600d5a0f0d0c374c030e3",
+   "rows": 21
+  },
+  {
+   "name": "LawfulMonad",
+   "decl_uid": "881918f13f98b431cbe060714ef31a7b",
+   "rows": 21
+  },
+  {
+   "name": "List.append_assoc",
+   "decl_uid": "24bb91e10ab7ec184ee1f733e357266a",
+   "rows": 21
+  },
+  {
+   "name": "List.finRange",
+   "decl_uid": "aa6dfdb93aa6839ed78e1a2764406830",
+   "rows": 21
+  },
+  {
+   "name": "Nat.add_one_le_iff",
+   "decl_uid": "337908640f4727b00abdde23753df0fe",
+   "rows": 21
+  },
+  {
+   "name": "Nat.add_one_sub_one",
+   "decl_uid": "13de33e5aa13120ac630dd922063294f",
+   "rows": 21
+  },
+  {
+   "name": "Nat.ble",
+   "decl_uid": "a4957e57a8def1fd492c0a1a0f95824d",
+   "rows": 21
+  },
+  {
+   "name": "Nat.lt_succ_of_le",
+   "decl_uid": "741e31e43c533076e3992721b0315756",
+   "rows": 21
+  },
+  {
+   "name": "Nat.mul_comm",
+   "decl_uid": "9b4b14175943030ccf08abfab80d9e14",
+   "rows": 21
+  },
+  {
+   "name": "Nat.pow_succ'",
+   "decl_uid": "c34f4e41ef90d7c0a2d671d6bbdf53cd",
+   "rows": 21
+  },
+  {
+   "name": "Not.elim",
+   "decl_uid": "e49b518188d7c3c64959f9b75dac41c2",
+   "rows": 21
+  },
+  {
+   "name": "OfScientific.ofScientific",
+   "decl_uid": "0514b47eceafb3659ecb5c13a25773c7",
+   "rows": 21
+  },
+  {
+   "name": "Or.casesOn",
+   "decl_uid": "a357052889f0c8db060c6e4257dff14d",
+   "rows": 21
+  },
+  {
+   "name": "Ordering.lt",
+   "decl_uid": "ffe8beeb758aa5baf5979130aad754fc",
+   "rows": 21
+  },
+  {
+   "name": "PSigma.snd",
+   "decl_uid": "0a58b802325c43b424a2ef3a15e43649",
+   "rows": 21
+  },
+  {
+   "name": "Quotient.ind",
+   "decl_uid": "13359fa79fb1a71993e0727be38dab18",
+   "rows": 21
+  },
+  {
+   "name": "and_or_left",
+   "decl_uid": "c3acffbbd1a4e40091bcaf4f38dd2b5e",
+   "rows": 21
+  },
+  {
+   "name": "dite_eq_ite",
+   "decl_uid": "ca17abf0e703af116047308a11dabefb",
+   "rows": 21
+  },
+  {
+   "name": "forall_apply_eq_imp_iff",
+   "decl_uid": "840a521dfd2b79e7b3ba0cf0cee711fd",
+   "rows": 21
+  },
+  {
+   "name": "Fin.NatCast.instNatCast",
+   "decl_uid": "f42c75aadc185fa0094bbc934ae14f96",
+   "rows": 20
+  },
+  {
+   "name": "Fin.succ_pred",
+   "decl_uid": "c88e62c4324155ec12a739e8de0eb5f5",
+   "rows": 20
+  },
+  {
+   "name": "Int.natCast_add",
+   "decl_uid": "46d65e03538347e4fe9214dfb2a9bab5",
+   "rows": 20
+  },
+  {
+   "name": "Int.negSucc_eq",
+   "decl_uid": "fc0cae528c3329668516fc8c377f24b0",
+   "rows": 20
+  },
+  {
+   "name": "List.ne_nil_of_mem",
+   "decl_uid": "ae8baedd4448fcff6717718577d644f1",
+   "rows": 20
+  },
+  {
+   "name": "Nat.div_mul_cancel",
+   "decl_uid": "e1b3ddb9d82ff46de4cdf0cd14f5abfa",
+   "rows": 20
+  },
+  {
+   "name": "Nat.ne_zero_of_lt",
+   "decl_uid": "cf4d4512d1a793fe26cecfe10ae8f4ca",
+   "rows": 20
+  },
+  {
+   "name": "NeZero.mk",
+   "decl_uid": "7ced82547216f4bfa7691b54a585eebe",
+   "rows": 20
+  },
+  {
+   "name": "Option.bind",
+   "decl_uid": "dd1406af367832b54f9763c3d5a6fe03",
+   "rows": 20
+  },
+  {
+   "name": "Option.some_inj",
+   "decl_uid": "e054e70ee0cb091a795756e901744e94",
+   "rows": 20
+  },
+  {
+   "name": "Subsingleton.allEq",
+   "decl_uid": "b62d1213ad2acb20971a44f1087f0d51",
+   "rows": 20
+  },
+  {
+   "name": "Sum.swap",
+   "decl_uid": "3f8230e4689aaf7856d63b5e60eb6da8",
+   "rows": 20
+  },
+  {
+   "name": "false_iff",
+   "decl_uid": "447e64ae66b0689b454497fcaca30d2f",
+   "rows": 20
+  },
+  {
+   "name": "instNonemptyOfInhabited",
+   "decl_uid": "89d3964f638f5c879c5e9132cb724167",
+   "rows": 20
+  },
+  {
+   "name": "or_self_iff",
+   "decl_uid": "7652e6f5fecbe149a5dfe63e3642a19c",
+   "rows": 20
+  },
+  {
+   "name": "Exists.nonempty",
+   "decl_uid": "788975fa7353f7aed31b8aee9fc1a1a7",
+   "rows": 19
+  },
+  {
+   "name": "Int.sign",
+   "decl_uid": "ade601daea1190dc2e52dd802596476f",
+   "rows": 19
+  },
+  {
+   "name": "List.head!",
+   "decl_uid": "a2751791767a8ef8f5c794e7754baa93",
+   "rows": 19
+  },
+  {
+   "name": "List.length_map",
+   "decl_uid": "8eeff5780100b4a6f0f4ba171209cb29",
+   "rows": 19
+  },
+  {
+   "name": "List.map_reverse",
+   "decl_uid": "561d52bde939462ac05480639607e434",
+   "rows": 19
+  },
+  {
+   "name": "List.mem_singleton",
+   "decl_uid": "f6a99af9265b7fe1f2e3dfa180074704",
+   "rows": 19
+  },
+  {
+   "name": "List.nil_append",
+   "decl_uid": "66f72801f158fcd3f7af4cc9d01bf69b",
+   "rows": 19
+  },
+  {
+   "name": "List.nodup_cons",
+   "decl_uid": "d65ab8a195a7d4720d84c96a17a30a73",
+   "rows": 19
+  },
+  {
+   "name": "List.sum_cons",
+   "decl_uid": "624741c116af640839c9463bd61fd326",
+   "rows": 19
+  },
+  {
+   "name": "Nat.casesOn",
+   "decl_uid": "615bf9a9439d36e9a02e18100d7a254a",
+   "rows": 19
+  },
+  {
+   "name": "Nat.dvd_antisymm",
+   "decl_uid": "0ca5dfc4dea15141277467299fecc4f4",
+   "rows": 19
+  },
+  {
+   "name": "Nat.dvd_iff_mod_eq_zero",
+   "decl_uid": "a7ab20e8db733cbbaf677523c6f654fd",
+   "rows": 19
+  },
+  {
+   "name": "Nat.mul_le_mul_right",
+   "decl_uid": "27e822637ea80dfbbc6c0ac7e8f77991",
+   "rows": 19
+  },
+  {
+   "name": "Nat.succ_add",
+   "decl_uid": "4f99956646cb0a20ab93bbb1bb43c5c5",
+   "rows": 19
+  },
+  {
+   "name": "Prod.map_apply",
+   "decl_uid": "f0d10c8fe9a1e27be65c877d0073d80a",
+   "rows": 19
+  },
+  {
+   "name": "Setoid.refl",
+   "decl_uid": "515c375fd0e4b9744de40374facd2aae",
+   "rows": 19
+  },
+  {
+   "name": "and_iff_left_of_imp",
+   "decl_uid": "d31163f53cc9671f0c06dad697d605f9",
+   "rows": 19
+  },
+  {
+   "name": "iff_iff_eq",
+   "decl_uid": "a09dbfac060ef96de5ffd5b047f08ccc",
+   "rows": 19
+  },
+  {
+   "name": "Classical.ofNonempty",
+   "decl_uid": "1c3193b62acd7da4fa8e83a8a327937a",
+   "rows": 18
+  },
+  {
+   "name": "Fin.ext",
+   "decl_uid": "02491d0112a88319b4837bb673764ef9",
+   "rows": 18
+  },
+  {
+   "name": "Fin.le_last",
+   "decl_uid": "48dcdb4e20217100b2b8a6969303ccb9",
+   "rows": 18
+  },
+  {
+   "name": "HEq",
+   "decl_uid": "bc04a66037d1914642cdf01e50fa2dac",
+   "rows": 18
+  },
+  {
+   "name": "Int.natAbs_natCast",
+   "decl_uid": "6d32331554ad9c9bc29e1217f136f978",
+   "rows": 18
+  },
+  {
+   "name": "InvImage.wf",
+   "decl_uid": "7f085c613b503553e6c9c7c13c79bb6c",
+   "rows": 18
+  },
+  {
+   "name": "List.Perm.map",
+   "decl_uid": "ec596dac4c1e275e2923a3ee202f5a46",
+   "rows": 18
+  },
+  {
+   "name": "List.ext_getElem",
+   "decl_uid": "1248609afe5bdd303e9a45d388e9cc97",
+   "rows": 18
+  },
+  {
+   "name": "List.forall_mem_cons",
+   "decl_uid": "05b2600ad7428a9580fb538f1435a03a",
+   "rows": 18
+  },
+  {
+   "name": "List.length_append",
+   "decl_uid": "eb1894b339bbb1eb416b0deebb4b01ed",
+   "rows": 18
+  },
+  {
+   "name": "Nat.add_sub_cancel_right",
+   "decl_uid": "457dbff059f73a4c5a095c32bc7f647c",
+   "rows": 18
+  },
+  {
+   "name": "Nat.decLt",
+   "decl_uid": "442222dad2c829271de7e7fb6a071fbd",
+   "rows": 18
+  },
+  {
+   "name": "Nat.le_mul_of_pos_right",
+   "decl_uid": "27891e4a01dc0cc6232821e912985a64",
+   "rows": 18
+  },
+  {
+   "name": "Nat.le_of_succ_le",
+   "decl_uid": "5fdb5cf63e2e31a5376dd9a19e13cb65",
+   "rows": 18
+  },
+  {
+   "name": "Nat.lt_add_one_iff",
+   "decl_uid": "d931b01775914fc0f53b44ce711d3468",
+   "rows": 18
+  },
+  {
+   "name": "Nat.succ_le_succ",
+   "decl_uid": "c7faae6ceab2c12d312aad461cdc0df5",
+   "rows": 18
+  },
+  {
+   "name": "Nat.succ_mul",
+   "decl_uid": "54fc1b3b39a6b281f869f3da3488b23a",
+   "rows": 18
+  },
+  {
+   "name": "Option.map_some",
+   "decl_uid": "3a5d914ab75e8f466afc4404c452de31",
+   "rows": 18
+  },
+  {
+   "name": "Quot.exists_rep",
+   "decl_uid": "68588e196b8ef5352372794a7d8d66e7",
+   "rows": 18
+  },
+  {
+   "name": "Std.Symm.symm",
+   "decl_uid": "5b5292a0a3d9921a4956cf9d6b02a013",
+   "rows": 18
+  },
+  {
+   "name": "mkRat",
+   "decl_uid": "4605334ac8ee491fb187aa5a3f65cf44",
+   "rows": 18
+  },
+  {
+   "name": "Classical.em",
+   "decl_uid": "652f913ce10d79c5de0beb9f97c69f6b",
+   "rows": 17
+  },
+  {
+   "name": "Fin.instSub",
+   "decl_uid": "5a1b26fc48d42e5ea16bc78844e91020",
+   "rows": 17
+  },
+  {
+   "name": "Fin.le_castSucc_iff",
+   "decl_uid": "536c3a9a3091e7524cde05115e82bb88",
+   "rows": 17
+  },
+  {
+   "name": "Fin.rev_rev",
+   "decl_uid": "630c4d5ee714ff4fef6b32c02263b766",
+   "rows": 17
+  },
+  {
+   "name": "Fin.val_succ",
+   "decl_uid": "31128703be93913d30612c5b876184e9",
+   "rows": 17
+  },
+  {
+   "name": "Int.instDiv",
+   "decl_uid": "6c727a0e49104b20165b3efbb90daa39",
+   "rows": 17
+  },
+  {
+   "name": "Int.natCast_inj",
+   "decl_uid": "3fcdd44d25e0bd4313b1d8f2d1bd7a43",
+   "rows": 17
+  },
+  {
+   "name": "Int.natCast_mul",
+   "decl_uid": "e60ba37f58b03746b2f3eb44519da3cf",
+   "rows": 17
+  },
+  {
+   "name": "Int.toNat_of_nonneg",
+   "decl_uid": "efad80e667f2727a9de8d21ac9a01ba3",
+   "rows": 17
+  },
+  {
+   "name": "List.Pairwise.imp",
+   "decl_uid": "2a1689d4fc69169dd7100117b7a5d366",
+   "rows": 17
+  },
+  {
+   "name": "List.Sublist.subset",
+   "decl_uid": "1e1ae4b4f46f60d9afa29580c8df64fc",
+   "rows": 17
+  },
+  {
+   "name": "List.append_nil",
+   "decl_uid": "79381096ac74a4f23db54439caf7b87f",
+   "rows": 17
+  },
+  {
+   "name": "List.cons.injEq",
+   "decl_uid": "f1a468c246c287995fea527388860c9a",
+   "rows": 17
+  },
+  {
+   "name": "List.getLast?",
+   "decl_uid": "b66ba4aecfac07cfc3fc699442f3b272",
+   "rows": 17
+  },
+  {
+   "name": "List.length_eq_zero_iff",
+   "decl_uid": "a5f961126ba247244fb0cb4d47ab9991",
+   "rows": 17
+  },
+  {
+   "name": "List.pmap",
+   "decl_uid": "a4d689c67161711e8e6eb460dd00eaec",
+   "rows": 17
+  },
+  {
+   "name": "List.range_succ",
+   "decl_uid": "716d6dd69a7b2af13944018df84a6840",
+   "rows": 17
+  },
+  {
+   "name": "List.splitBy",
+   "decl_uid": "4e8139d3b41eb0b63f778020f6e45384",
+   "rows": 17
+  },
+  {
+   "name": "Nat.add_succ",
+   "decl_uid": "3b47d2af8b721cd2f96e3d2eef12c48d",
+   "rows": 17
+  },
+  {
+   "name": "Nat.div_pos",
+   "decl_uid": "017958504e5ae253a717837b33a40ba8",
+   "rows": 17
+  },
+  {
+   "name": "Nat.exists_eq_add_of_lt",
+   "decl_uid": "532afa90597d1ac972193e09f7a6961c",
+   "rows": 17
+  },
+  {
+   "name": "Nat.lt_or_ge",
+   "decl_uid": "7cd022a51cd11aef8086f5b0d25f8887",
+   "rows": 17
+  },
+  {
+   "name": "Nat.mul_succ",
+   "decl_uid": "28348cb0222d29ff8fdbf964d6c56a87",
+   "rows": 17
+  },
+  {
+   "name": "Nat.pow_pos",
+   "decl_uid": "9134bd68c12525f955c97add5b6fbf82",
+   "rows": 17
+  },
+  {
+   "name": "Nat.pow_succ",
+   "decl_uid": "69820e62f2c04713074220d6bcbf69c3",
+   "rows": 17
+  },
+  {
+   "name": "Nat.succ_le_succ_iff",
+   "decl_uid": "3470065095ebf8583ec348fc0723b37e",
+   "rows": 17
+  },
+  {
+   "name": "Nat.succ_lt_succ",
+   "decl_uid": "324bf2649d394c2b54c734ae58c2e54f",
+   "rows": 17
+  },
+  {
+   "name": "Prod.swap_prod_mk",
+   "decl_uid": "0ff8280d34657570213c9af04375134b",
+   "rows": 17
+  },
+  {
+   "name": "Rat.instAdd",
+   "decl_uid": "5e8a9e447cbcadcee593e25558d22b95",
+   "rows": 17
+  },
+  {
+   "name": "Subtype.mk.inj",
+   "decl_uid": "48b49ca9842ccb34667e06dc876dfe21",
+   "rows": 17
+  },
+  {
+   "name": "iff_comm",
+   "decl_uid": "3874b3c6a5cb03ee5f8a4c25f8515d64",
+   "rows": 17
+  },
+  {
+   "name": "ite_not",
+   "decl_uid": "9b8290f3aeeb5f64feb7b4a114742828",
+   "rows": 17
+  },
+  {
+   "name": "true_implies",
+   "decl_uid": "059091cd4910ba59c97f0ba97d4391fd",
+   "rows": 17
+  },
+  {
+   "name": "Bool.not",
+   "decl_uid": "eb023eab3e54818d50f03abb93751deb",
+   "rows": 16
+  },
+  {
+   "name": "Fin.instAdd",
+   "decl_uid": "30284452a61a9f48afcf20c23b56bfb9",
+   "rows": 16
+  },
+  {
+   "name": "Fin.instInhabited",
+   "decl_uid": "bf2d46d4dd9c11f4fae99d52ab628427",
+   "rows": 16
+  },
+  {
+   "name": "Functor",
+   "decl_uid": "def88f08aa6fb442e70ca81fce405f72",
+   "rows": 16
+  },
+  {
+   "name": "Int.instDecidableEq",
+   "decl_uid": "61bcec358c0500d127d0d68f8c846876",
+   "rows": 16
+  },
+  {
+   "name": "List.Perm.mem_iff",
+   "decl_uid": "3325e8d731dbaa05693c745b3858c9ba",
+   "rows": 16
+  },
+  {
+   "name": "List.eraseIdx",
+   "decl_uid": "e41aaa8569e37f810761961dacf830d4",
+   "rows": 16
+  },
+  {
+   "name": "List.zipWith",
+   "decl_uid": "dfa8e7d956c372996940534f44fce4b6",
+   "rows": 16
+  },
+  {
+   "name": "Nat.Coprime.pow_left",
+   "decl_uid": "e38773617b983d0baf89f6fc97ecaab8",
+   "rows": 16
+  },
+  {
+   "name": "Nat.le_div_iff_mul_le",
+   "decl_uid": "b9ceb0e10869f0677836c4b1386eb758",
+   "rows": 16
+  },
+  {
+   "name": "Nat.lt_of_le_of_lt",
+   "decl_uid": "87fd8b23c07a18765bddbab7e1b8ac9f",
+   "rows": 16
+  },
+  {
+   "name": "Nat.mul_div_cancel_left",
+   "decl_uid": "5fa9f274eeae775ab8c39d01f40ee81d",
+   "rows": 16
+  },
+  {
+   "name": "Nat.pow_le_pow_left",
+   "decl_uid": "e98e93a34dc3338f59424f3417a58337",
+   "rows": 16
+  },
+  {
+   "name": "Nat.zero_lt_of_ne_zero",
+   "decl_uid": "abeb594b1bee92823daeadfd39d326d8",
+   "rows": 16
+  },
+  {
+   "name": "Rat.instSub",
+   "decl_uid": "d94683fc19d47dbbe57a9d1943226982",
+   "rows": 16
+  },
+  {
+   "name": "Std.Commutative.comm",
+   "decl_uid": "f7fdca84d9741819a7310cc2a0fda085",
+   "rows": 16
+  },
+  {
+   "name": "exists_apply_eq_apply",
+   "decl_uid": "cfc3bc0ae9dc8e16bb6356830ec38bf4",
+   "rows": 16
+  },
+  {
+   "name": "ge_iff_le",
+   "decl_uid": "74ecbecb1cd44d30d96d057e60aa8922",
+   "rows": 16
+  },
+  {
+   "name": "imp_not_comm",
+   "decl_uid": "2e2d043bfd82c331b59aecc8e6e6a951",
+   "rows": 16
+  },
+  {
+   "name": "instNatCastNat",
+   "decl_uid": "57034525b8a26ef11e136d98d3fdceac",
+   "rows": 16
+  },
+  {
+   "name": "And.imp_left",
+   "decl_uid": "80e0e278ec6fc97fbe5fde3fe1091d2d",
+   "rows": 15
+  },
+  {
+   "name": "Classical.skolem",
+   "decl_uid": "f15dae5c2a3a7e7b7a2cc8dd10261912",
+   "rows": 15
+  },
+  {
+   "name": "Int.natCast_ne_zero",
+   "decl_uid": "4e56f80f846ea1a2dea0c4ef7cdee0c8",
+   "rows": 15
+  },
+  {
+   "name": "Int.natCast_succ",
+   "decl_uid": "b8e739f15fd82f8fbcf4d2917e2fb891",
+   "rows": 15
+  },
+  {
+   "name": "Int.ofNat_le",
+   "decl_uid": "afd0c369645fd73abb44bedd0296fac1",
+   "rows": 15
+  },
+  {
+   "name": "Int.ofNat_one",
+   "decl_uid": "1b15db2cf1da9e0cd0bc809bc3eb2ca9",
+   "rows": 15
+  },
+  {
+   "name": "List.concat",
+   "decl_uid": "b0f39999d74277657a5c44569194410a",
+   "rows": 15
+  },
+  {
+   "name": "List.length_reverse",
+   "decl_uid": "7ead2e16134c9dfffc4d234a6eed4b85",
+   "rows": 15
+  },
+  {
+   "name": "List.prod_append",
+   "decl_uid": "a9d56ce7ea4b0a9a370bc35eb513d7db",
+   "rows": 15
+  },
+  {
+   "name": "Nat.add_sub_cancel_left",
+   "decl_uid": "afb2fa490397eeeaf85562d6f47b4248",
+   "rows": 15
+  },
+  {
+   "name": "Nat.add_sub_of_le",
+   "decl_uid": "c19563c12994f0d12dbeaba98c9b1279",
+   "rows": 15
+  },
+  {
+   "name": "Nat.exists_eq_add_of_le'",
+   "decl_uid": "bdb2eab697c073f4ed9c87221910cbf7",
+   "rows": 15
+  },
+  {
+   "name": "Nat.pos_of_neZero",
+   "decl_uid": "6b6cbda284fd7ca922f2288f5bf46319",
+   "rows": 15
+  },
+  {
+   "name": "Nat.testBit",
+   "decl_uid": "415e0540b13a24d872bbffd43a8d0916",
+   "rows": 15
+  },
+  {
+   "name": "Rat.instInv",
+   "decl_uid": "6db30f8b5322cfda89ef89b4d15e8ab8",
+   "rows": 15
+  },
+  {
+   "name": "Subtype.instLT",
+   "decl_uid": "7954bd7c2d6246b91860d8c4c668c924",
+   "rows": 15
+  },
+  {
+   "name": "and_and_and_comm",
+   "decl_uid": "757ddcb4a2955896ae0cba1cbe0673e3",
+   "rows": 15
+  },
+  {
+   "name": "apply_dite",
+   "decl_uid": "3bbfa9e4e6473e3c351fdf75fc8f6485",
+   "rows": 15
+  },
+  {
+   "name": "forall_prop_of_true",
+   "decl_uid": "0525cf1bfc686db6c847af9bce538d56",
+   "rows": 15
+  },
+  {
+   "name": "forall₄_congr",
+   "decl_uid": "826def2ee44f30ba0e3a2bde478c8e06",
+   "rows": 15
+  },
+  {
+   "name": "iff_and_self",
+   "decl_uid": "5937addbb4e01b96002a6ed1b3a20b16",
+   "rows": 15
+  },
+  {
+   "name": "instBEqOfDecidableEq",
+   "decl_uid": "1967524312fa4a800c6ac01e960fa191",
+   "rows": 15
+  },
+  {
+   "name": "or_assoc",
+   "decl_uid": "93bccabbf97c80eaf3b4c3339fdb1512",
+   "rows": 15
+  },
+  {
+   "name": "or_congr",
+   "decl_uid": "e4b8fba94b1fa88abbfd695ac947dd58",
+   "rows": 15
+  },
+  {
+   "name": "true_imp_iff",
+   "decl_uid": "7a594bcc2ce642377adb17e843143d6c",
+   "rows": 15
+  },
+  {
+   "name": "Acc.intro",
+   "decl_uid": "7cc89e2b7bc3c73e04c03f6d94727946",
+   "rows": 14
+  },
+  {
+   "name": "Fin.succ_zero_eq_one",
+   "decl_uid": "926cb437ffe463e4ae31d6206e8213aa",
+   "rows": 14
+  },
+  {
+   "name": "Function.uncurry_apply_pair",
+   "decl_uid": "98a55d12da2f734b8a01f92ac6810b90",
+   "rows": 14
+  },
+  {
+   "name": "HEq.symm",
+   "decl_uid": "8b9b32b85bbdef8e1abc533fb32f23cf",
+   "rows": 14
+  },
+  {
+   "name": "Int.cast_id",
+   "decl_uid": "558da182025f5e5d497864ad9b9afcf5",
+   "rows": 14
+  },
+  {
+   "name": "Int.dvd_natAbs",
+   "decl_uid": "e37726846189694e0c6a8ab83fc12fff",
+   "rows": 14
+  },
+  {
+   "name": "Int.natCast_pos",
+   "decl_uid": "d23bb9f53f01bf0c86eee499b81344b4",
+   "rows": 14
+  },
+  {
+   "name": "List.dropWhile",
+   "decl_uid": "3129f8dd56d9b069928bca0b6b9e2f63",
+   "rows": 14
+  },
+  {
+   "name": "List.foldr_cons",
+   "decl_uid": "395a16f024741f8d2a5b090b8474629b",
+   "rows": 14
+  },
+  {
+   "name": "List.recOn",
+   "decl_uid": "fa7de76d07ee0dbb252e7b028b775d28",
+   "rows": 14
+  },
+  {
+   "name": "Nat.add_sub_assoc",
+   "decl_uid": "be4112f3ff7f9485040a46536b1e2105",
+   "rows": 14
+  },
+  {
+   "name": "Nat.coprime_iff_gcd_eq_one",
+   "decl_uid": "55cad8b138da9b2492b6d2450d4ee046",
+   "rows": 14
+  },
+  {
+   "name": "Nat.div_add_mod",
+   "decl_uid": "efd23b485a9d3ed7a7256dc2768e58b6",
+   "rows": 14
+  },
+  {
+   "name": "Nat.div_le_self",
+   "decl_uid": "00214effb682dcc175d53081d9362a43",
+   "rows": 14
+  },
+  {
+   "name": "Nat.eq_zero_of_le_zero",
+   "decl_uid": "b936f36b5ef947da97cb44eee1c9f0f1",
+   "rows": 14
+  },
+  {
+   "name": "Nat.mul_pos",
+   "decl_uid": "1cc87393715355785e88d2c8343c34a0",
+   "rows": 14
+  },
+  {
+   "name": "Nat.ne_of_lt",
+   "decl_uid": "82bcd9afef2ab44f757cdee7ba3f1a09",
+   "rows": 14
+  },
+  {
+   "name": "Nat.one_lt_iff_ne_zero_and_ne_one",
+   "decl_uid": "51349123aaaa1bcb021877136f5f25ad",
+   "rows": 14
+  },
+  {
+   "name": "Nat.sub_lt",
+   "decl_uid": "bb0d0575629b2e7171bdcd57e5569daa",
+   "rows": 14
+  },
+  {
+   "name": "Nat.sub_sub_self",
+   "decl_uid": "4d3f3b6de698cc6a7c7cdc0ceeb69a13",
+   "rows": 14
+  },
+  {
+   "name": "Nat.succ_sub_succ_eq_sub",
+   "decl_uid": "bdbace8f7701fb266b9f6d1fc130bfbc",
+   "rows": 14
+  },
+  {
+   "name": "Option.get",
+   "decl_uid": "94b11f1a15271e78b1fa12d1b5fa3706",
+   "rows": 14
+  },
+  {
+   "name": "Rat.num_divInt_den",
+   "decl_uid": "d36ac363b362f4dd7ab2485bb9fe752f",
+   "rows": 14
+  },
+  {
+   "name": "and_congr_left",
+   "decl_uid": "5f663a809c6bd010297d943d2bdb09c6",
+   "rows": 14
+  },
+  {
+   "name": "decide_eq_true_eq",
+   "decl_uid": "1625b81fba59640ba3fbb241ef10acf3",
+   "rows": 14
+  },
+  {
+   "name": "eq_of_heq",
+   "decl_uid": "f1e2feaf0d9f41d0c2c64e1d1eb81a35",
+   "rows": 14
+  },
+  {
+   "name": "iff_def",
+   "decl_uid": "fccc8ba90c694f9f9ebd869d1bc7cbda",
+   "rows": 14
+  },
+  {
+   "name": "Fin.castSucc_lt_castSucc_iff",
+   "decl_uid": "74d0999b1a5cec7d9502fadfce27da52",
+   "rows": 13
+  },
+  {
+   "name": "Fin.castSucc_lt_iff_succ_le",
+   "decl_uid": "5a27984e7779685984c0e5a1def0811f",
+   "rows": 13
+  },
+  {
+   "name": "Fin.castSucc_lt_succ",
+   "decl_uid": "4b7a4e235ed5acd4b9b72353c2d6b158",
+   "rows": 13
+  },
+  {
+   "name": "Fin.eq_succ_of_ne_zero",
+   "decl_uid": "8f72a9c46d39f55b684995853f3a3bb9",
+   "rows": 13
+  },
+  {
+   "name": "Fin.forall_iff",
+   "decl_uid": "265dde3ee601ad0d4a61da7ece2b3613",
+   "rows": 13
+  },
+  {
+   "name": "Fin.pred_succ",
+   "decl_uid": "0c1d809516e5215297f69916e0b67903",
+   "rows": 13
+  },
+  {
+   "name": "Fin.succ_lt_succ_iff",
+   "decl_uid": "419d72ab01b2c79a33c277c0d9392608",
+   "rows": 13
+  },
+  {
+   "name": "Fin.val_castSucc",
+   "decl_uid": "1d4b700049c12451ca92d2070042dc83",
+   "rows": 13
+  },
+  {
+   "name": "Int.natAbs_eq",
+   "decl_uid": "e62c08aaa9f038415dd827175788a38d",
+   "rows": 13
+  },
+  {
+   "name": "Int.ofNat_lt",
+   "decl_uid": "d0184cc2792fe12f3afc8d506ca60063",
+   "rows": 13
+  },
+  {
+   "name": "LawfulFunctor",
+   "decl_uid": "ad56caf1d8b02d9b659477a5c80ce3cb",
+   "rows": 13
+  },
+  {
+   "name": "List.Lex",
+   "decl_uid": "331b059087b01c9bd22bd4d2dc9875ef",
+   "rows": 13
+  },
+  {
+   "name": "List.Perm.nodup_iff",
+   "decl_uid": "ac5eef1a1086b5833928ee3547242783",
+   "rows": 13
+  },
+  {
+   "name": "List.mem_range",
+   "decl_uid": "bc7aa924af6fc8fe75af775e5cc11e56",
+   "rows": 13
+  },
+  {
+   "name": "Nat.add_sub_cancel'",
+   "decl_uid": "9e730033452c9a09ba35539d221ddfe2",
+   "rows": 13
+  },
+  {
+   "name": "Nat.add_zero",
+   "decl_uid": "33d8c232cf9a3e5396f8aa43f0e59c94",
+   "rows": 13
+  },
+  {
+   "name": "Nat.blt",
+   "decl_uid": "dc54d2565804c24cc7a6c4162089875c",
+   "rows": 13
+  },
+  {
+   "name": "Nat.coprime_comm",
+   "decl_uid": "156eaad55c67ff086ba1ed52de49188b",
+   "rows": 13
+  },
+  {
+   "name": "Nat.div_eq_of_lt",
+   "decl_uid": "734ee9e48b5882833a46395a98fb3b38",
+   "rows": 13
+  },
+  {
+   "name": "Nat.lt_of_succ_lt",
+   "decl_uid": "2f0ae3136191574552cb5d9f25003e44",
+   "rows": 13
+  },
+  {
+   "name": "Nat.mul_div_cancel",
+   "decl_uid": "174b72466e124bb0bc5cd136b9b2ab54",
+   "rows": 13
+  },
+  {
+   "name": "Nat.one_le_pow",
+   "decl_uid": "16ac7ec52f30f705f3b2e31ffe83a80b",
+   "rows": 13
+  },
+  {
+   "name": "Nat.one_mul",
+   "decl_uid": "c99ec1bf5909577560c652853f8164fc",
+   "rows": 13
+  },
+  {
+   "name": "Nat.pow_two",
+   "decl_uid": "ec1180a12ae878d297388114f3cee29b",
+   "rows": 13
+  },
+  {
+   "name": "Nat.sub_eq_zero_iff_le",
+   "decl_uid": "a66dda5c1cfda79d00d2200abfc5c5fe",
+   "rows": 13
+  },
+  {
+   "name": "Option.casesOn",
+   "decl_uid": "e93b5972cdfc6fc61d1a41b00585ecb1",
+   "rows": 13
+  },
+  {
+   "name": "Quot.ind",
+   "decl_uid": "6d021078e8398c607a92c99050f36c96",
+   "rows": 13
+  },
+  {
+   "name": "Relation.TransGen.single",
+   "decl_uid": "6ce51b8b35e876f50f0c9bf8b6a9fc09",
+   "rows": 13
+  },
+  {
+   "name": "Setoid.trans",
+   "decl_uid": "8eb538ede535294e4dbaf82fa6b2e716",
+   "rows": 13
+  },
+  {
+   "name": "Sum.LiftRel",
+   "decl_uid": "2b0c87e4b12df2d82c6e27487b5eae19",
+   "rows": 13
+  },
+  {
+   "name": "Sum.isLeft",
+   "decl_uid": "fefa4ee21bb0f5e1d98e6fd22bb62c20",
+   "rows": 13
+  },
+  {
+   "name": "exists_comm",
+   "decl_uid": "568b4e74fd2287027a90285e7a05136a",
+   "rows": 13
+  },
+  {
+   "name": "forall_eq'",
+   "decl_uid": "1c2b18a22a423effe308a2990024d000",
+   "rows": 13
+  },
+  {
+   "name": "not_and_of_not_left",
+   "decl_uid": "5257762743c83d1f76dbe1a657b2e463",
+   "rows": 13
+  },
+  {
+   "name": "Bool.toNat",
+   "decl_uid": "4e22d2bfa62fd221b7aafaf702b7c717",
+   "rows": 12
+  },
+  {
+   "name": "Eq.substr",
+   "decl_uid": "d582b0aeeaa6700c2240ab58ade2c736",
+   "rows": 12
+  },
+  {
+   "name": "Equivalence.trans",
+   "decl_uid": "3673c387ab42ebb221d0238ece18fa20",
+   "rows": 12
+  },
+  {
+   "name": "Fin.forall_fin_succ",
+   "decl_uid": "e425543b516e3249f91737d22b6975dc",
+   "rows": 12
+  },
+  {
+   "name": "Fin.val_last",
+   "decl_uid": "fdcd15167b54679abe8d9e7aad1eb210",
+   "rows": 12
+  },
+  {
+   "name": "Fin.val_mk",
+   "decl_uid": "b9521e3ad7a7e26221dbf0687d059120",
+   "rows": 12
+  },
+  {
+   "name": "HAppend.hAppend",
+   "decl_uid": "bd3242fdf7977121e5199b978df36496",
+   "rows": 12
+  },
+  {
+   "name": "Iff.refl",
+   "decl_uid": "943e5787f524529daefa0cee38308c7b",
+   "rows": 12
+  },
+  {
+   "name": "Int.ofNat_sub",
+   "decl_uid": "f1dd08727ef34714dfaafa45e1d66d05",
+   "rows": 12
+  },
+  {
+   "name": "LawfulSingleton.insert_empty_eq",
+   "decl_uid": "7d7d192fcc95619a041127d8575a4821",
+   "rows": 12
+  },
+  {
+   "name": "List.Nodup.sublist",
+   "decl_uid": "82cc149cce0a5226e3af7461c9deb878",
+   "rows": 12
+  },
+  {
+   "name": "List.ext_get",
+   "decl_uid": "aac5067d80c1010ba9fea3f287964cbe",
+   "rows": 12
+  },
+  {
+   "name": "List.getLast_mem",
+   "decl_uid": "f216e93f846acb403a16506c7d45a79d",
+   "rows": 12
+  },
+  {
+   "name": "List.length_ofFn",
+   "decl_uid": "a3a031e0d981df9030bc8ba19c8db033",
+   "rows": 12
+  },
+  {
+   "name": "List.range'",
+   "decl_uid": "db81976ba723e15005e236160cadb77f",
+   "rows": 12
+  },
+  {
+   "name": "List.reverse_cons",
+   "decl_uid": "fa59f552e1db89eef0ceb6b75a796240",
+   "rows": 12
+  },
+  {
+   "name": "Monad.toBind",
+   "decl_uid": "2dad8df1df496231b67cee1bed3c7ea3",
+   "rows": 12
+  },
+  {
+   "name": "Nat.add_right_comm",
+   "decl_uid": "92a651530c72e53d17ee93cbf4acb67e",
+   "rows": 12
+  },
+  {
+   "name": "Nat.dvd_gcd",
+   "decl_uid": "4576984d5e395c4609e323393121ef1b",
+   "rows": 12
+  },
+  {
+   "name": "Nat.le_mul_of_pos_left",
+   "decl_uid": "9c35afb73124629f785f99dfa9efc210",
+   "rows": 12
+  },
+  {
+   "name": "Nat.le_one_iff_eq_zero_or_eq_one",
+   "decl_uid": "9f92a4bdb277efbc2b73f39e30fe75d8",
+   "rows": 12
+  },
+  {
+   "name": "Nat.lt_iff_add_one_le",
+   "decl_uid": "c662d070a7a71d38c7d31a2e4a9934f7",
+   "rows": 12
+  },
+  {
+   "name": "Nat.lt_pow_self",
+   "decl_uid": "a4d1c960ec0765ea6f500d9597edac0c",
+   "rows": 12
+  },
+  {
+   "name": "Nat.mod",
+   "decl_uid": "0f08142adb2cb343bd7b5d682846774f",
+   "rows": 12
+  },
+  {
+   "name": "Nat.mod_mod_of_dvd",
+   "decl_uid": "9213c9dcb0fad45204d58b9726d35bbd",
+   "rows": 12
+  },
+  {
+   "name": "Nat.ne_of_gt",
+   "decl_uid": "c24347c68d7965ac96da0df14242e467",
+   "rows": 12
+  },
+  {
+   "name": "Nat.sub_pos_of_lt",
+   "decl_uid": "48b7929351c45f31ff2b68c5202f1432",
+   "rows": 12
+  },
+  {
+   "name": "Nat.sub_self",
+   "decl_uid": "998d6d1f03dbc84ca3c290945082b255",
+   "rows": 12
+  },
+  {
+   "name": "Nat.zero_lt_one",
+   "decl_uid": "51f3c05a64d156f5f23e60aa11d0f892",
+   "rows": 12
+  },
+  {
+   "name": "Option.instMembership",
+   "decl_uid": "2042ee519601e4b64ff6b3ab7ddb0c59",
+   "rows": 12
+  },
+  {
+   "name": "Option.ne_none_iff_exists'",
+   "decl_uid": "1c542c725c7dd1cbc47664c00552f3c3",
+   "rows": 12
+  },
+  {
+   "name": "Ord.compare",
+   "decl_uid": "8dd4011ef730cea3f94856d77e199695",
+   "rows": 12
+  },
+  {
+   "name": "SDiff",
+   "decl_uid": "7e2147e6a28bdb4cc6db37c1a5c323d4",
+   "rows": 12
+  },
+  {
+   "name": "Sum.elim_comp_inr",
+   "decl_uid": "4bf64990db79c3352ce1c95b7d0f66cf",
+   "rows": 12
+  },
+  {
+   "name": "Sum.isRight",
+   "decl_uid": "014b29ac1dd8387b863a2c0bb13f50d5",
+   "rows": 12
+  },
+  {
+   "name": "eq_true",
+   "decl_uid": "9ccffe6833ba8228a5c8e498732544cf",
+   "rows": 12
+  },
+  {
+   "name": "forall₃_congr",
+   "decl_uid": "d55efa75435861af0288409771069b9d",
+   "rows": 12
+  },
+  {
+   "name": "or_and_left",
+   "decl_uid": "acfd4fc7288163dce38e922c84c29f91",
+   "rows": 12
+  },
+  {
+   "name": "Array",
+   "decl_uid": "5a45746167a904c8e9566ca92134ead6",
+   "rows": 11
+  },
+  {
+   "name": "Bind.bind",
+   "decl_uid": "16ad52bab829a68caa08c9d93ff03914",
+   "rows": 11
+  },
+  {
+   "name": "Eq.to_iff",
+   "decl_uid": "9dcae08c9f52084a65879460c3c5190c",
+   "rows": 11
+  },
+  {
+   "name": "Fin.castSucc_zero",
+   "decl_uid": "ee217ab56e8ae9970df24f35d4c6034e",
+   "rows": 11
+  },
+  {
+   "name": "Fin.ne_of_lt",
+   "decl_uid": "b71098b667e60013ee5a320be6eb2240",
+   "rows": 11
+  },
+  {
+   "name": "Fin.succ_ne_zero",
+   "decl_uid": "644deb3490ba2b907fac5c448ef8ac20",
+   "rows": 11
+  },
+  {
+   "name": "Fin.val_one",
+   "decl_uid": "4fbb83d5b9d3eb57ff1f82b8a74c2fa7",
+   "rows": 11
+  },
+  {
+   "name": "HEq.trans",
+   "decl_uid": "a578d36f39f90a6b0dcf504ff3222b60",
+   "rows": 11
+  },
+  {
+   "name": "List.Perm.refl",
+   "decl_uid": "41b7a85e8b0bd4f62ee756ef7c597ed0",
+   "rows": 11
+  },
+  {
+   "name": "List.Sublist.map",
+   "decl_uid": "63e54d4f88ac5c6f00f09e8f51ab5f82",
+   "rows": 11
+  },
+  {
+   "name": "List.concat_eq_append",
+   "decl_uid": "edb43a7ca8372adba8c7c5d760226413",
+   "rows": 11
+  },
+  {
+   "name": "List.getElem_of_mem",
+   "decl_uid": "c267d2f8d6c09bce7729a7d3965f3704",
+   "rows": 11
+  },
+  {
+   "name": "List.instAppend",
+   "decl_uid": "9332c54e899eaa30f346488fa407cb10",
+   "rows": 11
+  },
+  {
+   "name": "List.length_replicate",
+   "decl_uid": "58f57986a2f94d82adfd9fb07361075f",
+   "rows": 11
+  },
+  {
+   "name": "List.pairwise_map",
+   "decl_uid": "8cd817b4bc5dc1ad837f1a3c8c33334c",
+   "rows": 11
+  },
+  {
+   "name": "List.reverse_append",
+   "decl_uid": "575a48b7171e3efc187b21154919e53a",
+   "rows": 11
+  },
+  {
+   "name": "List.singleton_append",
+   "decl_uid": "e7576a43af0cf0d909e65047c4071b6f",
+   "rows": 11
+  },
+  {
+   "name": "List.tail_cons",
+   "decl_uid": "2c193727de5f93d40e97bb9bc375fe21",
+   "rows": 11
+  },
+  {
+   "name": "List.takeWhile",
+   "decl_uid": "9b3ed33f2a7f5942c0589bad18b49800",
+   "rows": 11
+  },
+  {
+   "name": "Nat.Coprime.gcd_eq_one",
+   "decl_uid": "52eb7a7f7ed204ec377f588f22da53ce",
+   "rows": 11
+  },
+  {
+   "name": "Nat.add_mul",
+   "decl_uid": "53f07482adb0f564fcde56504d928d74",
+   "rows": 11
+  },
+  {
+   "name": "Nat.coprime_zero_left",
+   "decl_uid": "3eb29f43da660cf3bd895b259e96c552",
+   "rows": 11
+  },
+  {
+   "name": "Nat.coprime_zero_right",
+   "decl_uid": "30373936aa3519325c5d14a64fc6978c",
+   "rows": 11
+  },
+  {
+   "name": "Nat.div_lt_self",
+   "decl_uid": "210f60dcb60a13cbf56362fd7bef6f3c",
+   "rows": 11
+  },
+  {
+   "name": "Nat.dvd_of_mod_eq_zero",
+   "decl_uid": "f34d2be3df6df35510517822bc9135c2",
+   "rows": 11
+  },
+  {
+   "name": "Nat.instMax",
+   "decl_uid": "a1823781a07f1a3898001799611989be",
+   "rows": 11
+  },
+  {
+   "name": "Nat.le_of_lt",
+   "decl_uid": "fd9eaaeb0b52690f34c382d78ad67d38",
+   "rows": 11
+  },
+  {
+   "name": "Nat.lt_of_lt_of_le",
+   "decl_uid": "733161a69632bd741b1b2fe094e36547",
+   "rows": 11
+  },
+  {
+   "name": "Nat.lt_of_succ_le",
+   "decl_uid": "15ff78eab76816d23616f8a548e7364b",
+   "rows": 11
+  },
+  {
+   "name": "Nat.mul",
+   "decl_uid": "abcbd8bfd3de04dade14097b09a1165d",
+   "rows": 11
+  },
+  {
+   "name": "Nat.mul_le_mul",
+   "decl_uid": "e050fece04c5ec7c0fca586802487de0",
+   "rows": 11
+  },
+  {
+   "name": "Nat.one_le_of_lt",
+   "decl_uid": "4a25d6eaf9b6e8bef10549dd612425ac",
+   "rows": 11
+  },
+  {
+   "name": "Nat.one_pos",
+   "decl_uid": "e37fc0172264ce79b78412398c0ce203",
+   "rows": 11
+  },
+  {
+   "name": "Nat.succ_inj",
+   "decl_uid": "1978510eb925e7858ca5f3a871aa145c",
+   "rows": 11
+  },
+  {
+   "name": "Nat.succ_lt_succ_iff",
+   "decl_uid": "bf6581a6afdc02c7ee597c3d98f21982",
+   "rows": 11
+  },
+  {
+   "name": "One.one",
+   "decl_uid": "1547f763134b243815d23bf16fabef50",
+   "rows": 11
+  },
+  {
+   "name": "Option.forall",
+   "decl_uid": "69f27f085174acd356df0a7ff36b4b4c",
+   "rows": 11
+  },
+  {
+   "name": "PEmpty.elim",
+   "decl_uid": "c464a574945576fc40b27d95e5e8ca9b",
+   "rows": 11
+  },
+  {
+   "name": "Quotient.exists_rep",
+   "decl_uid": "9597812a83e2f40d115a4c73ed57ccad",
+   "rows": 11
+  },
+  {
+   "name": "Rat.reduced",
+   "decl_uid": "f43fbf6045bad5623210c3318656503a",
+   "rows": 11
+  },
+  {
+   "name": "Sigma.ext_iff",
+   "decl_uid": "47fbb1973c4f24ab4786222bbd2a8295",
+   "rows": 11
+  },
+  {
+   "name": "Std.Refl.refl",
+   "decl_uid": "e2a070fe0e7d16a1bf9b8f5906eb96fc",
+   "rows": 11
+  },
+  {
+   "name": "Sum.Lex",
+   "decl_uid": "b780086eb1366658cb7d4b98c05bb18f",
+   "rows": 11
+  },
+  {
+   "name": "cond_true",
+   "decl_uid": "de750648924d608b6626c3cf829f22c9",
+   "rows": 11
+  },
+  {
+   "name": "heq_of_eq",
+   "decl_uid": "c3a6efb1f7de83b1081bf346f80deb19",
+   "rows": 11
+  },
+  {
+   "name": "imp_congr",
+   "decl_uid": "912265aa984aa380ac2d85b56d7fe6af",
+   "rows": 11
+  },
+  {
+   "name": "instDecidableAnd",
+   "decl_uid": "5ee416bf9ed5628412492560f062f0ea",
+   "rows": 11
+  },
+  {
+   "name": "instHAppendOfAppend",
+   "decl_uid": "7f13bb6a3adccf7a031a780a94c387b1",
+   "rows": 11
+  },
+  {
+   "name": "not_or_intro",
+   "decl_uid": "5436f736a84c9ffdb4020b5b00bd2a41",
+   "rows": 11
+  },
+  {
+   "name": "Add.add",
+   "decl_uid": "a3bfc7082a0b8c88c80c0c99f07db873",
+   "rows": 10
+  },
+  {
+   "name": "Eq.recOn",
+   "decl_uid": "30d499b396c64e50ff0f341002488517",
+   "rows": 10
+  },
+  {
+   "name": "Equivalence.refl",
+   "decl_uid": "b750d428214a32f603fc56802c1eca1a",
+   "rows": 10
+  },
+  {
+   "name": "Equivalence.symm",
+   "decl_uid": "15e89f7fdec000a3bbc12c1db89bdd73",
+   "rows": 10
+  },
+  {
+   "name": "Fin.forall_fin_two",
+   "decl_uid": "adebcac0c86f53be4b88013c66ca2ba4",
+   "rows": 10
+  },
+  {
+   "name": "Fin.instGetElemFinVal",
+   "decl_uid": "60b09cfee96ee259b6911c01d3b428e3",
+   "rows": 10
+  },
+  {
+   "name": "Fin.val_castLE",
+   "decl_uid": "930ca2a1f3606f57e4478214a39dec38",
+   "rows": 10
+  },
+  {
+   "name": "Function.HasLeftInverse.injective",
+   "decl_uid": "cc42345e3531c8cc0f2f8c1d0b7e04aa",
+   "rows": 10
+  },
+  {
+   "name": "Int.eq_ofNat_of_zero_le",
+   "decl_uid": "8d44f4f47b0fae2d9d256f41526bc512",
+   "rows": 10
+  },
+  {
+   "name": "Int.gcd_dvd_left",
+   "decl_uid": "f5bf43f7773035ab9222d0378fd68d8e",
+   "rows": 10
+  },
+  {
+   "name": "Int.gcd_dvd_right",
+   "decl_uid": "b15d004af836cb7b064620802b9b06bd",
+   "rows": 10
+  },
+  {
+   "name": "Int.lt_add_one_iff",
+   "decl_uid": "567276263b3e78af4c73d0e470a4915e",
+   "rows": 10
+  },
+  {
+   "name": "Int.natAbs_ne_zero",
+   "decl_uid": "56abaf5406c296ecd20e6dc5713915e0",
+   "rows": 10
+  },
+  {
+   "name": "InvImage",
+   "decl_uid": "43aaaa26cce734275dcd02622b4c9ecf",
+   "rows": 10
+  },
+  {
+   "name": "List.attach",
+   "decl_uid": "2cb0cc5339657ad72fd996a940085d93",
+   "rows": 10
+  },
+  {
+   "name": "List.find?",
+   "decl_uid": "99349a2ec735c9ce9d67aca468f25ae5",
+   "rows": 10
+  },
+  {
+   "name": "List.foldl_append",
+   "decl_uid": "4bbe2beacce81fbc41f40d8c426e32bd",
+   "rows": 10
+  },
+  {
+   "name": "List.getElem?_eq_getElem",
+   "decl_uid": "14847e4603edbccf17ff4cc5432cb497",
+   "rows": 10
+  },
+  {
+   "name": "List.length_range",
+   "decl_uid": "a80baa2e961a5dc88ed5b8134925fcf0",
+   "rows": 10
+  },
+  {
+   "name": "List.pairwise_iff_getElem",
+   "decl_uid": "21e34cb5cd64304059c8798f4d70c00a",
+   "rows": 10
+  },
+  {
+   "name": "List.take_append_drop",
+   "decl_uid": "f49f4f7304db369a0a8e11fc4c6fe5f9",
+   "rows": 10
+  },
+  {
+   "name": "Mul.mul",
+   "decl_uid": "55d2334ed250b74bac4126099e3eab4d",
+   "rows": 10
+  },
+  {
+   "name": "Nat.add_succ_sub_one",
+   "decl_uid": "e2d607750728f210054bdb55425ef16f",
+   "rows": 10
+  },
+  {
+   "name": "Nat.decLe",
+   "decl_uid": "61484931b8457c093dfb9a3fa8cf16a7",
+   "rows": 10
+  },
+  {
+   "name": "Nat.div_lt_iff_lt_mul",
+   "decl_uid": "f44e7e0a672f5c102f87e0e0e96bdc20",
+   "rows": 10
+  },
+  {
+   "name": "Nat.le_succ_of_le",
+   "decl_uid": "6f2952c70dd6f30dc9984bfaaf7f5681",
+   "rows": 10
+  },
+  {
+   "name": "Nat.le_trans",
+   "decl_uid": "13efa95b8f41ae453f95375eeba97e12",
+   "rows": 10
+  },
+  {
+   "name": "Nat.mod_zero",
+   "decl_uid": "56fcbb287b1a299b78a48575f77b7704",
+   "rows": 10
+  },
+  {
+   "name": "Nat.not_dvd_of_pos_of_lt",
+   "decl_uid": "1830a98a21813727c42f80985bbdd536",
+   "rows": 10
+  },
+  {
+   "name": "Nat.one_lt_pow",
+   "decl_uid": "d0e5f53f9cd5374220bac05cfff65b74",
+   "rows": 10
+  },
+  {
+   "name": "Nat.one_ne_zero",
+   "decl_uid": "20a309584e8ff07f310b819dbad72e59",
+   "rows": 10
+  },
+  {
+   "name": "Nat.pow_le_pow_right",
+   "decl_uid": "0502c6e0b2cd4ab953b5ef00cd3acf60",
+   "rows": 10
+  },
+  {
+   "name": "Nat.sub_add_comm",
+   "decl_uid": "507c4804d4831b9feb8e6cb31b0ddfc8",
+   "rows": 10
+  },
+  {
+   "name": "Nat.sub_eq_zero_of_le",
+   "decl_uid": "b93448fafc94ae748fe7cb1e1c453896",
+   "rows": 10
+  },
+  {
+   "name": "Nat.two_mul",
+   "decl_uid": "604f223becdf94d1b9880a74684577cc",
+   "rows": 10
+  },
+  {
+   "name": "Nat.zero_mul",
+   "decl_uid": "52da2380938ab7497b381a05da2d2dca",
+   "rows": 10
+  },
+  {
+   "name": "Or.intro_right",
+   "decl_uid": "ad1b1374fc6647f8fcb9074d1b644017",
+   "rows": 10
+  },
+  {
+   "name": "PLift.up",
+   "decl_uid": "8aaf44cc949f47fe6f0d79a03595dbee",
+   "rows": 10
+  },
+  {
+   "name": "Std.Asymm",
+   "decl_uid": "f9192b821c292dd2a16933d352afd66e",
+   "rows": 10
+  },
+  {
+   "name": "Sum.elim_comp_inl",
+   "decl_uid": "30e42f919d65ac7b528aa9f355104a0d",
+   "rows": 10
+  },
+  {
+   "name": "WellFounded.apply",
+   "decl_uid": "6a62867b38450dbfa442a219fc9f3fb0",
+   "rows": 10
+  },
+  {
+   "name": "exists₂_congr",
+   "decl_uid": "b081d0b2f271cd687948d937026a55f2",
+   "rows": 10
+  },
+  {
+   "name": "iff_true_intro",
+   "decl_uid": "c54835d2b4329106008ce358eb908c21",
+   "rows": 10
+  },
+  {
+   "name": "not_not_intro",
+   "decl_uid": "27c7075fdb3f906008ba7097f6543eb8",
+   "rows": 10
+  },
+  {
+   "name": "Char",
+   "decl_uid": "b7daf3cdb4f3202d0d46cc81a158876c",
+   "rows": 9
+  },
+  {
+   "name": "Decidable.em",
+   "decl_uid": "ffcf16ffb967e811ca1c83b8efa2ead7",
+   "rows": 9
+  },
+  {
+   "name": "False.rec",
+   "decl_uid": "3dd06ebabb6804ec050d760c5e07efb7",
+   "rows": 9
+  },
+  {
+   "name": "Fin.exists_iff",
+   "decl_uid": "d1541479c1d3983dc6b5c60a9931cab4",
+   "rows": 9
+  },
+  {
+   "name": "Fin.is_le",
+   "decl_uid": "6002ca0576198b7df19d29957c3faa07",
+   "rows": 9
+  },
+  {
+   "name": "Fin.pos",
+   "decl_uid": "030b96a5c646dd2259ed486590b0f796",
+   "rows": 9
+  },
+  {
+   "name": "Fin.sub_val_of_le",
+   "decl_uid": "565e303ce4c6baacbe093c78301a7503",
+   "rows": 9
+  },
+  {
+   "name": "Int.natAbs_eq_zero",
+   "decl_uid": "9bbb296f318ca2d12149f47f954f5fa9",
+   "rows": 9
+  },
+  {
+   "name": "Int.natAbs_of_nonneg",
+   "decl_uid": "16d2c29f52186ae7df919575d7b6cb9d",
+   "rows": 9
+  },
+  {
+   "name": "Int.natCast_ediv",
+   "decl_uid": "c8423cfa2682e343a75eaf48d55e4b6c",
+   "rows": 9
+  },
+  {
+   "name": "Int.natCast_pow",
+   "decl_uid": "99f5b179841a09ec0d9cf150a1169f8d",
+   "rows": 9
+  },
+  {
+   "name": "Int.negOfNat_eq",
+   "decl_uid": "0dcc2f3a11c08e2b52b42dde5b6a9dd3",
+   "rows": 9
+  },
+  {
+   "name": "Int.ofNat_dvd",
+   "decl_uid": "be08299885fce9b1407fb875f66dbd41",
+   "rows": 9
+  },
+  {
+   "name": "Int.ofNat_inj",
+   "decl_uid": "b6a098e8b328b76aa76debd8aef48a56",
+   "rows": 9
+  },
+  {
+   "name": "Int.toNat_natCast",
+   "decl_uid": "fccbaa87778de774104649432c1a5176",
+   "rows": 9
+  },
+  {
+   "name": "LawfulApplicative.map_pure",
+   "decl_uid": "e576caa4ab01dd42c7e5b5efacc927be",
+   "rows": 9
+  },
+  {
+   "name": "List.Perm.append",
+   "decl_uid": "58ee8ed4330d0dc5dd4a0ae07baae28f",
+   "rows": 9
+  },
+  {
+   "name": "List.Perm.length_eq",
+   "decl_uid": "b5709dc853d274e9fb83e8e536bded5b",
+   "rows": 9
+  },
+  {
+   "name": "List.Perm.swap",
+   "decl_uid": "8a7e6aac866231dcb3b2ce0994831051",
+   "rows": 9
+  },
+  {
+   "name": "List.get_eq_getElem",
+   "decl_uid": "2fcf71594a7cdd6d7ff4b15bf973178d",
+   "rows": 9
+  },
+  {
+   "name": "List.mem_iff_get",
+   "decl_uid": "7362059bf06bc58d219cd57ea9638f75",
+   "rows": 9
+  },
+  {
+   "name": "List.mem_map_of_mem",
+   "decl_uid": "4d8465d21af84745d7bafa29dec2b85f",
+   "rows": 9
+  },
+  {
+   "name": "List.mem_of_mem_tail",
+   "decl_uid": "c580cc3362fef8f45f53be9b52d3f890",
+   "rows": 9
+  },
+  {
+   "name": "List.mem_reverse",
+   "decl_uid": "61898a32d37e0f06bca29c785b9a919e",
+   "rows": 9
+  },
+  {
+   "name": "List.reverseAux",
+   "decl_uid": "2546e60675e2e00f9ef693d59664cb61",
+   "rows": 9
+  },
+  {
+   "name": "List.take_of_length_le",
+   "decl_uid": "dbfe13a4cee3558c1090373aaf2d35da",
+   "rows": 9
+  },
+  {
+   "name": "List.take_prefix",
+   "decl_uid": "f79a3442bc21614e8d53744767d63cbf",
+   "rows": 9
+  },
+  {
+   "name": "List.zipIdx",
+   "decl_uid": "e7d3832739de5f3f9f7c13098a4d5d5d",
+   "rows": 9
+  },
+  {
+   "name": "Nat.Coprime.coprime_dvd_left",
+   "decl_uid": "23ef7911578e6a4bac1ac6c17fbd02ba",
+   "rows": 9
+  },
+  {
+   "name": "Nat.Coprime.dvd_of_dvd_mul_left",
+   "decl_uid": "a04607d9638b90cdd1527088acf17432",
+   "rows": 9
+  },
+  {
+   "name": "Nat.Coprime.mul_dvd_of_dvd_of_dvd",
+   "decl_uid": "bf8fd4a69a2d9a8e623dee012cd17bab",
+   "rows": 9
+  },
+  {
+   "name": "Nat.add_mod",
+   "decl_uid": "7ea35f3f742d73bd3602adde92f7c33a",
+   "rows": 9
+  },
+  {
+   "name": "Nat.decidable_dvd",
+   "decl_uid": "5299972707d4488f7ffec22935ce4517",
+   "rows": 9
+  },
+  {
+   "name": "Nat.div_div_eq_div_mul",
+   "decl_uid": "282ecc002b2bd2c743b360fad4f7b61c",
+   "rows": 9
+  },
+  {
+   "name": "Nat.dvd_lcm_left",
+   "decl_uid": "9763d3cc7b97a279bb468a62c9fe76c2",
+   "rows": 9
+  },
+  {
+   "name": "Nat.dvd_lcm_right",
+   "decl_uid": "a582b3c9465ac80b656669fb2501a95e",
+   "rows": 9
+  },
+  {
+   "name": "Nat.exists_eq_add_one_of_ne_zero",
+   "decl_uid": "fdc3d8200c1704e27133d58037b66bee",
+   "rows": 9
+  },
+  {
+   "name": "Nat.gcd_comm",
+   "decl_uid": "176f294de45248fc8739debf1079f633",
+   "rows": 9
+  },
+  {
+   "name": "Nat.mul_add",
+   "decl_uid": "904f30f03c92145d38e5457f65888d3d",
+   "rows": 9
+  },
+  {
+   "name": "Nat.mul_ne_zero",
+   "decl_uid": "da84c45c4b1cdc1be64f4c239856485e",
+   "rows": 9
+  },
+  {
+   "name": "Nat.one_lt_succ_succ",
+   "decl_uid": "ffda1f332c5c75b24d1ab3ca7888948e",
+   "rows": 9
+  },
+  {
+   "name": "Nat.one_lt_two",
+   "decl_uid": "61f58c55b5aee77c26c013cdf5834a0f",
+   "rows": 9
+  },
+  {
+   "name": "Nat.pos_of_dvd_of_pos",
+   "decl_uid": "68f07c42fccd60b0922a8f22e4ec4861",
+   "rows": 9
+  },
+  {
+   "name": "Nat.pow",
+   "decl_uid": "7ccb1bf7ca6e628a77222eed544a8287",
+   "rows": 9
+  },
+  {
+   "name": "Nat.pred_lt",
+   "decl_uid": "88ecc02bb424973378bf9faacfd9299c",
+   "rows": 9
+  },
+  {
+   "name": "Nat.sub_sub",
+   "decl_uid": "aee8cc32e87c675b2311b8f45a1aa36a",
+   "rows": 9
+  },
+  {
+   "name": "Option.map_map",
+   "decl_uid": "43708434cd923e43fbd86f2a1bf74174",
+   "rows": 9
+  },
+  {
+   "name": "Or.by_cases",
+   "decl_uid": "fb3f2912db6b8aec53009a90eb77dd54",
+   "rows": 9
+  },
+  {
+   "name": "Or.intro_left",
+   "decl_uid": "40dea81382989bc9f6a35624960a6dcf",
+   "rows": 9
+  },
+  {
+   "name": "PSigma",
+   "decl_uid": "5a4453ff99cdf68b8e41989729d118fc",
+   "rows": 9
+  },
+  {
+   "name": "Pi.instInhabited",
+   "decl_uid": "2bef8e3593cd31132a28a806a7202361",
+   "rows": 9
+  },
+  {
+   "name": "Prod.map_fst",
+   "decl_uid": "fa87490c4cef7f8fc115058248ff41ab",
+   "rows": 9
+  },
+  {
+   "name": "Prod.map_snd",
+   "decl_uid": "510bbc3fbfa04e8f0721c00660db4777",
+   "rows": 9
+  },
+  {
+   "name": "Quot.lift",
+   "decl_uid": "6340960e428a76f56c9e808208d6f099",
+   "rows": 9
+  },
+  {
+   "name": "Quotient.inductionOn₃",
+   "decl_uid": "69703f05b1f0d7c52a1694222dbbfc81",
+   "rows": 9
+  },
+  {
+   "name": "Quotient.lift",
+   "decl_uid": "a63b13f07a1e82fd661eadbfaa7b6ae2",
+   "rows": 9
+  },
+  {
+   "name": "Std.Total.total",
+   "decl_uid": "060359ced556e7c9e74f770abc43d844",
+   "rows": 9
+  },
+  {
+   "name": "String",
+   "decl_uid": "14fb344db70591f8fcd505a38f887a59",
+   "rows": 9
+  },
+  {
+   "name": "Subrelation.wf",
+   "decl_uid": "3126391d3dfba7e40ddb9cca1887a028",
+   "rows": 9
+  },
+  {
+   "name": "Sum.casesOn",
+   "decl_uid": "5dc9f27da6f7436e04d0d1b832abc95d",
+   "rows": 9
+  },
+  {
+   "name": "Zero.zero",
+   "decl_uid": "08715ae7eda071f23061b6d24aa09498",
+   "rows": 9
+  },
+  {
+   "name": "cond_false",
+   "decl_uid": "ea866ef3ed3526f9760b273232b1f1f3",
+   "rows": 9
+  },
+  {
+   "name": "dite_false",
+   "decl_uid": "4cf7a8ec6c0eb39d09da3303941383d4",
+   "rows": 9
+  },
+  {
+   "name": "exists_eq_left'",
+   "decl_uid": "2eaf51ee9c101d5edf35122f0522425f",
+   "rows": 9
+  },
+  {
+   "name": "exists_eq_right_right",
+   "decl_uid": "b19a52e3c899a42e7c381b120e80a320",
+   "rows": 9
+  },
+  {
+   "name": "forall_imp",
+   "decl_uid": "17081f1738b002ecabc749c9f8a52f4b",
+   "rows": 9
+  },
+  {
+   "name": "imp_congr_right",
+   "decl_uid": "f8cb9a39d6aa8a8e5196970e44a52e6a",
+   "rows": 9
+  },
+  {
+   "name": "instPowNat",
+   "decl_uid": "b53ecbbbf5c96b069da68079296f45f4",
+   "rows": 9
+  },
+  {
+   "name": "or_iff_right_of_imp",
+   "decl_uid": "03a0db20f85fe5f5ee35e4795120f28d",
+   "rows": 9
+  },
+  {
+   "name": "Exists.casesOn",
+   "decl_uid": "57db2ec1224f5544719392691510859e",
+   "rows": 8
+  },
+  {
+   "name": "Fin.cast_mk",
+   "decl_uid": "480500f363dd52d40f943d975ebf31e0",
+   "rows": 8
+  },
+  {
+   "name": "Fin.le_rfl",
+   "decl_uid": "90ebf948b83c9ab0bee51f1097d97ca8",
+   "rows": 8
+  },
+  {
+   "name": "Fin.val_add",
+   "decl_uid": "78722b5a471e886bb496fdcb5acb8a4f",
+   "rows": 8
+  },
+  {
+   "name": "Fin.val_lt_last",
+   "decl_uid": "309eeec39ebf522914d437b98ad571b1",
+   "rows": 8
+  },
+  {
+   "name": "Function.uncurry_curry",
+   "decl_uid": "c4ef37c93d908fedbae5240cab23335b",
+   "rows": 8
+  },
+  {
+   "name": "Int.dvd_iff_emod_eq_zero",
+   "decl_uid": "d9b07a03fde46ac8f895b37e6b728b0a",
+   "rows": 8
+  },
+  {
+   "name": "Int.emod_emod_of_dvd",
+   "decl_uid": "68b10b1954d483b9d877c76e8dfa5927",
+   "rows": 8
+  },
+  {
+   "name": "Int.natAbs_pow",
+   "decl_uid": "013752179b0e818bcc68a373566148c7",
+   "rows": 8
+  },
+  {
+   "name": "Int.natCast_eq_zero",
+   "decl_uid": "92b4ccd64f70e57776ef76df887063b8",
+   "rows": 8
+  },
+  {
+   "name": "LawfulMonad.bind_assoc",
+   "decl_uid": "c80a460294e04907fde92d00c2b87865",
+   "rows": 8
+  },
+  {
+   "name": "List.Pairwise.nil",
+   "decl_uid": "09a7b394e600aa1a5784bc2a0fa9eb72",
+   "rows": 8
+  },
+  {
+   "name": "List.Perm.subset",
+   "decl_uid": "1d00a15fbcee56e3b56dbd61eb699d05",
+   "rows": 8
+  },
+  {
+   "name": "List.Sublist.refl",
+   "decl_uid": "63c6adae45e8848122e8223a73de4f15",
+   "rows": 8
+  },
+  {
+   "name": "List.countP",
+   "decl_uid": "c8617002db2151a7ac4fa87d33415bcb",
+   "rows": 8
+  },
+  {
+   "name": "List.count_eq_zero_of_not_mem",
+   "decl_uid": "c47bfe569ec2cb87189fcb0904184922",
+   "rows": 8
+  },
+  {
+   "name": "List.filterMap",
+   "decl_uid": "511a32d4b73830c0f515729722352015",
+   "rows": 8
+  },
+  {
+   "name": "List.flatMap_cons",
+   "decl_uid": "7c63606694ff75993c436c28827d128d",
+   "rows": 8
+  },
+  {
+   "name": "List.foldl_cons",
+   "decl_uid": "32c9e02b0587fb4f8c007cd6793ae468",
+   "rows": 8
+  },
+  {
+   "name": "List.foldr_map",
+   "decl_uid": "877d8333fe84727588090afdff58ce66",
+   "rows": 8
+  },
+  {
+   "name": "List.getLast_cons",
+   "decl_uid": "26411102635712e0469a258e924ce3b7",
+   "rows": 8
+  },
+  {
+   "name": "List.length_eq_one_iff",
+   "decl_uid": "9ef7ae573e14e7102f51d63c503ef84e",
+   "rows": 8
+  },
+  {
+   "name": "List.mapIdx",
+   "decl_uid": "7f0124ae1c8dea0a806bf5df2dacd9e1",
+   "rows": 8
+  },
+  {
+   "name": "List.map_id",
+   "decl_uid": "f8a5c5df3cae76c74b22b92d268c2f8f",
+   "rows": 8
+  },
+  {
+   "name": "List.map_ofFn",
+   "decl_uid": "6baf7c6ed22f73a36b6a97182ff47e63",
+   "rows": 8
+  },
+  {
+   "name": "List.perm_append_comm",
+   "decl_uid": "8e86062bf494288f01b3fbce0b8227a2",
+   "rows": 8
+  },
+  {
+   "name": "List.perm_ext_iff_of_nodup",
+   "decl_uid": "4406673da40565cf345a2ad160b99b8d",
+   "rows": 8
+  },
+  {
+   "name": "List.perm_iff_count",
+   "decl_uid": "c899d27ef50f04c56d94886ce5f9f2f2",
+   "rows": 8
+  },
+  {
+   "name": "List.reverse_perm",
+   "decl_uid": "3e709a2e66625e2b723b313e835fa68b",
+   "rows": 8
+  },
+  {
+   "name": "Nat.Coprime.dvd_of_dvd_mul_right",
+   "decl_uid": "213560e98abdffba48a6732f1dacb4da",
+   "rows": 8
+  },
+  {
+   "name": "Nat.add_le_add",
+   "decl_uid": "80f0660a4c0a3b719b4424f8347c09f6",
+   "rows": 8
+  },
+  {
+   "name": "Nat.add_le_add_iff_left",
+   "decl_uid": "19f711389a478e40f40c47d738b94d6b",
+   "rows": 8
+  },
+  {
+   "name": "Nat.add_lt_add_left",
+   "decl_uid": "dc40e913cb8f826a112a0fab169a1e2a",
+   "rows": 8
+  },
+  {
+   "name": "Nat.add_mul_div_left",
+   "decl_uid": "234b10b8d5d73e493c8275198bc34792",
+   "rows": 8
+  },
+  {
+   "name": "Nat.add_right_cancel_iff",
+   "decl_uid": "cb066b82c27fb74c175e44bd4eb0749c",
+   "rows": 8
+  },
+  {
+   "name": "Nat.div_dvd_of_dvd",
+   "decl_uid": "ead0b632d8ad00a1e1ccf37514860173",
+   "rows": 8
+  },
+  {
+   "name": "Nat.dvd_add_iff_right",
+   "decl_uid": "50a9c281d07b986a8cd734f8eb48eb52",
+   "rows": 8
+  },
+  {
+   "name": "Nat.lcm_ne_zero",
+   "decl_uid": "cb51f94bc89b186724276ad8fa6b2ac2",
+   "rows": 8
+  },
+  {
+   "name": "Nat.lt_of_sub_eq_succ",
+   "decl_uid": "97acbbd32e506bf49d150e49a52c28c5",
+   "rows": 8
+  },
+  {
+   "name": "Nat.mod_le",
+   "decl_uid": "4c09da98e5a85a690ba9471ca5835ccb",
+   "rows": 8
+  },
+  {
+   "name": "Nat.mul_div_assoc",
+   "decl_uid": "4bf461c67c21355ff31f3e930c552d71",
+   "rows": 8
+  },
+  {
+   "name": "Nat.mul_div_le",
+   "decl_uid": "6ecf2e9c1c0e822abe11b5c966d11fa4",
+   "rows": 8
+  },
+  {
+   "name": "Nat.mul_mod",
+   "decl_uid": "3b05edd1100786cb475c5349a0598bb9",
+   "rows": 8
+  },
+  {
+   "name": "Nat.sub_one_add_one",
+   "decl_uid": "a87a647cff0ea26dd1b18446c83f3d50",
+   "rows": 8
+  },
+  {
+   "name": "Nat.succ_sub",
+   "decl_uid": "ae7eab488e5c4528891dc7d30cc5af9c",
+   "rows": 8
+  },
+  {
+   "name": "Nat.zero_lt_two",
+   "decl_uid": "2f75f92595b0173321be07646b7472c1",
+   "rows": 8
+  },
+  {
+   "name": "Option.bind_eq_some_iff",
+   "decl_uid": "bb626b4d52c691944a82f03b33fab403",
+   "rows": 8
+  },
+  {
+   "name": "Option.some_ne_none",
+   "decl_uid": "e51c43621c769b05146ad6d500246694",
+   "rows": 8
+  },
+  {
+   "name": "PProd.fst",
+   "decl_uid": "4f0a5ef77e4f2cbe7f31b1c0ff41800b",
+   "rows": 8
+  },
+  {
+   "name": "Prod.Lex",
+   "decl_uid": "05b0c26c44ae64af2e37739b1880ad08",
+   "rows": 8
+  },
+  {
+   "name": "Rat.instNeg",
+   "decl_uid": "6daafaf6752c42b72e4a3f682024ad80",
+   "rows": 8
+  },
+  {
+   "name": "Rat.mk_eq_divInt",
+   "decl_uid": "b8fc0bb5399262d46f0c4226a6a97b4a",
+   "rows": 8
+  },
+  {
+   "name": "Seq.seq",
+   "decl_uid": "3c97ca7a0e8cdb4a564a0597e79abc48",
+   "rows": 8
+  },
+  {
+   "name": "Sigma.ext",
+   "decl_uid": "7a4a826dbadd335497b6fb62ef411c29",
+   "rows": 8
+  },
+  {
+   "name": "SizeOf.sizeOf",
+   "decl_uid": "1958d2c8c32a1d3df9ee5483502791dc",
+   "rows": 8
+  },
+  {
+   "name": "Std.Associative.assoc",
+   "decl_uid": "fbb5782f22eb433e6c2899129938ff24",
+   "rows": 8
+  },
+  {
+   "name": "cast_eq",
+   "decl_uid": "3bb11ac32261eff4e58c56c8f40f7305",
+   "rows": 8
+  },
+  {
+   "name": "dite_true",
+   "decl_uid": "7beeb5d85700deb8b4e89fd11c030320",
+   "rows": 8
+  },
+  {
+   "name": "eq_self",
+   "decl_uid": "e6f32a1d391a22abb0b67e5e0c459362",
+   "rows": 8
+  },
+  {
+   "name": "exists_eq_or_imp",
+   "decl_uid": "6c65bf5aeda1902f9f41bcf623580aad",
+   "rows": 8
+  },
+  {
+   "name": "forall₅_congr",
+   "decl_uid": "a5246d148063344f9cc91745f17d02ca",
+   "rows": 8
+  },
+  {
+   "name": "instNatPowNat",
+   "decl_uid": "4722d9325edcb63d3b96e79151fed658",
+   "rows": 8
+  },
+  {
+   "name": "ne_self_iff_false",
+   "decl_uid": "ba5c0725322b77a304a561c8678b04d5",
+   "rows": 8
+  },
+  {
+   "name": "not_and'",
+   "decl_uid": "ddaeef52c46ee27f444854833742da69",
+   "rows": 8
+  },
+  {
+   "name": "not_and_of_not_right",
+   "decl_uid": "8df22aa46f04d9057193dbced521bb8e",
+   "rows": 8
+  },
+  {
+   "name": "npowRec",
+   "decl_uid": "44e933362f72193c1598eced317dffb8",
+   "rows": 8
+  },
+  {
+   "name": "of_eq_true",
+   "decl_uid": "ad5d33bb39d16e3ea37137ef2ce24cf3",
+   "rows": 8
+  },
+  {
+   "name": "or_iff_left_iff_imp",
+   "decl_uid": "3bac189578000eb0378e436361f597ac",
+   "rows": 8
+  },
+  {
+   "name": "Bool.not_eq_true",
+   "decl_uid": "2be6439f703fdc2edc2a0eae2daebb08",
+   "rows": 7
+  },
+  {
+   "name": "Fin.addCases_right",
+   "decl_uid": "0d25f0cf6ebfadf9aabf0a6588233bb5",
+   "rows": 7
+  },
+  {
+   "name": "Fin.castAdd_zero",
+   "decl_uid": "50a8ae1d003a9c5650731a0129644354",
+   "rows": 7
+  },
+  {
+   "name": "Fin.castSucc_lt_last",
+   "decl_uid": "cccf6742435bb8bad27b25f218e15d15",
+   "rows": 7
+  },
+  {
+   "name": "Fin.getElem_fin",
+   "decl_uid": "796e2929f3e1c109bf182704bf0b3bf2",
+   "rows": 7
+  },
+  {
+   "name": "Fin.induction",
+   "decl_uid": "4ea8f8563aa6990a7c95b41cad99d30c",
+   "rows": 7
+  },
+  {
+   "name": "Fin.ne_of_gt",
+   "decl_uid": "8486789db59a517127ba8c73c97281ce",
+   "rows": 7
+  },
+  {
+   "name": "Fin.pos'",
+   "decl_uid": "1cbe080efd8de48188208423874c0479",
+   "rows": 7
+  },
+  {
+   "name": "Fin.pos_iff_ne_zero",
+   "decl_uid": "52a3e944cf083778b5df5c5663dfce9e",
+   "rows": 7
+  },
+  {
+   "name": "Fin.succ_castSucc",
+   "decl_uid": "1a26307e67c3bc9829600d7fe94cdd58",
+   "rows": 7
+  },
+  {
+   "name": "Fin.succ_le_succ_iff",
+   "decl_uid": "0ba747eae62e05eea785ffac65f095e1",
+   "rows": 7
+  },
+  {
+   "name": "Fin.val_cast",
+   "decl_uid": "7a076068f5d2813728b2d54d544b8375",
+   "rows": 7
+  },
+  {
+   "name": "Fin.val_inj",
+   "decl_uid": "89128de8ae9d782782098eb828ee6315",
+   "rows": 7
+  },
+  {
+   "name": "Int.add_one_le_iff",
+   "decl_uid": "e4fcb13fdbbb1701f37defcb7e7670cd",
+   "rows": 7
+  },
+  {
+   "name": "Int.emod_add_mul_ediv",
+   "decl_uid": "7c46f64faf6e821418f95b83cdfff70e",
+   "rows": 7
+  },
+  {
+   "name": "Int.emod_eq_of_lt",
+   "decl_uid": "d483631d63912b2115eb0f2b932a2212",
+   "rows": 7
+  },
+  {
+   "name": "Int.emod_lt_of_pos",
+   "decl_uid": "1b84c5ec28998dea1c1951098e278048",
+   "rows": 7
+  },
+  {
+   "name": "Int.gcd_natCast_natCast",
+   "decl_uid": "58ac41e5a6862ed1a47f07d26dac0a81",
+   "rows": 7
+  },
+  {
+   "name": "Int.instMax",
+   "decl_uid": "041388b517a68ee67f9ebcc16bd168fd",
+   "rows": 7
+  },
+  {
+   "name": "Int.lcm",
+   "decl_uid": "037538e2cd0fa38880891cd3f56e9908",
+   "rows": 7
+  },
+  {
+   "name": "Int.mul",
+   "decl_uid": "7eda097eefca3ee04e9f72b3a67c4586",
+   "rows": 7
+  },
+  {
+   "name": "Int.mul_emod",
+   "decl_uid": "44f6281b9a61d45395d732a0f5e5e482",
+   "rows": 7
+  },
+  {
+   "name": "Int.ofNat_ne_zero",
+   "decl_uid": "368ce41ca742dd1732a2fb43cb3cfda5",
+   "rows": 7
+  },
+  {
+   "name": "Int.sign_eq_one_of_pos",
+   "decl_uid": "712bdf42cb529b01817fb492ab821b08",
+   "rows": 7
+  },
+  {
+   "name": "Int.sub_eq_add_neg",
+   "decl_uid": "2d49390971cbe281e5f6371346a2c2d3",
+   "rows": 7
+  },
+  {
+   "name": "LawfulMonad.pure_bind",
+   "decl_uid": "285a7e97068c475692ce3b6bc3b86a13",
+   "rows": 7
+  },
+  {
+   "name": "List.Pairwise.map",
+   "decl_uid": "c170f588759f5eece6203b9a1b0b83ac",
+   "rows": 7
+  },
+  {
+   "name": "List.Sublist.cons_cons",
+   "decl_uid": "eccf8e157dd9db32692211c684b3a243",
+   "rows": 7
+  },
+  {
+   "name": "List.Sublist.length_le",
+   "decl_uid": "e0d399697a1a2da08dac1629d5387f97",
+   "rows": 7
+  },
+  {
+   "name": "List.Sublist.trans",
+   "decl_uid": "fd3e556acaa96252bddfcc8995df2f50",
+   "rows": 7
+  },
+  {
+   "name": "List.eq_nil_iff_forall_not_mem",
+   "decl_uid": "8e6847bcb5a7dee2d3272fe20ff81d1d",
+   "rows": 7
+  },
+  {
+   "name": "List.flatMap_map",
+   "decl_uid": "45fe03237b542687aed2ee9dbe9178b3",
+   "rows": 7
+  },
+  {
+   "name": "List.getD_eq_getElem?_getD",
+   "decl_uid": "fa7c41b99b247da8f73d2bd32ea536b1",
+   "rows": 7
+  },
+  {
+   "name": "List.head_mem",
+   "decl_uid": "0a441d2b2f42dcb853d521dfd62b082c",
+   "rows": 7
+  },
+  {
+   "name": "List.insert_of_mem",
+   "decl_uid": "012ac6e4e5314502395228fc8f53caf2",
+   "rows": 7
+  },
+  {
+   "name": "List.map_flatMap",
+   "decl_uid": "3df64a9ff9dbc137f9f47ee4123f1196",
+   "rows": 7
+  },
+  {
+   "name": "List.mem_flatMap",
+   "decl_uid": "21bee240bf23f41aab8e94c49b5c5194",
+   "rows": 7
+  },
+  {
+   "name": "List.mergeSort",
+   "decl_uid": "6d46d266c248921d4525e2dbaeeb895e",
+   "rows": 7
+  },
+  {
+   "name": "List.nodup_finRange",
+   "decl_uid": "e50d97d5d4890a070dcc7afa4c835f0b",
+   "rows": 7
+  },
+  {
+   "name": "List.nodup_range'",
+   "decl_uid": "e008fa20a2b9a4fb0dbbf44527d78416",
+   "rows": 7
+  },
+  {
+   "name": "List.replicate_succ",
+   "decl_uid": "988e976cff56dc69772e5b6352c135fd",
+   "rows": 7
+  },
+  {
+   "name": "List.zip",
+   "decl_uid": "cc88960d3a50e6c00299b6e7a8cf53cd",
+   "rows": 7
+  },
+  {
+   "name": "Nat.add",
+   "decl_uid": "4f6a744d53522c307219d452385c6688",
+   "rows": 7
+  },
+  {
+   "name": "Nat.add_eq_zero_iff",
+   "decl_uid": "51e43ea6ae544ece6f79a7bbc329aae9",
+   "rows": 7
+  },
+  {
+   "name": "Nat.add_le_add_left",
+   "decl_uid": "21ff0295d50e198f7c76039e7b3e0ed1",
+   "rows": 7
+  },
+  {
+   "name": "Nat.add_left_cancel",
+   "decl_uid": "3128c949b04379b03ad06cace0d26d34",
+   "rows": 7
+  },
+  {
+   "name": "Nat.add_mod_right",
+   "decl_uid": "5a1556306afd87ef77f7bb151a44446b",
+   "rows": 7
+  },
+  {
+   "name": "Nat.add_one_ne_zero",
+   "decl_uid": "f1e00d7b6a3ebab3622c951e6d53ff2b",
+   "rows": 7
+  },
+  {
+   "name": "Nat.add_sub_add_right",
+   "decl_uid": "e8fc1ed2d4b3585a4528099e35488f54",
+   "rows": 7
+  },
+  {
+   "name": "Nat.blt_eq",
+   "decl_uid": "fdc1cbe9cbc6d4abfbcf72d3674ab6dc",
+   "rows": 7
+  },
+  {
+   "name": "Nat.div_eq_of_eq_mul_left",
+   "decl_uid": "2e5dadbc5c8a6de47c2b22f590d1f439",
+   "rows": 7
+  },
+  {
+   "name": "Nat.dvd_mul_right",
+   "decl_uid": "0074fa0c86314ab13862db36c6663761",
+   "rows": 7
+  },
+  {
+   "name": "Nat.dvd_refl",
+   "decl_uid": "8274259c0bc9269c2dabe95054b49a90",
+   "rows": 7
+  },
+  {
+   "name": "Nat.gcd_eq_right",
+   "decl_uid": "5fe33c9e25deac30f29f10756f9ada97",
+   "rows": 7
+  },
+  {
+   "name": "Nat.gcd_pos_of_pos_left",
+   "decl_uid": "12866655226ef3adbc2f0d7325c372b8",
+   "rows": 7
+  },
+  {
+   "name": "Nat.le.dest",
+   "decl_uid": "4c78c038f9eb9df47cc766cdeecd68c8",
+   "rows": 7
+  },
+  {
+   "name": "Nat.le_antisymm",
+   "decl_uid": "7f0847c0fe054b5c7993622ca9417e40",
+   "rows": 7
+  },
+  {
+   "name": "Nat.le_mul_self",
+   "decl_uid": "0f30169a27887a6762884b792a8e5d86",
+   "rows": 7
+  },
+  {
+   "name": "Nat.le_of_ble_eq_true",
+   "decl_uid": "8b7ec41b623bf99516227b9de6c84196",
+   "rows": 7
+  },
+  {
+   "name": "Nat.lt_succ_of_lt",
+   "decl_uid": "5f74ac5560b7c7b1e48d2f85b793bc06",
+   "rows": 7
+  },
+  {
+   "name": "Nat.mod_add_mod",
+   "decl_uid": "0b6592836f08ca388b7be1fce120e95e",
+   "rows": 7
+  },
+  {
+   "name": "Nat.mod_self",
+   "decl_uid": "79e09259f1ca216d6cce8ec588ee94a1",
+   "rows": 7
+  },
+  {
+   "name": "Nat.mul_sub_left_distrib",
+   "decl_uid": "16e977e8a038c026adf4b03dfd16d085",
+   "rows": 7
+  },
+  {
+   "name": "Nat.ne_zero_iff_zero_lt",
+   "decl_uid": "c9902728dde1c0d156be77a6e09829f1",
+   "rows": 7
+  },
+  {
+   "name": "Nat.not_lt_zero",
+   "decl_uid": "b16513717710b1c28923a9fef22c3dac",
+   "rows": 7
+  },
+  {
+   "name": "Nat.pow_lt_pow_iff_right",
+   "decl_uid": "2e9ec9015c8fb5086bb91132db24292d",
+   "rows": 7
+  },
+  {
+   "name": "Nat.pred_eq_sub_one",
+   "decl_uid": "e401362b419309c0013f7495129f37cb",
+   "rows": 7
+  },
+  {
+   "name": "Nat.sub_le_iff_le_add",
+   "decl_uid": "272a1f8d48dcc0c8551dd288f12fef09",
+   "rows": 7
+  },
+  {
+   "name": "Nat.sub_le_sub_right",
+   "decl_uid": "782c90ef903f4d3941206d1cb4b469e1",
+   "rows": 7
+  },
+  {
+   "name": "Nat.succ.inj",
+   "decl_uid": "c64ce0ccd0c2bf810f2bc9cf63528804",
+   "rows": 7
+  },
+  {
+   "name": "Nat.succ_add_eq_add_succ",
+   "decl_uid": "9362a9b928b1f5e0c88bef2d996c591e",
+   "rows": 7
+  },
+  {
+   "name": "Nat.succ_ne_self",
+   "decl_uid": "b6d3530fabd1b28961413a4f5ddd4fea",
+   "rows": 7
+  },
+  {
+   "name": "Nat.succ_succ_ne_one",
+   "decl_uid": "8ae9af32dd4afd56ea8acbb2f9f6dd95",
+   "rows": 7
+  },
+  {
+   "name": "Nat.zero_ne_add_one",
+   "decl_uid": "77d015e8c9b6adca20e2109b0b1f8c07",
+   "rows": 7
+  },
+  {
+   "name": "Nat.zero_sub",
+   "decl_uid": "1c7d356ff1069a7d186e7d53dd8fe9ed",
+   "rows": 7
+  },
+  {
+   "name": "Ne.irrefl",
+   "decl_uid": "873735d6a9938c8d8f47a2e1bceb30b6",
+   "rows": 7
+  },
+  {
+   "name": "Option.isSome_iff_exists",
+   "decl_uid": "a92071454c3b1de554a8bfbf19e3fab3",
+   "rows": 7
+  },
+  {
+   "name": "Or.rec",
+   "decl_uid": "ce398f7363a57983784e0927aa46271e",
+   "rows": 7
+  },
+  {
+   "name": "PProd.snd",
+   "decl_uid": "67d1c10e1220738ec96732d3b5b663ac",
+   "rows": 7
+  },
+  {
+   "name": "Rat.den_pos",
+   "decl_uid": "bc45e62ce54ed40b240f29b4f7cd37cd",
+   "rows": 7
+  },
+  {
+   "name": "Rat.divInt_eq_div",
+   "decl_uid": "fecf0943f248e48732ad9e8bd44c2d15",
+   "rows": 7
+  },
+  {
+   "name": "Rat.instPowNat",
+   "decl_uid": "fa37efad9e31b381220a1af3b3b21608",
+   "rows": 7
+  },
+  {
+   "name": "Rat.mk'",
+   "decl_uid": "a79d72da81a15be353af319719c5c271",
+   "rows": 7
+  },
+  {
+   "name": "Rat.num_nonneg",
+   "decl_uid": "f7c4f0c6804005ea870a552d073de9a4",
+   "rows": 7
+  },
+  {
+   "name": "Sum.forall",
+   "decl_uid": "3bd0f446646d352bdf858e6e293e5d8f",
+   "rows": 7
+  },
+  {
+   "name": "Sum.inl_ne_inr",
+   "decl_uid": "ddc418865d8475ecab27e44891b68e11",
+   "rows": 7
+  },
+  {
+   "name": "Sum.inr_ne_inl",
+   "decl_uid": "f3d0957cbb7cd8b635c61ccc2f9e3197",
+   "rows": 7
+  },
+  {
+   "name": "and_not_self_iff",
+   "decl_uid": "40b9d8095954bc1f60e0cb90aa5c6cee",
+   "rows": 7
+  },
+  {
+   "name": "and_right_comm",
+   "decl_uid": "c5447c3e373d57013385694d6611b453",
+   "rows": 7
+  },
+  {
+   "name": "cast_heq",
+   "decl_uid": "c2aafa1d75e10762ffd1e185022456af",
+   "rows": 7
+  },
+  {
+   "name": "instInhabitedOption",
+   "decl_uid": "ec5939335abb4d85ea38f124a9d0effb",
+   "rows": 7
+  },
+  {
+   "name": "instMinNat",
+   "decl_uid": "f79cf770956a978630bd71d19537ed3c",
+   "rows": 7
+  },
+  {
+   "name": "Acc.recOn",
+   "decl_uid": "b74801b727459857ae5032ffce2538d7",
+   "rows": 6
+  },
+  {
+   "name": "And.comm",
+   "decl_uid": "62308484f8bbe23763c4799ced7bf5f3",
+   "rows": 6
+  },
+  {
+   "name": "And.elim",
+   "decl_uid": "0184110b7d177920b718d65745bb3b83",
+   "rows": 6
+  },
+  {
+   "name": "Append",
+   "decl_uid": "4a84ad8f079778c734c97a2943f44f7d",
+   "rows": 6
+  },
+  {
+   "name": "Array.size",
+   "decl_uid": "22b2f47211d62e41b924e1a7dbb7f422",
+   "rows": 6
+  },
+  {
+   "name": "BitVec",
+   "decl_uid": "19c5e198a7e0fa402675cd1de9dcba29",
+   "rows": 6
+  },
+  {
+   "name": "Bool.not_false",
+   "decl_uid": "a20d3b5a0a09467b905df6432782b5a1",
+   "rows": 6
+  },
+  {
+   "name": "Bool.not_true",
+   "decl_uid": "446ec05aed445bbda41c68b6a4689182",
+   "rows": 6
+  },
+  {
+   "name": "Coe.coe",
+   "decl_uid": "ce0e9d3828ab641705f0989849fb0d87",
+   "rows": 6
+  },
+  {
+   "name": "Empty.elim",
+   "decl_uid": "bae8ecc4de403ad5de6f655c71a928f7",
+   "rows": 6
+  },
+  {
+   "name": "Equivalence.mk",
+   "decl_uid": "0da31a6f7ee53f14be58b6ca54996ac3",
+   "rows": 6
+  },
+  {
+   "name": "Fin.addCases_left",
+   "decl_uid": "c7c49cd2a517e8b1abe932d3bad219cf",
+   "rows": 6
+  },
+  {
+   "name": "Fin.castSucc_succ",
+   "decl_uid": "9f46313b7a6f5b9f294b7e940a5da97a",
+   "rows": 6
+  },
+  {
+   "name": "Fin.eta",
+   "decl_uid": "eecc28a11a3325ddc1a263e846e9d706",
+   "rows": 6
+  },
+  {
+   "name": "Fin.le_of_lt",
+   "decl_uid": "b6273e8bd039a5a35c6c1d97d28a616c",
+   "rows": 6
+  },
+  {
+   "name": "Fin.lt_of_le_of_lt",
+   "decl_uid": "5a3ef27ab1ab735c721bc7b905974408",
+   "rows": 6
+  },
+  {
+   "name": "Fin.mk.injEq",
+   "decl_uid": "d035295fa1d85d7c794c2ab5745a875d",
+   "rows": 6
+  },
+  {
+   "name": "Fin.mk_one",
+   "decl_uid": "d2c446f991e29fcf48e7ea0c816d51b1",
+   "rows": 6
+  },
+  {
+   "name": "Fin.ofNat",
+   "decl_uid": "47fa21ad75b6563b08aedbc7073cecb0",
+   "rows": 6
+  },
+  {
+   "name": "Fin.succ_last",
+   "decl_uid": "06a8207d150d89af678729ed1870f56d",
+   "rows": 6
+  },
+  {
+   "name": "Fin.succ_pos",
+   "decl_uid": "f405310cbae92dbbb6ec9438bf488496",
+   "rows": 6
+  },
+  {
+   "name": "Fin.zero_eta",
+   "decl_uid": "11c2b5e4d812c5b9bbfd8b3e6e6ab4a2",
+   "rows": 6
+  },
+  {
+   "name": "Function.Injective.ne_iff'",
+   "decl_uid": "4072e124fcb0f637973d6916711d5b94",
+   "rows": 6
+  },
+  {
+   "name": "Functor.map_map",
+   "decl_uid": "089c576497346706220e1b7b9b860609",
+   "rows": 6
+  },
+  {
+   "name": "Int.ediv_neg",
+   "decl_uid": "ce8428854efd97010473fa3c7c6e8b5a",
+   "rows": 6
+  },
+  {
+   "name": "Int.gcd_comm",
+   "decl_uid": "5de7b77393a20e3d3c2cd0124d33c122",
+   "rows": 6
+  },
+  {
+   "name": "Int.mul_ediv_cancel_left",
+   "decl_uid": "b851194e72d97bd4dc28f29b189cf38c",
+   "rows": 6
+  },
+  {
+   "name": "Int.natCast_ne_zero_iff_pos",
+   "decl_uid": "7d43cbc334372665f4ebc6d2d3a13fc8",
+   "rows": 6
+  },
+  {
+   "name": "Int.natCast_one",
+   "decl_uid": "63a7ffc26b49a377aa6c0c9d4fc523df",
+   "rows": 6
+  },
+  {
+   "name": "Inter",
+   "decl_uid": "6500ec7eae59959c8368719be45a104c",
+   "rows": 6
+  },
+  {
+   "name": "LawfulFunctor.id_map",
+   "decl_uid": "ecd31cb615532187ce27559b9980e6e7",
+   "rows": 6
+  },
+  {
+   "name": "LawfulMonad.bind_pure_comp",
+   "decl_uid": "0c1522346944deedb1c8b80ea07be9bd",
+   "rows": 6
+  },
+  {
+   "name": "List.Mem.head",
+   "decl_uid": "3c1054129ecad2e84c026ae91da9c22e",
+   "rows": 6
+  },
+  {
+   "name": "List.countP_eq_length_filter",
+   "decl_uid": "f511bcf7401b35b2f9f21e5811ef13c1",
+   "rows": 6
+  },
+  {
+   "name": "List.count_append",
+   "decl_uid": "f1e810e7e5cfd611c6fe3df6728757ec",
+   "rows": 6
+  },
+  {
+   "name": "List.drop_drop",
+   "decl_uid": "e05802d88d67b5614d7e677fe596f8d7",
+   "rows": 6
+  },
+  {
+   "name": "List.eq_of_mem_replicate",
+   "decl_uid": "33a89455a15732ce43c6956e0d8fb3b6",
+   "rows": 6
+  }
+ ]
+}

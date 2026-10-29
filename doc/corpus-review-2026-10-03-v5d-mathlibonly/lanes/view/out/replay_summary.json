@@ -1,0 +1,96 @@
+{
+ "replay_first_match": {
+  "duplicate": 85,
+  "emitted": 157996,
+  "gold_over_k_max": 364,
+  "gold_unrenderable": 3385,
+  "proof_over_ly": 777,
+  "spelled_outside_reference": 595,
+  "status:elab_failed": 61,
+  "status:not_written": 67276,
+  "status:refused": 1463,
+  "target_over_lt": 22159
+ },
+ "build_stats": {
+  "identity": true,
+  "n_anon_as_text": 1334336,
+  "n_anon_refs": 1334336,
+  "n_emitted": 157996,
+  "n_rows": 254161,
+  "n_slot_truncated": 53486,
+  "n_tactic_inexact": 815,
+  "n_tactic_spans": 210432,
+  "refusals": {
+   "duplicate": 85,
+   "gold_over_k_max": 364,
+   "gold_unrenderable": 3385,
+   "proof_over_ly": 777,
+   "spelled_outside_reference": 595,
+   "status:elab_failed": 61,
+   "status:not_written": 67276,
+   "status:refused": 1463,
+   "target_over_lt": 22159
+  },
+  "spelled_shapes": {
+   "aesop_rule": 6,
+   "autoparam_tactic": 1,
+   "by_ascription": 1,
+   "notation_front": 319,
+   "unrecorded": 577
+  },
+  "written": {
+   "alias:pointer": 63,
+   "field_notation:pointer": 241875,
+   "leading_dot:pointer": 6129,
+   "term:pointer": 2216097
+  }
+ },
+ "replay_stats": {
+  "n_rows": 254161,
+  "n_emitted": 157996,
+  "refusals": {
+   "duplicate": 85,
+   "gold_over_k_max": 364,
+   "gold_unrenderable": 3385,
+   "proof_over_ly": 777,
+   "spelled_outside_reference": 595,
+   "status:elab_failed": 61,
+   "status:not_written": 67276,
+   "status:refused": 1463,
+   "target_over_lt": 22159
+  },
+  "identity": true,
+  "written": {
+   "alias:pointer": 63,
+   "field_notation:pointer": 241875,
+   "leading_dot:pointer": 6129,
+   "term:pointer": 2216097
+  },
+  "n_slot_truncated": 53486,
+  "n_tactic_spans": 210432,
+  "n_tactic_inexact": 815,
+  "n_anon_refs": 1334336,
+  "n_anon_as_text": 1334336,
+  "spelled_shapes": {
+   "aesop_rule": 6,
+   "autoparam_tactic": 1,
+   "by_ascription": 1,
+   "notation_front": 319,
+   "unrecorded": 577
+  }
+ },
+ "rows": 254161,
+ "stats_equal": {
+  "n_rows": true,
+  "n_emitted": true,
+  "refusals": true,
+  "identity": true,
+  "written": true,
+  "n_slot_truncated": true,
+  "n_tactic_spans": true,
+  "n_tactic_inexact": true,
+  "n_anon_refs": true,
+  "n_anon_as_text": true,
+  "spelled_shapes": true
+ }
+}

@@ -1,0 +1,38 @@
+[
+ {
+  "id": "GAP-M2-036",
+  "severity": "major",
+  "state": "open-measured-at-S43d",
+  "blocks": [],
+  "summary": "LEAN RECORDS NO REFERENCE AT FIVE SYNTACTIC POSITIONS, so the database keeps the constant named there as plain text, outside every reference span, and Article 1 fails at the database level. The positions: an aesop rule clause (`aesop (add simp foo)`: aesop resolves the rule name itself); a simp discharger's argument (`simp (disch := grind [foo])`, elaborated inside simp); the type T of `(by tac : T)`, and of `‹T›`, which is `(by assumption : T)`; and a pattern's type ascription (`have ⟨x, (_ : T)⟩ := …`). A SIXTH, found on the v5d FLT pilot: an alternative of `first | rfl | (simp [foo])` after one that succeeded, which Lean never elaborates at all (1 row, 7 names). Neither the info trees nor `.ilean` carry these, so the elab pass, which takes occurrences only from info-tree nodes, cannot see them and sources.py's `.ilean` bijection does not break. NC-11 sees them. On the compliance subset's database: 22 of the 26 hits that survive the checker's syntax rules, in 17 of 8,355 rows.",
+  "found_at": "S43d",
+  "found_by": "NC-11 (tests/compliance/test_database.py) over the compliance subset's database cdba51ab, all rows",
+  "evidence": "[m] node1 2026-10-01, the compliance release mathlib-compliance-cdba51ab8e0c2090, an --all-rows database bundle (8,355 rows). NC-11 hits: 224 before the checker's syntax rules, 26 after, in 21 rows. By shape: aesop_rule 14 (11 rows), discharger_arg 1, by_ascription 4 (2 rows), assumption_type 2, pattern_ascription 1; notation_front 3 (GAP-M2-037); autoparam_tactic 1 (GAP-M2-038). Probe, Lean v4.33.1 core only: `.ilean` records `foo` in `(fun n => bar n : ∀ n, foo n)` and not in `(by intro n; exact bar n : ∀ n, foo n)`, not in `(_ : foo m)` of a `have ⟨…⟩` pattern, and not `Inhabited` in `‹Inhabited Nat›`. FLT pilot (database-82615b25…, 837 ok rows): 4 `‹T›` hits in 2 rows, and 6 hits in the unrun second alternative of a `first` in Def_AlgebraicGeometry_ModulesPushforwardRestrict. The repaired elab resolves all 7 identifiers there: `eqToHom_op` too, which needs the file's `open`.",
+  "test": "tests/compliance/test_database.py::test_database_no_constant_is_spelled_outside_a_reference (xfail strict) · tests/compliance/test_database.py::test_database_every_constant_spelled_outside_a_reference_is_a_recorded_gap · tests/unit/test_view_build.py::test_a_row_spelling_a_constant_outside_every_reference_is_refused_with_its_gap_shape",
+  "fix": "Repaired in scmd-bench 4c7f449; it reaches a database with its next build, not B-7, because it moves the elab stage's key. The elab pass walks each declaration's syntax. An identifier that no info node accounts for is resolved with Lean's own resolver in the declaration's scope, and becomes an occurrence of provenance `syntax`: a node of the syntax tree, never a text match. Measured on the compliance subset rebuilt with it (database 43a60b63…): NC-11's GAP-M2-036 hits went 22 → 0. The gold oracle accepted all 5,172 rows of an ms16k view; 12 of the former gap rows are among them, their aesop, `grind` and pattern pointers resolved through `scmdb rowcheck`'s `U` records. Until a database carries the repair, the view refuses such rows (`spelled_outside_reference`)."
+ },
+ {
+  "id": "GAP-M2-037",
+  "severity": "minor",
+  "state": "open-measured-at-S43d",
+  "blocks": [],
+  "summary": "A NOTATION'S SPAN SITS ON ITS SHORTEST TOKEN, NOT ON THE NOTATION. scmd-bench's render pass gives each delaborator position one span: the shortest trimmed text carrying the tag (`lean/scmd-export/ScmdExport/Render.lean`, the `best` map). When every token of a multi-token notation carries the head constant's tag, the shortest token is arbitrary: `,` in `C(x₀, x₁)`, `{` in a structure instance, `]` in `→L[R]`. The notation's front token then lies outside every span. The view keeps notation as text, so what the model reads is unchanged. But the span no longer says where its notation is, and a lexical reader takes `HasMFDerivAt[` for the name `HasMFDerivAt`: 3 NC-11 hits in 3 rows of the compliance subset.",
+  "found_at": "S43d",
+  "found_by": "NC-11 (tests/compliance/test_database.py) over the compliance subset's database cdba51ab, all rows",
+  "evidence": "[m] node1 2026-10-01: `ContinuousMap.Homotopy.symm_trans`'s statement `{x₂ x₃ x₄ : C(x₀, x₁)}` carries the notation span [90, 91), the `,`; 101 NC-11 hits were `C(`, read correctly once the checker applied Lean's rule that an application needs whitespace before its argument (`#check Nat.succ(1)` stops at the `(`).",
+  "test": "tests/compliance/test_database.py::test_database_no_constant_is_spelled_outside_a_reference (xfail strict)",
+  "fix": "Repaired in scmd-bench 4c7f449, for the next database build. A notation's position keeps every minimal span, one per token: `C(`, `,` and `)`. RESIDUAL, measured on the compliance subset rebuilt with it: mathlib's manifold notation (`HasMFDerivAt[s] f x f'`, `mfderiv[s]`) is printed by its own delaborator, which tags none of its tokens. Its constant is hidden, so no span can be kept: 3 rows of 8,355, which the view refuses."
+ },
+ {
+  "id": "GAP-M2-038",
+  "severity": "minor",
+  "state": "open-measured-at-S43d",
+  "blocks": [],
+  "summary": "AN AUTO-PARAMETER'S TACTIC IN A STATEMENT IS UNSPANNED. `(h : P := by apply Function.surjInv_eq …)` stores its tactic as Syntax inside the type, not as an Expr. The delaborator therefore prints it untagged, and the render records no span for a constant it names: 1 hit in 1 row of the compliance subset (`Algebra.Presentation.naive_toGenerators`). The tactic's own first token is a keyword (`cat_disch`, 27 hits before the checker's rules), and it is read as one.",
+  "found_at": "S43d",
+  "found_by": "NC-11 (tests/compliance/test_database.py) over the compliance subset's database cdba51ab, all rows",
+  "evidence": "[m] node1 2026-10-01, as GAP-M2-036",
+  "test": "tests/compliance/test_database.py::test_database_no_constant_is_spelled_outside_a_reference (xfail strict)",
+  "fix": "Repaired in scmd-bench 4c7f449, for the next database build. The render gives each identifier of an auto-parameter's tactic a synthetic position and a `TermInfo`, when it resolves uniquely in the declaration's namespace, so the formatter tags it like a head. On the compliance subset rebuilt with it, NC-11's GAP-M2-038 hit went 1 → 0. Until a database carries the repair, the view refuses the row."
+ }
+]

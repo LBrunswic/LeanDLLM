@@ -1,0 +1,102 @@
+{
+ "refused_empty_err": 127,
+ "internal_constants_with_render": 9,
+ "c653": {
+  "name": "Absorbent.submodule_eq_top",
+  "Set_in_kernel_type": false,
+  "text": "{x₀ : Type u_1} {x₁ : Type u_3}\n  [NontriviallyNormedField.{u_1} x₀] [AddCommGroup.{u_3} x₁] [Module.{u_1, u_3} x₀ x₁]\n  {x₂ : Submodule.{u_1, u_3} x₀ x₁} (h₀ : Absorbent.{u_1, u_3} x₀ (↑x₂ : Set.{u_3} x₁)) :\n  Eq.{u_3 + 1} x₂ Top.top.{u_3}"
+ },
+ "row490": {
+  "name": "AbstractMeasure.contractFst_apply",
+  "text": "{x₀ : Type u_1} {x₁ : Type u_2} {x₂ : Type u_3}\n  [TopologicalSpace x₀] [TopologicalSpace x₁] [CommRing x₂] [TopologicalSpace x₂]\n  [IsTopologicalRing x₂] (x₃ : AbstractMeasure x₀ x₂ x₂) (x₄ : C(x₀ × x₁, x₂)) (x₅ : x₁) :\n  ((AbstractMeasure.contractFst x₃) x₄) x₅ =\n    x₃\n      { toFun := fun (x₆ : x₀) ↦ x₄ (x₆, x₅),\n        continuous_toFun := AbstractMeasure.contractFst_apply._proof_3 x₄ x₅ }",
+  "spans_internal": [
+   "AbstractMeasure.contractFst_apply._proof_3"
+  ],
+  "spans_not_in_refs": [
+   "AbstractMeasure.contractFst_apply._proof_3"
+  ],
+  "kernel_has": [
+   "AbstractMeasure",
+   "AbstractMeasure.contractFst",
+   "AbstractMeasure.contractFst_apply._proof_3",
+   "AbstractMeasure.instAddCommGroup",
+   "AbstractMeasure.instFunLikeContinuousMap",
+   "AbstractMeasure.instModule",
+   "AddCommGroup.toAddCommMonoid",
+   "AddCommMonoid.toAddMonoid",
+   "Algebra.id",
+   "Algebra.to_smulCommClass",
+   "CommRing",
+   "CommRing.toCommSemiring",
+   "CommRing.toNonUnitalCommRing",
+   "CommRing.toRing",
+   "CommSemiring.toSemiring",
+   "ContinuousMap",
+   "ContinuousMap.instAddCommMonoidOfContinuousAdd",
+   "ContinuousMap.instFunLike",
+   "ContinuousMap.instSMulCommClass",
+   "ContinuousMap.mk",
+   "ContinuousMap.module",
+   "ContinuousMul.to_continuousSMul",
+   "DFunLike.coe",
+   "Distrib.toMul",
+   "DistribMulAction.toMulAction",
+   "Eq",
+   "IsSemitopologicalRing.toIsSemitopologicalSemiring",
+   "IsSemitopologicalRing.toIsTopologicalAddGroup",
+   "IsSemitopologicalSemiring.toContinuousAdd",
+   "IsSemitopologicalSemiring.toSeparatelyContinuousMul",
+   "IsTopologicalRing",
+   "IsTopologicalRing.toIsSemitopologicalRing",
+   "IsTopologicalRing.toIsTopologicalSemiring",
+   "IsTopologicalSemiring.toContinuousMul",
+   "LinearMap",
+   "LinearMap.addCommMonoid",
+   "LinearMap.instFunLike",
+   "LinearMap.module",
+   "Module.toDistribMulAction",
+   "Monoid.toSemigroup",
+   "MulAction.toSemigroupAction",
+   "NonUnitalCommRing.toNonUnitalNonAssocCommRing",
+   "NonUnitalNonAssocCommRing.toNonUnitalNonAssocRing",
+   "NonUnitalNonAssocRing.toNonUnitalNonAssocSemiring",
+   "Prod",
+   "Prod.mk",
+   "Ring.toAddCommGroup",
+   "RingHom.id",
+   "SemigroupAction.toSMul",
+   "Semiring.toAddCommMonoid",
+   "Semiring.toModule",
+   "Semiring.toMonoid",
+   "Semiring.toNonAssocSemiring",
+   "SeparatelyContinuousMul.to_continuousSMul",
+   "TopologicalSpace",
+   "instDistribOfSemiring",
+   "instTopologicalSpaceProd"
+  ]
+ },
+ "row1336": {
+  "name": "AddCircle.coe_zero",
+  "text": "{x₀ : Type u_1} [AddCommGroup.{u_1} x₀] (x₁ : x₀) :\n  Eq.{u_1 + 1} (↑(0 : x₀) : HasQuotient.Quotient.{u_1, u_1} x₀ (AddSubgroup.zmultiples.{u_1} x₁))\n    (0 : AddCircle.{u_1} x₁)",
+  "spans_internal": [],
+  "spans_not_in_refs": [
+   "HasQuotient.Quotient"
+  ],
+  "kernel_has": [
+   "AddCircle",
+   "AddCommGroup",
+   "AddCommGroup.toAddGroup",
+   "AddCommGroup.toDivisionAddCommMonoid",
+   "AddSubgroup.zmultiples",
+   "Eq",
+   "NegZeroClass.toZero",
+   "OfNat.ofNat",
+   "QuotientAddGroup.Quotient.addCommGroup",
+   "QuotientAddGroup.mk",
+   "SubNegZeroMonoid.toNegZeroClass",
+   "SubtractionCommMonoid.toSubtractionMonoid",
+   "SubtractionMonoid.toSubNegZeroMonoid",
+   "Zero.toOfNat0"
+  ]
+ }
+}

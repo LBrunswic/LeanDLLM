@@ -1,0 +1,2068 @@
+{
+ "by_role": {
+  "Mathlib": {
+   "checked": 102,
+   "ok": 0,
+   "pinned": 102
+  }
+ },
+ "by_status": {
+  "checked": 102
+ },
+ "database_id": "258bae4d0f4e1d057e86bbacedf579c0f75c05ba05e2ff64134e086686c11316",
+ "failures": {
+  "rejected:elab_error": 102
+ },
+ "format": "scmd-view-oracle/1",
+ "gold_render_oracle_frac": 0.0,
+ "lean": {
+  "modules_failed": [],
+  "modules_retried": [],
+  "modules_with_errors": [],
+  "n_modules": 82,
+  "n_requests": 102,
+  "oracle": "/home/jiaming/scmd/v5d-ml/scmd-bench/lean/scmd-oracle/.lake/build/bin/scmd-oracle",
+  "scmd_bench": "/home/jiaming/scmd/v5d-ml/scmd-bench",
+  "scmd_bench_commit": "3fe533fc84570d745747e3a096ffa83163f0738e",
+  "spec": "/home/jiaming/scmd/v5d-ml/spec.toml",
+  "status": {
+   "elab_error": 102
+  },
+  "wall_s": 15.1
+ },
+ "n_checked": 102,
+ "n_ok": 0,
+ "n_pinned": 102,
+ "pairs": [
+  {
+   "const_id": 502,
+   "detail": "Invalid field `_root_`: The environment does not contain `Int._root_`, so it is not possible to project the field `_root_` from an expression\n  ⌊?m.263 / |x₂| • x₁⌋\nof type `ℤ`",
+   "full_name": "AbsoluteValue.exists_partition_int",
+   "lean": "elab_error",
+   "module": "Mathlib.NumberTheory.ClassNumber.AdmissibleAbs",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": [
+    [
+     "proof",
+     1270,
+     1272,
+     "LT.lt.le"
+    ]
+   ]
+  },
+  {
+   "const_id": 39459,
+   "detail": "Invalid field `_root_`: The environment does not contain `Units._root_`, so it is not possible to project the field `_root_` from an expression\n  x₁⁻¹\nof type `(ArithmeticFunction x₀)ˣ`",
+   "full_name": "ArithmeticFunction.isUnit_iff_isUnit_apply_one",
+   "lean": "elab_error",
+   "module": "Mathlib.NumberTheory.ArithmeticFunction.Defs",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": []
+  },
+  {
+   "const_id": 140639,
+   "detail": "Invalid field `_root_`: The environment does not contain `Function._root_`, so it is not possible to project the field `_root_` from an expression\n  x₂ᶜ\nof type `CofiniteTopology x₀ → Prop`",
+   "full_name": "CofiniteTopology.nhds_eq",
+   "lean": "elab_error",
+   "module": "Mathlib.Topology.Constructions",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": []
+  },
+  {
+   "const_id": 145466,
+   "detail": "Invalid field `_root_`: The environment does not contain `Function._root_`, so it is not possible to project the field `_root_` from an expression\n  x₄ᶜ\nof type `x₀ → Prop`",
+   "full_name": "CompletelyRegularSpace.of_isTopologicalBasis_clopens",
+   "lean": "elab_error",
+   "module": "Mathlib.Topology.Separation.CompletelyRegular",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": [
+    [
+     "proof",
+     335,
+     338,
+     "Iff.mpr"
+    ]
+   ]
+  },
+  {
+   "const_id": 157446,
+   "detail": "Invalid field `_root_`: The environment does not contain `ContinuousLinearMap._root_`, so it is not possible to project the field `_root_` from an expression\n  adjoint x₃\nof type `x₂ →L[x₀] x₁`",
+   "full_name": "ContinuousLinearMap.self_comp_adjoint_injective_iff",
+   "lean": "elab_error",
+   "module": "Mathlib.Analysis.InnerProductSpace.Adjoint",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": []
+  },
+  {
+   "const_id": 170709,
+   "detail": "Invalid field `_root_`: The environment does not contain `OrderMonoidIso._root_`, so it is not possible to project the field `_root_` from an expression\n  ↑ⁿ\nof type `ℕ+ ≃*o ↥(nonZeroDivisors ℕ)`",
+   "full_name": "DivisibleHull.ind",
+   "lean": "elab_error",
+   "module": "Mathlib.GroupTheory.DivisibleHull",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": []
+  },
+  {
+   "const_id": 174041,
+   "detail": "Invalid field `_root_`: The environment does not contain `Option._root_`, so it is not possible to project the field `_root_` from an expression\n  ∞\nof type `Option ℝ≥0`",
+   "full_name": "ENNReal.toReal_pos_iff_ne_top",
+   "lean": "elab_error",
+   "module": "Mathlib.Data.ENNReal.Real",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": [
+    [
+     "proof",
+     82,
+     84,
+     "LT.lt.ne"
+    ]
+   ]
+  },
+  {
+   "const_id": 176516,
+   "detail": "Invalid field `_root_`: The environment does not contain `Finset._root_`, so it is not possible to project the field `_root_` from an expression\n  (support x₄)ᶜ\nof type `Finset x₀`",
+   "full_name": "Equiv.Perm.card_fixedPoints_modEq",
+   "lean": "elab_error",
+   "module": "Mathlib.GroupTheory.Perm.Cycle.Type",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": []
+  },
+  {
+   "const_id": 176537,
+   "detail": "Invalid field `_root_`: The environment does not contain `Finset._root_`, so it is not possible to project the field `_root_` from an expression\n  x₂.supportᶜ\nof type `Finset x₀`",
+   "full_name": "Equiv.Perm.closure_cycleType_eq_two_two_eq_alternatingGroup",
+   "lean": "elab_error",
+   "module": "Mathlib.GroupTheory.SpecificGroups.Alternating",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": []
+  },
+  {
+   "const_id": 176627,
+   "detail": "Invalid field `_root_`: The environment does not contain `Equiv._root_`, so it is not possible to project the field `_root_` from an expression\n  x₂⁻¹\nof type `x₀ ≃ x₀`",
+   "full_name": "Equiv.Perm.cycleType_inv",
+   "lean": "elab_error",
+   "module": "Mathlib.GroupTheory.Perm.Cycle.Type",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": []
+  },
+  {
+   "const_id": 176770,
+   "detail": "Invalid field `_root_`: The environment does not contain `Function._root_`, so it is not possible to project the field `_root_` from an expression\n  x₁ᶜ\nof type `x₀ → Prop`",
+   "full_name": "Equiv.Perm.isCoatom_stabilizer",
+   "lean": "elab_error",
+   "module": "Mathlib.GroupTheory.Perm.MaximalSubgroups",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": []
+  },
+  {
+   "const_id": 177042,
+   "detail": "Invalid field `_root_`: The environment does not contain `Equiv._root_`, so it is not possible to project the field `_root_` from an expression\n  x₁⁻¹\nof type `Fin x₀ ≃ Fin x₀`",
+   "full_name": "Equiv.Perm.signBijAux_surj",
+   "lean": "elab_error",
+   "module": "Mathlib.GroupTheory.Perm.Sign",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": []
+  },
+  {
+   "const_id": 180755,
+   "detail": "overloaded, errors \n  Application type mismatch: The argument\n    x₃.direction\n  has type\n    Submodule x₀ x₁\n  but is expected to have type\n    ClosedSubmodule ?m.79 ?m.80\n  in the application\n    x₃.directionᗮ\n  \n  8:80 Invalid field `_root_`: The environment does not contain `Submodule._root_`, s",
+   "full_name": "EuclideanGeometry.orthogonalProjection_eq_orthogonalProjection_iff_vsub_mem",
+   "lean": "elab_error",
+   "module": "Mathlib.Geometry.Euclidean.Projection",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": []
+  },
+  {
+   "const_id": 182360,
+   "detail": "Invalid field `_root_`: The environment does not contain `IntermediateField._root_`, so it is not possible to project the field `_root_` from an expression\n  (↥x₅)⟮x₇⟯\nof type `IntermediateField (↥x₅) x₁`",
+   "full_name": "Field.exists_primitive_element",
+   "lean": "elab_error",
+   "module": "Mathlib.FieldTheory.PrimitiveElement",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": [
+    [
+     "proof",
+     521,
+     543,
+     "isEmpty_fintype"
+    ],
+    [
+     "proof",
+     544,
+     546,
+     "Iff.mp"
+    ],
+    [
+     "proof",
+     643,
+     647,
+     "Eq.symm"
+    ]
+   ]
+  },
+  {
+   "const_id": 182364,
+   "detail": "Invalid field `_root_`: The environment does not contain `IntermediateField._root_`, so it is not possible to project the field `_root_` from an expression\n  x₀⟮↑x₃⟯\nof type `IntermediateField x₀ x₁`",
+   "full_name": "Field.exists_primitive_element_of_finite_top",
+   "lean": "elab_error",
+   "module": "Mathlib.FieldTheory.PrimitiveElement",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": []
+  },
+  {
+   "const_id": 182443,
+   "detail": "Invalid field `_root_`: The environment does not contain `IntermediateField._root_`, so it is not possible to project the field `_root_` from an expression\n  x₀⟮x₂, x₃⟯\nof type `IntermediateField x₀ x₁`",
+   "full_name": "Field.isSeparable_add",
+   "lean": "elab_error",
+   "module": "Mathlib.FieldTheory.SeparableDegree",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": []
+  },
+  {
+   "const_id": 182444,
+   "detail": "Invalid field `_root_`: The environment does not contain `IntermediateField._root_`, so it is not possible to project the field `_root_` from an expression\n  x₀⟮x₂⟯\nof type `IntermediateField x₀ x₁`",
+   "full_name": "Field.isSeparable_inv",
+   "lean": "elab_error",
+   "module": "Mathlib.FieldTheory.SeparableDegree",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": []
+  },
+  {
+   "const_id": 182445,
+   "detail": "Invalid field `_root_`: The environment does not contain `IntermediateField._root_`, so it is not possible to project the field `_root_` from an expression\n  x₀⟮x₂, x₃⟯\nof type `IntermediateField x₀ x₁`",
+   "full_name": "Field.isSeparable_mul",
+   "lean": "elab_error",
+   "module": "Mathlib.FieldTheory.SeparableDegree",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": []
+  },
+  {
+   "const_id": 182446,
+   "detail": "Invalid field `_root_`: The environment does not contain `IntermediateField._root_`, so it is not possible to project the field `_root_` from an expression\n  x₀⟮x₂⟯\nof type `IntermediateField x₀ x₁`",
+   "full_name": "Field.isSeparable_neg",
+   "lean": "elab_error",
+   "module": "Mathlib.FieldTheory.SeparableDegree",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": []
+  },
+  {
+   "const_id": 182447,
+   "detail": "Invalid field `_root_`: The environment does not contain `IntermediateField._root_`, so it is not possible to project the field `_root_` from an expression\n  x₀⟮x₂, x₃⟯\nof type `IntermediateField x₀ x₁`",
+   "full_name": "Field.isSeparable_sub",
+   "lean": "elab_error",
+   "module": "Mathlib.FieldTheory.SeparableDegree",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": []
+  },
+  {
+   "const_id": 185697,
+   "detail": "Invalid field `_root_`: The environment does not contain `Function._root_`, so it is not possible to project the field `_root_` from an expression\n  x₄ᶜ\nof type `x₀ → Prop`",
+   "full_name": "Filter.le_cofinite_iff_compl_singleton_mem",
+   "lean": "elab_error",
+   "module": "Mathlib.Order.Filter.Cofinite",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": []
+  },
+  {
+   "const_id": 193014,
+   "detail": "Invalid field `_root_`: The environment does not contain `Finset._root_`, so it is not possible to project the field `_root_` from an expression\n  x₁ᶜ\nof type `Finset x₀`",
+   "full_name": "Finset.card_compl_lt_iff_nonempty",
+   "lean": "elab_error",
+   "module": "Mathlib.Data.Fintype.Card",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": [
+    [
+     "proof",
+     9,
+     42,
+     "Finset.card_lt_iff_ne_univ"
+    ],
+    [
+     "proof",
+     43,
+     48,
+     "Iff.trans"
+    ],
+    [
+     "proof",
+     52,
+     78,
+     "Finset.compl_ne_univ_iff_nonempty"
+    ]
+   ]
+  },
+  {
+   "const_id": 200632,
+   "detail": "Invalid field `_root_`: The environment does not contain `Nat._root_`, so it is not possible to project the field `_root_` from an expression\n  ‖x₁‖\nof type `ℕ`",
+   "full_name": "Fintype.card_embedding_eq",
+   "lean": "elab_error",
+   "module": "Mathlib.Data.Fintype.CardEmbedding",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": [
+    [
+     "proof",
+     300,
+     304,
+     "Equiv.symm"
+    ]
+   ]
+  },
+  {
+   "const_id": 212153,
+   "detail": "Invalid field `_root_`: The environment does not contain `IntermediateField._root_`, so it is not possible to project the field `_root_` from an expression\n  (↥x₀⟮x₂⟯)⟮x₄⟯\nof type `IntermediateField (↥x₀⟮x₂⟯) x₁`",
+   "full_name": "FunctionField.finiteDimensional_of_adjoin_transcendental",
+   "lean": "elab_error",
+   "module": "Mathlib.NumberTheory.FunctionField",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": []
+  },
+  {
+   "const_id": 239136,
+   "detail": "Invalid field `_root_`: The environment does not contain `IntermediateField._root_`, so it is not possible to project the field `_root_` from an expression\n  x₀⟮x₂⟯\nof type `IntermediateField x₀ x₁`",
+   "full_name": "IntermediateField.AdjoinSimple.norm_gen_eq_one",
+   "lean": "elab_error",
+   "module": "Mathlib.RingTheory.Norm.Basic",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": []
+  },
+  {
+   "const_id": 239140,
+   "detail": "Invalid field `_root_`: The environment does not contain `IntermediateField._root_`, so it is not possible to project the field `_root_` from an expression\n  x₀⟮x₂⟯\nof type `IntermediateField x₀ x₁`",
+   "full_name": "IntermediateField.AdjoinSimple.trace_gen_eq_zero",
+   "lean": "elab_error",
+   "module": "Mathlib.RingTheory.Trace.Basic",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": []
+  },
+  {
+   "const_id": 239158,
+   "detail": "Invalid field `_root_`: The environment does not contain `IntermediateField._root_`, so it is not possible to project the field `_root_` from an expression\n  (↥x₃.carrier)⟮x₄⟯\nof type\n  IntermediateField (↥x₃.carrier) x₁",
+   "full_name": "IntermediateField.Lifts.exists_lift_of_splits'",
+   "lean": "elab_error",
+   "module": "Mathlib.FieldTheory.Extension",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": [
+    [
+     "proof",
+     246,
+     283,
+     "IntermediateField.toSubalgebra"
+    ],
+    [
+     "proof",
+     284,
+     291,
+     "Subalgebra.algebra"
+    ],
+    [
+     "proof",
+     809,
+     813,
+     "Equiv.symm"
+    ],
+    [
+     "proof",
+     818,
+     821,
+     "IntermediateField.Lifts.emb"
+    ],
+    [
+     "proof",
+     916,
+     924,
+     "AlgHom.commutes"
+    ]
+   ]
+  },
+  {
+   "const_id": 241738,
+   "detail": "Invalid field `_root_`: The environment does not contain `Submonoid._root_`, so it is not possible to project the field `_root_` from an expression\n  x₁⁰\nof type `Submonoid x₁`",
+   "full_name": "IsAlgebraic.exists_nonzero_coeff_and_aeval_eq_zero",
+   "lean": "elab_error",
+   "module": "Mathlib.RingTheory.Algebraic.Basic",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": [
+    [
+     "proof",
+     408,
+     413,
+     "And.right"
+    ]
+   ]
+  },
+  {
+   "const_id": 242995,
+   "detail": "Invalid field `_root_`: The environment does not contain `Function._root_`, so it is not possible to project the field `_root_` from an expression\n  x₅ᶜ\nof type `x₀ → Prop`",
+   "full_name": "IsCompact.isClosed_image_restrict",
+   "lean": "elab_error",
+   "module": "Mathlib.Topology.IsClosedRestrict",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": [
+    [
+     "proof",
+     323,
+     331,
+     "IsClosed.preimage"
+    ]
+   ]
+  },
+  {
+   "const_id": 247064,
+   "detail": "Invalid field `_root_`: The environment does not contain `Units._root_`, so it is not possible to project the field `_root_` from an expression\n  x₃⁻¹\nof type `x₀ˣ`",
+   "full_name": "IsLocalRing.isUnit_or_isUnit_of_isUnit_add",
+   "lean": "elab_error",
+   "module": "Mathlib.RingTheory.LocalRing.Basic",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": [
+    [
+     "proof",
+     218,
+     220,
+     "Iff.mp"
+    ]
+   ]
+  },
+  {
+   "const_id": 248755,
+   "detail": "Invalid field `_root_`: The environment does not contain `Units._root_`, so it is not possible to project the field `_root_` from an expression\n  h₁.unit⁻¹\nof type `x₀ˣ`",
+   "full_name": "IsNilpotent.isUnit_add_left_of_commute",
+   "lean": "elab_error",
+   "module": "Mathlib.RingTheory.Nilpotent.Basic",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": [
+    [
+     "proof",
+     248,
+     267,
+     "Units.isUnit"
+    ],
+    [
+     "proof",
+     268,
+     303,
+     "IsUnit.isNilpotent_mul_unit_of_commute_iff"
+    ],
+    [
+     "proof",
+     308,
+     311,
+     "Iff.mpr"
+    ]
+   ]
+  },
+  {
+   "const_id": 251174,
+   "detail": "Invalid field `_root_`: The environment does not contain `IntermediateField._root_`, so it is not possible to project the field `_root_` from an expression\n  (↥x₅)⟮x₃⟯\nof type `IntermediateField (↥x₅) x₂`",
+   "full_name": "IsSeparable.of_algebra_isSeparable_of_isSeparable",
+   "lean": "elab_error",
+   "module": "Mathlib.FieldTheory.SeparableDegree",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": [
+    [
+     "proof",
+     939,
+     948,
+     "IsIntegral.tower_top"
+    ],
+    [
+     "proof",
+     1052,
+     1058,
+     "Polynomial.Separable.of_dvd"
+    ],
+    [
+     "proof",
+     1279,
+     1282,
+     "Iff.mpr"
+    ]
+   ]
+  },
+  {
+   "const_id": 252897,
+   "detail": "Invalid field `_root_`: The environment does not contain `Subgroup._root_`, so it is not possible to project the field `_root_` from an expression\n  ⁅commutator ↥x₂, commutator ↥x₂⁆\nof type `Subgroup ↥x₂`",
+   "full_name": "IsZGroup.isCyclic_commutator",
+   "lean": "elab_error",
+   "module": "Mathlib.GroupTheory.SpecificGroups.ZGroup",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": []
+  },
+  {
+   "const_id": 253444,
+   "detail": "Invalid field `_root_`: The environment does not contain `Function._root_`, so it is not possible to project the field `_root_` from an expression\n  x₁ᶜ\nof type `x₀ → Prop`",
+   "full_name": "JacobsonSpace.discreteTopology",
+   "lean": "elab_error",
+   "module": "Mathlib.Topology.JacobsonSpace",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": [
+    [
+     "proof",
+     491,
+     510,
+     "Set.toFinite"
+    ],
+    [
+     "proof",
+     511,
+     527,
+     "Set.Finite.isClosed_biUnion"
+    ]
+   ]
+  },
+  {
+   "const_id": 253884,
+   "detail": "Invalid field `_root_`: The environment does not contain `Function._root_`, so it is not possible to project the field `_root_` from an expression\n  x₂ᵀ\nof type `x₁ → x₁ → x₀`",
+   "full_name": "LDL.lowerInv_orthogonal",
+   "lean": "elab_error",
+   "module": "Mathlib.Analysis.Matrix.LDL",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": [
+    [
+     "proof",
+     104,
+     113,
+     "Matrix.PosDef.transpose"
+    ],
+    [
+     "proof",
+     161,
+     170,
+     "Matrix.PosDef.transpose"
+    ],
+    [
+     "proof",
+     171,
+     181,
+     "Matrix.PosDef.posSemidef"
+    ]
+   ]
+  },
+  {
+   "const_id": 253885,
+   "detail": "Invalid field `_root_`: The environment does not contain `Function._root_`, so it is not possible to project the field `_root_` from an expression\n  x₂ᵀ\nof type `x₁ → x₁ → x₀`",
+   "full_name": "LDL.lowerInv_triangular",
+   "lean": "elab_error",
+   "module": "Mathlib.Analysis.Matrix.LDL",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": [
+    [
+     "proof",
+     121,
+     130,
+     "Matrix.PosDef.transpose"
+    ],
+    [
+     "proof",
+     180,
+     189,
+     "Matrix.PosDef.transpose"
+    ],
+    [
+     "proof",
+     190,
+     200,
+     "Matrix.PosDef.posSemidef"
+    ]
+   ]
+  },
+  {
+   "const_id": 330175,
+   "detail": "Invalid field `_root_`: The environment does not contain `Units._root_`, so it is not possible to project the field `_root_` from an expression\n  h₅.unit⁻¹\nof type `(↥x₂.toSubring)ˣ`",
+   "full_name": "LocalSubring.exists_le_valuationSubring_of_isIntegrallyClosedIn",
+   "lean": "elab_error",
+   "module": "Mathlib.RingTheory.Valuation.LocalSubring",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": []
+  },
+  {
+   "const_id": 330176,
+   "detail": "Invalid field `_root_`: The environment does not contain `Units._root_`, so it is not possible to project the field `_root_` from an expression\n  h₇.unit⁻¹\nof type `(↥x₁.toSubring)ˣ`",
+   "full_name": "LocalSubring.exists_valuationRing_of_isMax",
+   "lean": "elab_error",
+   "module": "Mathlib.RingTheory.Valuation.LocalSubring",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": []
+  },
+  {
+   "const_id": 342880,
+   "detail": "Invalid field `_root_`: The environment does not contain `Units._root_`, so it is not possible to project the field `_root_` from an expression\n  x₂⁻¹\nof type `x₁ˣ`",
+   "full_name": "Matrix.GeneralLinearGroup.det_surjective",
+   "lean": "elab_error",
+   "module": "Mathlib.LinearAlgebra.Matrix.GeneralLinearGroup.Defs",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": []
+  },
+  {
+   "const_id": 343731,
+   "detail": "Invalid field `_root_`: The environment does not contain `Subtype._root_`, so it is not possible to project the field `_root_` from an expression\n  x₂⁻¹\nof type `{ A // A.det = 1 }`",
+   "full_name": "Matrix.SpecialLinearGroup.toGL_mem_center_iff",
+   "lean": "elab_error",
+   "module": "Mathlib.LinearAlgebra.Matrix.GeneralLinearGroup.Basic",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": []
+  },
+  {
+   "const_id": 343955,
+   "detail": "Invalid field `_root_`: The environment does not contain `Function._root_`, so it is not possible to project the field `_root_` from an expression\n  x₂ᵀ\nof type `x₀ → x₀ → x₁`",
+   "full_name": "Matrix.adjugate_conjTranspose",
+   "lean": "elab_error",
+   "module": "Mathlib.LinearAlgebra.Matrix.Adjugate",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": [
+    [
+     "proof",
+     62,
+     84,
+     "Matrix.adjugate"
+    ],
+    [
+     "proof",
+     85,
+     88,
+     "Matrix.map"
+    ],
+    [
+     "proof",
+     225,
+     243,
+     "Matrix.adjugate_transpose"
+    ]
+   ]
+  },
+  {
+   "const_id": 344166,
+   "detail": "Invalid field `_root_`: The environment does not contain `Function._root_`, so it is not possible to project the field `_root_` from an expression\n  x₂⁻¹\nof type `x₁ → x₁ → x₀`",
+   "full_name": "Matrix.charpoly_inv",
+   "lean": "elab_error",
+   "module": "Mathlib.LinearAlgebra.Matrix.Charpoly.Coeff",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": []
+  },
+  {
+   "const_id": 344587,
+   "detail": "Invalid field `_root_`: The environment does not contain `Function._root_`, so it is not possible to project the field `_root_` from an expression\n  x₂⁻¹\nof type `x₀ → x₀ → x₁`",
+   "full_name": "Matrix.det_smul_inv_vecMul_eq_cramer_transpose",
+   "lean": "elab_error",
+   "module": "Mathlib.LinearAlgebra.Matrix.NonsingularInverse",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": []
+  },
+  {
+   "const_id": 345491,
+   "detail": "Invalid field `_root_`: The environment does not contain `Function._root_`, so it is not possible to project the field `_root_` from an expression\n  x₅ᵀ\nof type `x₁ → x₁ → x₀`",
+   "full_name": "Matrix.isAdjointPair_equiv",
+   "lean": "elab_error",
+   "module": "Mathlib.LinearAlgebra.Matrix.SesquilinearForm",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": [
+    [
+     "proof",
+     155,
+     175,
+     "Matrix.isUnit_det_transpose"
+    ],
+    [
+     "proof",
+     415,
+     436,
+     "Matrix.transpose_nonsing_inv"
+    ],
+    [
+     "proof",
+     713,
+     734,
+     "Units.inv_mul_eq_iff_eq_mul"
+    ]
+   ]
+  },
+  {
+   "const_id": 345578,
+   "detail": "Invalid field `_root_`: The environment does not contain `Function._root_`, so it is not possible to project the field `_root_` from an expression\n  x₂ᵀ\nof type `x₀ → x₀ → x₁`",
+   "full_name": "Matrix.isIrreducible_transpose_iff",
+   "lean": "elab_error",
+   "module": "Mathlib.LinearAlgebra.Matrix.Irreducible.Defs",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": []
+  },
+  {
+   "const_id": 346278,
+   "detail": "Invalid field `_root_`: The environment does not contain `Function._root_`, so it is not possible to project the field `_root_` from an expression\n  x₂⁻¹\nof type `x₀ → x₀ → x₁`",
+   "full_name": "Matrix.nonsing_inv_nonsing_inv",
+   "lean": "elab_error",
+   "module": "Mathlib.LinearAlgebra.Matrix.NonsingularInverse",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": [
+    [
+     "proof",
+     218,
+     240,
+     "Matrix.isUnit_nonsing_inv_det"
+    ]
+   ]
+  },
+  {
+   "const_id": 346554,
+   "detail": "Invalid field `_root_`: The environment does not contain `Function._root_`, so it is not possible to project the field `_root_` from an expression\n  (x₅.submatrix x₆ id)ᵀᵀ\nof type `x₁ → x₂ → x₄`",
+   "full_name": "Matrix.rank_submatrix_le",
+   "lean": "elab_error",
+   "module": "Mathlib.LinearAlgebra.Matrix.Rank",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": []
+  },
+  {
+   "const_id": 346556,
+   "detail": "Invalid field `_root_`: The environment does not contain `Function._root_`, so it is not possible to project the field `_root_` from an expression\n  x₃ᵀ\nof type `x₁ → x₀ → x₂`",
+   "full_name": "Matrix.rank_transpose",
+   "lean": "elab_error",
+   "module": "Mathlib.LinearAlgebra.Matrix.Rank",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": [
+    [
+     "proof",
+     97,
+     106,
+     "Module.Basis.dualBasis"
+    ],
+    [
+     "proof",
+     134,
+     143,
+     "Module.Basis.dualBasis"
+    ]
+   ]
+  },
+  {
+   "const_id": 346988,
+   "detail": "Invalid field `_root_`: The environment does not contain `Function._root_`, so it is not possible to project the field `_root_` from an expression\n  x₃⁻¹\nof type `x₁ → x₁ → x₂`",
+   "full_name": "Matrix.toBlock_inverse_eq_zero",
+   "lean": "elab_error",
+   "module": "Mathlib.LinearAlgebra.Matrix.Block",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": [
+    [
+     "proof",
+     374,
+     378,
+     "And.left"
+    ],
+    [
+     "proof",
+     382,
+     387,
+     "And.right"
+    ]
+   ]
+  },
+  {
+   "const_id": 348817,
+   "detail": "Invalid field `_root_`: The environment does not contain `Matroid._root_`, so it is not possible to project the field `_root_` from an expression\n  x₁✶\nof type `Matroid x₀`",
+   "full_name": "Matroid.eRk_dual_add_eRank",
+   "lean": "elab_error",
+   "module": "Mathlib.Combinatorics.Matroid.Rank.ENat",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": [
+    [
+     "proof",
+     93,
+     128,
+     "Matroid.IsBasis.exists_isBasis_inter_eq_of_superset"
+    ],
+    [
+     "proof",
+     176,
+     209,
+     "Matroid.isBasis_ground_iff"
+    ],
+    [
+     "proof",
+     210,
+     212,
+     "Iff.mp"
+    ],
+    [
+     "proof",
+     231,
+     238,
+     "Matroid.IsBasis"
+    ],
+    [
+     "proof",
+     243,
+     244,
+     "Matroid.E"
+    ],
+    [
+     "proof",
+     256,
+     257,
+     "Matroid.E"
+    ],
+    [
+     "proof",
+     269,
+     270,
+     "Matroid.E"
+    ],
+    [
+     "proof",
+     302,
+     344,
+     "Matroid.IsBase.inter_isBasis_iff_compl_inter_isBasis_dual"
+    ],
+    [
+     "proof",
+     345,
+     347,
+     "Iff.mp"
+    ],
+    [
+     "proof",
+     362,
+     382,
+     "Matroid.IsBase.compl_isBase_of_dual"
+    ],
+    [
+     "proof",
+     383,
+     398,
+     "Matroid.IsBase.encard_eq_eRank"
+    ],
+    [
+     "proof",
+     403,
+     416,
+     "Matroid.IsBasis.eRk_eq_encard"
+    ],
+    [
+     "proof",
+     421,
+     434,
+     "Matroid.IsBasis.eRk_eq_encard"
+    ]
+   ]
+  },
+  {
+   "const_id": 349137,
+   "detail": "Invalid field `_root_`: The environment does not contain `Matroid._root_`, so it is not possible to project the field `_root_` from an expression\n  x₁✶\nof type `Matroid x₀`",
+   "full_name": "Matroid.isCocircuit_iff_minimal",
+   "lean": "elab_error",
+   "module": "Mathlib.Combinatorics.Matroid.Circuit",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": [
+    [
+     "proof",
+     319,
+     323,
+     "And.left"
+    ],
+    [
+     "proof",
+     350,
+     351,
+     "Matroid.E"
+    ],
+    [
+     "proof",
+     504,
+     517,
+     "Matroid.IsBase.subset_ground"
+    ]
+   ]
+  },
+  {
+   "const_id": 349278,
+   "detail": "`simp` made no progress\n\nNote: The target expression is not type-correct under the `implicit` transparency level, which may have triggered the failure. This is usually caused by unfolding of semireducible definitions in prior tactic steps. Use `set_option linter.tacticCheckInstances true` to investi",
+   "full_name": "Matroid.map_dual",
+   "lean": "elab_error",
+   "module": "Mathlib.Combinatorics.Matroid.Map",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": []
+  },
+  {
+   "const_id": 352153,
+   "detail": "Invalid field `_root_`: The environment does not contain `MeasureTheory.Filtration._root_`, so it is not possible to project the field `_root_` from an expression\n  x₃₊\nof type `Filtration x₁ x₂`",
+   "full_name": "MeasureTheory.Filtration.rightCont_self",
+   "lean": "elab_error",
+   "module": "Mathlib.Probability.Process.Filtration",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": []
+  },
+  {
+   "const_id": 357164,
+   "detail": "Invalid field `_root_`: The environment does not contain `Function._root_`, so it is not possible to project the field `_root_` from an expression\n  x₄ᶜ\nof type `x₀ → Prop`",
+   "full_name": "MeasureTheory.SignedMeasure.absolutelyContinuous_ennreal_iff",
+   "lean": "elab_error",
+   "module": "Mathlib.MeasureTheory.VectorMeasure.Decomposition.Jordan",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": []
+  },
+  {
+   "const_id": 358039,
+   "detail": "Invalid field `_root_`: The environment does not contain `Function._root_`, so it is not possible to project the field `_root_` from an expression\n  x₁ᶜ\nof type `x₀ → Prop`",
+   "full_name": "MeasureTheory.StronglyMeasurable.tprod",
+   "lean": "elab_error",
+   "module": "Mathlib.MeasureTheory.Constructions.Polish.StronglyMeasurable",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": [
+    [
+     "proof",
+     519,
+     525,
+     "SummationFilter.filter"
+    ],
+    [
+     "proof",
+     530,
+     552,
+     "tendsto_pi_nhds"
+    ],
+    [
+     "proof",
+     553,
+     556,
+     "Iff.mpr"
+    ],
+    [
+     "proof",
+     572,
+     580,
+     "Subtype.property"
+    ],
+    [
+     "proof",
+     581,
+     588,
+     "Multipliable.hasProd"
+    ]
+   ]
+  },
+  {
+   "const_id": 359025,
+   "detail": "Invalid field `_root_`: The environment does not contain `Function._root_`, so it is not possible to project the field `_root_` from an expression\n  x₇⁻¹\nof type `x₀ → Prop`",
+   "full_name": "MeasureTheory.ae_measure_preimage_mul_right_lt_top",
+   "lean": "elab_error",
+   "module": "Mathlib.MeasureTheory.Group.Prod",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": []
+  },
+  {
+   "const_id": 363234,
+   "detail": "Invalid field `_root_`: The environment does not contain `Function._root_`, so it is not possible to project the field `_root_` from an expression\n  x₃ᶜ\nof type `x₀ → Prop`",
+   "full_name": "Meromorphic.measurable",
+   "lean": "elab_error",
+   "module": "Mathlib.Analysis.Meromorphic.Basic",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": [
+    [
+     "proof",
+     158,
+     168,
+     "Set.Countable.to_subtype"
+    ],
+    [
+     "proof",
+     288,
+     300,
+     "AnalyticAt.continuousAt"
+    ],
+    [
+     "proof",
+     301,
+     319,
+     "ContinuousAt.continuousWithinAt"
+    ],
+    [
+     "proof",
+     410,
+     423,
+     "IsOpen.measurableSet"
+    ],
+    [
+     "proof",
+     468,
+     481,
+     "Set.Countable.measurableSet"
+    ],
+    [
+     "proof",
+     517,
+     528,
+     "ContinuousOn.domRestrict"
+    ],
+    [
+     "proof",
+     529,
+     539,
+     "Continuous.measurable"
+    ]
+   ]
+  },
+  {
+   "const_id": 367015,
+   "detail": "Invalid field `_root_`: The environment does not contain `Units._root_`, so it is not possible to project the field `_root_` from an expression\n  x₄⁻¹\nof type `x₂ˣ`",
+   "full_name": "Module.End.invtSubmodule_smul",
+   "lean": "elab_error",
+   "module": "Mathlib.Algebra.Module.Submodule.Invariant",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": []
+  },
+  {
+   "const_id": 367057,
+   "detail": "Invalid field `_root_`: The environment does not contain `Units._root_`, so it is not possible to project the field `_root_` from an expression\n  x₃⁻¹\nof type `x₀[X]ˣ`",
+   "full_name": "Module.End.ker_aeval_ring_hom'_unit_polynomial",
+   "lean": "elab_error",
+   "module": "Mathlib.LinearAlgebra.Eigenspace.Minpoly",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": [
+    [
+     "proof",
+     143,
+     159,
+     "Units.val"
+    ],
+    [
+     "proof",
+     160,
+     165,
+     "Polynomial.aeval"
+    ]
+   ]
+  },
+  {
+   "const_id": 374086,
+   "detail": "Invalid field `_root_`: The environment does not contain `Units._root_`, so it is not possible to project the field `_root_` from an expression\n  ⋯.unit⁻¹\nof type `x₁ˣ`",
+   "full_name": "MonomialOrder.span_leadingTerm_eq_span_monomial",
+   "lean": "elab_error",
+   "module": "Mathlib.RingTheory.MvPolynomial.Ideal",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": []
+  },
+  {
+   "const_id": 374817,
+   "detail": "Invalid field `_root_`: The environment does not contain `Subtype._root_`, so it is not possible to project the field `_root_` from an expression\n  x₇⁻¹\nof type `↥x₂`",
+   "full_name": "MulAction.IsBlock.of_orbit",
+   "lean": "elab_error",
+   "module": "Mathlib.GroupTheory.GroupAction.Blocks",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": [
+    [
+     "proof",
+     349,
+     357,
+     "Subtype.property"
+    ]
+   ]
+  },
+  {
+   "const_id": 421506,
+   "detail": "Invalid field `_root_`: The environment does not contain `Units._root_`, so it is not possible to project the field `_root_` from an expression\n  x₈⁻¹\nof type `(x₀ ⧸ x₆)[X]ˣ`",
+   "full_name": "Polynomial.coeff_mem_radical_span_coeff_of_dvd",
+   "lean": "elab_error",
+   "module": "Mathlib.RingTheory.IntegralClosure.GoingDown",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": [
+    [
+     "proof",
+     787,
+     796,
+     "Polynomial.natDegree"
+    ],
+    [
+     "proof",
+     817,
+     830,
+     "Polynomial.Monic.natDegree_map"
+    ],
+    [
+     "proof",
+     835,
+     842,
+     "IsUnit.ne_zero"
+    ],
+    [
+     "proof",
+     873,
+     877,
+     "Eq.symm"
+    ]
+   ]
+  },
+  {
+   "const_id": 422942,
+   "detail": "Invalid field `_root_`: The environment does not contain `Units._root_`, so it is not possible to project the field `_root_` from an expression\n  h₀.unit⁻¹\nof type `x₀ˣ`",
+   "full_name": "Polynomial.isCoprime_X_sub_C_of_isUnit_sub",
+   "lean": "elab_error",
+   "module": "Mathlib.Algebra.Polynomial.RingDivision",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": []
+  },
+  {
+   "const_id": 424086,
+   "detail": "Invalid field `_root_`: The environment does not contain `IntermediateField._root_`, so it is not possible to project the field `_root_` from an expression\n  ℚ⟮x₁⟯\nof type `IntermediateField ℚ ℂ`",
+   "full_name": "Polynomial.pow_eq_one_of_mahlerMeasure_eq_one",
+   "lean": "elab_error",
+   "module": "Mathlib.NumberTheory.MahlerMeasure",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": []
+  },
+  {
+   "const_id": 430995,
+   "detail": "Invalid field `_root_`: The environment does not contain `Function._root_`, so it is not possible to project the field `_root_` from an expression\n  x₈ᶜ\nof type `x₀ → Prop`",
+   "full_name": "ProbabilityTheory.Kernel.exists_ae_eq_isMarkovKernel",
+   "lean": "elab_error",
+   "module": "Mathlib.Probability.Kernel.Basic",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": [
+    [
+     "proof",
+     780,
+     830,
+     "MeasureTheory.measure_eq_zero_iff_ae_notMem"
+    ],
+    [
+     "proof",
+     831,
+     833,
+     "Iff.mp"
+    ]
+   ]
+  },
+  {
+   "const_id": 451853,
+   "detail": "Invalid field `_root_`: The environment does not contain `Function._root_`, so it is not possible to project the field `_root_` from an expression\n  x₅ᶜ\nof type `x₀ → Prop`",
+   "full_name": "RestrictedProduct.weaklyLocallyCompactSpace_of_principal",
+   "lean": "elab_error",
+   "module": "Mathlib.Topology.Algebra.RestrictedProduct.TopologicalSpace",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": []
+  },
+  {
+   "const_id": 460723,
+   "detail": "Invalid field `_root_`: The environment does not contain `SimplexCategory._root_`, so it is not possible to project the field `_root_` from an expression\n  ⦋0⦌\nof type `SimplexCategory`",
+   "full_name": "SSet.notNonempty_iff_hasDimensionLT_zero",
+   "lean": "elab_error",
+   "module": "Mathlib.AlgebraicTopology.SimplicialSet.Nonempty",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": [
+    [
+     "proof",
+     189,
+     191,
+     "Quiver.Hom.op"
+    ]
+   ]
+  },
+  {
+   "const_id": 461261,
+   "detail": "Invalid field `_root_`: The environment does not contain `SimplexCategory._root_`, so it is not possible to project the field `_root_` from an expression\n  ⦋1⦌\nof type `SimplexCategory`",
+   "full_name": "SSet.stdSimplex.δ_zero_toSSetObjI",
+   "lean": "elab_error",
+   "module": "Mathlib.AlgebraicTopology.SimplicialSet.TopAdj",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": [
+    [
+     "proof",
+     369,
+     372,
+     "CategoryTheory.Functor.map"
+    ],
+    [
+     "proof",
+     374,
+     396,
+     "SSet.stdSimplex"
+    ],
+    [
+     "proof",
+     397,
+     398,
+     "CategoryTheory.CosimplicialObject.δ"
+    ],
+    [
+     "proof",
+     403,
+     406,
+     "TopCat.Hom.hom"
+    ]
+   ]
+  },
+  {
+   "const_id": 461283,
+   "detail": "Invalid field `_root_`: The environment does not contain `Finset._root_`, so it is not possible to project the field `_root_` from an expression\n  x₅ᶜ\nof type `Finset (Fin (x₀ + 1 + 1))`",
+   "full_name": "SSet.subcomplex_le_horn_iff",
+   "lean": "elab_error",
+   "module": "Mathlib.AlgebraicTopology.SimplicialSet.Horn",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": []
+  },
+  {
+   "const_id": 477173,
+   "detail": "Invalid field `_root_`: The environment does not contain `SimpleGraph._root_`, so it is not possible to project the field `_root_` from an expression\n  x₂ᶜ\nof type `SimpleGraph x₁`",
+   "full_name": "SimpleGraph.IsCompl.adjMatrix_add_adjMatrix_eq_adjMatrix_completeGraph",
+   "lean": "elab_error",
+   "module": "Mathlib.Combinatorics.SimpleGraph.AdjMatrix",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": []
+  },
+  {
+   "const_id": 477413,
+   "detail": "Invalid field `_root_`: The environment does not contain `SimpleGraph._root_`, so it is not possible to project the field `_root_` from an expression\n  x₅ᶜ\nof type `SimpleGraph x₄`",
+   "full_name": "SimpleGraph.IsSRGWith.param_eq",
+   "lean": "elab_error",
+   "module": "Mathlib.Combinatorics.SimpleGraph.StronglyRegular",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": [
+    [
+     "proof",
+     1088,
+     1095,
+     "SimpleGraph.IsSRGWith.regular"
+    ],
+    [
+     "proof",
+     1214,
+     1220,
+     "SimpleGraph.IsSRGWith.of_adj"
+    ],
+    [
+     "proof",
+     1727,
+     1737,
+     "SimpleGraph.IsSRGWith.of_not_adj"
+    ],
+    [
+     "proof",
+     1741,
+     1746,
+     "And.right"
+    ],
+    [
+     "proof",
+     1747,
+     1751,
+     "Ne.symm"
+    ],
+    [
+     "proof",
+     1755,
+     1759,
+     "And.left"
+    ]
+   ]
+  },
+  {
+   "const_id": 479687,
+   "detail": "Invalid field `_root_`: The environment does not contain `SimpleGraph._root_`, so it is not possible to project the field `_root_` from an expression\n  x₁ᶜ\nof type `SimpleGraph x₀`",
+   "full_name": "SimpleGraph.card_interedges_add_card_interedges_compl",
+   "lean": "elab_error",
+   "module": "Mathlib.Combinatorics.SimpleGraph.Density",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": [
+    [
+     "proof",
+     168,
+     171,
+     "Prod.fst"
+    ],
+    [
+     "proof",
+     175,
+     178,
+     "Prod.snd"
+    ],
+    [
+     "proof",
+     385,
+     401,
+     "Disjoint.forall_ne_finset"
+    ],
+    [
+     "proof",
+     405,
+     409,
+     "And.left"
+    ],
+    [
+     "proof",
+     413,
+     418,
+     "And.right"
+    ],
+    [
+     "proof",
+     523,
+     552,
+     "Finset.disjoint_filter"
+    ],
+    [
+     "proof",
+     553,
+     556,
+     "Iff.mpr"
+    ],
+    [
+     "proof",
+     567,
+     591,
+     "Classical.not_not"
+    ],
+    [
+     "proof",
+     592,
+     595,
+     "Iff.mpr"
+    ]
+   ]
+  },
+  {
+   "const_id": 481049,
+   "detail": "Invalid field `_root_`: The environment does not contain `SimpleGraph._root_`, so it is not possible to project the field `_root_` from an expression\n  x₁ᶜ\nof type `SimpleGraph x₀`",
+   "full_name": "SimpleGraph.maximumIndepSet_card_eq_indepNum",
+   "lean": "elab_error",
+   "module": "Mathlib.Combinatorics.SimpleGraph.Clique",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": []
+  },
+  {
+   "const_id": 522816,
+   "detail": "Invalid field `_root_`: The environment does not contain `Function._root_`, so it is not possible to project the field `_root_` from an expression\n  (x₂ ∩ x₅ • x₂)ᶜ\nof type `x₁ → Prop`",
+   "full_name": "SubMulAction.IsPreprimitive.isPreprimitive_ofFixingSubgroup_inter",
+   "lean": "elab_error",
+   "module": "Mathlib.GroupTheory.GroupAction.SubMulAction.OfFixingSubgroup",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": [
+    [
+     "proof",
+     757,
+     765,
+     "LT.lt.trans_le"
+    ]
+   ]
+  },
+  {
+   "const_id": 525118,
+   "detail": "Invalid field `_root_`: The environment does not contain `Subgroup._root_`, so it is not possible to project the field `_root_` from an expression\n  ⁅x₂, x₁⁆\nof type `Subgroup x₀`",
+   "full_name": "Subgroup.commutator_comm_le",
+   "lean": "elab_error",
+   "module": "Mathlib.GroupTheory.Commutator.Basic",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": [
+    [
+     "proof",
+     108,
+     135,
+     "Subgroup.inv_mem_iff"
+    ],
+    [
+     "proof",
+     136,
+     139,
+     "Iff.mpr"
+    ]
+   ]
+  },
+  {
+   "const_id": 529100,
+   "detail": "overloaded, errors \n  Application type mismatch: The argument\n    x₃\n  has type\n    Submodule x₀ x₁\n  but is expected to have type\n    ClosedSubmodule ?m.87 ?m.88\n  in the application\n    x₃ᗮ\n  \n  10:43 Invalid field `_root_`: The environment does not contain `Submodule._root_`, so it is not possibl",
+   "full_name": "Submodule.norm_sq_eq_add_norm_sq_projection",
+   "lean": "elab_error",
+   "module": "Mathlib.Analysis.InnerProductSpace.Projection.Basic",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": [
+    [
+     "proof",
+     470,
+     478,
+     "Subtype.property"
+    ]
+   ]
+  },
+  {
+   "const_id": 529225,
+   "detail": "overloaded, errors \n  Application type mismatch: The argument\n    x₂\n  has type\n    Submodule x₀ x₁\n  but is expected to have type\n    ClosedSubmodule ?m.133 ?m.134\n  in the application\n    x₂ᗮ\n  \n  9:72 Invalid field `_root_`: The environment does not contain `Submodule._root_`, so it is not possib",
+   "full_name": "Submodule.orthogonal_orthogonal_eq_closure",
+   "lean": "elab_error",
+   "module": "Mathlib.Analysis.InnerProductSpace.Projection.Submodule",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": []
+  },
+  {
+   "const_id": 531017,
+   "detail": "Invalid field `_root_`: The environment does not contain `Units._root_`, so it is not possible to project the field `_root_` from an expression\n  x₅⁻¹\nof type `(↥x₂)ˣ`",
+   "full_name": "Submonoid.inv_mem_of_isUnit",
+   "lean": "elab_error",
+   "module": "Mathlib.RingTheory.Ideal.Nonunits",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": [
+    [
+     "proof",
+     47,
+     63,
+     "Units.val"
+    ],
+    [
+     "proof",
+     64,
+     72,
+     "Subtype.property"
+    ],
+    [
+     "proof",
+     156,
+     160,
+     "MonoidHom.comp"
+    ],
+    [
+     "proof",
+     192,
+     196,
+     "Eq.symm"
+    ]
+   ]
+  },
+  {
+   "const_id": 536264,
+   "detail": "Invalid field `_root_`: The environment does not contain `Function._root_`, so it is not possible to project the field `_root_` from an expression\n  x₂ᵀ\nof type `x₀ ⊕ x₀ → x₀ ⊕ x₀ → x₁`",
+   "full_name": "SymplecticGroup.transpose_mem",
+   "lean": "elab_error",
+   "module": "Mathlib.LinearAlgebra.SymplecticGroup",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": []
+  },
+  {
+   "const_id": 545539,
+   "detail": "Invalid field `_root_`: The environment does not contain `Function._root_`, so it is not possible to project the field `_root_` from an expression\n  x₄ᶜ\nof type `x₀ → Prop`",
+   "full_name": "Topology.image_snd_preimageImageRestrict",
+   "lean": "elab_error",
+   "module": "Mathlib.Topology.IsClosedRestrict",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": []
+  },
+  {
+   "const_id": 556582,
+   "detail": "Invalid field `_root_`: The environment does not contain `Units._root_`, so it is not possible to project the field `_root_` from an expression\n  x₁⁻¹\nof type `x₀ˣ`",
+   "full_name": "Units.conj_pow'",
+   "lean": "elab_error",
+   "module": "Mathlib.Algebra.Group.Semiconj.Units",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": []
+  },
+  {
+   "const_id": 564113,
+   "detail": "Invalid field `_root_`: The environment does not contain `Units._root_`, so it is not possible to project the field `_root_` from an expression\n  h₀.unit⁻¹\nof type `x₀ˣ`",
+   "full_name": "WeierstrassCurve.Jacobian.nonsingular_smul",
+   "lean": "elab_error",
+   "module": "Mathlib.AlgebraicGeometry.EllipticCurve.Jacobian.Basic",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": []
+  },
+  {
+   "const_id": 564501,
+   "detail": "Invalid field `_root_`: The environment does not contain `Units._root_`, so it is not possible to project the field `_root_` from an expression\n  h₀.unit⁻¹\nof type `x₀ˣ`",
+   "full_name": "WeierstrassCurve.Projective.nonsingular_smul",
+   "lean": "elab_error",
+   "module": "Mathlib.AlgebraicGeometry.EllipticCurve.Projective.Basic",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": []
+  },
+  {
+   "const_id": 614361,
+   "detail": "Invalid field `_root_`: The environment does not contain `Equiv._root_`, so it is not possible to project the field `_root_` from an expression\n  x₂⁻¹\nof type `x₀ ≃ x₀`",
+   "full_name": "Equiv.Perm.inv_aux",
+   "lean": "elab_error",
+   "module": "Mathlib.Algebra.Group.End",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": [
+    [
+     "proof",
+     10,
+     33,
+     "Equiv.surjective"
+    ],
+    [
+     "proof",
+     34,
+     40,
+     "Function.Surjective.forall"
+    ],
+    [
+     "proof",
+     41,
+     46,
+     "Iff.trans"
+    ]
+   ]
+  },
+  {
+   "const_id": 653843,
+   "detail": "Invalid field `_root_`: The environment does not contain `IntermediateField._root_`, so it is not possible to project the field `_root_` from an expression\n  x₀⟮x₄⟯\nof type `IntermediateField x₀ x₂`",
+   "full_name": "Algebra.normalizedTraceAux_map",
+   "lean": "elab_error",
+   "module": "Mathlib.FieldTheory.NormalizedTrace",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": [
+    [
+     "proof",
+     64,
+     69,
+     "AlgEquiv.trans"
+    ],
+    [
+     "proof",
+     267,
+     280,
+     "AlgEquiv.toLinearEquiv"
+    ]
+   ]
+  },
+  {
+   "const_id": 653845,
+   "detail": "Invalid field `_root_`: The environment does not contain `IntermediateField._root_`, so it is not possible to project the field `_root_` from an expression\n  x₁⟮x₃⟯\nof type `IntermediateField x₁ x₂`",
+   "full_name": "Algebra.normalizedTrace_trans_apply_aux",
+   "lean": "elab_error",
+   "module": "Mathlib.FieldTheory.NormalizedTrace",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": []
+  },
+  {
+   "const_id": 653894,
+   "detail": "Invalid field `_root_`: The environment does not contain `IntermediateField._root_`, so it is not possible to project the field `_root_` from an expression\n  x₀⟮x₂, x₃⟯\nof type `IntermediateField x₀ x₁`",
+   "full_name": "Field.primitive_element_inf_aux_of_finite_intermediateField",
+   "lean": "elab_error",
+   "module": "Mathlib.FieldTheory.PrimitiveElement",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": []
+  },
+  {
+   "const_id": 680709,
+   "detail": "Invalid field `_root_`: The environment does not contain `Units._root_`, so it is not possible to project the field `_root_` from an expression\n  h₂.unit⁻¹\nof type `(MvPolynomial (Fin x₁) x₀)ˣ`",
+   "full_name": "NoetherNormalization.hom1_isIntegral",
+   "lean": "elab_error",
+   "module": "Mathlib.RingTheory.NoetherNormalization",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": []
+  },
+  {
+   "const_id": 706091,
+   "detail": "Invalid field `_root_`: The environment does not contain `Function._root_`, so it is not possible to project the field `_root_` from an expression\n  x₁ᶜ\nof type `x₀ → Prop`",
+   "full_name": "alternatingGroup.exists_mem_stabilizer_smul_eq",
+   "lean": "elab_error",
+   "module": "Mathlib.GroupTheory.SpecificGroups.Alternating.MaximalSubgroups",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": []
+  },
+  {
+   "const_id": 706100,
+   "detail": "Invalid field `_root_`: The environment does not contain `Finset._root_`, so it is not possible to project the field `_root_` from an expression\n  x₁.supportᶜ\nof type `Finset x₀`",
+   "full_name": "alternatingGroup.isConj_of",
+   "lean": "elab_error",
+   "module": "Mathlib.GroupTheory.SpecificGroups.Alternating",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": [
+    [
+     "proof",
+     598,
+     605,
+     "Equiv.Perm.support"
+    ],
+    [
+     "proof",
+     606,
+     618,
+     "Finset.card_le_univ"
+    ]
+   ]
+  },
+  {
+   "const_id": 706106,
+   "detail": "Invalid field `_root_`: The environment does not contain `Finset._root_`, so it is not possible to project the field `_root_` from an expression\n  (Finset.image (⇑x₂) Finset.univ)ᶜ\nof type `Finset x₀`",
+   "full_name": "alternatingGroup.isMultiplyPretransitive",
+   "lean": "elab_error",
+   "module": "Mathlib.GroupTheory.GroupAction.MultipleTransitivity",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": [
+    [
+     "proof",
+     840,
+     858,
+     "Finset.univ"
+    ],
+    [
+     "proof",
+     859,
+     882,
+     "Finset.card_image_of_injective"
+    ],
+    [
+     "proof",
+     896,
+     900,
+     "Function.Embedding.inj'"
+    ],
+    [
+     "proof",
+     1464,
+     1468,
+     "And.left"
+    ],
+    [
+     "proof",
+     1472,
+     1477,
+     "And.right"
+    ]
+   ]
+  },
+  {
+   "const_id": 709755,
+   "detail": "overloaded, errors \n  Application type mismatch: The argument\n    ℝ ∙ x₁\n  has type\n    Submodule ℝ x₀\n  but is expected to have type\n    ClosedSubmodule ?m.43 ?m.44\n  in the application\n    (ℝ ∙ x₁)ᗮ\n  \n  5:49 Invalid field `_root_`: The environment does not contain `Submodule._root_`, so it is not",
+   "full_name": "contDiffOn_stereoToFun",
+   "lean": "elab_error",
+   "module": "Mathlib.Geometry.Manifold.Instances.Sphere",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": [
+    [
+     "proof",
+     55,
+     96,
+     "Submodule.orthogonalProjectionOnto"
+    ],
+    [
+     "proof",
+     97,
+     105,
+     "ContinuousLinearMap.contDiff"
+    ],
+    [
+     "proof",
+     106,
+     116,
+     "ContDiff.contDiffOn"
+    ]
+   ]
+  },
+  {
+   "const_id": 710083,
+   "detail": "overloaded, errors \n  Application type mismatch: The argument\n    ℝ ∙ -↑x₃\n  has type\n    Submodule ℝ x₀\n  but is expected to have type\n    ClosedSubmodule ?m.153 ?m.154\n  in the application\n    (ℝ ∙ -↑x₃)ᗮ\n  \n  17:63 Invalid field `_root_`: The environment does not contain `Submodule._root_`, so it",
+   "full_name": "contMDiff_coe_sphere",
+   "lean": "elab_error",
+   "module": "Mathlib.Geometry.Manifold.Instances.Sphere",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": [
+    [
+     "proof",
+     381,
+     406,
+     "Submodule.subtypeL"
+    ],
+    [
+     "proof",
+     407,
+     415,
+     "ContinuousLinearMap.contDiff"
+    ]
+   ]
+  },
+  {
+   "const_id": 718747,
+   "detail": "overloaded, errors \n  Application type mismatch: The argument\n    ℝ ∙ x₁\n  has type\n    Submodule ℝ x₀\n  but is expected to have type\n    ClosedSubmodule ?m.59 ?m.60\n  in the application\n    (ℝ ∙ x₁)ᗮ\n  \n  6:104 Invalid field `_root_`: The environment does not contain `Submodule._root_`, so it is no",
+   "full_name": "hasFDerivAt_stereoInvFunAux_comp_coe",
+   "lean": "elab_error",
+   "module": "Mathlib.Geometry.Manifold.Instances.Sphere",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": []
+  },
+  {
+   "const_id": 718952,
+   "detail": "Invalid field `_root_`: The environment does not contain `Function._root_`, so it is not possible to project the field `_root_` from an expression\n  x₃.supportᶜ\nof type `x₁ → Prop`",
+   "full_name": "hasProd_fintype_support",
+   "lean": "elab_error",
+   "module": "Mathlib.Topology.Algebra.InfiniteSum.Defs",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": []
+  },
+  {
+   "const_id": 727717,
+   "detail": "Invalid field `_root_`: The environment does not contain `Units._root_`, so it is not possible to project the field `_root_` from an expression\n  x₂⁻¹\nof type `x₀ˣ`",
+   "full_name": "irreducible_mul_units",
+   "lean": "elab_error",
+   "module": "Mathlib.Algebra.Group.Irreducible.Lemmas",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": []
+  },
+  {
+   "const_id": 727724,
+   "detail": "Invalid field `_root_`: The environment does not contain `Units._root_`, so it is not possible to project the field `_root_` from an expression\n  x₂⁻¹\nof type `x₀ˣ`",
+   "full_name": "irreducible_units_mul",
+   "lean": "elab_error",
+   "module": "Mathlib.Algebra.Group.Irreducible.Lemmas",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": []
+  },
+  {
+   "const_id": 728077,
+   "detail": "Invalid field `_root_`: The environment does not contain `Function._root_`, so it is not possible to project the field `_root_` from an expression\n  x₁ᶜ\nof type `x₀ → Prop`",
+   "full_name": "isClopen_iff",
+   "lean": "elab_error",
+   "module": "Mathlib.Topology.Connected.Clopen",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": []
+  },
+  {
+   "const_id": 729646,
+   "detail": "Invalid field `_root_`: The environment does not contain `Units._root_`, so it is not possible to project the field `_root_` from an expression\n  x₃⁻¹\nof type `(PreQuasiregular x₀)ˣ`",
+   "full_name": "isQuasiregular_iff",
+   "lean": "elab_error",
+   "module": "Mathlib.Algebra.Algebra.Spectrum.Quasispectrum",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": []
+  },
+  {
+   "const_id": 743565,
+   "detail": "Invalid field `_root_`: The environment does not contain `Units._root_`, so it is not possible to project the field `_root_` from an expression\n  x₃⁻¹\nof type `x₁ˣ`",
+   "full_name": "spectrum.units_conjugate",
+   "lean": "elab_error",
+   "module": "Mathlib.Algebra.Algebra.Spectrum.Basic",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": []
+  },
+  {
+   "const_id": 744028,
+   "detail": "overloaded, errors \n  Application type mismatch: The argument\n    ℝ ∙ x₁\n  has type\n    Submodule ℝ x₀\n  but is expected to have type\n    ClosedSubmodule ?m.50 ?m.51\n  in the application\n    (ℝ ∙ x₁)ᗮ\n  \n  10:22 Invalid field `_root_`: The environment does not contain `Submodule._root_`, so it is no",
+   "full_name": "stereo_left_inv",
+   "lean": "elab_error",
+   "module": "Mathlib.Geometry.Manifold.Instances.Sphere",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": [
+    [
+     "proof",
+     557,
+     565,
+     "Subtype.property"
+    ]
+   ]
+  },
+  {
+   "const_id": 744029,
+   "detail": "overloaded, errors \n  Application type mismatch: The argument\n    ℝ ∙ x₁\n  has type\n    Submodule ℝ x₀\n  but is expected to have type\n    ClosedSubmodule ?m.31 ?m.32\n  in the application\n    (ℝ ∙ x₁)ᗮ\n  \n  7:22 Invalid field `_root_`: The environment does not contain `Submodule._root_`, so it is not",
+   "full_name": "stereo_right_inv",
+   "lean": "elab_error",
+   "module": "Mathlib.Geometry.Manifold.Instances.Sphere",
+   "ok": false,
+   "role": "Mathlib",
+   "status": "checked",
+   "unpointed": [],
+   "unresolved": []
+  }
+ ],
+ "pinned": {
+  "n_pairs": 102,
+  "path": "/home/jiaming/scmd/v5d-ml/review/view/pins-view01.json",
+  "seed": null,
+  "source_corpus_id": null
+ },
+ "view_id": "f73df992c02b3ff376b5cc3237465c04784efe30f367edc5287fc425382ed760"
+}

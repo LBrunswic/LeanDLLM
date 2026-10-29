@@ -1,0 +1,272 @@
+{
+ "accepted": 1780,
+ "arm": "none",
+ "database_id": "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a",
+ "failures": [
+  {
+   "c": 161782,
+   "name": "Computable₂.partrec₂",
+   "outcome": "rejected",
+   "reason": "elab_error: ambiguous pattern, use fully qualified name, possible interpretations [@Part.some, @Option.some]"
+  },
+  {
+   "c": 215115,
+   "name": "Finsupp.linearCombination_mapDomain",
+   "outcome": "rejected",
+   "reason": "elab_error: Invalid pattern: Expected a constructor or constant marked with `[match_pattern]`\n\nHint: Using one of these would be valid:\n  [apply] `Option.some`\n  [apply] `WithBot.some`\n  [apply] `WithTop.some`\n  "
+  },
+  {
+   "c": 379335,
+   "name": "MeasureTheory.IsStoppingTime.measurableSet_lt_of_pred",
+   "outcome": "rejected",
+   "reason": "elab_error: ambiguous pattern, use fully qualified name, possible interpretations [@WithTop.some, @Option.some]"
+  },
+  {
+   "c": 392614,
+   "name": "Module.Basis.injective",
+   "outcome": "rejected",
+   "reason": "elab_error: ambiguous pattern, use fully qualified name, possible interpretations [@Finsupp.some, @Option.some]"
+  },
+  {
+   "c": 392615,
+   "name": "Module.Basis.injective_constr_of_linearIndependent",
+   "outcome": "rejected",
+   "reason": "elab_error: ambiguous pattern, use fully qualified name, possible interpretations [@Finsupp.some, @Option.some]"
+  },
+  {
+   "c": 393983,
+   "name": "Module.FinitePresentation.of_equiv",
+   "outcome": "rejected",
+   "reason": "elab_error: ambiguous pattern, use fully qualified name, possible interpretations [@Finsupp.some, @Option.some]"
+  },
+  {
+   "c": 399109,
+   "name": "MonoidAlgebra.lift_def",
+   "outcome": "rejected",
+   "reason": "elab_error: ambiguous pattern, use fully qualified name, possible interpretations [@Finsupp.some, @Option.some]"
+  },
+  {
+   "c": 409411,
+   "name": "MvPolynomial.homogeneousSubmodule_zero",
+   "outcome": "rejected",
+   "reason": "elab_error: ambiguous pattern, use fully qualified name, possible interpretations [@Finsupp.some, @Option.some]"
+  },
+  {
+   "c": 409981,
+   "name": "MvPolynomial.rename_surjective",
+   "outcome": "rejected",
+   "reason": "elab_error: ambiguous pattern, use fully qualified name, possible interpretations [@Finsupp.some, @Option.some]"
+  },
+  {
+   "c": 410248,
+   "name": "MvPolynomial.vars_X",
+   "outcome": "rejected",
+   "reason": "elab_error: ambiguous pattern, use fully qualified name, possible interpretations [@Finsupp.some, @Option.some]"
+  },
+  {
+   "c": 410412,
+   "name": "MvPowerSeries.IsWeightedHomogeneous.mul",
+   "outcome": "rejected",
+   "reason": "elab_error: ambiguous pattern, use fully qualified name, possible interpretations [@Finsupp.some, @WithTop.some, @Option.some]"
+  },
+  {
+   "c": 410470,
+   "name": "MvPowerSeries.X_def",
+   "outcome": "rejected",
+   "reason": "elab_error: ambiguous pattern, use fully qualified name, possible interpretations [@Finsupp.some, @Option.some]"
+  },
+  {
+   "c": 410619,
+   "name": "MvPowerSeries.eq_mul_inv_iff_mul_eq",
+   "outcome": "rejected",
+   "reason": "elab_error: ambiguous pattern, use fully qualified name, possible interpretations [@Finsupp.some, @Option.some]"
+  },
+  {
+   "c": 410950,
+   "name": "MvPowerSeries.pderiv_invOf",
+   "outcome": "rejected",
+   "reason": "elab_error: ambiguous pattern, use fully qualified name, possible interpretations [@Finsupp.some, @Option.some]"
+  },
+  {
+   "c": 411166,
+   "name": "MvPowerSeries.weightedOrder_prod",
+   "outcome": "rejected",
+   "reason": "elab_error: ambiguous pattern, use fully qualified name, possible interpretations [@Finsupp.some, @Option.some]"
+  },
+  {
+   "c": 426337,
+   "name": "NumberField.Embeddings.pow_eq_one_of_norm_eq_one",
+   "outcome": "rejected",
+   "reason": "elab_error: `simp` made no progress"
+  },
+  {
+   "c": 444320,
+   "name": "Partrec.sumCasesOn_left",
+   "outcome": "rejected",
+   "reason": "elab_error: ambiguous pattern, use fully qualified name, possible interpretations [@Part.some, @Option.some]"
+  },
+  {
+   "c": 449474,
+   "name": "Polynomial.C_1",
+   "outcome": "rejected",
+   "reason": "elab_error: ambiguous pattern, use fully qualified name, possible interpretations [@Finsupp.some, @Option.some]"
+  },
+  {
+   "c": 451056,
+   "name": "Polynomial.coeff_monomial_zero_mul",
+   "outcome": "rejected",
+   "reason": "elab_error: ambiguous pattern, use fully qualified name, possible interpretations [@Finsupp.some, @Option.some]"
+  },
+  {
+   "c": 453220,
+   "name": "Polynomial.natDegree_add_C",
+   "outcome": "rejected",
+   "reason": "elab_error: ambiguous pattern, use fully qualified name, possible interpretations [@Finsupp.some, @Option.some]"
+  },
+  {
+   "c": 453289,
+   "name": "Polynomial.natDegree_lt_coeff_mul",
+   "outcome": "rejected",
+   "reason": "elab_error: ambiguous pattern, use fully qualified name, possible interpretations [@Finsupp.some, @Option.some]"
+  },
+  {
+   "c": 454337,
+   "name": "Polynomial.support_X_empty",
+   "outcome": "rejected",
+   "reason": "elab_error: ambiguous pattern, use fully qualified name, possible interpretations [@Finsupp.some, @Option.some]"
+  },
+  {
+   "c": 454524,
+   "name": "Polynomial.toFinsupp_eq_one",
+   "outcome": "rejected",
+   "reason": "elab_error: ambiguous pattern, use fully qualified name, possible interpretations [@Finsupp.some, @Option.some]"
+  },
+  {
+   "c": 454532,
+   "name": "Polynomial.toFinsupp_intCast",
+   "outcome": "rejected",
+   "reason": "elab_error: ambiguous pattern, use fully qualified name, possible interpretations [@Finsupp.some, @Option.some]"
+  },
+  {
+   "c": 455828,
+   "name": "PowerBasis.degree_minpoly",
+   "outcome": "rejected",
+   "reason": "elab_error: ambiguous pattern, use fully qualified name, possible interpretations [@Finsupp.some, @Option.some]"
+  },
+  {
+   "c": 455829,
+   "name": "PowerBasis.degree_minpolyGen",
+   "outcome": "rejected",
+   "reason": "elab_error: ambiguous pattern, use fully qualified name, possible interpretations [@Finsupp.some, @Option.some]"
+  },
+  {
+   "c": 455865,
+   "name": "PowerBasis.exists_gen_dvd_sub",
+   "outcome": "rejected",
+   "reason": "elab_error: ambiguous pattern, use fully qualified name, possible interpretations [@Finsupp.some, @Option.some]"
+  },
+  {
+   "c": 455909,
+   "name": "PowerBasis.minpolyGen_monic",
+   "outcome": "rejected",
+   "reason": "elab_error: ambiguous pattern, use fully qualified name, possible interpretations [@Finsupp.some, @Option.some]"
+  },
+  {
+   "c": 474371,
+   "name": "Rat.interior_compact_eq_empty",
+   "outcome": "rejected",
+   "reason": "elab_error: ambiguous pattern, use fully qualified name, possible interpretations [@OnePoint.some, @Option.some]"
+  },
+  {
+   "c": 592787,
+   "name": "UpperHalfPlane.IsBoundedAtImInfty.slash",
+   "outcome": "rejected",
+   "reason": "elab_error: ambiguous pattern, use fully qualified name, possible interpretations [@OnePoint.some, @Option.some]"
+  },
+  {
+   "c": 744227,
+   "name": "abs_real_inner_div_norm_mul_norm_eq_one_of_ne_zero_of_ne_zero_mul",
+   "outcome": "rejected",
+   "reason": "elab_error: ambiguous pattern, use fully qualified name, possible interpretations [@Finsupp.some, @Option.some]"
+  },
+  {
+   "c": 744228,
+   "name": "abs_real_inner_div_norm_mul_norm_le_one",
+   "outcome": "rejected",
+   "reason": "elab_error: ambiguous pattern, use fully qualified name, possible interpretations [@Finsupp.some, @Option.some]"
+  },
+  {
+   "c": 757751,
+   "name": "groupHomology.comap_coinvariantsKer_pOpcycles_range_subtype_pOpcycles_eq_top",
+   "outcome": "rejected",
+   "reason": "elab_error: ambiguous pattern, use fully qualified name, possible interpretations [@Finsupp.some, @Option.some]"
+  },
+  {
+   "c": 777964,
+   "name": "norm_sub_sq_eq_norm_sq_add_norm_sq_iff_real_inner_eq_zero",
+   "outcome": "rejected",
+   "reason": "elab_error: ambiguous pattern, use fully qualified name, possible interpretations [@Finsupp.some, @Option.some]"
+  },
+  {
+   "c": 785125,
+   "name": "sum_inner",
+   "outcome": "rejected",
+   "reason": "elab_error: ambiguous pattern, use fully qualified name, possible interpretations [@Finsupp.some, @Option.some]"
+  },
+  {
+   "c": 787368,
+   "name": "toMeromorphicNFOn_of_not_meromorphicOn",
+   "outcome": "rejected",
+   "reason": "elab_error: ambiguous pattern, use fully qualified name, possible interpretations [@WithTop.some, @Option.some]"
+  }
+ ],
+ "format": "scmd-v5e-gold-oracle/1",
+ "load": {
+  "epoch": 0,
+  "seed": 0
+ },
+ "mode": "kernel",
+ "n_decoded": 1816,
+ "n_decoded_byte_identical_to_database": 212,
+ "n_names_written": 7490,
+ "n_view_rows": 1816,
+ "outcomes": {
+  "accepted": 1780,
+  "not_in_view": 184,
+  "rejected": 36
+ },
+ "pins": {
+  "database_id": "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a",
+  "mathlib_rev": "db584cd6d46c92f209a44c0f1c829460d327499d",
+  "release": "/data/scmd/scratch/v5e/ml/release-b5",
+  "scmd_bench": "/home/maxbrain/scmd-bench-probe",
+  "scmd_bench_commit": "1ca1aefe8f61edae3530504eac6bde387db1559e",
+  "spec": "/home/maxbrain/scmd-bench-probe/corpora/v5e-mathlibonly.toml",
+  "spec_sha256": "bc74b25f37ead5ab1c645666af16819d5408420c7eb1d80fe20fe69652a089a3",
+  "toolchain": "leanprover/lean4:v4.33.1",
+  "workspace": "/data/scmd/lean/library-v4.33.1/flt"
+ },
+ "sample": {
+  "n": 2000,
+  "path": "/home/maxbrain/LeanDLLM-v5e-view/tests/fixtures/v5e_gold_oracle_sample.json",
+  "rule": "the n ok text rows of the database whose blake2b-64(f'{seed}\\0{const_id}') is smallest; drawn from the database, before and independently of any view",
+  "seed": 20261005,
+  "sha256": "745095448a268373bae15fb818d79343d4112bf9b90a7243cc766e841114ac95"
+ },
+ "tokenizer_id": "e0e67e4c7047112ce8df5a546e83afadb7b5ab041bd1a90e9cd1e30f52315b5d",
+ "v5e.gold_oracle_whole_view_frac": 0.980176,
+ "verify": {
+  "bisect_calls": 0,
+  "counts": {
+   "accepted": 1780,
+   "rejected": 36
+  },
+  "cpu_s": {
+   "descendants_s": 4360.6,
+   "workers_s": 4352.1
+  },
+  "rowcheck_calls": 1,
+  "wall_s": 1121.6
+ },
+ "view_id": "851facd33641d7377625af00a67ce6994fd6f1601dbca0ee0cc4b1faa191bcc6"
+}

@@ -1,0 +1,65 @@
+# The v5e view of the v5e-mathlibonly PHASE B release, build 5 (scmdb/5, 0b031c70…; scmd-bench
+# v5e/lean-batch), with cst2k's BASE (Cst2k.base(), one id per base symbol) at the symbols stage: its
+# train-split streams, print and term family (O1, 2026-10-05), are the fit text of the merges (cst2k note §6).
+# Phase B carries the three features the 4A release lacked (eqns, structures, row_check_kernel), so no
+# weaker source is accepted. The [S43e] measurement pins this
+# release: each asked definition records its own `eqns`.
+# Format and keys: scmd/data/view/spec2.py. Decisions: doc/v5e-view-design-2026-10-04.md and the
+# provisional defaults of 2026-10-04 (cutoff_v1 = SYM-total@64, draw F, companions D4, H 512).
+[view]
+name = "v5e-mathlibonly-b5-cst2k-base"
+database_id = "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a"
+
+[database]
+needs = ["premise_rule_v3", "relations", "text_layer", "row_check_kernel", "eqns", "structures"]
+
+[tokenizer]
+key = "cst2k"
+artifact = "scmd/tok/artifacts/cst2k"
+stage = "symbols"
+
+[geometry]
+lt = 256
+ly = 384
+lp = 80
+k_max = 128
+k_buckets = [16, 32, 64, 128]
+index_pool = 512
+# the symbols stage measures lengths in base symbols and refuses no row for length
+refuse = false
+
+[target]
+families = ["print", "term"]
+
+[term]
+# off: a term-family stream IS the kernel term (identity 1.0); the lossy transforms stay available
+strip_mdata = false
+drop_autoparam = false
+budget = 50000
+
+[cutoff]
+policy = "sym_total"
+budget = 64
+
+[distractors]
+draw = "F"
+report = ["H_match", "U"]
+
+[companions]
+equations = true
+ctors_max = 8
+
+[filters]
+statuses = ["ok"]
+dedup = "alpha"
+
+[splits]
+seed = 20261004
+file_frac = 0.05
+novel_frac = 0.05
+frozen = "tests/fixtures/eval_populations.json"
+frozen_exclude = ["train400"]
+novel_auc_max = 0.05
+
+[cores]
+arms = ["none", "lean_core", "top100"]

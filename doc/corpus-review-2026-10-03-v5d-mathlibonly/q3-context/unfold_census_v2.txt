@@ -1,0 +1,12 @@
+served_rows: 185361
+rfl_or_decide_only: [21276, 0.11478142651366792]
+uses_equation_lemma_v2: [6708, 0.036188842313107934]
+uses_equation_lemma_v1_blind: [986, 0.005319349809291059]
+union_v2: [27984, 0.15097026882677586]
+text_hint_unfold_delta_dsimp_show_change: [6339, 0.03419813229320084]
+text_hint_only_rows: [5703, 0.03076698981986502]
+rows_flagged_by_v1_not_v2: 0
+rows_with_a_v1_lemma_v2_stops_before: 198
+distinct_eq_lemmas_per_using_row: {1: 5802, 2: 709, 3: 117, 4: 43, 5: 11, 6: 7, 7: 4, 8: 4, 9: 7, 10: 4}
+definitions_unfolded_by_equation_lemma: {'definitions': 2752, 'with_value_in_release': 2676, 'role_definition': 2740, 'role_projection': 3, 'role_instance': 9}
+row0_equation_lemmas: ["ADEInequality.A'.eq_1", 'ADEInequality.Admissible.eq_1', "ADEInequality.D'.eq_1", "ADEInequality.E'.eq_1"]

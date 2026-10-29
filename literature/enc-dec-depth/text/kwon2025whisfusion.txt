@@ -1,0 +1,2243 @@
+Whisfusion: Parallel ASR Decoding with Masked Diffusion
+Taeyoun Kwon1 , Junhyuk Ahn1 , Taegeun Yun2 , Heeju Jwa1 , Yoonchae Choi1 ,
+Siwon Park2 , Jongchan Kim1 , Hyungon Ryu3 , Hyuk-Jae Lee1 , Nam-Joon Kim1
+1
+Seoul National University 2 Soongsil University 3 NVIDIA Corporation
+ty8352@snu.ac.kr, knj01@snu.ac.kr
+
+Abstract
+
+multilingual coverage, and robustness across
+diverse domains by combining large-scale speech
+pretraining with powerful text generation decoders.
+However, their left-to-right decoding mechanism creates a structural latency bottleneck. While
+the encoder produces audio embeddings for the
+full utterance, the decoder still serializes transcript generation token by token, repeatedly attending to the same encoded audio while producing y1 , y2 , . . . , yT . This makes decoding latency
+grow with transcript length and causes the decoder
+to dominate inference time as transcripts become
+longer or throughput requirements increase.
+A natural alternative is non-autoregressive ASR,
+most notably CTC-based recognition (Graves et al.,
+2006), which parallelizes frame-level alignment
+to avoid token-by-token generation. However, this
+efficiency comes from a different modeling assumption: CTC primarily parallelizes acoustic-to-token
+alignment rather than transcript-level generation.
+Its conditional independence structure can limit
+long-range linguistic modeling, and refinementbased NAR methods such as Mask-CTC (Higuchi
+et al., 2020) improve over one-shot CTC decoding but still remain anchored to alignment-derived
+hypotheses. Existing NAR ASR thus occupies a
+fast but weaker accuracy regime than modern AR
+models.
+In text generation, masked diffusion and diffusion language models (Austin et al., 2021; Sahoo
+et al., 2024; Nie et al., 2025b) provide an alternative
+to left-to-right generation. Rather than generating
+one token at a time, they start from a masked sequence and iteratively denoise positions in parallel.
+We argue that ASR is a particularly natural setting
+for this approach: the acoustic condition is already
+available before generation begins, so a decoder
+can refine a masked transcript while attending to
+the full audio embeddings.
+We introduce Whisfusion, a speech-conditioned
+masked diffusion framework for parallel ASR de-
+
+arXiv:2508.07048v2 [cs.SD] 9 Jun 2026
+
+Autoregressive (AR) encoder-decoder models
+dominate high-quality multilingual ASR, but
+their left-to-right decoders make inference latency scale with transcript length. A natural alternative, CTC-style non-autoregressive
+(NAR) systems avoid this bottleneck but
+their conditional independence assumption
+sacrifices transcript-level generative modeling. Masked diffusion language models (e.g.,
+LLaDA, MDLM) offer a competitive NAR textgeneration approach. We ask whether such
+models can bring NAR ASR into the accuracy
+regime of strong AR ASR systems while removing the left-to-right bottleneck. We propose Whisfusion, which trains a dedicated
+masked diffusion decoder from scratch on top
+of frozen Whisper-large-v3 audio embeddings,
+denoising masked transcripts in just a few
+steps. We train on ∼68k hours of 11-language
+speech with high-mask specialization to align
+training with the fully masked starting point
+of inference, and decode via Parallel Diffusion Decoding. Whisfusion surpasses Whisperlarge-v3 on group-average accuracy across English, European, and CJK benchmarks, while
+running 4–5× faster, additionally surpassing
+Whisper-turbo in both accuracy and throughput. It reaches accuracy competitive with Canary and Qwen3-ASR while running 3–7×
+faster. These results establish masked diffusion as a Pareto-competitive non-autoregressive
+paradigm for high-throughput multilingual transcription. Code and model weights are available at https://github.com/taeyoun811/
+Whisfusion.
+
+1
+
+Introduction
+
+Autoregressive encoder-decoder and audiolanguage models dominate high-quality multilingual automatic speech recognition (ASR). Systems
+such as Whisper, Canary, and Qwen3-ASR
+(Radford et al., 2023; Sekoyan et al., 2025; Shi
+et al., 2026) achieve strong transcription accuracy,
+1
+
+coding. Whisfusion combines a frozen Whisperlarge-v3 encoder with a from-scratch masked diffusion decoder whose every block attends to audio
+embeddings through cross-attention. We train it
+with high-mask specialization to align training with
+fully masked inference, and decode with Parallel
+Diffusion Decoding (PDD), minimum Bayes risk
+(MBR) consensus selection, and optional Whisper
+likelihood reranking. Across English, European,
+and CJK benchmarks, Whisfusion shows that nonautoregressive ASR can enter the accuracy regime
+of modern autoregressive ASR while retaining the
+high-throughput advantage of fixed-step parallel
+inference.
+Our contributions are threefold: (i) we introduce Whisfusion, a speech-conditioned masked
+diffusion ASR model that replaces left-to-right token generation with fixed-step transcript denoising, grounding a from-scratch non-autoregressive
+decoder in frozen Whisper-large-v3 audio embeddings through cross-attention; (ii) we develop a training and decoding recipe that aligns
+masked-diffusion training with the inference trajectory, combining high-mask specialization, randomremask Parallel Diffusion Decoding, MBR consensus selection, and optional Whisper likelihood
+reranking; and (iii) we evaluate Whisfusion across
+English, European, and CJK benchmark groups,
+showing that it surpasses Whisper-large-v3 on
+group averages and approaches the strongest AR
+systems such as Qwen3-ASR and Canary, while
+retaining substantially higher throughput.
+
+2
+
+Background and Related Work
+
+2.1
+
+Non-Autoregressive ASR
+
+translation (CMLM (Ghazvininejad et al., 2019)
+and the Levenshtein Transformer (Gu et al., 2019))
+established masked refinement and edit-based decoding. These methods rely on alignment-derived
+hypotheses, edit operations, or fixed-iteration maskfill heuristics. Masked diffusion offers a different
+formulation—principled fixed-step transcript-level
+denoising under a stochastic noise process—which
+we review next.
+2.2
+
+Masked Diffusion Language Models
+
+Discrete diffusion language models, especially
+masked variants, have been proposed as alternatives to autoregressive text generation. D3PM
+(Austin et al., 2021) introduced diffusion processes
+over discrete token spaces, and SEDD (Lou et al.,
+2024) and MDLM (Sahoo et al., 2024) sharpened
+the training objective for discrete and masked diffusion, respectively. SMDM and LLaDA demonstrate that masked diffusion scales to large language
+models: LLaDA trains an 8B model from scratch
+and SMDM characterizes masked-diffusion scaling
+laws (Nie et al., 2025a,b). Extending this approach
+to audio-conditional generation requires grounding
+each denoising step in speech embeddings rather
+than text-only context, a problem addressed by the
+diffusion ASR systems reviewed next.
+2.3
+
+Diffusion and dLLM-based ASR
+
+Diffusion-style ASR systems vary both the noise
+process and the decoder: TransFusion (Baas et al.,
+2022) and FDDM (Yeh et al., 2024) use Gaussian
+and discrete noise processes, respectively, and Drax
+(Navon et al., 2025) uses discrete flow matching
+with a frozen Whisper-large-v3 encoder, serving as
+a strong public diffusion/flow baseline. More recently, MDM-ASR (Yen et al., 2026) replaces leftto-right decoding with audio-conditioned masked
+diffusion and introduces training and sampling
+strategies to reduce the train–inference mismatch.
+A separate line of work connects speech encoders
+to large pretrained diffusion language models:
+Whisper-LLaDA (Wang et al., 2026) couples a
+Whisper encoder with LLaDA, and dLLM-ASR
+(Tian et al., 2026) performs a similar adaptation.
+Whisfusion differs by training a from-scratch, ASRspecific masked diffusion decoder at multilingual
+scale, evaluated against AR, CTC, diffusion/flow,
+and dLLM baselines under a unified protocol.
+
+While autoregressive encoder-decoder systems remain the accuracy frontier for multilingual ASR
+(Radford et al., 2023; Sekoyan et al., 2025; Shi
+et al., 2026), a parallel line of work has explored
+non-autoregressive (NAR) routes around left-toright decoding. CTC (Graves et al., 2006) parallelizes frame-level acoustic-to-token alignment
+under per-frame conditional independence, making
+it the dominant fast-decoding approach but limiting transcript-level joint modeling. Refinementbased variants relax this assumption: Mask-CTC
+(Higuchi et al., 2020) iteratively rewrites lowconfidence CTC outputs via masked token prediction, and Imputer (Chan et al., 2020) generates
+transcripts through learned insertion operations.
+Closely related NAR text generation from machine
+2
+
+Figure 1: Whisfusion architecture and masked-diffusion decoding. (a) A trainable masked-diffusion decoder
+is conditioned on the frozen Whisper encoder’s audio embeddings via cross-attention in every block. (b) Starting
+from a masked sequence, Whisfusion performs fixed-step denoising: at each step, the decoder predicts all currently
+masked transcript positions in parallel while attending to audio embeddings.
+
+3
+
+Whisfusion
+
+single mask token for diffusion training and inference. Full architectural hyperparameters are listed
+in Appendix A.1.
+
+Whisfusion reformulates ASR decoding as speechconditioned masked transcript denoising. A frozen
+Whisper-large-v3 encoder produces audio embeddings, and a trainable masked diffusion decoder
+iteratively refines a masked transcript while attending to those embeddings (Figure 1).
+3.1
+
+3.2
+
+Training with High-Mask Specialization
+
+We train Whisfusion with the standard masked diffusion objective. Given an audio input x, its transcript y0 , and audio embeddings c from the frozen
+Whisper encoder, we sample a mask ratio t and corrupt the transcript into yt by replacing a subset of
+transcript tokens with the mask token. The decoder
+is trained to recover the original transcript tokens at
+masked positions, conditioned on both the partially
+observed transcript yt and the audio embeddings
+c. Prompt tokens such as language and transcription indicators are preserved during masking, while
+padding positions are excluded from the loss.
+ASR differs from open-ended text generation
+in how errors are judged. In text generation, an
+early denoising error can often be absorbed into
+a fluent and coherent continuation. In ASR, however, denoising is constrained by a single audioconditioned transcript: a token that is plausible
+in text context can still be wrong if it is not supported by the speech signal. This makes the highmask regime especially important. When inference
+starts from a fully masked transcript, errors made
+in the first denoising step can become part of the unmasked context in later steps and bias subsequent
+refinements.
+We therefore use a two-stage mask-range narrowing recipe. In Stage 1, we train with the full
+masking range, t ∼ U (0, 1), following standard
+
+Speech-Conditioned Masked Diffusion
+Decoder
+
+The decoder is a from-scratch masked diffusion
+transformer with 24 layers, hidden size 1280, and
+20 attention heads (approximately 830M trainable
+parameters). We match the decoder hidden size
+to the Whisper-large-v3 encoder output dimension, which simplifies the cross-attention interface between speech and text representations. Following recent masked diffusion language models
+(Sahoo et al., 2024; Nie et al., 2025b), the decoder uses a modern LLaMA-style stack (Touvron
+et al., 2023) with RMSNorm (Zhang and Sennrich,
+2019), SwiGLU (Shazeer, 2020) feed-forward layers, RoPE (Su et al., 2024), QK-normalization
+(Henry et al., 2020), bias-free projections, and untied input/output embeddings. Each decoder block
+consists of bidirectional self-attention over the partially masked transcript, cross-attention to the audio
+embeddings, and a feed-forward layer. Unlike an
+autoregressive decoder, the self-attention is noncausal, allowing the model to condition on both
+left and right textual context during denoising. We
+use the Whisper multilingual tokenizer and add a
+3
+
+masking pattern seen during training, and additionally relies on high-mask-regime confidences
+that we found poorly calibrated; both effects degraded performance in our preliminary experiments
+(see Appendix E.1). Our default trajectory feeds
+the three denoising steps with input mask ratios
+[1.0, 0.9, 0.8], which stays within the high-mask
+regime emphasized during Stage 2 training. Thus,
+the sequential depth of decoding is fixed by N =3,
+rather than by the transcript length.
+This masked-diffusion formulation naturally enables candidate-level parallelism: because each
+hypothesis is a full masked sequence, we decode K candidate transcripts as an ordinary batch
+on GPU. Independent sampling and random remasking across candidates produce diverse fullsequence hypotheses, increasing the chance that at
+least one candidate is close to the target transcript.
+The softmax sampling temperature τ controls pertoken randomness when committing predictions at
+each denoising step. Increasing K improves the
+candidate pool but also increases decoder computation, making K a speed–accuracy knob. Unless
+otherwise specified, we use K=5 and τ =0.1 as the
+default high-throughput setting in the main comparisons. We also evaluate K=15 as an accuracyoriented setting (analyzed in §6.2). Sensitivity to
+N , τ , and the trajectory schedule is reported in
+Appendix C.
+After PDD produces K complete candidates,
+Whisfusion selects the final transcript by minimum
+Bayes risk (MBR) (Kumar and Byrne, 2004) by
+default. Specifically, we choose the candidate with
+the minimum sum of pairwise edit distances to the
+other candidates,
+X
+ŷ = arg min
+d(yi , yj ),
+(1)
+
+Figure 2: Parallel Diffusion Decoding (PDD). Starting
+from a fully masked transcript, the decoder iteratively
+denoises over a fixed number of steps with random
+remasking between steps. Multiple candidate transcripts
+are decoded in parallel as a single batch. The final
+hypothesis is selected by MBR consensus, with optional
+Whisper likelihood reranking.
+
+masked diffusion training and teaching the model
+general audio-conditioned infilling. In Stage 2, we
+resume from the Stage 1 model but sample only
+high mask ratios, t ∼ U (0.7, 1.0). This keeps the
+same objective while specializing the model for
+the inference-critical regime where little or no textual context is available. By improving high-mask
+initialization, Stage 2 enables Whisfusion to use
+a small fixed number of denoising steps at inference. Per-stage optimizer, learning rate, batch size,
+and token budget are reported in Appendix A.2.
+The two-stage training procedure is given as Algorithm 1 in Appendix A.4, and the precise loss form
+is in Appendix A.5.
+3.3
+
+yi ∈Y
+
+Parallel Diffusion Decoding and
+Candidate Selection
+
+j̸=i
+
+where Y is the candidate set and d is the languageaware normalized edit rate: WER for languages
+with explicit word boundaries, and CER for CJK
+and other languages without reliable word boundaries (see Appendix B.3 for the exact CERlanguage set). This reference-free consensus criterion uses the diversity of the PDD candidate set
+without requiring an additional learned selector.
+As an optional accuracy-oriented variant, we
+rerank the same PDD candidates using lengthnormalized Whisper-large-v3 likelihood,
+
+At inference time, Whisfusion preserves the task
+prompt tokens and initializes the transcript region
+as mask tokens. Given audio embeddings c, the decoder refines the masked transcript through a fixed
+number of denoising steps (Figure 2). At each
+step, the decoder predicts all currently masked transcript positions in parallel. We then commit the
+predictions and redraw a random Bernoulli mask
+according to the next target mask ratio (the final
+step commits all remaining masks). We use random Bernoulli remasking rather than confidencebased selection: the latter induces a remasking distribution that diverges from the random
+
+ŷ = arg max
+
+1
+
+yi ∈Y |yi |
+
+4
+
+log pWhisper (yi | x).
+
+(2)
+
+4.2
+
+This does not change candidate generation, but
+adds an audio-conditioned selection signal. Because Whisper reranking requires additional decoder computation and parameters, we report it
+separately from the default MBR setting and include its runtime cost in RTFx. Algorithm 2 in
+Appendix A.4 summarizes the full decoding procedure.
+
+4
+
+Experimental Setup
+
+4.1
+
+Training Data and Evaluation
+Benchmarks
+
+Baselines
+
+We compare Whisfusion against four groups of
+ASR systems. For autoregressive baselines, we
+include Whisper-large-v3, Whisper-turbo, Canary1b-v2, and Qwen3-ASR-1.7B, which represent
+strong modern encoder-decoder or audio-language
+ASR systems. For fast non-autoregressive baselines, we include OWSM-CTC v3.1 (Peng et al.,
+2024) and MMS-all (Pratap et al., 2024) as CTCbased systems. For diffusion-style or diffusionLLM ASR, we include Drax and Whisper-LLaDA
+as publicly evaluable baselines. For WhisperLLaDA, we use the standalone (non-cascade) decoding mode for a fair comparison with singlemodel NAR systems.
+
+We train Whisfusion on approximately 68k hours
+of 11-language speech, filtered to utterances of at
+most 30 seconds to match the Whisper encoder window. We apply language-aware text normalization
+(Whisper’s English normalizer for English, basic
+normalizer otherwise) consistently in training and
+evaluation. To mitigate the English-heavy corpus
+distribution, we extend the α-temperature sampling
+of Conneau et al. (2020) to a two-level scheme
+with αlang =0.3 across languages and αdataset =0.5
+within each language. For Japanese ReazonSpeech
+(Yin et al., 2023), we blacklist 1k held-out evaluation utterances from training to prevent train–test
+contamination. Per-language and per-dataset hours,
+along with effective sampling weights, are given in
+Appendix A.3.
+We evaluate on three benchmark groups. The
+English group contains five splits: LibriSpeech
+(Panayotov et al., 2015) test-clean and test-other,
+Earnings-22 (Rio et al., 2022), VoxPopuli-en
+(Wang et al., 2021), and CommonVoice-en (Ardila
+et al., 2020). The European group contains 20
+WER splits across seven languages (de, nl, fr, es, it,
+pt, pl) and three benchmark families: MLS (Pratap
+et al., 2020) (7), CommonVoice (7), and VoxPopuli (6; no Portuguese). The CJK group contains
+six CER splits over Chinese, Japanese, and Korean: CV-zh, AISHELL-zh (Bu et al., 2017), CVja, Reazon-ja, FLEURS-ja (Conneau et al., 2023),
+and Kspon-ko (Bang et al., 2020). CommonVoice
+splits, Reazon-ja, and Kspon-ko use a fixed 1k random subsample (seed 42); other splits use the full
+30s-filtered test set. Unless otherwise specified,
+reported averages are unweighted macro-averages
+over evaluation splits. The complete list of evaluation splits and subsampling seeds is given in
+Appendix B.1, and the exact per-language text normalizers used in both training and evaluation are
+summarized in Appendix B.2.
+
+MDM-ASR and dLLM-ASR lack public checkpoints and cannot be evaluated under our unified
+protocol; we therefore exclude them from our
+speed–accuracy comparisons. For baselines with
+missing splits (e.g., Drax on some multilingual
+benchmarks), we average over available splits and
+mark them accordingly. Exact checkpoints, decoding hyperparameters, and audio preprocessing for
+all baselines are listed in Appendix B.5.
+4.3
+
+Metrics and Runtime Protocol
+
+We report WER for English/European benchmarks
+and CER for CJK, where word boundaries are unreliable. Throughout the paper, Whisfusion denotes
+the default setting (§3.3) and Whisfusion + rerank
+the reranked variant.
+We report runtime using RTFx, where higher is
+faster. Formally,
+P
+i duration(xi )
+P
+RTFx =
+.
+i time(xi )
+
+(3)
+
+Timing covers encoder forward, decoding, candidate selection, and Whisper reranking (when used);
+file I/O is excluded. For fair comparison across
+systems, all runtime numbers are measured on
+a single H100 with batch size 1, bf16 precision,
+and no compilation, following the convention used
+by recent generative NAR ASR baselines (Navon
+et al., 2025; Yen et al., 2026). RTFx is measured
+on a length-balanced 336-utterance English subset,
+while WER/CER are computed on the full evaluation splits described in §4.1. Full measurement
+protocol details are described in Appendix B.4.
+5
+
+NAR
+
+AR
+
+Model
+
+WER (%) ↓
+Earnings-22 VoxPopuli
+
+LS-clean
+
+LS-other
+
+Whisper-large-v3
+Whisper-turbo
+Canary-1b-v2
+Qwen3-ASR-1.7B
+
+1.97
+2.10
+2.09
+1.69
+
+4.31
+4.05
+3.68
+3.49
+
+10.64
+10.88
+11.36
+9.32
+
+OWSM-CTC v3.1
+MMS-all
+
+2.46
+3.74
+
+5.30
+8.08
+
+Whisper-LLaDA
+Drax (MBR, 8/16)
+
+2.41
+2.40
+
+Whisfusion (ours)
+Whisfusion + rerank
+
+1.74
+1.67
+
+Params (B)
+
+RTFx ↑
+
+7.11
+8.86
+6.40
+5.62
+
+1.6
+0.8
+1.0
+2.0
+
+35.33
+143.99
+47.87
+20.12
+
+12.77
+21.50
+
+8.27
+12.93
+
+1.0
+1.0
+
+665.74
+681.21
+
+10.47
+7.07
+
+15.22
+12.78
+
+9.82
+8.34
+
+8.7
+1.2
+
+7.92
+33.16
+
+6.66
+6.34
+
+10.25
+9.15
+
+6.55
+6.07
+
+1.5
+2.4
+
+173.45
+143.27
+
+CV-en
+
+Avg
+
+8.96
+11.24
+5.88
+5.97
+
+9.65
+16.03
+8.97
+7.61
+
+12.71
+22.78
+
+8.13
+8.53
+
+4.88
+5.34
+
+16.11
+14.09
+
+3.78
+3.53
+
+10.33
+9.64
+
+Table 1: English ASR speed–accuracy comparison. WER (%) on five English benchmarks; Avg is the macroaverage over the five splits. RTFx is measured on a single H100 (§4.3).
+
+5
+
+Main Results
+
+5.1
+
+English Speed–Accuracy Trade-off
+
+Model
+
+Table 1 compares Whisfusion with strong English
+ASR baselines across five benchmarks. The default
+Whisfusion setting establishes a high-throughput
+NAR operating point: it achieves 6.55 average
+WER at 173 RTFx, outperforming Whisper-turbo
+in both accuracy and throughput. Compared with
+Whisper-large-v3, Whisfusion reduces the average
+WER from 7.11 to 6.55 while running nearly five
+times faster. With optional Whisper reranking, Whisfusion further reduces the average WER to 6.07
+while maintaining 143 RTFx, approximately matching Whisper-turbo-level throughput with substantially lower error.
+The table also shows that Whisfusion occupies
+a different point from both CTC-style NAR systems and diffusion/dLLM baselines. OWSM-CTC
+and MMS-all achieve very high throughput, but
+their average WERs remain substantially higher
+than Whisfusion’s. In contrast, public diffusion
+and dLLM baselines such as Drax and WhisperLLaDA are both less accurate and slower than Whisfusion under our protocol. Against stronger AR
+systems, Whisfusion trades a small amount of accuracy for much higher throughput: the default
+model is within 0.15 pp of Canary-1b-v2 while running 3.6× faster. With Whisper reranking, Whisfusion surpasses Canary and approaches Qwen3-ASR
+within 0.45 pp at approximately Whisper-turbolevel throughput.
+5.2
+
+WER (%) ↓
+MLS (7) CV (7) VP (6) All (20)
+
+Whisper-large-v3
+Whisper-turbo
+Canary-1b-v2
+Qwen3-ASR-1.7B
+
+6.52
+6.62
+7.09
+9.18
+
+6.23
+7.31
+6.29
+7.15
+
+16.01
+19.46
+9.82
+12.24
+
+9.27
+10.71
+7.63
+9.39
+
+OWSM-CTC v3.1
+MMS-all
+
+19.12
+10.57
+
+18.40
+11.48
+
+21.21
+12.65
+
+19.50
+11.51
+
+Drax (MBR 8/16)
+
+8.16
+
+9.08
+
+11.59
+
+9.47
+
+Whisfusion (ours)
+Whisfusion + rerank
+
+8.81
+8.22
+
+4.94
+4.40
+
+11.27
+10.93
+
+8.19
+7.70
+
+Table 2: European WER by benchmark family. WER
+(%) averaged within MLS, CommonVoice (CV), and
+VoxPopuli (VP); All is the macro-average over all 20
+European splits. Drax is averaged over the 14 of 20
+splits where it provides outputs; on those splits, Whisfusion obtains 8.14 WER (7.64 with rerank) versus Drax
+9.47.
+
+ble 1, Whisfusion achieves 8.19 average WER over
+20 European splits, outperforming Whisper-largev3, Qwen3-ASR, and CTC-based NAR baselines
+while remaining within 0.56 pp of Canary-1b-v2
+and comparing favorably to Drax on its available
+splits. With Whisper reranking, the average drops
+to 7.70, essentially matching Canary-1b-v2 (within
+0.07 pp) and confirming multilingual transfer.
+The gains are particularly pronounced on CommonVoice (4.94 WER, 4.40 with rerank), substantially outperforming all baselines. At the same
+time, the results are not uniform across domains:
+Whisper-large-v3 remains strongest on MLS, while
+Canary-1b-v2 is strongest on VoxPopuli, suggesting Whisfusion is a strong overall operating point
+(per-split numbers in Appendix D).
+
+European Multilingual ASR
+
+Table 2 evaluates whether Whisfusion’s gains transfer beyond English to multilingual European ASR.
+Under the same default K=5 setting used in Ta6
+
+ZH
+
+Model
+
+JA
+
+KO
+
+Avg (6)
+
+CV-zh
+
+AISHELL-zh
+
+CV-ja
+
+Reazon-ja
+
+FLEURS-ja
+
+Kspon-ko
+
+Whisper-large-v3
+Whisper-turbo
+Qwen3-ASR-1.7B
+
+15.83
+14.50
+5.80
+
+9.25
+9.20
+1.54
+
+22.40
+26.24
+21.17
+
+15.23
+11.27
+26.41
+
+6.14
+6.08
+5.45
+
+13.76
+13.88
+9.64
+
+13.77
+13.53
+11.67
+
+OWSM-CTC v3.1
+MMS-all
+
+12.75
+25.59
+
+6.38
+31.13
+
+22.74
+39.92
+
+10.03
+50.37
+
+7.69
+20.98
+
+15.66
+41.26
+
+12.54
+34.88
+
+Drax (MBR 8/16)
+
+16.68
+
+7.13
+
+22.78
+
+11.45
+
+9.74
+
+—
+
+13.56
+
+Whisfusion (ours)
+Whisfusion + rerank
+
+15.98
+14.49
+
+5.55
+4.93
+
+12.69
+12.72
+
+10.27
+10.04
+
+12.89
+12.39
+
+9.09
+8.34
+
+11.08
+10.48
+
+Table 3: CJK ASR results. CER (%) on six Chinese, Japanese, and Korean splits; Avg is the macro-average over
+the six splits. Drax is averaged over the 5 of 6 splits where it provides outputs (no Kspon-ko output); on the same
+5-split overlap, Whisfusion obtains 11.48 CER and Whisfusion + rerank 10.91 versus Drax 13.56.
+
+5.3
+
+CJK Transcription Results
+
+Uniform
+High-mask
+
+14.3
+12.5
+
+7.5
+7.2
+
+6.8
+6.6
+
+23.7
+20.6
+
+9.7
+9.6
+
+8.4
+8.2
+
+∆ MBR
+∆ Oracle
+
+−1.8
+−1.7
+
+−0.3
+−0.1
+
+−0.2
+−0.3
+
+−3.1
+−2.8
+
+−0.1
+−0.1
+
+−0.2
+−0.2
+
+Table 4: High-mask specialization vs. uniform mask
+control. MBR WER (%) on EN (5) / EU (20) under
+N ∈ {1, 2, 3} denoising steps (K=5, τ =0.1, default
+trajectory truncated to the first N ). Stage 2 variants
+share the Stage 1 checkpoint and training budget; only
+the mask-ratio distribution differs (uniform: U (0, 1);
+high-mask: U (0.7, 1.0)). ∆ rows: high-mask minus
+uniform on MBR and oracle@K=5.
+
+Stage 1 checkpoint and continue training for an
+identical 10-epoch budget under two regimes: a
+uniform control that keeps t ∼ U (0, 1) and our
+recipe that narrows to t ∼ U (0.7, 1.0), holding
+all other training conditions fixed so that only the
+per-step mask-ratio distribution differs.
+Table 4 reports MBR WER under three inference step counts N ∈ {1, 2, 3}. At N =1, a single
+denoising step operates entirely on a fully masked
+input; high-mask specialization improves over the
+uniform control by 1.8 pp on English and 3.1 pp on
+European. As N grows, iterative refinement progressively compensates for a weaker first step in
+the uniform model: the gap shrinks to 0.3/0.1 pp at
+N =2 and 0.2/0.2 pp at N =3. This is the behavior
+predicted by our training argument in §3.2: when
+no iterative correction is available, the prediction
+quality at t=1.0 is the dominant factor, which is
+precisely what high-mask training targets.
+The ∆ Oracle row tracks ∆ MBR within 0.3 pp
+at every cell (and within 0.2 pp at N ≥2), indicating
+
+Analysis and Ablations
+
+The results above show that Whisfusion reaches a
+strong speed–accuracy operating point. We next
+analyze two components central to this behavior.
+First, we test whether high-mask specialization improves train–inference alignment for fully masked
+decoding. Second, we study how PDD candidate
+generation, candidate selection, and candidate set
+size jointly determine the speed–accuracy trade-off.
+6.1
+
+EU (20)
+
+N =1 N =2 N =3 N =1 N =2 N =3
+
+Table 3 reports CER on CJK benchmarks, where
+word-level evaluation is unreliable. Whisfusion
+achieves the best average CER among evaluated
+systems: the default model obtains 11.08 average
+CER, and Whisper reranking further improves it to
+10.48. This indicates that the speech-conditioned
+masked diffusion decoder transfers beyond spacedelimited languages and remains competitive in
+character-level transcription settings.
+The gains, however, are uneven across languages
+and datasets. Whisfusion is strongest on CV-ja
+and Kspon-ko, and remains highly competitive on
+Reazon-ja. In contrast, Qwen3-ASR is substantially stronger on Chinese, with much lower CER
+on both CV-zh and AISHELL-zh, and also performs strongly on FLEURS-ja. We therefore interpret the CJK result as evidence of strong average
+multilingual performance, while identifying Chinese and some Japanese evaluation settings as areas
+for further improvement.
+
+6
+
+EN (5)
+
+Stage 2
+
+High-Mask Specialization
+
+We first test whether Stage 2’s gains come from
+additional optimization or specifically from narrowing the mask distribution. We resume the same
+7
+
+7.5
+
+Confidence top-1
+MBR consensus
+Whisper rerank
+Oracle upper bound
+RTFx ↑
+
+6.5
+
+150
+
+RTFx ↑
+
+Average WER (%) ↓
+
+7.0
+
+PDD batches candidates and therefore benefits
+from GPU parallelism, decoder computation still
+grows with the candidate batch size, and MBR
+scoring adds a quadratic pairwise-distance cost. As
+shown by the RTFx bars, throughput decreases as
+K grows. We therefore use K=5 as the default
+high-throughput setting in the main comparisons,
+where it already provides a strong speed–accuracy
+point. Larger candidate sets such as K=15 serve
+as accuracy-oriented settings: they further reduce
+WER, but with diminishing gains. Per-setting numbers and additional sensitivity sweeps for the trajectory schedule, step count N , and sampling temperature τ are provided in Appendix C.
+
+200
+
+6.0
+100
+
+5.5
+50
+5.0
+
+1
+
+3
+
+5
+
+7
+
+10
+
+15
+
+20
+
+0
+
+K (candidates)
+
+Figure 3: PDD candidate selection and throughput
+as K varies. Lines show average WER over the five English splits for confidence top-1, MBR, Whisper reranking, and oracle selection; bars show RTFx for MBR
+selection (§4.3).
+
+7
+
+that the gains come from higher-quality candidate
+generation rather than from candidate selection:
+even an oracle that picks the best of the K=5 candidates benefits by essentially the same margin as
+MBR. We interpret this as evidence that high-mask
+specialization improves the underlying PDD trajectory itself, with MBR preserving that improvement
+at selection time. While the gain at N =3 is small,
+the substantial N =1 improvement (−1.8/−3.1 pp)
+shows that high-mask specialization is what makes
+very-low-step inference viable: it decouples the
+training mask distribution from the inference step
+count, giving Whisfusion a smooth speed–accuracy
+knob beyond the default N =3 setting.
+6.2
+
+Conclusion
+
+We presented Whisfusion, a speech-conditioned
+masked diffusion framework that grounds a fromscratch decoder in frozen Whisper-large-v3 audio embeddings and refines transcripts in a fixed
+number of denoising steps, replacing left-to-right
+token generation. Our results show that nonautoregressive ASR can move beyond the conventional trade-off between fast alignment-based decoding and high-quality autoregressive decoding:
+with large-scale multilingual training, high-mask
+specialization, and consensus-based PDD, Whisfusion reaches the accuracy regime of modern autoregressive ASR systems while retaining the highthroughput advantage of parallel inference. These
+findings establish masked diffusion as a Paretocompetitive paradigm for scalable, high-throughput
+multilingual ASR.
+
+PDD Candidate Selection and Operating
+Points
+
+Figure 3 analyzes how the number of PDD candidates affects both candidate quality and throughput. As K increases, the oracle WER decreases
+sharply, indicating that larger candidate sets contain
+increasingly accurate hypotheses. However, confidence top-1 selection improves much less, showing
+that the model often generates better candidates
+than it selects. MBR consistently improves over
+confidence selection by using agreement among
+candidates as a reference-free signal, and Whisper
+reranking further reduces WER by adding an audioconditioned likelihood score without changing candidate generation. The remaining gap between
+Whisper reranking and the oracle upper bound suggests that PDD candidate generation is strong, but
+candidate selection remains an important source of
+headroom.
+Increasing K incurs a throughput cost. Although
+
+Limitations
+First, Whisfusion currently inherits the scope of
+its frozen Whisper-large-v3 encoder: we evaluate
+utterances up to 30 seconds, and extending the
+approach to long-form or streaming ASR would
+require additional chunking or memory reuse. Second, our oracle analysis indicates that candidate
+selection remains a bottleneck: PDD can generate better hypotheses than those selected by MBR
+or Whisper reranking, leaving room for learned
+rerankers or audio-conditioned risk optimization.
+Third, our experiments focus on transcription and
+do not evaluate speech-language tasks such as audio question answering, instruction following, or
+long-form generation.
+
+8
+
+References
+
+Proceedings of the 2019 Conference on Empirical
+Methods in Natural Language Processing and the 9th
+International Joint Conference on Natural Language
+Processing (EMNLP-IJCNLP), pages 6112–6121.
+
+Rosana Ardila, Megan Branson, Kelly Davis, Michael
+Kohler, Josh Meyer, Michael Henretty, Reuben
+Morais, Lindsay Saunders, Francis Tyers, and Gregor Weber. 2020. Common voice: A massivelymultilingual speech corpus. In Proceedings of the
+Twelfth Language Resources and Evaluation Conference, pages 4218–4222, Marseille, France. European
+Language Resources Association.
+
+Alex Graves, Santiago Fernández, Faustino Gomez, and
+Jürgen Schmidhuber. 2006. Connectionist temporal
+classification: Labelling unsegmented sequence data
+with recurrent neural networks. In Proceedings of the
+23rd International Conference on Machine Learning,
+pages 369–376.
+
+Jacob Austin, Daniel D. Johnson, Jonathan Ho, Daniel
+Tarlow, and Rianne van den Berg. 2021. Structured
+denoising diffusion models in discrete state-spaces.
+In Advances in Neural Information Processing Systems, volume 34, pages 17981–17993.
+
+Jiatao Gu, Changhan Wang, and Junbo Zhao. 2019.
+Levenshtein transformer. In Advances in Neural Information Processing Systems, pages 11179–11189.
+ArXiv:1905.11006.
+
+Matthew Baas, Kevin Eloff, and Herman Kamper.
+2022. TransFusion: Transcribing speech with multinomial diffusion. In Artificial Intelligence Research: Third Southern African Conference (SACAIR
+2022), volume 1734 of Communications in Computer
+and Information Science, pages 231–245. Springer.
+ArXiv:2210.07677.
+
+Alex Henry, Prudhvi Raj Dachapally, Shubham Shantaram Pawar, and Yuxuan Chen. 2020. Query-key
+normalization for transformers. In Findings of the
+Association for Computational Linguistics: EMNLP
+2020, pages 4246–4253.
+Yosuke Higuchi, Shinji Watanabe, Nanxin Chen, Tetsuji
+Ogawa, and Tetsunori Kobayashi. 2020. Mask CTC:
+Non-autoregressive end-to-end ASR with CTC and
+mask predict. In Proc. Interspeech 2020, pages 3655–
+3659.
+
+Jeong-Uk Bang, Seung Yun, Seung-Hi Kim, Mu-Yeol
+Choi, Min-Kyu Lee, Yeo-Jeong Kim, Dong-Hyun
+Kim, Jun Park, Young-Jik Lee, and Sang-Hun Kim.
+2020. KsponSpeech: Korean spontaneous speech
+corpus for automatic speech recognition. Applied
+Sciences, 10(19):6936.
+
+Shankar Kumar and William Byrne. 2004. Minimum
+Bayes-risk decoding for statistical machine translation. In Proceedings of HLT-NAACL 2004, pages
+169–176.
+
+Hui Bu, Jiayu Du, Xingyu Na, Bengu Wu, and Hao
+Zheng. 2017. AISHELL-1: An open-source Mandarin speech corpus and a speech recognition baseline. In 20th Conference of the Oriental Chapter of
+the International Coordinating Committee on Speech
+Databases and Speech I/O Systems and Assessment
+(O-COCOSDA 2017), pages 1–5.
+
+Aaron Lou, Chenlin Meng, and Stefano Ermon. 2024.
+Discrete diffusion modeling by estimating the ratios
+of the data distribution. In Proceedings of the 41st
+International Conference on Machine Learning, volume 235 of Proceedings of Machine Learning Research, pages 32819–32848. PMLR. ICML 2024
+Best Paper Award; arXiv:2310.16834.
+
+William Chan, Chitwan Saharia, Geoffrey E. Hinton,
+Mohammad Norouzi, and Navdeep Jaitly. 2020. Imputer: Sequence modelling via imputation and dynamic programming. In Proceedings of the 37th International Conference on Machine Learning, pages
+1403–1413. ArXiv:2002.08926.
+
+Aviv Navon, Aviv Shamsian, Neta Glazer, Yael SegalFeldman, Gill Hetz, Joseph Keshet, and Ethan Fetaya.
+2025. Drax: Speech recognition with discrete flow
+matching. ArXiv:2510.04162.
+
+Alexis Conneau, Kartikay Khandelwal, Naman Goyal,
+Vishrav Chaudhary, Guillaume Wenzek, Francisco
+Guzmán, Edouard Grave, Myle Ott, Luke Zettlemoyer, and Veselin Stoyanov. 2020. Unsupervised
+cross-lingual representation learning at scale. In Proceedings of the 58th Annual Meeting of the Association for Computational Linguistics (ACL), pages
+8440–8451.
+
+Shen Nie, Fengqi Zhu, Chao Du, Tianyu Pang, Qian Liu,
+Guangtao Zeng, Min Lin, and Chongxuan Li. 2025a.
+Scaling up masked diffusion models on text. In International Conference on Learning Representations
+(ICLR). ArXiv:2410.18514.
+Shen Nie, Fengqi Zhu, Zebin You, Xiaolu Zhang,
+Jingyang Ou, Jun Hu, Jun Zhou, Yankai Lin, Ji-Rong
+Wen, and Chongxuan Li. 2025b. Large language
+diffusion models. ArXiv:2502.09992.
+
+Alexis Conneau, Min Ma, Simran Khanuja, Yu Zhang,
+Vera Axelrod, Siddharth Dalmia, Jason Riesa, Clara
+Rivera, and Ankur Bapna. 2023. FLEURS: Few-shot
+learning evaluation of universal representations of
+speech. In 2022 IEEE Spoken Language Technology
+Workshop (SLT), pages 798–805. ArXiv:2205.12446.
+
+Jingyang Ou, Shen Nie, Kaiwen Xue, Fengqi Zhu, Jiacheng Sun, Zhenguo Li, and Chongxuan Li. 2025.
+Your absorbing discrete diffusion secretly models the
+conditional distributions of clean data. In The Thirteenth International Conference on Learning Representations (ICLR). ArXiv:2406.03736.
+
+Marjan Ghazvininejad, Omer Levy, Yinhan Liu, and
+Luke Zettlemoyer. 2019. Mask-predict: Parallel decoding of conditional masked language models. In
+
+9
+
+Vassil Panayotov, Guoguo Chen, Daniel Povey, and Sanjeev Khudanpur. 2015. LibriSpeech: An ASR corpus
+based on public domain audio books. In ICASSP
+2015, pages 5206–5210.
+
+Vaibhav Srivastav, Steven Zheng, Eric Bezzam, Eustache Le Bihan, Nithin Rao Koluguri, Piotr Żelasko, Somshubra Majumdar, Adel Moumen, and
+Sanchit Gandhi. 2025. Open ASR leaderboard:
+Towards reproducible and transparent multilingual and long-form speech recognition evaluation.
+ArXiv:2510.06961.
+
+Yifan Peng, Yui Sudo, Muhammad Shakeel, and Shinji
+Watanabe. 2024. OWSM-CTC: An open encoderonly speech foundation model for speech recognition,
+translation, and language identification. In Proceedings of the 62nd Annual Meeting of the Association
+for Computational Linguistics (Volume 1: Long Papers), pages 10192–10209.
+
+Jianlin Su, Yu Lu, Shengfeng Pan, Ahmed Murtadha,
+Bo Wen, and Yunfeng Liu. 2024. RoFormer: Enhanced transformer with rotary position embedding.
+Neurocomputing. ArXiv:2104.09864 (2021).
+Wenjie Tian, Bingshen Mu, Guobin Ma, Xuelong Geng,
+Zhixian Zhao, and Lei Xie. 2026. dLLM-ASR: A
+faster diffusion LLM-based framework for speech
+recognition. ArXiv:2601.17902.
+
+Vineel Pratap, Andros Tjandra, Bowen Shi, Paden
+Tomasello, Arun Babu, Sayani Kundu, Ali Elkahky,
+Zhaoheng Ni, Apoorv Vyas, Maryam Fazel-Zarandi,
+Alexei Baevski, Yossi Adi, Xiaohui Zhang, Wei-Ning
+Hsu, Alexis Conneau, and Michael Auli. 2024. Scaling speech technology to 1,000+ languages. Journal of Machine Learning Research, 25(97):1–52.
+ArXiv:2305.13516.
+
+Hugo Touvron, Thibaut Lavril, Gautier Izacard, Xavier
+Martinet, Marie-Anne Lachaux, Timothée Lacroix,
+Baptiste Rozière, Naman Goyal, Eric Hambro, Faisal
+Azhar, Aurelien Rodriguez, Armand Joulin, Edouard
+Grave, and Guillaume Lample. 2023. LLaMA:
+Open and efficient foundation language models.
+ArXiv:2302.13971.
+
+Vineel Pratap, Qiantong Xu, Anuroop Sriram, Gabriel
+Synnaeve, and Ronan Collobert. 2020. MLS:
+A large-scale multilingual dataset for speech research. In Proc. Interspeech 2020, pages 2757–2761.
+ArXiv:2012.03411.
+
+Changhan Wang, Morgane Riviere, Ann Lee, Anne Wu,
+Chaitanya Talnikar, Daniel Haziza, Mary Williamson,
+Juan Pino, and Emmanuel Dupoux. 2021. VoxPopuli: A large-scale multilingual speech corpus for representation learning, semi-supervised learning and
+interpretation. In Proceedings of the 59th Annual
+Meeting of the Association for Computational Linguistics (ACL), pages 993–1003.
+
+Alec Radford, Jong Wook Kim, Tao Xu, Greg Brockman, Christine McLeavey, and Ilya Sutskever. 2023.
+Robust speech recognition via large-scale weak supervision. In Proceedings of the 40th International
+Conference on Machine Learning, volume 202 of
+Proceedings of Machine Learning Research, pages
+28492–28518. PMLR. ArXiv:2212.04356.
+
+Mengqi Wang, Zhan Liu, Zengrui Jin, Guangzhi Sun,
+Chao Zhang, and Philip C. Woodland. 2026. Audioconditioned diffusion LLMs for ASR and deliberation processing. In Proc. IEEE International Conference on Acoustics, Speech and Signal Processing
+(ICASSP). ArXiv:2509.16622.
+
+Miguel Del Rio, Peter Ha, Quinten McNamara, Corey
+Miller, and Shipra Chandra. 2022. Earnings-22:
+A practical benchmark for accents in the wild.
+ArXiv:2203.15591.
+
+Chia-Kai Yeh, Chih-Chun Chen, Ching-Hsien Hsu, and
+Jen-Tzung Chien. 2024. Cross-modality diffusion
+modeling and sampling for speech recognition. In
+Proc. Interspeech 2024, pages 3924–3928.
+
+Subham Sekhar Sahoo, Marianne Arriola, Aaron
+Gokaslan, Edgar Marroquin, Alexander Rush, Yair
+Schiff, Justin T. Chiu, and Volodymyr Kuleshov.
+2024. Simple and effective masked diffusion language models. In Advances in Neural Information
+Processing Systems, volume 37. ArXiv:2406.07524.
+
+Hao Yen, Pin-Jui Ku, Ante Jukić, and Sabato Marco
+Siniscalchi. 2026. MDM-ASR: Bridging accuracy
+and efficiency in ASR with diffusion-based nonautoregressive decoding. ArXiv:2602.18952.
+
+Monica Sekoyan, Nithin Rao Koluguri, Nune Tadevosyan, Piotr Żelasko, Travis Bartley, Nikolay Karpov, Jagadeesh Balam, and Boris Ginsburg. 2025.
+Canary-1B-v2 & Parakeet-TDT-0.6B-v3: Efficient
+and high-performance models for multilingual ASR
+and AST. ArXiv:2509.14128.
+
+Yue Yin, Daijiro Mori, and Seiji Fujimoto. 2023. ReazonSpeech: A free and massive corpus for japanese
+ASR. In Proceedings of the Annual Meeting of the
+Association for Natural Language Processing.
+Biao Zhang and Rico Sennrich. 2019. Root mean square
+layer normalization. In Advances in Neural Information Processing Systems.
+
+Noam Shazeer. 2020. GLU variants improve transformer. ArXiv:2002.05202.
+Xian Shi, Xiong Wang, Zhifang Guo, Yongqi Wang, Pei
+Zhang, Xinyu Zhang, Zishan Guo, Hongkun Hao,
+Yu Xi, Baosong Yang, Jin Xu, Jingren Zhou, and
+Junyang Lin. 2026. Qwen3-ASR technical report.
+ArXiv:2601.21337.
+
+A
+
+Implementation Details
+
+A.1
+
+Decoder Architecture
+
+Table 5 lists the full Whisfusion decoder specification. The decoder follows a LLaMA-style
+10
+
+transformer stack with cross-attention to the
+frozen Whisper-large-v3 audio embeddings (Radford et al., 2023) in every block.
+Component
+
+Setting
+
+24 / 1280 / 20
+64
+4096
+192
+
+Normalization and position
+Norm
+QK-normalization
+Position encoding
+Bias / embedding tying
+
+RMSNorm, ε=10−5
+enabled
+RoPE, base 104 , full
+none / untied
+
+Vocabulary
+Tokenizer
+Vocab size (base + mask)
+Prompt prefix preserved
+
+Whisper-large-v3
+51866 + 1
+4 tokens
+
+Cross-attention
+Cross-attention
+Audio projection
+Audio cache (inference)
+
+every block
+Linear-GELU-Linear, 1280
+built once per utterance
+
+Parameters
+Decoder (trainable)
+Whisper encoder (frozen)
+
+828 M
+635 M
+
+Table 6: Two-stage training schedule.
+
+four-token prompt prefix are excluded from the
+loss (Appendix A.5). All training uses 4 nodes
+of 8 NVIDIA H100 80 GB GPUs (32 GPUs total) under PyTorch Lightning Fabric with FSDP
+(FULL _ SHARD); decoder weights are compiled
+with torch.compile and activation checkpointing
+is enabled per decoder block. Wall-clock time was
+approximately 38 h for Stage 1 (through epoch 12)
+and 32 h for Stage 2, corresponding to about 1,216
+and 1,024 H100-hours respectively.
+
+Table 5: Whisfusion decoder architecture. The decoder is trained from scratch; the Whisper-large-v3 encoder is kept frozen throughout training and inference.
+
+A.3
+
+We initialize all linear and embedding weights
+with N (0, 0.022 ) and rescale the self-attention,
+cross-attention, and SwiGLU
+down-projection out√
+put weights by 1/ 2N , where N =24 is the
+layer count, following the GPT-NeoX/OLMo deepmodel stability recipe. The added mask token uses
+the same normal initialization. Cross-attention
+queries come from the decoder hidden states while
+keys and values come from the audio embeddings;
+no position encoding is applied on the audio side.
+At inference, the audio key/value tensors are computed once per utterance and reused across all N
+denoising steps and K PDD candidates.
+A.2
+
+Stage 2
+
+Mask range t
+U (0, 1)
+U (0.7, 1.0)
+Initialization
+random
+S1 ep. 12
+Optimizer
+AdamW, (β1 , β2 ) = (0.9, 0.95)
+Weight decay
+0.1
+Peak learning rate
+2×10−4
+6×10−5
+LR schedule
+cosine to 10% of peak
+Warmup (linear)
+2,000 steps
+1,000 steps
+Gradient clip (L2 )
+1.0
+Epochs
+12
+10
+Total optimizer steps
+∼134k
+∼ 112k
+Batch (per GPU / global)
+64 / 2,048 utterances
+Max text length
+192 tokens
+Precision
+bf16-mixed
+EMA decay
+0.999
+Frozen modules
+Whisper-large-v3 encoder
+
+Value
+
+Decoder shape
+Layers / Hidden / Heads
+Head dim
+FFN intermediate (SwiGLU)
+Max text sequence length
+
+Stage 1
+
+Training Data Composition
+
+Whisfusion is trained on approximately 68k hours
+of 11-language speech (22.9M utterances) distributed over 40 (language × dataset) buckets
+drawn from public corpora. Utterances are filtered
+to between 1 and 30 seconds to match the Whisper encoder window and to drop short backchannels. To align the training distribution with our
+evaluation domain mix, all English splits inside
+the multilingual manifest are dropped and English
+is re-included only from CommonVoice, VoxPopuli, and Earnings-22. A fixed 1,000-utterance
+ReazonSpeech-ja audio subset (seed 42) is blacklisted from training to prevent contamination with
+the held-out evaluation split (Appendix B.1).
+We use two-level α-temperature sampling (Conneau et al., 2020) extended over languages and
+datasets: language ℓ is sampled with p(ℓ) ∝
+h(ℓ)0.3 , where h(ℓ) is the total hours for ℓ, and
+dataset d within ℓ with p(d | ℓ) ∝ h(ℓ, d)0.5 . Perutterance weights are normalized by the bucket
+utterance count so that the marginal sampling distribution matches the target shares in Table 7 up
+to sampling variance, independent of per-utterance
+duration.
+
+Training Schedule
+
+Table 6 summarizes the two-stage training schedule. Both stages use the same data, sampler, and
+architecture; they differ only in the mask sampling
+range, peak learning rate, warmup length, and number of epochs. Stage 2 is initialized from the Stage
+1 exponential-moving-average (EMA) checkpoint
+at epoch 12, with the optimizer state and learningrate schedule restarted at the Stage 2 peak.
+The training objective is cross-entropy over
+masked positions only; padding tokens and the
+11
+
+Lang
+
+Hours
+
+Nat. %
+
+Tgt. %
+
+Boost
+
+en
+ja
+de
+fr
+nl
+es
+ko
+it
+zh
+pl
+pt
+
+51,099
+5,318
+3,557
+2,310
+1,700
+1,631
+970
+636
+381
+354
+326
+
+74.8
+7.8
+5.2
+3.4
+2.5
+2.4
+1.4
+0.9
+0.6
+0.5
+0.5
+
+23.2
+11.8
+10.4
+9.2
+8.4
+8.3
+7.1
+6.2
+5.3
+5.2
+5.1
+
+0.31×
+1.51×
+2.00×
+2.71×
+3.35×
+3.45×
+4.97×
+6.69×
+9.52×
+10.0×
+10.6×
+
+Algorithm 1 Two-Stage Training for Whisfusion.
+Per-stage hyperparameters are in Table 6.
+Require: Frozen Whisper encoder Eϕ ; MDM decoder Dθ ; dataset D; prompt-preserve mask
+m
+Ensure: EMA-averaged decoder parameters θEMA
+1: Initialize θ randomly; θEMA ← θ
+2: — Stage 1: Uniform mask training —
+3: for epoch = 1 to N1 do
+4:
+for batch (x, y0 ) ∈ D do
+5:
+c ← Eϕ (x)
+6:
+t ∼ U (0, 1)
+7:
+yt ← M ASK(y0 , t, m) ▷ prompt prefix
+kept intact
+P
+8:
+L ← − i∈M log pθ (y0,i | yt , c) ▷ M:
+masked, non-prompt, non-pad
+9:
+θ ← A DAM WS TEP(θ, ∇L)
+10:
+θEMA ← 0.999 θEMA + 0.001 θ
+11:
+end for
+12: end for
+13: — Stage 2: High-mask specialization —
+14: (θ, θEMA ) ← Stage 1 epoch-12 checkpoint
+15: Reset AdamW state; restart LR schedule at the
+Stage 2 peak
+16: for epoch = 1 to N2 do
+17:
+for batch (x, y0 ) ∈ D do
+18:
+c ← Eϕ (x)
+19:
+t ∼ U (0.7, 1.0)
+20:
+yt ← M ASK(y0 , t, m)
+21:
+Update (θ, θEMA ) as in Stage 1
+22:
+end for
+23: end for
+24: return θEMA
+
+Table 7: Per-language training hours and effective sampling weights. Nat. % is the natural share
+of training hours; Tgt. % is the marginal share after
+two-level α-temperature sampling with αlang =0.3 and
+αdataset =0.5; Boost is target divided by natural share.
+
+A.4
+
+Algorithms
+
+Algorithm 1 summarizes the two-stage training procedure of §3.2, and Algorithm 2 summarizes the
+Parallel Diffusion Decoding procedure of §3.3.
+A.5
+
+Training Objective
+
+We optimize a masked cross-entropy loss averaged
+over the corrupted, non-prompt, non-pad transcript
+positions. Given an audio input x, its transcript
+y0 , the prompt-preserve mask m, and a sampled
+mask ratio t, we form yt by independently replacing each non-preserved position with ⟨MASK⟩ with
+probability t. Let
+M = { i : yt,i = ⟨MASK⟩, mi = 0, y0,i ̸= PAD }
+be the set of positions contributing to the loss. The
+training objective is
+"
+L(θ) = Ex,y0 ,t
+
+#
+1 X
+− log pθ (y0,i | yt , c) ,
+|M| i∈M
+
+(4)
+
+and 3 benchmark families, and 6 CJK (CER) across
+3 languages. CommonVoice splits, Reazon-ja, and
+Kspon-ko use a fixed 1,000-utterance random subsample with seed=42; the remaining splits use the
+full official test set, restricted to utterances at most
+30 seconds long to match the Whisper encoder window. For Earnings-22 we use the ESB test partition
+(the same six source ids used by the Open ASR
+Leaderboard (Srivastav et al., 2025)). Korean coverage relies on KsponSpeech alone; CommonVoiceko is not part of the evaluation set due to its very
+small native test partition.
+For ReazonSpeech, which has no official
+train/test split, we hold out 1,000 audio paths
+(seed 42, ≤ 30 s) as the Reazon-ja evaluation split
+and blacklist the same paths from training via
+–audio_path_blacklist_path (Appendix A.3).
+
+where c = Eϕ (x) are the frozen Whisper-largev3 audio embeddings. We use uniform weighting
+across mask ratios rather than the 1/t scaling sometimes seen in masked-diffusion training, following
+recent masked-diffusion language models (Sahoo
+et al., 2024; Ou et al., 2025) and concurrent NAR
+ASR diffusion work (Yen et al., 2026). This avoids
+the optimization instability of 1/t weights as t → 0
+while remaining a valid masked-diffusion objective
+under the absorbing-state ELBO.
+
+B
+
+Evaluation Protocol
+
+B.1
+
+Benchmark Splits
+
+Whisfusion is evaluated on 31 splits: 5 English
+(WER), 20 European (WER) across 7 languages
+12
+
+Algorithm 2 Parallel Diffusion Decoding (PDD)
+Require: Audio x; trained Whisfusion model M ;
+candidates K; steps N ; mask-ratio trajectory
+(r1 , . . . , rN ); temperature τ ; selection mode
+s ∈ {MBR, rerank}
+Ensure: Predicted transcript ŷ
+1: c ← Eϕ (x)
+2: Y ← K copies of [ p1:P , ⟨ MASK⟩L−P ]
+3: for n = 1 to N do
+4:
+logits ← M (Y, c)
+5:
+Y ← S AMPLE(Y, logits, τ )
+6:
+if n < N then
+7:
+Y ← R ANDOM R EMASK(Y, rn+1 )
+8:
+end if
+9: end for
+10: if s = MBR then
+P
+11:
+ŷ ← arg mini j̸=i d(yi , yj )
+12: else
+13:
+ŷ ← arg maxi |y1i | log pWhisper (yi | x)
+14: end if
+15: return ŷ
+
+Text Normalization
+
+B.4
+
+EU
+
+CV ×7 langs
+MLS-de
+MLS-nl
+MLS-fr / es
+MLS-it / pt / pl
+VP ×6 langs
+
+CJK
+
+CV-zh
+AISHELL-zh
+CV-ja
+Reazon-ja
+FLEURS-ja
+Kspon-ko
+
+2,611
+2,932
+2,704
+1,783
+1,000
+1,000 each
+3,394
+3,075
+2,426/2,385
+1,262/871/520
+1,117–1,957
+1,000
+7,176
+1,000
+1,000
+650
+1,000
+
+RTFx Measurement Protocol
+
+Hardware. All runtime numbers are measured
+on a single NVIDIA H100 80 GB GPU (single
+shard, no multi-GPU contention) in bf16 precision for both encoder and decoder, without
+torch.compile or CUDA Graphs. The only
+exception is Whisper-LLaDA, which is run in
+fp16/fp32 mixed precision following its upstream
+model card.
+
+Language-Aware MBR Metric
+
+For both the MBR pairwise distance and the oracle
+upper-bound selection (§3.3), we use a languageaware edit rate d(·, ·):
+(
+CER
+d =
+WER
+
+EN
+
+LS test-clean
+LS test-other
+Earnings-22 (ESB)
+VP-en
+CV-en
+
+n
+
+The same callable is reused for every ordered candidate pair when computing the MBR risk and
+for every (ref, cand) pair when computing the oracle pick. Korean is included in the CER set even
+though some leaderboards report Korean WER, because Hangul word boundaries are sparse and orthographically ambiguous; using CER for both the
+MBR pairwise distance and the oracle pick recovers 1–3 pp on Korean oracle WER (CV-ko, Ksponko) and 0.1–0.3 pp on Korean MBR selection in
+our validation runs. For the CJK group in Table 3
+we therefore report CER for every cell, including
+Kspon-ko, matching the convention of recent multilingual diffusion ASR systems (Navon et al., 2025;
+Yen et al., 2026).
+
+We apply a single language-aware text normalizer
+at both training (per-utterance label normalization
+before tokenization) and evaluation (applied to both
+reference and hypothesis before WER/CER scoring), so the train and eval distributions are identical by construction. For English we use the HuggingFace EnglishTextNormalizer (the Whisper
+convention), which expands contractions, lowercases, removes ASCII punctuation, and strips common fillers. The remaining ten languages use the
+HuggingFace BasicTextNormalizer, which lowercases and strips ASCII punctuation while preserving CJK characters, Hangul, and Latin diacritics.
+Both routes finally collapse internal whitespace.
+Using one function at both sites avoids the train–
+eval normalization gap that arises when an alternative English normalizer is used at evaluation time.
+B.3
+
+Split
+
+Table 8: Evaluation splits. CV splits, Reazon-ja, and
+Kspon-ko use a 1,000-utterance subsample (seed 42);
+remaining splits use the full official 30s-filtered test set.
+The EU group covers CommonVoice (7 languages: de,
+nl, fr, es, it, pt, pl), MLS (same 7), and VoxPopuli (6;
+no Portuguese).
+
+This guarantees train ∩ test = ∅ on ReazonSpeech.
+B.2
+
+Group
+
+Audio benchmark set. RTFx is reported on a
+length-balanced 336-utterance English benchmark
+built by uniformly sampling 56 utterances within
+each of six 5-second duration bins (0–5, 5–10, . . . ,
+
+if ℓ ∈ {zh, ja, ko, th, lo, my, km}
+otherwise.
+13
+
+Model
+
+Checkpoint
+
+Decoding configuration
+
+Prec.
+
+Whisper-large-v3
+Whisper-turbo
+Canary-1b-v2
+Qwen3-ASR-1.7B
+
+openai/whisper-large-v3
+openai/whisper-large-v3-turbo
+nvidia/canary-1b-v2
+Qwen/Qwen3-ASR-1.7B
+
+greedy, beam=1, forced lang + transcribe ids per utt
+greedy, beam=1, forced lang + transcribe ids per utt
+greedy, beam=1, per-utt target_lang, PnC on
+model.transcribe(), batch 1, full-name lang per utt
+
+bf16
+bf16
+bf16
+bf16
+
+OWSM-CTC v3.1
+MMS-all
+
+espnet/owsm_ctc_v3.1_1B
+facebook/mms-1b-all
+
+CTC greedy, per-utt language symbol
+CTC greedy, per-utt language-adapter swap
+
+bf16
+bf16
+
+Drax (MBR, 8/16) aiola/drax-v1
+DFM, 8 sampling steps, K=16, τ =0.10, MBR selection bf16
+Whisper-LLaDA
+whisper-large-v3 enc
+standalone (decoding) mode, 128 steps, gen len = 128 fp16/fp32
++ LLaDA-8B-Instruct + paper ckpt
+Whisfusion (ours)
+
+— (this work)
+
+PDD, K=5, N =3, τ =0.1, MBR selection
+
+bf16
+
+Table 9: Baseline configurations. All systems take the same 16 kHz mono audio clipped to 30 s but use their native
+preprocessing frontend; evaluation splits, text normalization, and RTFx timing protocol are identical.
+
+25–30 s), drawn from LibriSpeech test-clean and
+test-other, Earnings-22, and VoxPopuli-en (mean
+duration 14.74 s). This length-balanced design follows the runtime protocol of Drax (Navon et al.,
+2025) and prevents length-skewed test sets from
+favoring models whose latency does not scale with
+output length.
+
+B.5
+
+Baseline Configurations
+
+Table 9 lists the exact checkpoint and decoding configuration used for each baseline in the main results.
+All baselines take the same 16 kHz mono audio input clipped to at most 30 s; each model then uses its
+native frontend and official preprocessing path (HF
+WhisperFeatureExtractor for Whisper-large-v3,
+Whisper-turbo, Drax, and Whisper-LLaDA; the
+NeMo FastConformer preprocessor for Canary-1bv2; the ESPnet preprocessor for OWSM-CTC; the
+wav2vec2 frontend for MMS-all; and the audio encoder built into Qwen3-ASR). Evaluation splits, the
+language-aware text normalizer of Appendix B.2,
+and the RTFx timing protocol of Appendix B.4
+with batch size 1 on a single H100 are identical
+across systems.
+
+Timing methodology. Per-utterance wall time
+is captured with torch.cuda.synchronize() on
+both boundaries and time.perf_counter() for
+the elapsed measurement. The synchronize boundaries avoid the systematic underestimation that
+would arise from asynchronous CUDA kernel
+launches. Corpus RTFx follows the formula in
+§4.3, identical to the Open ASR Leaderboard (Srivastav et al., 2025), Drax, and MDM-ASR.
+Timed regions and exclusions. The timer covers the encoder forward pass, the decoder/PDD
+forward passes, candidate generation, MBR pairwise selection, and Whisper reranking when used.
+File I/O (audio load from disk), one-time model
+loading, and the first 5 warmup utterances are excluded from the aggregate. For systems whose
+public API does not expose a pre-mel entry point
+(Canary, Qwen3-ASR), mel preprocessing is necessarily inside the timer; this contributes roughly
+5–10 ms per utterance, small relative to the RTFx
+ranges we report.
+
+Three points to note.
+Drax: we report
+the mbr_8_16 operating point (8 sampling steps,
+K=16, MBR pairwise selection), matching the
+headline column of the Drax paper (Navon et al.,
+2025); the single-shot and Whisper-rescore Drax
+variants are not reported. Whisper-LLaDA: we
+use the standalone (non-cascade) decoding mode,
+which takes no external transcript as input. The paper’s cascade mode refines an externally produced
+Whisper-LLaMA transcript and is excluded for a
+single-model NAR comparison. Canary: we use
+the 1b-v2 checkpoint; the earlier 1b-flash checkpoint covers only four languages (en/de/es/fr) and
+is incompatible with our 11-language evaluation.
+Precision is bf16 for all baselines except WhisperLLaDA, where LLaDA-8B is loaded in fp16 and
+the Whisper encoder runs in fp32, following the
+upstream model card.
+
+Baseline re-measurement. All baselines reported in Tables 1, 2, and 3 are re-measured on
+the same H100 under this protocol; we do not reuse
+RTFx values published in baseline papers, since absolute RTFx is hardware- and precision-dependent.
+14
+
+C
+
+Hyperparameter Sensitivity
+
+trajectory (90% final) starves intermediate steps of
+textual context (+0.55 pp); a too-aggressive linear
+or low-final trajectory (33% and 10%) commits too
+little mass at the final step (+0.66 and +2.92 pp,
+respectively). This directly supports the high-mask
+design choice of §3.3.
+
+All sweeps in this section use the same five English splits as Figure 3 (LS test-clean/-other, CVen, Earnings-22, VoxPopuli-en) and report MBR
+WER at K=5 unless otherwise stated. Avg is the
+macro-average over the five splits.
+
+Trajectory
+
+Denoising Steps N
+
+C.1
+
+[1.0, 0.95, 0.9]
+[1.0, 0.9, 0.8] (def.)
+[1.0, 0.8, 0.6]
+[1.0, 0.667, 0.333]
+[1.0, 0.4, 0.1]
+
+Table 10 sweeps the number of denoising steps N
+with K=5 and τ =0.1 fixed; the mask-ratio trajectory is extended in the high-mask pattern to match
+each N . Increasing N from 1 to 2 recovers 5.3 pp
+on average; the N =2 → 3 gain is 0.6 pp; and
+N =3 → 5 yields only an additional 0.3 pp at twice
+the decoder cost. We therefore adopt N =3 as the
+default operating point.
+N
+
+Avg
+
+LS-c LS-o CV-en
+
+1
+12.46 3.92
+2
+7.18 1.97
+3 (def.) 6.55 1.74
+4
+6.29 1.71
+5
+6.22 1.70
+
+8.61
+4.21
+3.78
+3.64
+3.67
+
+15.38
+10.82
+10.25
+9.60
+9.51
+
+E22
+
+Last mask
+
+Avg
+
+90%
+80%
+60%
+33%
+10%
+
+7.10
+6.55
+6.52
+7.21
+9.47
+
+Table 12: Trajectory schedule sweep. MBR WER on
+the five English splits with K=5, N =3, τ =0.1. Last
+mask is the input mask ratio at the final denoising step.
+
+D
+
+VP-en
+
+18.75 15.64
+11.38 7.50
+10.33 6.66
+9.99
+6.51
+9.83
+6.39
+
+Per-split European Results
+
+Table 13 reports per-split WER for all 20 European
+benchmarks, expanding the family averages of Table 2. Drax does not provide outputs for Dutch or
+Polish (6 of 20 splits); its average is computed over
+the remaining 14 splits.
+
+Table 10: Denoising-step sweep (N ). MBR WER on
+the five English splits with K=5, τ =0.1. LS-c/LS-o:
+LibriSpeech test-clean/-other; E22: Earnings-22.
+
+E
+
+Decoding Strategy Analysis
+
+E.1 Random vs. Confidence-based Remasking
+This appendix backs up the two qualitative claims
+made in §3.3 for choosing random Bernoulli
+remasking over confidence-based selection: (i)
+confidence-based remasking degrades final WER,
+and (ii) high-mask-regime confidences are poorly
+calibrated.
+
+Sampling Temperature τ
+
+C.2
+
+Table 11 sweeps the softmax sampling temperature τ with K=5, N =3. MBR WER is flat across
+τ ∈ [0.05, 0.30], all within ±0.02 pp; this band is
+at or below the run-to-run RTFx noise floor of the
+bench (Appendix B.4). We use τ =0.1 as the default because it lies in the center of this flat region.
+τ
+
+Avg
+
+LS-c LS-o CV-en
+
+0.05
+6.54 1.76
+0.10 (def.) 6.55 1.74
+0.20
+6.53 1.73
+0.30
+6.56 1.73
+
+3.80
+3.78
+3.78
+3.80
+
+10.16
+10.25
+10.16
+10.18
+
+E22
+
+VP-en
+
+10.35
+10.33
+10.31
+10.31
+
+6.63
+6.66
+6.66
+6.79
+
+(i) WER comparison. Table 14 replaces the
+random Bernoulli remasking step in PDD with
+a confidence-based variant that keeps the top⌊(1 − rn+1 )L⌋ tokens by softmax confidence and
+re-masks the rest, holding all other settings fixed
+(K=5, N =3, τ =0.1, default trajectory). Random remasking is 1.26 pp better in MBR WER
+on average. The confidence variant also yields
+essentially identical sel and MBR WER (7.78 vs.
+7.81), indicating that the K candidates become
+near-duplicates and MBR consensus provides no
+benefit, in contrast to the 0.30 pp consensus gain
+we see under random remasking (6.85 → 6.55).
+
+Table 11: Temperature sweep (τ ). MBR WER on the
+five English splits with K=5, N =3.
+
+C.3
+
+Trajectory Schedule
+
+Table 12 compares five mask-ratio trajectories spanning the design space, where the last-step input
+mask ratio controls how much context is exposed
+for the final commit. The sweet spot is a high-mask
+trajectory with a 60–80% final mask ratio. The
+two extremes degrade significantly: a too-narrow
+
+(ii) Calibration at high mask ratios. Table 15
+probes the decoder’s confidence calibration at the
+masked positions. We corrupt LibriSpeech testclean references at a fixed mask ratio t, run a sin15
+
+DE
+
+NL
+
+FR
+
+ES
+
+IT
+
+MLS CV
+
+VP MLS CV
+
+VP MLS CV
+
+VP MLS CV
+
+VP MLS CV
+
+Model
+Whisper-large-v3
+Whisper-turbo
+Canary-1b-v2
+Qwen3-ASR-1.7B
+OWSM-CTC v3.1
+MMS-all
+Drax (MBR, 8/16)
+
+5.6 5.1 17.1
+6.3 7.1 21.1
+4.9 5.6 9.5
+5.9 5.5 11.5
+11.9 11.6 16.4
+8.8 11.8 13.0
+7.0 7.9 11.0
+
+Whisfusion (ours)
++ Whisper rerank
+
+6.6
+6.2
+
+10.3 5.1 22.6 4.8 11.2 10.1 4.1 4.7 10.2
+10.4 6.7 27.9 5.1 12.1 11.3 4.3 5.4 15.4
+10.4 4.9 11.5 4.2 7.8 8.8 3.4 4.3 7.4
+12.2 5.8 14.1 5.3 7.8 9.3 4.6 4.4 7.7
+20.3 19.4 26.6 13.0 16.0 15.7 10.4 11.9 13.6
+12.8 10.1 14.5 8.8 15.9 12.1 5.8 9.4 9.6
+—
+— — 6.5 11.2 10.5 4.8 6.2 8.7
+
+5.4 10.4 11.3
+4.9 10.0 10.9
+
+3.2 13.1
+2.8 12.7
+
+5.2
+4.9
+
+8.6
+7.8
+
+9.7
+9.6
+
+5.0
+4.6
+
+4.9
+4.2
+
+8.4
+8.1
+
+PT
+
+PL
+
+VP MLS CV MLS CV
+
+Avg
+VP
+
+9.3 5.9 27.8 7.2
+9.9 6.4 31.2 5.7
+11.2 4.8 14.4 8.0
+13.3 5.0 17.0 7.7
+22.6 16.4 25.4 23.9
+11.0 9.9 17.2 16.3
+11.0 8.1 16.2 11.6
+
+6.1 4.4 5.7 8.3 9.3
+6.9 4.6 6.6 9.8 10.7
+11.1 7.6 5.6 7.4 7.6
+6.9 15.3 14.7 13.9 9.4
+21.8 31.8 31.7 29.6 19.5
+14.0 10.6 9.3 9.4 11.5
+12.1 —
+— — 9.5†
+
+10.6
+9.8
+
+3.8
+3.4
+
+5.3 16.8 13.2
+4.8 16.3 12.4
+
+9.8
+8.7
+
+3.3
+3.0
+
+9.3
+8.9
+
+8.2
+7.7
+
+Table 13: Per-split European WER (%). All numbers rounded to one decimal place. † Drax average is computed
+over the 14 of 20 splits where it provides outputs (Dutch and Polish are unsupported).
+
+Remask
+
+Avg
+
+LS-c
+
+LS-o
+
+CV-en
+
+E22
+
+VP-en
+
+Random (def.) 6.55 1.74 3.78 10.25 10.33 6.66
+Confidence
+7.81 2.27 4.79 11.49 11.86 8.64
+∆
++1.26 +0.53 +1.02 +1.24 +1.53 +1.97
+
+Table 14: Random vs. confidence-based remasking.
+MBR WER on the five English splits with K=5, N =3,
+τ =0.1.
+
+Conf. − Acc.
+
+t
+
+Accuracy
+
+Conf.
+
+0.5
+0.7
+0.9
+1.0
+
+99.30%
+99.05%
+97.89%
+92.38%
+
+99.17% 0.0026 −0.13 (under)
+98.91% 0.0034 −0.14 (under)
+98.22% 0.0035 +0.32 (over)
+93.52% 0.0239 +1.14 (over)
+
+ECE
+
+Table 15: Decoder confidence calibration at masked
+positions versus mask ratio t. ECE is the expected
+calibration error (15 confidence bins). At t=1.0 ECE
+jumps roughly 9× relative to t=0.5.
+
+gle decoder forward (200 utterances × 4 MonteCarlo mask realizations), and bin the predictions
+at masked positions by softmax confidence (15
+bins). At moderate mask ratios (t=0.5, 0.7) the
+decoder is essentially perfectly calibrated, with expected calibration error (ECE) below 0.004. As
+t approaches 1, the model becomes increasingly
+over-confident: at the fully masked regime (t=1.0)
+ECE jumps to 0.0239 (∼9×), with confidence overpredicting accuracy by 1.14 pp. The implication is
+direct: confidence-based remasking preferentially
+commits high-confidence positions, which at t≈1
+are also the most over-confident positions, so errors are committed early and propagate. Random
+Bernoulli remasking sidesteps this miscalibration
+entirely.
+
+16
+
+

@@ -10,6 +10,7 @@ row in the table below. Nothing here supersedes `[S43]`: the freeze block still 
 |---|---|---|---|
 | **v5a** | 128 x 384 x 80 x 64 — the frozen constants | the corpus the pilot trains on, at the geometry every earlier corpus was built at, so a v2/v3/v5a comparison varies the DATA and nothing else | built 2026-09-20 |
 | **v5b** | wide (below) | the corpus experiments select from: geometry and `K` questions become a row filter instead of a six-hour rebuild | spec below |
+| **v5c** | v5b's | v5b with its **premise boundary repaired**: BASE is what the source writes (`.ilean`, depth 1 minus the declared ambient `A`), pointers in the TARGET, every refusal itemised | **built 2026-09-28**, 697,393 rows, `corpus_id d8edcd7502f2560e`; `[S43c]` GREEN (below) |
 
 ## Why two, and what a "selection" is allowed to mean
 
@@ -162,7 +163,351 @@ where the solutions are `classical`-led (`[S41.thresholds]`). What IS true of th
 still worth knowing: 65,041 are `private`, so they can never be premises elsewhere, and their
 subject label is their file's rather than their own.
 
-## v5c and beyond — the sources the 5x target needs
+## v5c — the premise-boundary repair (2026-09-25)
+
+**Why.** Measured over the whole of v5b on node1, 2026-09-25: **22.5% of rows have a gold proof that
+cites a premise-universe constant with no BASE slot** — FLT flagship solutions 57.8%, P2M helpers
+28.9%, FLT definitions 5.6%, mathlib 8.1%. Such a name reaches the model as spelled-out vocabulary,
+never as a pointer, so the row trains it to recall a library name rather than select from BASE; on
+the `file` split, 70% of affected held-out rows have every missing name spelled out in some train
+row, so held-out pass@k on FLT rewards recall. v5b's sufficiency guarantee holds only because the
+ambient theory silently contains ~30k FLT theorems and definitions.
+
+**Root cause, pinned.** `canon_v9/deps.jsonl` (v5b's deps) was resolved under
+`premise_prefixes = (Mathlib., P2M.)` for P2M, and a boundary containing `Definitions.` for FLT's
+Definitions source — each source under its own prefix plus mathlib. The rate, from
+`deps_reresolve.py --arms` at `e250d58` over a 5% MODULE-hash draw (unit: declarations with a deps
+record, n = 34,280), is the fraction whose re-resolved deps equal the recorded ones:
+
+| source | n | `(Mathlib., P2M.)` | `+ Definitions.` | four-prefix union |
+|---|---:|---:|---:|---:|
+| flt_p2m | 23,095 | **0.766** | 0.625 | 0.594 |
+| flt_definitions | 768 | 0.289 | **0.777** | 0.777 |
+| mathlib | 8,956 | 0.908 | 0.908 | 0.908 |
+
+(mathlib's 0.908 is the instrument's own ceiling, lexer against infotree.) The first sighting —
+"8,460 declarations, 0.89 vs 0.625" — was a contiguous 600-line slice of `records.jsonl` under the
+pre-`e250d58` resolver: a mechanism check, not a rate. So every `Theorems.*`/`Definitions.*`
+citation from P2M resolved as AMBIENT. Secondary: same-module `private` helpers always resolve ambient
+(`NameUniverse.is_premise` reads only public names), and 24,630 rows with NO deps record (mostly
+`instance`s) are emitted with an empty BASE by `build.py`.
+
+**The repair (maintainer, 2026-09-25: "option 2").** Patch `deps.jsonl` from an offline
+re-resolution rather than re-elaborate: add the `Theorems`, `Definitions` and same-module `private`
+classes (hand-checked real without exception); measure but do NOT patch the `Mathlib` class (about
+half lexer noise); drop rows with no deps record. Same records, bank, geometry, splits rule and hold-out
+as v5b; `corpus_id` moves through `deps_sha` and the `require_deps_record` fold.
+
+**The instruments** (`scmd/data/premise_audit.py`, no Lean; each CLI is a thin driver):
+
+| tool | question | cost |
+|---|---|---|
+| `tools/corpus/deps_reresolve.py` | what SHOULD each record's deps have been, by class — and (`--arms`) which boundary reproduces a recorded file | ~1 min over 9 GB, 16 workers |
+| `tools/corpus/deps_patch.py` | apply chosen classes, refusing any addition the builder would drop the whole row for (unrenderable, position-impossible, over `k_max`) or that would take pointers from an existing dep (suffix collision); ledger by reason | minutes |
+| `tools/corpus/cited_outside_base.py` | what the model is SHOWN: names still written in a shard's proofs, per library/role/class, test-split exposure; any shard (v2, v5b, v5c) | ~1 min at `--sample 20000` |
+| `build --only-names` / `--require-deps-record` | a stratified mini build (a `--limit` prefix is one source on v5); drop the rows whose BASE nobody computed | — |
+| atlas v3 columns | `n_resolved_outside_base`, `_flt`, `n_private_cited`, `has_patch` (+ joined `n_literal_outside_base`) in `atlas.sqlite` | part of the atlas pass |
+
+And the guard that would have caught it: fused deps records now stamp `premise_prefixes`, and
+`build` REFUSES a stamped deps file whose boundary differs from its own (an unstamped legacy file
+warns).
+
+**Sequence.** (1) full re-resolution + `--arms` re-confirmation; (2) patch + ledger; (3) a
+stratified 5,000-name mini build pair, original vs patched + `--require-deps-record`, both audited —
+**stop** if the patched side's FLT-class residual exceeds 0.5% of rows or refusals exceed 5% of
+additions; (4) pre-register the v5c rows, build, atlas, audit, report.
+
+### Phase 2, measured (node1, 2026-09-25, `a00dc73`)
+
+**Re-resolution** (all 703,970 target declarations, 101 s). Additions by class, and the fraction the
+elaborator's own `used_constants` confirms (rows with spans only — independent of the hand-check):
+
+| class | rows gaining | names added | confirmed by `used_constants` |
+|---|---:|---:|---:|
+| `Theorems` | 40,955 | 86,683 | **0.994** |
+| `Definitions` | 90,149 | 237,804 | **0.951** |
+| same-module `private` | 53,710 | 135,963 | **0.963** |
+| `Mathlib` (NOT patched) | 9,642 | 13,590 | 0.621 |
+
+**Patch** (`deps_v5c.jsonl`, sha256 `a14416f9…`, byte-identical on re-run; 179 s at 16 workers):
+146,281 declarations patched; 439,357 of 460,450 proposed additions accepted. **Refused 21,093
+(4.58%)**: unrenderable 20,429 (13,187 `Definitions`, 7,242 `private` — no `pp_type` record and not
+in the bank), over `k_max` 338, position-impossible 214, suffix collision 112. 3,834 accepted names
+have no occurrence the label builder would point (a slot the proof does not write).
+
+**The mini pair** (`mini_keep.txt`: 5,000 names, seed 20260925, stratified 1,000 flagship / 1,500
+helpers / 1,500 mathlib / 500 definitions / 500 theorem shims; v5b's geometry; audited by
+`cited_outside_base.py`, a LOWER bound; context borrowed from v5b's atlas by name):
+
+| rows citing outside BASE | A: original deps (5,011 rows) | B: patched + `--require-deps-record` (4,859) |
+|---|---:|---:|
+| any class | 18.7% | **2.1%** |
+| FLT boundary (`Theorems`/`Definitions`) | 11.5% | **0.3%** — gate <= 0.5%: PASS |
+| same-module `private` | 5.3% | 0.7% |
+| `Mathlib` (unpatched by decision) | 3.1% | 1.0% |
+| flagship solutions, any class | 47.6% | 5.5% |
+
+Refusals 4.58% against the 5% gate: PASS. **Residual**: 48 of mini_B's rows (0.99%) still spell a
+patch-REFUSED constant (16 in the public classes); extrapolated by stratum to the full corpus, about
+2,000 rows (0.3%) in the public classes and ~6,000 (~0.9%) with privates, bounded above by the
+15,834 declarations carrying any refusal.
+
+**HELD** before the full build (2026-09-25): the corpus-master session is putting the constitution
+question — v5c's boundary comes from `--host node1-v5`, an unstamped deps file only warns, a refused
+addition leaves its row emitted with the name spelled — to the maintainer. `build_v5c.sh v5c` is
+written and not launched.
+
+**A second defect the audit exposed, already in v5b — routed into v5c by the corpus-master session
+the same day.** `in_base_unpointed` read 23% of rows: a premise that IS in BASE written out with no
+pointer, which the model sees exactly as it sees a missing one. Two mechanisms, both in
+`scmd/tok/align.py:dep_occurrences`: every FLT theorem shim writes `@_root_.P2MW…solution` and the
+suffix map never strips `_root_.` (all 29,078 shims had their only premise spelled); and
+generalised field notation on a constant (`Subgroup.mem_comap.mp`, `mul_eq_zero.mp`) lexes as one
+dotted atom the suffix map cannot match. `build --pointer-rules v2` (`scmd.tok.align.POINTER_RULES`)
+points both — `_root_.` and the projection stay as written text, the projection rule fires only when
+`used_constants` charges the prefix's dep and not the whole dotted name, never on a local — and
+folds `labels = dep_indexed_v2` into `corpus_id`. Re-measured on the same keep list (mini_B2,
+`corpus_id fedef0cf…`, 530 `_root_` + 1,178 projection occurrences recovered):
+
+| `in_base_unpointed` | A: original | B: patched | **B2: patched + v2** |
+|---|---:|---:|---:|
+| all rows | 23.1% | 23.9% | **3.8%** |
+| theorem shims | 100% | 100% | **0%** |
+| flagship solutions | 22.2% | 22.3% | 1.9% |
+| P2M helpers | 12.8% | 13.3% | 1.4% |
+| mathlib | 13.0% | 13.9% | 9.3% |
+
+`render_exact_frac` over the same keep list (S5's pass, `scmd/tok/corpus.py:run`, now run at the
+build's own `k_max` — it had rendered at the frozen 64 and counted every wider row an error):
+**0.998818 / 0.998849 / 0.998849**, zero render errors; the same 5 proofs mismatch in all three arms,
+the original deps included, so the residue is the v5 population's, not the patch's or v2's.
+
+### Pointer rules v3 — the elaborator decides where it spoke (prototype, mini keep list only)
+
+Approved design (corpus-master, 2026-09-25): `scmd/lean/ilean.py` reads the `.ilean` files the FLT
+workspace's build wrote (`/data/scmd/lean/library-v4.33.1/flt` @ `aa2d8b34`, mathlib `db584cd6`;
+lines 0-based, columns UTF-16 code units, privates mangled) and `tools/corpus/ilean_occurrences.py`
+writes `occurrences.jsonl` — per `(module, declaration)`, each resolved reference inside the proof as
+proof-relative codepoint offsets. `build --pointer-rules v3 --resolved-refs` lets a reference that
+starts at an atom decide that atom; everywhere else the v2 text rules run.
+
+**The gate first.** canon_v9 was extracted on GCP, the `.ilean`s built on node1 at the same pins. A
+seeded 500-declaration sample across the four sources: **500/500 sources hash-identical** to the
+records' `source_sha256`, **476/476 declaration ranges equal** after the line and UTF-16 shifts; the
+24 names absent are 18 privates (stored mangled) and 6 generated declarations. Keep-list pass: 4,316
+modules, 0 refused, all 5,012 declarations located; 119,063 references kept, and the ~13% of ranges
+whose text is not a written form of their constant dropped — notation (`ℕ`→`Nat`, `.1`→`Prod.fst`,
+scoped `GL`), which is not an identifier.
+
+**Measured on the keep list** (`occurrences.jsonl` sha256 `e977b947…`, mini_B3 `corpus_id 00862f6a…`,
+same 4,859 rows as B2):
+
+| | B2 (v2) | B3 (v3) |
+|---|---:|---:|
+| `in_base_unpointed`, all rows | 3.7% | **0.3%** |
+| … mathlib | 9.0% | **0.4%** |
+| … flagship solutions | 1.9% | 0.7% |
+| pointer occurrences (S5 pass) | 60,036 | **64,662** |
+| `render_exact_frac` | 0.998849 | 0.998849 (0 errors; the same 5 `<unk>` rows) |
+| [S15] uncertain occurrences left written | 269 | **83** |
+
+Of v2's text-decided pointer occurrences, **98.9%** carry a reference at the same position and
+**99.86%** of those agree on the constant; the 81 that disagree are the text rules mis-resolving
+(`mul_smul` pointed at `Submodule.mul_smul` where Lean used `SemigroupAction.mul_smul`), which v3
+corrects rather than follows. The uncertain residue does not fall to zero because 83 of those atoms
+have no reference starting at them.
+
+**Report-only, not patched: what the elaborator says BASE still lacks.** Counting the constants a
+proof references — first pieces only, since a reference after a `.` is field notation §3.1(a)
+excludes by design — that are premise-class and absent from the PATCHED deps: rows affected on the
+keep list, `Mathlib` 896 / 5,012, `Definitions` 590, `Theorems` 123, private 93, `P2M` 43; mathlib
+rows alone 172 / 1,500 (11.5%). The lexer audit's 2.0% was a lower bound and this is the exact one;
+it includes the patch's own refusals (13,187 `Definitions` unrenderable corpus-wide) and names the
+lexer never resolved. A patch drawn from these references instead of lexer atoms is the natural
+successor to option 2, and goes to the maintainer with the v5c decision.
+
+### Render before declaring ambient — the refused environment-only names (2026-09-25)
+
+The maintainer's ruling (constitution amendment row 3 / Article 12): a corpus may DECLARE ambient
+constants, but only what cannot be rendered is declared. The patch's 20,429 unrenderable refusals were
+5,113 distinct constants with no `records.jsonl` row (1,356 public `Definitions`-class, 3,757 private
+helpers). `tools/corpus/v5_bank.py` (S7b's defeq-verified ladder, per-chunk module scope) now also
+opens EVERY private of a chunk's modules (`open private … from M`, measured to persist across REPL
+commands) and refuses a printed `✝` by name. node1, 8 workers, `nice -n 10`, 48 chunks, **24 min**,
+`/data/scmd/data/v5c/bank_v5c/` (with `REPORT.json`):
+
+| class | names | rendered | failed | refused citations recovered |
+|---|---:|---:|---:|---:|
+| public (`Definitions`) | 1,356 | **1,330 (98.1%)** | 26 | 13,045 / 13,187 (98.9%) |
+| private helpers | 3,757 | **3,618 (96.3%)** | 139 | 7,052 / 7,242 (97.4%) |
+
+Rungs: root 3,555 · fix 851 · explicit 228 · analyzeI 199 · analyze 115. The **165 failures are the
+declared-ambient candidates** (kinds: 79 other elaboration errors — mostly `invalid binder annotation`
+and universe metavariables —, 41 no `#check` reply, 25 an inaccessible `✝` left, 17 `failed to
+synthesize Fintype …`, 3 type mismatch); the largest by rows is
+`AutomorphicForm.CuspidalSpectrum.toCuspSubcarrier_apply_coe` at 34. **Depth-2 edges:** 2,441 of the
+3,618 rendered private slots name 3,745 OTHER privates of their module (2,943 distinct) — a view that
+presents such a slot must also carry the privates its text names, or declare them.
+
+### Design notes pending the maintainer (2026-09-25) — v5c is HELD on two rulings
+
+**Held on:** (1) the depth-1 definition (BASE = the target's source references, minus a declared
+ambient `A`; whether core Init/Std/Lean/Batteries stays ambient) and (2) pointers in the TARGET, which
+conflict with two pre-registered items (`depgraph`'s S30 no-target→dep-edge rule, `gnn_no_target_dep_edge`,
+and `objective._ptr_aux`'s "is this slot gold" auxiliary, which target pointers would leak). Ownership
+decided by corpus-master: the **declaration database** (Article 12, one row per constant in the pinned
+closure, type DAG and refs) is scmdb's (corpus-1); LeanDLLM builds the **views** — source text,
+renderings, `.ilean` occurrences, tokenization, labels in target and proof, BASE = depth-1 minus
+declared `A`, shards — joined by full name in the pinned environment with the base's `database_id`.
+
+**Union of keep-list rows citing a constant outside the patched BASE** (by `.ilean`, first pieces,
+mini_B3's 4,848 emitted rows): premise-class 1,145 (23.6%; flagship 50.1%, helpers 35.5%,
+definitions 9.9%, mathlib 5.4%); core Init/Std/Lean/Batteries 1,602 (33.0%; mathlib 27.2%) — 470
+distinct core constants, led by `rfl` 695 rows, `congrArg` 307, `Fin` 229, `Subtype.ext` 194,
+`inferInstance` 163. The second number is the price of a syntax-only ambient.
+
+**Depth-1 K** (distinct premise-class constants referenced in proof ∪ statement, minus the target;
+p50 / p90 / p99 / max): ALL 7 / 33 / 96 / 171 (with core 8 / 36 / 105 / 180) against today's patched
+BASE 2 / 17 / 68 / 136; flagship 25 / 73 / 141 / 171; theorem shims 14 / 35 / 75 / 102 (BASE 1
+today — the statement IS the theorem); mathlib 3 / 9 / 23 / 56. **No row exceeds k_max 208**; against
+64, 141 of 4,848 rows would (172 with core), nearly all flagship.
+
+**Target labelling** (statement references carried into `target_text` by
+`scmd.data.premise.from_source_with_map`): 19.0 references per row, 17.8 premise-class; 93.4% of rows
+name at least one premise-class constant in the statement; 6.2 per row are not already in the proof's
+references or deps (flagship 13.2, shims 16.9, mathlib 1.9). One token per reference SHORTENS `Lt`:
+p50 76 → 71, p90 473 → 390, p99 2,966 → 2,403. Full corpus: 10,122,348 target references, 1,871 in
+dropped parts (attributes, keyword, own name), 0 text mismatches.
+
+**The shard-schema change for pointers in TARGET** (design only; a new manifest `labels` tag). MUST
+change: `scmd/data/shard.py` `Example.check` (range-check target ids like the proof's);
+`scmd/data/build.py` (build the target from `target_refs` — a target-side canonical text + labels);
+**`scmd/data/assemble.py` (the per-epoch dep→slot remap `slot_of` is applied to the proof only — the
+target needs the same remap or its pointers name the wrong slot; the highest-risk silent bug)**;
+`scmd/data/ablate.py` `DepsRemoved` (expand target pointers) and `BaseShuffled` (remap them);
+`scmd/model/encoder.py` (the target goes through `nn.Embedding(vocab_size)` — out of range at the
+first batch; use `split_ptr_in_ids` plus the decoder's pointer input embedding over pooled slots,
+shared by the AR arm); `scmd/model/objective.py` `_ptr_aux` (leak); `scmd/data/depgraph.py` (the S30
+rule); `scmd/data/premise_audit.py` (decode with the sentinel); `tools/measure/pointer_mrr.py`,
+`arch_bench.py` (leak / remap); tests `test_data_ablate.py:169-173`, `test_data_shard.py:131`. No
+change: `write_shard`, `ShardReader`, collate, the eval verifier (builds the Lean statement from
+records, never from shard ids), `render_proof`, the train loop and samplers. Meaning shift only:
+`target_len` in shard_metrics / atlas / corpus_db / v5_filter. The assembly-time alternative (render
+target pointers as the slot's randomised name tokens — no model change) violates ruling (ii), one
+token per constant, and is recorded as the fallback only.
+
+**Resume.** node1 artifacts and the exact commands are in `/data/scmd/handoff/corpus-2-2026-09-25.md`.
+
+### Phase 3 — the mini gate, the rulings of 2026-09-28, and the freeze (node1)
+
+**The 2026-09-27 mini gate was not green** (`/data/scmd/handoff/v5c-mini-gate-2026-09-27.md`). The
+full build was held on four blockers.
+
+1. **A duplicate-name deps collision.** `load_deps` keyed by full name and the last record won,
+   while 1,351 names are declared in several FLT environments. 512 of them differ in their deps.
+2. **Constants `.ilean` never records.** They were found to be of three kinds:
+   - `inferInstanceAs` is builtin TERM SYNTAX at v4.33.1, not a constant reference; `.ilean` is
+     right to record nothing.
+   - Names inside `aesop (add ...)` and `grind [...]` arguments are resolved by the tactic itself.
+   - Names in tactic branches that never ran (`first | rfl | simp [c]` after `rfl` closed the goal).
+3. **C7's `n_resolved_not_in_deps == 0`, which failed by construction.** The deps rule excludes
+   ambient, self, labels and continuation pieces on purpose, so a total of zero was never possible.
+4. **A compliance suite that could not pass.** Article 5 read a key nothing writes, and most
+   Article 1/2/3 offenders were false positives of the suite's own lexer.
+
+**Repaired without a ruling** (`6831857`, `c6331e6`, `90c954e`, `ceab076`; corpus/constitution
+`7c9928a`):
+- `--deps-by-module`: the key `(module, full_name)` is unique over all 847,361 deps records and all
+  703,970 blocks.
+- The not-in-deps count split by class, both proof and target. Only `other` is bounded, at 0. The
+  proof side in mini_E is 334 ambient, 255 label and 6 cont.
+- Three instrument fixes:
+  - `unpointed_gold_frac` counts target pointers;
+  - the literal audit exempts the declaration's own name;
+  - the database sidecars read a row's own deps record.
+- The compliance bundle joins rows by ordinal and reads `deps_stamp` as Article 5's digest.
+- The cross-source statement search now uses exact prefix filtering. On v5b, the rare/dense search
+  it replaces took 108,320 s of a 119,841 s build. On 40,000 real statements it finds the same 151
+  pairs in 1.8 s against 301.5 s.
+
+**The maintainer's rulings, 2026-09-28.**
+1. **Build now, and record compliance without judging it.** The suite's verdict is kept with its
+   triage until the lexer is repaired on corpus/constitution. The lexer-independent rows stay gated.
+2. **Refuse a row that names a constant only inside an `aesop`/`grind` argument no reference
+   records.** Flag `--refuse-unrecorded-tactic-args`, counter `n_unrecorded_tactic_arg`. The flagged
+   word must resolve, through the declaration's namespaces and opens, to a constant the corpus
+   references.
+3. **Disclose the two target-text defects and fix them in v5d.** See below: GAP-M2-032 and 033.
+
+**Pre-registered before the build:** `[S43c]` at `508d056` (pre-registration row 38).
+
+**The full build** (`/data/scmd/shards/corpus_v5c`, [m] node1 2026-09-28, code `508d056`): **697,393 rows**, `corpus_id d8edcd7502f2560e`, 3.60 h wall (v5b: 33.3 h, 30.1 h of it the cross-source search, now 56 s by prefix filtering). Of 703,970 blocks, 697,393 emitted and 6,577 refused, every one under its own counter:
+
+| refusal | blocks |
+|---|---:|
+| `n_over_kmax` (over K_MAX) | 69 |
+| `n_unrenderable_premise` (with a premise that has no type record) | 3,899 |
+| `n_over_ly` (over Ly) | 12 |
+| `n_over_lt` (over Lt) | 162 |
+| `n_cross_source_loser` (declared by another source that owns the name) | 210 |
+| `n_unk_refused` (carrying an <unk> the tokenizer cannot represent) | 2,038 |
+| `n_target_no_source` (with no source statement to carry target pointers) | 1 |
+| `n_unrecorded_tactic_arg` (naming a constant only inside an aesop/grind argument no reference records) | 186 |
+
+| `[S43c]` row | measured | target | verdict |
+|---|---|---|---|
+| `v5c.accounting_identity` | {"n_blocks": 703970, "n_dropped": 6577, "n_emitted": 697393} | n_blocks == n_emitted + n_dropped (every refusal itemised, Article 7) | PASS |
+| `v5c.sufficiency_frac` | 1 | >= 1.0 | PASS |
+| `v5c.leakage_count` | 0 | <= 0 | PASS |
+| `v5c.unk_rows` | 0 | <= 0 | PASS |
+| `v5c.max_base_k` | 208 | <= 208 | PASS |
+| `v5c.target_pointers` | 6666982 | >= 1 | PASS |
+| `v5c.resolved_not_in_deps_other` | 0 | <= 0 | PASS |
+| `v5c.target_ref_unslotted_other` | 0 | <= 0 | PASS |
+| `v5c.rows_outside_base_flt_frac` | 5.2e-05 | <= 0.005 | PASS |
+| `v5c.rows_outside_base_private_frac` | 7e-05 | <= 0.005 | PASS |
+| `v5c.frozen_eval_population_leak` | 0 | <= 0 | PASS |
+| `v5c.compliance_red_articles` | ["1", "2", "3", "4"] | report-only (maintainer 2026-09-28; C6 wanted a subset of ['4']; red outside it: ['1', '2' | report-only |
+| `v5c.rows_outside_base_frac` | 0.003364 | report-only: every class, instrument false positives included ([S43c.thresholds]) | report-only |
+| `v5c.unpointed_gold_frac` | 0.001568 | report-only: gold slots no proof OR target pointer names | report-only |
+| `v5c.unpointed_gold_frac_proof_only` | 0.371222 | report-only: the pre-v5c definition (proof pointers alone) | report-only |
+| `v5c.target_pointer_rows_frac` | 0.942804 | report-only: rows whose TARGET carries at least one pointer | report-only |
+| `v5c.resolved_not_in_deps_by_class` | {"ambient": 23173, "cont": 266, "label": 35166, "self": 1624} | report-only: the by-design classes (ambient, self, label) | report-only |
+| `v5c.rows_vs_v5b` | 0.998078 | report-only: v5c rows over corpus_v5b's 698,736 | report-only |
+
+**The lexer audit** (a lower bound; `tools/corpus/cited_outside_base.py --records --deps`): 2,346 of 697,393 rows name a premise-universe constant outside BASE (0.34%, against v5b's 22.5% by record re-resolution and 10.0% by this audit's exact-name rule); FLT classes 36 rows, private 49.
+
+**Compliance, recorded not judged:** 16 tests, 8 failed, red Articles ['1', '2', '3', '4'] (term half ['3']); Articles 5, 6 and 9 green. The full bundle gives the mini gate's verdict row for row, which is C7's consistency check. GAP-M2-035.
+
+**Disclosed, fixed in v5d** (maintainer, 2026-09-28): the statement carries proof text in 9,432 rows (GAP-M2-032, heuristic rule; 5,118 of them with a remaining proof under 40 characters), and the target keeps the declaration keyword and written name in 16,229 rows (GAP-M2-033). Constants in tactic branches Lean never ran stay spelled out (GAP-M2-034, inside the report-only audit rate).
+
+**`[S43c]` is EMITTED GREEN** (`reports/S43c-M2-dataset.md`, evidence `33a8529702c76859`,
+session `2026-09-28T130435Z-node1`, tiers unit/cpu/measure: 4,589 passed, 0 failed). Every gated row
+passes. The build's own `[S21]` judgement is still RED on `near_dup_frac` 0.345029 and
+`cross_library_dup_frac` 0.088272, the two rows every v5 build fails (GAP-M2-029). `[S43c]` carries
+both as report-only companions with that verdict attached, exactly as `[S43]` does.
+
+**The database** (C5/C7; `/data/scmd/shards/corpus_v5c/atlas.sqlite`, 3.0 GB):
+- `tools/measure/corpus_atlas.py`: 849,937 declarations, deps keyed by module, output at
+  `/data/scmd/data/atlas/v5c`.
+- `tools/corpus/shard_metrics.py --join exact`: 697,393 rows joined by `prov`, 0 unjoined.
+  107 columns, including `n_literal_outside_base` from the audit.
+- The `ref` table: 21,840,686 `.ilean` references (proof and statement, with their first-piece
+  flags). 0 occurrence lines lack an atlas row.
+- The `surplus` join slot (kernel-term references from scmd-bench's FLT declaration base, plan E) is
+  EMPTY. That build stopped at its `roundtrip` stage (`scmd-export verify` segfault,
+  `/data/scmd-bench/flt-base-build.log`), and an unverified base is not joined.
+
+**What v5c does not claim.**
+- The compliance suite's verdict is a record (GAP-M2-035), not a pass.
+- The two target-text defects and the never-run tactic branches stay in the corpus (GAP-M2-032, 033,
+  034), counted.
+- Canonical locals (Article 4) are v5d's by ruling 6.
+
+## Beyond v5c — the sources the 5x target needs
+
+*(This heading read "v5c and beyond" until 2026-09-25, when the maintainer gave the name v5c to the
+premise-boundary repair above; the acquisition plan below is unchanged.)*
 
 **The maintainer's target (2026-09-20) is 5x corpus_v2 = 964,180 examples.** v5b's wide geometry is
 the last lever the sources on hand can pull; the rest is acquisition, and it was sized on

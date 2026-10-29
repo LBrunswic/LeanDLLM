@@ -1,0 +1,140 @@
+{
+ "n_files_with_redefined_nullary_local_notation": 12,
+ "examples": {
+  "Mathlib.Algebra.Algebra.Spectrum.Basic": {
+   "↑ₐ": [
+    "algebraMap R A",
+    "algebraMap 𝕜 A"
+   ],
+   "σ": [
+    "spectrum R",
+    "spectrum 𝕜"
+   ]
+  },
+  "Mathlib.Algebra.Order.CauSeq.Basic": {
+   "const": [
+    "const abs",
+    "const abv"
+   ]
+  },
+  "Mathlib.Analysis.Normed.Algebra.Spectrum": {
+   "σ": [
+    "spectrum",
+    "spectrum 𝕜"
+   ]
+  },
+  "Mathlib.CategoryTheory.Limits.Shapes.Pullback.Assoc": {
+   "W": [
+    "pullback (g₂ ≫ f₃) f₄",
+    "pushout g₁ (g₂ ≫ f₃)"
+   ],
+   "W'": [
+    "pullback f₁ (g₃ ≫ f₂)",
+    "pushout (g₃ ≫ f₂) g₄"
+   ],
+   "l₁": [
+    "(pullback.fst _ _ : W ⟶ Z₁)",
+    "(pushout.desc (pushout.inl _ _) (f₃ ≫ pushout.inr _ _)"
+   ],
+   "l₂": [
+    "(pullback.lift (pullback.fst _ _ ≫ g₂) (pullback.snd _ _)",
+    "(pushout.inr _ _ : Y₂ ⟶ W)"
+   ],
+   "l₁'": [
+    "(pullback.lift (pullback.fst _ _) (pullback.snd _ _ ≫ g₃)",
+    "(pushout.inl _ _ : Y₁ ⟶ W')"
+   ],
+   "l₂'": [
+    "(pullback.snd f₁ (g₃ ≫ f₂))",
+    "(pushout.desc (f₂ ≫ pushout.inl _ _) (pushout.inr _ _)"
+   ]
+  },
+  "Mathlib.CategoryTheory.Limits.Shapes.Pullback.Pasting": {
+   "f₂": [
+    "t₁.inr",
+    "t₂.snd"
+   ],
+   "X₁": [
+    "t₁.pt",
+    "t₂.pt"
+   ],
+   "i₁": [
+    "t₁.fst",
+    "t₂.inl"
+   ],
+   "f₁": [
+    "t₁.snd",
+    "t₂.inr"
+   ],
+   "g₁": [
+    "t₁.fst",
+    "t₁.inl"
+   ],
+   "i₂": [
+    "t₁.inl",
+    "t₁.inr",
+    "t₁.snd"
+   ],
+   "g₂": [
+    "t₂.fst",
+    "t₂.inl"
+   ],
+   "i₃": [
+    "t₂.inr",
+    "t₂.snd"
+   ]
+  },
+  "Mathlib.FieldTheory.IsAlgClosed.Spectrum": {
+   "σ": [
+    "spectrum R",
+    "spectrum 𝕜"
+   ],
+   "↑ₐ": [
+    "algebraMap R A",
+    "algebraMap 𝕜 A"
+   ]
+  },
+  "Mathlib.LinearAlgebra.Matrix.GeneralLinearGroup.Card": {
+   "q": [
+    "Fintype.card K",
+    "Fintype.card 𝔽"
+   ]
+  },
+  "Mathlib.MeasureTheory.Group.FundamentalDomain": {
+   "α_mod_G": [
+    "AddAction.orbitRel G α",
+    "MulAction.orbitRel G α"
+   ]
+  },
+  "Mathlib.MeasureTheory.Integral.Bochner.L1": {
+   "Integral": [
+    "@integralCLM α E _ _ _ _ _ μ _",
+    "integralCLM α E μ"
+   ]
+  },
+  "Mathlib.MeasureTheory.Measure.Haar.Quotient": {
+   "μ_𝓕": [
+    "Measure.map (@QuotientAddGroup.mk G' _ Γ') (μ'.restrict 𝓕')",
+    "Measure.map (@QuotientGroup.mk G _ Γ) (μ.restrict 𝓕)"
+   ]
+  },
+  "Mathlib.NumberTheory.ModularForms.Discriminant": {
+   "Δ": [
+    "ModularForm.discriminant",
+    "discriminant"
+   ]
+  },
+  "Mathlib.RingTheory.Polynomial.Eisenstein.IsIntegral": {
+   "𝓟": [
+    "Submodule.span R {(p : R)}",
+    "Submodule.span ℤ {(p : ℤ)}"
+   ]
+  }
+ },
+ "rows_in_those_files_by_status_and_written_out": {
+  "ok|written_out=False": 423,
+  "ok|written_out=True": 18,
+  "not_written|written_out=False": 157,
+  "refused|written_out=False": 14
+ }
+}

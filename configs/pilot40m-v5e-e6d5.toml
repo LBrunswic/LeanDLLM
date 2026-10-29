@@ -1,0 +1,16 @@
+# X-075, the encoder/decoder ladder's encoder-heavy rung (proposal-arch §2): the X-066 control at 6
+# encoder + 5 decoder layers, model tier `pilot_v5e_e6d5` (43,290,113 parameters [d], 8.8% under 2+9;
+# 506.1 GFLOP/example, 1.87x [d]; ~3.79-3.94 days on a 4090 [est, scaled from the measured 2+9 runs]).
+# A sequential draw costs ~5/9 of 2+9's [est]. Everything else is the control's.
+#
+# This rung contradicted the 2026-10-05 ruling ("encoder-heavy shapes are out"). The maintainer
+# REOPENED it on 2026-10-13 and ordered it run now, beside 4+7 and 3+4, not gated on 4+7's reading.
+#
+# micro 8 x accum 8 is inherited UNMEASURED at this depth (proposal-arch §4 Q5): a full-shape memory
+# pre-flight precedes the launch, as for the other two rungs.
+
+include = "pilot40m-v5e-ctl.toml"
+
+[run]
+tier = "pilot40m-v5e-e6d5"
+model_tier = "pilot_v5e_e6d5"

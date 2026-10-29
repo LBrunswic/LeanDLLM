@@ -455,31 +455,55 @@ def probe_batch(cfg: Any, *, n: int = 4, seed: int = 0, device: str = "cpu") -> 
     Deliberately a rebuild of `SyntheticSource`'s shapes rather than an import of it: that class
     lives in M5, which imports M3, and M3 importing back would be a cycle. Only the shapes matter
     here — this batch exists to be pushed through `forward` twice.
+
+    corpus v5e (P17's probe, ported). The written vocabulary is `[0, V_out)` and the pointers start
+    at `V_out` (`heads.output_vocab`), which is `vocab_size` for every pre-v5e tier — so a pre-v5e
+    batch is the same draw bit for bit. A v5e tier also gets what its model refuses to run without,
+    drawn AFTER everything above: each slot's own handle (distinct per example, the slot's view
+    opening with it) and, with a role table, each slot's row kind.
     """
     import torch
 
+    from scmd.model.encoder import ROLE_FIRST_KIND
+    from scmd.model.heads import output_vocab
+
+    v_out = output_vocab(cfg)
     g = torch.Generator().manual_seed(int(seed))
     k = max(1, cfg.k_max // 2)
-    target = torch.randint(8, cfg.vocab_size, (n, cfg.lt), generator=g)
+    target = torch.randint(8, v_out, (n, cfg.lt), generator=g)
     tmask = torch.ones(n, cfg.lt, dtype=torch.bool)
-    proof = torch.randint(8, cfg.vocab_size, (n, cfg.ly), generator=g)
+    proof = torch.randint(8, v_out, (n, cfg.ly), generator=g)
     ptr = torch.rand(n, cfg.ly, generator=g) < 0.08
-    proof[ptr] = cfg.vocab_size + torch.randint(0, k, (int(ptr.sum()),), generator=g)
+    proof[ptr] = v_out + torch.randint(0, k, (int(ptr.sum()),), generator=g)
     prem = torch.zeros(n, cfg.k_max, cfg.lp, dtype=torch.long)
     plen = torch.zeros(n, cfg.k_max, dtype=torch.long)
     pmask = torch.zeros(n, cfg.k_max, dtype=torch.bool)
-    prem[:, :k] = torch.randint(8, cfg.vocab_size, (n, k, cfg.lp), generator=g)
+    prem[:, :k] = torch.randint(8, v_out, (n, k, cfg.lp), generator=g)
     plen[:, :k] = cfg.lp
     pmask[:, :k] = True
     out = {"target": target, "target_mask": tmask, "proof": proof, "premise": prem,
            "premise_len": plen, "premise_mask": pmask}
-    return {key: v.to(device) for key, v in out.items()}
+    if getattr(cfg, "index_pool", 0):
+        handles = torch.stack([torch.randperm(cfg.index_pool, generator=g)[:k] for _ in range(n)])
+        slot_handle = torch.full((n, cfg.k_max), -1, dtype=torch.long)
+        slot_handle[:, :k] = handles
+        prem[:, :k, 0] = cfg.index_base + handles
+        out["slot_handle"] = slot_handle
+    if getattr(cfg, "n_roles", 0):
+        role = torch.zeros(n, cfg.k_max, dtype=torch.long)
+        role[:, :k] = torch.randint(ROLE_FIRST_KIND, cfg.n_roles, (n, k), generator=g)
+        out["premise_role"] = role
+    return {key: t.to(device) for key, t in out.items()}
 
 
 def _logits(model: Module, batch: dict[str, Tensor]) -> Tensor:
+    """corpus v5e: the per-slot channels ride when the batch carries them (`probe_batch`), as
+    `scmd.model.objective.encode_batch` passes them; a pre-v5e batch reaches `forward` exactly as
+    before."""
+    v5e = {key: batch[key] for key in ("slot_handle", "premise_role") if key in batch}
     return model(batch["target"], batch["premise"], batch["proof"],
                  target_mask=batch["target_mask"], premise_len=batch["premise_len"],
-                 premise_mask=batch["premise_mask"])
+                 premise_mask=batch["premise_mask"], **v5e)
 
 
 def output_delta(model: Module, spec: NegationSpec, *, batch: dict[str, Tensor] | None = None,
@@ -513,7 +537,11 @@ def output_delta(model: Module, spec: NegationSpec, *, batch: dict[str, Tensor] 
         if was_training:
             model.train()
 
-    v = int(model.cfg.vocab_size)
+    # `V_out`, not `vocab_size`: a core arm's core rows are vocabulary (written through the tied
+    # table), so the pointer block starts after them.
+    from scmd.model.heads import output_vocab
+
+    v = output_vocab(model.cfg)
     out: dict[str, float] = {}
     for label, lo, hi in (("all", 0, base.shape[-1]), ("vocab", 0, v), ("pointer", v,
                                                                        base.shape[-1])):

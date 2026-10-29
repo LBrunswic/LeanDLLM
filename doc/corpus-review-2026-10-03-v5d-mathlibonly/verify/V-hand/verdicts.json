@@ -1,0 +1,86 @@
+[
+ {"lane": "hand-a", "finding_id": "HA-01", "verdict": "CONFIRMED-WITH-CORRECTION",
+  "corrected": "949 ok rows (0.51% of 185,361) in 58 modules print a file-local notation in the statement, not 1,023 in 65. 87 of the lane's 1,023 rows (8.5%) are GLOBAL notations that share a token: 60 inner-product `⟪x, y⟫_𝕜` (subscripted, e.g. 65051, 98306, 131560), 17 Quotient.mk `⟦x⟧` in Data.Quot (177631, 177640), 10 SlashAction `f ∣[k] γ` (141446). The lane misses 13 rows (`γ` = Real.eulerMascheroniConstant in NumberTheory.Harmonic.ZetaAsymp, e.g. 222348, 229790). Cause: the statement is rendered in the module's END-OF-FILE environment (Elab.lean:1110-1127, `env := cmdState.env`) minus later-declared notation; Render.lean:651-666 only erases later entries and never `local` ones, so a local notation leaks exactly when its scope is still open at EOF. Of 1,359 confirmed hits, 1,358 come from such declarations; the other (226316) also matches an EOF-open duplicate of the same notation. Local notations declared inside a section or namespace that closes never print (0 hits). So 'the file's local ones included' is true only of top-level or EOF-open ones. Severity major stands.",
+  "evidence": "Independent detection: my own lexer finds 762 `local` notation-like declarations in 385 modules. Their atoms are matched in all 185,361 served stmt renders with Lean identifier boundaries and longest-match against 765 global atoms, and only notations declared before the theorem count. A hit is CONFIRMED when the span covering the token resolves (cnames.tsv) to the notation's right-hand-side head (e.g. `z` -> OfNat.ofNat for `(2 : Fin 3)`, `‖`->Fintype.card, `⟦`->AList.toFinmap). Hand precision check: 48 hits over 38 tokens and 37 modules read against their source declaration (ha01_pick.json). All 44 that the final rule confirms are true file-local prints; the 4 others are global notation or a named-argument label `(α :=`. Row-set diff against lanes/hand-a/scale_localnot.json: 87 rows only in the lane's set, 13 only in mine. Lane examples 218892, 227663, 90392, 237 and 59884 all hold.",
+  "script": "verify/V-hand/localdecls.py, stmt_scan.py, ha01_pick.py (outputs localdecls.json, stmt_scan.json, ha01_pick.json, ha01_confirmed_rows.json)"},
+
+ {"lane": "hand-b", "finding_id": "HB-01", "verdict": "CONFIRMED-WITH-CORRECTION",
+  "corrected": "The count 1,327 (0.72%) is exact by text. By render spans on internal constants the class is 1,366 rows (0.74%): those 1,327, plus 25 that print a bare module-private `_proof_N` (e.g. 26477 `_proof_245`, 22645), plus 14 that print a matcher `….match_N`. Only 888 of the 1,327 name an auxiliary of the TARGET ITSELF. 439 name only another declaration's auxiliary, through Lean's reuse of abstracted proofs: 1414 `AddCircle.liftIoc_eq_lift_Icc` prints `AddCircle.liftIco_eq_lift_Icc._proof_1`; 7017 prints `AdicCompletion._proof_2` and `Hausdorffification._proof_1`. In 38686 the expanded auxiliary's premises are side 3, not side 1.",
+  "evidence": "No auxiliary is ever a reference: 0 of 254,161 rows.jsonl rows has an is_internal constant in `references` (premise rule v1, FORMAT:117-121). None of the 1,251 distinct auxiliaries in served statements has a render: renders are made only for non-internal constants (Elab.lean:1140), and FORMAT's `references_rendered` checks references only. 1,237 of them are AUX_OF_PARENT exclusions; 13 are matchers, 1 is Init's `Fin.ofNat._proof_1`. So the statement text names a constant a view can neither resolve nor show. Row 38686 read by hand: `(CategoryTheory.Limits.lift_comp_kernelIsoOfEq_hom._proof_1 h₀ x₆ h₁)` carries a head span, and its references hold Eq.symm, Eq.trans, congrArg, congrFun', eq_self and of_eq_true at side 3. Rows 1414 and 7017 read as well.",
+  "script": "verify/V-hand/hb01_check.py, hb01_own.py, hb01_excl.py, hb01_diff.py, show_rows.py (hb01_rows.json)"},
+
+ {"lane": "hand-b", "finding_id": "HB-03", "verdict": "CONFIRMED",
+  "corrected": "Two refinements. First, 'opened at file top level' means opened in any scope still open at end of file; a never-closed `noncomputable section`/`@[expose] public section` counts, e.g. 37099. Second, severity: statements stay faithful; the cost is that statement and proof use different surface syntax. hand-a rates the same mechanism minor (HA-07). I would keep it at major only for its size: for the 5 scoped notations tracked, 4,063 of 14,953 L0 (statement, notation) pairs spell the head.",
+  "evidence": "Code: Elab.lean:1111 `let env := cmdState.env` (the final command state, :1027 waitForFinalCmdState?); :1124-1126 `stmtEnv` = withoutLaterNotation of it. Lean's ScopedEnvExtension.popScope drops the scope's state, which holds activated scoped entries (v4.33.1 ScopedEnvExtension.lean:152-156, 217-230). Counts reproduced exactly from span kinds: `≫` printed 2,730 / spelled 2,673, `𝟙` 609/758, `⥤` 1,125/2,290, `⊗` 101/267, `⊗ₘ` 59/161, `𝓝` 3,108/200. Scale test, from my own scope tracker over the sources: across `≫`, `𝓝`, ENNReal, NNReal and Real.pi, in all 14,953 L0 (statement, notation) pairs the notation prints if and only if its namespace is active at EOF, with 0 exceptions. All 2,673 statements that spell `≫` had CategoryTheory active at the declaration itself. Read by hand: printed 575, 606, 1631, 37099, 37203 (CategoryTheory opened in an EOF-open scope); spelled 11916, 13956, 22463, 24665, 27102, 31958 (only `namespace CategoryTheory` or an `open` inside a closed namespace).",
+  "script": "verify/V-hand/stmt_scan.py (counts), hb03_check.py (hb03_check.json), hb03_hand.py (hb03_hand.txt)"},
+
+ {"lane": "hand-a", "finding_id": "HA-03", "verdict": "CONFIRMED",
+  "corrected": "Union of both samples, from my join: 88 of 976 proof constant occurrences (9.0%) in 32 of 179 ok rows (17.9%, Wilson 13.0-24.1) are outside the row's kernel references. Original ones: 40 occurrences in 18 rows (10.1%, 6.5-15.3). They are 30 lemma names in simp/simp_rw/simpa sets in 15 rows, 4 `rfl` match patterns, 3 case labels, 2 config options and 1 recursive self-call. Synthetic ones: 48 occurrences in 17 rows (simp_rw/filter_upwards config, cat_disch aesop options, `fun ()` Unit, `.eq_1` from `rw [def]`, by_contra).",
+  "evidence": "My join does not use ProofAlignment or the dossiers: module `decl` record → every `occ` with a const in [value start, command end) of that command → rows.jsonl `references`. It reproduces the lane exactly: 451 occurrences, 54 outside, 22 original and 32 synthetic, 17 rows. `unop_comp` is `:= rfl` (Opposites.lean:95-96), and 55025's proof is `simp only [unop_comp, Category.assoc]` (source line 131). Whether it is NEEDED cannot be checked without Lean.",
+  "script": "verify/V-hand/ha03_join.py (ha03_join.json)"},
+
+ {"lane": "hand-b", "finding_id": "HB-07", "verdict": "CONFIRMED",
+  "corrected": "Same union figures as HA-03. The lane's own figure re-derives exactly: 34 of 525 in 15 of 86, of which 18 original in 11 rows and 16 synthetic. Its listed example 'a statement span on an auxiliary (HB-01)' is a statement span, not a proof occurrence.",
+  "evidence": "Join as for HA-03. The lane's examples are present: 16080 Set.domRestrict_apply and Subtype.edist_mk_mk, 6971 LinearMap.coe_comp, 95276 Function.comp_def, the 81871 erasure `-val_fin_lt`, and the 123102 auxlocal self-call.",
+  "script": "verify/V-hand/ha03_join.py"},
+
+ {"lane": "hand-a", "finding_id": "HA-05", "verdict": "CONFIRMED",
+  "corrected": "66 rows in 56 modules carry Lean's error 'Adaptation notes must be followed by a /-- comment -/'. Reconciliation with HB-09: 67 text rows store a proof containing `#adaptation_note`, all refused `elab_error` (raw `elab_error`), also in 56 modules. The 67th is row 224551 (Mathlib.RingTheory.Unramified.LocalStructure, const 683165). Its stored first error is 'unsolved goals …' (err truncated), raised inside the `suffices … by` block before the note. From the release alone its refusal cannot be attributed to the note.",
+  "evidence": "A: every text/rows.jsonl row whose proof contains the string (67). B: every `check` record of all 8,310 module files, parsed rather than grepped (66 with the message, all elab_error). The two sets are joined on (module, const). The 66 row ids are in adapt.json `rows_B`; rows_A = rows_B + 224551. No other check record has the message. 4 more theorem declarations have the note in their value, but are `not_written` twins; 2 ok rows have it only inside a `/- … -/` comment, correctly blanked.",
+  "script": "verify/V-hand/adapt.py, adapt2.py (adapt.json, adapt_thm_decls.json)"},
+
+ {"lane": "hand-b", "finding_id": "HB-09", "verdict": "CONFIRMED-WITH-CORRECTION",
+  "corrected": "67 rows contain `#adaptation_note` and are refused elab_error, but only 66 carry the 'Adaptation notes must be followed by …' message. The exception is 224551 (see HA-05).",
+  "evidence": "As HA-05.",
+  "script": "verify/V-hand/adapt.py"},
+
+ {"lane": "hand-b", "finding_id": "HB-08", "verdict": "CONFIRMED-WITH-CORRECTION",
+  "corrected": "The substance and the 84 hold; the severity should be minor, not major. These rows are REFUSED, so nothing wrong is served. The cost is 84 recoverable rows, 0.03% of 254,161. Of the 232 refusals: 84 use only nullary `notation3`; 143 use a notation with arguments (the documented limit); 1 uses only a nullary CORE notation and is refused anyway (210713, Topology.Gluing `𝖣`); 4 use `local macro`/`syntax` notations my scanner does not parse (FormalGroup `Y₀`, TorusIntegral/DivergenceTheorem `ℝⁿ`). `local notation3` occurs 91 times in 40 files with comments stripped; the lane's 95/43 counts commented lines too.",
+  "evidence": "Code: Elab.lean:427 tests `n.getKind == ``Lean.Parser.Command.notation` only, so Mathlib's notation3 command is never added to `localNotations`. The write-out at Elab.lean:1235-1242 reads only that list. My count uses a method that shares nothing with the lane's regex. For each `uses_local_notation` row it takes Lean's own `macro` records with a private syntax kind (the builder's privMacros criterion) inside the value region, keeps the outermost ones, and matches each use's source text to the file's local declarations from my scanner. Sample rows 108636 `𝒑`, 221272 `𝔭` and 251758 `i` each resolve to a nullary `local notation3`.",
+  "script": "verify/V-hand/hb08_check.py (hb08_check.json), localdecls.py"},
+
+ {"lane": "hand-a", "finding_id": "HA-G1", "verdict": "CONFIRMED",
+  "corrected": "",
+  "evidence": "My own comparator, sharing nothing with ProofAlignment. It blanks comments with my lexer, strips leading blanks per line, and compares identifier components and characters, collecting written→stored pairs. A pass requires that the map is a function, is injective, and has canonical targets. 189 of 189 stored proofs of the union pass: the 179 ok rows and 10 refused rows with proofs, including hand-a's 97. All 947 original reference spans map to text identical to the source text. No constant occurrence's text was ever renamed. At scale, 185,173 of 185,361 ok proofs pass. The other 188 are rewrites my comparator does not model: 162 written-out local notations, 17 notation-glued names (`⟫_A`, `[X]_n`, `∫⋯∫⁻_s`), and 9 dotted or `ⱼ`-subscripted binder names (`Real.smul_max`, `hcⱼ`), each inspected.",
+  "script": "verify/V-hand/proofcmp.py (proofcmp.json), scale_canon.py (scale_canon.json)"},
+
+ {"lane": "hand-b", "finding_id": "HB-20", "verdict": "CONFIRMED",
+  "corrected": "",
+  "evidence": "As HA-G1: all 92 of hand-b's stored proofs (86 ok + 6 refused) pass my comparator. Caveat: the claim is about the rename being injective, not about it being complete; see the extra finding on unrenamed locals.",
+  "script": "verify/V-hand/proofcmp.py"},
+
+ {"lane": "hand-b", "finding_id": "HB-22", "verdict": "CONFIRMED",
+  "corrected": "",
+  "evidence": "Read by hand: 409 'hard' original proof reference spans in 127 rows of the union, all of them mapped into the stored proof by my alignment. They are 61 where the text is not a suffix of the constant's name (`.1`/`.2`, `ℝ`, `π`, `𝓤`, `_`), 7 leading dots, and 341 whose suffix is shared by ≥3 constants. I also read every distinct notation (token, constant) triple of the 179 served statements, ~150 triples over 2,031 const spans. In hand-b's 86 ok rows no span names a wrong constant. Its case labels (90837 BoundedFormula.*, 166293 Option/List constructors) are the right constructors at syntax positions, as the lane says.",
+  "script": "verify/V-hand/hb22_pick.py (hb22_pick.txt, hb22_hard.json), stmt_spans.py (stmt_spans.txt), hb22_judged.json"},
+
+ {"lane": "hand-a", "finding_id": "HA-G4", "verdict": "CONFIRMED",
+  "corrected": "'The only wrong references are HA-04's' holds over the union. Note, though, that HA-04's 157624 spans are wrong CONSTANTS, not only wrong roles (see HA-04).",
+  "evidence": "As HB-22: hb22_judged.json lists every wrong or syntax-position span found among the 409 hard spans.",
+  "script": "verify/V-hand/hb22_pick.py, hb22_judged.json"},
+
+ {"lane": "hand-a", "finding_id": "HA-04", "verdict": "CONFIRMED-WITH-CORRECTION",
+  "corrected": "In 157624 the labels `| zero`, `| add …` and `| smul …` are recorded as Submodule.zero, Submodule.add and Submodule.smul. These are the Zero, Add and SMul INSTANCES of Submodule (constants.jsonl role instance). So these are wrong constants, not merely wrong roles. The other cases are as stated: 168346 `contextual` is the right field at a syntax position, and refused 96194 `_` is Graph.mk.",
+  "evidence": "cnames.tsv: 530302 Submodule.zero, 527432 Submodule.add, 529730 Submodule.smul, all kind def / role instance in Mathlib.Algebra.Module.Submodule.Defs.",
+  "script": "verify/V-hand/hb22_pick.py, cnames.py"},
+
+ {"lane": "hand-b", "finding_id": "HB-05", "verdict": "CONFIRMED-WITH-CORRECTION",
+  "corrected": "The class is broader than split_ifs. At scale, 938 ok rows (0.51%) contain an ORIGINAL local use whose stored text is still the author's non-canonical name: Lean's own fvar `occ` records, mapped into the stored proof by my comparator, with `this`, `_…` and bare `intro` excluded. About 470 of these rows come from split_ifs. The rest have other binders that leave no binder record: wlog/wlog! (≈230 rows: 19883 `wlog hc : … with H`, 237786, 243392), lift … with, `induction hs : e` (86054), generalize_proofs (48721, 216859), peel, injection(s) … with (164989, 201152), rename' (210838), and match-alternative patterns with ascription (74311 `| (r : ℝ≥0), (s : ℝ≥0) =>`). My regex recount of split_ifs: 551 of 643 ok proofs with a `with` clause (lane: 541 of 644).",
+  "evidence": "Mechanism confirmed in code: Elab.lean:925-940 assigns a canonical name only to names that have a binder record with matching text. reader/scmdb_reader.py:803-806 `locals_are_canonical` checks only `renamed` targets and render locals, so it cannot see these.",
+  "script": "verify/V-hand/scale_canon.py (scale_canon.json), splitifs.py"},
+
+ {"lane": "hand-a", "finding_id": "HA-09", "verdict": "CONFIRMED-WITH-CORRECTION",
+  "corrected": "Sample rows 150852 and 169293 hold. At scale the class is 938 ok rows, and about half come from binders other than split_ifs (see HB-05).",
+  "evidence": "As HB-05.",
+  "script": "verify/V-hand/scale_canon.py"},
+
+ {"lane": "hand-b", "finding_id": "HB-02", "verdict": "CONFIRMED",
+  "corrected": "",
+  "evidence": "Re-derived exactly from renders.jsonl. Rungs: L0 154,972, L1 15,907, L2 1,220, L3 10,788, L4 1,030, L5 443, L6 1,001. Statements with `.{`: 24,134; with `x_scmdb`: 3,984. Readability is judged, not re-judged here.",
+  "script": "verify/V-hand/stmt_scan.py, hb02_04.py"},
+
+ {"lane": "hand-b", "finding_id": "HB-04", "verdict": "CONFIRMED",
+  "corrected": "",
+  "evidence": "Re-derived exactly as tokens with no const span covering them: ∑ 3,895/4,009, ∏ 2,549/2,896, ⨆ 2,267/2,267, ⨅ 1,451/1,451, ⋂ 1,163/1,163, ⋃ 2,149/2,149, ∃ 9,395/11,153, ∉ 1,612/1,612, ⊆ 6,970/7,106. Statement counts match too.",
+  "script": "verify/V-hand/hb02_04.py"}
+]

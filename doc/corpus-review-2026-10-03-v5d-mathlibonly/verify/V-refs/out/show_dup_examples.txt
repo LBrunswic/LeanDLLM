@@ -1,0 +1,596 @@
+====================================================================================================
+c=51872 BoxIntegral.Prepartition.biUnion_assoc form=stmt level=0 status=alpha row=19934
+{x₀ : Type u_1} {x₁ : BoxIntegral.Box x₀}
+  (x₂ : BoxIntegral.Prepartition x₁) (x₃ : (x₄ : BoxIntegral.Box x₀) → BoxIntegral.Prepartition x₄)
+  (x₅ : BoxIntegral.Box x₀ → (x₆ : BoxIntegral.Box x₀) → BoxIntegral.Prepartition x₆) :
+  (BoxIntegral.Prepartition.biUnion x₂ fun (x₇ : BoxIntegral.Box x₀) ↦
+      BoxIntegral.Prepartition.biUnion (x₃ x₇) (x₅ x₇)) =
+    BoxIntegral.Prepartition.biUnion (BoxIntegral.Prepartition.biUnion x₂ x₃)
+      fun (x₈ : BoxIntegral.Box x₀) ↦ x₅ (BoxIntegral.Prepartition.biUnionIndex x₂ x₃ x₈) x₈
+-- spans
+  [6,14) node      pos=20                                                  'Type u_1'
+  [22,40) node      pos=84                                                  'BoxIntegral.Box x₀'
+  [22,37) head      pos=336        BoxIntegral.Box                          'BoxIntegral.Box'
+  [50,77) node      pos=340                                                 'BoxIntegral.Prepartition x₁'
+  [50,74) head      pos=5440       BoxIntegral.Prepartition                 'BoxIntegral.Prepartition'
+  [85,140) node      pos=1364                                                '(x₄ : BoxIntegral.Box x₀) → BoxIntegral.Prepartition x₄'
+  [91,109) node      pos=5456                                                'BoxIntegral.Box x₀'
+  [91,106) head      pos=21824      BoxIntegral.Box                          'BoxIntegral.Box'
+  [113,140) node      pos=5457                                                'BoxIntegral.Prepartition x₄'
+  [113,137) head      pos=87312      BoxIntegral.Prepartition                 'BoxIntegral.Prepartition'
+  [150,226) node      pos=5460                                                'BoxIntegral.Box x₀ → (x₆ : BoxIntegral.Box x₀) → BoxIntegral.Prepartition x₆'
+  [150,168) node      pos=87364                                               'BoxIntegral.Box x₀'
+  [150,165) head      pos=349456     BoxIntegral.Box                          'BoxIntegral.Box'
+  [171,226) node      pos=21841                                               '(x₆ : BoxIntegral.Box x₀) → BoxIntegral.Prepartition x₆'
+  [199,226) node      pos=87365                                               'BoxIntegral.Prepartition x₆'
+  [199,223) head      pos=1397840    BoxIntegral.Prepartition                 'BoxIntegral.Prepartition'
+  [232,356) node      pos=87377                                               '(BoxIntegral.Prepartition.biUnion x₂ fun (x₇ : BoxIntegral.Box x₀) ↦\n      BoxIntegral.Prepartition.biUnion (x₃ x₇) (x₅ x₇))'
+  [233,265) head      pos=22368512   BoxIntegral.Prepartition.biUnion         'BoxIntegral.Prepartition.biUnion'
+  [269,355) node      pos=349509                                              'fun (x₇ : BoxIntegral.Box x₀) ↦\n      BoxIntegral.Prepartition.biUnion (x₃ x₇) (x₅ x₇)'
+  [279,297) node      pos=1398036                                             'BoxIntegral.Box x₀'
+  [279,294) head      pos=5592144    BoxIntegral.Box                          'BoxIntegral.Box'
+  [307,355) node      pos=1398037                                             'BoxIntegral.Prepartition.biUnion (x₃ x₇) (x₅ x₇)'
+  [307,339) head      pos=357897472  BoxIntegral.Prepartition.biUnion         'BoxIntegral.Prepartition.biUnion'
+  [340,347) node      pos=22368593                                            '(x₃ x₇)'
+  [348,355) node      pos=5592149                                             '(x₅ x₇)'
+  [357,358) notation  pos=349504     Eq                                       '='
+  [363,529) node      pos=21845                                               'BoxIntegral.Prepartition.biUnion (BoxIntegral.Prepartition.biUnion x₂ x₃)\n      fun (x₈ : BoxIntegral.Box x₀) ↦ x₅ (BoxIntegral.Prepartition
+  [363,395) head      pos=5592320    BoxIntegral.Prepartition.biUnion         'BoxIntegral.Prepartition.biUnion'
+  [396,436) node      pos=349521                                              '(BoxIntegral.Prepartition.biUnion x₂ x₃)'
+  [397,429) head      pos=89477376   BoxIntegral.Prepartition.biUnion         'BoxIntegral.Prepartition.biUnion'
+  [443,529) node      pos=87381                                               'fun (x₈ : BoxIntegral.Box x₀) ↦ x₅ (BoxIntegral.Prepartition.biUnionIndex x₂ x₃ x₈) x₈'
+  [453,471) node      pos=349524                                              'BoxIntegral.Box x₀'
+  [453,468) head      pos=1398096    BoxIntegral.Box                          'BoxIntegral.Box'
+  [475,529) node      pos=349525                                              'x₅ (BoxIntegral.Prepartition.biUnionIndex x₂ x₃ x₈) x₈'
+  [478,526) node      pos=5592401                                             '(BoxIntegral.Prepartition.biUnionIndex x₂ x₃ x₈)'
+  [479,516) head      pos=5726618624 BoxIntegral.Prepartition.biUnionIndex    'BoxIntegral.Prepartition.biUnionIndex'
+-- locals [[1, 3, 0, [['s', 'x₀']], False], [17, 19, 1, [['s', 'x₁']], False], [38, 40, 0, [['s', 'x₀']], False], [45, 47, 2, [['s', 'x₂']], False], [75, 77, 1, [['s', 'x₁']], False], [80, 82, 3, [['s', 'x₃']], False], [86, 88, 4, [['s', 'x₄']], False], [107, 109, 0, [['s', 'x₀']], False], [138, 140, 4, [['s', 'x₄']], False], [145, 147, 5, [['s', 'x₅']], False], [166, 168, 0, [['s', 'x₀']], False], [172, 174, 6, [['s', 'x₆']], False], [224, 226, 6, [['s', 'x₆']], False], [266, 268, 2, [['s', 'x₂']], False], [274, 276, 7, [['s', 'x₇']], False], [295, 297, 0, [['s', 'x₀']], False], [341, 343, 3, [['s', 'x₃']], False], [344, 346, 7, [['s', 'x₇']], False], [349, 351, 5, [['s', 'x₅']], False], [352, 354, 7, [['s', 'x₇']], False], [430, 432, 2, [['s', 'x₂']], False], [433, 435, 3, [['s', 'x₃']], False], [448, 450, 8, [['s', 'x₈']], False], [469, 471, 0, [['s', 'x₀']], False], [475, 477, 5, [['s', 'x₅']], False], [517, 519, 2, [['s', 'x₂']], False], [520, 522, 3, [['s', 'x₃']], False], [523, 525, 8, [['s', 'x₈']], False], [527, 529, 8, [['s', 'x₈']], False]]
+====================================================================================================
+c=185798 Filter.lift_lift_same_eq_lift form=stmt level=0 status=alpha row=80669
+{x₀ : Type u_1} {x₁ : Type u_2} {x₂ : Filter x₀}
+  {x₃ : Set x₀ → Set x₀ → Filter x₁} (h₀ : ∀ (x₄ : Set x₀), Monotone fun (x₅ : Set x₀) ↦ x₃ x₄ x₅)
+  (h₁ : ∀ (x₆ : Set x₀), Monotone fun (x₇ : Set x₀) ↦ x₃ x₇ x₆) :
+  (Filter.lift x₂ fun (x₈ : Set x₀) ↦ Filter.lift x₂ (x₃ x₈)) =
+    Filter.lift x₂ fun (x₉ : Set x₀) ↦ x₃ x₉ x₉
+-- spans
+  [6,14) node      pos=20                                                  'Type u_1'
+  [22,30) node      pos=84                                                  'Type u_2'
+  [38,47) node      pos=340                                                 'Filter x₀'
+  [38,44) head      pos=1360       Filter                                   'Filter'
+  [57,84) node      pos=1364                                                'Set x₀ → Set x₀ → Filter x₁'
+  [57,63) node      pos=21828                                               'Set x₀'
+  [57,60) head      pos=87312      Set                                      'Set'
+  [75,84) node      pos=21829                                               'Filter x₁'
+  [75,81) head      pos=87316      Filter                                   'Filter'
+  [92,146) node      pos=5460                                                '∀ (x₄ : Set x₀), Monotone fun (x₅ : Set x₀) ↦ x₃ x₄ x₅'
+  [100,106) node      pos=21840                                               'Set x₀'
+  [100,103) head      pos=87360      Set                                      'Set'
+  [109,146) node      pos=21841                                               'Monotone fun (x₅ : Set x₀) ↦ x₃ x₄ x₅'
+  [109,117) head      pos=22365184   Monotone                                 'Monotone'
+  [118,146) node      pos=87365                                               'fun (x₅ : Set x₀) ↦ x₃ x₄ x₅'
+  [128,134) node      pos=349460                                              'Set x₀'
+  [128,131) head      pos=1397840    Set                                      'Set'
+  [138,146) node      pos=349461                                              'x₃ x₄ x₅'
+  [156,210) node      pos=21844                                               '∀ (x₆ : Set x₀), Monotone fun (x₇ : Set x₀) ↦ x₃ x₇ x₆'
+  [164,170) node      pos=87376                                               'Set x₀'
+  [164,167) head      pos=349504     Set                                      'Set'
+  [173,210) node      pos=87377                                               'Monotone fun (x₇ : Set x₀) ↦ x₃ x₇ x₆'
+  [173,181) head      pos=89474048   Monotone                                 'Monotone'
+  [182,210) node      pos=349509                                              'fun (x₇ : Set x₀) ↦ x₃ x₇ x₆'
+  [192,198) node      pos=1398036                                             'Set x₀'
+  [192,195) head      pos=5592144    Set                                      'Set'
+  [202,210) node      pos=1398037                                             'x₃ x₇ x₆'
+  [216,275) node      pos=349521                                              '(Filter.lift x₂ fun (x₈ : Set x₀) ↦ Filter.lift x₂ (x₃ x₈))'
+  [217,228) head      pos=89477376   Filter.lift                              'Filter.lift'
+  [232,274) node      pos=1398085                                             'fun (x₈ : Set x₀) ↦ Filter.lift x₂ (x₃ x₈)'
+  [242,248) node      pos=5592340                                             'Set x₀'
+  [242,245) head      pos=22369360   Set                                      'Set'
+  [252,274) node      pos=5592341                                             'Filter.lift x₂ (x₃ x₈)'
+  [252,263) head      pos=1431639296 Filter.lift                              'Filter.lift'
+  [267,274) node      pos=22369365                                            '(x₃ x₈)'
+  [276,277) notation  pos=1398080    Eq                                       '='
+  [282,325) node      pos=87381                                               'Filter.lift x₂ fun (x₉ : Set x₀) ↦ x₃ x₉ x₉'
+  [282,293) head      pos=22369536   Filter.lift                              'Filter.lift'
+  [297,325) node      pos=349525                                              'fun (x₉ : Set x₀) ↦ x₃ x₉ x₉'
+  [307,313) node      pos=1398100                                             'Set x₀'
+  [307,310) head      pos=5592400    Set                                      'Set'
+  [317,325) node      pos=1398101                                             'x₃ x₉ x₉'
+-- locals [[1, 3, 0, [['s', 'x₀']], False], [17, 19, 1, [['s', 'x₁']], False], [33, 35, 2, [['s', 'x₂']], False], [45, 47, 0, [['s', 'x₀']], False], [52, 54, 3, [['s', 'x₃']], False], [61, 63, 0, [['s', 'x₀']], False], [82, 84, 1, [['s', 'x₁']], False], [87, 89, 4, [['s', 'h₀']], True], [95, 97, 5, [['s', 'x₄']], False], [104, 106, 0, [['s', 'x₀']], False], [123, 125, 6, [['s', 'x₅']], False], [132, 134, 0, [['s', 'x₀']], False], [138, 140, 3, [['s', 'x₃']], False], [141, 143, 5, [['s', 'x₄']], False], [144, 146, 6, [['s', 'x₅']], False], [151, 153, 7, [['s', 'h₁']], True], [159, 161, 8, [['s', 'x₆']], False], [168, 170, 0, [['s', 'x₀']], False], [187, 189, 9, [['s', 'x₇']], False], [196, 198, 0, [['s', 'x₀']], False], [202, 204, 3, [['s', 'x₃']], False], [205, 207, 9, [['s', 'x₇']], False], [208, 210, 8, [['s', 'x₆']], False], [229, 231, 2, [['s', 'x₂']], False], [237, 239, 10, [['s', 'x₈']], False], [246, 248, 0, [['s', 'x₀']], False], [264, 266, 2, [['s', 'x₂']], False], [268, 270, 3, [['s', 'x₃']], False], [271, 273, 10, [['s', 'x₈']], False], [294, 296, 2, [['s', 'x₂']], False], [302, 304, 11, [['s', 'x₉']], False], [311, 313, 0, [['s', 'x₀']], False], [317, 319, 3, [['s', 'x₃']], False], [320, 322, 11, [['s', 'x₉']], False], [323, 325, 11, [['s', 'x₉']], False]]
+====================================================================================================
+c=191473 Finmap.induction_on₂ form=stmt level=0 status=alpha row=83616
+{x₀ : Type u} {x₁ : x₀ → Type v} {x₂ : Finmap x₁ → Finmap x₁ → Prop}
+  (x₃ x₄ : Finmap x₁) (h₀ : ∀ (x₅ x₆ : AList x₁), x₂ ⟦x₅⟧ ⟦x₆⟧) : x₂ x₃ x₄
+-- spans
+  [6,12) node      pos=20                                                  'Type u'
+  [20,31) node      pos=84                                                  'x₀ → Type v'
+  [25,31) node      pos=337                                                 'Type v'
+  [39,67) node      pos=340                                                 'Finmap x₁ → Finmap x₁ → Prop'
+  [39,48) node      pos=5444                                                'Finmap x₁'
+  [39,45) head      pos=87104      Finmap                                   'Finmap'
+  [63,67) node      pos=5445                                                'Prop'
+  [80,89) node      pos=5460                                                'Finmap x₁'
+  [80,86) head      pos=87360      Finmap                                   'Finmap'
+  [97,131) node      pos=21844                                               '∀ (x₅ x₆ : AList x₁), x₂ ⟦x₅⟧ ⟦x₆⟧'
+  [108,116) node      pos=349508                                              'AList x₁'
+  [108,113) head      pos=5592128    AList                                    'AList'
+  [119,131) node      pos=349509                                              'x₂ ⟦x₅⟧ ⟦x₆⟧'
+  [122,123) notation  pos=357897280  AList.toFinmap                           '⟦'
+  [125,126) notation  pos=357897280  AList.toFinmap                           '⟧'
+  [127,128) notation  pos=89474368   AList.toFinmap                           '⟦'
+  [130,131) notation  pos=89474368   AList.toFinmap                           '⟧'
+  [135,143) node      pos=21845                                               'x₂ x₃ x₄'
+-- locals [[1, 3, 0, [['s', 'x₀']], False], [15, 17, 1, [['s', 'x₁']], False], [20, 22, 0, [['s', 'x₀']], False], [34, 36, 2, [['s', 'x₂']], False], [46, 48, 1, [['s', 'x₁']], False], [72, 74, 3, [['s', 'x₃']], False], [75, 77, 4, [['s', 'x₄']], False], [87, 89, 1, [['s', 'x₁']], False], [92, 94, 5, [['s', 'h₀']], True], [100, 102, 6, [['s', 'x₅']], False], [103, 105, 7, [['s', 'x₆']], False], [114, 116, 1, [['s', 'x₁']], False], [119, 121, 2, [['s', 'x₂']], False], [123, 125, 6, [['s', 'x₅']], False], [128, 130, 7, [['s', 'x₆']], False], [135, 137, 2, [['s', 'x₂']], False], [138, 140, 3, [['s', 'x₃']], False], [141, 143, 4, [['s', 'x₄']], False]]
+====================================================================================================
+c=346373 Matrix.one_fin_two form=stmt level=3 status=alpha row=128034
+{x₀ : Type u} [Zero.{u} x₀] [One.{u} x₀] :
+  Eq.{u + 1} (1 : Matrix.{0, 0, u} (Fin (2 : ℕ)) (Fin (2 : ℕ)) x₀)
+    ((Matrix.of.{u, 0, 0} :
+        (Fin (2 : ℕ) → Fin (2 : ℕ) → x₀) → Matrix.{0, 0, u} (Fin (2 : ℕ)) (Fin (2 : ℕ)) x₀)
+      (Matrix.vecCons.{u}
+        (Matrix.vecCons.{u} (1 : x₀) (Matrix.vecCons.{u} (0 : x₀) Matrix.vecEmpty.{u}))
+        (Matrix.vecCons.{u}
+          (Matrix.vecCons.{u} (0 : x₀) (Matrix.vecCons.{u} (1 : x₀) Matrix.vecEmpty.{u}))
+          Matrix.vecEmpty.{u})))
+-- spans
+  [6,12) node      pos=20                                                  'Type u'
+  [15,26) node      pos=84                                                  'Zero.{u} x₀'
+  [15,23) head      pos=336        Zero                                     'Zero.{u}'
+  [29,39) node      pos=340                                                 'One.{u} x₀'
+  [29,36) head      pos=1360       One                                      'One.{u}'
+  [45,494) node      pos=341                                                 'Eq.{u + 1} (1 : Matrix.{0, 0, u} (Fin (2 : ℕ)) (Fin (2 : ℕ)) x₀)\n    ((Matrix.of.{u, 0, 0} :\n        (Fin (2 : ℕ) → Fin (2 : ℕ) → x₀) → Matr
+  [45,55) head      pos=21824      Eq                                       'Eq.{u + 1}'
+  [57,58) node      pos=5457                                                '1'
+  [61,108) node      pos=349249                                              'Matrix.{0, 0, u} (Fin (2 : ℕ)) (Fin (2 : ℕ)) x₀'
+  [61,77) head      pos=22351936   Matrix                                   'Matrix.{0, 0, u}'
+  [78,91) node      pos=22351937                                            '(Fin (2 : ℕ))'
+  [79,82) head      pos=89407748   Fin                                      'Fin'
+  [84,85) node      pos=89407749                                            '2'
+  [88,89) notation  pos=5722095937 Nat                                      'ℕ'
+  [92,105) node      pos=5587985                                             '(Fin (2 : ℕ))'
+  [93,96) head      pos=22351940   Fin                                      'Fin'
+  [98,99) node      pos=22351941                                            '2'
+  [102,103) notation  pos=1430524225 Nat                                      'ℕ'
+  [114,494) node      pos=1365                                                '((Matrix.of.{u, 0, 0} :\n        (Fin (2 : ℕ) → Fin (2 : ℕ) → x₀) → Matrix.{0, 0, u} (Fin (2 : ℕ)) (Fin (2 : ℕ)) x₀)\n      (Matrix.vecCons.{
+  [116,135) head      pos=1397824    Matrix.of                                'Matrix.of.{u, 0, 0}'
+  [146,228) node      pos=21843                                               '(Fin (2 : ℕ) → Fin (2 : ℕ) → x₀) → Matrix.{0, 0, u} (Fin (2 : ℕ)) (Fin (2 : ℕ)) x₀'
+  [146,178) node      pos=87372                                               '(Fin (2 : ℕ) → Fin (2 : ℕ) → x₀)'
+  [147,158) node      pos=1397956                                             'Fin (2 : ℕ)'
+  [147,150) head      pos=5591824    Fin                                      'Fin'
+  [152,153) node      pos=5591825                                             '2'
+  [156,157) notation  pos=357876801  Nat                                      'ℕ'
+  [170,171) notation  pos=357876801  Nat                                      'ℕ'
+  [181,228) node      pos=87373                                               'Matrix.{0, 0, u} (Fin (2 : ℕ)) (Fin (2 : ℕ)) x₀'
+  [181,197) head      pos=5591872    Matrix                                   'Matrix.{0, 0, u}'
+  [198,211) node      pos=5591873                                             '(Fin (2 : ℕ))'
+  [199,202) head      pos=22367492   Fin                                      'Fin'
+  [204,205) node      pos=22367493                                            '2'
+  [208,209) notation  pos=1431519553 Nat                                      'ℕ'
+  [212,225) node      pos=1397969                                             '(Fin (2 : ℕ))'
+  [213,216) head      pos=5591876    Fin                                      'Fin'
+  [218,219) node      pos=5591877                                             '2'
+  [222,223) notation  pos=357880129  Nat                                      'ℕ'
+  [236,493) node      pos=5461                                                '(Matrix.vecCons.{u}\n        (Matrix.vecCons.{u} (1 : x₀) (Matrix.vecCons.{u} (0 : x₀) Matrix.vecEmpty.{u}))\n        (Matrix.vecCons.{u}\n  
+  [237,255) head      pos=1398016    Matrix.vecCons                           'Matrix.vecCons.{u}'
+  [264,343) node      pos=87377                                               '(Matrix.vecCons.{u} (1 : x₀) (Matrix.vecCons.{u} (0 : x₀) Matrix.vecEmpty.{u}))'
+  [265,283) head      pos=22368512   Matrix.vecCons                           'Matrix.vecCons.{u}'
+  [285,286) node      pos=1398033                                             '1'
+  [293,342) node      pos=349509                                              '(Matrix.vecCons.{u} (0 : x₀) Matrix.vecEmpty.{u})'
+  [294,312) head      pos=89474304   Matrix.vecCons                           'Matrix.vecCons.{u}'
+  [314,315) node      pos=5592145                                             '0'
+  [322,341) head      pos=5592148    Matrix.vecEmpty                          'Matrix.vecEmpty.{u}'
+  [352,492) node      pos=21845                                               '(Matrix.vecCons.{u}\n          (Matrix.vecCons.{u} (0 : x₀) (Matrix.vecCons.{u} (1 : x₀) Matrix.vecEmpty.{u}))\n          Matrix.vecEmpty.{u}
+  [353,371) head      pos=5592320    Matrix.vecCons                           'Matrix.vecCons.{u}'
+  [382,461) node      pos=349521                                              '(Matrix.vecCons.{u} (0 : x₀) (Matrix.vecCons.{u} (1 : x₀) Matrix.vecEmpty.{u}))'
+  [383,401) head      pos=89477376   Matrix.vecCons                           'Matrix.vecCons.{u}'
+  [403,404) node      pos=5592337                                             '0'
+  [411,460) node      pos=1398085                                             '(Matrix.vecCons.{u} (1 : x₀) Matrix.vecEmpty.{u})'
+  [412,430) head      pos=357909760  Matrix.vecCons                           'Matrix.vecCons.{u}'
+  [432,433) node      pos=22369361                                            '1'
+  [440,459) head      pos=22369364   Matrix.vecEmpty                          'Matrix.vecEmpty.{u}'
+  [472,491) head      pos=349524     Matrix.vecEmpty                          'Matrix.vecEmpty.{u}'
+-- locals [[1, 3, 0, [['s', 'x₀']], False], [24, 26, 0, [['s', 'x₀']], False], [37, 39, 0, [['s', 'x₀']], False], [106, 108, 0, [['s', 'x₀']], False], [175, 177, 0, [['s', 'x₀']], False], [226, 228, 0, [['s', 'x₀']], False], [289, 291, 0, [['s', 'x₀']], False], [318, 320, 0, [['s', 'x₀']], False], [407, 409, 0, [['s', 'x₀']], False], [436, 438, 0, [['s', 'x₀']], False]]
+====================================================================================================
+c=386152 Nat.Partrec.Code.primrec_recOn' form=stmt level=0 status=alpha row=152164
+{x₀ : Type u_1} {x₁ : Type u_2} [Primcodable x₀]
+  [Primcodable x₁] {x₂ : x₀ → Nat.Partrec.Code} (h₀ : Primrec x₂) {x₃ : x₀ → x₁} (h₁ : Primrec x₃)
+  {x₄ : x₀ → x₁} (h₂ : Primrec x₄) {x₅ : x₀ → x₁} (h₃ : Primrec x₅) {x₆ : x₀ → x₁} (h₄ : Primrec x₆)
+  {x₇ : x₀ → Nat.Partrec.Code × Nat.Partrec.Code × x₁ × x₁ → x₁} (h₅ : Primrec₂ x₇)
+  {x₈ : x₀ → Nat.Partrec.Code × Nat.Partrec.Code × x₁ × x₁ → x₁} (h₆ : Primrec₂ x₈)
+  {x₉ : x₀ → Nat.Partrec.Code × Nat.Partrec.Code × x₁ × x₁ → x₁} (h₇ : Primrec₂ x₉)
+  {x₁₀ : x₀ → Nat.Partrec.Code × x₁ → x₁} (h₈ : Primrec₂ x₁₀) :
+  have x₁₁ : x₀ → Nat.Partrec.Code → Nat.Partrec.Code → x₁ → x₁ → x₁ :=
+    fun (x₁₇ : x₀) (x₁₈ x₁₉ : Nat.Partrec.Code) (x₂₀ x₂₁ : x₁) ↦ x₇ x₁₇ (x₁₈, x₁₉, x₂₀, x₂₁);
+  have x₂₂ : x₀ → Nat.Partrec.Code → Nat.Partrec.Code → x₁ → x₁ → x₁ :=
+    fun (x₂₈ : x₀) (x₂₉ x₃₀ : Nat.Partrec.Code) (x₃₁ x₃₂ : x₁) ↦ x₈ x₂₈ (x₂₉, x₃₀, x₃₁, x₃₂);
+  have x₃₃ : x₀ → Nat.Partrec.Code → Nat.Partrec.Code → x₁ → x₁ → x₁ :=
+    fun (x₃₉ : x₀) (x₄₀ x₄₁ : Nat.Partrec.Code) (x₄₂ x₄₃ : x₁) ↦ x₉ x₃₉ (x₄₀, x₄₁, x₄₂, x₄₃);
+  have x₄₄ : x₀ → Nat.Partrec.Code → x₁ → x₁ := fun (x₄₈ : x₀) (x₄₉ : Nat.Partrec.Code) (x₅₀ : x₁) ↦
+    x₁₀ x₄₈ (x₄₉, x₅₀);
+  have x₅₁ : x₀ → Nat.Partrec.Code → x₁ := fun (x₅₄ : x₀) (x₅₅ : Nat.Partrec.Code) ↦
+    Nat.Partrec.Code.recOn x₅₅ (x₃ x₅₄) (x₄ x₅₄) (x₅ x₅₄) (x₆ x₅₄) (x₁₁ x₅₄) (x₂₂ x₅₄) (x₃₃ x₅₄)
+      (x₄₄ x₅₄);
+  Primrec fun (x₅₆ : x₀) ↦ x₅₁ x₅₆ (x₂ x₅₆)
+-- spans
+  [6,14) node      pos=20                                                  'Type u_1'
+  [22,30) node      pos=84                                                  'Type u_2'
+  [33,47) node      pos=340                                                 'Primcodable x₀'
+  [33,44) head      pos=1360       Primcodable                              'Primcodable'
+  [52,66) node      pos=1364                                                'Primcodable x₁'
+  [52,63) head      pos=5456       Primcodable                              'Primcodable'
+  [74,95) node      pos=5460                                                'x₀ → Nat.Partrec.Code'
+  [79,95) head      pos=21841      Nat.Partrec.Code                         'Nat.Partrec.Code'
+  [103,113) node      pos=21844                                               'Primrec x₂'
+  [103,110) head      pos=22368256   Primrec                                  'Primrec'
+  [121,128) node      pos=87380                                               'x₀ → x₁'
+  [136,146) node      pos=349524                                              'Primrec x₃'
+  [136,143) head      pos=357912576  Primrec                                  'Primrec'
+  [156,163) node      pos=1398100                                             'x₀ → x₁'
+  [171,181) node      pos=5592404                                             'Primrec x₄'
+  [171,178) head      pos=5726621696 Primrec                                  'Primrec'
+  [189,196) node      pos=22369620                                            'x₀ → x₁'
+  [204,214) node      pos=89478484                                            'Primrec x₅'
+  [204,211) head      pos=91625967616 Primrec                                  'Primrec'
+  [222,229) node      pos=357913940                                           'x₀ → x₁'
+  [237,247) node      pos=1431655764                                          'Primrec x₆'
+  [237,244) head      pos=1466015502336 Primrec                                  'Primrec'
+  [257,312) node      pos=5726623060                                          'x₀ → Nat.Partrec.Code × Nat.Partrec.Code × x₁ × x₁ → x₁'
+  [262,312) node      pos=22906492241                                          'Nat.Partrec.Code × Nat.Partrec.Code × x₁ × x₁ → x₁'
+  [262,278) head      pos=1466015503425 Nat.Partrec.Code                         'Nat.Partrec.Code'
+  [279,280) notation  pos=1466015503424 Prod                                     '×'
+  [281,297) head      pos=5864062013713 Nat.Partrec.Code                         'Nat.Partrec.Code'
+  [298,299) notation  pos=5864062013712 Prod                                     '×'
+  [303,304) notation  pos=23456248054864 Prod                                     '×'
+  [320,331) node      pos=22906492244                                          'Primrec₂ x₇'
+  [320,328) head      pos=375299968925696 Primrec₂                                 'Primrec₂'
+  [341,396) node      pos=91625968980                                          'x₀ → Nat.Partrec.Code × Nat.Partrec.Code × x₁ × x₁ → x₁'
+  [346,396) node      pos=366503875921                                          'Nat.Partrec.Code × Nat.Partrec.Code × x₁ × x₁ → x₁'
+  [346,362) head      pos=23456248058945 Nat.Partrec.Code                         'Nat.Partrec.Code'
+  [363,364) notation  pos=23456248058944 Prod                                     '×'
+  [365,381) head      pos=93824992235793 Nat.Partrec.Code                         'Nat.Partrec.Code'
+  [382,383) notation  pos=93824992235792 Prod                                     '×'
+  [387,388) notation  pos=375299968943184 Prod                                     '×'
+  [404,415) node      pos=366503875924                                          'Primrec₂ x₈'
+  [404,412) head      pos=6004799503138816 Primrec₂                                 'Primrec₂'
+  [425,480) node      pos=1466015503700                                          'x₀ → Nat.Partrec.Code × Nat.Partrec.Code × x₁ × x₁ → x₁'
+  [430,480) node      pos=5864062014801                                          'Nat.Partrec.Code × Nat.Partrec.Code × x₁ × x₁ → x₁'
+  [430,446) head      pos=375299968947265 Nat.Partrec.Code                         'Nat.Partrec.Code'
+  [447,448) notation  pos=375299968947264 Prod                                     '×'
+  [449,465) head      pos=1501199875789073 Nat.Partrec.Code                         'Nat.Partrec.Code'
+  [466,467) notation  pos=1501199875789072 Prod                                     '×'
+  [471,472) notation  pos=6004799503156304 Prod                                     '×'
+  [488,499) node      pos=5864062014804                                          'Primrec₂ x₉'
+  [488,496) head      pos=96076792050548736 Primrec₂                                 'Primrec₂'
+  [510,541) node      pos=23456248059220                                          'x₀ → Nat.Partrec.Code × x₁ → x₁'
+  [515,541) node      pos=93824992236881                                          'Nat.Partrec.Code × x₁ → x₁'
+  [515,531) head      pos=6004799503160385 Nat.Partrec.Code                         'Nat.Partrec.Code'
+  [532,533) notation  pos=6004799503160384 Prod                                     '×'
+  [549,561) node      pos=93824992236884                                          'Primrec₂ x₁₀'
+  [549,557) head      pos=1537228672809107456 Primrec₂                                 'Primrec₂'
+  [567,1430) node      pos=93824992236885                                          'have x₁₁ : x₀ → Nat.Partrec.Code → Nat.Partrec.Code → x₁ → x₁ → x₁ :=\n    fun (x₁₇ : x₀) (x₁₈ x₁₉ : Nat.Partrec.Code) (x₂₀ x₂₁ : x₁) ↦ 
+  [578,633) node      pos=375299968947540                                          'x₀ → Nat.Partrec.Code → Nat.Partrec.Code → x₁ → x₁ → x₁'
+  [583,633) node      pos=1501199875790161                                          'Nat.Partrec.Code → Nat.Partrec.Code → x₁ → x₁ → x₁'
+  [583,599) head      pos=24019198012642580 Nat.Partrec.Code                         'Nat.Partrec.Code'
+  [621,633) node      pos=24019198012642581                                          'x₁ → x₁ → x₁'
+  [641,729) node      pos=375299968947541                                          'fun (x₁₇ : x₀) (x₁₈ x₁₉ : Nat.Partrec.Code) (x₂₀ x₂₁ : x₁) ↦ x₇ x₁₇ (x₁₈, x₁₉, x₂₀, x₂₁)'
+  [667,683) head      pos=24019198012642644 Nat.Partrec.Code                         'Nat.Partrec.Code'
+  [702,729) node      pos=384307168202282325                                          'x₇ x₁₇ (x₁₈, x₁₉, x₂₀, x₂₁)'
+  [709,710) notation  pos=393530540239137101056 Prod.mk                                  '('
+  [713,714) notation  pos=393530540239137101056 Prod.mk                                  ','
+  [718,719) notation  pos=393530540239137101056 Prod.mk                                  ','
+  [723,724) notation  pos=1574122160956548404480 Prod.mk                                  ','
+  [728,729) notation  pos=393530540239137101056 Prod.mk                                  ')'
+  [733,1430) node      pos=375299968947542                                          'have x₂₂ : x₀ → Nat.Partrec.Code → Nat.Partrec.Code → x₁ → x₁ → x₁ :=\n    fun (x₂₈ : x₀) (x₂₉ x₃₀ : Nat.Partrec.Code) (x₃₁ x₃₂ : x₁) ↦
+  [744,799) node      pos=1501199875790168                                          'x₀ → Nat.Partrec.Code → Nat.Partrec.Code → x₁ → x₁ → x₁'
+  [749,799) node      pos=6004799503160673                                          'Nat.Partrec.Code → Nat.Partrec.Code → x₁ → x₁ → x₁'
+  [749,765) head      pos=96076792050570772 Nat.Partrec.Code                         'Nat.Partrec.Code'
+  [787,799) node      pos=96076792050570773                                          'x₁ → x₁ → x₁'
+  [807,895) node      pos=1501199875790169                                          'fun (x₂₈ : x₀) (x₂₉ x₃₀ : Nat.Partrec.Code) (x₃₁ x₃₂ : x₁) ↦ x₈ x₂₈ (x₂₉, x₃₀, x₃₁, x₃₂)'
+  [833,849) head      pos=96076792050570836 Nat.Partrec.Code                         'Nat.Partrec.Code'
+  [868,895) node      pos=1537228672809133397                                          'x₈ x₂₈ (x₂₉, x₃₀, x₃₁, x₃₂)'
+  [875,876) notation  pos=1574122160956552598784 Prod.mk                                  '('
+  [879,880) notation  pos=1574122160956552598784 Prod.mk                                  ','
+  [884,885) notation  pos=1574122160956552598784 Prod.mk                                  ','
+  [889,890) notation  pos=6296488643826210395392 Prod.mk                                  ','
+  [894,895) notation  pos=1574122160956552598784 Prod.mk                                  ')'
+  [899,1430) node      pos=1501199875790170                                          'have x₃₃ : x₀ → Nat.Partrec.Code → Nat.Partrec.Code → x₁ → x₁ → x₁ :=\n    fun (x₃₉ : x₀) (x₄₀ x₄₁ : Nat.Partrec.Code) (x₄₂ x₄₃ : x₁) 
+  [910,965) node      pos=6004799503160680                                          'x₀ → Nat.Partrec.Code → Nat.Partrec.Code → x₁ → x₁ → x₁'
+  [915,965) node      pos=24019198012642721                                          'Nat.Partrec.Code → Nat.Partrec.Code → x₁ → x₁ → x₁'
+  [915,931) head      pos=384307168202283540 Nat.Partrec.Code                         'Nat.Partrec.Code'
+  [953,965) node      pos=384307168202283541                                          'x₁ → x₁ → x₁'
+  [973,1061) node      pos=6004799503160681                                          'fun (x₃₉ : x₀) (x₄₀ x₄₁ : Nat.Partrec.Code) (x₄₂ x₄₃ : x₁) ↦ x₉ x₃₉ (x₄₀, x₄₁, x₄₂, x₄₃)'
+  [999,1015) head      pos=384307168202283604 Nat.Partrec.Code                         'Nat.Partrec.Code'
+  [1034,1061) node      pos=6148914691236537685                                          'x₉ x₃₉ (x₄₀, x₄₁, x₄₂, x₄₃)'
+  [1041,1042) notation  pos=6296488643826214589696 Prod.mk                                  '('
+  [1045,1046) notation  pos=6296488643826214589696 Prod.mk                                  ','
+  [1050,1051) notation  pos=6296488643826214589696 Prod.mk                                  ','
+  [1055,1056) notation  pos=25185954575304858359040 Prod.mk                                  ','
+  [1060,1061) notation  pos=6296488643826214589696 Prod.mk                                  ')'
+  [1065,1430) node      pos=6004799503160682                                          'have x₄₄ : x₀ → Nat.Partrec.Code → x₁ → x₁ := fun (x₄₈ : x₀) (x₄₉ : Nat.Partrec.Code) (x₅₀ : x₁) ↦\n    x₁₀ x₄₈ (x₄₉, x₅₀);\n  have x
+  [1076,1107) node      pos=24019198012642728                                          'x₀ → Nat.Partrec.Code → x₁ → x₁'
+  [1081,1107) node      pos=96076792050570913                                          'Nat.Partrec.Code → x₁ → x₁'
+  [1081,1097) head      pos=384307168202283652 Nat.Partrec.Code                         'Nat.Partrec.Code'
+  [1100,1107) node      pos=384307168202283653                                          'x₁ → x₁'
+  [1111,1186) node      pos=24019198012642729                                          'fun (x₄₈ : x₀) (x₄₉ : Nat.Partrec.Code) (x₅₀ : x₁) ↦\n    x₁₀ x₄₈ (x₄₉, x₅₀)'
+  [1133,1149) head      pos=384307168202283668 Nat.Partrec.Code                         'Nat.Partrec.Code'
+  [1168,1186) node      pos=1537228672809134677                                          'x₁₀ x₄₈ (x₄₉, x₅₀)'
+  [1176,1177) notation  pos=1574122160956553909504 Prod.mk                                  '('
+  [1180,1181) notation  pos=1574122160956553909504 Prod.mk                                  ','
+  [1185,1186) notation  pos=1574122160956553909504 Prod.mk                                  ')'
+  [1190,1430) node      pos=24019198012642730                                          'have x₅₁ : x₀ → Nat.Partrec.Code → x₁ := fun (x₅₄ : x₀) (x₅₅ : Nat.Partrec.Code) ↦\n    Nat.Partrec.Code.recOn x₅₅ (x₃ x₅₄) (x₄ x₅₄)
+  [1201,1227) node      pos=96076792050570920                                          'x₀ → Nat.Partrec.Code → x₁'
+  [1206,1227) node      pos=384307168202283681                                          'Nat.Partrec.Code → x₁'
+  [1206,1222) head      pos=1537228672809134724 Nat.Partrec.Code                         'Nat.Partrec.Code'
+  [1231,1385) node      pos=96076792050570921                                          'fun (x₅₄ : x₀) (x₅₅ : Nat.Partrec.Code) ↦\n    Nat.Partrec.Code.recOn x₅₅ (x₃ x₅₄) (x₄ x₅₄) (x₅ x₅₄) (x₆ x₅₄) (x₁₁ x₅₄) (x₂₂ x₅₄) (x
+  [1253,1269) head      pos=1537228672809134740 Nat.Partrec.Code                         'Nat.Partrec.Code'
+  [1277,1385) node      pos=1537228672809134741                                          'Nat.Partrec.Code.recOn x₅₅ (x₃ x₅₄) (x₄ x₅₄) (x₅ x₅₄) (x₆ x₅₄) (x₁₁ x₅₄) (x₂₂ x₅₄) (x₃₃ x₅₄)\n      (x₄₄ x₅₄)'
+  [1277,1299) head      pos=1611901092819511270178816 Nat.Partrec.Code.recOn                   'Nat.Partrec.Code.recOn'
+  [1304,1312) node      pos=100743818301219454386177                                          '(x₃ x₅₄)'
+  [1313,1321) node      pos=25185954575304863596545                                          '(x₄ x₅₄)'
+  [1322,1330) node      pos=6296488643826215899137                                          '(x₅ x₅₄)'
+  [1331,1339) node      pos=1574122160956553974785                                          '(x₆ x₅₄)'
+  [1340,1349) node      pos=393530540239138493697                                          '(x₁₁ x₅₄)'
+  [1350,1359) node      pos=98382635059784623425                                          '(x₂₂ x₅₄)'
+  [1360,1369) node      pos=24595658764946155857                                          '(x₃₃ x₅₄)'
+  [1376,1385) node      pos=6148914691236538965                                          '(x₄₄ x₅₄)'
+  [1389,1430) node      pos=96076792050570922                                          'Primrec fun (x₅₆ : x₀) ↦ x₅₁ x₅₆ (x₂ x₅₆)'
+  [1389,1396) head      pos=98382635059784624128 Primrec                                  'Primrec'
+  [1397,1430) node      pos=384307168202283689                                          'fun (x₅₆ : x₀) ↦ x₅₁ x₅₆ (x₂ x₅₆)'
+  [1414,1430) node      pos=1537228672809134757                                          'x₅₁ x₅₆ (x₂ x₅₆)'
+  [1422,1430) node      pos=6148914691236539029                                          '(x₂ x₅₆)'
+-- locals [[1, 3, 0, [['s', 'x₀']], False], [17, 19, 1, [['s', 'x₁']], False], [45, 47, 0, [['s', 'x₀']], False], [64, 66, 1, [['s', 'x₁']], False], [69, 71, 2, [['s', 'x₂']], False], [74, 76, 0, [['s', 'x₀']], False], [98, 100, 3, [['s', 'h₀']], True], [111, 113, 2, [['s', 'x₂']], False], [116, 118, 4, [['s', 'x₃']], False], [121, 123, 0, [['s', 'x₀']], False], [126, 128, 1, [['s', 'x₁']], False], [131, 133, 5, [['s', 'h₁']], True], [144, 146, 4, [['s', 'x₃']], False], [151, 153, 6, [['s', 'x₄']], False], [156, 158, 0, [['s', 'x₀']], False], [161, 163, 1, [['s', 'x₁']], False], [166, 168, 7, [['s', 'h₂']], True], [179, 181, 6, [['s', 'x₄']], False], [184, 186, 8, [['s', 'x₅']], False], [189, 191, 0, [['s', 'x₀']], False], [194, 196, 1, [['s', 'x₁']], False], [199, 201, 9, [['s', 'h₃']], True], [212, 214, 8, [['s', 'x₅']], False], [217, 219, 10, [['s', 'x₆']], False], [222, 224, 0, [['s', 'x₀']], False], [227, 229, 1, [['s', 'x₁']], False], [232, 234, 11, [['s', 'h₄']], True], [245, 247, 10, [['s', 'x₆']], False], [252, 254, 12, [['s', 'x₇']], False], [257, 259, 0, [['s', 'x₀']], False], [300, 302, 1, [['s', 'x₁']], False], [305, 307, 1, [['s', 'x₁']], False], [310, 312, 1, [['s', 'x₁']], False], [315, 317, 13, [['s', 'h₅']], True], [329, 331, 12, [['s', 'x₇']], False], [336, 338, 14, [['s', 'x₈']], False], [341, 343, 0, [['s', 'x₀']], False], [384, 386, 1, [['s', 'x₁']], False], [389, 391, 1, [['s', 'x₁']], False], [394, 396, 1, [['s', 'x₁']], False]]
+====================================================================================================
+c=452511 Ring.ordMonoidWithZeroHom_eq_coe form=stmt level=3 status=defeq_inst row=183628
+(x₀ : Type u_1) [CommRing.{u_1} x₀] [Nontrivial.{u_1} x₀]
+  {x₁ : x₀} (h₀ : Membership.mem.{u_1, u_1} (γ := Submonoid.{u_1} x₀) (nonZeroDivisors.{u_1} x₀) x₁)
+  {x₂ : ℕ} (h₁ : Eq.{1} (Ring.ord.{u_1} x₀ x₁) (↑x₂ : ℕ∞)) :
+  Eq.{1} (α := WithZero.{0} (Multiplicative.{0} ℤ))
+    (((Ring.ordMonoidWithZeroHom.{u_1} x₀ :
+            MonoidWithZeroHom.{u_1, 0} x₀ (WithZero.{0} (Multiplicative.{0} ℤ))) :
+          x₀ → WithZero.{0} (Multiplicative.{0} ℤ))
+        x₁ :
+      WithZero.{0} (Multiplicative.{0} ℤ))
+    ((↑((Multiplicative.ofAdd.{0} : ℤ → Multiplicative.{0} ℤ) (↑x₂ : ℤ)) :
+        WithZero.{0} (Multiplicative.{0} ℤ)) :
+      WithZero.{0} (Multiplicative.{0} ℤ))
+-- spans
+  [6,14) node      pos=20                                                  'Type u_1'
+  [17,34) node      pos=84                                                  'CommRing.{u_1} x₀'
+  [17,31) head      pos=336        CommRing                                 'CommRing.{u_1}'
+  [37,56) node      pos=340                                                 'Nontrivial.{u_1} x₀'
+  [37,53) head      pos=1360       Nontrivial                               'Nontrivial.{u_1}'
+  [76,157) node      pos=5460                                                'Membership.mem.{u_1, u_1} (γ := Submonoid.{u_1} x₀) (nonZeroDivisors.{u_1} x₀) x₁'
+  [76,101) head      pos=5591040    Membership.mem                           'Membership.mem.{u_1, u_1}'
+  [108,126) node      pos=1397761                                             'Submonoid.{u_1} x₀'
+  [108,123) head      pos=22364176   Submonoid                                'Submonoid.{u_1}'
+  [128,154) node      pos=87361                                               '(nonZeroDivisors.{u_1} x₀)'
+  [129,150) head      pos=1397776    nonZeroDivisors                          'nonZeroDivisors.{u_1}'
+  [167,168) notation  pos=21844      Nat                                      'ℕ'
+  [176,216) node      pos=87380                                               'Eq.{1} (Ring.ord.{u_1} x₀ x₁) (↑x₂ : ℕ∞)'
+  [176,182) head      pos=5592320    Eq                                       'Eq.{1}'
+  [183,205) node      pos=1398081                                             '(Ring.ord.{u_1} x₀ x₁)'
+  [184,198) head      pos=89477184   Ring.ord                                 'Ring.ord.{u_1}'
+  [207,210) node      pos=349521                                              '↑x₂'
+  [213,215) notation  pos=1398087    ENat                                     'ℕ∞'
+  [222,671) node      pos=87381                                               'Eq.{1} (α := WithZero.{0} (Multiplicative.{0} ℤ))\n    (((Ring.ordMonoidWithZeroHom.{u_1} x₀ :\n            MonoidWithZeroHom.{u_1, 0} x₀ (Wi
+  [222,228) head      pos=5592384    Eq                                       'Eq.{1}'
+  [235,270) node      pos=5592385                                             'WithZero.{0} (Multiplicative.{0} ℤ)'
+  [235,247) head      pos=22369540   WithZero                                 'WithZero.{0}'
+  [248,270) node      pos=22369541                                            '(Multiplicative.{0} ℤ)'
+  [249,267) head      pos=89478164   Multiplicative                           'Multiplicative.{0}'
+  [268,269) notation  pos=89478165   Int                                      'ℤ'
+  [277,461) node      pos=1398097                                             '((Ring.ordMonoidWithZeroHom.{u_1} x₀ :\n            MonoidWithZeroHom.{u_1, 0} x₀ (WithZero.{0} (Multiplicative.{0} ℤ))) :\n          x₀ → Wi
+  [279,313) node      pos=22369553                                            'Ring.ordMonoidWithZeroHom.{u_1} x₀'
+  [279,310) head      pos=1431651392 Ring.ordMonoidWithZeroHom                'Ring.ordMonoidWithZeroHom.{u_1}'
+  [328,395) node      pos=89478215                                            'MonoidWithZeroHom.{u_1, 0} x₀ (WithZero.{0} (Multiplicative.{0} ℤ))'
+  [328,354) head      pos=22906423040 MonoidWithZeroHom                        'MonoidWithZeroHom.{u_1, 0}'
+  [358,395) node      pos=5726605761                                          '(WithZero.{0} (Multiplicative.{0} ℤ))'
+  [359,371) head      pos=22906423044 WithZero                                 'WithZero.{0}'
+  [372,394) node      pos=22906423045                                          '(Multiplicative.{0} ℤ)'
+  [373,391) head      pos=91625692180 Multiplicative                           'Multiplicative.{0}'
+  [392,393) notation  pos=91625692181 Int                                      'ℤ'
+  [409,449) node      pos=22369555                                            'x₀ → WithZero.{0} (Multiplicative.{0} ℤ)'
+  [414,449) node      pos=89478221                                            'WithZero.{0} (Multiplicative.{0} ℤ)'
+  [414,426) head      pos=357912884  WithZero                                 'WithZero.{0}'
+  [427,449) node      pos=357912885                                           '(Multiplicative.{0} ℤ)'
+  [428,446) head      pos=1431651540 Multiplicative                           'Multiplicative.{0}'
+  [447,448) notation  pos=1431651541 Int                                      'ℤ'
+  [470,505) node      pos=5592391                                             'WithZero.{0} (Multiplicative.{0} ℤ)'
+  [470,482) head      pos=22369564   WithZero                                 'WithZero.{0}'
+  [483,505) node      pos=22369565                                            '(Multiplicative.{0} ℤ)'
+  [484,502) head      pos=89478260   Multiplicative                           'Multiplicative.{0}'
+  [503,504) notation  pos=89478261   Int                                      'ℤ'
+  [513,579) node      pos=349525                                              '↑((Multiplicative.ofAdd.{0} : ℤ → Multiplicative.{0} ℤ) (↑x₂ : ℤ))'
+  [514,579) node      pos=1398101                                             '((Multiplicative.ofAdd.{0} : ℤ → Multiplicative.{0} ℤ) (↑x₂ : ℤ))'
+  [516,540) head      pos=89478468   Multiplicative.ofAdd                     'Multiplicative.ofAdd.{0}'
+  [543,567) node      pos=22369619                                            'ℤ → Multiplicative.{0} ℤ'
+  [543,544) notation  pos=89478476   Int                                      'ℤ'
+  [547,567) node      pos=89478477                                            'Multiplicative.{0} ℤ'
+  [547,565) head      pos=357913908  Multiplicative                           'Multiplicative.{0}'
+  [566,567) notation  pos=357913909  Int                                      'ℤ'
+  [570,573) node      pos=5592405                                             '↑x₂'
+  [576,577) notation  pos=22369623   Int                                      'ℤ'
+  [590,625) node      pos=1398103                                             'WithZero.{0} (Multiplicative.{0} ℤ)'
+  [590,602) head      pos=5592412    WithZero                                 'WithZero.{0}'
+  [603,625) node      pos=5592413                                             '(Multiplicative.{0} ℤ)'
+  [604,622) head      pos=22369652   Multiplicative                           'Multiplicative.{0}'
+  [623,624) notation  pos=22369653   Int                                      'ℤ'
+  [668,669) notation  pos=22369653   Int                                      'ℤ'
+-- locals [[1, 3, 0, [['s', 'x₀']], False], [32, 34, 0, [['s', 'x₀']], False], [54, 56, 0, [['s', 'x₀']], False], [61, 63, 1, [['s', 'x₁']], False], [66, 68, 0, [['s', 'x₀']], False], [71, 73, 2, [['s', 'h₀']], True], [124, 126, 0, [['s', 'x₀']], False], [151, 153, 0, [['s', 'x₀']], False], [155, 157, 1, [['s', 'x₁']], False], [162, 164, 3, [['s', 'x₂']], False], [171, 173, 4, [['s', 'h₁']], True], [199, 201, 0, [['s', 'x₀']], False], [202, 204, 1, [['s', 'x₁']], False], [208, 210, 3, [['s', 'x₂']], False], [311, 313, 0, [['s', 'x₀']], False], [355, 357, 0, [['s', 'x₀']], False], [409, 411, 0, [['s', 'x₀']], False], [459, 461, 1, [['s', 'x₁']], False], [571, 573, 3, [['s', 'x₂']], False]]
+====================================================================================================
+c=536758 Tactic.ComputeAsymptotics.MultiseriesExpansion.Multiseries.eq_of_bisim form=stmt level=0 status=alpha row=209530
+{x₀ : ℝ → ℝ}
+  {x₁ : Tactic.ComputeAsymptotics.Basis}
+  {x₂ x₃ : Tactic.ComputeAsymptotics.MultiseriesExpansion.Multiseries x₀ x₁}
+  (x₄ :
+    Tactic.ComputeAsymptotics.MultiseriesExpansion.Multiseries x₀ x₁ →
+      Tactic.ComputeAsymptotics.MultiseriesExpansion.Multiseries x₀ x₁ → Prop)
+  (h₀ : x₄ x₂ x₃)
+  (h₁ :
+    ∀ (x₅ x₆ : Tactic.ComputeAsymptotics.MultiseriesExpansion.Multiseries x₀ x₁),
+      x₄ x₅ x₆ →
+        x₅ = Tactic.ComputeAsymptotics.MultiseriesExpansion.Multiseries.nil ∧
+            x₆ = Tactic.ComputeAsymptotics.MultiseriesExpansion.Multiseries.nil ∨
+          ∃ (x₇ : ℝ) (x₈ : Tactic.ComputeAsymptotics.MultiseriesExpansion x₁) (x₉ :
+            Tactic.ComputeAsymptotics.MultiseriesExpansion.Multiseries x₀ x₁) (x₁₀ :
+            Tactic.ComputeAsymptotics.MultiseriesExpansion.Multiseries x₀ x₁),
+            x₅ = Tactic.ComputeAsymptotics.MultiseriesExpansion.Multiseries.cons x₇ x₈ x₉ ∧
+              x₆ = Tactic.ComputeAsymptotics.MultiseriesExpansion.Multiseries.cons x₇ x₈ x₁₀ ∧
+                x₄ x₉ x₁₀) :
+  x₂ = x₃
+-- spans
+  [6,11) node      pos=20                                                  'ℝ → ℝ'
+  [6,7) notation  pos=80         Real                                     'ℝ'
+  [10,11) notation  pos=81         Real                                     'ℝ'
+  [21,52) head      pos=84         Tactic.ComputeAsymptotics.Basis          'Tactic.ComputeAsymptotics.Basis'
+  [65,129) node      pos=1364                                                'Tactic.ComputeAsymptotics.MultiseriesExpansion.Multiseries x₀ x₁'
+  [65,123) head      pos=21824      Tactic.ComputeAsymptotics.MultiseriesExpansion.Multiseries 'Tactic.ComputeAsymptotics.MultiseriesExpansion.Multiseries'
+  [143,287) node      pos=5460                                                'Tactic.ComputeAsymptotics.MultiseriesExpansion.Multiseries x₀ x₁ →\n      Tactic.ComputeAsymptotics.MultiseriesExpansion.Multiseries x₀ x₁ → 
+  [143,207) node      pos=87364                                               'Tactic.ComputeAsymptotics.MultiseriesExpansion.Multiseries x₀ x₁'
+  [143,201) head      pos=1397824    Tactic.ComputeAsymptotics.MultiseriesExpansion.Multiseries 'Tactic.ComputeAsymptotics.MultiseriesExpansion.Multiseries'
+  [283,287) node      pos=87365                                               'Prop'
+  [297,305) node      pos=21844                                               'x₄ x₂ x₃'
+  [319,1034) node      pos=87380                                               '∀ (x₅ x₆ : Tactic.ComputeAsymptotics.MultiseriesExpansion.Multiseries x₀ x₁),\n      x₄ x₅ x₆ →\n        x₅ = Tactic.ComputeAsymptotics.Mult
+  [330,394) node      pos=1398084                                             'Tactic.ComputeAsymptotics.MultiseriesExpansion.Multiseries x₀ x₁'
+  [330,388) head      pos=22369344   Tactic.ComputeAsymptotics.MultiseriesExpansion.Multiseries 'Tactic.ComputeAsymptotics.MultiseriesExpansion.Multiseries'
+  [403,1034) node      pos=1398085                                             'x₄ x₅ x₆ →\n        x₅ = Tactic.ComputeAsymptotics.MultiseriesExpansion.Multiseries.nil ∧\n            x₆ = Tactic.ComputeAsymptotics.Multis
+  [403,411) node      pos=5592340                                             'x₄ x₅ x₆'
+  [425,426) notation  pos=91624916032 Eq                                       '='
+  [427,489) head      pos=91624916048 Tactic.ComputeAsymptotics.MultiseriesExpansion.Multiseries.nil 'Tactic.ComputeAsymptotics.MultiseriesExpansion.Multiseries.nil'
+  [490,491) notation  pos=1431639312 And                                      '∧'
+  [507,508) notation  pos=22906229056 Eq                                       '='
+  [509,571) head      pos=22906229072 Tactic.ComputeAsymptotics.MultiseriesExpansion.Multiseries.nil 'Tactic.ComputeAsymptotics.MultiseriesExpansion.Multiseries.nil'
+  [572,573) notation  pos=89477456   Or                                       '∨'
+  [584,1034) node      pos=22369365                                            '∃ (x₇ : ℝ) (x₈ : Tactic.ComputeAsymptotics.MultiseriesExpansion x₁) (x₉ :\n            Tactic.ComputeAsymptotics.MultiseriesExpansion.Multis
+  [592,593) notation  pos=357909844  Real                                     'ℝ'
+  [601,650) node      pos=5726557524                                          'Tactic.ComputeAsymptotics.MultiseriesExpansion x₁'
+  [601,647) head      pos=22906230096 Tactic.ComputeAsymptotics.MultiseriesExpansion 'Tactic.ComputeAsymptotics.MultiseriesExpansion'
+  [670,734) node      pos=91624920404                                          'Tactic.ComputeAsymptotics.MultiseriesExpansion.Multiseries x₀ x₁'
+  [670,728) head      pos=1465998726464 Tactic.ComputeAsymptotics.MultiseriesExpansion.Multiseries 'Tactic.ComputeAsymptotics.MultiseriesExpansion.Multiseries'
+  [755,819) node      pos=1465998726484                                          'Tactic.ComputeAsymptotics.MultiseriesExpansion.Multiseries x₀ x₁'
+  [755,813) head      pos=23455979623744 Tactic.ComputeAsymptotics.MultiseriesExpansion.Multiseries 'Tactic.ComputeAsymptotics.MultiseriesExpansion.Multiseries'
+  [837,838) notation  pos=1501182695920704 Eq                                       '='
+  [839,911) node      pos=93823918495045                                          'Tactic.ComputeAsymptotics.MultiseriesExpansion.Multiseries.cons x₇ x₈ x₉'
+  [839,902) head      pos=96075692538926080 Tactic.ComputeAsymptotics.MultiseriesExpansion.Multiseries.cons 'Tactic.ComputeAsymptotics.MultiseriesExpansion.Multiseries.cons'
+  [912,913) notation  pos=23455979623760 And                                      '∧'
+  [931,932) notation  pos=6004730783683648 Eq                                       '='
+  [933,1006) node      pos=375295673980229                                          'Tactic.ComputeAsymptotics.MultiseriesExpansion.Multiseries.cons x₇ x₈ x₁₀'
+  [933,996) head      pos=384302770155754496 Tactic.ComputeAsymptotics.MultiseriesExpansion.Multiseries.cons 'Tactic.ComputeAsymptotics.MultiseriesExpansion.Multiseries.cons'
+  [1007,1008) notation  pos=93823918495056 And                                      '∧'
+  [1025,1034) node      pos=23455979623765                                          'x₄ x₉ x₁₀'
+  [1043,1044) notation  pos=5592384    Eq                                       '='
+-- locals [[1, 3, 0, [['s', 'x₀']], False], [16, 18, 1, [['s', 'x₁']], False], [57, 59, 2, [['s', 'x₂']], False], [60, 62, 3, [['s', 'x₃']], False], [124, 126, 0, [['s', 'x₀']], False], [127, 129, 1, [['s', 'x₁']], False], [134, 136, 4, [['s', 'x₄']], False], [202, 204, 0, [['s', 'x₀']], False], [205, 207, 1, [['s', 'x₁']], False], [292, 294, 5, [['s', 'h₀']], True], [297, 299, 4, [['s', 'x₄']], False], [300, 302, 2, [['s', 'x₂']], False], [303, 305, 3, [['s', 'x₃']], False], [310, 312, 6, [['s', 'h₁']], True], [322, 324, 7, [['s', 'x₅']], False], [325, 327, 8, [['s', 'x₆']], False], [389, 391, 0, [['s', 'x₀']], False], [392, 394, 1, [['s', 'x₁']], False], [403, 405, 4, [['s', 'x₄']], False], [406, 408, 7, [['s', 'x₅']], False], [409, 411, 8, [['s', 'x₆']], False], [422, 424, 7, [['s', 'x₅']], False], [504, 506, 8, [['s', 'x₆']], False], [587, 589, 9, [['s', 'x₇']], False], [596, 598, 10, [['s', 'x₈']], False], [648, 650, 1, [['s', 'x₁']], False], [653, 655, 11, [['s', 'x₉']], False], [729, 731, 0, [['s', 'x₀']], False], [732, 734, 1, [['s', 'x₁']], False], [737, 740, 12, [['s', 'x₁₀']], False], [814, 816, 0, [['s', 'x₀']], False], [817, 819, 1, [['s', 'x₁']], False], [834, 836, 7, [['s', 'x₅']], False], [903, 905, 9, [['s', 'x₇']], False], [906, 908, 10, [['s', 'x₈']], False], [909, 911, 11, [['s', 'x₉']], False], [928, 930, 8, [['s', 'x₆']], False], [997, 999, 9, [['s', 'x₇']], False], [1000, 1002, 10, [['s', 'x₈']], False], [1003, 1006, 12, [['s', 'x₁₀']], False]]
+====================================================================================================
+c=557557 UpperHalfPlane.val_J form=stmt level=3 status=exact row=216438
+:
+  Eq.{1} (↑UpperHalfPlane.J : Matrix.{0, 0, 0} (Fin (2 : ℕ)) (Fin (2 : ℕ)) ℝ)
+    ((Matrix.of.{0, 0, 0} :
+        (Fin (2 : ℕ) → Fin (2 : ℕ) → ℝ) → Matrix.{0, 0, 0} (Fin (2 : ℕ)) (Fin (2 : ℕ)) ℝ)
+      (Matrix.vecCons.{0}
+        (Matrix.vecCons.{0} (-1 : ℝ) (Matrix.vecCons.{0} (0 : ℝ) Matrix.vecEmpty.{0}))
+        (Matrix.vecCons.{0}
+          (Matrix.vecCons.{0} (0 : ℝ) (Matrix.vecCons.{0} (1 : ℝ) Matrix.vecEmpty.{0}))
+          Matrix.vecEmpty.{0})))
+-- spans
+  [4,459) node      pos=5                                                   'Eq.{1} (↑UpperHalfPlane.J : Matrix.{0, 0, 0} (Fin (2 : ℕ)) (Fin (2 : ℕ)) ℝ)\n    ((Matrix.of.{0, 0, 0} :\n        (Fin (2 : ℕ) → Fin (2 : ℕ) → 
+  [4,10) head      pos=320        Eq                                       'Eq.{1}'
+  [12,29) node      pos=81                                                  '↑UpperHalfPlane.J'
+  [13,29) head      pos=325        UpperHalfPlane.J                         'UpperHalfPlane.J'
+  [32,78) node      pos=327                                                 'Matrix.{0, 0, 0} (Fin (2 : ℕ)) (Fin (2 : ℕ)) ℝ'
+  [32,48) head      pos=20928      Matrix                                   'Matrix.{0, 0, 0}'
+  [49,62) node      pos=20929                                               '(Fin (2 : ℕ))'
+  [50,53) head      pos=83716      Fin                                      'Fin'
+  [55,56) node      pos=83717                                               '2'
+  [59,60) notation  pos=5357889    Nat                                      'ℕ'
+  [63,76) node      pos=5233                                                '(Fin (2 : ℕ))'
+  [64,67) head      pos=20932      Fin                                      'Fin'
+  [69,70) node      pos=20933                                               '2'
+  [73,74) notation  pos=1339713    Nat                                      'ℕ'
+  [77,78) notation  pos=1309       Real                                     'ℝ'
+  [84,459) node      pos=21                                                  '((Matrix.of.{0, 0, 0} :\n        (Fin (2 : ℕ) → Fin (2 : ℕ) → ℝ) → Matrix.{0, 0, 0} (Fin (2 : ℕ)) (Fin (2 : ℕ)) ℝ)\n      (Matrix.vecCons.{0}\
+  [86,105) head      pos=21568      Matrix.of                                'Matrix.of.{0, 0, 0}'
+  [116,196) node      pos=339                                                 '(Fin (2 : ℕ) → Fin (2 : ℕ) → ℝ) → Matrix.{0, 0, 0} (Fin (2 : ℕ)) (Fin (2 : ℕ)) ℝ'
+  [116,147) node      pos=1356                                                '(Fin (2 : ℕ) → Fin (2 : ℕ) → ℝ)'
+  [117,128) node      pos=21700                                               'Fin (2 : ℕ)'
+  [117,120) head      pos=86800      Fin                                      'Fin'
+  [122,123) node      pos=86801                                               '2'
+  [126,127) notation  pos=5555265    Nat                                      'ℕ'
+  [140,141) notation  pos=5555265    Nat                                      'ℕ'
+  [145,146) notation  pos=21701      Real                                     'ℝ'
+  [150,196) node      pos=1357                                                'Matrix.{0, 0, 0} (Fin (2 : ℕ)) (Fin (2 : ℕ)) ℝ'
+  [150,166) head      pos=86848      Matrix                                   'Matrix.{0, 0, 0}'
+  [167,180) node      pos=86849                                               '(Fin (2 : ℕ))'
+  [168,171) head      pos=347396     Fin                                      'Fin'
+  [173,174) node      pos=347397                                              '2'
+  [177,178) notation  pos=22233409   Nat                                      'ℕ'
+  [181,194) node      pos=21713                                               '(Fin (2 : ℕ))'
+  [182,185) head      pos=86852      Fin                                      'Fin'
+  [187,188) node      pos=86853                                               '2'
+  [191,192) notation  pos=5558593    Nat                                      'ℕ'
+  [195,196) notation  pos=5429       Real                                     'ℝ'
+  [204,458) node      pos=85                                                  '(Matrix.vecCons.{0}\n        (Matrix.vecCons.{0} (-1 : ℝ) (Matrix.vecCons.{0} (0 : ℝ) Matrix.vecEmpty.{0}))\n        (Matrix.vecCons.{0}\n   
+  [205,223) head      pos=21760      Matrix.vecCons                           'Matrix.vecCons.{0}'
+  [232,310) node      pos=1361                                                '(Matrix.vecCons.{0} (-1 : ℝ) (Matrix.vecCons.{0} (0 : ℝ) Matrix.vecEmpty.{0}))'
+  [233,251) head      pos=348416     Matrix.vecCons                           'Matrix.vecCons.{0}'
+  [253,255) node      pos=21777                                               '-1'
+  [254,255) node      pos=87109                                               '1'
+  [258,259) notation  pos=1393729    Real                                     'ℝ'
+  [261,309) node      pos=5445                                                '(Matrix.vecCons.{0} (0 : ℝ) Matrix.vecEmpty.{0})'
+  [262,280) head      pos=1393920    Matrix.vecCons                           'Matrix.vecCons.{0}'
+  [282,283) node      pos=87121                                               '0'
+  [286,287) notation  pos=5575745    Real                                     'ℝ'
+  [289,308) head      pos=87124      Matrix.vecEmpty                          'Matrix.vecEmpty.{0}'
+  [319,457) node      pos=341                                                 '(Matrix.vecCons.{0}\n          (Matrix.vecCons.{0} (0 : ℝ) (Matrix.vecCons.{0} (1 : ℝ) Matrix.vecEmpty.{0}))\n          Matrix.vecEmpty.{0})'
+  [320,338) head      pos=87296      Matrix.vecCons                           'Matrix.vecCons.{0}'
+  [349,426) node      pos=5457                                                '(Matrix.vecCons.{0} (0 : ℝ) (Matrix.vecCons.{0} (1 : ℝ) Matrix.vecEmpty.{0}))'
+  [350,368) head      pos=1396992    Matrix.vecCons                           'Matrix.vecCons.{0}'
+  [370,371) node      pos=87313                                               '0'
+  [374,375) notation  pos=5588033    Real                                     'ℝ'
+  [377,425) node      pos=21829                                               '(Matrix.vecCons.{0} (1 : ℝ) Matrix.vecEmpty.{0})'
+  [378,396) head      pos=5588224    Matrix.vecCons                           'Matrix.vecCons.{0}'
+  [398,399) node      pos=349265                                              '1'
+  [402,403) notation  pos=22352961   Real                                     'ℝ'
+  [405,424) head      pos=349268     Matrix.vecEmpty                          'Matrix.vecEmpty.{0}'
+  [437,456) head      pos=5460       Matrix.vecEmpty                          'Matrix.vecEmpty.{0}'
+-- locals []
+====================================================================================================
+c=569692 ZFSet.Definable₂.mk_out form=stmt level=0 status=alpha_univ row=221462
+{x₀ : ZFSet → ZFSet → ZFSet} [ZFSet.Definable₂ x₀] {x₁ x₂ : PSet} :
+  ZFSet.mk (ZFSet.Definable₂.out x₀ x₁ x₂) = x₀ (ZFSet.mk x₁) (ZFSet.mk x₂)
+-- spans
+  [6,27) node      pos=20                                                  'ZFSet → ZFSet → ZFSet'
+  [6,11) head      pos=324        ZFSet                                    'ZFSet'
+  [22,27) head      pos=325        ZFSet                                    'ZFSet'
+  [30,49) node      pos=84                                                  'ZFSet.Definable₂ x₀'
+  [30,46) head      pos=336        ZFSet.Definable₂                         'ZFSet.Definable₂'
+  [60,64) head      pos=1364       PSet                                     'PSet'
+  [70,110) node      pos=21841                                               'ZFSet.mk (ZFSet.Definable₂.out x₀ x₁ x₂)'
+  [70,78) head      pos=87364      ZFSet.mk                                 'ZFSet.mk'
+  [79,110) node      pos=87365                                               '(ZFSet.Definable₂.out x₀ x₁ x₂)'
+  [80,100) head      pos=22365440   ZFSet.Definable₂.out                     'ZFSet.Definable₂.out'
+  [111,112) notation  pos=87360      Eq                                       '='
+  [113,143) node      pos=5461                                                'x₀ (ZFSet.mk x₁) (ZFSet.mk x₂)'
+  [116,129) node      pos=87377                                               '(ZFSet.mk x₁)'
+  [117,125) head      pos=349508     ZFSet.mk                                 'ZFSet.mk'
+  [130,143) node      pos=21845                                               '(ZFSet.mk x₂)'
+  [131,139) head      pos=87380      ZFSet.mk                                 'ZFSet.mk'
+-- locals [[1, 3, 0, [['s', 'x₀']], False], [47, 49, 0, [['s', 'x₀']], False], [52, 54, 1, [['s', 'x₁']], False], [55, 57, 2, [['s', 'x₂']], False], [101, 103, 0, [['s', 'x₀']], False], [104, 106, 1, [['s', 'x₁']], False], [107, 109, 2, [['s', 'x₂']], False], [113, 115, 0, [['s', 'x₀']], False], [126, 128, 1, [['s', 'x₁']], False], [140, 142, 2, [['s', 'x₂']], False]]
+====================================================================================================
+c=649192 _private.Mathlib.Data.Multiset.DershowitzManna.0.Multiset.transGen_oneStep_eq_isDershowitzMannaLT form=stmt level=1 status=alpha row=223484
+{x₀ : Type u_1} [Preorder x₀] :
+  Eq.{u_1 + 1} (α := Multiset x₀ → Multiset x₀ → Prop) (Relation.TransGen Multiset.OneStep)
+    Multiset.IsDershowitzMannaLT
+-- spans
+  [6,14) node      pos=20                                                  'Type u_1'
+  [17,28) node      pos=84                                                  'Preorder x₀'
+  [17,25) head      pos=336        Preorder                                 'Preorder'
+  [34,156) node      pos=85                                                  'Eq.{u_1 + 1} (α := Multiset x₀ → Multiset x₀ → Prop) (Relation.TransGen Multiset.OneStep)\n    Multiset.IsDershowitzMannaLT'
+  [34,46) head      pos=5440       Eq                                       'Eq.{u_1 + 1}'
+  [53,85) node      pos=5441                                                'Multiset x₀ → Multiset x₀ → Prop'
+  [53,64) node      pos=87060                                               'Multiset x₀'
+  [53,61) head      pos=348240     Multiset                                 'Multiset'
+  [81,85) node      pos=87061                                               'Prop'
+  [87,123) node      pos=1361                                                '(Relation.TransGen Multiset.OneStep)'
+  [88,105) head      pos=21776      Relation.TransGen                        'Relation.TransGen'
+  [106,122) head      pos=87120      _private.Mathlib.Data.Multiset.DershowitzManna.0.Multiset.OneStep 'Multiset.OneStep'
+  [128,156) head      pos=5456       Multiset.IsDershowitzMannaLT             'Multiset.IsDershowitzMannaLT'
+-- locals [[1, 3, 0, [['s', 'x₀']], False], [26, 28, 0, [['s', 'x₀']], False], [62, 64, 0, [['s', 'x₀']], False]]

@@ -1,0 +1,10 @@
+# row 108636  IsCyclotomicExtension.Rat.inertiaDegIn_eq_of_not_dvd  [refused / uses_local_notation]  module Mathlib.NumberTheory.NumberField.Cyclotomic.Ideal
+CHECK record: {"const": 243722, "err": "the proof expands a local notation over a local the declaration does not bind (a section variable)", "raw": "", "status": "uses_local_notation", "t": "check", "tags": ["uses_local_notation"]}
+RENDER record form=stmt level=1 status=defeq_inst tries=[[0, 'elab_error'], [1, 'defeq_inst']] err=''
+  render text: {x₀ : ℕ} (x₁ : ℕ)
+  [h₀ : Fact (Nat.Prime x₁)] (x₂ : Type u_1) [Field x₂] [NumberField x₂] [NeZero x₀]
+  [h₁ : IsCyclotomicExtension {x₀} ℚ x₂] (h₂ : ¬x₁ ∣ x₀) :
+  Ideal.inertiaDegIn.{0, u_1} (A := ℤ) (Ideal.span {↑x₁}) (NumberField.RingOfIntegers x₂) =
+    orderOf (G := ZMod x₀) ↑x₁
+STMT len=284 ↑=2 @=0 ⋯=0 ✝=0 sorry=False «=0 _scmdb=False
+STMT-UNCOVERED identifiers: ['A', 'G']

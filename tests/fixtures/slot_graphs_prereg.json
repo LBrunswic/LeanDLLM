@@ -1,0 +1,22 @@
+{
+ "note": "V-C3a (WP-S2, 2026-10-26): the pre-registered surface of ScmdConfig.slot_graph and scmd.model.slot_graph. A mode not named here is not an arm; adding one, changing the edge types, the attention width or the head count is a dated commit that says why, against the pre-registration (doc/v-c3a-mgraph-prereg-2026-10-26.md). Every value below is a DESIGN DEFAULT the maintainer has not ruled on (open_defaults), fixed here so that no number from a run can move it silently.",
+ "declared_at": "2026-10-26",
+ "declared_from": "v6/wp-s2-mgraph",
+ "modes": ["attend", "mention_bias", "none"],
+ "edge_types": ["none", "i->j", "j->i", "mutual", "self"],
+ "d_attn": 64,
+ "heads": 8,
+ "expected_params": {
+  "pilot_v6": {"mention_bias": 132144, "attend": 132096},
+  "micro_v6": {"mention_bias": 66096, "attend": 66048},
+  "small_v6": {"mention_bias": 12432, "attend": 12384}
+ },
+ "open_defaults": [
+  "whole-slot edges (a mention anywhere in the slot stream, its companions included) rather than own-statement edges",
+  "five directed edge types (none, i->j, j->i, mutual, self)",
+  "the per-head target key bias b_T on slots the target mentions",
+  "core-token edges under core_shown (a slot showing an ambient core constant is a graph node like any other)",
+  "d_attn 64 (8 heads x 8), one block, after slot pooling and before late anchoring",
+  "the graph-blind twin builds no edge table and no b_T (48 fewer parameters than the arm) rather than freezing them"
+ ]
+}

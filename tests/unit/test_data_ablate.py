@@ -167,7 +167,53 @@ def test_every_named_ablation_is_constructible_and_unknown_ones_raise():
 
 
 def test_no_ablation_changes_the_target_or_the_declaration(tok, ex):
-    """An arm that changed the target would be answering a different question."""
+    """An arm that changed the target would be answering a different question. On a TEXT target
+    (every corpus before v5c) that is literal equality; a target-pointer target changes only by the
+    proof's own relabel or expansion — see the corpus_v5c tests below."""
     for name in ABLATIONS:
         out = make(name, acknowledged=True).apply(ex, tokenizer=tok, vocab_size=V)
         assert out.target == ex.target and out.decl == ex.decl, name
+
+
+# ── corpus_v5c: a target carrying pointers (ruling 2, 2026-09-26) ────────────────────────────────
+
+@pytest.fixture()
+def tex(tok, ex):
+    target = tok.encode_codec("Foo.bar :") + [V + 1] + tok.encode_codec(" =") + [V + 2]
+    return Example(decl=ex.decl, target=target, proof=ex.proof, premises=ex.premises, deps=ex.deps)
+
+
+def test_deps_removed_expands_target_pointers_into_the_names_they_named(tok, tex):
+    out = DepsRemoved(acknowledged=True).apply(tex, tokenizer=tok, vocab_size=V)
+    assert all(i < V for i in out.target), "a target pointer into an emptied BASE points at nothing"
+    text = tok.decode(out.target)
+    assert "Nat.mul_comm" in text and "Set.mem_setOf" in text
+
+
+def test_deps_removed_counts_a_target_the_expansion_pushes_past_lt(tok, tex):
+    abl = DepsRemoved(acknowledged=True, lt=len(tex.target))       # expansion must exceed this
+    abl.apply(tex, tokenizer=tok, vocab_size=V)
+    assert abl.truncations["target_over_lt"] == 1
+    quiet = DepsRemoved(acknowledged=True, lt=10_000)
+    quiet.apply(tex, tokenizer=tok, vocab_size=V)
+    assert quiet.truncations["target_over_lt"] == 0
+
+
+def test_base_shuffled_relabels_the_target_with_the_same_permutation(tok, tex):
+    out = BaseShuffled(seed=3).apply(tex, vocab_size=V)
+    assert render_proof(list(out.target), out.deps, V, tokenizer=tok) == \
+        render_proof(list(tex.target), tex.deps, V, tokenizer=tok)
+
+
+def test_every_ablation_changes_a_pointer_target_only_by_the_proofs_own_relabel(tok, tex):
+    """The invariant restated for target pointers: after resolving pointers through each arm's own
+    `deps`, the statement is the same statement (or, for deps_removed, the same text)."""
+    want = render_proof(list(tex.target), tex.deps, V, tokenizer=tok)
+    for name in ABLATIONS:
+        out = make(name, acknowledged=True).apply(tex, tokenizer=tok, vocab_size=V)
+        if name == "deps_removed":
+            assert tok.decode(out.target).replace(" ", "") == want.replace(" ", ""), name
+        elif name == "opaque_names":
+            assert out.target == tex.target, name          # pointers name nothing: unchanged
+        else:
+            assert render_proof(list(out.target), out.deps, V, tokenizer=tok) == want, name

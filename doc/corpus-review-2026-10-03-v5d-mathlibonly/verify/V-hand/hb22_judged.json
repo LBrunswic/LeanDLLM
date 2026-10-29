@@ -1,0 +1,61 @@
+{
+ "method": "read by hand: every span of hb22_pick.txt (409 'hard' original proof reference spans in 127 rows of the union sample: 61 text-not-a-suffix-of-name, 7 leading-dot, 341 suffix shared by >=3 constants) against its stored-proof line, plus every distinct (token, kind, constant) notation triple of the 179 served statements (stmt_spans.txt, ~150 triples, 2,031 const spans)",
+ "wrong_constant": [
+  {
+   "row": 157624,
+   "texts": [
+    "zero",
+    "add",
+    "smul"
+   ],
+   "consts": [
+    "Submodule.zero",
+    "Submodule.add",
+    "Submodule.smul"
+   ],
+   "why": "case-alternative labels of Submodule.span_induction; Lean recorded <eliminator namespace>.<alt>, which here are the Zero/Add/SMul INSTANCES of Submodule (cnames.tsv role=instance), not what the label means"
+  },
+  {
+   "row": 96194,
+   "status": "refused",
+   "texts": [
+    "_"
+   ],
+   "consts": [
+    "Graph.mk"
+   ],
+   "why": "wildcard alternative `| _ … =>` recorded as the constructor"
+  }
+ ],
+ "right_constant_syntax_position": [
+  {
+   "row": 90837,
+   "texts": [
+    "falsum",
+    "equal",
+    "rel",
+    "imp",
+    "all"
+   ],
+   "why": "alternative labels recorded as the BoundedFormula constructors"
+  },
+  {
+   "row": 166293,
+   "texts": [
+    "none",
+    "some",
+    "nil",
+    "cons"
+   ],
+   "why": "alternative labels recorded as Option/List constructors"
+  },
+  {
+   "row": 168346,
+   "texts": [
+    "contextual (x2)"
+   ],
+   "why": "simp config option recorded as Lean.Meta.Simp.Config.contextual"
+  }
+ ],
+ "everything_else": "right: the constant is the one the text denotes (dot-notation fields resolved by the receiver's type, `.1`/`.2` as And.left/right or Iff.mp/mpr by the receiver, leading dots by the expected type, export aliases mul_zero->MulZeroClass.mul_zero, mul_smul->SemigroupAction.mul_smul, namespace-resolved div_zero->EuclideanDomain.div_zero, ℝ/ℕ/ℤ/ℚ/π/𝓤 notation tokens)"
+}

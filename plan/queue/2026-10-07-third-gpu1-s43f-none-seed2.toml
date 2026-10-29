@@ -1,0 +1,35 @@
+schema = 1
+name = "2026-10-07-third-gpu1-s43f-none-seed2-r2"
+# -r2, 2026-10-07: the first launch died at steps 3-13 on `MfuAboveOne` (FLOPs priced at padded lengths;
+# fixed by pricing real tokens). The supervisor keys terminal jobs by queue NAME in its append-only log,
+# so the relaunch takes a new name rather than editing that record.
+created_at = "2026-10-06T23:59:00.000Z"
+until = "2026-10-14T00:00:00.000Z"
+host_id = "ws-rtx5080-third-gpu1"
+cuda_visible_devices = "1"
+
+note = """
+LAUNCHED 2026-10-07 ([S43f] re-signed, BD-033). [S43f], the corpus v5e pilot: pilot-40M at the 2026-10-05 geometry (2+9, Lt 1,024,
+Ly 512, packed slots 256, K 128, H 1,024; 47,488,513 params), arm `none`, seed 2, 100 epochs on view
+545a1e67… (161,461 train rows). Placement per `doc/v5e-S43f-draft-2026-10-04.md` (seed 1 on top x2 + third
+card 0; seed 2 on third card 1, ws-rtx4090, node1).
+
+The two conditions this file was held on are met: the eos objective is adopted for every arm
+(maintainer, 2026-10-07; review §10-§11; `configs/pilot40m-v5e.toml` [objective]), and [S43f] is
+re-signed for the ruled geometry (BD-033).
+
+~2.0 d per 100 epochs on this card [d] (2026-10-06 per-K probe: ~696 ms/step on a 5080, x0.735 on a 4090);
+checkpoints at epochs 16 / 50 / 100 (`keep_epochs`), `--resume` continues after a crash.
+"""
+
+[[job]]
+id = "s43f-none-s2"
+title = "[S43f] pilot-40M v5e, arm none, seed 2, 100 epochs"
+needs_gpu = false
+timeout_s = 224640
+on_fail = "continue"
+argv = ["/home/jiaming/miniconda3/envs/scmd/bin/python", "-m", "scmd.train.run",
+        "--config", "configs/pilot40m-v5e-none.toml",
+        "--run-id", "s43f-none-s2",
+        "--set", "seed=2",
+        "--resume"]

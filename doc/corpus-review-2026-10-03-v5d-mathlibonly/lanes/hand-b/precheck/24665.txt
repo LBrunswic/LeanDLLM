@@ -1,0 +1,11 @@
+# row 24665  CategoryTheory.Bicategory.iterated_mateEquiv_conjugateEquiv  [ok / alpha_univ]  module Mathlib.CategoryTheory.Bicategory.Adjunction.Mate
+CHECK record: {"const": 62713, "err": "", "raw": "", "status": "alpha_univ", "t": "check"}
+RENDER record form=stmt level=0 status=alpha_univ tries=[[0, 'alpha_univ']] err=''
+STMT len=779 ↑=0 @=0 ⋯=0 ✝=0 sorry=False «=0 _scmdb=False
+STMT-UNCOVERED identifiers: []
+ALIGN src_lines=4 proof_lines=4 shifted_lines=0 renames={}
+  renames not in `renamed` (header parameters): {}
+  whitespace-only lines in proof: 0
+PROOF-UNCOVERED identifiers (0):
+OCC-NAME flagged (0) of 3 const occs:
+PREMISES 36; named by a proof occurrence 1; not named in the text: ['Eq.refl', 'Eq.trans', 'Mathlib.Tactic.Bicategory.evalComp_cons', 'Mathlib.Tactic.Bicategory.evalComp_nil_cons', 'Mathlib.Tactic.Bicategory.evalComp_nil_nil', 'Mathlib.Tactic.Bicategory.evalWhiskerLeft_comp', 'Mathlib.Tactic.Bicategory.evalWhiskerLeft_id', 'Mathlib.Tactic.Bicategory.evalWhiskerLeft_nil', 'Mathlib.Tactic.Bicategory.evalWhiskerLeft_of_cons', 'Mathlib.Tactic.Bicategory.evalWhiskerRightAux_of', 'Mathlib.Tactic.Bicategory.evalWhiskerRight_comp', 'Mathlib.Tactic.Bicategory.evalWhiskerRight_cons_of_of', 'Mathlib.Tactic.Bicategory.evalWhiskerRight_cons_whisker', 'Mathlib.Tactic.Bicategory.evalWhiskerRight_id', 'Mathlib.Tactic.Bicategory.evalWhiskerRight_nil', 'Mathlib.Tactic.Bicategory.eval_bicategoricalComp', 'Mathlib.Tactic.Bicategory.eval_comp', 'Mathlib.Tactic.Bicategory.eval_of', 'Mathlib.Tactic.Bicategory.eval_whiskerLeft', 'Mathlib.Tactic.Bicategory.eval_whiskerRight', 'Mathlib.Tactic.Bicategory.mk_eq_of_naturality', 'Mathlib.Tactic.Bicategory.naturality_associator', 'Mathlib.Tactic.Bicategory.naturality_comp', 'Mathlib.Tactic.Bicategory.naturality_id', 'Mathlib.Tactic.Bicategory.naturality_inv', 'Mathlib.Tactic.Bicategory.naturality_leftUnitor', 'Mathlib.Tactic.Bicategory.naturality_rightUnitor', 'Mathlib.Tactic.Bicategory.naturality_whiskerLeft', 'Mathlib.Tactic.Bicategory.naturality_whiskerRight', 'Mathlib.Tactic.BicategoryLike.mk_eq', 'Mathlib.Tactic.BicategoryLike.mk_eq_of_cons', 'congr', 'congrArg', "congrFun'", 'rfl']

@@ -197,6 +197,11 @@ class PremisePools:
     #: `PremisePools` is already the read-only, process-shared thing every worker forks; see
     #: `_take`'s `index` argument for what it costs not to have.
     universe_index: Mapping[str, int] = field(default_factory=dict)
+    #: key -> its namespace, when a key is NOT a dotted name. A v5d view keys every slot by its
+    #: database const_id (`scmd.data.view.universe`), and `"26895".rpartition(".")` has no namespace;
+    #: without this map the sibling tier's namespace fallback would silently find nothing. Empty for
+    #: a name-keyed corpus, which keeps reading the namespace off the name.
+    namespace_of: Mapping[str, str] = field(default_factory=dict)
 
     #: NO `bank` FIELD SINCE S8b. It held the near-miss mutants, whose names exist in no
     #: environment; the tier is withdrawn and every slot is now an ordinary premise name. When the
@@ -206,7 +211,8 @@ class PremisePools:
 
     @staticmethod
     def build(module_of: Mapping[str, str],
-              *, drawable: Iterable[str] | None = None) -> PremisePools:
+              *, drawable: Iterable[str] | None = None,
+              namespace_of: Mapping[str, str] | None = None) -> PremisePools:
         """`module_of` may name more than can be DRAWN, and `drawable` says which those are.
 
         THE TWO SETS ARE NOT THE SAME SET, and assuming they were is GAP-M2-012's inner defect.
@@ -232,7 +238,7 @@ class PremisePools:
         by_ns: dict[str, list[str]] = {}
         for name in sorted(draw):
             by_mod.setdefault(module_of.get(name, ""), []).append(name)
-            ns = name.rpartition(".")[0]
+            ns = namespace_of.get(name, "") if namespace_of is not None else name.rpartition(".")[0]
             if ns:
                 by_ns.setdefault(ns, []).append(name)
         universe = tuple(sorted(draw))
@@ -241,7 +247,8 @@ class PremisePools:
             module_of=dict(module_of),
             by_module={k: tuple(v) for k, v in by_mod.items()},
             by_namespace={k: tuple(v) for k, v in by_ns.items()},
-            universe_index={n: i for i, n in enumerate(universe)})
+            universe_index={n: i for i, n in enumerate(universe)},
+            namespace_of=dict(namespace_of or {}))
 
     def siblings_of(self, name: str, *, min_pool: int = MIN_SIBLING_POOL) -> tuple[str, ...]:
         """Same module, falling back to same namespace when the module is too small.
@@ -272,7 +279,7 @@ class PremisePools:
         pool = self.by_module.get(self.module_of.get(name, ""), ())
         if len(pool) >= min_pool:
             return pool
-        ns = name.rpartition(".")[0]
+        ns = self.namespace_of.get(name, "") if self.namespace_of else name.rpartition(".")[0]
         return self.by_namespace.get(ns, ()) or pool
 
 

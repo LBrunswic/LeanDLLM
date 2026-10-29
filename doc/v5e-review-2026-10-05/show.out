@@ -1,0 +1,12 @@
+=== example 126689 const Real.Angle.coe_neg
+TARGET: (%pi%dx₀⟪Real⟫%colon((%univ⟪Eq⟫%ls%lz)⟪Real.Angle⟫(⟪Real.Angle.coe⟫((%univ⟪Neg.neg⟫%lz)⟪Real⟫⟪Real.instNeg⟫%vx₀))((%univ⟪Neg.neg⟫%lz)⟪Real.Angle⟫((%univ⟪NegZeroClass.toNeg⟫%lz)⟪Real.Angle⟫((%univ⟪SubNegZeroMonoid.toNegZeroClass⟫%lz)⟪Real.Angle⟫((%univ⟪SubtractionMonoid.toSubNegZeroMonoid⟫%lz)⟪Real.Angle⟫((%univ⟪SubtractionCommMonoid.toSubtractionMonoid⟫%lz)⟪Real.Angle⟫((%univ⟪AddCommGroup.toDivisionAddCommMonoid⟫%lz)⟪Real.Angle⟫((%univ⟪NormedAddCommGroup.toAddCommGroup⟫%lz)⟪Real.Angle⟫⟪Real.instNormedAddCommGroupAngle⟫))))))(⟪Real.Angle.coe⟫%vx₀))))
+PROOF : :=
+  ⟪rfl⟫
+=== example 110139 const Order.Ideal.coe_toLowerSet
+TARGET: (%pi%ix₀(%sort%ls%lpu₀)(%pi%c_((%univ⟪LE⟫%lpu₀)%vx₀)(%pi%dx₁((%univ⟪Order.Ideal⟫%lpu₀)%vx₀%v_)%colon((%univ⟪Eq⟫%ls%lpu₀)((%univ⟪Set⟫%lpu₀)%vx₀)((%univ⟪SetLike.coe⟫%lpu₀%lpu₀)((%univ⟪LowerSet⟫%lpu₀)%vx₀%v_)%vx₀((%univ⟪LowerSet.instSetLike⟫%lpu₀)%vx₀%v_)((%univ⟪Order.Ideal.toLowerSet⟫%lpu₀)%vx₀%v_%vx₁))((%univ⟪SetLike.coe⟫%lpu₀%lpu₀)((%univ⟪Order.Ideal⟫%lpu₀)%vx₀%v_)%vx₀((%univ⟪Order.Ideal.instSetLike⟫%lpu₀)%vx₀%v_)%vx₁)))))
+PROOF : :=
+  ⟪rfl⟫
+=== example 156467 const UpperSet.coe_compl
+TARGET: (%pi%ix₀(%sort%ls%lpu₀)(%pi%c_((%univ⟪LE⟫%lpu₀)%vx₀)(%pi%dx₁((%univ⟪UpperSet⟫%lpu₀)%vx₀%v_)%colon((%univ⟪Eq⟫%ls%lpu₀)%=0((%univ⟪Set⟫%lpu₀)%vx₀)((%univ⟪SetLike.coe⟫%lpu₀%lpu₀)((%univ⟪LowerSet⟫%lpu₀)%vx₀%v_)%vx₀((%univ⟪LowerSet.instSetLike⟫%lpu₀)%vx₀%v_)((%univ⟪UpperSet.compl⟫%lpu₀)%vx₀%v_%vx₁))((%univ⟪Compl.compl⟫%lpu₀)%^=0((%univ⟪Set.instCompl⟫%lpu₀)%vx₀)((%univ⟪SetLike.coe⟫%lpu₀%lpu₀)((%univ⟪UpperSet⟫%lpu₀)%vx₀%v_)%vx₀((%univ⟪UpperSet.instSetLike⟫%lpu₀)%vx₀%v_)%vx₁))))))
+PROOF : :=
+  ⟪rfl⟫

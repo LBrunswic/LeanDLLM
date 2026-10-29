@@ -31,7 +31,8 @@ class _T:
 def _weights(cfg) -> dict[str, _T]:
     """The subset of a real checkpoint's keys the inference looks at, at `cfg`'s geometry."""
     t: dict[str, _T] = {
-        "model/encoder.emb.weight": _T(cfg.vocab_size, cfg.d),
+        # The tied table, `V_tok + n_core` rows: a v5e arm's core rows follow the tokenizer's.
+        "model/encoder.emb.weight": _T(cfg.vocab_size + cfg.n_core, cfg.d),
         "model/encoder.pos_enc.weight": _T(max(cfg.lt, cfg.lp), cfg.d),
         "model/pos_dec.weight": _T(cfg.ly, cfg.d),
     }
@@ -60,7 +61,32 @@ def _weights(cfg) -> dict[str, _T]:
     # counts, same positional tables, no refiner, no bag), so this is the only thing on the bytes
     # that tells them apart, and a stub that omitted it would make the registry collide again.
     t["model/ptr.ptr_k.weight"] = _T(cfg.d, 2 * cfg.d if cfg.dual_key else cfg.d)
-    t["ema/encoder.emb.weight"] = _T(cfg.vocab_size, cfg.d)   # must be ignored: not `model/`
+    # RV-07(c)'s pointer gate: the gated arm is its base plus this one tensor.
+    if getattr(cfg, "ptr_gate", False):
+        t["model/ptr.gate.weight"] = _T(1, cfg.d)
+    # The code-tree tiers: their v5e base plus the tree tables, which show the MODE — `tree_cons`
+    # always, `tree_depth` under the struct PE, `tree_anc` under the ancestor bias. A registered
+    # tree tier carries no `n_cons` (D25: the sidecar supplies it), so the stub uses any row count:
+    # the key does not read it. `test_model_tree.py`'s checkpoint test crosses this seam with real
+    # `state_dict`s.
+    if getattr(cfg, "tree", False):
+        t["model/tree_cons.weight"] = _T(cfg.n_cons or 7, cfg.d)
+        if cfg.tree_pe == "struct":
+            t["model/tree_depth.weight"] = _T(64, cfg.d)
+        if cfg.anc_bias:
+            t["model/tree_anc"] = _T(cfg.n_dec, cfg.h, 22)
+    # A6 (`ScmdConfig.dv`): a DV tier is its v6 base minus the η/core tables plus `dv.*`, which is
+    # the only thing on the bytes separating `pilot_v6_dv` from `pilot_v5e` (same vocabulary,
+    # widths and positional tables).
+    if getattr(cfg, "dv", False):
+        t["model/dv.kind.weight"] = _T(4, cfg.d)
+    # V-C3a (`ScmdConfig.slot_graph`, WP-S2): the slot-graph block, `mgraph.*`; only the arm builds
+    # the edge table, so it is what separates `pilot_v6_mgraph` from its graph-blind twin.
+    if getattr(cfg, "slot_graph", "none") != "none":
+        t["model/mgraph.q.weight"] = _T(64, cfg.d)
+        if cfg.slot_graph == "mention_bias":
+            t["model/mgraph.edge.weight"] = _T(5, 8)
+    t["ema/encoder.emb.weight"] = _T(cfg.vocab_size + cfg.n_core, cfg.d)   # ignored: not `model/`
     return t
 
 
@@ -191,3 +217,26 @@ def test_the_weight_stub_matches_a_real_state_dict():
         if cfg.sig_bag:
             assert Scmd(cfg).state_dict()["sigbag.emb.weight"].shape[0] == cfg.sig_vocab, (
                 "the row count IS `sig_vocab` — that is what makes it readable off the weights")
+
+
+def test_the_s43h_shown_core_pair_is_undecidable_together_and_its_large_core_twin_is_not():
+    """[S43h]: `core_shown` is a forward-pass switch, so `pilot_v5e_leancore_shown` is shape-identical
+    to `pilot_v5e_leancore` and BOTH must read as `None` (the declaration stands). Excluding only the
+    shown tier would recover a shown checkpoint as the hidden-core arm it is compared against.
+    `pilot_v5e_init_shown` has its own core size, so its weights still name it."""
+    a, b = TIERS["pilot_v5e_leancore"], TIERS["pilot_v5e_leancore_shown"]
+    assert tier_key(a) == tier_key(b) and a.expected_params() == b.expected_params()
+    for name in ("pilot_v5e_leancore", "pilot_v5e_leancore_shown"):
+        assert name in UNDECIDABLE_FROM_WEIGHTS
+        assert tier_of_checkpoint(_weights(TIERS[name])) is None, name
+    assert tier_of_checkpoint(_weights(TIERS["pilot_v5e_init_shown"])) == "pilot_v5e_init_shown"
+
+
+def test_s43h_arm3_is_the_none_model_under_its_own_name_and_both_are_declared():
+    """[S43h] arm 3 trains the none model on the deep view under tier `pilot_v5e_deep`, so its records
+    carry arm `none_deep`; the two tiers are shape-identical, so BOTH read `None` from weights and the
+    declaration stands — a deep checkpoint can never be recovered as `pilot_v5e` (its comparator)."""
+    assert tier_key(TIERS["pilot_v5e"]) == tier_key(TIERS["pilot_v5e_deep"])
+    for name in ("pilot_v5e", "pilot_v5e_deep"):
+        assert name in UNDECIDABLE_FROM_WEIGHTS
+        assert tier_of_checkpoint(_weights(TIERS[name])) is None, name

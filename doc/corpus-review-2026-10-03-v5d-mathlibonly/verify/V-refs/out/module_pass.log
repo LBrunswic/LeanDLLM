@@ -1,0 +1,19 @@
+loaded 4.7
+ok rows 185361 modules 7268 11.1
+0 Mathlib.Algebra.AddConstMap.Basic 11.2
+500 Mathlib.Algebra.Homology.DerivedCategory.KProjective 20.1
+1000 Mathlib.Algebra.Polynomial.Degree.SmallDegree 32.1
+1500 Mathlib.Analysis.CStarAlgebra.ContinuousFunctionalCalculus.Projection 45.8
+2000 Mathlib.Analysis.Normed.Module.Convex 60.9
+2500 Mathlib.CategoryTheory.Join.Basic 75.0
+3000 Mathlib.CategoryTheory.Sites.LeftExact 87.5
+3500 Mathlib.Data.Finsupp.MonomialOrder 99.6
+4000 Mathlib.FieldTheory.IntermediateField.Adjoin.Algebra 109.3
+4500 Mathlib.LinearAlgebra.GeneralLinearGroup.AlgEquiv 117.8
+5000 Mathlib.MeasureTheory.Measure.Lebesgue.Integral 130.3
+5500 Mathlib.Order.Hom.BoundedLattice 140.2
+6000 Mathlib.RingTheory.GradedAlgebra.Basic 148.6
+6500 Mathlib.RingTheory.WittVector.TeichmullerSeries 156.2
+7000 Mathlib.Topology.Instances.ENat 163.4
+done 167.2
+maxrss 2515276 KB wall 168.09 s

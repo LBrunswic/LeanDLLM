@@ -1,0 +1,1740 @@
+{
+ "n_renders": 358070,
+ "status_level": {
+  "sig|L0|alpha": 81372,
+  "sig|L0|alpha_aux": 12,
+  "sig|L0|alpha_norm": 3619,
+  "sig|L0|alpha_univ": 30118,
+  "sig|L0|defeq_inst": 8193,
+  "sig|L0|exact": 5806,
+  "sig|L1|alpha": 14427,
+  "sig|L1|alpha_aux": 4,
+  "sig|L1|alpha_norm": 5759,
+  "sig|L1|alpha_univ": 181,
+  "sig|L1|defeq_inst": 5964,
+  "sig|L1|exact": 47,
+  "sig|L2|alpha": 2376,
+  "sig|L2|alpha_norm": 146,
+  "sig|L2|defeq_inst": 571,
+  "sig|L2|exact": 519,
+  "sig|L3|alpha": 2487,
+  "sig|L3|alpha_norm": 271,
+  "sig|L3|defeq_inst": 548,
+  "sig|L3|exact": 25,
+  "sig|L4|alpha": 512,
+  "sig|L4|alpha_norm": 111,
+  "sig|L4|defeq_inst": 197,
+  "sig|L4|exact": 3,
+  "sig|L5|alpha": 439,
+  "sig|L5|alpha_norm": 59,
+  "sig|L5|defeq_inst": 120,
+  "sig|L5|exact": 1,
+  "sig|L6|alpha": 6444,
+  "sig|L6|alpha_norm": 89,
+  "sig|L6|binder_info_mismatch": 4,
+  "sig|L6|defeq_inst": 371,
+  "sig|L6|elab_error": 86,
+  "sig|L6|exact": 19,
+  "sig|L6|inaccessible": 122,
+  "sig|L6|mismatch": 2,
+  "sig|L6|too_long": 223,
+  "stmt|L0|alpha": 130795,
+  "stmt|L0|alpha_aux": 26,
+  "stmt|L0|alpha_norm": 3526,
+  "stmt|L0|alpha_univ": 16963,
+  "stmt|L0|defeq_inst": 2994,
+  "stmt|L0|exact": 1612,
+  "stmt|L1|alpha": 10337,
+  "stmt|L1|alpha_aux": 6,
+  "stmt|L1|alpha_norm": 2944,
+  "stmt|L1|alpha_univ": 55,
+  "stmt|L1|defeq_inst": 2697,
+  "stmt|L1|exact": 84,
+  "stmt|L2|alpha": 887,
+  "stmt|L2|alpha_norm": 70,
+  "stmt|L2|defeq_inst": 254,
+  "stmt|L2|exact": 35,
+  "stmt|L3|alpha": 9627,
+  "stmt|L3|alpha_norm": 535,
+  "stmt|L3|defeq_inst": 551,
+  "stmt|L3|exact": 144,
+  "stmt|L4|alpha": 679,
+  "stmt|L4|alpha_norm": 134,
+  "stmt|L4|defeq_inst": 229,
+  "stmt|L4|exact": 9,
+  "stmt|L5|alpha": 366,
+  "stmt|L5|alpha_norm": 4,
+  "stmt|L5|defeq_inst": 80,
+  "stmt|L6|alpha": 976,
+  "stmt|L6|alpha_norm": 15,
+  "stmt|L6|binder_info_mismatch": 1,
+  "stmt|L6|defeq_inst": 36,
+  "stmt|L6|elab_error": 30,
+  "stmt|L6|exact": 3,
+  "stmt|L6|mismatch": 47,
+  "stmt|L6|too_long": 72
+ },
+ "accepted_by_failed_rungs": {
+  "sig|L0|-": 129120,
+  "sig|L1|binder_info_mismatch": 286,
+  "sig|L1|elab_error": 12176,
+  "sig|L1|mismatch": 13919,
+  "sig|L1|omitted": 1,
+  "sig|L2|binder_info_mismatch": 3,
+  "sig|L2|elab_error": 284,
+  "sig|L2|elab_error+mismatch": 168,
+  "sig|L2|mismatch": 3157,
+  "sig|L3|binder_info_mismatch": 16,
+  "sig|L3|binder_info_mismatch+elab_error": 4,
+  "sig|L3|elab_error": 2672,
+  "sig|L3|elab_error+mismatch": 324,
+  "sig|L3|mismatch": 315,
+  "sig|L4|binder_info_mismatch": 5,
+  "sig|L4|binder_info_mismatch+elab_error": 12,
+  "sig|L4|elab_error": 527,
+  "sig|L4|elab_error+mismatch": 208,
+  "sig|L4|mismatch": 71,
+  "sig|L5|elab_error": 491,
+  "sig|L5|elab_error+mismatch": 118,
+  "sig|L5|mismatch": 10,
+  "sig|L6|binder_info_mismatch": 236,
+  "sig|L6|binder_info_mismatch+delab_error": 5,
+  "sig|L6|binder_info_mismatch+elab_error": 71,
+  "sig|L6|binder_info_mismatch+mismatch": 2,
+  "sig|L6|delab_error": 2,
+  "sig|L6|delab_error+elab_error": 6,
+  "sig|L6|delab_error+mismatch": 1,
+  "sig|L6|elab_error": 2541,
+  "sig|L6|elab_error+inaccessible": 1,
+  "sig|L6|elab_error+mismatch": 1038,
+  "sig|L6|inaccessible+mismatch": 1,
+  "sig|L6|mismatch": 3019,
+  "stmt|L0|-": 155916,
+  "stmt|L1|-": 3,
+  "stmt|L1|binder_info_mismatch": 32,
+  "stmt|L1|elab_error": 10372,
+  "stmt|L1|mismatch": 5690,
+  "stmt|L1|noncanonical_local": 5,
+  "stmt|L1|omitted": 21,
+  "stmt|L2|binder_info_mismatch+elab_error": 2,
+  "stmt|L2|elab_error": 420,
+  "stmt|L2|elab_error+mismatch": 60,
+  "stmt|L2|elab_error+omitted": 1,
+  "stmt|L2|mismatch": 763,
+  "stmt|L3|-": 21,
+  "stmt|L3|binder_info_mismatch": 46,
+  "stmt|L3|binder_info_mismatch+elab_error": 14,
+  "stmt|L3|binder_info_mismatch+mismatch": 2,
+  "stmt|L3|elab_error": 8054,
+  "stmt|L3|elab_error+mismatch": 1244,
+  "stmt|L3|elab_error+omitted": 1,
+  "stmt|L3|mismatch": 1475,
+  "stmt|L4|binder_info_mismatch+elab_error": 28,
+  "stmt|L4|elab_error": 771,
+  "stmt|L4|elab_error+mismatch": 157,
+  "stmt|L4|mismatch": 95,
+  "stmt|L5|elab_error": 413,
+  "stmt|L5|elab_error+mismatch": 18,
+  "stmt|L5|mismatch": 19,
+  "stmt|L6|-": 1,
+  "stmt|L6|binder_info_mismatch": 89,
+  "stmt|L6|binder_info_mismatch+elab_error": 64,
+  "stmt|L6|binder_info_mismatch+mismatch": 1,
+  "stmt|L6|delab_error+elab_error": 1,
+  "stmt|L6|elab_error": 572,
+  "stmt|L6|elab_error+mismatch": 166,
+  "stmt|L6|mismatch": 136
+ },
+ "lower_rung_failures": {
+  "sig|binder_info_mismatch": 2135,
+  "sig|delab_error": 127,
+  "sig|elab_error": 47381,
+  "sig|inaccessible": 828,
+  "sig|mismatch": 43888,
+  "sig|omitted": 1,
+  "sig|too_long": 223,
+  "stmt|binder_info_mismatch": 1060,
+  "stmt|delab_error": 20,
+  "stmt|elab_error": 47181,
+  "stmt|mismatch": 16395,
+  "stmt|noncanonical_local": 5,
+  "stmt|omitted": 23,
+  "stmt|too_long": 72
+ },
+ "lengths": {
+  "sig|0": {
+   "p50": 158,
+   "p90": 435,
+   "p99": 1097,
+   "max": 15310,
+   "mean": 219.2,
+   "n": 129120
+  },
+  "sig|1": {
+   "p50": 437,
+   "p90": 1377,
+   "p99": 5033,
+   "max": 102234,
+   "mean": 705.3,
+   "n": 26382
+  },
+  "sig|2": {
+   "p50": 265,
+   "p90": 1956,
+   "p99": 7221,
+   "max": 18113,
+   "mean": 774.3,
+   "n": 3612
+  },
+  "sig|3": {
+   "p50": 336,
+   "p90": 1273,
+   "p99": 4834,
+   "max": 24604,
+   "mean": 611.1,
+   "n": 3331
+  },
+  "sig|4": {
+   "p50": 703,
+   "p90": 3204,
+   "p99": 15270,
+   "max": 143277,
+   "mean": 1869.7,
+   "n": 823
+  },
+  "sig|5": {
+   "p50": 681,
+   "p90": 2866,
+   "p99": 9831,
+   "max": 17205,
+   "mean": 1317.7,
+   "n": 619
+  },
+  "sig|6": {
+   "p50": 5854,
+   "p90": 51188,
+   "p99": 199564,
+   "max": 261870,
+   "mean": 19208.1,
+   "n": 6923
+  },
+  "sig|all": {
+   "p50": 196,
+   "p90": 805,
+   "p99": 18249,
+   "max": 261870,
+   "mean": 1095.2,
+   "n": 170810
+  },
+  "stmt|0": {
+   "p50": 189,
+   "p90": 426,
+   "p99": 894,
+   "max": 8098,
+   "mean": 233.6,
+   "n": 155916
+  },
+  "stmt|1": {
+   "p50": 250,
+   "p90": 924,
+   "p99": 3245,
+   "max": 65545,
+   "mean": 455.1,
+   "n": 16123
+  },
+  "stmt|2": {
+   "p50": 416,
+   "p90": 1492,
+   "p99": 4954,
+   "max": 7729,
+   "mean": 705.6,
+   "n": 1246
+  },
+  "stmt|3": {
+   "p50": 317,
+   "p90": 959,
+   "p99": 2626,
+   "max": 23836,
+   "mean": 478.5,
+   "n": 10857
+  },
+  "stmt|4": {
+   "p50": 667,
+   "p90": 2740,
+   "p99": 8171,
+   "max": 31192,
+   "mean": 1184.2,
+   "n": 1051
+  },
+  "stmt|5": {
+   "p50": 752,
+   "p90": 2082,
+   "p99": 7945,
+   "max": 23155,
+   "mean": 1153.5,
+   "n": 450
+  },
+  "stmt|6": {
+   "p50": 6194,
+   "p90": 73752,
+   "p99": 215524,
+   "max": 252880,
+   "mean": 24210.0,
+   "n": 1030
+  },
+  "stmt|all": {
+   "p50": 200,
+   "p90": 511,
+   "p99": 1915,
+   "max": 252880,
+   "mean": 410.0,
+   "n": 186673
+  }
+ },
+ "noise_renders_with": {
+  "sig|L0": {
+   "_n": 129120,
+   "funtyped": 6274,
+   "sortmax": 1006,
+   "arrows": 13021,
+   "maxrun": 13021,
+   "named": 209,
+   "scmdb": 246,
+   "nothead": 636,
+   "coefun": 220,
+   "at": 190
+  },
+  "sig|L1": {
+   "named": 10368,
+   "scmdb": 2506,
+   "nothead": 5826,
+   "funtyped": 2660,
+   "_n": 26382,
+   "at": 3657,
+   "arrows": 3349,
+   "maxrun": 3349,
+   "univ": 19914,
+   "sortmax": 783,
+   "coefun": 223
+  },
+  "sig|L2": {
+   "univ": 3612,
+   "_n": 3612,
+   "named": 515,
+   "nothead": 852,
+   "arrows": 625,
+   "maxrun": 625,
+   "scmdb": 328,
+   "funtyped": 348,
+   "sortmax": 80,
+   "at": 61
+  },
+  "sig|L3": {
+   "univ": 3331,
+   "nothead": 2428,
+   "_n": 3331,
+   "arrows": 2646,
+   "maxrun": 2646,
+   "named": 678,
+   "scmdb": 281,
+   "funtyped": 426,
+   "coefun": 12,
+   "at": 106,
+   "sortmax": 76
+  },
+  "sig|L4": {
+   "univ": 822,
+   "named": 512,
+   "scmdb": 462,
+   "coefun": 509,
+   "nothead": 700,
+   "funtyped": 443,
+   "_n": 823,
+   "at": 134,
+   "arrows": 52,
+   "maxrun": 52,
+   "sortmax": 3
+  },
+  "sig|L5": {
+   "univ": 619,
+   "named": 339,
+   "nothead": 596,
+   "funtyped": 511,
+   "_n": 619,
+   "scmdb": 160,
+   "coefun": 111,
+   "at": 60,
+   "sortmax": 5
+  },
+  "sig|L6": {
+   "univ": 6867,
+   "at": 6888,
+   "scmdb": 5724,
+   "coefun": 705,
+   "nothead": 6253,
+   "funtyped": 1677,
+   "_n": 6923,
+   "arrows": 172,
+   "maxrun": 172,
+   "sortmax": 110
+  },
+  "stmt|L0": {
+   "_n": 155916,
+   "arrows": 27591,
+   "maxrun": 27591,
+   "funtyped": 17131,
+   "coefun": 1407,
+   "nothead": 1385,
+   "at": 114,
+   "sortmax": 60,
+   "scmdb": 31,
+   "named": 7
+  },
+  "stmt|L1": {
+   "named": 12526,
+   "arrows": 5841,
+   "maxrun": 5841,
+   "funtyped": 3043,
+   "_n": 16123,
+   "nothead": 6906,
+   "univ": 9810,
+   "scmdb": 2187,
+   "at": 1318,
+   "coefun": 651,
+   "sortmax": 60
+  },
+  "stmt|L2": {
+   "univ": 1246,
+   "named": 348,
+   "nothead": 865,
+   "_n": 1246,
+   "arrows": 452,
+   "maxrun": 452,
+   "funtyped": 180,
+   "at": 42,
+   "scmdb": 104,
+   "sortmax": 23,
+   "coefun": 3
+  },
+  "stmt|L3": {
+   "univ": 10856,
+   "nothead": 9608,
+   "_n": 10857,
+   "arrows": 7733,
+   "maxrun": 7733,
+   "funtyped": 1315,
+   "named": 2268,
+   "coefun": 119,
+   "scmdb": 592,
+   "at": 330,
+   "sortmax": 82
+  },
+  "stmt|L4": {
+   "univ": 1051,
+   "named": 788,
+   "scmdb": 602,
+   "coefun": 722,
+   "nothead": 992,
+   "_n": 1051,
+   "funtyped": 596,
+   "arrows": 99,
+   "maxrun": 99,
+   "at": 59,
+   "sortmax": 3
+  },
+  "stmt|L5": {
+   "univ": 450,
+   "named": 328,
+   "coefun": 108,
+   "nothead": 386,
+   "funtyped": 305,
+   "_n": 450,
+   "scmdb": 113,
+   "at": 22
+  },
+  "stmt|L6": {
+   "univ": 1029,
+   "at": 1030,
+   "scmdb": 938,
+   "coefun": 319,
+   "nothead": 955,
+   "funtyped": 383,
+   "_n": 1030,
+   "arrows": 99,
+   "maxrun": 99,
+   "sortmax": 6
+  }
+ },
+ "noise_total_count": {
+  "sig|L0": {
+   "funtyped": 7965,
+   "sortmax": 1017,
+   "arrows": 20697,
+   "maxrun": 13124,
+   "named": 277,
+   "scmdb": 2700,
+   "nothead": 898,
+   "coefun": 246,
+   "at": 266
+  },
+  "sig|L1": {
+   "named": 29894,
+   "scmdb": 21493,
+   "nothead": 9205,
+   "funtyped": 6589,
+   "at": 7620,
+   "arrows": 12243,
+   "maxrun": 3432,
+   "univ": 74714,
+   "sortmax": 892,
+   "coefun": 330
+  },
+  "sig|L2": {
+   "univ": 44176,
+   "named": 1405,
+   "nothead": 2373,
+   "arrows": 1498,
+   "maxrun": 629,
+   "scmdb": 2440,
+   "funtyped": 723,
+   "sortmax": 147,
+   "at": 200
+  },
+  "sig|L3": {
+   "univ": 46179,
+   "nothead": 6520,
+   "arrows": 8045,
+   "maxrun": 2646,
+   "named": 1813,
+   "scmdb": 2169,
+   "funtyped": 1110,
+   "coefun": 17,
+   "at": 216,
+   "sortmax": 166
+  },
+  "sig|L4": {
+   "univ": 27165,
+   "named": 2887,
+   "scmdb": 6807,
+   "coefun": 1858,
+   "nothead": 3287,
+   "funtyped": 2223,
+   "at": 579,
+   "arrows": 156,
+   "maxrun": 52,
+   "sortmax": 7
+  },
+  "sig|L5": {
+   "univ": 16459,
+   "named": 966,
+   "nothead": 2645,
+   "funtyped": 2405,
+   "scmdb": 1651,
+   "coefun": 380,
+   "at": 115,
+   "sortmax": 25
+  },
+  "sig|L6": {
+   "univ": 1858508,
+   "at": 1456504,
+   "scmdb": 1266725,
+   "coefun": 7349,
+   "nothead": 53622,
+   "funtyped": 29751,
+   "arrows": 5046,
+   "maxrun": 172,
+   "sortmax": 3345
+  },
+  "stmt|L0": {
+   "arrows": 46461,
+   "maxrun": 27871,
+   "funtyped": 21322,
+   "coefun": 1833,
+   "nothead": 1860,
+   "at": 139,
+   "sortmax": 76,
+   "scmdb": 83,
+   "named": 7
+  },
+  "stmt|L1": {
+   "named": 25807,
+   "arrows": 18558,
+   "maxrun": 5996,
+   "funtyped": 6561,
+   "nothead": 8406,
+   "univ": 25471,
+   "scmdb": 15478,
+   "at": 2200,
+   "coefun": 801,
+   "sortmax": 108
+  },
+  "stmt|L2": {
+   "univ": 17803,
+   "named": 910,
+   "nothead": 3107,
+   "arrows": 1144,
+   "maxrun": 458,
+   "funtyped": 478,
+   "at": 52,
+   "scmdb": 789,
+   "sortmax": 30,
+   "coefun": 3
+  },
+  "stmt|L3": {
+   "univ": 127349,
+   "nothead": 23485,
+   "arrows": 22299,
+   "maxrun": 7733,
+   "funtyped": 2406,
+   "named": 4275,
+   "coefun": 158,
+   "scmdb": 3500,
+   "at": 508,
+   "sortmax": 184
+  },
+  "stmt|L4": {
+   "univ": 26617,
+   "named": 2513,
+   "scmdb": 4925,
+   "coefun": 2047,
+   "nothead": 3827,
+   "funtyped": 1933,
+   "arrows": 354,
+   "maxrun": 99,
+   "at": 158,
+   "sortmax": 6
+  },
+  "stmt|L5": {
+   "univ": 10831,
+   "named": 935,
+   "coefun": 276,
+   "nothead": 1397,
+   "funtyped": 794,
+   "scmdb": 657,
+   "at": 37
+  },
+  "stmt|L6": {
+   "univ": 394580,
+   "at": 300828,
+   "scmdb": 219817,
+   "coefun": 2345,
+   "nothead": 8957,
+   "funtyped": 10045,
+   "arrows": 2695,
+   "maxrun": 99,
+   "sortmax": 1006
+  }
+ },
+ "span_kinds": {
+  "sig|bvar|null": 6533251,
+  "sig|head|const": 3445396,
+  "sig|head_abbrev|const": 20,
+  "sig|label|null": 53434,
+  "sig|node|null": 3836752,
+  "sig|notation|const": 477385,
+  "sig|other|null": 345,
+  "stmt|bvar|null": 4199768,
+  "stmt|head|const": 1872988,
+  "stmt|label|null": 4403,
+  "stmt|node|null": 2656497,
+  "stmt|notation|const": 752473,
+  "stmt|other|null": 523
+ },
+ "accepted_with_zero_const_spans": {
+  "sig|L0": 1224,
+  "stmt|L0": 6
+ },
+ "nonempty_text": {
+  "sig": 171024,
+  "stmt": 186751
+ },
+ "locals": {
+  "spans": 10644137,
+  "canonical": 9094923,
+  "scmdb": 1549214
+ },
+ "locals_other_examples": [],
+ "scmdb_prefixes": [
+  [
+   "inst",
+   1298158
+  ],
+  [
+   "x",
+   250874
+  ],
+  [
+   "inst'",
+   182
+  ]
+ ],
+ "scmdb_examples": [
+  [
+   142,
+   "sig",
+   1,
+   "alpha",
+   "{x₀ : Type u_1} {x₁ : Type u_2} {x₂ : MeasurableSpace x₀}\n  [MeasurableSpace x₁] {x₃ x₄ : MeasureTheory.Measure x₀} (h₀ : x₃ = x₄) (x₅ x₆ : x₀ → x₁)\n  (h₁ : x₅ = x₆) (h₂ : AEMeasurable x₅ x₃) (x₇ x₈ : x₀) :\n  x₇ = x₈ →\n    AEMeasurable.mk x₅ h₂ x₇ =\n      AEMeasurable.mk x₆\n        (Eq.ndrec (motive := fun {x_scmdb1 : MeasureTheory.Measure x₀} ↦ AEMeasurable x₆ x_scmdb1)\n          (Eq.ndrec (a := "
+  ],
+  [
+   274,
+   "stmt",
+   1,
+   "alpha_norm",
+   "{x₀ : Type u_1} {x₁ : Type u_2} [Zero x₁] :\n  Function.Surjective (α := AList.{u_1, u_2} fun (x_scmdb0 : x₀) ↦ x₁) (β := x₀ →₀ x₁)\n    AList.lookupFinsupp"
+  ],
+  [
+   306,
+   "sig",
+   1,
+   "alpha_norm",
+   "{x₀ : Type u} {x₁ : x₀ → Type v} (x₂ x₃ : List (Sigma x₁)) (h₀ : x₂ = x₃)\n  (h₁ : List.NodupKeys (β := x₁) x₂) :\n  AList.mk (β := x₁) x₂ h₁ =\n    AList.mk (β := x₁) x₃\n      (Eq.ndrec (motive := fun (x_scmdb0 : List (Sigma x₁)) ↦ List.NodupKeys (β := x₁) x_scmdb0) h₁\n        h₀)"
+  ],
+  [
+   540,
+   "sig",
+   1,
+   "alpha",
+   "{x₀ : Type u_5} {x₁ : Type u_6} [Semiring x₀] [Semiring x₁]\n  [PartialOrder x₁] (x₂ x₃ : x₀ →ₙ* x₁) (h₀ : x₂ = x₃) (h₁ : ∀ (x₄ : x₀), 0 ≤ MulHom.toFun x₂ x₄)\n  (h₂ : ∀ (x₅ : x₀), MulHom.toFun x₂ x₅ = 0 ↔ x₅ = 0)\n  (h₃ : ∀ (x₆ x₇ : x₀), MulHom.toFun x₂ (x₆ + x₇) ≤ MulHom.toFun x₂ x₆ + MulHom.toFun x₂ x₇) :\n  { toMulHom := x₂, nonneg' := h₁, eq_zero' := h₂, add_le' := h₃ : AbsoluteValue x₀ x₁ } =\n  "
+  ],
+  [
+   1008,
+   "sig",
+   6,
+   "alpha",
+   "{x₀ : Type u_1}\n  [inst_scmdb0 : CategoryTheory.Category.{v_1, u_1} x₀] {x₁ : Type u_2}\n  [inst_scmdb1 : Monoid.{u_2} x₁] {x₂ x₃ : @Action.{v_1, u_1, u_2} x₀ inst_scmdb0 x₁ inst_scmdb1}\n  (x₄ :\n    @Quiver.Hom.{v_1, max (max u_1 u_2) v_1} (@Action.{v_1, u_1, u_2} x₀ inst_scmdb0 x₁ inst_scmdb1)\n      (@CategoryTheory.CategoryStruct.toQuiver.{v_1, max (max u_1 u_2) v_1}\n        (@Action.{v_1, u_1, u"
+  ],
+  [
+   1009,
+   "sig",
+   6,
+   "alpha",
+   "{x₀ : Type u_1}\n  [inst_scmdb0 : CategoryTheory.Category.{v_1, u_1} x₀] {x₁ : Type u_2}\n  [inst_scmdb1 : Monoid.{u_2} x₁] (x₂ : @Action.{v_1, u_1, u_2} x₀ inst_scmdb0 x₁ inst_scmdb1)\n  {x₃ x₄ : CategoryTheory.SingleObj.{u_2} x₁}\n  (x₅ :\n    @Quiver.Hom.{u_2, 0} (CategoryTheory.SingleObj.{u_2} x₁)\n      (@CategoryTheory.CategoryStruct.toQuiver.{u_2, 0} (CategoryTheory.SingleObj.{u_2} x₁)\n        (@"
+  ],
+  [
+   1040,
+   "sig",
+   6,
+   "alpha",
+   "{x₀ : Type u_1}\n  [inst_scmdb0 : CategoryTheory.Category.{v_1, u_1} x₀] {x₁ : Type u_2}\n  [inst_scmdb1 : Monoid.{u_2} x₁]\n  {x₂ x₃ :\n    @CategoryTheory.Functor.{u_2, v_1, 0, u_1} (CategoryTheory.SingleObj.{u_2} x₁)\n      (@CategoryTheory.SingleObj.category.{u_2} x₁ inst_scmdb1) x₀ inst_scmdb0}\n  (x₄ :\n    @Quiver.Hom.{v_1, max (max u_1 u_2) v_1}\n      (@CategoryTheory.Functor.{u_2, v_1, 0, u_1} ("
+  ],
+  [
+   1068,
+   "sig",
+   1,
+   "alpha",
+   "{x₀ : Type u_1} [CategoryTheory.Category.{v_1, u_1} x₀]\n  {x₁ : Type u_2} [Monoid x₁] {x₂ x₃ : Action.{v_1, u_1, u_2} x₀ x₁}\n  (x₄ x₅ : Action.V x₂ ⟶ Action.V x₃) (h₀ : x₄ = x₅)\n  (h₁ :\n    ∀ (x₆ : x₁),\n      Eq.{v_1 + 1} (α := Action.V x₂ ⟶ Action.V x₃)\n        ((Action.ρ x₂) x₆ ≫ x₄ : Action.V x₂ ⟶ Action.V x₃)\n        (x₄ ≫ (Action.ρ x₃) x₆ : Action.V x₂ ⟶ Action.V x₃)) :\n  { hom := x₄, comm :="
+  ],
+  [
+   1097,
+   "sig",
+   6,
+   "alpha",
+   "{x₀ : Type u_1}\n  [inst_scmdb0 : CategoryTheory.Category.{v_1, u_1} x₀] {x₁ : Type u_2}\n  [inst_scmdb1 : Monoid.{u_2} x₁]\n  [inst_scmdb2 : @CategoryTheory.MonoidalCategory.{v_1, u_1} x₀ inst_scmdb0]\n  (x₂ x₃ x₄ : @Action.{v_1, u_1, u_2} x₀ inst_scmdb0 x₁ inst_scmdb1) :\n  @Eq.{v_1 + 1}\n    (@Quiver.Hom.{v_1, u_1} x₀\n      (@CategoryTheory.CategoryStruct.toQuiver.{v_1, u_1} x₀\n        (@CategoryTheo"
+  ],
+  [
+   1098,
+   "sig",
+   6,
+   "alpha",
+   "{x₀ : Type u_1}\n  [inst_scmdb0 : CategoryTheory.Category.{v_1, u_1} x₀] {x₁ : Type u_2}\n  [inst_scmdb1 : Monoid.{u_2} x₁]\n  [inst_scmdb2 : @CategoryTheory.MonoidalCategory.{v_1, u_1} x₀ inst_scmdb0]\n  (x₂ x₃ x₄ : @Action.{v_1, u_1, u_2} x₀ inst_scmdb0 x₁ inst_scmdb1) :\n  @Eq.{v_1 + 1}\n    (@Quiver.Hom.{v_1, u_1} x₀\n      (@CategoryTheory.CategoryStruct.toQuiver.{v_1, u_1} x₀\n        (@CategoryTheo"
+  ],
+  [
+   1109,
+   "sig",
+   6,
+   "alpha",
+   "(x₀ : Type u) [inst_scmdb0 : Monoid.{u} x₀]\n  (x₁ : Nat) :\n  @Eq.{u + 1}\n    (@Quiver.Hom.{u, u + 1} (Type u)\n      (@CategoryTheory.CategoryStruct.toQuiver.{u, u + 1} (Type u)\n        (@CategoryTheory.Category.toCategoryStruct.{u, u + 1} (Type u) CategoryTheory.types.{u}))\n      (@Action.V.{u, u + 1, u} (Type u) CategoryTheory.types.{u} x₀ inst_scmdb0\n        (@Action.diagonal.{u} x₀ inst_scmdb0\n"
+  ],
+  [
+   1110,
+   "sig",
+   6,
+   "alpha",
+   "(x₀ : Type u) [inst_scmdb0 : Monoid.{u} x₀]\n  (x₁ : Nat) :\n  @Eq.{u + 1}\n    (@Quiver.Hom.{u, u + 1} (Type u)\n      (@CategoryTheory.CategoryStruct.toQuiver.{u, u + 1} (Type u)\n        (@CategoryTheory.Category.toCategoryStruct.{u, u + 1} (Type u) CategoryTheory.types.{u}))\n      (@Action.V.{u, u + 1, u} (Type u) CategoryTheory.types.{u} x₀ inst_scmdb0\n        (@CategoryTheory.MonoidalCategoryStru"
+  ],
+  [
+   1118,
+   "sig",
+   6,
+   "alpha",
+   "(x₀ : Type u) [inst_scmdb0 : Group.{u} x₀]\n  (x₁ : Nat) :\n  @Eq.{u + 1}\n    (@CategoryTheory.Iso.{u, u + 1}\n      (@Action.{u, u + 1, u} (Type u) CategoryTheory.types.{u} x₀\n        (@DivInvMonoid.toMonoid.{u} x₀ (@Group.toDivInvMonoid.{u} x₀ inst_scmdb0)))\n      (@Action.instCategory.{u, u + 1, u} (Type u) CategoryTheory.types.{u} x₀\n        (@DivInvMonoid.toMonoid.{u} x₀ (@Group.toDivInvMonoid.{"
+  ],
+  [
+   1121,
+   "stmt",
+   4,
+   "defeq_inst",
+   "{x₀ : Type u} [Group.{u} x₀] {x₁ : ℕ}\n  (x₂ : x₀) (x₃ : Fin x₁ → x₀) :\n  Eq.{u + 1}\n    (DFunLike.coe.{u + 1, u + 1, u + 1} (β :=\n      fun\n        (x_scmdb1 :\n          CategoryTheory.MonoidalCategoryStruct.tensorObj.{u, u + 1} (𝒞 := CategoryTheory.types.{u})\n            (Action.V.{u, u + 1, u} (Action.leftRegular.{u} x₀)) (Fin x₁ → x₀)) ↦\n      Action.V.{u, u + 1, u}\n        (Action.diagonal.{u}"
+  ],
+  [
+   1127,
+   "sig",
+   6,
+   "alpha",
+   "(x₀ : Type u_1)\n  [inst_scmdb0 : CategoryTheory.Category.{v_1, u_1} x₀] (x₁ : Type u_2)\n  [inst_scmdb1 : Monoid.{u_2} x₁] {x₂ x₃ : @Action.{v_1, u_1, u_2} x₀ inst_scmdb0 x₁ inst_scmdb1}\n  (x₄ :\n    @Quiver.Hom.{v_1, max (max u_1 u_2) v_1} (@Action.{v_1, u_1, u_2} x₀ inst_scmdb0 x₁ inst_scmdb1)\n      (@CategoryTheory.CategoryStruct.toQuiver.{v_1, max (max u_1 u_2) v_1}\n        (@Action.{v_1, u_1, u"
+  ],
+  [
+   1304,
+   "stmt",
+   1,
+   "defeq_inst",
+   "{x₀ : Type u_1}\n  [CategoryTheory.Category.{v_1, u_1} x₀] {x₁ : x₀ → x₀ → Type u_2} {x₂ : x₀ → Type u_3}\n  [(x₃ x₄ : x₀) → FunLike.{u_2 + 1, u_3 + 1, u_3 + 1} (x₁ x₃ x₄) (x₂ x₃) (x₂ x₄)]\n  [CategoryTheory.ConcreteCategory.{u_3, v_1, u_1, u_2} x₀ x₁ (CC := x₂)]\n  [CategoryTheory.HasForget₂.{u_3, v_1, u_1, u_2, u_3, u_3 + 1, u_3} x₀ (FC := x₁) (CC := x₂) TopCat\n      (FD := fun (x_scmdb0 x_scmdb1 : "
+  ],
+  [
+   1318,
+   "sig",
+   6,
+   "alpha",
+   "{x₀ : Type u_1}\n  [inst_scmdb0 : CategoryTheory.Category.{v_1, u_1} x₀] {x₁ : Type u_2}\n  [inst_scmdb1 : Monoid.{u_2} x₁]\n  [inst_scmdb2 : @CategoryTheory.MonoidalCategory.{v_1, u_1} x₀ inst_scmdb0]\n  (x₂ : @Action.{v_1, u_1, u_2} x₀ inst_scmdb0 x₁ inst_scmdb1) :\n  @Eq.{v_1 + 1}\n    (@Quiver.Hom.{v_1, u_1} x₀\n      (@CategoryTheory.CategoryStruct.toQuiver.{v_1, u_1} x₀\n        (@CategoryTheory.Cat"
+  ],
+  [
+   1319,
+   "sig",
+   6,
+   "alpha",
+   "{x₀ : Type u_1}\n  [inst_scmdb0 : CategoryTheory.Category.{v_1, u_1} x₀] {x₁ : Type u_2}\n  [inst_scmdb1 : Monoid.{u_2} x₁]\n  [inst_scmdb2 : @CategoryTheory.MonoidalCategory.{v_1, u_1} x₀ inst_scmdb0]\n  (x₂ : @Action.{v_1, u_1, u_2} x₀ inst_scmdb0 x₁ inst_scmdb1) :\n  @Eq.{v_1 + 1}\n    (@Quiver.Hom.{v_1, u_1} x₀\n      (@CategoryTheory.CategoryStruct.toQuiver.{v_1, u_1} x₀\n        (@CategoryTheory.Cat"
+  ],
+  [
+   1331,
+   "sig",
+   0,
+   "alpha_univ",
+   "{x₀ : Type u_1} [CategoryTheory.Category x₀] {x₁ : Type u_2}\n  [Monoid x₁] {x₂ x₃ : Action x₀ x₁} (x₄ x₅ : Action.V x₂ ≅ Action.V x₃) (h₀ : x₄ = x₅)\n  (h₁ :\n    ∀ (x₆ : x₁),\n      (Action.ρ x₂) x₆ ≫ CategoryTheory.Iso.hom x₄ = CategoryTheory.Iso.hom x₄ ≫ (Action.ρ x₃) x₆) :\n  Action.mkIso x₄ h₁ =\n    Action.mkIso x₅\n      (Eq.ndrec (motive := fun (x_scmdb2 : Action.V x₂ ≅ Action.V x₃) ↦\n        ∀ "
+  ],
+  [
+   1370,
+   "sig",
+   6,
+   "alpha",
+   "(x₀ : Type u_1)\n  [inst_scmdb0 : CategoryTheory.Category.{v_1, u_1} x₀] {x₁ : Type u_3} {x₂ : Type u_4}\n  [inst_scmdb1 : Monoid.{u_3} x₁] [inst_scmdb2 : Monoid.{u_4} x₂]\n  {x₃ x₄ :\n    @MonoidHom.{u_3, u_4} x₁ x₂\n      (@MulOneClass.toMulOne.{u_3} x₁ (@Monoid.toMulOneClass.{u_3} x₁ inst_scmdb1))\n      (@MulOneClass.toMulOne.{u_4} x₂ (@Monoid.toMulOneClass.{u_4} x₂ inst_scmdb2))}\n  (h₀ :\n    @Eq.{m"
+  ],
+  [
+   1371,
+   "sig",
+   6,
+   "alpha",
+   "(x₀ : Type u_1)\n  [inst_scmdb0 : CategoryTheory.Category.{v_1, u_1} x₀] {x₁ : Type u_3} {x₂ : Type u_4}\n  [inst_scmdb1 : Monoid.{u_3} x₁] [inst_scmdb2 : Monoid.{u_4} x₂]\n  {x₃ x₄ :\n    @MonoidHom.{u_3, u_4} x₁ x₂\n      (@MulOneClass.toMulOne.{u_3} x₁ (@Monoid.toMulOneClass.{u_3} x₁ inst_scmdb1))\n      (@MulOneClass.toMulOne.{u_4} x₂ (@Monoid.toMulOneClass.{u_4} x₂ inst_scmdb2))}\n  (h₀ :\n    @Eq.{m"
+  ],
+  [
+   1387,
+   "sig",
+   6,
+   "alpha",
+   "(x₀ : Type u_1)\n  [inst_scmdb0 : CategoryTheory.Category.{v_1, u_1} x₀] {x₁ : Type u_3} {x₂ : Type u_4}\n  [inst_scmdb1 : Monoid.{u_3} x₁] [inst_scmdb2 : Monoid.{u_4} x₂]\n  (x₃ :\n    @MonoidHom.{u_3, u_4} x₁ x₂\n      (@MulOneClass.toMulOne.{u_3} x₁ (@Monoid.toMulOneClass.{u_3} x₁ inst_scmdb1))\n      (@MulOneClass.toMulOne.{u_4} x₂ (@Monoid.toMulOneClass.{u_4} x₂ inst_scmdb2)))\n  {x₄ x₅ : @Action.{v"
+  ],
+  [
+   1389,
+   "sig",
+   6,
+   "alpha",
+   "(x₀ : Type u_1)\n  [inst_scmdb0 : CategoryTheory.Category.{v_1, u_1} x₀] {x₁ : Type u_3} {x₂ : Type u_4}\n  [inst_scmdb1 : Monoid.{u_3} x₁] [inst_scmdb2 : Monoid.{u_4} x₂]\n  (x₃ :\n    @MonoidHom.{u_3, u_4} x₁ x₂\n      (@MulOneClass.toMulOne.{u_3} x₁ (@Monoid.toMulOneClass.{u_3} x₁ inst_scmdb1))\n      (@MulOneClass.toMulOne.{u_4} x₂ (@Monoid.toMulOneClass.{u_4} x₂ inst_scmdb2)))\n  (x₄ : @Action.{v_1,"
+  ],
+  [
+   1391,
+   "stmt",
+   6,
+   "alpha",
+   "{x₀ : Type u_1}\n  [inst_scmdb0 : CategoryTheory.Category.{v_1, u_1} x₀]\n  [inst_scmdb1 : @CategoryTheory.MonoidalCategory.{v_1, u_1} x₀ inst_scmdb0] {x₁ : Type u_3}\n  [inst_scmdb2 : Group.{u_3} x₁]\n  (x₂ :\n    @Action.{v_1, u_1, u_3} x₀ inst_scmdb0 x₁\n      (@DivInvMonoid.toMonoid.{u_3} x₁ (@Group.toDivInvMonoid.{u_3} x₁ inst_scmdb2)))\n  [inst_scmdb3 : @CategoryTheory.RightRigidCategory.{v_1, u_1}"
+  ],
+  [
+   1392,
+   "sig",
+   6,
+   "alpha",
+   "{x₀ : Type u_1}\n  [inst_scmdb0 : CategoryTheory.Category.{v_1, u_1} x₀] {x₁ : Type u_2}\n  [inst_scmdb1 : Monoid.{u_2} x₁]\n  [inst_scmdb2 : @CategoryTheory.MonoidalCategory.{v_1, u_1} x₀ inst_scmdb0]\n  (x₂ : @Action.{v_1, u_1, u_2} x₀ inst_scmdb0 x₁ inst_scmdb1) :\n  @Eq.{v_1 + 1}\n    (@Quiver.Hom.{v_1, u_1} x₀\n      (@CategoryTheory.CategoryStruct.toQuiver.{v_1, u_1} x₀\n        (@CategoryTheory.Cat"
+  ],
+  [
+   1393,
+   "sig",
+   6,
+   "alpha",
+   "{x₀ : Type u_1}\n  [inst_scmdb0 : CategoryTheory.Category.{v_1, u_1} x₀] {x₁ : Type u_2}\n  [inst_scmdb1 : Monoid.{u_2} x₁]\n  [inst_scmdb2 : @CategoryTheory.MonoidalCategory.{v_1, u_1} x₀ inst_scmdb0]\n  (x₂ : @Action.{v_1, u_1, u_2} x₀ inst_scmdb0 x₁ inst_scmdb1) :\n  @Eq.{v_1 + 1}\n    (@Quiver.Hom.{v_1, u_1} x₀\n      (@CategoryTheory.CategoryStruct.toQuiver.{v_1, u_1} x₀\n        (@CategoryTheory.Cat"
+  ],
+  [
+   1396,
+   "stmt",
+   6,
+   "alpha",
+   "{x₀ : Type u_1}\n  [inst_scmdb0 : CategoryTheory.Category.{v_1, u_1} x₀] {x₁ : Type u_2}\n  [inst_scmdb1 : Monoid.{u_2} x₁]\n  [inst_scmdb2 : @CategoryTheory.Preadditive.{v_1, u_1} x₀ inst_scmdb0]\n  {x₂ x₃ : @Action.{v_1, u_1, u_2} x₀ inst_scmdb0 x₁ inst_scmdb1} {x₄ : Type u_3}\n  (x₅ :\n    x₄ →\n      @Quiver.Hom.{v_1, max (max u_1 u_2) v_1}\n        (@Action.{v_1, u_1, u_2} x₀ inst_scmdb0 x₁ inst_scmd"
+  ],
+  [
+   1397,
+   "sig",
+   6,
+   "alpha",
+   "{x₀ : Type u_1}\n  [inst_scmdb0 : CategoryTheory.Category.{v_1, u_1} x₀] {x₁ : Type u_2}\n  [inst_scmdb1 : Monoid.{u_2} x₁]\n  [inst_scmdb2 : @CategoryTheory.MonoidalCategory.{v_1, u_1} x₀ inst_scmdb0]\n  {x₂ x₃ x₄ x₅ : @Action.{v_1, u_1, u_2} x₀ inst_scmdb0 x₁ inst_scmdb1}\n  (x₆ :\n    @Quiver.Hom.{v_1, max (max u_2 u_1) v_1} (@Action.{v_1, u_1, u_2} x₀ inst_scmdb0 x₁ inst_scmdb1)\n      (@CategoryTheo"
+  ],
+  [
+   1402,
+   "stmt",
+   6,
+   "alpha",
+   "{x₀ : Type u_1}\n  [inst_scmdb0 : CategoryTheory.Category.{v_1, u_1} x₀] {x₁ : Type u_2}\n  [inst_scmdb1 : Monoid.{u_2} x₁]\n  [inst_scmdb2 : @CategoryTheory.MonoidalCategory.{v_1, u_1} x₀ inst_scmdb0] {x₂ : x₁} :\n  @Eq.{v_1 + 1}\n    (@CategoryTheory.End.{v_1, u_1} x₀\n      (@CategoryTheory.Category.toCategoryStruct.{v_1, u_1} x₀ inst_scmdb0)\n      (@CategoryTheory.MonoidalCategoryStruct.tensorUnit.{"
+  ],
+  [
+   1403,
+   "stmt",
+   6,
+   "alpha",
+   "{x₀ : Type u_1}\n  [inst_scmdb0 : CategoryTheory.Category.{v_1, u_1} x₀] {x₁ : Type u_2}\n  [inst_scmdb1 : Monoid.{u_2} x₁]\n  [inst_scmdb2 : @CategoryTheory.MonoidalCategory.{v_1, u_1} x₀ inst_scmdb0]\n  {x₂ x₃ : @Action.{v_1, u_1, u_2} x₀ inst_scmdb0 x₁ inst_scmdb1} {x₄ : x₁} :\n  @Eq.{v_1 + 1}\n    (@CategoryTheory.End.{v_1, u_1} x₀\n      (@CategoryTheory.Category.toCategoryStruct.{v_1, u_1} x₀ inst_"
+  ],
+  [
+   1407,
+   "sig",
+   6,
+   "alpha",
+   "{x₀ : Type u_1}\n  [inst_scmdb0 : CategoryTheory.Category.{v_1, u_1} x₀] (x₁ : Type u_2)\n  [inst_scmdb1 : Monoid.{u_2} x₁] (x₂ : x₀) :\n  @Eq.{max (u_2 + 1) (v_1 + 1)}\n    (@MonoidHom.{u_2, v_1} x₁\n      (@CategoryTheory.End.{v_1, u_1} x₀\n        (@CategoryTheory.Category.toCategoryStruct.{v_1, u_1} x₀ inst_scmdb0) x₂)\n      (@MulOneClass.toMulOne.{u_2} x₁ (@Monoid.toMulOneClass.{u_2} x₁ inst_scmdb1"
+  ],
+  [
+   1408,
+   "sig",
+   6,
+   "alpha",
+   "{x₀ : Type u_1}\n  [inst_scmdb0 : CategoryTheory.Category.{v_1, u_1} x₀] {x₁ : Type u_2}\n  [inst_scmdb1 : Monoid.{u_2} x₁]\n  [inst_scmdb2 : @CategoryTheory.MonoidalCategory.{v_1, u_1} x₀ inst_scmdb0]\n  (x₂ : @Action.{v_1, u_1, u_2} x₀ inst_scmdb0 x₁ inst_scmdb1)\n  {x₃ x₄ : @Action.{v_1, u_1, u_2} x₀ inst_scmdb0 x₁ inst_scmdb1}\n  (x₅ :\n    @Quiver.Hom.{v_1, max (max u_2 u_1) v_1} (@Action.{v_1, u_1,"
+  ],
+  [
+   1409,
+   "sig",
+   6,
+   "alpha",
+   "{x₀ : Type u_1}\n  [inst_scmdb0 : CategoryTheory.Category.{v_1, u_1} x₀] {x₁ : Type u_2}\n  [inst_scmdb1 : Monoid.{u_2} x₁]\n  [inst_scmdb2 : @CategoryTheory.MonoidalCategory.{v_1, u_1} x₀ inst_scmdb0]\n  {x₂ x₃ : @Action.{v_1, u_1, u_2} x₀ inst_scmdb0 x₁ inst_scmdb1}\n  (x₄ :\n    @Quiver.Hom.{v_1, max (max u_2 u_1) v_1} (@Action.{v_1, u_1, u_2} x₀ inst_scmdb0 x₁ inst_scmdb1)\n      (@CategoryTheory.Cat"
+  ],
+  [
+   1447,
+   "sig",
+   4,
+   "alpha_norm",
+   "(x₀ : Type u_1) [AddGroup.{u_1} x₀] {x₁ : Type u_2}\n  [AddAction.{u_1, u_2} x₀ x₁] (x₂ : x₁) :\n  Eq.{u_2 + 1} (α := Set.{u_2} x₁)\n    (Subtype.val.{u_2 + 1} (p := fun (x_scmdb0 : Set.{u_2} x₁) ↦\n      Membership.mem.{u_2, u_2} x_scmdb0 x₂ ∧ AddAction.IsBlock.{u_1, u_2} x₀ x_scmdb0)\n      Bot.bot.{u_2})\n    (Singleton.singleton.{u_2, u_2} x₂)"
+  ],
+  [
+   1489,
+   "sig",
+   1,
+   "defeq_inst",
+   "{x₀ : Type u_1} [AddGroup x₀] {x₁ : Type u_2}\n  [AddAction x₀ x₁] {x₂ : Set x₁} {x₃ : SubAddAction x₀ x₁} (h₀ : AddAction.IsBlock x₀ x₂) :\n  AddAction.IsBlock x₀ (X := ↥x₃) (Subtype.val (p := fun (x_scmdb0 : x₁) ↦ x_scmdb0 ∈ x₃) ⁻¹' x₂)"
+  ],
+  [
+   1660,
+   "sig",
+   1,
+   "alpha_norm",
+   "{x₀ : Type u} {x₁ : Type v} [AddGroup x₀]\n  [AddAction x₀ x₁] (x₂ : AddSubgroup x₀) (x₃ : Quotient (AddAction.orbitRel x₀ x₁)) :\n  AddAction.orbitRel.Quotient.{u, v} ↥x₂ ↑(AddAction.orbitRel.Quotient.orbit x₃) ≃\n    Quotient (α := { x_scmdb0 : x₁ // x_scmdb0 ∈ Quotient.mk (AddAction.orbitRel x₀ x₁) ⁻¹' {x₃} })\n      (Setoid.comap\n        (Subtype.val (p := fun (x_scmdb0 : x₁) ↦\n          x_scmdb0 "
+  ],
+  [
+   1750,
+   "sig",
+   5,
+   "alpha",
+   "{x₀ : Type u_1}\n  [AddGroup.{u_1} x₀] {x₁ : Type u_2} [AddAction.{u_1, u_2} x₀ x₁] :\n  Iff\n    (AddAction.IsPreprimitive.{u_1, u_2}\n      (Subtype.{u_1 + 1} fun (x₂ : x₀) ↦\n        Membership.mem.{u_1, u_1} (γ := AddSubgroup.{u_1} x₀)\n          (fixingAddSubgroup.{u_1, u_2} x₀ (α := x₁) EmptyCollection.emptyCollection.{u_2}) x₂)\n      (Subtype.{u_2 + 1} fun (x₃ : x₁) ↦\n        Membership.mem.{u_2,"
+  ],
+  [
+   1857,
+   "sig",
+   5,
+   "alpha",
+   "{x₀ : Type u_1} {x₁ : Type u_2}\n  [AddGroup.{u_1} x₀] [AddAction.{u_1, u_2} x₀ x₁] {x₂ : AddSubgroup.{u_1} x₀}\n  {x₃ : AddAction.orbitRel.Quotient.{u_1, u_2} x₀ x₁}\n  {x₄ x₅ : Set.Elem.{u_2} (AddAction.orbitRel.Quotient.orbit.{u_1, u_2} x₃)} :\n  Iff\n    (Eq.{u_2 + 1} (α :=\n      Quotient.{u_2 + 1} (α := Set.Elem.{u_2} (AddAction.orbitRel.Quotient.orbit.{u_1, u_2} x₃))\n        (AddAction.orbitRel.{"
+  ],
+  [
+   1886,
+   "sig",
+   1,
+   "alpha",
+   "{x₀ : Type u_3} {x₁ : Type u_4} [AddGroup x₀]\n  (x₂ : x₀) [AddAction x₀ x₁] (x₃ : x₁)\n  (x₄ : ZMod (Function.minimalPeriod (fun (x₅ : x₁) ↦ x₂ +ᵥ x₅) x₃)) :\n  (Equiv.symm (AddAction.orbitZMultiplesEquiv x₂ x₃)) x₄ =\n    HVAdd.hVAdd (β := ↑(AddAction.orbit.{u_3, u_4} (↥(AddSubgroup.zmultiples x₂)) x₃))\n      (HSMul.hSMul (α := ℤ) (β := ↥(AddSubgroup.zmultiples x₂)) (ZMod.cast x₄)\n        (⟨x₂, AddS"
+  ],
+  [
+   1887,
+   "stmt",
+   1,
+   "alpha",
+   "{x₀ : Type u_5} {x₁ : Type u_6} [AddGroup x₀]\n  (x₂ : x₀) [AddAction x₀ x₁] (x₃ : x₁) (x₄ : ℤ) :\n  (Equiv.symm (AddAction.orbitZMultiplesEquiv x₂ x₃)) ↑x₄ =\n    HVAdd.hVAdd (β := ↑(AddAction.orbit.{u_5, u_6} (↥(AddSubgroup.zmultiples x₂)) x₃))\n      (HSMul.hSMul (β := ↥(AddSubgroup.zmultiples x₂)) x₄\n        (⟨x₂, AddSubgroup.mem_zmultiples x₂⟩ : ↥(AddSubgroup.zmultiples x₂)))\n      (⟨x₃, AddActio"
+  ]
+ ],
+ "local_name_reused_by_distinct_locals": {
+  "sig": 2682,
+  "stmt": 2292
+ },
+ "canonical_order_violations": {
+  "stmt": 125,
+  "sig": 35
+ },
+ "canonical_order_examples": [
+  [
+   25576,
+   "stmt",
+   0,
+   [
+    "x₀",
+    "x₁",
+    "x₂",
+    "x₃",
+    "x₄",
+    "x₅",
+    "x₆",
+    "h₀",
+    "x₇",
+    "x₈",
+    "x₉",
+    "x₁₁"
+   ],
+   "{x₀ : Type u_1} {x₁ : Type u_2}\n  [CommRing x₀] [CommRing x₁] [Algebra x₀ x₁] (x₂ : Type u_4) [DecidableEq x₂]\n  (x₃ : Module.Basis x₂ x₀ x₁) (x₄ : x₂ →₀ x₁) (x₅ : x₁) (x₆ : x₂ → x₂ →₀ x₀)\n  (h₀ : x₆ = fun (x₇ : x₂) ↦ (Module.Basis.repr x₃) (x₃ x₇ * x₅)) :\n  (1 ⊗ₜ[x₀] x₅ * Finsupp.sum x₄ fun (x₈ : x"
+  ],
+  [
+   37313,
+   "stmt",
+   3,
+   [
+    "x₀",
+    "x₁",
+    "x₂",
+    "x₃",
+    "x₄",
+    "x₅",
+    "x₆",
+    "x₇",
+    "x₈",
+    "x₁₀",
+    "x_scmdb1",
+    "x_scmdb0"
+   ],
+   "{x₀ : Type u_1} [Semiring.{u_1} x₀]\n  {x₁ : Type u_2} [AddCommMonoid.{u_2} x₁] [Module.{u_1, u_2} x₀ x₁] {x₂ : Type u_7}\n  {x₃ : Type u_10} {x₄ : x₃ → Type u_11} [(x₅ : x₃) → AddCommMonoid.{u_11} (x₄ x₅)]\n  [(x₆ : x₃) → Module.{u_1, u_11} x₀ (x₄ x₆)]\n  (x₇ : (x₈ : x₃) → AlternatingMap.{u_1, u_2, u_1"
+  ],
+  [
+   38312,
+   "stmt",
+   0,
+   [
+    "x₀",
+    "x₁",
+    "x₂",
+    "x₃",
+    "x₄",
+    "h₀",
+    "x₅",
+    "h₁",
+    "h₂",
+    "x₆",
+    "x₇",
+    "x₉"
+   ],
+   "{x₀ : Type u_1} {x₁ : Type u_2} [MeasurableSpace x₀]\n  {x₂ : MeasureTheory.Measure x₀} [NormedAddCommGroup x₁] [NormedSpace ℝ x₁] {x₃ : ℕ → Set x₀}\n  {x₄ : x₀ → x₁} (h₀ : ∀ (x₅ : ℕ), MeasurableSet (x₃ x₅)) (h₁ : Antitone x₃)\n  (h₂ : MeasureTheory.IntegrableOn x₄ (x₃ 0) x₂) :\n  Filter.Tendsto (fun (x"
+  ],
+  [
+   52082,
+   "stmt",
+   0,
+   [
+    "x₀",
+    "x₁",
+    "x₂",
+    "x₃",
+    "x₄",
+    "x₅",
+    "x₆",
+    "x₈",
+    "x₇",
+    "x₉",
+    "x₁₀"
+   ],
+   "{x₀ : Type u_1} {x₁ : BoxIntegral.Box x₀}\n  {x₂ : Type u_2} [AddCommMonoid x₂] (x₃ : BoxIntegral.Prepartition x₁)\n  (x₄ : (x₅ : BoxIntegral.Box x₀) → BoxIntegral.Prepartition x₅) (x₆ : BoxIntegral.Box x₀ → x₂) :\n  ∑\n      x₈ ∈\n        Finset.biUnion (BoxIntegral.Prepartition.boxes x₃) fun (x₇ : BoxI"
+  ],
+  [
+   52084,
+   "stmt",
+   0,
+   [
+    "x₀",
+    "x₁",
+    "x₂",
+    "x₃",
+    "x₄",
+    "x₅",
+    "x₆",
+    "x₇",
+    "x₉",
+    "x₈",
+    "x₁₀"
+   ],
+   "{x₀ : Type u_1} {x₁ : BoxIntegral.Box x₀}\n  {x₂ : Type u_2} {x₃ : Type u_3} [AddCommMonoid x₃] (x₄ : BoxIntegral.Prepartition x₁)\n  (x₅ : BoxIntegral.Box x₀ → x₂) (x₆ : BoxIntegral.Box x₀ → x₃) :\n  ∑ x₇ ∈ Finset.image x₅ (BoxIntegral.Prepartition.boxes x₄),\n      ∑\n        x₉ ∈\n          BoxIntegral"
+  ],
+  [
+   82612,
+   "sig",
+   1,
+   [
+    "x₀",
+    "x₁",
+    "x₂",
+    "x₃",
+    "x_scmdb0",
+    "x_scmdb1",
+    "x_scmdb0",
+    "x_scmdb0",
+    "x₆",
+    "x₇",
+    "x₈",
+    "x₉"
+   ],
+   "{x₀ : Type u_1}\n  [CategoryTheory.Category.{v, u_1} x₀] [CategoryTheory.Preadditive.{v, u_1} x₀]\n  [CategoryTheory.Limits.HasFiniteBiproducts.{v, u_1} x₀] {x₁ : Type} [Finite x₁]\n  (x₂ : x₁ → CategoryTheory.Idempotents.Karoubi.{v, u_1} x₀) (x₃ : x₁) :\n  Eq (α :=\n    CategoryTheory.Idempotents.Karoub"
+  ],
+  [
+   82613,
+   "sig",
+   1,
+   [
+    "x₀",
+    "x₁",
+    "x₂",
+    "x₃",
+    "x_scmdb0",
+    "x_scmdb1",
+    "x_scmdb0",
+    "x_scmdb0",
+    "x₆",
+    "x₇",
+    "x₈",
+    "x₉"
+   ],
+   "{x₀ : Type u_1}\n  [CategoryTheory.Category.{v, u_1} x₀] [CategoryTheory.Preadditive.{v, u_1} x₀]\n  [CategoryTheory.Limits.HasFiniteBiproducts.{v, u_1} x₀] {x₁ : Type} [Finite x₁]\n  (x₂ : x₁ → CategoryTheory.Idempotents.Karoubi.{v, u_1} x₀) (x₃ : x₁) :\n  Eq (α :=\n    CategoryTheory.Idempotents.Karoub"
+  ],
+  [
+   90126,
+   "sig",
+   1,
+   [
+    "x₀",
+    "x₁",
+    "x₂",
+    "x₃",
+    "x₄",
+    "x_scmdb0",
+    "x₇",
+    "x₅",
+    "x₆"
+   ],
+   "{x₀ : Type u}\n  [CategoryTheory.Category.{v, u} x₀] (x₁ : CategoryTheory.Limits.FormalCoproduct.{w, u} x₀)\n  {x₂ x₃ : Type t} [CategoryTheory.Limits.HasProductsOfShape.{t, u, v} x₂ x₀]\n  [CategoryTheory.Limits.HasProductsOfShape.{t, u, v} x₃ x₀] (x₄ : x₂ → x₃) :\n  Eq (α :=\n    (x_scmdb0 :\n        Ca"
+  ],
+  [
+   90165,
+   "sig",
+   1,
+   [
+    "x₀",
+    "x₁",
+    "x₂",
+    "x₃",
+    "x₄",
+    "x_scmdb0",
+    "x₇",
+    "x₅",
+    "x₆"
+   ],
+   "{x₀ : Type u}\n  [CategoryTheory.Category.{v, u} x₀] {x₁ x₂ : CategoryTheory.Limits.FormalCoproduct.{w, u} x₀}\n  (x₃ : x₁ ⟶ x₂) (x₄ : Type t) [CategoryTheory.Limits.HasProductsOfShape.{t, u, v} x₄ x₀] :\n  Eq (α :=\n    (x_scmdb0 :\n        CategoryTheory.Limits.FormalCoproduct.I\n          (CategoryTheo"
+  ],
+  [
+   111762,
+   "sig",
+   1,
+   [
+    "x₀",
+    "x₁",
+    "x₂",
+    "x₃",
+    "x₄",
+    "x_scmdb0",
+    "x_scmdb0",
+    "x_scmdb1",
+    "x_scmdb3",
+    "x_scmdb5",
+    "x_scmdb6",
+    "x_scmdb9"
+   ],
+   "{x₀ : Type w₀} {x₁ : Type w₁}\n  (x₂ : x₀ → Type u₁) [(x₃ : x₀) → CategoryTheory.Category.{v₁, u₁} (x₂ x₃)] (x₄ : x₁ ≃ x₀) :\n  Eq (α :=\n    CategoryTheory.Iso (C :=\n      CategoryTheory.Functor ((x_scmdb0 : x₀) → x₂ x_scmdb0) ((x_scmdb0 : x₀) → x₂ x_scmdb0))\n      (CategoryTheory.Functor.comp (D := ("
+  ],
+  [
+   111934,
+   "sig",
+   1,
+   [
+    "x₀",
+    "x₁",
+    "x₂",
+    "x₃",
+    "x₄",
+    "x₅",
+    "x₆",
+    "x₇",
+    "x₈",
+    "x₁₀",
+    "x₁₁",
+    "x₁₂"
+   ],
+   "{x₀ : Type w₀} (x₁ : x₀ → Type u₁)\n  [(x₂ : x₀) → CategoryTheory.Category.{v₁, u₁} (x₁ x₂)] {x₃ : Type w₀} {x₄ : x₃ → Type u₁}\n  [(x₅ : x₃) → CategoryTheory.Category.{v₁, u₁} (x₄ x₅)] (x₆ : (x₇ : x₀) → x₁ x₇)\n  {x₈ x₁₀ : (x₁₁ : x₃) → x₄ x₁₁} (x₁₂ : x₈ ⟶ x₁₀) (x₁₃ : x₀ ⊕ x₃) :\n  Eq.{v₁ + 1} (α :=\n   "
+  ],
+  [
+   123953,
+   "sig",
+   1,
+   [
+    "x₀",
+    "x₁",
+    "x₂",
+    "x₃",
+    "x₄",
+    "x₅",
+    "x₆",
+    "x₇",
+    "x₈",
+    "x_scmdb0",
+    "x₁₁",
+    "x₉"
+   ],
+   "{x₀ : Type u}\n  [CategoryTheory.Category.{v, u} x₀] {x₁ : Type w} {x₂ x₃ : x₁ → x₀}\n  (x₄ : (x₅ : x₁) → x₂ x₅ ⟶ x₃ x₅) {x₆ x₇ : x₀} (x₈ : x₇ ⟶ x₆)\n  [CategoryTheory.Limits.HasColimitsOfShape\n      (CategoryTheory.Discrete (CategoryTheory.SmallObject.FunctorObjIndex x₄ x₈)) x₀]\n  [CategoryTheory.Limi"
+  ],
+  [
+   123954,
+   "sig",
+   1,
+   [
+    "x₀",
+    "x₁",
+    "x₂",
+    "x₃",
+    "x₄",
+    "x₅",
+    "x₆",
+    "x₇",
+    "x₈",
+    "x_scmdb0",
+    "x₁₁",
+    "x₉"
+   ],
+   "{x₀ : Type u}\n  [CategoryTheory.Category.{v, u} x₀] {x₁ : Type w} {x₂ x₃ : x₁ → x₀}\n  (x₄ : (x₅ : x₁) → x₂ x₅ ⟶ x₃ x₅) {x₆ x₇ : x₀} (x₈ : x₇ ⟶ x₆)\n  [CategoryTheory.Limits.HasColimitsOfShape\n      (CategoryTheory.Discrete (CategoryTheory.SmallObject.FunctorObjIndex x₄ x₈)) x₀]\n  [CategoryTheory.Limi"
+  ],
+  [
+   128502,
+   "sig",
+   1,
+   [
+    "x₀",
+    "x₁",
+    "x₂",
+    "x₃",
+    "x₄",
+    "x₅",
+    "x₁₃",
+    "x₁₃",
+    "x₈",
+    "x₈",
+    "x₁₁",
+    "x₁₁"
+   ],
+   "{x₀ : Type u}\n  [CategoryTheory.Category.{v, u} x₀] {x₁ : Type u_1} [CategoryTheory.Category.{v_1, u_1} x₁]\n  {x₂ x₃ :\n    CategoryTheory.Comma (A := x₁) (B := CategoryTheory.Functor.{v, v_1, u, u_1} x₀ x₁)\n      (CategoryTheory.Functor.const x₀)\n      (CategoryTheory.Functor.id (CategoryTheory.Func"
+  ],
+  [
+   128558,
+   "sig",
+   1,
+   [
+    "x₀",
+    "x₁",
+    "x₂",
+    "x₃",
+    "x₄",
+    "x₅",
+    "x₆",
+    "x₁₄",
+    "x₁₄",
+    "x₉",
+    "x₉",
+    "x₁₂"
+   ],
+   "{x₀ : Type u₁}\n  [CategoryTheory.Category.{v₁, u₁} x₀] {x₁ : Type w} [CategoryTheory.Category.{w', w} x₁] {x₂ : x₀}\n  {x₃ x₄ : x₁ ⥤ CategoryTheory.Under.{v₁, u₁} x₂} (x₅ : x₃ ⟶ x₄)\n  (x₆ : CategoryTheory.WithInitial x₁) :\n  Eq (α :=\n    CategoryTheory.Functor.obj\n        (CategoryTheory.WithInitial."
+  ],
+  [
+   128754,
+   "sig",
+   1,
+   [
+    "x₀",
+    "x₁",
+    "x₂",
+    "x₃",
+    "x₄",
+    "x₅",
+    "x₁₃",
+    "x₁₃",
+    "x₈",
+    "x₈",
+    "x₁₁",
+    "x₁₁"
+   ],
+   "{x₀ : Type u}\n  [CategoryTheory.Category.{v, u} x₀] {x₁ : Type u_1} [CategoryTheory.Category.{v_1, u_1} x₁]\n  {x₂ x₃ :\n    CategoryTheory.Comma (A := CategoryTheory.Functor.{v, v_1, u, u_1} x₀ x₁)\n      (CategoryTheory.Functor.id (CategoryTheory.Functor.{v, v_1, u, u_1} x₀ x₁))\n      (CategoryTheory"
+  ],
+  [
+   128810,
+   "sig",
+   1,
+   [
+    "x₀",
+    "x₁",
+    "x₂",
+    "x₃",
+    "x₄",
+    "x₅",
+    "x₆",
+    "x₁₄",
+    "x₁₄",
+    "x₉",
+    "x₉",
+    "x₁₂"
+   ],
+   "{x₀ : Type u₁}\n  [CategoryTheory.Category.{v₁, u₁} x₀] {x₁ : Type w} [CategoryTheory.Category.{w', w} x₁] {x₂ : x₀}\n  {x₃ x₄ : x₁ ⥤ CategoryTheory.Over.{v₁, u₁} x₂} (x₅ : x₃ ⟶ x₄)\n  (x₆ : CategoryTheory.WithTerminal x₁) :\n  Eq (α :=\n    CategoryTheory.Functor.obj\n        (CategoryTheory.WithTerminal"
+  ],
+  [
+   144028,
+   "stmt",
+   2,
+   [
+    "x₀",
+    "x₁",
+    "x₂",
+    "x₃",
+    "x₄",
+    "x₅",
+    "x₆",
+    "x₇",
+    "x_scmdb0",
+    "x_scmdb1",
+    "x₁₂",
+    "x₁₃"
+   ],
+   "{x₀ : TopCat.{u} → Prop}\n  [CompHausLike.HasExplicitFiniteCoproducts.{u, u} x₀]\n  (x₁ :\n    CategoryTheory.Functor.{u, max u w, u + 1, max (u + 1) (w + 1)}\n      (Opposite.{u + 2} (CompHausLike.{u} x₀)) (Type (max u w)))\n  [CategoryTheory.Limits.PreservesFiniteProducts.{u, max u w, u + 1, max (u + 1"
+  ],
+  [
+   147027,
+   "stmt",
+   3,
+   [
+    "x₀",
+    "x₁",
+    "x₃",
+    "x_scmdb3",
+    "x₂",
+    "x₅",
+    "x₆",
+    "x₇"
+   ],
+   "{x₀ : Type u_1} [Fintype.{u_1} x₀]\n  (x₁ : (x₀ → ℂ) → ENNReal) :\n  Eq.{1}\n    (∫⁻ (x₃ : x₀ → Prod.{0, 0} ℝ ℝ) in\n      Set.pi.{u_1, 0} (α := fun (x_scmdb3 : x₀) ↦ Prod.{0, 0} ℝ ℝ) Set.univ.{u_1} fun (x₂ : x₀) ↦\n        PartialEquiv.target.{0, 0}\n          (PartialHomeomorph.toPartialEquiv.{0, 0}\n   "
+  ],
+  [
+   149663,
+   "stmt",
+   0,
+   [
+    "x₀",
+    "x₁",
+    "x₂",
+    "x₃",
+    "x₄",
+    "x₅",
+    "x₆",
+    "h₀",
+    "h₁",
+    "h₂",
+    "h₃",
+    "x₇"
+   ],
+   "{x₀ : Type u_1} {x₁ : Type u_2} {x₂ : MeasurableSpace x₀}\n  [NormedAddCommGroup x₁] [NormedSpace ℝ x₁] [CompleteSpace x₁] {x₃ : MeasureTheory.Measure x₀}\n  {x₄ : Set x₁} {x₅ : x₀ → x₁} {x₆ : x₁ → ℝ} [MeasureTheory.IsFiniteMeasure x₃] [NeZero x₃]\n  (h₀ : ConcaveOn ℝ x₄ x₆) (h₁ : ContinuousOn x₆ x₄) ("
+  ],
+  [
+   149734,
+   "stmt",
+   0,
+   [
+    "x₀",
+    "x₁",
+    "x₂",
+    "x₃",
+    "x₄",
+    "x₅",
+    "x₆",
+    "x₇",
+    "h₀",
+    "h₁",
+    "h₂",
+    "h₃"
+   ],
+   "{x₀ : Type u_1} {x₁ : Type u_2}\n  {x₂ : MeasurableSpace x₀} [NormedAddCommGroup x₁] [NormedSpace ℝ x₁] [CompleteSpace x₁]\n  {x₃ : MeasureTheory.Measure x₀} {x₄ : Set x₁} {x₅ : Set x₀} {x₆ : x₀ → x₁} {x₇ : x₁ → ℝ}\n  (h₀ : ConcaveOn ℝ x₄ x₇) (h₁ : ContinuousOn x₇ x₄) (h₂ : IsClosed x₄) (h₃ : x₃ x₅ ≠ 0"
+  ],
+  [
+   161894,
+   "stmt",
+   0,
+   [
+    "x₀",
+    "x₁",
+    "x₂",
+    "x₃",
+    "x₄",
+    "x₅",
+    "x₆",
+    "h₀",
+    "h₁",
+    "h₂",
+    "h₃",
+    "x₇"
+   ],
+   "{x₀ : Type u_1} {x₁ : Type u_2} {x₂ : MeasurableSpace x₀}\n  [NormedAddCommGroup x₁] [NormedSpace ℝ x₁] [CompleteSpace x₁] {x₃ : MeasureTheory.Measure x₀}\n  {x₄ : Set x₁} {x₅ : x₀ → x₁} {x₆ : x₁ → ℝ} [MeasureTheory.IsFiniteMeasure x₃] [NeZero x₃]\n  (h₀ : ConvexOn ℝ x₄ x₆) (h₁ : ContinuousOn x₆ x₄) (h"
+  ],
+  [
+   162011,
+   "stmt",
+   0,
+   [
+    "x₀",
+    "x₁",
+    "x₂",
+    "x₃",
+    "x₄",
+    "x₅",
+    "x₆",
+    "x₇",
+    "h₀",
+    "h₁",
+    "h₂",
+    "h₃"
+   ],
+   "{x₀ : Type u_1} {x₁ : Type u_2}\n  {x₂ : MeasurableSpace x₀} [NormedAddCommGroup x₁] [NormedSpace ℝ x₁] [CompleteSpace x₁]\n  {x₃ : MeasureTheory.Measure x₀} {x₄ : Set x₁} {x₅ : Set x₀} {x₆ : x₀ → x₁} {x₇ : x₁ → ℝ}\n  (h₀ : ConvexOn ℝ x₄ x₇) (h₁ : ContinuousOn x₇ x₄) (h₂ : IsClosed x₄) (h₃ : x₃ x₅ ≠ 0)"
+  ],
+  [
+   162610,
+   "stmt",
+   3,
+   [
+    "x₀",
+    "x₁",
+    "x₂",
+    "x₃",
+    "x₄",
+    "x₅",
+    "x₆",
+    "x₇",
+    "x₈",
+    "h₀",
+    "x₉",
+    "x₁₀"
+   ],
+   "{x₀ : Type u_1}\n  [NormedAddCommGroup.{u_1} x₀] [NormedSpace.{0, u_1} ℝ x₀] {x₁ : Type u_2}\n  [TopologicalSpace.{u_2} x₁] {x₂ : ModelWithCorners.{0, u_1, u_2} ℝ x₀ x₁} {x₃ : Type u_3}\n  [TopologicalSpace.{u_3} x₃] [ChartedSpace.{u_2, u_3} x₁ x₃] {x₄ : Type u_4}\n  [NormedAddCommGroup.{u_4} x₄] [Norme"
+  ],
+  [
+   162629,
+   "stmt",
+   3,
+   [
+    "x₀",
+    "x₁",
+    "x₂",
+    "x₃",
+    "x₄",
+    "x₅",
+    "x₆",
+    "x₇",
+    "x₈",
+    "x₁₀",
+    "x₁₁",
+    "x₁₂"
+   ],
+   "{x₀ : Type u_1}\n  [NormedAddCommGroup.{u_1} x₀] [NormedSpace.{0, u_1} ℝ x₀] {x₁ : Type u_2}\n  [TopologicalSpace.{u_2} x₁] {x₂ : ModelWithCorners.{0, u_1, u_2} ℝ x₀ x₁} {x₃ : Type u_3}\n  [TopologicalSpace.{u_3} x₃] [ChartedSpace.{u_2, u_3} x₁ x₃] {x₄ : Type u_4}\n  [NormedAddCommGroup.{u_4} x₄] [Norme"
+  ],
+  [
+   162642,
+   "stmt",
+   3,
+   [
+    "x₀",
+    "x₁",
+    "x₂",
+    "x₃",
+    "x₄",
+    "x₅",
+    "x₆",
+    "x₇",
+    "x₈",
+    "x₉",
+    "x₁₀",
+    "x₁₁"
+   ],
+   "{x₀ : Type u_1}\n  [NormedAddCommGroup.{u_1} x₀] [NormedSpace.{0, u_1} ℝ x₀] {x₁ : Type u_2}\n  [TopologicalSpace.{u_2} x₁] {x₂ : ModelWithCorners.{0, u_1, u_2} ℝ x₀ x₁} {x₃ : Type u_3}\n  [TopologicalSpace.{u_3} x₃] [ChartedSpace.{u_2, u_3} x₁ x₃] {x₄ : Type u_4}\n  [NormedAddCommGroup.{u_4} x₄] [Norme"
+  ],
+  [
+   168387,
+   "sig",
+   5,
+   [
+    "x₀",
+    "x₁",
+    "x₂",
+    "x₃",
+    "x₄",
+    "x₅",
+    "x₆",
+    "x_scmdb3",
+    "x_scmdb4",
+    "x_scmdb6",
+    "x_scmdb7",
+    "x_scmdb8"
+   ],
+   "{x₀ : Type v}\n  {x₁ : Option.{v} x₀ → Type w} [(x₂ : Option.{v} x₀) → AddCommMonoid.{w} (x₁ x₂)]\n  (x₃ :\n    Prod.{w, max w v} ((fun (x₄ : Option.{v} x₀) ↦ x₁ x₄) Option.none.{v})\n      (DFinsupp.{v, w} fun (x₅ : x₀) ↦ (fun (x₆ : Option.{v} x₀) ↦ x₁ x₆) (Option.some.{v} x₅))) :\n  Eq.{v + 1} (α :=\n  "
+  ],
+  [
+   168437,
+   "stmt",
+   3,
+   [
+    "x₀",
+    "x₁",
+    "x₂",
+    "x₃",
+    "x₄",
+    "x₅",
+    "x₇",
+    "x₁₀",
+    "x₁₁",
+    "x₁₃",
+    "x₁₆",
+    "x₁₅"
+   ],
+   "{x₀ : Type u_1} {x₁ : Type u_2} {x₂ : Type u_4}\n  [DecidableEq.{u_1 + 1} x₀] [Semiring.{u_4} x₂] [SetLike.{u_2, u_4} x₁ x₂]\n  [AddSubmonoidClass.{u_2, u_4} x₁ x₂] (x₃ : x₀ → x₁) [AddMonoid.{u_1} x₀]\n  [SetLike.GradedMonoid.{u_1, u_4, u_2} x₃]\n  [(x₄ : x₀) → (x₅ : ↥(x₃ x₄)) → Decidable (Ne.{u_4 + 1} "
+  ],
+  [
+   168438,
+   "stmt",
+   3,
+   [
+    "x₀",
+    "x₁",
+    "x₂",
+    "x₃",
+    "x₄",
+    "x₅",
+    "x₇",
+    "x₁₀",
+    "x₁₁",
+    "x₁₃",
+    "x₂₀",
+    "x_scmdb9"
+   ],
+   "{x₀ : Type u_1} {x₁ : Type u_2}\n  {x₂ : Type u_4} [DecidableEq.{u_1 + 1} x₀] [Semiring.{u_4} x₂] [SetLike.{u_2, u_4} x₁ x₂]\n  [AddSubmonoidClass.{u_2, u_4} x₁ x₂] (x₃ : x₀ → x₁) [AddMonoid.{u_1} x₀]\n  [SetLike.GradedMonoid.{u_1, u_4, u_2} x₃]\n  [(x₄ : x₀) → (x₅ : ↥(x₃ x₄)) → Decidable (Ne.{u_4 + 1} "
+  ],
+  [
+   179107,
+   "sig",
+   4,
+   [
+    "x₀",
+    "x₁",
+    "x₂",
+    "x₃",
+    "x₄",
+    "x₅",
+    "x₆",
+    "x₇",
+    "x₈",
+    "x₉",
+    "x₁₀",
+    "h₀"
+   ],
+   "{x₀ : Type u_9} {x₁ : x₀ → Type u_10}\n  {x₂ : (x₃ : x₀) → x₁ x₃ → Type u_11} (x₄ : (x₅ : x₀) × x₁ x₅ → Prop)\n  [x₆ :\n    Unique.{max 1 (u_10 + 1) (u_9 + 1)}\n      (Subtype.{max (u_10 + 1) (u_9 + 1)} fun (x₇ : (x₈ : x₀) × x₁ x₈) ↦ x₄ x₇)]\n  {x₉ : x₀} {x₁₀ : x₁ x₉}\n  (h₀ : x₄ (Sigma.mk.{u_9, u_10} (β "
+  ]
+ ],
+ "refusal_err_heads": {
+  "sig|too_long": [
+   [
+    "N characters, over maxRenderChars = N",
+    223
+   ]
+  ],
+  "stmt|mismatch": [
+   [
+    "(no structural difference found)",
+    42
+   ],
+   [
+    "ProjectiveSpectrum.{u_N, u_N} #N #N #N #N #N.N #N #N  ≠  (((",
+    2
+   ],
+   [
+    "AlgebraicClosure.{u} #N  ≠  (Ideal.instHasQuotient.{u} (MvPo",
+    1
+   ],
+   [
+    "(CategoryTheory.Limits.CoproductsFromFiniteFiltered.liftToFi",
+    1
+   ],
+   [
+    "(AlgebraicGeometry.PrimeSpectrum.Top.{u} #N #N).N  ≠  Prim",
+    1
+   ]
+  ],
+  "stmt|elab_error": [
+   [
+    "failed to synthesize instance of type class\n  AddCommMonoid ",
+    5
+   ],
+   [
+    "failed to synthesize instance of type class\n  AddCommMonoid\n",
+    2
+   ],
+   [
+    "Application type mismatch: The argument\n  x₄\nhas type\n  Type",
+    2
+   ],
+   [
+    "Unknown identifier `_proof_N`\n\nNote: It is not possible to ",
+    1
+   ],
+   [
+    "Unknown constant `CochainComplex.isStrictlyGE_iff._auto_N`",
+    1
+   ],
+   [
+    "Application type mismatch: The argument\n  x₁ x₈\nhas type\n  T",
+    1
+   ],
+   [
+    "Type mismatch\n  x₈\nhas type\n  x₁ x₁₄.succ → x₁ x₁₄.succ → Pr",
+    1
+   ],
+   [
+    "Type mismatch\n  ⇑(x₃ x₈)\nhas type\n  x₁ x₈ → x₁ (x₈ + N)\nbut ",
+    1
+   ],
+   [
+    "Could not find a model with corners for `x₆`.\n\nHint: failure",
+    1
+   ],
+   [
+    "Could not find a model with corners for `x₇`.\n\nHint: failure",
+    1
+   ],
+   [
+    "Type mismatch\n  fun x₄ x₅ x₆ => x₅ < x₆\nhas type\n  Fin x₀ → ",
+    1
+   ],
+   [
+    "Type mismatch\n  fun x_scmdbN x_scmdbN => x₁ x_scmdbN\nhas typ",
+    1
+   ],
+   [
+    "Application type mismatch: The argument\n  List.Vector x₅ x₀\n",
+    1
+   ],
+   [
+    "Application type mismatch: The argument\n  List x₄\nhas type\n ",
+    1
+   ],
+   [
+    "Application type mismatch: The argument\n  Multiset x₄\nhas ty",
+    1
+   ]
+  ],
+  "stmt|too_long": [
+   [
+    "N characters, over maxRenderChars = N",
+    72
+   ]
+  ],
+  "sig|inaccessible": [
+   [
+    "",
+    122
+   ]
+  ],
+  "sig|elab_error": [
+   [
+    "Application type mismatch: The argument\n  (x₃.spectralSequen",
+    6
+   ],
+   [
+    "expected token",
+    6
+   ],
+   [
+    "Application type mismatch: The argument\n  fun x₇ => x₆ x₇ ⋯\n",
+    5
+   ],
+   [
+    "unexpected token '('; expected ')'",
+    4
+   ],
+   [
+    "Application type mismatch: The argument\n  fun x₉ x₁₀ x₁₁ a x",
+    3
+   ],
+   [
+    "Application type mismatch: The argument\n  fun x₅ => h₂ x₅ ?m",
+    3
+   ],
+   [
+    "Type mismatch\n  fun x_scmdbN x_scmdbN x_scmdbN =>\n    (match",
+    3
+   ],
+   [
+    "Application type mismatch: The argument\n  fun x₉ => x₈ x₉ ⋯\n",
+    3
+   ],
+   [
+    "unexpected identifier; expected ')'",
+    3
+   ],
+   [
+    "Application type mismatch: The argument\n  x₀ x₃₅ x₃₆\nhas typ",
+    3
+   ],
+   [
+    "Application type mismatch: The argument\n  x₀ x₂₅\nhas type\n  ",
+    3
+   ],
+   [
+    "Application type mismatch: The argument\n  fun x₃ => x₂ x₃ ⋯\n",
+    3
+   ],
+   [
+    "unknown tactic",
+    3
+   ],
+   [
+    "Application type mismatch: The argument\n  fun x₁₀ a => x₉ x₁",
+    2
+   ],
+   [
+    "Application type mismatch: The argument\n  fun x₆ a => x₅ x₆ ",
+    2
+   ]
+  ],
+  "sig|mismatch": [
+   [
+    "(Mathlib.Tactic.TermCongr.cHole.{max (succ u₂) (succ v₂)} (C",
+    1
+   ],
+   [
+    "(no structural difference found)",
+    1
+   ]
+  ],
+  "sig|binder_info_mismatch": [
+   [
+    "",
+    4
+   ]
+  ],
+  "stmt|binder_info_mismatch": [
+   [
+    "",
+    1
+   ]
+  ]
+ },
+ "peak_rss_mb": 48
+}

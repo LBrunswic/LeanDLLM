@@ -1,0 +1,4105 @@
+{
+ "format": "scmd-view-core/1",
+ "arm": "ambient500",
+ "recipe": "the release's 500 ambient constants (MANIFEST boundary.ambient_constants, ambient.jsonl), in AMBIENT order, each by the view's name and decl_uid; shown (core_shown) in every v6 arm",
+ "source": {
+  "database_id": "2a5b22d52b99f0dadc4458cf4f33143cab55ffb7ea58bf360c96de3c8df7003a",
+  "view_id": "6e3dd3e541f3c2bdc8c7221096874c79c4787cbd4eee2ea28ab5da9ae62a1812",
+  "split": "mathlib,p2m,ns_euler,init,std",
+  "side": "train"
+ },
+ "n_train_rows": 529986,
+ "n_unresolved": 87,
+ "unresolved": [
+  "Add.rec",
+  "Append.rec",
+  "Applicative.rec",
+  "Array.rec",
+  "BEq.rec",
+  "Bind.rec",
+  "BitVec.rec",
+  "ByteArray.IsValidUTF8.rec",
+  "ByteArray.rec",
+  "Char.rec",
+  "Decidable.rec",
+  "Div.rec",
+  "Dvd.rec",
+  "EmptyCollection.rec",
+  "Equivalence.rec",
+  "Functor.rec",
+  "GetElem.rec",
+  "GetElem?.rec",
+  "HAdd.rec",
+  "HAppend.rec",
+  "HDiv",
+  "HDiv.mk",
+  "HDiv.rec",
+  "HMod",
+  "HMod.mk",
+  "HMod.rec",
+  "HMul.rec",
+  "HPow.rec",
+  "HSMul.rec",
+  "HSub.rec",
+  "HasEquiv.rec",
+  "HasSubset",
+  "HasSubset.mk",
+  "HasSubset.rec",
+  "Iff.rec",
+  "Inhabited.rec",
+  "Insert.rec",
+  "IntCast.rec",
+  "Inter.rec",
+  "Inv.rec",
+  "LE.rec",
+  "LT.rec",
+  "LawfulBEq.rec",
+  "List.Pairwise.rec",
+  "List.Perm.rec",
+  "List.Sublist.rec",
+  "Max.rec",
+  "Membership.rec",
+  "Min.rec",
+  "Mod.rec",
+  "Monad.rec",
+  "Mul.rec",
+  "NatCast.rec",
+  "NatPow",
+  "NatPow.mk",
+  "NatPow.rec",
+  "NeZero.rec",
+  "Neg.rec",
+  "OfNat.rec",
+  "One.rec",
+  "PEmpty.rec",
+  "PSigma.rec",
+  "PUnit.rec",
+  "Pow.rec",
+  "Pure.rec",
+  "ReflBEq.rec",
+  "SDiff.rec",
+  "SMul.rec",
+  "Seq.rec",
+  "SeqLeft.rec",
+  "SeqRight.rec",
+  "Setoid.rec",
+  "Sigma.rec",
+  "Singleton.rec",
+  "Std.Antisymm.rec",
+  "Std.Associative.rec",
+  "Std.Commutative.rec",
+  "Std.Refl.rec",
+  "Std.Total.rec",
+  "String.rec",
+  "Sub.rec",
+  "Subsingleton.rec",
+  "True.rec",
+  "UInt32.rec",
+  "UInt8.rec",
+  "Union.rec",
+  "Zero.rec"
+ ],
+ "n_in_view_consts": 413,
+ "constants": [
+  {
+   "name": "Acc",
+   "decl_uid": "84716d2856c873376eca60aa5f605b6d",
+   "rows": 0,
+   "const_id_in_release": 1026,
+   "module": "Init.WF",
+   "in_view_consts": true
+  },
+  {
+   "name": "Acc.intro",
+   "decl_uid": "7cc89e2b7bc3c73e04c03f6d94727946",
+   "rows": 0,
+   "const_id_in_release": 1036,
+   "module": "Init.WF",
+   "in_view_consts": true
+  },
+  {
+   "name": "Acc.rec",
+   "decl_uid": "7c00600f5b04d49c257f0b2b1a59b672",
+   "rows": 0,
+   "const_id_in_release": 1060,
+   "module": "Init.WF",
+   "in_view_consts": true
+  },
+  {
+   "name": "Add",
+   "decl_uid": "7461ca83b587831e25ba0d500f54cb89",
+   "rows": 0,
+   "const_id_in_release": 1610,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Add.mk",
+   "decl_uid": "2b44e4b81401c345a9d6d7698c3ce7da",
+   "rows": 0,
+   "const_id_in_release": 1616,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Add.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 1622,
+   "module": "Init.Prelude",
+   "in_view_consts": false
+  },
+  {
+   "name": "And",
+   "decl_uid": "9ff8901d449e9e30746f22ddd7b25e43",
+   "rows": 0,
+   "const_id_in_release": 56824,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "And.intro",
+   "decl_uid": "bfa888deb6b3f8f253222efc59a99f53",
+   "rows": 0,
+   "const_id_in_release": 56833,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "And.rec",
+   "decl_uid": "396eb5d6a4d934893c487859d379ec85",
+   "rows": 0,
+   "const_id_in_release": 56836,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Append",
+   "decl_uid": "4a84ad8f079778c734c97a2943f44f7d",
+   "rows": 0,
+   "const_id_in_release": 57463,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Append.mk",
+   "decl_uid": "23eac133e444511745666035f00b2df9",
+   "rows": 0,
+   "const_id_in_release": 57469,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Append.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 57475,
+   "module": "Init.Prelude",
+   "in_view_consts": false
+  },
+  {
+   "name": "Applicative",
+   "decl_uid": "237501a882d1cb24b8e7d48642e89bd2",
+   "rows": 0,
+   "const_id_in_release": 57477,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Applicative.mk",
+   "decl_uid": "86510f9a543e40f90d53952d110c175d",
+   "rows": 0,
+   "const_id_in_release": 57485,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Applicative.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 57492,
+   "module": "Init.Prelude",
+   "in_view_consts": false
+  },
+  {
+   "name": "Array",
+   "decl_uid": "5a45746167a904c8e9566ca92134ead6",
+   "rows": 0,
+   "const_id_in_release": 58613,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Array.mk",
+   "decl_uid": "f1fc31183804218bee0cb69833d1be7f",
+   "rows": 0,
+   "const_id_in_release": 60822,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Array.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 61104,
+   "module": "Init.Prelude",
+   "in_view_consts": false
+  },
+  {
+   "name": "BEq",
+   "decl_uid": "3375c135292eece0911ae4cb14494fc3",
+   "rows": 0,
+   "const_id_in_release": 69173,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "BEq.beq",
+   "decl_uid": "9c1dc0b8315e537541fd76ab82da54a6",
+   "rows": 0,
+   "const_id_in_release": 69174,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "BEq.mk",
+   "decl_uid": "5a8400da1fd89a13b29effdcd38c3463",
+   "rows": 0,
+   "const_id_in_release": 69179,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "BEq.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 69188,
+   "module": "Init.Prelude",
+   "in_view_consts": false
+  },
+  {
+   "name": "Bind",
+   "decl_uid": "2b4311d8fb42eb4e5ed5ad823ba64147",
+   "rows": 0,
+   "const_id_in_release": 73235,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Bind.mk",
+   "decl_uid": "8108fe1b06e7645c9a214b2c0d3a0eca",
+   "rows": 0,
+   "const_id_in_release": 73246,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Bind.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 73252,
+   "module": "Init.Prelude",
+   "in_view_consts": false
+  },
+  {
+   "name": "BitVec",
+   "decl_uid": "19c5e198a7e0fa402675cd1de9dcba29",
+   "rows": 0,
+   "const_id_in_release": 73396,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "BitVec.ofFin",
+   "decl_uid": "30b8c91d8b7bbf113f22d2178f982207",
+   "rows": 0,
+   "const_id_in_release": 74456,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "BitVec.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 74575,
+   "module": "Init.Prelude",
+   "in_view_consts": false
+  },
+  {
+   "name": "Bool",
+   "decl_uid": "a8f5ff9a0fd5a8d92daa42fbcbfe1db1",
+   "rows": 0,
+   "const_id_in_release": 75422,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Bool.false",
+   "decl_uid": "347f6c4f777cda18943d447b0420af51",
+   "rows": 0,
+   "const_id_in_release": 75675,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Bool.not",
+   "decl_uid": "a6cc61dca4c18781cc15bee5ff6a4ba4",
+   "rows": 0,
+   "const_id_in_release": 75843,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Bool.rec",
+   "decl_uid": "6bdb5adf4ef74cf37cd92245bf33a818",
+   "rows": 0,
+   "const_id_in_release": 75946,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Bool.true",
+   "decl_uid": "6e67d24758494250f936d575f88bec57",
+   "rows": 0,
+   "const_id_in_release": 76018,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "ByteArray",
+   "decl_uid": "d7d97072e614ca72ba42bf41d40e193d",
+   "rows": 0,
+   "const_id_in_release": 80402,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "ByteArray.IsValidUTF8",
+   "decl_uid": "b5d284305ba229bcdd28d146e8a5883d",
+   "rows": 0,
+   "const_id_in_release": 80403,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "ByteArray.IsValidUTF8.intro",
+   "decl_uid": "0be42a424a2e7363ebd5e14a39425137",
+   "rows": 0,
+   "const_id_in_release": 80406,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "ByteArray.IsValidUTF8.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 80409,
+   "module": "Init.Prelude",
+   "in_view_consts": false
+  },
+  {
+   "name": "ByteArray.mk",
+   "decl_uid": "090a3334d5eec71689edb11072fd1320",
+   "rows": 0,
+   "const_id_in_release": 80681,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "ByteArray.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 80699,
+   "module": "Init.Prelude",
+   "in_view_consts": false
+  },
+  {
+   "name": "Char",
+   "decl_uid": "b7daf3cdb4f3202d0d46cc81a158876c",
+   "rows": 0,
+   "const_id_in_release": 180740,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Char.mk",
+   "decl_uid": "6706442b471b3e0b3dd09737a9aa748c",
+   "rows": 0,
+   "const_id_in_release": 180878,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Char.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 180942,
+   "module": "Init.Prelude",
+   "in_view_consts": false
+  },
+  {
+   "name": "Classical.choice",
+   "decl_uid": "49f464f59ff670327bff270e3c8a1db2",
+   "rows": 0,
+   "const_id_in_release": 182349,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Classical.choose",
+   "decl_uid": "43d5a9bd8cbd4ea9b24619eaa8d39088",
+   "rows": 0,
+   "const_id_in_release": 182353,
+   "module": "Init.Classical",
+   "in_view_consts": true
+  },
+  {
+   "name": "Classical.propDecidable",
+   "decl_uid": "018e7d81819961c870cd2aea5130bed8",
+   "rows": 0,
+   "const_id_in_release": 182431,
+   "module": "Init.Classical",
+   "in_view_consts": true
+  },
+  {
+   "name": "Decidable",
+   "decl_uid": "c9ef2f83df40f9a8bd4dccff25ee17cb",
+   "rows": 0,
+   "const_id_in_release": 215986,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Decidable.decide",
+   "decl_uid": "36ce8234f5885f81e7d8a68f57a5cf8b",
+   "rows": 0,
+   "const_id_in_release": 216002,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Decidable.isFalse",
+   "decl_uid": "54133d9e4403958cd5aca05250679a4e",
+   "rows": 0,
+   "const_id_in_release": 216029,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Decidable.isTrue",
+   "decl_uid": "9bf710529b426d834c5d9074439984b2",
+   "rows": 0,
+   "const_id_in_release": 216033,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Decidable.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 216081,
+   "module": "Init.Prelude",
+   "in_view_consts": false
+  },
+  {
+   "name": "DecidableEq",
+   "decl_uid": "89958890c446f1f76ec41973891462ec",
+   "rows": 0,
+   "const_id_in_release": 216086,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "DecidableLE",
+   "decl_uid": "91cb6f8ca2a957558aaf7e4464dd8a10",
+   "rows": 0,
+   "const_id_in_release": 216088,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "DecidableLT",
+   "decl_uid": "2af2d94bae93346bfbb73b9d43082f5f",
+   "rows": 0,
+   "const_id_in_release": 216099,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "DecidablePred",
+   "decl_uid": "b18cafdc8a9e4352360ea980cb73c191",
+   "rows": 0,
+   "const_id_in_release": 216109,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "DecidableRel",
+   "decl_uid": "bbfa644e79dc716aebb6330383f01300",
+   "rows": 0,
+   "const_id_in_release": 216111,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Div",
+   "decl_uid": "8828b1b793e62a648ca6ef3717e7c53c",
+   "rows": 0,
+   "const_id_in_release": 223612,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Div.mk",
+   "decl_uid": "7b4f845709e06c164e5232a6d3d7020d",
+   "rows": 0,
+   "const_id_in_release": 223618,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Div.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 223624,
+   "module": "Init.Prelude",
+   "in_view_consts": false
+  },
+  {
+   "name": "Dvd",
+   "decl_uid": "7c378c3eb4b8815363f3155f848b53c9",
+   "rows": 0,
+   "const_id_in_release": 225811,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Dvd.dvd",
+   "decl_uid": "e5e56d44e262c29e56cc25e4b3960a30",
+   "rows": 0,
+   "const_id_in_release": 225815,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Dvd.mk",
+   "decl_uid": "3d448c600e3fdb5f34816ee09fcbf517",
+   "rows": 0,
+   "const_id_in_release": 225842,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Dvd.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 225849,
+   "module": "Init.Prelude",
+   "in_view_consts": false
+  },
+  {
+   "name": "Empty",
+   "decl_uid": "8115e57e23df369be38584f98dc859de",
+   "rows": 0,
+   "const_id_in_release": 230235,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Empty.rec",
+   "decl_uid": "acda45e4274046e92c2d2c1942a5589d",
+   "rows": 0,
+   "const_id_in_release": 230245,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "EmptyCollection",
+   "decl_uid": "b2141f861163c50c3b90460af8a908f6",
+   "rows": 0,
+   "const_id_in_release": 230249,
+   "module": "Init.Core",
+   "in_view_consts": true
+  },
+  {
+   "name": "EmptyCollection.emptyCollection",
+   "decl_uid": "d31a5d38cc07828ecaee311147d3b98f",
+   "rows": 0,
+   "const_id_in_release": 230253,
+   "module": "Init.Core",
+   "in_view_consts": true
+  },
+  {
+   "name": "EmptyCollection.mk",
+   "decl_uid": "6626d88af0feb9c76b2b2fd5fbdce798",
+   "rows": 0,
+   "const_id_in_release": 230254,
+   "module": "Init.Core",
+   "in_view_consts": true
+  },
+  {
+   "name": "EmptyCollection.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 230260,
+   "module": "Init.Core",
+   "in_view_consts": false
+  },
+  {
+   "name": "Eq",
+   "decl_uid": "dbb5aefce8ef0c88af7468e49bca566c",
+   "rows": 0,
+   "const_id_in_release": 230432,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Eq.rec",
+   "decl_uid": "2faeb5203981f0fc3a0329803950fdc6",
+   "rows": 0,
+   "const_id_in_release": 230466,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Eq.refl",
+   "decl_uid": "49adc6d35307d77c788b83f6d7219982",
+   "rows": 0,
+   "const_id_in_release": 230468,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Equivalence",
+   "decl_uid": "36f9b799cd509f82f4cad4e5a614ed05",
+   "rows": 0,
+   "const_id_in_release": 234668,
+   "module": "Init.Core",
+   "in_view_consts": true
+  },
+  {
+   "name": "Equivalence.mk",
+   "decl_uid": "0da31a6f7ee53f14be58b6ca54996ac3",
+   "rows": 0,
+   "const_id_in_release": 234675,
+   "module": "Init.Core",
+   "in_view_consts": true
+  },
+  {
+   "name": "Equivalence.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 234680,
+   "module": "Init.Core",
+   "in_view_consts": false
+  },
+  {
+   "name": "Exists",
+   "decl_uid": "9a529f73525df5c7c8f43516d058ea10",
+   "rows": 0,
+   "const_id_in_release": 272104,
+   "module": "Init.Core",
+   "in_view_consts": true
+  },
+  {
+   "name": "Exists.choose",
+   "decl_uid": "13aefa4f4062d3e88293ede4826c9281",
+   "rows": 0,
+   "const_id_in_release": 272106,
+   "module": "Init.Classical",
+   "in_view_consts": true
+  },
+  {
+   "name": "Exists.intro",
+   "decl_uid": "7017a5c696df6c92413175dce95dfd0e",
+   "rows": 0,
+   "const_id_in_release": 272116,
+   "module": "Init.Core",
+   "in_view_consts": true
+  },
+  {
+   "name": "Exists.rec",
+   "decl_uid": "068ac69f9db55db12645312b43b081a5",
+   "rows": 0,
+   "const_id_in_release": 272119,
+   "module": "Init.Core",
+   "in_view_consts": true
+  },
+  {
+   "name": "False",
+   "decl_uid": "d10a928cb631e532e6ffdd7fd597807a",
+   "rows": 0,
+   "const_id_in_release": 274400,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "False.elim",
+   "decl_uid": "595d1d558c246e543482ac2788f3ad67",
+   "rows": 0,
+   "const_id_in_release": 274402,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "False.rec",
+   "decl_uid": "3dd06ebabb6804ec050d760c5e07efb7",
+   "rows": 0,
+   "const_id_in_release": 274405,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Fin",
+   "decl_uid": "64ce6af3ccc6679be40f7f3b339725d4",
+   "rows": 0,
+   "const_id_in_release": 279947,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Fin.NatCast.instNatCast",
+   "decl_uid": "f42c75aadc185fa0094bbc934ae14f96",
+   "rows": 0,
+   "const_id_in_release": 280006,
+   "module": "Init.Data.Fin.Lemmas",
+   "in_view_consts": true
+  },
+  {
+   "name": "Fin.castAdd",
+   "decl_uid": "09bfc48a70ca2f47498dea199d1d6003",
+   "rows": 0,
+   "const_id_in_release": 280196,
+   "module": "Init.Data.Fin.Basic",
+   "in_view_consts": true
+  },
+  {
+   "name": "Fin.castSucc",
+   "decl_uid": "1f873549f166fc0abb3feafd872d05c2",
+   "rows": 0,
+   "const_id_in_release": 280307,
+   "module": "Init.Data.Fin.Basic",
+   "in_view_consts": true
+  },
+  {
+   "name": "Fin.instInhabited",
+   "decl_uid": "bf2d46d4dd9c11f4fae99d52ab628427",
+   "rows": 0,
+   "const_id_in_release": 281407,
+   "module": "Init.Data.Fin.Basic",
+   "in_view_consts": true
+  },
+  {
+   "name": "Fin.instOfNat",
+   "decl_uid": "b5719329a4fe6c4ea7425365e1224475",
+   "rows": 0,
+   "const_id_in_release": 281462,
+   "module": "Init.Data.Fin.Basic",
+   "in_view_consts": true
+  },
+  {
+   "name": "Fin.last",
+   "decl_uid": "90a5c77850156ed9a82e4c38c28d52c7",
+   "rows": 0,
+   "const_id_in_release": 281541,
+   "module": "Init.Data.Fin.Basic",
+   "in_view_consts": true
+  },
+  {
+   "name": "Fin.mk",
+   "decl_uid": "7411a2f0af94bbfc62c8bbbb47520012",
+   "rows": 0,
+   "const_id_in_release": 281726,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Fin.rec",
+   "decl_uid": "e4be8a6d7871e2a89d8d7f73cea6e541",
+   "rows": 0,
+   "const_id_in_release": 282254,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Fin.rev",
+   "decl_uid": "ce0d54eb16417786a03f8991b575d7b9",
+   "rows": 0,
+   "const_id_in_release": 282315,
+   "module": "Init.Data.Fin.Basic",
+   "in_view_consts": true
+  },
+  {
+   "name": "Fin.succ",
+   "decl_uid": "bef090802100ffbefcb283dd53fd1dea",
+   "rows": 0,
+   "const_id_in_release": 282499,
+   "module": "Init.Data.Fin.Basic",
+   "in_view_consts": true
+  },
+  {
+   "name": "Fin.val",
+   "decl_uid": "415105ee9a7278350011e61fa4feae08",
+   "rows": 0,
+   "const_id_in_release": 282778,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Function.Injective",
+   "decl_uid": "830cdf6f99d75d4bbbdba6dfa2ca494e",
+   "rows": 0,
+   "const_id_in_release": 305922,
+   "module": "Init.Data.Function",
+   "in_view_consts": true
+  },
+  {
+   "name": "Function.LeftInverse",
+   "decl_uid": "257530f9e61dae0d37487178d2e8be90",
+   "rows": 0,
+   "const_id_in_release": 306717,
+   "module": "Init.Data.Function",
+   "in_view_consts": true
+  },
+  {
+   "name": "Function.RightInverse",
+   "decl_uid": "d08e2a95b25b566c37e6ad22ace8b490",
+   "rows": 0,
+   "const_id_in_release": 306938,
+   "module": "Init.Data.Function",
+   "in_view_consts": true
+  },
+  {
+   "name": "Function.Surjective",
+   "decl_uid": "3a33f78f359bec1a314802744ec2a2cb",
+   "rows": 0,
+   "const_id_in_release": 307010,
+   "module": "Init.Data.Function",
+   "in_view_consts": true
+  },
+  {
+   "name": "Function.comp",
+   "decl_uid": "8682bed5a834398cfecb247a15e36bb8",
+   "rows": 0,
+   "const_id_in_release": 307440,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Function.const",
+   "decl_uid": "61dcdcae6b59ce2d49c2a48b6c80f999",
+   "rows": 0,
+   "const_id_in_release": 307463,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Function.uncurry",
+   "decl_uid": "8ac8fec6040f28b3894382a7f731c65d",
+   "rows": 0,
+   "const_id_in_release": 308344,
+   "module": "Init.Data.Function",
+   "in_view_consts": true
+  },
+  {
+   "name": "Functor",
+   "decl_uid": "def88f08aa6fb442e70ca81fce405f72",
+   "rows": 0,
+   "const_id_in_release": 308471,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Functor.mk",
+   "decl_uid": "23bc69c92a78588d45f254578e9dcbde",
+   "rows": 0,
+   "const_id_in_release": 308563,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Functor.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 308570,
+   "module": "Init.Prelude",
+   "in_view_consts": false
+  },
+  {
+   "name": "GE.ge",
+   "decl_uid": "0d99a051e9f1943d6694b979283faa9b",
+   "rows": 0,
+   "const_id_in_release": 308773,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "GT.gt",
+   "decl_uid": "c963f6990215dc3e6e5efe496e826314",
+   "rows": 0,
+   "const_id_in_release": 308777,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "GetElem",
+   "decl_uid": "573bf593dbda7e1392c6854aa0823b3a",
+   "rows": 0,
+   "const_id_in_release": 310541,
+   "module": "Init.GetElem",
+   "in_view_consts": true
+  },
+  {
+   "name": "GetElem.getElem",
+   "decl_uid": "a4a36e1b5ce59f4056d9d1ddf7db744e",
+   "rows": 0,
+   "const_id_in_release": 310545,
+   "module": "Init.GetElem",
+   "in_view_consts": true
+  },
+  {
+   "name": "GetElem.mk",
+   "decl_uid": "4b05c623664d9f2151fd2c3880bc983a",
+   "rows": 0,
+   "const_id_in_release": 310548,
+   "module": "Init.GetElem",
+   "in_view_consts": true
+  },
+  {
+   "name": "GetElem.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 310554,
+   "module": "Init.GetElem",
+   "in_view_consts": false
+  },
+  {
+   "name": "GetElem?",
+   "decl_uid": "11877e6e411192dd2005d420b9b7fbae",
+   "rows": 0,
+   "const_id_in_release": 310556,
+   "module": "Init.GetElem",
+   "in_view_consts": true
+  },
+  {
+   "name": "GetElem?.getElem?",
+   "decl_uid": "a1c695a7e3ebd3a251c91b3b8e001115",
+   "rows": 0,
+   "const_id_in_release": 310562,
+   "module": "Init.GetElem",
+   "in_view_consts": true
+  },
+  {
+   "name": "GetElem?.mk",
+   "decl_uid": "800c08dd5cf65f789d14e634a753b694",
+   "rows": 0,
+   "const_id_in_release": 310564,
+   "module": "Init.GetElem",
+   "in_view_consts": true
+  },
+  {
+   "name": "GetElem?.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 310570,
+   "module": "Init.GetElem",
+   "in_view_consts": false
+  },
+  {
+   "name": "HAdd",
+   "decl_uid": "20beb219bb2bece25c84f2d4033723d4",
+   "rows": 0,
+   "const_id_in_release": 315093,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "HAdd.hAdd",
+   "decl_uid": "a404baea0d51dc4be7102123b20f1060",
+   "rows": 0,
+   "const_id_in_release": 315097,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "HAdd.mk",
+   "decl_uid": "855f6b1cd78c5a8fd2b84b881ee0e402",
+   "rows": 0,
+   "const_id_in_release": 315098,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "HAdd.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 315104,
+   "module": "Init.Prelude",
+   "in_view_consts": false
+  },
+  {
+   "name": "HAppend",
+   "decl_uid": "bf7df33f3c8d17e891b552263d0cda65",
+   "rows": 0,
+   "const_id_in_release": 315132,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "HAppend.hAppend",
+   "decl_uid": "bd3242fdf7977121e5199b978df36496",
+   "rows": 0,
+   "const_id_in_release": 315136,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "HAppend.mk",
+   "decl_uid": "22250f95fee4bca78a3f3f351c4703bd",
+   "rows": 0,
+   "const_id_in_release": 315137,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "HAppend.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 315143,
+   "module": "Init.Prelude",
+   "in_view_consts": false
+  },
+  {
+   "name": "HDiv",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 315145,
+   "module": "Init.Prelude",
+   "in_view_consts": false
+  },
+  {
+   "name": "HDiv.hDiv",
+   "decl_uid": "cde0542580f531cf7db601685055436d",
+   "rows": 0,
+   "const_id_in_release": 315149,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "HDiv.mk",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 315150,
+   "module": "Init.Prelude",
+   "in_view_consts": false
+  },
+  {
+   "name": "HDiv.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 315156,
+   "module": "Init.Prelude",
+   "in_view_consts": false
+  },
+  {
+   "name": "HEq",
+   "decl_uid": "bc04a66037d1914642cdf01e50fa2dac",
+   "rows": 0,
+   "const_id_in_release": 315158,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "HEq.rec",
+   "decl_uid": "d52b8b318a48a7bf1b80824be1cae3c5",
+   "rows": 0,
+   "const_id_in_release": 315173,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "HEq.refl",
+   "decl_uid": "d061d8b4f76d4e2973abf414e195edf7",
+   "rows": 0,
+   "const_id_in_release": 315175,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "HMod",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 315193,
+   "module": "Init.Prelude",
+   "in_view_consts": false
+  },
+  {
+   "name": "HMod.hMod",
+   "decl_uid": "23abd5fb7447ac3e3dfc7f9b655803e7",
+   "rows": 0,
+   "const_id_in_release": 315197,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "HMod.mk",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 315198,
+   "module": "Init.Prelude",
+   "in_view_consts": false
+  },
+  {
+   "name": "HMod.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 315204,
+   "module": "Init.Prelude",
+   "in_view_consts": false
+  },
+  {
+   "name": "HMul",
+   "decl_uid": "0f40f1ed2397d540b60c76c9eb23f3c2",
+   "rows": 0,
+   "const_id_in_release": 315206,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "HMul.hMul",
+   "decl_uid": "0488f1ccddf02571ab17ffb97a8135b9",
+   "rows": 0,
+   "const_id_in_release": 315210,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "HMul.mk",
+   "decl_uid": "ecbcf23b952558021f69e9af8a32df42",
+   "rows": 0,
+   "const_id_in_release": 315211,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "HMul.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 315217,
+   "module": "Init.Prelude",
+   "in_view_consts": false
+  },
+  {
+   "name": "HPow",
+   "decl_uid": "adcbaf052241b9a1d4d2853171f06f46",
+   "rows": 0,
+   "const_id_in_release": 315443,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "HPow.hPow",
+   "decl_uid": "11769e968e7e164ca24b89a485a8502c",
+   "rows": 0,
+   "const_id_in_release": 315447,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "HPow.mk",
+   "decl_uid": "8c718843a2d4d445f7cd6296887c2e69",
+   "rows": 0,
+   "const_id_in_release": 315448,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "HPow.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 315454,
+   "module": "Init.Prelude",
+   "in_view_consts": false
+  },
+  {
+   "name": "HSMul",
+   "decl_uid": "9c7504acbc1e41ec12632746d8703df1",
+   "rows": 0,
+   "const_id_in_release": 315456,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "HSMul.hSMul",
+   "decl_uid": "68959ddd689b0eeba065eab2964a5462",
+   "rows": 0,
+   "const_id_in_release": 315460,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "HSMul.mk",
+   "decl_uid": "cf09e50a00f811c0023c1b4fc1f2bf1f",
+   "rows": 0,
+   "const_id_in_release": 315461,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "HSMul.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 315467,
+   "module": "Init.Prelude",
+   "in_view_consts": false
+  },
+  {
+   "name": "HSub",
+   "decl_uid": "8a6d237ba6fe43f8cdc98eaa001f6254",
+   "rows": 0,
+   "const_id_in_release": 315529,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "HSub.hSub",
+   "decl_uid": "a454935a3c96f8036e95c88f6ea26bd2",
+   "rows": 0,
+   "const_id_in_release": 315533,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "HSub.mk",
+   "decl_uid": "b02297e707450d9347f016b5d86e1a66",
+   "rows": 0,
+   "const_id_in_release": 315534,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "HSub.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 315540,
+   "module": "Init.Prelude",
+   "in_view_consts": false
+  },
+  {
+   "name": "HasEquiv",
+   "decl_uid": "2ff6a38288b275da785371925479c7c1",
+   "rows": 0,
+   "const_id_in_release": 317458,
+   "module": "Init.Core",
+   "in_view_consts": true
+  },
+  {
+   "name": "HasEquiv.Equiv",
+   "decl_uid": "51661ce55be646734a3d485234e4536b",
+   "rows": 0,
+   "const_id_in_release": 317459,
+   "module": "Init.Core",
+   "in_view_consts": true
+  },
+  {
+   "name": "HasEquiv.mk",
+   "decl_uid": "d7cff7717943b93a2163ab4ca1247867",
+   "rows": 0,
+   "const_id_in_release": 317463,
+   "module": "Init.Core",
+   "in_view_consts": true
+  },
+  {
+   "name": "HasEquiv.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 317469,
+   "module": "Init.Core",
+   "in_view_consts": false
+  },
+  {
+   "name": "HasSubset",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 318763,
+   "module": "Init.Core",
+   "in_view_consts": false
+  },
+  {
+   "name": "HasSubset.Subset",
+   "decl_uid": "9e26c1a0ec684aeff1c48ce57471d130",
+   "rows": 0,
+   "const_id_in_release": 318764,
+   "module": "Init.Core",
+   "in_view_consts": true
+  },
+  {
+   "name": "HasSubset.mk",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 318788,
+   "module": "Init.Core",
+   "in_view_consts": false
+  },
+  {
+   "name": "HasSubset.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 318794,
+   "module": "Init.Core",
+   "in_view_consts": false
+  },
+  {
+   "name": "Iff",
+   "decl_uid": "711e5beb90823afe38cad9aa62a00bd2",
+   "rows": 0,
+   "const_id_in_release": 333697,
+   "module": "Init.Core",
+   "in_view_consts": true
+  },
+  {
+   "name": "Iff.intro",
+   "decl_uid": "0191eabb2a7f1a8a6439a32b585044be",
+   "rows": 0,
+   "const_id_in_release": 333706,
+   "module": "Init.Core",
+   "in_view_consts": true
+  },
+  {
+   "name": "Iff.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 333718,
+   "module": "Init.Core",
+   "in_view_consts": false
+  },
+  {
+   "name": "Inhabited",
+   "decl_uid": "ba7b8d2c4e9e49b345524ef13ace290e",
+   "rows": 0,
+   "const_id_in_release": 336417,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Inhabited.default",
+   "decl_uid": "840f3f5e6c8db53cab6c9741354d500c",
+   "rows": 0,
+   "const_id_in_release": 336419,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Inhabited.mk",
+   "decl_uid": "91ce98c63b0e923aefc3745f697b26ed",
+   "rows": 0,
+   "const_id_in_release": 336420,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Inhabited.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 336426,
+   "module": "Init.Prelude",
+   "in_view_consts": false
+  },
+  {
+   "name": "Insert",
+   "decl_uid": "9ca67a1d342860ca1dac40f487384cbc",
+   "rows": 0,
+   "const_id_in_release": 337175,
+   "module": "Init.Core",
+   "in_view_consts": true
+  },
+  {
+   "name": "Insert.insert",
+   "decl_uid": "820f8b1ebf0bf2e0b7d2ae0533c30cf3",
+   "rows": 0,
+   "const_id_in_release": 337179,
+   "module": "Init.Core",
+   "in_view_consts": true
+  },
+  {
+   "name": "Insert.mk",
+   "decl_uid": "d1f24d4b44ee423dea65c9f3e13072b9",
+   "rows": 0,
+   "const_id_in_release": 337180,
+   "module": "Init.Core",
+   "in_view_consts": true
+  },
+  {
+   "name": "Insert.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 337186,
+   "module": "Init.Core",
+   "in_view_consts": false
+  },
+  {
+   "name": "Int",
+   "decl_uid": "bc0299c6c465f0c218a24cd378830091",
+   "rows": 0,
+   "const_id_in_release": 337188,
+   "module": "Init.Data.Int.Basic",
+   "in_view_consts": true
+  },
+  {
+   "name": "Int.cast",
+   "decl_uid": "aa78026754e76d24ba7027d2b5cfe3c1",
+   "rows": 0,
+   "const_id_in_release": 338314,
+   "module": "Init.Data.Int.Basic",
+   "in_view_consts": true
+  },
+  {
+   "name": "Int.gcd",
+   "decl_uid": "710f119d1c55d4c5723f87d32ce3682f",
+   "rows": 0,
+   "const_id_in_release": 339190,
+   "module": "Init.Data.Int.Gcd",
+   "in_view_consts": true
+  },
+  {
+   "name": "Int.instAdd",
+   "decl_uid": "cba4684bddd074eaa7efe33a641e6d00",
+   "rows": 0,
+   "const_id_in_release": 339513,
+   "module": "Init.Data.Int.Basic",
+   "in_view_consts": true
+  },
+  {
+   "name": "Int.instDvd",
+   "decl_uid": "a00be5ccffe73ce237b635acd1ace6f7",
+   "rows": 0,
+   "const_id_in_release": 339583,
+   "module": "Init.Data.Int.Basic",
+   "in_view_consts": true
+  },
+  {
+   "name": "Int.instLEInt",
+   "decl_uid": "2d307b957db596c82c5ced7dda7f62c6",
+   "rows": 0,
+   "const_id_in_release": 339603,
+   "module": "Init.Data.Int.Basic",
+   "in_view_consts": true
+  },
+  {
+   "name": "Int.instLTInt",
+   "decl_uid": "6ef937011ba69cead38702c44b067448",
+   "rows": 0,
+   "const_id_in_release": 339604,
+   "module": "Init.Data.Int.Basic",
+   "in_view_consts": true
+  },
+  {
+   "name": "Int.instMod",
+   "decl_uid": "bece492d6ab756855e996c33cb6dd9ca",
+   "rows": 0,
+   "const_id_in_release": 339628,
+   "module": "Init.Data.Int.DivMod.Basic",
+   "in_view_consts": true
+  },
+  {
+   "name": "Int.instMul",
+   "decl_uid": "4962854762557fbc532041a0bfcdff90",
+   "rows": 0,
+   "const_id_in_release": 339630,
+   "module": "Init.Data.Int.Basic",
+   "in_view_consts": true
+  },
+  {
+   "name": "Int.instNegInt",
+   "decl_uid": "7d9e35d0f187ab7dac4aacc4fd153407",
+   "rows": 0,
+   "const_id_in_release": 339639,
+   "module": "Init.Data.Int.Basic",
+   "in_view_consts": true
+  },
+  {
+   "name": "Int.instSub",
+   "decl_uid": "2746f692da62782d39ceff9bf493724f",
+   "rows": 0,
+   "const_id_in_release": 339666,
+   "module": "Init.Data.Int.Basic",
+   "in_view_consts": true
+  },
+  {
+   "name": "Int.natAbs",
+   "decl_uid": "58b436cc8e157ce5b4dfc3e1c521909d",
+   "rows": 0,
+   "const_id_in_release": 340332,
+   "module": "Init.Data.Int.Basic",
+   "in_view_consts": true
+  },
+  {
+   "name": "Int.negSucc",
+   "decl_uid": "65f98dcf6b1bf9f361057685419ae83b",
+   "rows": 0,
+   "const_id_in_release": 340533,
+   "module": "Init.Data.Int.Basic",
+   "in_view_consts": true
+  },
+  {
+   "name": "Int.ofNat",
+   "decl_uid": "67cacac0f55dec2699a95d0b3d3f6d3f",
+   "rows": 0,
+   "const_id_in_release": 340786,
+   "module": "Init.Data.Int.Basic",
+   "in_view_consts": true
+  },
+  {
+   "name": "Int.rec",
+   "decl_uid": "6d8a79f488591cc0705ae7ca7a0ad899",
+   "rows": 0,
+   "const_id_in_release": 340981,
+   "module": "Init.Data.Int.Basic",
+   "in_view_consts": true
+  },
+  {
+   "name": "IntCast",
+   "decl_uid": "04cd7f26b259cc62ab3e67e31c7ac26f",
+   "rows": 0,
+   "const_id_in_release": 344141,
+   "module": "Init.Data.Int.Basic",
+   "in_view_consts": true
+  },
+  {
+   "name": "IntCast.mk",
+   "decl_uid": "a1dc6eb688f9baab4380d9aa897f986a",
+   "rows": 0,
+   "const_id_in_release": 344146,
+   "module": "Init.Data.Int.Basic",
+   "in_view_consts": true
+  },
+  {
+   "name": "IntCast.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 344152,
+   "module": "Init.Data.Int.Basic",
+   "in_view_consts": false
+  },
+  {
+   "name": "Inter",
+   "decl_uid": "6500ec7eae59959c8368719be45a104c",
+   "rows": 0,
+   "const_id_in_release": 344219,
+   "module": "Init.Core",
+   "in_view_consts": true
+  },
+  {
+   "name": "Inter.inter",
+   "decl_uid": "a359f9263e327f9463c757ab71773aa9",
+   "rows": 0,
+   "const_id_in_release": 344223,
+   "module": "Init.Core",
+   "in_view_consts": true
+  },
+  {
+   "name": "Inter.mk",
+   "decl_uid": "1cc032f5b9d14fbdc650e105fef35ea6",
+   "rows": 0,
+   "const_id_in_release": 344224,
+   "module": "Init.Core",
+   "in_view_consts": true
+  },
+  {
+   "name": "Inter.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 344230,
+   "module": "Init.Core",
+   "in_view_consts": false
+  },
+  {
+   "name": "Inv",
+   "decl_uid": "295774705bb3e44b776a2b84c40b7e45",
+   "rows": 0,
+   "const_id_in_release": 345661,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Inv.inv",
+   "decl_uid": "a8afc9a85e5df2bee4b333cf2955bf92",
+   "rows": 0,
+   "const_id_in_release": 345665,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Inv.mk",
+   "decl_uid": "d757b32458b52882fe14472108b60112",
+   "rows": 0,
+   "const_id_in_release": 345666,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Inv.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 345672,
+   "module": "Init.Prelude",
+   "in_view_consts": false
+  },
+  {
+   "name": "LE",
+   "decl_uid": "478c4492390de783ab3b6e4713c95c10",
+   "rows": 0,
+   "const_id_in_release": 362044,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "LE.le",
+   "decl_uid": "f23d112663df215e7a022c6d80f38490",
+   "rows": 0,
+   "const_id_in_release": 362050,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "LE.mk",
+   "decl_uid": "c18dd0044b5a2636c526aee8eaad2bd9",
+   "rows": 0,
+   "const_id_in_release": 362134,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "LE.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 362148,
+   "module": "Init.Prelude",
+   "in_view_consts": false
+  },
+  {
+   "name": "LT",
+   "decl_uid": "d13a10c3861cffbebbc43046d16c1de0",
+   "rows": 0,
+   "const_id_in_release": 362321,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "LT.lt",
+   "decl_uid": "07ee4ac18d9a45535f24039c2129c552",
+   "rows": 0,
+   "const_id_in_release": 362978,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "LT.mk",
+   "decl_uid": "942cdc9a98daf1d474d807bf84738228",
+   "rows": 0,
+   "const_id_in_release": 363032,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "LT.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 363042,
+   "module": "Init.Prelude",
+   "in_view_consts": false
+  },
+  {
+   "name": "LawfulBEq",
+   "decl_uid": "b3bf9611da3022483f55210dafe03f48",
+   "rows": 0,
+   "const_id_in_release": 368624,
+   "module": "Init.Core",
+   "in_view_consts": true
+  },
+  {
+   "name": "LawfulBEq.mk",
+   "decl_uid": "666300cd8b0b8b4532aecf820bafefcf",
+   "rows": 0,
+   "const_id_in_release": 368627,
+   "module": "Init.Core",
+   "in_view_consts": true
+  },
+  {
+   "name": "LawfulBEq.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 368629,
+   "module": "Init.Core",
+   "in_view_consts": false
+  },
+  {
+   "name": "List",
+   "decl_uid": "6305984d97945930ae8b3f94800b4ecf",
+   "rows": 0,
+   "const_id_in_release": 451822,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "List.Nodup",
+   "decl_uid": "84f61a5086bcbb2ff9509f8b24e12db5",
+   "rows": 0,
+   "const_id_in_release": 452341,
+   "module": "Init.Data.List.Basic",
+   "in_view_consts": true
+  },
+  {
+   "name": "List.Pairwise",
+   "decl_uid": "ac872796fe63491db1183e94abfb78a3",
+   "rows": 0,
+   "const_id_in_release": 452468,
+   "module": "Init.Data.List.Basic",
+   "in_view_consts": true
+  },
+  {
+   "name": "List.Pairwise.cons",
+   "decl_uid": "8005afcfbc68366138c269d2aa3d5d95",
+   "rows": 0,
+   "const_id_in_release": 452478,
+   "module": "Init.Data.List.Basic",
+   "in_view_consts": true
+  },
+  {
+   "name": "List.Pairwise.nil",
+   "decl_uid": "09a7b394e600aa1a5784bc2a0fa9eb72",
+   "rows": 0,
+   "const_id_in_release": 452505,
+   "module": "Init.Data.List.Basic",
+   "in_view_consts": true
+  },
+  {
+   "name": "List.Pairwise.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 452517,
+   "module": "Init.Data.List.Basic",
+   "in_view_consts": false
+  },
+  {
+   "name": "List.Perm",
+   "decl_uid": "691af96046c05e8ef7b1c4ee4f3cd898",
+   "rows": 0,
+   "const_id_in_release": 452560,
+   "module": "Init.Data.List.Basic",
+   "in_view_consts": true
+  },
+  {
+   "name": "List.Perm.cons",
+   "decl_uid": "a29d4cbb691962c9067a824496dc9896",
+   "rows": 0,
+   "const_id_in_release": 452584,
+   "module": "Init.Data.List.Basic",
+   "in_view_consts": true
+  },
+  {
+   "name": "List.Perm.nil",
+   "decl_uid": "ca3a3527a462eacc0167473d9aae7ddf",
+   "rows": 0,
+   "const_id_in_release": 452663,
+   "module": "Init.Data.List.Basic",
+   "in_view_consts": true
+  },
+  {
+   "name": "List.Perm.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 452681,
+   "module": "Init.Data.List.Basic",
+   "in_view_consts": false
+  },
+  {
+   "name": "List.Perm.swap",
+   "decl_uid": "8a7e6aac866231dcb3b2ce0994831051",
+   "rows": 0,
+   "const_id_in_release": 452701,
+   "module": "Init.Data.List.Basic",
+   "in_view_consts": true
+  },
+  {
+   "name": "List.Perm.trans",
+   "decl_uid": "db0365b3fe76017411574fecde20098b",
+   "rows": 0,
+   "const_id_in_release": 452710,
+   "module": "Init.Data.List.Basic",
+   "in_view_consts": true
+  },
+  {
+   "name": "List.Sublist",
+   "decl_uid": "c2e0da6c3c5e32f5f7d0b5b09e1948ef",
+   "rows": 0,
+   "const_id_in_release": 452828,
+   "module": "Init.Data.List.Basic",
+   "in_view_consts": true
+  },
+  {
+   "name": "List.Sublist.cons",
+   "decl_uid": "4ec9dc519f5b8fd6770fae986d5ddbc5",
+   "rows": 0,
+   "const_id_in_release": 452842,
+   "module": "Init.Data.List.Basic",
+   "in_view_consts": true
+  },
+  {
+   "name": "List.Sublist.cons_cons",
+   "decl_uid": "eccf8e157dd9db32692211c684b3a243",
+   "rows": 0,
+   "const_id_in_release": 452844,
+   "module": "Init.Data.List.Basic",
+   "in_view_consts": true
+  },
+  {
+   "name": "List.Sublist.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 452893,
+   "module": "Init.Data.List.Basic",
+   "in_view_consts": false
+  },
+  {
+   "name": "List.Sublist.slnil",
+   "decl_uid": "52f78789294f42992e7306403abef6e3",
+   "rows": 0,
+   "const_id_in_release": 452899,
+   "module": "Init.Data.List.Basic",
+   "in_view_consts": true
+  },
+  {
+   "name": "List.cons",
+   "decl_uid": "2c8f174d31d06dbffaa90b7b8c41402f",
+   "rows": 0,
+   "const_id_in_release": 453925,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "List.count",
+   "decl_uid": "d114dd74281f48c10e459665a4cd0a2b",
+   "rows": 0,
+   "const_id_in_release": 454021,
+   "module": "Init.Data.List.Basic",
+   "in_view_consts": true
+  },
+  {
+   "name": "List.dropLast",
+   "decl_uid": "d57def36cdc28e98e9db87addbc8262f",
+   "rows": 0,
+   "const_id_in_release": 454459,
+   "module": "Init.Data.List.Basic",
+   "in_view_consts": true
+  },
+  {
+   "name": "List.filter",
+   "decl_uid": "0e8a0e8991ceb37bc4578385fbb1f069",
+   "rows": 0,
+   "const_id_in_release": 454980,
+   "module": "Init.Data.List.Basic",
+   "in_view_consts": true
+  },
+  {
+   "name": "List.finRange",
+   "decl_uid": "aa6dfdb93aa6839ed78e1a2764406830",
+   "rows": 0,
+   "const_id_in_release": 455153,
+   "module": "Init.Data.List.FinRange",
+   "in_view_consts": true
+  },
+  {
+   "name": "List.foldl",
+   "decl_uid": "84fa6409759304d4709a7de858b87b17",
+   "rows": 0,
+   "const_id_in_release": 455578,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "List.get",
+   "decl_uid": "4f6e64430f02f1ee37c2c7e7a8816936",
+   "rows": 0,
+   "const_id_in_release": 456003,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "List.getLast",
+   "decl_uid": "e3ff54fe6e8388519c5dca3c1ff9fa76",
+   "rows": 0,
+   "const_id_in_release": 456403,
+   "module": "Init.Data.List.Basic",
+   "in_view_consts": true
+  },
+  {
+   "name": "List.head",
+   "decl_uid": "78af5c4d73e8460b697a30bb0347d6e9",
+   "rows": 0,
+   "const_id_in_release": 456645,
+   "module": "Init.Data.List.Basic",
+   "in_view_consts": true
+  },
+  {
+   "name": "List.instAppend",
+   "decl_uid": "9332c54e899eaa30f346488fa407cb10",
+   "rows": 0,
+   "const_id_in_release": 457017,
+   "module": "Init.Data.List.Basic",
+   "in_view_consts": true
+  },
+  {
+   "name": "List.instGetElem?NatLtLength",
+   "decl_uid": "884396a77cd66ce32b72610dd780ef88",
+   "rows": 0,
+   "const_id_in_release": 457067,
+   "module": "Init.GetElem",
+   "in_view_consts": true
+  },
+  {
+   "name": "List.instGetElemNatLtLength",
+   "decl_uid": "f5a46af33ae6cb3cdd3a54f99db796b5",
+   "rows": 0,
+   "const_id_in_release": 457068,
+   "module": "Init.GetElem",
+   "in_view_consts": true
+  },
+  {
+   "name": "List.instHasSubset",
+   "decl_uid": "dbd18776edc7824952f2fb9ae1cc2d2e",
+   "rows": 0,
+   "const_id_in_release": 457069,
+   "module": "Init.Data.List.Basic",
+   "in_view_consts": true
+  },
+  {
+   "name": "List.instMembership",
+   "decl_uid": "119522b15d1437c692c88d4401292fb9",
+   "rows": 0,
+   "const_id_in_release": 457100,
+   "module": "Init.Data.List.Basic",
+   "in_view_consts": true
+  },
+  {
+   "name": "List.length",
+   "decl_uid": "05d2628ac6bc1bbbe0ebc80a96157b64",
+   "rows": 0,
+   "const_id_in_release": 457627,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "List.map",
+   "decl_uid": "c318530ad84901c781112afcfef93a39",
+   "rows": 0,
+   "const_id_in_release": 457965,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "List.nil",
+   "decl_uid": "fd02aa88ea90f876b731ee3364f2307f",
+   "rows": 0,
+   "const_id_in_release": 459140,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "List.pmap",
+   "decl_uid": "a4d689c67161711e8e6eb460dd00eaec",
+   "rows": 0,
+   "const_id_in_release": 459638,
+   "module": "Init.Data.List.Attach",
+   "in_view_consts": true
+  },
+  {
+   "name": "List.prod",
+   "decl_uid": "78cb7d836ee6191fb8e97d6e9686d67e",
+   "rows": 0,
+   "const_id_in_release": 459748,
+   "module": "Init.Data.List.Basic",
+   "in_view_consts": true
+  },
+  {
+   "name": "List.range",
+   "decl_uid": "2dfa68f4822228ad76a4997316e8860e",
+   "rows": 0,
+   "const_id_in_release": 459872,
+   "module": "Init.Data.List.Basic",
+   "in_view_consts": true
+  },
+  {
+   "name": "List.rec",
+   "decl_uid": "6a6c3114a6651b81955a95babc4c9e13",
+   "rows": 0,
+   "const_id_in_release": 459981,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "List.replicate",
+   "decl_uid": "338193feb664e3245e1f6d23d155d4ac",
+   "rows": 0,
+   "const_id_in_release": 460107,
+   "module": "Init.Data.List.Basic",
+   "in_view_consts": true
+  },
+  {
+   "name": "List.sum",
+   "decl_uid": "aa0d2fb08f22f342e26a76af9dd88e9c",
+   "rows": 0,
+   "const_id_in_release": 460977,
+   "module": "Init.Data.List.Basic",
+   "in_view_consts": true
+  },
+  {
+   "name": "List.take",
+   "decl_uid": "40dd6080973c66e61d94d08ab1b27ce1",
+   "rows": 0,
+   "const_id_in_release": 461262,
+   "module": "Init.Data.List.Basic",
+   "in_view_consts": true
+  },
+  {
+   "name": "List.utf8Encode",
+   "decl_uid": "cda59d03a1cbeada50ebf145798f91dd",
+   "rows": 0,
+   "const_id_in_release": 461777,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Max",
+   "decl_uid": "5af1076c6be1b41820c00b4f8c698032",
+   "rows": 0,
+   "const_id_in_release": 487672,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Max.max",
+   "decl_uid": "20aef56fc7eb1991909de2f86e8f11cc",
+   "rows": 0,
+   "const_id_in_release": 487681,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Max.mk",
+   "decl_uid": "f57140b8a76320d00d4b21c34f7827e2",
+   "rows": 0,
+   "const_id_in_release": 487683,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Max.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 487692,
+   "module": "Init.Prelude",
+   "in_view_consts": false
+  },
+  {
+   "name": "Membership",
+   "decl_uid": "291cef06e844d3acf1d855b6d56915db",
+   "rows": 0,
+   "const_id_in_release": 502584,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Membership.mem",
+   "decl_uid": "2d9ddb351d0f580e7b1f37e12d9ee566",
+   "rows": 0,
+   "const_id_in_release": 502589,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Membership.mk",
+   "decl_uid": "6309435fb11a97a1b7e8901dadee6219",
+   "rows": 0,
+   "const_id_in_release": 502598,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Membership.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 502604,
+   "module": "Init.Prelude",
+   "in_view_consts": false
+  },
+  {
+   "name": "Min",
+   "decl_uid": "20c2e75eb6692ceeca02b384f9490ea0",
+   "rows": 0,
+   "const_id_in_release": 504319,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Min.min",
+   "decl_uid": "2ab76393b35766672e8166bd01514993",
+   "rows": 0,
+   "const_id_in_release": 504328,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Min.mk",
+   "decl_uid": "cf60f806e09cdbe308b78058920a985f",
+   "rows": 0,
+   "const_id_in_release": 504329,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Min.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 504338,
+   "module": "Init.Prelude",
+   "in_view_consts": false
+  },
+  {
+   "name": "Mod",
+   "decl_uid": "382b5c960217cbd9cacac573d4f8090d",
+   "rows": 0,
+   "const_id_in_release": 504641,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Mod.mk",
+   "decl_uid": "f432b490645af340b7555a724ffbb3d4",
+   "rows": 0,
+   "const_id_in_release": 504645,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Mod.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 504653,
+   "module": "Init.Prelude",
+   "in_view_consts": false
+  },
+  {
+   "name": "Monad",
+   "decl_uid": "97dbc83437eb5452f7047a331da162a3",
+   "rows": 0,
+   "const_id_in_release": 532793,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Monad.mk",
+   "decl_uid": "e6784642524aa3fb039a9d841b9627ef",
+   "rows": 0,
+   "const_id_in_release": 532799,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Monad.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 532805,
+   "module": "Init.Prelude",
+   "in_view_consts": false
+  },
+  {
+   "name": "Mul",
+   "decl_uid": "f776e0de35eb956b841e7a1ce55acc1f",
+   "rows": 0,
+   "const_id_in_release": 537237,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Mul.mk",
+   "decl_uid": "612663f4b0d281d4634b2ace40767f90",
+   "rows": 0,
+   "const_id_in_release": 537243,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Mul.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 537252,
+   "module": "Init.Prelude",
+   "in_view_consts": false
+  },
+  {
+   "name": "Nat",
+   "decl_uid": "d8f057564a329ac3df90f881ef66fb71",
+   "rows": 0,
+   "const_id_in_release": 551092,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Nat.Coprime",
+   "decl_uid": "5c0111d9b2f58e2cddfddaa6d4c167ec",
+   "rows": 0,
+   "const_id_in_release": 551109,
+   "module": "Init.Data.Nat.Coprime",
+   "in_view_consts": true
+  },
+  {
+   "name": "Nat.add",
+   "decl_uid": "4f6a744d53522c307219d452385c6688",
+   "rows": 0,
+   "const_id_in_release": 552521,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Nat.beq",
+   "decl_uid": "00723aa4b07e3b1bd03724b5594f1a21",
+   "rows": 0,
+   "const_id_in_release": 552826,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Nat.ble",
+   "decl_uid": "a4957e57a8def1fd492c0a1a0f95824d",
+   "rows": 0,
+   "const_id_in_release": 552990,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Nat.cast",
+   "decl_uid": "9a4428d6ca28caffbd6a951ec34aed1a",
+   "rows": 0,
+   "const_id_in_release": 553123,
+   "module": "Init.Data.Cast",
+   "in_view_consts": true
+  },
+  {
+   "name": "Nat.decLt",
+   "decl_uid": "442222dad2c829271de7e7fb6a071fbd",
+   "rows": 0,
+   "const_id_in_release": 553663,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Nat.div",
+   "decl_uid": "b36fd3f9ed305fa8fc0856127c82c05e",
+   "rows": 0,
+   "const_id_in_release": 553962,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Nat.gcd",
+   "decl_uid": "14c1ade633df482d3706a706cf33738d",
+   "rows": 0,
+   "const_id_in_release": 554856,
+   "module": "Init.Data.Nat.Gcd",
+   "in_view_consts": true
+  },
+  {
+   "name": "Nat.instDiv",
+   "decl_uid": "d65da1229e911f5e10b49dad6005470a",
+   "rows": 0,
+   "const_id_in_release": 555331,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Nat.instDvd",
+   "decl_uid": "1ac96d52331f09f0ef7d9c1badc11718",
+   "rows": 0,
+   "const_id_in_release": 555332,
+   "module": "Init.Data.Nat.Div.Basic",
+   "in_view_consts": true
+  },
+  {
+   "name": "Nat.instMax",
+   "decl_uid": "a1823781a07f1a3898001799611989be",
+   "rows": 0,
+   "const_id_in_release": 555385,
+   "module": "Init.Data.Nat.Basic",
+   "in_view_consts": true
+  },
+  {
+   "name": "Nat.instMod",
+   "decl_uid": "64fba7ff0ac3dfcbafc4d95ef1259df5",
+   "rows": 0,
+   "const_id_in_release": 555389,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Nat.land",
+   "decl_uid": "dc6511887a2231fbfca24ef4fcec1242",
+   "rows": 0,
+   "const_id_in_release": 555548,
+   "module": "Init.Data.Nat.Bitwise.Basic",
+   "in_view_consts": true
+  },
+  {
+   "name": "Nat.lor",
+   "decl_uid": "1e6a92d917d12a299ea10d9fa11b4703",
+   "rows": 0,
+   "const_id_in_release": 555910,
+   "module": "Init.Data.Nat.Bitwise.Basic",
+   "in_view_consts": true
+  },
+  {
+   "name": "Nat.mod",
+   "decl_uid": "0f08142adb2cb343bd7b5d682846774f",
+   "rows": 0,
+   "const_id_in_release": 556297,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Nat.mul",
+   "decl_uid": "abcbd8bfd3de04dade14097b09a1165d",
+   "rows": 0,
+   "const_id_in_release": 556426,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Nat.pow",
+   "decl_uid": "7ccb1bf7ca6e628a77222eed544a8287",
+   "rows": 0,
+   "const_id_in_release": 557084,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Nat.pred",
+   "decl_uid": "ac192b0bfbe05fb8bbdab08e0066b499",
+   "rows": 0,
+   "const_id_in_release": 557207,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Nat.rec",
+   "decl_uid": "a9685e2180360a55c921729c3d13fc30",
+   "rows": 0,
+   "const_id_in_release": 557477,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Nat.shiftLeft",
+   "decl_uid": "7d5e9bd3edb1b069141f3dbd8a21aeb5",
+   "rows": 0,
+   "const_id_in_release": 557673,
+   "module": "Init.Data.Nat.Bitwise.Basic",
+   "in_view_consts": true
+  },
+  {
+   "name": "Nat.shiftRight",
+   "decl_uid": "a22848e20775bd7cf5c73fed754139e9",
+   "rows": 0,
+   "const_id_in_release": 557724,
+   "module": "Init.Data.Nat.Bitwise.Basic",
+   "in_view_consts": true
+  },
+  {
+   "name": "Nat.sqrt",
+   "decl_uid": "9343683f0b89e7750af3aa40eb1c1c1a",
+   "rows": 0,
+   "const_id_in_release": 557812,
+   "module": "Init.Data.Nat.Sqrt.Basic",
+   "in_view_consts": true
+  },
+  {
+   "name": "Nat.sub",
+   "decl_uid": "54c6b95741a8535e8d1af843663dbeed",
+   "rows": 0,
+   "const_id_in_release": 557936,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Nat.succ",
+   "decl_uid": "a9cb7650805a9148030b7f1af46a056a",
+   "rows": 0,
+   "const_id_in_release": 558047,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Nat.xor",
+   "decl_uid": "1b4df0935ff53ab6449d016420af9128",
+   "rows": 0,
+   "const_id_in_release": 558733,
+   "module": "Init.Data.Nat.Bitwise.Basic",
+   "in_view_consts": true
+  },
+  {
+   "name": "Nat.zero",
+   "decl_uid": "4c013964886c994bdb0e0526d55e2770",
+   "rows": 0,
+   "const_id_in_release": 558783,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "NatCast",
+   "decl_uid": "0e06f6f1f85ec4415949861be020a999",
+   "rows": 0,
+   "const_id_in_release": 558847,
+   "module": "Init.Data.Cast",
+   "in_view_consts": true
+  },
+  {
+   "name": "NatCast.mk",
+   "decl_uid": "fb9af6b582fe0911a0f9ce90689bd44f",
+   "rows": 0,
+   "const_id_in_release": 558851,
+   "module": "Init.Data.Cast",
+   "in_view_consts": true
+  },
+  {
+   "name": "NatCast.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 558858,
+   "module": "Init.Data.Cast",
+   "in_view_consts": false
+  },
+  {
+   "name": "NatPow",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 558860,
+   "module": "Init.Prelude",
+   "in_view_consts": false
+  },
+  {
+   "name": "NatPow.mk",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 558864,
+   "module": "Init.Prelude",
+   "in_view_consts": false
+  },
+  {
+   "name": "NatPow.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 558871,
+   "module": "Init.Prelude",
+   "in_view_consts": false
+  },
+  {
+   "name": "Ne",
+   "decl_uid": "d3dfe34c0016263b6d264afc1ce6e1ea",
+   "rows": 0,
+   "const_id_in_release": 623124,
+   "module": "Init.Core",
+   "in_view_consts": true
+  },
+  {
+   "name": "NeZero",
+   "decl_uid": "5a6de236b7dad3aede912c36ef068987",
+   "rows": 0,
+   "const_id_in_release": 623162,
+   "module": "Init.Data.NeZero",
+   "in_view_consts": true
+  },
+  {
+   "name": "NeZero.mk",
+   "decl_uid": "7ced82547216f4bfa7691b54a585eebe",
+   "rows": 0,
+   "const_id_in_release": 623167,
+   "module": "Init.Data.NeZero",
+   "in_view_consts": true
+  },
+  {
+   "name": "NeZero.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 623193,
+   "module": "Init.Data.NeZero",
+   "in_view_consts": false
+  },
+  {
+   "name": "Neg",
+   "decl_uid": "b7ea18a28be59c91d137548fd1c65ed0",
+   "rows": 0,
+   "const_id_in_release": 623195,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Neg.mk",
+   "decl_uid": "ff2b285df290c42e23ba31a93cc515d1",
+   "rows": 0,
+   "const_id_in_release": 623199,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Neg.neg",
+   "decl_uid": "bfef87950dec7d6f923f3e9a33c3bcce",
+   "rows": 0,
+   "const_id_in_release": 623202,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Neg.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 623206,
+   "module": "Init.Prelude",
+   "in_view_consts": false
+  },
+  {
+   "name": "Nonempty",
+   "decl_uid": "57c48e332e46c647e2ebbe451dd3f764",
+   "rows": 0,
+   "const_id_in_release": 626911,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Nonempty.intro",
+   "decl_uid": "70abaa471d58dfa4042f10451abd2dcf",
+   "rows": 0,
+   "const_id_in_release": 626921,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Nonempty.rec",
+   "decl_uid": "d72c19250baeef7bc14cc31ea9047cc1",
+   "rows": 0,
+   "const_id_in_release": 626925,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Not",
+   "decl_uid": "01a4948dbf090a06f5a9036706aca9de",
+   "rows": 0,
+   "const_id_in_release": 628938,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "OfNat",
+   "decl_uid": "b67deff1736c3d6f3929b4b24d5fdc34",
+   "rows": 0,
+   "const_id_in_release": 634692,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "OfNat.mk",
+   "decl_uid": "187708894b4e7346ba3c9137d3a37652",
+   "rows": 0,
+   "const_id_in_release": 634696,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "OfNat.ofNat",
+   "decl_uid": "67bcd2651eff178b476fea60384747dc",
+   "rows": 0,
+   "const_id_in_release": 634702,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "OfNat.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 634714,
+   "module": "Init.Prelude",
+   "in_view_consts": false
+  },
+  {
+   "name": "One",
+   "decl_uid": "5120eeae14e04d39a76b2570e3dce4f6",
+   "rows": 0,
+   "const_id_in_release": 634974,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "One.mk",
+   "decl_uid": "3fc5eb3746eb5bfa879513188021c67d",
+   "rows": 0,
+   "const_id_in_release": 634981,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "One.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 634989,
+   "module": "Init.Prelude",
+   "in_view_consts": false
+  },
+  {
+   "name": "One.toOfNat1",
+   "decl_uid": "aaf5fc08d88bfcededa74cda18a1c602",
+   "rows": 0,
+   "const_id_in_release": 634991,
+   "module": "Init.Data.Zero",
+   "in_view_consts": true
+  },
+  {
+   "name": "Option",
+   "decl_uid": "b5fb9459eebb6b6a4f67a89999b8da08",
+   "rows": 0,
+   "const_id_in_release": 636393,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Option.getD",
+   "decl_uid": "78150dc7183fc1e1d064d8762cc4b6af",
+   "rows": 0,
+   "const_id_in_release": 636765,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Option.instMembership",
+   "decl_uid": "2042ee519601e4b64ff6b3ab7ddb0c59",
+   "rows": 0,
+   "const_id_in_release": 636902,
+   "module": "Init.Data.Option.Instances",
+   "in_view_consts": true
+  },
+  {
+   "name": "Option.map",
+   "decl_uid": "a98d5021e0a2901ab5670f4cda21ce8e",
+   "rows": 0,
+   "const_id_in_release": 637061,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Option.none",
+   "decl_uid": "2972adb5f26435c794ca5cba72087a22",
+   "rows": 0,
+   "const_id_in_release": 637265,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Option.rec",
+   "decl_uid": "9c22bf99bea52fa934dfe93b8c4d61c7",
+   "rows": 0,
+   "const_id_in_release": 637413,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Option.some",
+   "decl_uid": "9f1e1159c13f7186214585d921696791",
+   "rows": 0,
+   "const_id_in_release": 637451,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Or",
+   "decl_uid": "5a789dafc8ceaf4c0c33ae4f856adf29",
+   "rows": 0,
+   "const_id_in_release": 637629,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Or.inl",
+   "decl_uid": "144a16658454ad007ac8ef0862e7053a",
+   "rows": 0,
+   "const_id_in_release": 637643,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Or.inr",
+   "decl_uid": "cd67ed7903e886f835a3607c9cce0902",
+   "rows": 0,
+   "const_id_in_release": 637644,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Or.rec",
+   "decl_uid": "ce398f7363a57983784e0927aa46271e",
+   "rows": 0,
+   "const_id_in_release": 637649,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Ordering",
+   "decl_uid": "9be7a17bb7d70ed4536bdf3018db8c9b",
+   "rows": 0,
+   "const_id_in_release": 642119,
+   "module": "Init.Data.Ord.Basic",
+   "in_view_consts": true
+  },
+  {
+   "name": "Ordering.eq",
+   "decl_uid": "2b3ab619726050b16d45975b1aa43bb2",
+   "rows": 0,
+   "const_id_in_release": 642157,
+   "module": "Init.Data.Ord.Basic",
+   "in_view_consts": true
+  },
+  {
+   "name": "Ordering.gt",
+   "decl_uid": "977a7dd438a8240eedd630010b56096d",
+   "rows": 0,
+   "const_id_in_release": 642174,
+   "module": "Init.Data.Ord.Basic",
+   "in_view_consts": true
+  },
+  {
+   "name": "Ordering.lt",
+   "decl_uid": "ffe8beeb758aa5baf5979130aad754fc",
+   "rows": 0,
+   "const_id_in_release": 642279,
+   "module": "Init.Data.Ord.Basic",
+   "in_view_consts": true
+  },
+  {
+   "name": "Ordering.rec",
+   "decl_uid": "ad778fdd759b125bc8ffe978311a0c0b",
+   "rows": 0,
+   "const_id_in_release": 642301,
+   "module": "Init.Data.Ord.Basic",
+   "in_view_consts": true
+  },
+  {
+   "name": "PEmpty",
+   "decl_uid": "2c5b1b84d4a473df5798e720c1b30bf2",
+   "rows": 0,
+   "const_id_in_release": 1459965,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "PEmpty.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 1459973,
+   "module": "Init.Prelude",
+   "in_view_consts": false
+  },
+  {
+   "name": "PSigma",
+   "decl_uid": "5a4453ff99cdf68b8e41989729d118fc",
+   "rows": 0,
+   "const_id_in_release": 1461575,
+   "module": "Init.Core",
+   "in_view_consts": true
+  },
+  {
+   "name": "PSigma.mk",
+   "decl_uid": "f377f57bb75aafc72b3878a0626073aa",
+   "rows": 0,
+   "const_id_in_release": 1461681,
+   "module": "Init.Core",
+   "in_view_consts": true
+  },
+  {
+   "name": "PSigma.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 1461694,
+   "module": "Init.Core",
+   "in_view_consts": false
+  },
+  {
+   "name": "PUnit",
+   "decl_uid": "f014f8cc36edb423aa61156ce9ab6e30",
+   "rows": 0,
+   "const_id_in_release": 1461765,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "PUnit.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 1461974,
+   "module": "Init.Prelude",
+   "in_view_consts": false
+  },
+  {
+   "name": "PUnit.unit",
+   "decl_uid": "e37a7114b92a2ce4533433ac106c9b6e",
+   "rows": 0,
+   "const_id_in_release": 1461994,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Pow",
+   "decl_uid": "8696ff2e23c540b147e767c2c9bfdc37",
+   "rows": 0,
+   "const_id_in_release": 1476499,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Pow.mk",
+   "decl_uid": "52cbe4d5eaf89ad662b6dd6a1a8b0fd9",
+   "rows": 0,
+   "const_id_in_release": 1476503,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Pow.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 1476511,
+   "module": "Init.Prelude",
+   "in_view_consts": false
+  },
+  {
+   "name": "Prod",
+   "decl_uid": "f7786590e9435f2b9801f9b92ede20da",
+   "rows": 0,
+   "const_id_in_release": 1484896,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Prod.fst",
+   "decl_uid": "4c8c9e70c7a2dfc43e93127650dc5cde",
+   "rows": 0,
+   "const_id_in_release": 1485161,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Prod.map",
+   "decl_uid": "1d7412b0129fbefbd2dabdbc0642ae96",
+   "rows": 0,
+   "const_id_in_release": 1485786,
+   "module": "Init.Core",
+   "in_view_consts": true
+  },
+  {
+   "name": "Prod.mk",
+   "decl_uid": "791bd402ee47c7507fcac540d6a6c5ba",
+   "rows": 0,
+   "const_id_in_release": 1485815,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Prod.rec",
+   "decl_uid": "7e892ed3aa75937860ffb8454f11b43f",
+   "rows": 0,
+   "const_id_in_release": 1486021,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Prod.snd",
+   "decl_uid": "ca4924d32e93a25e9c835e98487af86a",
+   "rows": 0,
+   "const_id_in_release": 1486115,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Prod.swap",
+   "decl_uid": "7c987c52c0d671707edb6f1d438d31e1",
+   "rows": 0,
+   "const_id_in_release": 1486168,
+   "module": "Init.Data.Prod",
+   "in_view_consts": true
+  },
+  {
+   "name": "Pure",
+   "decl_uid": "bff9168cfe28c33e5f06d3b571b69627",
+   "rows": 0,
+   "const_id_in_release": 1489809,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Pure.mk",
+   "decl_uid": "cada3b21975740cfd85bd426021f0545",
+   "rows": 0,
+   "const_id_in_release": 1489813,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Pure.pure",
+   "decl_uid": "75618c90430cd701e00f4f902c13422c",
+   "rows": 0,
+   "const_id_in_release": 1489819,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Pure.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 1489820,
+   "module": "Init.Prelude",
+   "in_view_consts": false
+  },
+  {
+   "name": "Quot",
+   "decl_uid": "6949829dce282fa388c28e0dc91d2b3a",
+   "rows": 0,
+   "const_id_in_release": 1493923,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Quot.ind",
+   "decl_uid": "6d021078e8398c607a92c99050f36c96",
+   "rows": 0,
+   "const_id_in_release": 1493957,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Quot.lift",
+   "decl_uid": "6340960e428a76f56c9e808208d6f099",
+   "rows": 0,
+   "const_id_in_release": 1493975,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Quot.mk",
+   "decl_uid": "f397b6cd4760e0d7c70674bad9fa7142",
+   "rows": 0,
+   "const_id_in_release": 1494015,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Quot.sound",
+   "decl_uid": "3dc59be4e52693636750ef772c5b9a4d",
+   "rows": 0,
+   "const_id_in_release": 1494034,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Quotient",
+   "decl_uid": "13235cb3817b6a920f96433f95a15b37",
+   "rows": 0,
+   "const_id_in_release": 1494090,
+   "module": "Init.Core",
+   "in_view_consts": true
+  },
+  {
+   "name": "Quotient.mk",
+   "decl_uid": "a6b66a57379c0026b7e7a613d65959f4",
+   "rows": 0,
+   "const_id_in_release": 1494291,
+   "module": "Init.Core",
+   "in_view_consts": true
+  },
+  {
+   "name": "ReflBEq",
+   "decl_uid": "89608ed399998f5df4a1e18738a37272",
+   "rows": 0,
+   "const_id_in_release": 1502979,
+   "module": "Init.Core",
+   "in_view_consts": true
+  },
+  {
+   "name": "ReflBEq.mk",
+   "decl_uid": "464e53c4304d915319b0053937aa05da",
+   "rows": 0,
+   "const_id_in_release": 1502981,
+   "module": "Init.Core",
+   "in_view_consts": true
+  },
+  {
+   "name": "ReflBEq.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 1502983,
+   "module": "Init.Core",
+   "in_view_consts": false
+  },
+  {
+   "name": "SDiff",
+   "decl_uid": "7e2147e6a28bdb4cc6db37c1a5c323d4",
+   "rows": 0,
+   "const_id_in_release": 1514773,
+   "module": "Init.Core",
+   "in_view_consts": true
+  },
+  {
+   "name": "SDiff.mk",
+   "decl_uid": "007189ddad8964859045fbb5e327c87b",
+   "rows": 0,
+   "const_id_in_release": 1514777,
+   "module": "Init.Core",
+   "in_view_consts": true
+  },
+  {
+   "name": "SDiff.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 1514783,
+   "module": "Init.Core",
+   "in_view_consts": false
+  },
+  {
+   "name": "SDiff.sdiff",
+   "decl_uid": "fa24ca467c915697c72aa6e2559d090b",
+   "rows": 0,
+   "const_id_in_release": 1514785,
+   "module": "Init.Core",
+   "in_view_consts": true
+  },
+  {
+   "name": "SMul",
+   "decl_uid": "08ebcfe38e5401c3c57484741f4642d1",
+   "rows": 0,
+   "const_id_in_release": 1514975,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "SMul.mk",
+   "decl_uid": "0b3de8f830eabebbbbc10a10cc2cec8c",
+   "rows": 0,
+   "const_id_in_release": 1514988,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "SMul.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 1514997,
+   "module": "Init.Prelude",
+   "in_view_consts": false
+  },
+  {
+   "name": "Seq",
+   "decl_uid": "72c4aa13760ce0ce42bfba4fa6ee6379",
+   "rows": 0,
+   "const_id_in_release": 1523805,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Seq.mk",
+   "decl_uid": "b1658006a76b2302a5ac498b524d7b66",
+   "rows": 0,
+   "const_id_in_release": 1523809,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Seq.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 1523815,
+   "module": "Init.Prelude",
+   "in_view_consts": false
+  },
+  {
+   "name": "SeqLeft",
+   "decl_uid": "f12d1e37923f78b1bdc16cdfe06731b1",
+   "rows": 0,
+   "const_id_in_release": 1523829,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "SeqLeft.mk",
+   "decl_uid": "6ebf1d0d23999f3fbb56779d83446bb7",
+   "rows": 0,
+   "const_id_in_release": 1523833,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "SeqLeft.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 1523839,
+   "module": "Init.Prelude",
+   "in_view_consts": false
+  },
+  {
+   "name": "SeqRight",
+   "decl_uid": "9acd682245017cea1edbc2d9180e5a88",
+   "rows": 0,
+   "const_id_in_release": 1523842,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "SeqRight.mk",
+   "decl_uid": "5b3ac4168f3d4bff53856012f43a1c0e",
+   "rows": 0,
+   "const_id_in_release": 1523846,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "SeqRight.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 1523852,
+   "module": "Init.Prelude",
+   "in_view_consts": false
+  },
+  {
+   "name": "Setoid",
+   "decl_uid": "20022d7807623833d727c50790c2d7af",
+   "rows": 0,
+   "const_id_in_release": 1533532,
+   "module": "Init.Core",
+   "in_view_consts": true
+  },
+  {
+   "name": "Setoid.mk",
+   "decl_uid": "8a59c8f5e99892f29416485d77fb3ae1",
+   "rows": 0,
+   "const_id_in_release": 1533696,
+   "module": "Init.Core",
+   "in_view_consts": true
+  },
+  {
+   "name": "Setoid.r",
+   "decl_uid": "e9276ab895d800a988ef632ddde6473b",
+   "rows": 0,
+   "const_id_in_release": 1533770,
+   "module": "Init.Core",
+   "in_view_consts": true
+  },
+  {
+   "name": "Setoid.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 1533772,
+   "module": "Init.Core",
+   "in_view_consts": false
+  },
+  {
+   "name": "Sigma",
+   "decl_uid": "0d0bc0e8db2936c9128f040823c03b13",
+   "rows": 0,
+   "const_id_in_release": 1535048,
+   "module": "Init.Core",
+   "in_view_consts": true
+  },
+  {
+   "name": "Sigma.fst",
+   "decl_uid": "988ed9a2e5a68a57ca35afcaeabafe09",
+   "rows": 0,
+   "const_id_in_release": 1535156,
+   "module": "Init.Core",
+   "in_view_consts": true
+  },
+  {
+   "name": "Sigma.mk",
+   "decl_uid": "ba53eb8ff2ece274f558d84659965faf",
+   "rows": 0,
+   "const_id_in_release": 1535239,
+   "module": "Init.Core",
+   "in_view_consts": true
+  },
+  {
+   "name": "Sigma.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 1535261,
+   "module": "Init.Core",
+   "in_view_consts": false
+  },
+  {
+   "name": "Sigma.snd",
+   "decl_uid": "6a85c60b7ae34c6a78a17394463ea0a0",
+   "rows": 0,
+   "const_id_in_release": 1535271,
+   "module": "Init.Core",
+   "in_view_consts": true
+  },
+  {
+   "name": "Singleton",
+   "decl_uid": "06e0197e6e28e4079cd14cc9ca71a204",
+   "rows": 0,
+   "const_id_in_release": 1542170,
+   "module": "Init.Core",
+   "in_view_consts": true
+  },
+  {
+   "name": "Singleton.mk",
+   "decl_uid": "9c98aa195dfff806ab11eb550902d292",
+   "rows": 0,
+   "const_id_in_release": 1542174,
+   "module": "Init.Core",
+   "in_view_consts": true
+  },
+  {
+   "name": "Singleton.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 1542180,
+   "module": "Init.Core",
+   "in_view_consts": false
+  },
+  {
+   "name": "Singleton.singleton",
+   "decl_uid": "12dd7eb0b57ce2bc4cc39940a919b8d9",
+   "rows": 0,
+   "const_id_in_release": 1542182,
+   "module": "Init.Core",
+   "in_view_consts": true
+  },
+  {
+   "name": "Std.Antisymm",
+   "decl_uid": "a16355d2bd57046c90783fde8abab856",
+   "rows": 0,
+   "const_id_in_release": 1545779,
+   "module": "Init.Core",
+   "in_view_consts": true
+  },
+  {
+   "name": "Std.Antisymm.mk",
+   "decl_uid": "aa24ac88e77f4afec46c866e51008245",
+   "rows": 0,
+   "const_id_in_release": 1545783,
+   "module": "Init.Core",
+   "in_view_consts": true
+  },
+  {
+   "name": "Std.Antisymm.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 1545785,
+   "module": "Init.Core",
+   "in_view_consts": false
+  },
+  {
+   "name": "Std.Associative",
+   "decl_uid": "004ad9e4f28bee7d0bc5f05b9c0df113",
+   "rows": 0,
+   "const_id_in_release": 1545807,
+   "module": "Init.Core",
+   "in_view_consts": true
+  },
+  {
+   "name": "Std.Associative.mk",
+   "decl_uid": "3a157b3b9c11d1cc2461caa27a29b1ed",
+   "rows": 0,
+   "const_id_in_release": 1545810,
+   "module": "Init.Core",
+   "in_view_consts": true
+  },
+  {
+   "name": "Std.Associative.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 1545812,
+   "module": "Init.Core",
+   "in_view_consts": false
+  },
+  {
+   "name": "Std.Commutative",
+   "decl_uid": "0c77a01b08ef8c912c3e35a881766caf",
+   "rows": 0,
+   "const_id_in_release": 1547325,
+   "module": "Init.Core",
+   "in_view_consts": true
+  },
+  {
+   "name": "Std.Commutative.mk",
+   "decl_uid": "3bfbaf99a39be8050be6512e541ff206",
+   "rows": 0,
+   "const_id_in_release": 1547328,
+   "module": "Init.Core",
+   "in_view_consts": true
+  },
+  {
+   "name": "Std.Commutative.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 1547330,
+   "module": "Init.Core",
+   "in_view_consts": false
+  },
+  {
+   "name": "Std.Refl",
+   "decl_uid": "8e61e5bf54f8090f007583ff3034a911",
+   "rows": 0,
+   "const_id_in_release": 1581683,
+   "module": "Init.Core",
+   "in_view_consts": true
+  },
+  {
+   "name": "Std.Refl.mk",
+   "decl_uid": "d061905861a3c31239cf7b9f0dc9b684",
+   "rows": 0,
+   "const_id_in_release": 1581689,
+   "module": "Init.Core",
+   "in_view_consts": true
+  },
+  {
+   "name": "Std.Refl.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 1581692,
+   "module": "Init.Core",
+   "in_view_consts": false
+  },
+  {
+   "name": "Std.Total",
+   "decl_uid": "c2c2b8b3fe8eb1169df15f00f7ed0579",
+   "rows": 0,
+   "const_id_in_release": 1591691,
+   "module": "Init.Core",
+   "in_view_consts": true
+  },
+  {
+   "name": "Std.Total.mk",
+   "decl_uid": "9a0640a6cf2bbb3e061a6a1d2e164022",
+   "rows": 0,
+   "const_id_in_release": 1591697,
+   "module": "Init.Core",
+   "in_view_consts": true
+  },
+  {
+   "name": "Std.Total.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 1591699,
+   "module": "Init.Core",
+   "in_view_consts": false
+  },
+  {
+   "name": "String",
+   "decl_uid": "14fb344db70591f8fcd505a38f887a59",
+   "rows": 0,
+   "const_id_in_release": 1597905,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "String.ofByteArray",
+   "decl_uid": "a9bdb5544ba77b11825d5465c7912bbe",
+   "rows": 0,
+   "const_id_in_release": 1602570,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "String.ofList",
+   "decl_uid": "946463aea028fbf2a0f371ab418ec989",
+   "rows": 0,
+   "const_id_in_release": 1602577,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "String.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 1602705,
+   "module": "Init.Prelude",
+   "in_view_consts": false
+  },
+  {
+   "name": "Sub",
+   "decl_uid": "741238624d3f57f8db71ace426d457ab",
+   "rows": 0,
+   "const_id_in_release": 1603532,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Sub.mk",
+   "decl_uid": "b4e3899cf4d8a091f0d7e525ae1814e6",
+   "rows": 0,
+   "const_id_in_release": 1603536,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Sub.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 1603542,
+   "module": "Init.Prelude",
+   "in_view_consts": false
+  },
+  {
+   "name": "Subsingleton",
+   "decl_uid": "f9ef572e62f12a815b4a3fdfb43f1063",
+   "rows": 0,
+   "const_id_in_release": 1615080,
+   "module": "Init.Core",
+   "in_view_consts": true
+  },
+  {
+   "name": "Subsingleton.intro",
+   "decl_uid": "e484845ba380d6159e036656415fb531",
+   "rows": 0,
+   "const_id_in_release": 1615106,
+   "module": "Init.Core",
+   "in_view_consts": true
+  },
+  {
+   "name": "Subsingleton.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 1615134,
+   "module": "Init.Core",
+   "in_view_consts": false
+  },
+  {
+   "name": "Subtype",
+   "decl_uid": "d9ffa18d706904b7f1d1c5702a48ba37",
+   "rows": 0,
+   "const_id_in_release": 1615532,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Subtype.instDecidableEq",
+   "decl_uid": "871cba7e35aefa9b3d9c6362b4a26158",
+   "rows": 0,
+   "const_id_in_release": 1615636,
+   "module": "Init.Core",
+   "in_view_consts": true
+  },
+  {
+   "name": "Subtype.instLE",
+   "decl_uid": "57ddfa30d1545179b6995715ec1d28e8",
+   "rows": 0,
+   "const_id_in_release": 1615647,
+   "module": "Init.Data.Subtype.Order",
+   "in_view_consts": true
+  },
+  {
+   "name": "Subtype.mk",
+   "decl_uid": "99bbf12ced9bd5321190e645046298cf",
+   "rows": 0,
+   "const_id_in_release": 1615728,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Subtype.rec",
+   "decl_uid": "4905198422bb905c9beea53c8e9d0785",
+   "rows": 0,
+   "const_id_in_release": 1615797,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Subtype.val",
+   "decl_uid": "2f0ef7b5412f126795eb6820eb485bb5",
+   "rows": 0,
+   "const_id_in_release": 1615832,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Sum",
+   "decl_uid": "da426dc0266baef7c21d8b92e87593c2",
+   "rows": 0,
+   "const_id_in_release": 1615937,
+   "module": "Init.Core",
+   "in_view_consts": true
+  },
+  {
+   "name": "Sum.elim",
+   "decl_uid": "08e1d3454389c0f04d9ab3a459a3e464",
+   "rows": 0,
+   "const_id_in_release": 1616158,
+   "module": "Init.Data.Sum.Basic",
+   "in_view_consts": true
+  },
+  {
+   "name": "Sum.inl",
+   "decl_uid": "ad3445281999fd99d66d389928e5da52",
+   "rows": 0,
+   "const_id_in_release": 1616267,
+   "module": "Init.Core",
+   "in_view_consts": true
+  },
+  {
+   "name": "Sum.inr",
+   "decl_uid": "cb5c0ff49b6c696c633ac381bbc44cde",
+   "rows": 0,
+   "const_id_in_release": 1616285,
+   "module": "Init.Core",
+   "in_view_consts": true
+  },
+  {
+   "name": "Sum.rec",
+   "decl_uid": "4d5738d2fe4f6c96a0febaf3940fc80f",
+   "rows": 0,
+   "const_id_in_release": 1616463,
+   "module": "Init.Core",
+   "in_view_consts": true
+  },
+  {
+   "name": "Sum.swap",
+   "decl_uid": "3f8230e4689aaf7856d63b5e60eb6da8",
+   "rows": 0,
+   "const_id_in_release": 1616479,
+   "module": "Init.Data.Sum.Basic",
+   "in_view_consts": true
+  },
+  {
+   "name": "True",
+   "decl_uid": "abf16c3b307b84ad2f3aba7fdbc52a46",
+   "rows": 0,
+   "const_id_in_release": 1630851,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "True.intro",
+   "decl_uid": "a146485d653bfef51bd5aa363dc4ba5c",
+   "rows": 0,
+   "const_id_in_release": 1630853,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "True.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 1630854,
+   "module": "Init.Prelude",
+   "in_view_consts": false
+  },
+  {
+   "name": "UInt32",
+   "decl_uid": "c80ee07237c97fce426b435e01b52978",
+   "rows": 0,
+   "const_id_in_release": 1635207,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "UInt32.isValidChar",
+   "decl_uid": "01cad27bf379cdb3fe75eed8756915bb",
+   "rows": 0,
+   "const_id_in_release": 1635297,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "UInt32.ofBitVec",
+   "decl_uid": "37ecfaf43360cfa5012c5c385d979506",
+   "rows": 0,
+   "const_id_in_release": 1635428,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "UInt32.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 1635579,
+   "module": "Init.Prelude",
+   "in_view_consts": false
+  },
+  {
+   "name": "UInt8",
+   "decl_uid": "5a4235515f19300a4d2502a41829f0cf",
+   "rows": 0,
+   "const_id_in_release": 1636700,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "UInt8.ofBitVec",
+   "decl_uid": "789aaf010d891271584380432368ff43",
+   "rows": 0,
+   "const_id_in_release": 1636938,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "UInt8.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 1637081,
+   "module": "Init.Prelude",
+   "in_view_consts": false
+  },
+  {
+   "name": "ULift",
+   "decl_uid": "f11ca4b120a18e908c4cf85cf4890bb4",
+   "rows": 0,
+   "const_id_in_release": 1637492,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "ULift.rec",
+   "decl_uid": "ef59d483a776fa642566302d38c0f484",
+   "rows": 0,
+   "const_id_in_release": 1638127,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "ULift.up",
+   "decl_uid": "89921da12ecb888c6d08e805d8dc1d90",
+   "rows": 0,
+   "const_id_in_release": 1638279,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Union",
+   "decl_uid": "ce42af578030f00ad7c8fb06bee509d7",
+   "rows": 0,
+   "const_id_in_release": 1640863,
+   "module": "Init.Core",
+   "in_view_consts": true
+  },
+  {
+   "name": "Union.mk",
+   "decl_uid": "e9596f20fd48d075b7c1035d287174bf",
+   "rows": 0,
+   "const_id_in_release": 1640867,
+   "module": "Init.Core",
+   "in_view_consts": true
+  },
+  {
+   "name": "Union.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 1640873,
+   "module": "Init.Core",
+   "in_view_consts": false
+  },
+  {
+   "name": "Union.union",
+   "decl_uid": "2e70d9ec9d9672dad99052e403b8fc81",
+   "rows": 0,
+   "const_id_in_release": 1640875,
+   "module": "Init.Core",
+   "in_view_consts": true
+  },
+  {
+   "name": "Unit",
+   "decl_uid": "4c47d9668d81b5222f14788ff96a2b7e",
+   "rows": 0,
+   "const_id_in_release": 1641292,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "WellFounded",
+   "decl_uid": "aff7bbdf19c870748e495783238caec5",
+   "rows": 0,
+   "const_id_in_release": 1657319,
+   "module": "Init.WF",
+   "in_view_consts": true
+  },
+  {
+   "name": "WellFounded.intro",
+   "decl_uid": "ec8ab2537aac817f10cdb750f155d111",
+   "rows": 0,
+   "const_id_in_release": 1657385,
+   "module": "Init.WF",
+   "in_view_consts": true
+  },
+  {
+   "name": "WellFounded.rec",
+   "decl_uid": "a5ce12fe2642e4166455392a8ddc331e",
+   "rows": 0,
+   "const_id_in_release": 1657445,
+   "module": "Init.WF",
+   "in_view_consts": true
+  },
+  {
+   "name": "Zero",
+   "decl_uid": "2cbc686412421a838a67342535bb7457",
+   "rows": 0,
+   "const_id_in_release": 1663822,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Zero.mk",
+   "decl_uid": "2f80a9f9f39a09345fa7b22f596e9df9",
+   "rows": 0,
+   "const_id_in_release": 1663827,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "Zero.ofOfNat0",
+   "decl_uid": "78d4b03626a00b783892cf3cffd0d8ef",
+   "rows": 0,
+   "const_id_in_release": 1663833,
+   "module": "Init.Data.Zero",
+   "in_view_consts": true
+  },
+  {
+   "name": "Zero.rec",
+   "decl_uid": "",
+   "rows": 0,
+   "const_id_in_release": 1663834,
+   "module": "Init.Prelude",
+   "in_view_consts": false
+  },
+  {
+   "name": "Zero.toOfNat0",
+   "decl_uid": "57ee76a57a4c4702af244821dbaeda06",
+   "rows": 0,
+   "const_id_in_release": 1663836,
+   "module": "Init.Data.Zero",
+   "in_view_consts": true
+  },
+  {
+   "name": "absurd",
+   "decl_uid": "88fc5cb69334da103e8582e2a87cf2b5",
+   "rows": 0,
+   "const_id_in_release": 2147344,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "cond",
+   "decl_uid": "96c5b2d8ef49914d2c9c2aaebda4c55c",
+   "rows": 0,
+   "const_id_in_release": 2152229,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "dite",
+   "decl_uid": "91638801d3b33425317db16e984b505a",
+   "rows": 0,
+   "const_id_in_release": 2155603,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "id",
+   "decl_uid": "da1cda23d8da03fd19b750df614a6c4d",
+   "rows": 0,
+   "const_id_in_release": 2164419,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "inferInstance",
+   "decl_uid": "87d014afe4d011a49c31c7bad0e6dd90",
+   "rows": 0,
+   "const_id_in_release": 2164980,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "instAddNat",
+   "decl_uid": "7ca9ef42528e0ad55832c1b767346608",
+   "rows": 0,
+   "const_id_in_release": 2165490,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "instBEqOfDecidableEq",
+   "decl_uid": "1967524312fa4a800c6ac01e960fa191",
+   "rows": 0,
+   "const_id_in_release": 2165671,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "instDecidableAnd",
+   "decl_uid": "5ee416bf9ed5628412492560f062f0ea",
+   "rows": 0,
+   "const_id_in_release": 2166901,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "instDecidableEqFin",
+   "decl_uid": "11d05b37984404cd4298d825d6f4c829",
+   "rows": 0,
+   "const_id_in_release": 2167007,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "instDecidableEqNat",
+   "decl_uid": "666dded77bc371bfdf22ac0bf2af50cd",
+   "rows": 0,
+   "const_id_in_release": 2167097,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "instDecidableEqSum",
+   "decl_uid": "811b3e9fc3535b6749d8383e9f9d7184",
+   "rows": 0,
+   "const_id_in_release": 2167276,
+   "module": "Init.Core",
+   "in_view_consts": true
+  },
+  {
+   "name": "instDecidableNot",
+   "decl_uid": "ff439a183e2638f6154aef9461801058",
+   "rows": 0,
+   "const_id_in_release": 2167380,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "instHAdd",
+   "decl_uid": "2d51073c08b66359f192c519faefa3ce",
+   "rows": 0,
+   "const_id_in_release": 2167928,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "instHAppendOfAppend",
+   "decl_uid": "7f13bb6a3adccf7a031a780a94c387b1",
+   "rows": 0,
+   "const_id_in_release": 2167931,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "instHDiv",
+   "decl_uid": "d7241a29f4f180d13b1c9bf164dd8249",
+   "rows": 0,
+   "const_id_in_release": 2167932,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "instHMod",
+   "decl_uid": "05fa52b0689fa9f21dd8fe85f89bdcb0",
+   "rows": 0,
+   "const_id_in_release": 2167933,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "instHMul",
+   "decl_uid": "376ed75ab3b522907d704c7f7892fc5f",
+   "rows": 0,
+   "const_id_in_release": 2167939,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "instHPow",
+   "decl_uid": "eaafd203ca63c6527daa426ece1477fa",
+   "rows": 0,
+   "const_id_in_release": 2167942,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "instHSMul",
+   "decl_uid": "f38a15729e40112f5e2467400bb9579b",
+   "rows": 0,
+   "const_id_in_release": 2167943,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "instHSub",
+   "decl_uid": "aca3cce15e07789116907f31894f14bd",
+   "rows": 0,
+   "const_id_in_release": 2167947,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "instHasEquivOfSetoid",
+   "decl_uid": "f78120fbc19bf965894cb1f21d51089c",
+   "rows": 0,
+   "const_id_in_release": 2167964,
+   "module": "Init.Core",
+   "in_view_consts": true
+  },
+  {
+   "name": "instLEFin",
+   "decl_uid": "c9654c2507d92ce3691c7a847f78461a",
+   "rows": 0,
+   "const_id_in_release": 2168809,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "instLENat",
+   "decl_uid": "e8e872a6dfea87a92958895c1e457640",
+   "rows": 0,
+   "const_id_in_release": 2168821,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "instLTFin",
+   "decl_uid": "74addbc9d69748cc173d5a9f6349ae82",
+   "rows": 0,
+   "const_id_in_release": 2168833,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "instLTNat",
+   "decl_uid": "727bab3bb189f0457ae1f478d2190ff1",
+   "rows": 0,
+   "const_id_in_release": 2168843,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "instMulNat",
+   "decl_uid": "b83e42f80984c767ef2b2bcdf556653f",
+   "rows": 0,
+   "const_id_in_release": 2169603,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "instNatCastInt",
+   "decl_uid": "0132191218414a8cef42d699670fa7f3",
+   "rows": 0,
+   "const_id_in_release": 2169696,
+   "module": "Init.Data.Int.Basic",
+   "in_view_consts": true
+  },
+  {
+   "name": "instNatCastNat",
+   "decl_uid": "57034525b8a26ef11e136d98d3fdceac",
+   "rows": 0,
+   "const_id_in_release": 2169697,
+   "module": "Init.Data.Cast",
+   "in_view_consts": true
+  },
+  {
+   "name": "instNatPowNat",
+   "decl_uid": "4722d9325edcb63d3b96e79151fed658",
+   "rows": 0,
+   "const_id_in_release": 2169698,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "instOfNat",
+   "decl_uid": "4d1e7ab5a6b419bf5e1e38c294aac681",
+   "rows": 0,
+   "const_id_in_release": 2169975,
+   "module": "Init.Data.Int.Basic",
+   "in_view_consts": true
+  },
+  {
+   "name": "instOfNatNat",
+   "decl_uid": "07579dea8a0ddd963680bafe57ef99aa",
+   "rows": 0,
+   "const_id_in_release": 2169979,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "instPowNat",
+   "decl_uid": "b53ecbbbf5c96b069da68079296f45f4",
+   "rows": 0,
+   "const_id_in_release": 2170168,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "instSMulOfMul",
+   "decl_uid": "7df979f5f26fd4df2f1fe61f1525370c",
+   "rows": 0,
+   "const_id_in_release": 2170656,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "instSubNat",
+   "decl_uid": "149c0156ed4e051f206f71636e6e31df",
+   "rows": 0,
+   "const_id_in_release": 2170922,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "ite",
+   "decl_uid": "326501b9f08305fd0cb4c9cf80eef532",
+   "rows": 0,
+   "const_id_in_release": 2175344,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "optParam",
+   "decl_uid": "cdb4f014004f970c5bd6b8d652a728cd",
+   "rows": 0,
+   "const_id_in_release": 2184768,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "outParam",
+   "decl_uid": "616d594e5c939bb9b104bb99d059807d",
+   "rows": 0,
+   "const_id_in_release": 2184991,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "propext",
+   "decl_uid": "b041e5851906b4570f8df5433e581c9b",
+   "rows": 0,
+   "const_id_in_release": 2186342,
+   "module": "Init.Core",
+   "in_view_consts": true
+  },
+  {
+   "name": "rfl",
+   "decl_uid": "0910169a6f9372faee6bc54bc15891bc",
+   "rows": 0,
+   "const_id_in_release": 2186946,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  },
+  {
+   "name": "semiOutParam",
+   "decl_uid": "1f3341ea2f6f0035baaa33a60a652a84",
+   "rows": 0,
+   "const_id_in_release": 2188149,
+   "module": "Init.Prelude",
+   "in_view_consts": true
+  }
+ ]
+}

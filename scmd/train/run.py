@@ -74,6 +74,32 @@ WHAT `run_id` HAS TO CARRY, AND WHY IT IS MINTED HERE
 a hyperparameter must be distinguishable in `ls`, in `git tag` and in a directory listing at hour 40
 — and because the systemd unit writes it to a file that `ExecStopPost=finalize` reads back, so the
 terminal status lands on the run that actually died rather than on the newest one.
+
+`--branch-from`: ONE TRUNK, MANY COOLDOWNS, EACH A RUN OF ITS OWN
+────────────────────────────────────────────────────────────────
+V6 generation 1's A7 arm trains a WSD trunk that HOLDS its peak LR, and reads it through cooldown
+branches: at trunk step `s`, a NEW run id continues the trunk's checkpoint under a schedule whose
+decay starts exactly at `s` (`scmd.train.loop.cooldown_recipe(s, D)`: `schedule_total_steps = s + D`,
+`decay_frac = D / (s + D)`, `schedule_shape = "wsd"`). `Trainer.branch` admits a config that differs
+from the trunk's ONLY in the schedule's tail (`ckpt.BRANCH_ALLOWED`) and only if it reproduces the
+trunk's `lr(k)` for every `k <= s` — so a branch at `s` run to `s + D` is bitwise a straight run of
+the branch config from 0, and a cosine trunk is refused past its warmup by design. The branch's
+checkpoints carry a `lineage` naming the parent run, step, `.pt` sha and config hash.
+
+A branch needs a COMMITTED config (`configs/<trunk>-cd<D>.toml`, `include = "<trunk>.toml"` plus the
+recipe's `[optim]` keys — `--set` cannot create `optim.schedule_shape` where the trunk's TOML does
+not declare it), a NEW `--run-id` (the store refuses reopening the trunk's id under a changed
+`config_hash`, and `--branch-from` refuses the parent's id outright), and an ABSOLUTE stop:
+`--steps` is relative to the resumed step and over-shoots under a restart-with-same-argv wrapper
+(GAP-RUNS-022), so `--stop-at-step N` caps at optimizer step `N` whoever launched it. The queue argv,
+idempotent under `tools/run_until.py` / the overnight queue because `Runner.branch_from` resumes the
+branch's OWN newest checkpoint once one exists and only otherwise reads the trunk's:
+
+    python -m scmd.train.run --config configs/<trunk>-cd<D>.toml --run-id <trunk>-cd<s> \
+        --branch-from <data_root>/runs/<trunk>/ckpt/step_000SSSSS --stop-at-step <s+D> --resume
+
+The trunk stem must survive the trunk's own pruning (`ckpt.keep_epochs`, or `ckpt.keep_all = true`
+with `retain = 0` — V6's step-keyed keep-everything switch, the only spelling `retain = 0` accepts).
 """
 
 from __future__ import annotations
@@ -81,6 +107,7 @@ from __future__ import annotations
 import argparse
 import dataclasses
 import json
+import math
 import os
 import socket
 import sys
@@ -94,8 +121,11 @@ from scmd.common import schemas
 from scmd.common.ids import git_dirty, git_sha, run_id as make_run_id, sha256_file, sha256_obj
 from scmd.common.ids import tokenizer_id as tokenizer_id_of
 from scmd.common.paths import HostConfig, load_host_config, repo_root
+from scmd.train.compile_watch import CompileWatch, drain_into
 from scmd.train import daemon as daemon_mod
 from scmd.train import metrics as metrics_mod
+
+from scmd.train.curriculum import CURRICULUM_KEYS, CurriculumError, CurriculumSpec
 
 #: The arms §9 compares. Anything else is a typo, and a typo here reaches the `comparison` table.
 from scmd.train.evalspec import EVAL_KEYS, EvalSpec
@@ -137,10 +167,51 @@ _OPTIONAL: Final[dict[str, tuple[str, ...]]] = {
               "schedule_shape", "decay_frac", "decay_shape", "cooldown_beta2", "optimizer",
               "muon_momentum", "sam_rho", "sam_adaptive", "lr_spread", "lr_spread_ratio",
               "lr_spread_block"),
-    "data": ("k_choices",),
+    "data": ("k_choices",
+             # K-bucketed batching (ported by hand from 13dfd81's bucketing half). Inert at its
+             # default, so every config in the tree resolves and hashes as before.
+             "k_bucket",
+             # corpus v5e geometry (review 2026-10-05 §5): pad the target, proof and slot axes
+             # to the batch's own power-of-two bucket under the model's caps. Inert by default.
+             "len_bucket",
+             # corpus v5e: the view a run is pinned to (constitution row 7(iv), CF-34's run half).
+             # "" for every pre-v5e config, whose hash does not move.
+             "view_id",
+             # WPM-069 (WP-O): the sha256 of the view's splits.json the run is pinned to; "" (absent) for
+             # every config before it, whose hash does not move. `scmd.train.v5e.identity` checks it.
+             "splits_sha256",
+             # code-tree training (`data.source = "tree"`, `scmd.train.tree`): the scmd-tree/1
+             # sidecar beside the view, relative to `data_root` or absolute. "" for every other run.
+             "tree_sidecar",
+             # V6 (X-080, arm A1): the families (`scmd.train.curriculum.module_root_v1`) whose
+             # train-universe rows the INDEX STREAM iterates. Absent/[] = every row, today's stream.
+             "train_families",
+             # V6 (X-088, arm A1b; ruling R12): `{n, seed}`, a seeded uniform subsample of the
+             # train universe's rows the INDEX STREAM iterates. Absent/{} = every row.
+             "train_subsample"),
     # P17: the pad / terminator / context-adaptive weighting knobs. Every default is the shipped
     # `MdlmObjective` bit for bit (`tests/unit/test_objective_pad_eos.py`).
-    "objective": ("pad_weight", "pad_norm", "eos_terminator", "t_weight", "cart_p", "cart_prefix"),
+    "objective": ("pad_weight", "pad_norm", "eos_terminator", "t_weight", "cart_p", "cart_prefix",
+                  # X-071: block-AR masking (`scmd.model.noise.block_ar`). `p_block = 0` never
+                  # calls it, so the objective is bitwise today's (`tests/unit/test_flat_inert.py`).
+                  "p_block", "block_len", "block_unit",
+                  # code-tree training (D14): the frontier policy π a tree tier's state is drawn
+                  # under and weighted by (`scmd.data.tree.types.POLICIES`). Read only by a tree
+                  # tier; any other value on a flat tier is refused as a knob that does nothing.
+                  "tree_policy",
+                  # X-074: which positions the AR arm's `ArObjective` scores
+                  # (`scmd.model.objective.AR_SCORINGS`). The AR arm's OWN knob — refused on the
+                  # diffusion arm, where it does nothing. `all` is every AR run to date, bit for
+                  # bit.
+                  "ar_scoring"),
+    # corpus v5e, `[S43f]`: epochs whose end-of-epoch checkpoint is never pruned. Absent = none.
+    # V6 (WP-F, review F7): `keep_all` keeps every checkpoint, keyed by step. Absent = false.
+    "ckpt": ("keep_epochs", "keep_all"),
+    # code-tree training (X-065..): feed the run seed into `ScmdConfig.init_seed`. The [S43f]
+    # post-mortem (`pm/v5e-postmortem`, §2.3) found that seeds 1 and 2 of every arm started from
+    # IDENTICAL weights, because `init_seed = 0` was never fed by the run seed — so a two-seed
+    # campaign sampled data order and noise only. Absent = False = today's behaviour, bit for bit.
+    "run": ("init_seed_from_run",),
 }
 
 #: Defaults for `_OPTIONAL`, and each one is the value the code already hardcoded.
@@ -154,12 +225,16 @@ _OPTIONAL: Final[dict[str, tuple[str, ...]]] = {
 #: silently redefine S16.
 _OPTIONAL_DEFAULTS: Final[dict[str, Any]] = {
     "beta1": 0.9, "beta2": 0.95, "eps": 1e-8, "schedule_total_steps": 0,
-    "dropout_dec": 0.0, "k_choices": "",
+    "dropout_dec": 0.0, "k_choices": "", "k_bucket": False, "len_bucket": False, "view_id": "", "splits_sha256": "", "keep_epochs": (),
+    "train_families": (), "train_subsample": {},
+    "keep_all": False,
     "pad_weight": 1.0, "pad_norm": "base", "eos_terminator": False, "t_weight": "inv_t",
-    "cart_p": 0.0, "cart_prefix": True,
+    "cart_p": 0.0, "cart_prefix": True, "p_block": 0.0, "block_len": 32, "block_unit": "fixed",
     "schedule_shape": "cosine", "decay_frac": 0.0, "decay_shape": "linear", "cooldown_beta2": 0.0,
     "optimizer": "adamw", "muon_momentum": 0.95, "sam_rho": 0.0, "sam_adaptive": False,
     "lr_spread": "none", "lr_spread_ratio": 1.0, "lr_spread_block": 0,
+    "init_seed_from_run": False,
+    "tree_sidecar": "", "tree_policy": "frontier", "ar_scoring": "all",
 }
 
 #: P17's `[optim]` arm keys, in the order `RunSpec` and `TrainConfig` carry them.
@@ -185,11 +260,15 @@ OBJECTIVE_KNOBS: Final[tuple[str, ...]] = _OPTIONAL["objective"]
 #: The loosening is one-directional, as `_OPTIONAL`'s is: an unknown table is still refused, and an
 #: unknown KEY inside a declared optional table is still refused. Only absence is tolerated, and
 #: absence means the documented default — which for `[eval]` is `enabled = false`.
-_OPTIONAL_TABLES: Final[dict[str, tuple[str, ...]]] = {"eval": EVAL_KEYS}
+#:
+#: `[curriculum]` (V6, `scmd.train.curriculum`) is the second: absent, the run's stream is
+#: `IndexStream` bit for bit; declared, it is `PhasedIndexStream` over the table's phases.
+_OPTIONAL_TABLES: Final[dict[str, tuple[str, ...]]] = {"eval": EVAL_KEYS,
+                                                       "curriculum": CURRICULUM_KEYS}
 
 _TOP_LEVEL: Final[tuple[str, ...]] = ("schema_version", "seed")
 
-SOURCES: Final[tuple[str, ...]] = ("synthetic", "shards")
+SOURCES: Final[tuple[str, ...]] = ("synthetic", "shards", "tree")
 AUTOCASTS: Final[tuple[str, ...]] = ("bf16", "fp32")
 
 #: GAP-RUNS-016's in-loop guard: how many logged real-shard steps must ALL read
@@ -223,11 +302,42 @@ MATCHED_FIELDS: Final[tuple[str, ...]] = (
     "ptr_aux_weight",
     # P17: the same reasoning, and equal at their defaults, so every existing pair still diffs {}.
     "pad_weight", "pad_norm", "eos_terminator", "t_weight", "cart_p", "cart_prefix",
+    # X-071: block-AR masking is an objective knob like the rest. Equal at its defaults.
+    "p_block", "block_len", "block_unit",
+    # K-bucketing: how a micro-batch is composed. Equal at its default.
+    "k_bucket",
+    # Length bucketing: the canvases a micro-batch is padded to. Equal at its default.
+    "len_bucket",
+    # corpus v5e: which view. Two runs pinned to different views did not see the same data.
+    "view_id",
+    # WPM-069: which held-out partition of it. Equal (absent) for every existing pair.
+    "splits_sha256",
+    # code-tree training: which sidecar, and which order policy. Equal at their defaults, so every
+    # existing pair still diffs {}; X-068 (TreeAr) against X-067 reads `tree_policy` and the arm.
+    "tree_sidecar", "tree_policy",
+    # X-074: the AR arm's scoring rule. Equal at its default, so every existing pair still diffs {};
+    # X-074 against the X-066 control reads it, BY RULING (2026-10-13, `configs/ar40m-v5e.toml`).
+    "ar_scoring",
+    # V6 `[curriculum]`: WHICH rows each step draws from. It changes the data, so two arms that
+    # differ in it did not see the same corpus. Equal (disabled) for every existing pair.
+    "curriculum_spec",
 )
 
 
 class RunError(RuntimeError):
     """Every refusal in this module. Raised before anything is allocated, wherever possible."""
+
+
+class HeldoutEvalFailed(RunError):
+    """The in-loop held-out eval failed in a run whose `[curriculum].advance` is "heldout".
+
+    R22 (the maintainer, 2026-10-25), taking WP-M V09-01's option O2: there the eval is not a
+    diagnostic but the INPUT to the run's data plan, so a read that raises — or that carries a
+    non-finite row (V09-02, the same failure for this purpose) — ends the run. The rule it replaces
+    dropped the evaluator, every remaining boundary fell on its cap with nothing a reader sees, and
+    a resume rebuilt the evaluator mid-run: a mixed arm. A `RunError`, so `main()` prints the
+    sentence and exits 2 rather than burying it under a traceback.
+    """
 
 
 # ══ the hand-written FLOP count ══════════════════════════════════════════════════════════════════
@@ -261,8 +371,12 @@ class FlopCount:
     #: `4·Ly·(Lt + K·Lp)·d·n_dec` — every proof position attends to every premise token, which is
     #: §5.3's "the only route to the right slot is through the type", priced.
     dec_cross_attn: float
-    #: Tied vocab logits `2·d·V·Ly`, `PointerHead`'s three `d×d` (`ptr_q`/`ptr_in` at `Ly`, `ptr_k`
-    #: at `K`) and the bilinear `2·Ly·K·d`.
+    #: Tied vocab logits `2·d·V_out·Ly`, `PointerHead`'s three `d×d` (`ptr_q`/`ptr_in` at `Ly`,
+    #: `ptr_k` at `K`) and the bilinear `2·Ly·K·d`. `V_out = V_tok + n_core` (corpus v5e): a D7
+    #: core arm's core constants are rows of the tied table, scored at every position like any
+    #: token, and `vocab_size` alone undercounted that arm by `2·d·n_core·Ly`. Equal to
+    #: `vocab_size` for every pre-v5e tier. (Late anchoring's one-hot `bmm`, ~1.3 GFLOP forward
+    #: per pilot example by the model note, is a gather written as a matmul and is not counted.)
     out_head: float
     backward_multiple: float = 2.0
 
@@ -283,15 +397,23 @@ class FlopCount:
         return d
 
 
-def flops_per_example(cfg: Any, *, backward_multiple: float = 2.0) -> FlopCount:
-    """`ScmdConfig` -> the six terms. Pure arithmetic; imports nothing and allocates nothing."""
+def flops_per_example(cfg: Any, *, backward_multiple: float = 2.0,
+                      k: int | None = None) -> FlopCount:
+    """`ScmdConfig` -> the six terms. Pure arithmetic; imports nothing and allocates nothing.
+
+    `k` is the batch's premise axis: `k_max` unless the batch is K-bucketed, whose premise axis is
+    its own bucket (`data.k_bucket`) — the encoder, the cross-attention and the pointer head all
+    scale with it, so a K = 16 batch counted at K = 128 is a 5x overcount (`Runner.step_row`)."""
     d = int(cfg.d)
     dd = d * d
-    lt, ly, lp, k = int(cfg.lt), int(cfg.ly), int(cfg.lp), int(cfg.k_max)
+    lt, ly, lp = int(cfg.lt), int(cfg.ly), int(cfg.lp)
+    if getattr(cfg, "tree", False):
+        ly = int(cfg.tree_ln)               # the decoder runs over the node canvas, at its cap
+    k = int(cfg.k_max) if k is None else int(k)
     mem = lt + k * lp
     n_enc, n_dec = int(cfg.n_enc), int(cfg.n_dec)
-    v = int(cfg.vocab_size)
-    return FlopCount(
+    v = int(cfg.vocab_size) + int(getattr(cfg, "n_core", 0))        # `heads.output_vocab`: V_out
+    fc = FlopCount(
         enc_proj=2.0 * 12 * dd * mem * n_enc,
         enc_attn=4.0 * d * (lt * lt + k * lp * lp) * n_enc,
         dec_proj=2.0 * (14 * dd * ly + 2 * dd * mem) * n_dec,
@@ -300,6 +422,74 @@ def flops_per_example(cfg: Any, *, backward_multiple: float = 2.0) -> FlopCount:
         out_head=2.0 * d * v * ly + 2.0 * dd * (2 * ly + k) + 2.0 * ly * k * d,
         backward_multiple=float(backward_multiple),
     )
+    return _with_slot_graph(_with_tree_head(fc, cfg, ly), cfg, k)
+
+
+def _with_slot_graph(fc: FlopCount, cfg: Any, k: int) -> FlopCount:
+    """V-C3a's block (`ScmdConfig.slot_graph`) at `k` slots: Q, K, V and out, `4 · 2·k·d·64`, into
+    `enc_proj`; `QKᵀ` and `attn·V`, `2 · 2·k²·64`, into `enc_attn`. The edge-type bias, the target key
+    bias and the softmax are elementwise and not counted (PaLM's convention, `chowdhery2022palm`), and
+    neither is the mention graph's boolean reduction. Identical in the arm and its graph-blind twin.
+    Under 0.1% of a pilot example's forward FLOPs. A config without the knob is returned UNTOUCHED,
+    so every other FLOP figure is bit for bit what it was."""
+    if getattr(cfg, "slot_graph", "none") == "none":
+        return fc
+    d, k, a = int(cfg.d), int(k), _MGRAPH_D_ATTN
+    return dataclasses.replace(fc, enc_proj=fc.enc_proj + 2.0 * k * d * a * 4,
+                               enc_attn=fc.enc_attn + 4.0 * k * k * a)
+
+
+#: `scmd.model.slot_graph.D_ATTN`, restated so the FLOP count stays pure arithmetic with no torch
+#: import (`flops_per_example`'s rule); `test_model_slot_graph_wiring.py` prices the term with the
+#: model's own constant, so the two cannot drift apart.
+_MGRAPH_D_ATTN: Final[int] = 64
+
+
+def _with_tree_head(fc: FlopCount, cfg: Any, ln: int) -> FlopCount:
+    """The tree decoder's one extra matmul: the constructor logits `F.linear(x, tree_cons.weight)`,
+    `2·d·n_cons·Ln` (`Scmd.decode_tree`). Everything else a tree step does is the flat decoder's
+    arithmetic over `Ln` canvas positions instead of `Ly` proof positions — the caller passes the
+    canvas length as `ly`. NOT counted, and stated as an ESTIMATE's limits: the struct PE (four
+    embedding gathers and a 16-level path sum, `O(Ln·d)` adds, no matmul), the ancestor bias
+    (`tree_structure`'s `O(Ln²)` boolean ops and one gather per layer) and the legality mask
+    (`legal_mask` over the scored rows) — gathers and elementwise ops, which PaLM's convention
+    (`chowdhery2022palm`) does not count either. A flat config is returned UNTOUCHED, so every
+    flat FLOP figure is bit for bit what it was."""
+    if not getattr(cfg, "tree", False):
+        return fc
+    return dataclasses.replace(fc, out_head=fc.out_head + 2.0 * int(cfg.d) * int(cfg.n_cons) * ln)
+
+
+def real_flops_per_example(cfg: Any, *, t: int, s1: int, s2: int, k: int, ly: int,
+                           backward_multiple: float = 2.0) -> FlopCount:
+    """`flops_per_example` at ONE example's real encoder lengths: `t` target tokens, `s1 = Σ` and
+    `s2 = Σ²` of its slots' token counts, `k` real slots; the decoder at its `ly` canvas (every
+    canvas position is computed — the `<pad>` tail is part of the objective).
+
+    Why not the caps or the bucket canvas: the encoder's padded keys are masked, flex skips masked
+    blocks, and a packed slot row (`slot_pack`, up to 256) is mostly padding, so a dense count over
+    any padded length exceeds the work done — `s43f-top100-s2` read mfu 1.008 on node1's 4090 at
+    its canvas. Counted at real tokens this is PaLM's own convention (`chowdhery2022palm`: FLOPs
+    per token actually processed) and a LOWER bound on the kernel's work, so it can under-read and
+    cannot over-read. `flops_per_example(cfg, k=k)` with `lt = t`, `K·Lp = s1` and `K·Lp² = s2`
+    is this exactly."""
+    d = int(cfg.d)
+    dd = d * d
+    mem = int(t) + int(s1)
+    n_enc, n_dec = int(cfg.n_enc), int(cfg.n_dec)
+    v = int(cfg.vocab_size) + int(getattr(cfg, "n_core", 0))
+    ly, k = int(ly), int(k)
+    fc = FlopCount(
+        enc_proj=2.0 * 12 * dd * mem * n_enc,
+        enc_attn=4.0 * d * (int(t) * int(t) + int(s2)) * n_enc,
+        dec_proj=2.0 * (14 * dd * ly + 2 * dd * mem) * n_dec,
+        dec_self_attn=4.0 * ly * ly * d * n_dec,
+        dec_cross_attn=4.0 * ly * mem * d * n_dec,
+        out_head=2.0 * d * v * ly + 2.0 * dd * (2 * ly + k) + 2.0 * ly * k * d,
+        backward_multiple=float(backward_multiple),
+    )
+    # A tree batch reports its node-canvas length as `ly` (`TreeSource.drain_canvases`).
+    return _with_slot_graph(_with_tree_head(fc, cfg, ly), cfg, k)
 
 
 # ══ the resolved run ═════════════════════════════════════════════════════════════════════════════
@@ -330,9 +520,10 @@ def _require_exact(where: str, got: Mapping[str, Any], allowed: Sequence[str], *
 class RunSpec:
     """One resolved run. Frozen, hashable through `resolved`, and the source of every derived count.
 
-    `resolved` is kept whole rather than reduced to these fields: it is what `config_hash` hashes,
-    what goes into every checkpoint's `config_resolved`, and what a reproduction reads — so it must
-    contain the comments' worth of settings even where this dataclass does not surface them.
+    `resolved` is kept whole rather than reduced to these fields: it is what `config_hash` hashes
+    and what a reproduction reads — so it must contain the comments' worth of settings even where
+    this dataclass does not surface them. A checkpoint's `config_resolved` is NOT this mapping: it is
+    the loop's own `TrainConfig.resolved()` (`train_config`), hashed separately.
     """
 
     seed: int
@@ -405,6 +596,9 @@ class RunSpec:
     #: `--steps`: that flag caps how many steps RUN, `make s16-smoke` passes `--steps 60280`, and
     #: joining the two would silently redefine S16.
     schedule_total_steps: int = 0
+    #: `_OPTIONAL`, in `[run]`. When true, `ScmdConfig.init_seed = seed`, so two seeds of one arm
+    #: differ in their initial weights as well as in data order. False keeps `init_seed = 0`.
+    init_seed_from_run: bool = False
     #: `_OPTIONAL`, in `[optim]` beside `weight_decay` because it is regularisation and there is
     #: no `[model]` table in `_SCHEMA`. Residual dropout in each DECODER layer. Specified at 0.1 by
     #: §8.1 and never implemented — there was no `nn.Dropout` anywhere in `scmd/` until 2026-08-09,
@@ -416,6 +610,43 @@ class RunSpec:
     #: held-out view and every evaluation tool keep the headline distribution, so an arm trained on
     #: few slots is scored on the same slates as its control unless an eval asks for fixed K.
     k_choices: str = ""
+    #: `_OPTIONAL`, in `[data]` (ported by hand from 13dfd81's bucketing half). Pad each
+    #: micro-batch's premise axis to its largest `K` rather than to `k_max`, with the epoch's
+    #: permutation reordered into single-K micro-batches (`scmd.train.loop.IndexStream`). Same
+    #: examples, same `K` draws, same loss function — the pointer columns it drops are `-inf` — and a
+    #: different batch composition, so it is a `MATCHED_FIELDS` member and folds into the stream's
+    #: digest. The corpus v5e pilot buckets over `K in {16, 32, 64, 128}` (`scmd.train.v5e`).
+    k_bucket: bool = False
+    #: `_OPTIONAL`, in `[data]` — corpus v5e geometry. Pad each micro-batch's target, proof and
+    #: premise axes to the batch's own power-of-two bucket (target >= 32, proof >= 16 with room for
+    #: `<eos>`, slots >= 16), capped at the model's `Lt`/`Ly`/`Lp`, instead of to the caps. Same
+    #: examples, same loss on the real positions; fewer `<pad>` positions scored and computed. A
+    #: `MATCHED_FIELDS` member. `scmd.train.v5e.V5eSource.collate` implements it.
+    len_bucket: bool = False
+    #: `_OPTIONAL`, in `[data]` — corpus v5e. The `view_id` of the `scmd-view/2` shard this run
+    #: trains on, which must equal the shard manifest's (`scmd.train.v5e.check_view_id`; constitution
+    #: row 7(iv), CF-34's run half). A v5e view refuses a run that names none; "" for every pre-v5e
+    #: config. A v5d view is compared when a config names one.
+    view_id: str = ""
+    #: `_OPTIONAL`, in `[data]` — WPM-069 (WP-O). The sha256 of the view's `splits.json` this run is
+    #: pinned to: a moved partition is refused at launch (`scmd.train.v5e.identity`), and a gate run on
+    #: the v6 slices must name one. "" for every config before it.
+    splits_sha256: str = ""
+    #: `_OPTIONAL`, in `[ckpt]` — corpus v5e, `[S43f]`'s checkpoint policy. Epochs whose
+    #: end-of-epoch checkpoint `prune` never deletes, on top of `retain` (the newest) and `pin_first`
+    #: (the earliest). `[S43f]` reads epochs 16, 50 and 100: 100 is the last and `retain` keeps it,
+    #: 16 is inside `pin_first = 16`, and 50 is kept by nothing else — which is why this exists.
+    #: Named by EPOCH and resolved to steps against the realised `steps_per_epoch`, as
+    #: `ckpt.every_steps = 0` is; refused unless every named epoch's end IS a checkpoint step.
+    ckpt_keep_epochs: tuple[int, ...] = ()
+    #: `_OPTIONAL`, in `[ckpt]` — V6 (review F7, r4 change #14). Keep EVERY checkpoint, keyed by
+    #: step: the v6 arms are read at a 1x endpoint (a branch's epoch E1 — 30 on v6b, R19) and at 3x, and
+    #: `keep_epochs` cannot name that — "epoch" is ill-defined under `[curriculum]`, and `"all"` is a
+    #: parse error on a tuple of ints. Mutually implied with `retain = 0`: `keep_all` needs `retain = 0`,
+    #: `pin_first = 0` and no `keep_epochs` (every one of them is a second policy wearing the first's
+    #: clothes), and `retain = 0` without `keep_all` is refused, so keeping everything is always a
+    #: declared intent and never the accident of an empty slice (`ckpt.prune`).
+    ckpt_keep_all: bool = False
     #: `_OPTIONAL`, in `[objective]` — P17. See `scmd.model.objective.T_WEIGHTS` / `PAD_NORMS`.
     #: `pad_weight` multiplies the `<pad>` tail's loss; `pad_norm` says whether the denominator
     #: follows it; `eos_terminator` writes `<eos>` at each proof's end; `t_weight` is `inv_t`
@@ -426,6 +657,49 @@ class RunSpec:
     t_weight: str = "inv_t"
     cart_p: float = 0.0
     cart_prefix: bool = True
+    #: `_OPTIONAL`, in `[objective]` — X-071. With probability `p_block` a row is masked
+    #: block-autoregressively (`scmd.model.noise.block_ar`): `block_len`-token blocks, or tactic
+    #: spans under `block_unit = "tactic"`. 0.0 is today's objective, and draws nothing.
+    p_block: float = 0.0
+    block_len: int = 32
+    block_unit: str = "fixed"
+    #: `_OPTIONAL`, in `[data]` — code-tree training. The `scmd-tree/1` sidecar a `data.source =
+    #: "tree"` run reads beside its view (`scmd.train.tree.sidecar_dir`). "" for every other run.
+    tree_sidecar: str = ""
+    #: `_OPTIONAL`, in `[data]` — V6, X-080 (arm A1 as ONE knob on A0's view). The families, under
+    #: `scmd.train.curriculum.module_root_v1` (`mathlib`, `flt`, `ns_euler`, `init`, `std`), whose
+    #: train-universe rows the INDEX STREAM iterates. Nothing else moves: the source's universe,
+    #: the distractor pool and its frequency table, the held-out slices and the in-loop eval design
+    #: stay the full view's, so the assembly of a given `(epoch, row)` is bit-identical with and
+    #: without the key. Step semantics, chosen to mirror `[curriculum]`:
+    #:   * `data.n_examples` stays the VIEW's full trainable count (`v5e.identity` unchanged), so
+    #:     `steps_per_epoch`, `epochs` and `total_steps` are A0's — budget units, not passes over
+    #:     the kept rows — and A1 runs A0's steps under A0's `optim.schedule_total_steps` (REQUIRED
+    #:     here, so the anneal length is declared, never inferred from an `epochs` whose meaning
+    #:     changed);
+    #:   * the STREAM's epoch is one pass over the kept rows, and its digest covers exactly them
+    #:     (`IndexStream.universe`), so a resume under another filter is a `DataPositionDrift` as
+    #:     well as a `ConfigDrift` (`TrainConfig.train_families`);
+    #:   * `ckpt.keep_epochs` and `ckpt.every_steps = 0` are refused (they name "epoch" twice over),
+    #:     and so is `[curriculum]` (two row filters, one of them silently second).
+    #: NOT a `MATCHED_FIELDS` member: it is the arm's knob, as `run.tier` is the arm's name.
+    train_families: tuple[str, ...] = ()
+    #: `_OPTIONAL`, in `[data]` — V6 X-088 (arm A1b, maintainer ruling R12, 2026-10-20): `(n, seed)`
+    #: of a seeded uniform subsample of the train universe's rows (`curriculum.subsample_rows`, keyed
+    #: by const id), or `()` (off). EXACTLY `train_families`' plumbing and step semantics — only the
+    #: INDEX STREAM is restricted; the distractor pool, the slices, the in-loop eval and `n_examples`
+    #: stay the view's; the kept rows are digested into `TrainConfig.train_subsample`; and it is
+    #: refused beside `train_families` or `[curriculum]` (two row filters, one silently second). A1b
+    #: is A0's population at A1's row count, so A1 vs A1b reads composition and A1b vs A0 repetition.
+    #: NOT a `MATCHED_FIELDS` member: the arm's knob.
+    train_subsample: tuple[int, ...] = ()
+    #: `_OPTIONAL`, in `[objective]` — code-tree training (D14). `frontier` (default), `extension`,
+    #: or `preorder` (the TreeAr control, `run.arm = "ar"` only).
+    tree_policy: str = "frontier"
+    #: `_OPTIONAL`, in `[objective]` — X-074. `ArObjective`'s scored set: `all` (every `Ly`
+    #: position, the `<pad>` tail included — every AR run to date) or `natural` (the proof and its
+    #: `<eos>`, no `<pad>`; the maintainer's 2026-10-13 ruling). `run.arm = "ar"` only.
+    ar_scoring: str = "all"
     #: `_OPTIONAL`, in `[optim]` — P17's schedule / optimiser arms. Inert at their defaults.
     schedule_shape: str = "cosine"
     decay_frac: float = 0.0
@@ -448,6 +722,10 @@ class RunSpec:
     #: so `train.resume_bitwise` ([S11]) is identical with it on or off. What DOES have to match
     #: between two curves is the design, and `design_sha` is what says so, in the row itself.
     eval_spec: EvalSpec = field(default_factory=EvalSpec)
+    #: `_OPTIONAL_TABLES`. V6's data phases (`scmd.train.curriculum`). Absent `[curriculum]` ->
+    #: `CurriculumSpec()` -> `enabled = False`, which is every config in the tree today. IN
+    #: `MATCHED_FIELDS`, unlike `eval_spec`: it decides which rows a step draws from.
+    curriculum_spec: CurriculumSpec = field(default_factory=CurriculumSpec)
 
     resolved: Mapping[str, Any] = field(default_factory=dict, repr=False)
 
@@ -487,7 +765,19 @@ class RunSpec:
             **{k: type(_OPTIONAL_DEFAULTS[k])(opt.get(k, _OPTIONAL_DEFAULTS[k]))
                for k in OPTIM_ARM_KNOBS},
             k_choices=str(dat.get("k_choices", _OPTIONAL_DEFAULTS["k_choices"])),
+            k_bucket=bool(dat.get("k_bucket", _OPTIONAL_DEFAULTS["k_bucket"])),
+            len_bucket=bool(dat.get("len_bucket", _OPTIONAL_DEFAULTS["len_bucket"])),
+            view_id=str(dat.get("view_id", _OPTIONAL_DEFAULTS["view_id"])),
+            splits_sha256=str(dat.get("splits_sha256", _OPTIONAL_DEFAULTS["splits_sha256"])),
+            tree_sidecar=str(dat.get("tree_sidecar", _OPTIONAL_DEFAULTS["tree_sidecar"])),
+            train_families=_train_families(dat.get("train_families",
+                                                   _OPTIONAL_DEFAULTS["train_families"])),
+            train_subsample=_train_subsample(dat.get("train_subsample",
+                                                     _OPTIONAL_DEFAULTS["train_subsample"])),
+            tree_policy=str(cfg["objective"].get("tree_policy", _OPTIONAL_DEFAULTS["tree_policy"])),
+            ar_scoring=str(cfg["objective"].get("ar_scoring", _OPTIONAL_DEFAULTS["ar_scoring"])),
             eval_spec=EvalSpec.from_mapping(cfg.get("eval")),
+            curriculum_spec=_curriculum_spec(cfg.get("curriculum")),
             p_tac=float(cfg["objective"]["p_tac"]),
             ptr_aux_weight=float(cfg["objective"]["ptr_aux_weight"]),
             pad_weight=float(cfg["objective"].get("pad_weight", _OPTIONAL_DEFAULTS["pad_weight"])),
@@ -498,6 +788,9 @@ class RunSpec:
             cart_p=float(cfg["objective"].get("cart_p", _OPTIONAL_DEFAULTS["cart_p"])),
             cart_prefix=bool(cfg["objective"].get("cart_prefix",
                                                   _OPTIONAL_DEFAULTS["cart_prefix"])),
+            p_block=float(cfg["objective"].get("p_block", _OPTIONAL_DEFAULTS["p_block"])),
+            block_len=int(cfg["objective"].get("block_len", _OPTIONAL_DEFAULTS["block_len"])),
+            block_unit=str(cfg["objective"].get("block_unit", _OPTIONAL_DEFAULTS["block_unit"])),
             autocast=str(cfg["precision"]["autocast"]),
             compile_model=bool(cfg["perf"]["compile_model"]),
             flex_cross_attention=bool(cfg["perf"]["flex_cross_attention"]),
@@ -505,11 +798,16 @@ class RunSpec:
             peak_tflops=float(cfg["hardware"]["peak_tflops"]),
             ckpt_every_steps=int(cfg["ckpt"]["every_steps"]), ckpt_retain=int(cfg["ckpt"]["retain"]),
             ckpt_pin_first=int(cfg["ckpt"]["pin_first"]),
+            ckpt_keep_epochs=tuple(int(e) for e in cfg["ckpt"].get(
+                "keep_epochs", _OPTIONAL_DEFAULTS["keep_epochs"])),
+            ckpt_keep_all=bool(cfg["ckpt"].get("keep_all", _OPTIONAL_DEFAULTS["keep_all"])),
             heartbeat_s=float(cfg["supervise"]["heartbeat_s"]),
             intruder_poll_s=float(cfg["supervise"]["intruder_poll_s"]),
             trainer_cpus=str(cfg["supervise"]["trainer_cpus"]),
             loader_cpus=str(cfg["supervise"]["loader_cpus"]),
             loader_workers=int(cfg["supervise"]["loader_workers"]),
+            init_seed_from_run=bool(r.get("init_seed_from_run",
+                                          _OPTIONAL_DEFAULTS["init_seed_from_run"])),
             resolved=dict(cfg))
         spec.check()
         return spec
@@ -536,10 +834,10 @@ class RunSpec:
                            "positive")
         if self.peak_tflops <= 0:
             raise RunError("hardware.peak_tflops must be positive: it is the MFU denominator")
-        bad = [s for s in self.split_names if s not in schemas.SPLITS]
+        bad = [s for s in self.split_names if s not in schemas.SPLIT_NAMES_ALL]
         if bad:
             raise RunError(
-                f"data.split names {bad}, which is not in {list(schemas.SPLITS)}. A typo here is "
+                f"data.split names {bad}, which is not in {list(schemas.SPLIT_NAMES_ALL)}. A typo here is "
                 "the worst possible failure mode: `split_indices` would find no row assigned to "
                 "the misspelled split, the intersection would be EMPTY, and the run would train on "
                 "nothing while reporting a valid-looking config. Refused at parse time instead.")
@@ -548,6 +846,7 @@ class RunSpec:
         if self.ptr_aux_weight < 0.0:
             raise RunError(f"objective.ptr_aux_weight must be >= 0, got {self.ptr_aux_weight}")
         self.check_objective_knobs()
+        self.check_tree()
         self.check_optim_arm_knobs()
         if self.flex_cross_attention and not self.compile_model:
             raise RunError(
@@ -559,12 +858,198 @@ class RunSpec:
                 "'adopt the two together, not separately … there is no measurement of flex without "
                 "compile'. The unfused path is still correct and the unit tests exercise it "
                 "directly; it is a training configuration this file will not start.")
+        self.check_curriculum()
+        self.check_train_families()
+        self.check_train_subsample()
+        self.check_keep_epochs()
+        self.check_keep_all()
         if self.warmup_steps >= self.total_steps:
             raise RunError(
                 f"optim.warmup_steps ({self.warmup_steps}) is not shorter than the run "
                 f"({self.total_steps} steps), so the cosine never runs and the floor is never "
                 "reached")
+        if self.schedule_total_steps > self.total_steps:
+            # `epochs` is re-derived by hand when `n_examples` is re-pinned to a view, and a stale
+            # one stops the run before the schedule ends — mid-cooldown, or before the WSD decay
+            # starts at all (v6a's `epochs = 73` against the encode view's 8,629 steps/epoch stops
+            # at 629,917 of R19's 750,723-step trunk, whose decay begins at 698,949).
+            raise RunError(
+                f"optim.schedule_total_steps ({self.schedule_total_steps}) is longer than the run "
+                f"({self.total_steps} steps = run.epochs {self.epochs} x {self.steps_per_epoch} "
+                "steps/epoch), so the run stops before the schedule reaches its floor. Raise "
+                "run.epochs to cover it")
         self.check_gate(self.gate)
+
+    def check_curriculum(self) -> None:
+        """V6 `[curriculum]`'s run-level refusals — the table's own are `CurriculumSpec`'s."""
+        cs = self.curriculum_spec
+        if not cs.enabled:
+            return
+        if self.source != "shards":
+            raise RunError(
+                f"[curriculum] needs data.source = 'shards' (a v5e/v6 view, whose rows carry a "
+                f"module and therefore a family); data.source = {self.source!r} has no family to "
+                "phase by")
+        if self.ckpt_every_steps <= 0:
+            raise RunError(
+                "[curriculum] is on and ckpt.every_steps = 0. Zero means 'once per epoch', and under "
+                "a curriculum an epoch is a pass over the CURRENT phase's rows — a cadence that "
+                "changes at every boundary. Set an explicit ckpt.every_steps.")
+        if self.ckpt_keep_epochs:
+            raise RunError(
+                f"[curriculum] is on and ckpt.keep_epochs = {list(self.ckpt_keep_epochs)}. "
+                "`keep_epochs` names 'epoch e' as step e × steps_per_epoch over a FIXED population, "
+                "which no step of a phased run is. Pin by step (ckpt.retain / pin_first) instead.")
+        if self.schedule_total_steps and self.schedule_total_steps != cs.total_steps:
+            # The ONE shorter schedule admitted is a cooldown branch's (A8's 1x read, R19: the arm's
+            # own config with `epoch_schedule(...).branch_overrides()` — `run.epochs = 30`,
+            # `optim.schedule_total_steps = 248460` on v6b — branched off the 745,380-step trunk): it anneals before the trunk's end but after the curriculum's LAST boundary can
+            # fall (the last cap in heldout mode, the last start in schedule mode), so every phase the
+            # branch can reach is the trunk's, and `[curriculum]` itself — total_steps included — is
+            # unchanged, which is what lets `require_branchable` admit the branch. Longer, or shorter
+            # than a boundary, is refused as before.
+            bounds = cs.cap_steps()[1:] if cs.advance == "heldout" else cs.schedule_boundaries()
+            last = max(bounds) if bounds else 0
+            if not last <= self.schedule_total_steps < cs.total_steps:
+                raise RunError(
+                    f"optim.schedule_total_steps = {self.schedule_total_steps} and "
+                    f"[curriculum].total_steps = {cs.total_steps} disagree; the LR anneals over the "
+                    "run, and the run's length is the curriculum's (a cooldown branch may anneal "
+                    f"EARLIER, but not before the curriculum's last boundary, step {last})")
+        if cs.advance == "heldout" and not self.eval_spec.enabled:
+            raise RunError(
+                "[curriculum].advance = 'heldout' reads the in-loop held-out eval and [eval] is "
+                "not enabled: every boundary would silently fall on its cap_frac, which is the "
+                "schedule mode wearing the wrong name. Enable [eval] or set advance = 'schedule'.")
+        if cs.advance == "heldout":
+            # The same state reached through the CADENCE (V09-05): the trigger fires only on the
+            # `patience + 1`-th read inside a phase's [floor, cap) window (one sets the best,
+            # `patience` fail to improve it), so fewer reads there leave the boundary on its cap.
+            floors, caps = cs.floor_steps(), cs.cap_steps()
+            for i in range(1, len(cs.phases)):
+                reads = sum(map(self.eval_spec.due, range(floors[i], caps[i])))
+                if reads < cs.patience + 1:
+                    raise RunError(
+                        f"[curriculum].phases[{i}] ({cs.phases[i].name!r}) may advance between its "
+                        f"floor (step {floors[i]}) and its cap (step {caps[i]}), and [eval]"
+                        f".every_steps = {self.eval_spec.every_steps} puts {reads} read(s) there; "
+                        f"patience = {cs.patience} needs {cs.patience + 1}. The trigger cannot fire "
+                        "there and the boundary would fall on its cap, which is the schedule mode "
+                        "wearing the wrong name. Shorten the cadence or set advance = 'schedule'.")
+
+    def check_train_families(self) -> None:
+        """V6 `data.train_families`'s run-level refusals. The view-level ones — an unmapped module
+        root, a filter that keeps no row — are `curriculum.family_rows`', at `build_runner`."""
+        fams = self.train_families
+        if not fams:
+            return
+        from scmd.train.curriculum import FAMILIES
+        bad = [f for f in fams if f not in FAMILIES]
+        if bad:
+            raise RunError(f"data.train_families names {bad}; the families (module_root_v1) are "
+                           f"{list(FAMILIES)}")
+        if len(set(fams)) != len(fams):
+            raise RunError(f"data.train_families lists a family twice: {list(fams)}")
+        if self.source != "shards":
+            raise RunError(
+                f"data.train_families needs data.source = 'shards' (a v5e/v6 view, whose rows carry "
+                f"a module and therefore a family); data.source = {self.source!r} has none")
+        if self.curriculum_spec.enabled:
+            raise RunError(
+                "data.train_families and [curriculum] are both set. Each restricts which rows the "
+                "index stream iterates; with both, one would silently filter the other's phases. "
+                "Express the families as the curriculum's phases, or drop one.")
+        if self.ckpt_keep_epochs:
+            raise RunError(
+                f"data.train_families is set and ckpt.keep_epochs = {list(self.ckpt_keep_epochs)}. "
+                "Under a family filter 'epoch' means two things — a pass over the KEPT rows (the "
+                "stream) and a budget unit of steps_per_epoch over the view (the schedule) — and "
+                "keep_epochs would silently pick one. Pin by step (ckpt.keep_all / retain).")
+        if self.ckpt_every_steps <= 0:
+            raise RunError(
+                "data.train_families is set and ckpt.every_steps = 0 ('once per epoch'), which "
+                "would mean the view's steps_per_epoch, not a pass over the kept rows. Set an "
+                "explicit ckpt.every_steps.")
+        if self.schedule_total_steps <= 0:
+            raise RunError(
+                "data.train_families is set and optim.schedule_total_steps is not. The LR must "
+                "anneal over a DECLARED length (the control arm's), not over epochs x "
+                "steps_per_epoch, whose 'epoch' no longer counts passes over what this run trains "
+                "on.")
+
+    def check_train_subsample(self) -> None:
+        """V6 `data.train_subsample`'s run-level refusals — `check_train_families`' rules, plus the
+        two filters together. The view-level one (n above the universe) is `subsample_rows`'."""
+        if not self.train_subsample:
+            return
+        if self.source != "shards":
+            raise RunError(
+                f"data.train_subsample needs data.source = 'shards' (a v5e/v6 view, whose rows carry "
+                f"a const id); data.source = {self.source!r} has none")
+        if self.train_families:
+            raise RunError(
+                "data.train_subsample and data.train_families are both set. Each restricts which rows "
+                "the index stream iterates; with both, one would silently filter the other's rows. "
+                "A1b is a subsample of A0's population, not of A1's.")
+        if self.curriculum_spec.enabled:
+            raise RunError(
+                "data.train_subsample and [curriculum] are both set: a phase plan over a subsample "
+                "is two row filters, one of them silently second.")
+        if self.ckpt_keep_epochs:
+            raise RunError(
+                f"data.train_subsample is set and ckpt.keep_epochs = {list(self.ckpt_keep_epochs)}: "
+                "'epoch' would mean a pass over the KEPT rows and a budget unit over the view. Pin by "
+                "step (ckpt.keep_all / retain).")
+        if self.ckpt_every_steps <= 0:
+            raise RunError(
+                "data.train_subsample is set and ckpt.every_steps = 0 ('once per epoch'), which "
+                "would mean the view's steps_per_epoch, not a pass over the kept rows. Set an "
+                "explicit ckpt.every_steps.")
+        if self.schedule_total_steps <= 0:
+            raise RunError(
+                "data.train_subsample is set and optim.schedule_total_steps is not. The LR must "
+                "anneal over a DECLARED length (the control arm's), not over epochs x "
+                "steps_per_epoch.")
+
+    def check_keep_all(self) -> None:
+        """`ckpt.keep_all` and `ckpt.retain = 0` imply each other, and `keep_all` admits no pin.
+
+        `retain = 0` once kept everything by `prune`'s empty slice, documented nowhere; a run that
+        meant 16 and typed 0 filled a disk silently. Now the intent has one spelling, and a mix —
+        `keep_all` beside `keep_epochs`, `pin_first` or a positive `retain` — is refused as two
+        policies, because the second one would never act and a reader would believe it did."""
+        if self.ckpt_keep_all:
+            extra = {k: v for k, v in (("retain", self.ckpt_retain),
+                                       ("pin_first", self.ckpt_pin_first),
+                                       ("keep_epochs", list(self.ckpt_keep_epochs))) if v}
+            if extra:
+                raise RunError(
+                    f"ckpt.keep_all = true beside {extra}: keep-all keeps every checkpoint, so a "
+                    "retention window, a pinned prefix or a kept epoch is a second policy that "
+                    "never acts. Set retain = 0, pin_first = 0 and no keep_epochs with keep_all.")
+        elif self.ckpt_retain <= 0:
+            raise RunError(
+                f"ckpt.retain = {self.ckpt_retain} without ckpt.keep_all = true. Zero used to keep "
+                "every checkpoint by the accident of an empty slice; keeping everything is a "
+                "declared intent now — say `keep_all = true` (with retain = 0), or retain >= 1.")
+
+    def check_keep_epochs(self) -> None:
+        """`ckpt.keep_epochs`: each named epoch in `[1, epochs]`, and its end a checkpoint step —
+        otherwise the policy keeps nothing and says it kept something."""
+        for e in self.ckpt_keep_epochs:
+            if not 1 <= e <= self.epochs:
+                raise RunError(f"ckpt.keep_epochs names epoch {e}; the run has epochs 1..{self.epochs}")
+            if self.ckpt_every_steps > 0 and (e * self.steps_per_epoch) % self.ckpt_every_steps:
+                raise RunError(
+                    f"ckpt.keep_epochs names epoch {e}, whose end (step {e * self.steps_per_epoch}) "
+                    f"is not a checkpoint step at ckpt.every_steps = {self.ckpt_every_steps}: no "
+                    "checkpoint would exist to keep. Use every_steps = 0 (once per epoch).")
+
+    @property
+    def ckpt_keep_steps(self) -> tuple[int, ...]:
+        """`ckpt.keep_epochs` as the steps their checkpoints are written at: epoch `e` ends at step
+        `e * steps_per_epoch` (an optimizer step never straddles two epochs)."""
+        return tuple(int(e) * self.steps_per_epoch for e in self.ckpt_keep_epochs)
 
     def objective_knobs(self) -> dict[str, Any]:
         """The P17 knobs that are OFF their default — `{}` for every config shipped before P17."""
@@ -572,7 +1057,7 @@ class RunSpec:
                 if getattr(self, k) != _OPTIONAL_DEFAULTS[k]}
 
     def check_objective_knobs(self) -> None:
-        from scmd.model.objective import PAD_NORMS, T_WEIGHTS
+        from scmd.model.objective import AR_SCORINGS, PAD_NORMS, T_WEIGHTS
 
         if not self.pad_weight > 0.0:
             raise RunError(f"objective.pad_weight must be > 0, got {self.pad_weight}: length is "
@@ -584,11 +1069,87 @@ class RunSpec:
         if (self.t_weight == "cart") != (0.0 < self.cart_p < 1.0):
             raise RunError(f"objective.cart_p = {self.cart_p} with t_weight = {self.t_weight!r}: "
                            "cart needs cart_p in (0, 1), and any other weighting needs 0")
+        from scmd.model.noise import BLOCK_LEN, BLOCK_UNITS
+
+        if _OPTIONAL_DEFAULTS["block_len"] != BLOCK_LEN:
+            raise RunError("objective.block_len's default has drifted from noise.BLOCK_LEN")
+        if not 0.0 <= self.p_block <= 1.0:
+            raise RunError(f"objective.p_block must be in [0, 1], got {self.p_block}")
+        if self.block_len < 1:
+            raise RunError(f"objective.block_len must be >= 1, got {self.block_len}")
+        if self.block_unit not in BLOCK_UNITS:
+            raise RunError(f"objective.block_unit {self.block_unit!r} must be one of {BLOCK_UNITS}")
+        if self.p_block == 0.0 and (self.block_len != BLOCK_LEN or self.block_unit != "fixed"):
+            raise RunError("objective.block_len / block_unit are set but p_block = 0: a knob that "
+                           "does nothing is refused rather than ignored")
+        if self.p_block > 0.0 and self.t_weight == "cart":
+            raise RunError("objective.p_block > 0 with t_weight = 'cart' is refused (see "
+                           "`MdlmObjective`): CART reads the block cut's masked suffix as noise")
+        if self.ar_scoring not in AR_SCORINGS:
+            raise RunError(f"objective.ar_scoring {self.ar_scoring!r} must be one of {AR_SCORINGS}")
+        if self.arm != "ar" and self.ar_scoring != _OPTIONAL_DEFAULTS["ar_scoring"]:
+            raise RunError(f"objective.ar_scoring = {self.ar_scoring!r} on run.arm = {self.arm!r}: "
+                           "it is the AR arm's scoring rule (ArObjective) and the diffusion arm "
+                           "reads none of it — a knob that does nothing is refused rather than "
+                           "ignored")
         knobs = self.objective_knobs()
+        if knobs.get("tree_policy") == "preorder":
+            # The TreeAr control's policy IS its arm (`check_tree`); not a diffusion knob set on AR.
+            knobs = {k: v for k, v in knobs.items() if k != "tree_policy"}
+        # `ar_scoring` is the AR arm's own knob (X-074), exempt for the same reason. NATURAL AR
+        # IMPLIES THE TERMINATOR: `ArObjective(scoring="natural")` writes `<eos>` itself
+        # (`with_eos`), so the diffusion knobs `eos_terminator` / `pad_weight` / `pad_norm` stay
+        # refused below — an AR config that inherits them from a v5e diffusion config must restore
+        # their defaults explicitly (`configs/ar40m-v5e.toml`), which is what makes the
+        # difference visible in `matched_pair_diff` rather than silently absorbed.
+        knobs = {k: v for k, v in knobs.items() if k != "ar_scoring"}
         if self.arm == "ar" and knobs:
             raise RunError(f"objective knobs {sorted(knobs)} are set on the AR arm, which has no "
-                           "analogue for them (ArObjective scores every position at weight 1); a "
-                           "matched pair must change the diffusion arm's objective and say so")
+                           "analogue for them (ArObjective scores at weight 1, every position "
+                           "under ar_scoring = 'all' and the proof plus its <eos> under "
+                           "'natural'); a matched pair must change the diffusion arm's objective "
+                           "and say so")
+
+    def check_tree(self) -> None:
+        """Code-tree training's run-level rules: a tree tier reads a tree source and nothing else,
+        and every tree knob means something where it is set (`scmd.train.tree`)."""
+        from scmd.data.tree.types import POLICIES
+        from scmd.model.scmd import TIERS
+
+        if self.tree_policy not in POLICIES:
+            raise RunError(f"objective.tree_policy {self.tree_policy!r} must be one of {POLICIES}")
+        mcfg = TIERS.get(self.model_tier)
+        tree = bool(getattr(mcfg, "tree", False))
+        if not tree:
+            if self.source == "tree":
+                raise RunError(f"data.source = 'tree' with model tier {self.model_tier!r}, which "
+                               "has no tree decoder (ScmdConfig.tree)")
+            if self.tree_sidecar or self.tree_policy != _OPTIONAL_DEFAULTS["tree_policy"]:
+                raise RunError("data.tree_sidecar / objective.tree_policy are set on a flat tier: "
+                               "a knob that does nothing is refused rather than ignored")
+            return
+        if self.source != "tree":
+            raise RunError(
+                f"model tier {self.model_tier!r} is a tree tier and data.source is "
+                f"{self.source!r}: its batches are node canvases (`scmd.train.tree.TreeSource`), "
+                "which neither a synthetic nor a flat shard source produces")
+        if not self.tree_sidecar:
+            raise RunError("data.source = 'tree' needs data.tree_sidecar (the scmd-tree/1 sidecar)")
+        if (self.arm == "ar") != (self.tree_policy == "preorder"):
+            raise RunError(
+                f"run.arm = {self.arm!r} with objective.tree_policy = {self.tree_policy!r}: the "
+                "TreeAr control (K8) is the AR arm under 'preorder', trained causally in one pass "
+                "(TreeArObjective); a non-causal 'preorder' arm and an AR arm under any other "
+                "policy are refused so K8 means one thing (proposal-arch §1)")
+        flat = sorted(k for k in self.objective_knobs() if k != "tree_policy")
+        flat += [k for k in ("p_tac", "ptr_aux_weight") if getattr(self, k)]
+        if flat:
+            raise RunError(
+                f"flat-objective knobs {flat} are set on a tree tier, whose objective "
+                "(TreeMdlmObjective / TreeArObjective) reads none of them: a knob that does nothing "
+                "is refused rather than ignored")
+        if self.k_choices:
+            raise RunError("data.k_choices draws a pre-v5e arity; a tree tier reads a v5e view")
 
     def check_optim_arm_knobs(self) -> None:
         from scmd.train.optim import OPTIMIZERS
@@ -631,7 +1192,8 @@ class RunSpec:
         if self.source != "shards":
             raise RunError(
                 f"a gate run may not use data.source={self.source!r}. A number produced from "
-                "synthetic batches is a number about this file, not about corpus_v2.")
+                "synthetic batches is a number about this file, not about corpus_v2; a code-tree "
+                "run ('tree') reads a sidecar no gates.toml stanza pre-registers yet.")
         if not self.gpu_name:
             raise RunError(
                 "a gate run must declare hardware.gpu_name. An empty name is this repo's way of "
@@ -649,6 +1211,10 @@ class RunSpec:
 
     @property
     def total_steps(self) -> int:
+        """`epochs × steps_per_epoch` — or `[curriculum].total_steps` when the curriculum is on,
+        since a phased run has no fixed population for an epoch to be a pass over."""
+        if self.curriculum_spec.enabled:
+            return self.curriculum_spec.total_steps
         return self.steps_per_epoch * self.epochs
 
     @property
@@ -690,7 +1256,10 @@ class RunSpec:
     def config_hash(self) -> str:
         return config_mod.hash_of(self.resolved)
 
-    def train_config(self, *, tokens_per_example: int, corpus_id: str = "") -> Any:
+    def train_config(self, *, tokens_per_example: int, corpus_id: str = "",
+                     curriculum: Mapping[str, Any] | None = None,
+                     train_rows: Mapping[str, Any] | None = None,
+                     subsample_rows: Mapping[str, Any] | None = None) -> Any:
         """The loop's frozen config. `corpus_id` is passed IN rather than read off the spec.
 
         It is not a config field — it is the identity of the bytes the config points at — but it must
@@ -699,8 +1268,26 @@ class RunSpec:
         loss curve describes a trajectory that never happened; with it, it is a hard error with a
         diff. (`IndexStream.load_position` catches a changed `n_examples` through the epoch digest;
         this catches a corpus rebuilt to the SAME size.)
+
+        `curriculum` is the same kind of thing for V6's phases: `build_runner` passes the per-phase
+        row counts and their digest, which join the resolved table in `TrainConfig.curriculum` —
+        so a resume against a view whose family composition moved is a drift, not a silent change.
+        `train_rows` is `data.train_families`' equivalent (`n_rows`, `rows_sha`), recorded beside
+        the families in `TrainConfig.train_families`.
         """
         from scmd.train.loop import TrainConfig
+        cur_kw: dict[str, Any] = {}
+        if self.curriculum_spec.enabled:
+            rec = {**self.curriculum_spec.resolved(), **dict(curriculum or {})}
+            cur_kw = {"curriculum": tuple(sorted(rec.items(), key=lambda kv: kv[0])),
+                      "total_steps_override": self.curriculum_spec.total_steps}
+        if self.train_families:
+            rec = {"families": list(self.train_families), **dict(train_rows or {})}
+            cur_kw["train_families"] = tuple(sorted(rec.items(), key=lambda kv: kv[0]))
+        if self.train_subsample:
+            n, seed = self.train_subsample
+            rec = {"n": int(n), "seed": int(seed), **dict(subsample_rows or {})}
+            cur_kw["train_subsample"] = tuple(sorted(rec.items(), key=lambda kv: kv[0]))
         return TrainConfig(
             n_examples=self.n_examples, micro_batch=self.micro_batch,
             accum_steps=self.accum_steps, epochs=self.epochs, seed=self.seed,
@@ -710,14 +1297,52 @@ class RunSpec:
             schedule_total_steps=self.schedule_total_steps,
             tokens_per_example=tokens_per_example, corpus_id=corpus_id, arm=self.arm,
             tier=self.tier, objective=tuple(sorted(self.objective_knobs().items())),
-            **{k: getattr(self, k) for k in OPTIM_ARM_KNOBS})
+            **{k: getattr(self, k) for k in OPTIM_ARM_KNOBS}, **cur_kw)
 
     def as_dict(self) -> dict[str, Any]:
         d = {k: v for k, v in dataclasses.asdict(self).items() if k != "resolved"}
         d.update(effective_batch=self.effective_batch, steps_per_epoch=self.steps_per_epoch,
                  total_steps=self.total_steps, ckpt_interval=self.ckpt_interval,
-                 config_hash=self.config_hash())
+                 ckpt_keep_steps=list(self.ckpt_keep_steps), config_hash=self.config_hash())
         return d
+
+
+def _train_families(raw: Any) -> tuple[str, ...]:
+    """`data.train_families` -> a tuple of family names. A bare string is refused rather than read
+    as a list of characters; membership and duplicates are `RunSpec.check_train_families`'."""
+    if isinstance(raw, str):
+        raise RunError(f"data.train_families must be a list of families, got the string {raw!r}")
+    return tuple(str(f) for f in (raw or ()))
+
+
+def _train_subsample(raw: Any) -> tuple[int, ...]:
+    """`data.train_subsample` -> `(n, seed)`, or `()` when absent or `{}`. Exactly the two integer
+    keys (a bool is not an integer here), `n >= 1`, `seed >= 0`; anything else is refused."""
+    if raw is None or (isinstance(raw, Mapping) and not raw):
+        return ()
+    if not isinstance(raw, Mapping):
+        raise RunError(f"data.train_subsample must be a table {{n = <int>, seed = <int>}}, got {raw!r}")
+    if set(raw) != {"n", "seed"}:
+        raise RunError(f"data.train_subsample has keys {sorted(raw)}; it takes exactly n and seed")
+    vals = []
+    for k in ("n", "seed"):
+        v = raw[k]
+        if not isinstance(v, int) or isinstance(v, bool):
+            raise RunError(f"data.train_subsample.{k} must be an integer, got {v!r}")
+        vals.append(int(v))
+    if vals[0] < 1 or vals[1] < 0:
+        raise RunError(f"data.train_subsample: n must be >= 1 and seed >= 0, got n = {vals[0]}, "
+                       f"seed = {vals[1]}")
+    return tuple(vals)
+
+
+def _curriculum_spec(raw: Mapping[str, Any] | None) -> CurriculumSpec:
+    """`[curriculum]` -> `CurriculumSpec`, every refusal re-raised as this module's `RunError` so a
+    config error reads as one whatever table it came from."""
+    try:
+        return CurriculumSpec.from_mapping(raw)
+    except CurriculumError as exc:
+        raise RunError(str(exc)) from exc
 
 
 def matched_pair_diff(a: RunSpec, b: RunSpec) -> dict[str, tuple[Any, Any]]:
@@ -845,6 +1470,11 @@ class SyntheticSource:
     Determinism is per EXAMPLE INDEX, not per call: `IndexStream` hands out a permutation, so a
     generator seeded once per batch would make example 7 depend on which batch it landed in, and the
     bitwise-resume property S11 paid for would stop being testable through this source.
+
+    corpus v5e: the written vocabulary is `[0, V_out)` and pointers start at `V_out` (a D7 core
+    arm's core rows are tokens), and a v5e tier's examples carry the slot format its model refuses
+    to run without (`_v5e`). Both reduce to the pre-v5e draw, bit for bit, at `n_core = 0` and
+    `index_pool = 0` (`tests/unit/test_train_v5e_vout.py`).
     """
 
     def __init__(self, model_cfg: Any, *, n_examples: int, seed: int = 0,
@@ -861,32 +1491,78 @@ class SyntheticSource:
     def _example(self, i: int) -> dict[str, Any]:
         import torch
 
+        from scmd.model.heads import output_vocab
+
         c = self.cfg
+        # `V_out`: the written vocabulary, tokens then a D7 core arm's core rows, and so the first
+        # pointer id (corpus v5e). `vocab_size` for every pre-v5e tier, so every pre-v5e draw below
+        # is the same draw bit for bit.
+        v = output_vocab(c)
         g = torch.Generator().manual_seed((self.seed * 1_000_003 + int(i)) & 0x7FFF_FFFF)
         k = int(torch.randint(1, c.k_max + 1, (1,), generator=g).item())
         n_t = int(torch.randint(c.lt // 2, c.lt + 1, (1,), generator=g).item())
         n_y = int(torch.randint(c.ly // 2, c.ly + 1, (1,), generator=g).item())
         target = torch.zeros(c.lt, dtype=torch.long)
-        target[:n_t] = torch.randint(8, c.vocab_size, (n_t,), generator=g)
+        target[:n_t] = torch.randint(8, v, (n_t,), generator=g)
         tmask = torch.zeros(c.lt, dtype=torch.bool)
         tmask[:n_t] = True
         proof = torch.zeros(c.ly, dtype=torch.long)
-        proof[:n_y] = torch.randint(8, c.vocab_size, (n_y,), generator=g)
-        # ~8% of proof positions are POINTERS (`V + j`, j < k). Without them the pointer half of the
-        # output space never receives a gradient and a smoke run would train a model that cannot
-        # express the one thing §5.3 is about.
+        proof[:n_y] = torch.randint(8, v, (n_y,), generator=g)
+        # ~8% of proof positions are POINTERS (`V_out + j`, j < k). Without them the pointer half of
+        # the output space never receives a gradient and a smoke run would train a model that
+        # cannot express the one thing §5.3 is about.
         ptr = torch.rand(n_y, generator=g) < 0.08
-        proof[:n_y][ptr] = c.vocab_size + torch.randint(0, k, (int(ptr.sum()),), generator=g)
+        proof[:n_y][ptr] = v + torch.randint(0, k, (int(ptr.sum()),), generator=g)
         prem = torch.zeros(c.k_max, c.lp, dtype=torch.long)
         plen = torch.zeros(c.k_max, dtype=torch.long)
         pmask = torch.zeros(c.k_max, dtype=torch.bool)
+        lens = []
         for s in range(k):
             n_p = int(torch.randint(max(1, c.lp // 4), c.lp + 1, (1,), generator=g).item())
-            prem[s, :n_p] = torch.randint(8, c.vocab_size, (n_p,), generator=g)
+            prem[s, :n_p] = torch.randint(8, v, (n_p,), generator=g)
             plen[s] = n_p
             pmask[s] = True
-        return {"target": target, "target_mask": tmask, "proof": proof, "premise": prem,
-                "premise_len": plen, "premise_mask": pmask}
+            lens.append(n_p)
+        out = {"target": target, "target_mask": tmask, "proof": proof, "premise": prem,
+               "premise_len": plen, "premise_mask": pmask}
+        if getattr(c, "index_pool", 0):
+            out.update(self._v5e(g, k, n_t, lens, target, prem))
+        return out
+
+    def _v5e(self, g: Any, k: int, n_t: int, lens: Sequence[int], target: Any,
+             prem: Any) -> dict[str, Any]:
+        """corpus v5e's slot format, synthetically (the model's contract, `doc/v5e-model-2026-10-04.md`
+        §7), drawn AFTER every pre-v5e draw so a pre-v5e batch is untouched: `k` distinct handles out
+        of `H`, each slot's view opening with its own; a quarter of the target's and of every view's
+        other positions an index token (a handle drawn from `[0, H)`: anchored when a slot carries
+        it, unanchored otherwise, as the view writes constants it does not show); and, with a role
+        table, each real slot's row kind. A v5e model refuses a batch without them."""
+        import torch
+
+        from scmd.model.encoder import ROLE_FIRST_KIND, ROLE_PAD
+
+        c = self.cfg
+        h, base = int(c.index_pool), int(c.index_base)
+        handles = torch.randperm(h, generator=g)[:k]
+        slot_handle = torch.full((c.k_max,), -1, dtype=torch.long)
+        slot_handle[:k] = handles
+        sel = torch.rand(n_t, generator=g) < 0.25
+        target[:n_t][sel] = base + torch.randint(0, h, (int(sel.sum()),), generator=g)
+        for s, n_p in enumerate(lens):
+            sel = torch.rand(n_p, generator=g) < 0.25
+            prem[s, :n_p][sel] = base + torch.randint(0, h, (int(sel.sum()),), generator=g)
+            prem[s, 0] = base + handles[s]
+        out = {"slot_handle": slot_handle}
+        if getattr(c, "n_roles", 0):
+            role = torch.full((c.k_max,), ROLE_PAD, dtype=torch.long)
+            role[:k] = torch.randint(ROLE_FIRST_KIND, c.n_roles, (k,), generator=g)
+            out["premise_role"] = role
+        if getattr(c, "pool_own", False):
+            # A synthetic slot has no companions: its own statement is the whole slot.
+            own = torch.zeros((c.k_max,), dtype=torch.long)
+            own[:k] = torch.tensor([int(n) for n in lens][:k], dtype=torch.long)
+            out["premise_own_len"] = own
+        return out
 
     def __call__(self, indices: Sequence[int]) -> dict[str, Any]:
         import torch
@@ -912,8 +1588,17 @@ class ShardSource:
 
     def __init__(self, dataset: Any, *, pad_id: int = 0, device: str = "cpu",
                  universe: Sequence[int] | None = None,
-                 dep_index: Any = None, sig_index: Any = None) -> None:
+                 dep_index: Any = None, sig_index: Any = None,
+                 vocab_size: int | None = None, k_bucket: bool = False) -> None:
         self.base = dataset
+        #: Pad the premise axis to the batch's largest drawn `K`. See `RunSpec.k_bucket`.
+        self.k_bucket = bool(k_bucket)
+        #: `(K, examples)` of each batch served since `drain_shapes` last ran — recorded only when
+        #: bucketed, the one case where a batch's `K` is not `k_max` (`Runner.step_row`'s FLOPs).
+        self.shapes: list[tuple[int, int]] = []
+        #: The shard's vocabulary size, for `collate`'s per-example pointer-slot refusal
+        #: (corpus_v5c); `None` for a source built without a shard (the check is then skipped).
+        self.vocab_size = vocab_size
         self.ds = dataset
         self.pad_id = int(pad_id)
         self.device = device
@@ -946,10 +1631,13 @@ class ShardSource:
         from scmd.data.dataset import torch_collate
 
         batch = torch_collate([self.ds[int(i)] for i in indices], pad_id=self.pad_id,
-                              dep_index=self.dep_index, sig_index=self.sig_index)
+                              dep_index=self.dep_index, sig_index=self.sig_index,
+                              vocab_size=self.vocab_size, k_bucket=self.k_bucket)
         keep = ("target", "target_mask", "proof", "proof_mask", "premise", "premise_len",
                 "premise_mask")
         out = {k: batch[k].to(self.device) for k in keep}
+        if self.k_bucket:
+            self.shapes.append((int(out["premise"].shape[1]), int(out["premise"].shape[0])))
         for ch in ("slot_adj", "slot_sig"):
             if ch in batch:
                 out[ch] = batch[ch].to(self.device)
@@ -962,6 +1650,33 @@ class ShardSource:
         if "spans" in batch:
             out["spans"] = batch["spans"]
         return out
+
+    def drain_shapes(self) -> list[tuple[int, int]]:
+        """The `(K, examples)` of the batches served since the last call, and forget them."""
+        out, self.shapes = self.shapes, []
+        return out
+
+    def final_k(self, epoch: int, row: int) -> int:
+        """Row `row`'s `K` at `epoch`, without assembling it — what the K-bucketed stream keys on.
+
+        The same two steps `ScmdDataset.__getitem__` and `assemble` take, through the same two
+        functions (`choose_k`, `raised_k`) and the dataset's own `deps_of`, so the stream and the
+        collate cannot disagree about which bucket an example is in. An ablation that overrides the
+        arity is refused: its `K` is a function of the rewritten example, which this cannot see
+        without assembling it. (Ported by hand from 13dfd81's bucketing half.)
+        """
+        from scmd.common.schemas import K_CHOICES
+        from scmd.data.assemble import choose_k, raised_k
+
+        ds = self.base
+        if getattr(ds, "ablation", None) is not None:
+            raise RunError("k_bucket is not defined under an ablation; its K depends on the rewrite")
+        k = choose_k(ds.spec.run_seed, int(epoch), int(row), ds.k_choices or K_CHOICES)
+        n = len(ds.deps_of(ds.reader.example(int(row))))
+        got = raised_k(k, n)
+        if got is None:
+            raise RunError(f"row {row}: {n} gold premises exceed every K choice")
+        return got
 
     @classmethod
     def check_contract(cls, cfg: HostConfig, spec: RunSpec, *,
@@ -1028,13 +1743,38 @@ class ShardSource:
     @classmethod
     def from_host(cls, cfg: HostConfig, spec: RunSpec, *, device: str = "cuda",
                   decode_contract: str = "", ablation: Any = None,
-                  k_choices: Sequence[int] | None = None) -> ShardSource:
+                  k_choices: Sequence[int] | None = None, v5e_ok: bool = False) -> Any:
         """Build the pipeline exactly as `scmd.data.cli.cmd_assemble` does. Minutes, and node1-only.
 
         Kept as one call sequence rather than reimplemented: `premise_universe`, `_modules_of` and
         `_name_pool` are the pass that S8b's figures were measured through, and a second copy of any
         of them is a second thing that can disagree with the corpus.
+
+        corpus v5e: an `scmd-view/2` shard is read by `scmd.train.v5e.V5eSource`
+        (`_from_view_v5e`), and only for a caller that says it reads v5e batches (`v5e_ok`, which
+        `build_runner` passes). Every other caller — the eval CLI, the probe and measure tools —
+        decodes `ScmdDataset`'s pre-v5e examples through an HF tokenizer and a base-name list, so a
+        v5e view is refused there rather than handed over to fail somewhere less legible.
         """
+        from scmd.train import v5e as v5e_mod
+
+        if v5e_mod.is_view_v5e(Path(cfg.shard_root) / spec.shard):
+            if not v5e_ok:
+                raise RunError(
+                    f"data.shard {spec.shard!r} is a corpus v5e view ({v5e_mod.VIEW_FORMAT}). It is "
+                    "read by scmd.train.v5e.V5eSource for training; this caller reads pre-v5e "
+                    "examples (ScmdDataset) and decodes them through an HF tokenizer, which a v5e "
+                    "id sequence is not. The v5e evaluation harness (sampling, the view's decode2, "
+                    "kernel-mode rowcheck through scmd/lean) is not built yet.")
+            from scmd.model.scmd import TIERS as _TIERS
+            if getattr(_TIERS.get(spec.model_tier), "dv", False):
+                # A6 (X-083): a DV tier serialises the view per load instead of assembling it into
+                # a D7 arm's ids (`scmd.train.dv_source`); no §9 ablation is defined there.
+                if ablation is not None:
+                    raise RunError("a §9 ablation on an A6 (DV) run: none is defined on A6's view")
+                return cls._from_view_dv(cfg, spec, device=device, k_choices=k_choices)
+            return cls._from_view_v5e(cfg, spec, device=device, ablation=ablation,
+                                      k_choices=k_choices)
         cls.check_contract(cfg, spec, decode_contract=decode_contract)
         from scmd.data.cli import (_corpus_inputs, _modules_of, _name_pool,  # noqa: PLC2701
                                    premise_universe)
@@ -1045,6 +1785,10 @@ class ShardSource:
         from scmd.tok.corpus import load_deps
 
         reader = ShardReader(cfg.shard_root / spec.shard)
+        view = (reader.manifest.extra or {}).get("view")
+        if view:
+            return cls._from_view(cfg, spec, reader, view, device=device, ablation=ablation,
+                                  k_choices=k_choices)
         # M2 resolves the corpus paths, not M5. Two reasons, and the second is the binding one: the
         # versioned directory names live in `scmd.lean.corpus` and a literal `deps_v3` here is the
         # copy WR-21 was about — and **`scmd.train` must not import `scmd.lean`**, because M5 -> M1
@@ -1176,11 +1920,86 @@ class ShardSource:
                                f"{sig_path} is missing — run `make sigkeys-export` first")
             _vocab, sig_index = load_sig_index(sig_path, vocab_size=mcfg.sig_vocab)
         src = cls(ds, device=device, universe=cls.universe_for(cfg, spec, reader),
-                  dep_index=dep_index, sig_index=sig_index)
+                  dep_index=dep_index, sig_index=sig_index,
+                  vocab_size=int(reader.manifest.geometry.vocab_size), k_bucket=spec.k_bucket)
         #: On the record rather than in a log line: a run whose `retrieval_hard` tier was thinned,
         #: even by 0.02%, should be able to say so from its own `start` event.
         src.hard_drop = hard_drop
         return src
+
+    @classmethod
+    def _from_view(cls, cfg: HostConfig, spec: RunSpec, reader: Any, view: Mapping[str, Any], *,
+                   device: str, ablation: Any, k_choices: Sequence[int] | None) -> ShardSource:
+        """A v5d VIEW shard (plan D-1): BASE by database const_id, distractors from the shard's own
+        universe sidecar (`scmd.data.view.universe`). Nothing is read from `records.jsonl` or
+        `deps.jsonl` and nothing is joined by name, so corpus_v5c's FR-1 cannot occur: a row's gold
+        travels in the shard (`gold.u16`), keyed by id.
+
+        Refused here, not degraded: a model tier whose channel is indexed by premise NAME (the dual
+        pointer key, the gnn_mp encoder, the sig bag). A view carries no such index, and those
+        channels would silently read their fallback for every slot."""
+        from scmd.data.dataset import EpochSpec, ScmdDataset
+        from scmd.data.distractors import PremisePools
+        from scmd.data.view import universe as U
+        from scmd.model.scmd import TIERS
+
+        mcfg = TIERS[spec.model_tier]
+        for on, what in ((bool(getattr(mcfg, "dual_key", False)), "a dual pointer key"),
+                         (getattr(mcfg, "encoder_kind", "set") == "gnn_mp", "the gnn_mp encoder"),
+                         (bool(getattr(mcfg, "sig_bag", False)), "the sig-bag channel")):
+            if on:
+                raise RunError(f"model_tier {spec.model_tier!r} needs {what}, whose index is keyed "
+                               f"by premise NAME; view shard {spec.shard} keys BASE by const_id and "
+                               "carries no such index")
+        root = cfg.shard_root / spec.shard
+        uni = U.load(root, expect_database_id=view["database_id"])
+        if view.get("universe_sha") and U.manifest_sha(root) != view["universe_sha"]:
+            raise RunError(f"view shard {spec.shard}: its universe sidecar is not the one the build "
+                           "wrote (manifest sha differs); distractors from other bytes than the gold "
+                           "slots is the separability leak [S43d].gold_slot_universe_equal_frac gates")
+        pools = PremisePools.build(uni.module_of, drawable=uni.drawable, namespace_of=uni.namespace_of)
+        from scmd.data.names import NamePool
+        from scmd.tok.hf import LeanTokenizer
+        tok = LeanTokenizer.from_artifact(spec.tokenizer)
+        if not uni.taken:
+            raise RunError(f"view shard {spec.shard}: its universe carries no name table, and a slot "
+                           "name pool built against nothing collides silently ([S7b].name_collision_max)")
+        # against the DATABASE's own names: `env_names_v1.tsv` is v4.31's table and knows no FLT name
+        names = NamePool.build(tok, size=65536, seed=spec.seed, taken=uni.taken)
+        ds = ScmdDataset(reader, pools=pools, slot_tokens=uni.rests, deps_by_decl={}, names=names,
+                         hard_by_decl={}, ablation=ablation, tokenizer=tok,
+                         spec=EpochSpec(spec.seed, 0, spec.epochs), k_choices=k_choices)
+        src = cls(ds, device=device, universe=cls.universe_for(cfg, spec, reader),
+                  dep_index=None, sig_index=None,
+                  vocab_size=int(reader.manifest.geometry.vocab_size), k_bucket=spec.k_bucket)
+        src.hard_drop = {"n_dropped": 0, "view": "no retrieval_hard cache exists for a view: the "
+                         "tier's share redistributes over sibling and random, and says so here"}
+        return src
+
+    @classmethod
+    def _from_view_v5e(cls, cfg: HostConfig, spec: RunSpec, *, device: str, ablation: Any,
+                       k_choices: Sequence[int] | None) -> Any:
+        """A corpus v5e view (`scmd-view/2`): assembled per load into the model tier's D7 arm by
+        the view's own assembly. Every refusal (`scmd.train.v5e.V5eError`) reaches the caller as a
+        `RunError`, so `main` prints it without a traceback."""
+        from scmd.train import v5e as v5e_mod
+
+        try:
+            return v5e_mod.V5eSource.from_host(cfg, spec, device=device, ablation=ablation,
+                                               k_choices=k_choices)
+        except v5e_mod.V5eError as exc:
+            raise RunError(f"data.shard {spec.shard!r}: {exc}") from exc
+
+    @classmethod
+    def _from_view_dv(cls, cfg: HostConfig, spec: RunSpec, *, device: str,
+                      k_choices: Sequence[int] | None) -> Any:
+        """A6's view, read by `scmd.train.dv_source.DvSource`; every refusal as a `RunError`."""
+        from scmd.train import dv_source as dv_mod
+
+        try:
+            return dv_mod.DvSource.from_host(cfg, spec, device=device, k_choices=k_choices)
+        except dv_mod.V5eError as exc:
+            raise RunError(f"data.shard {spec.shard!r}: {exc}") from exc
 
     @staticmethod
     def universe_for(cfg: HostConfig, spec: RunSpec, reader: Any) -> tuple[int, ...] | None:
@@ -1197,6 +2016,16 @@ class ShardSource:
         """
         if not spec.split_names:
             return None
+        if (reader.manifest.extra or {}).get("view"):
+            # a v5d view: train rows by const_id (`scmd.data.view.splits`), never through decls.txt
+            from scmd.data.view.splits import train_rows
+            try:
+                rows = train_rows(cfg.shard_root / spec.shard, spec.split_names)
+            except (OSError, ValueError) as exc:
+                raise RunError(f"view shard {spec.shard}: {exc}") from exc
+            if not rows:
+                raise RunError(f"data.split = {spec.split!r} selects 0 of {len(reader)} view rows")
+            return rows
         from scmd.data.splits import load_assignment, split_indices
 
         rows = split_indices(reader.decls, load_assignment(cfg.shard_root / spec.shard),
@@ -1314,6 +2143,25 @@ def shard_identity(cfg: HostConfig, spec: RunSpec, *, gate: bool = False) -> dic
                              "model_tier": spec.model_tier})
         return {"corpus_id": f"synthetic:{digest[:16]}",
                 "shard_manifest_sha": f"synthetic:{digest[:16]}", "n_examples": spec.n_examples}
+    from scmd.train import v5e as v5e_mod
+
+    if spec.source == "tree":
+        # code-tree training: the view's identity plus the sidecar's, `corpus_id` folding both
+        # (`scmd.train.tree.identity`).
+        from scmd.train import tree as tree_mod
+
+        try:
+            return tree_mod.identity(cfg, spec, gate=gate)
+        except tree_mod.TreeError as exc:
+            raise RunError(f"data.tree_sidecar {spec.tree_sidecar!r}: {exc}") from exc
+    if v5e_mod.is_view_v5e(cfg.shard_root / spec.shard):
+        # corpus v5e: `corpus_id` is the `view_id` (database, tokenizer, spec and view code), the
+        # trainable count is keyed by const id through the view's `assignment_by_id`, and the
+        # config's `data.view_id` must be the manifest's (CF-34). See `scmd.train.v5e.identity`.
+        try:
+            return v5e_mod.identity(cfg, spec, gate=gate)
+        except v5e_mod.V5eError as exc:
+            raise RunError(f"data.shard {spec.shard!r}: {exc}") from exc
     manifest = cfg.shard_root / spec.shard / "manifest.json"
     if not manifest.is_file():
         raise RunError(f"no shard manifest at {manifest}. Run `make shards` on node1, or use "
@@ -1338,6 +2186,19 @@ def shard_identity(cfg: HostConfig, spec: RunSpec, *, gate: bool = False) -> dic
                 f"data.split = {spec.split!r} but there is no {splits_json}. It is written beside "
                 "the shard by `scmd.data.cli build`; a shard without one cannot be held out from.")
         ident["splits_sha"] = sha256_file(splits_json)
+    v5d_view = (meta.get("extra") or {}).get("view") or {}
+    if spec.view_id and spec.view_id != v5d_view.get("view_id"):
+        raise RunError(f"data.view_id {spec.view_id[:16]}… is not shard {spec.shard!r}'s view_id "
+                       f"{str(v5d_view.get('view_id'))[:16]}… (CF-34)")
+    if spec.split_names and (meta.get("extra") or {}).get("view"):
+        # a v5d view counts its train rows by const_id, not through decls.txt (`scmd.data.view.splits`)
+        from scmd.data.view.splits import train_rows
+        try:
+            n = len(train_rows(cfg.shard_root / spec.shard, spec.split_names))
+        except (OSError, ValueError) as exc:
+            raise RunError(f"{manifest}: {exc}") from exc
+        ident["n_examples"] = n
+    elif spec.split_names:
         # `decls.txt` and `splits.json` ARE the two inputs, read directly rather than through a
         # `ShardReader`: this runs before any array is opened, and a provenance check that has to
         # memory-map 192,836 x 64 x 80 int32 to count rows is a check that gets skipped. Same
@@ -1406,6 +2267,29 @@ def _corpus_input_check(cfg: HostConfig, meta: Mapping[str, Any], manifest: Path
     inverts the module DAG), and a literal `deps_v3` in this file is the copy WR-21 was about.
     `ShardSource.from_host` takes the same route for the same reason.
     """
+    view = (meta.get("extra") or {}).get("view")
+    if view:
+        # A v5d VIEW reads no live corpus artifact: its gold travels in the shard and its slots in
+        # the universe sidecar. What it reads live is that sidecar, so that is what is compared.
+        from scmd.data.view import universe as U
+        want_u = view.get("universe_sha")
+        if not want_u:
+            if gate:
+                raise RunError(f"{manifest} is a view that records no universe sha, so this gate run "
+                               "cannot show its distractor slots are the bytes the build wrote")
+            return {"corpus_inputs": "unrecorded", "view_id": view.get("view_id"),
+                    "database_id": view.get("database_id")}
+        try:
+            got_u = U.manifest_sha(manifest.parent)
+        except OSError as exc:
+            raise RunError(f"{manifest} is a view and its universe sidecar is unreadable: {exc}") from exc
+        if got_u != want_u:
+            raise RunError(f"{manifest}: the universe sidecar on disk ({got_u[:16]}) is not the one "
+                           f"the view was built with ({want_u[:16]}). Refusing: distractor slots from "
+                           "other bytes than the gold slots is the leak "
+                           "[S43d].gold_slot_universe_equal_frac gates. Rebuild the view.")
+        return {"corpus_inputs": "verified", "view_id": view.get("view_id"),
+                "database_id": view.get("database_id"), "universe_sha": want_u}
     want = {k: v for k, v in (meta.get("extra") or {}).items()
             if k in ("records_sha", "deps_sha", "hyp_bank_sha")}
     if not want:
@@ -1463,11 +2347,28 @@ def _corpus_input_check(cfg: HostConfig, meta: Mapping[str, Any], manifest: Path
     return {"corpus_inputs": "verified", "hard_negatives": hard_why, **want}
 
 
-def tokenizer_identity(spec: RunSpec) -> str:
+def tokenizer_identity(spec: RunSpec, cfg: HostConfig) -> str:
     """`<key>:<sha16>` of the artifact's bytes. The path comes from `scmd.tok.artifacts`, not from
     a second spelling here — WR-21 is what a second copy of an artifact path costs."""
     from scmd.tok.artifacts import artifact_path
 
+    if spec.tokenizer == "cst2k":
+        # corpus v5e's tokenizer is not an HF artifact under `ARTIFACTS`: its identity is the
+        # card's `tokenizer_id`, re-derived from the artifact's files (`scmd.tok.cst.tokenizer`) —
+        # of the artifact the VIEW names (`[tokenizer] artifact`; a v6 view names `cst2k_v6`), the
+        # one `v5e.contract` checks the shard against. A synthetic source reads no view and names
+        # the committed default (V02-01: every v6 run recorded v5e's `cst2k` here).
+        from scmd.train import v5e as v5e_mod
+
+        art = None
+        if spec.source != "synthetic":
+            root = Path(cfg.shard_root) / spec.shard
+            if not v5e_mod.is_view_v5e(root):
+                raise RunError(f"data.tokenizer = 'cst2k' and data.shard {spec.shard!r} is not an "
+                               f"{v5e_mod.VIEW_FORMAT} view: a cst2k run's tokenizer is the "
+                               "artifact its view names")
+            art = v5e_mod.view_spec(v5e_mod.read_manifest(root)).tokenizer_artifact
+        return f"cst2k:{v5e_mod.repo_cst2k_id(art)[:16]}"
     try:
         art = artifact_path(spec.tokenizer)
     except KeyError as exc:
@@ -1499,13 +2400,52 @@ def check_shard_vocab_contract(spec: RunSpec, cfg: HostConfig, model_cfg: Any) -
     """
     if spec.source == "synthetic":
         return {"checked": False, "reason": "synthetic source"}
+    from scmd.train import v5e as v5e_mod
+
+    root = Path(cfg.shard_root) / spec.shard
+    if v5e_mod.is_view_v5e(root):
+        # corpus v5e: the two meanings `vocab_size` carried here split. The tokenizer half compares
+        # the shard's cst2k (its `tokenizer_id`, and its V inside the model's V_tok); the pointer
+        # half is the model's V_out = V_tok + n_core, which the source's assembly is built at and
+        # checked equal to (`V5eSource._check_layout`) once the arm's core list is resolved.
+        man = v5e_mod.read_manifest(root) or {}
+        try:
+            v5e_mod.check_view_id(spec.view_id, man, shard=spec.shard)
+        except v5e_mod.V5eError as exc:
+            raise RunError(f"data.shard {spec.shard!r}: {exc}") from exc
+        if getattr(model_cfg, "dv", False):
+            # A6 (X-083, WP-E3): the DV run contract — |D|, no index pool, the dynamic tokenizer
+            # by the view's artifact, R13/R14 — and a DV tier on a non-DV view is refused there.
+            from scmd.train.dv_source import dv_contract
+
+            info, problems = dv_contract(man, model_cfg, tokenizer_key=spec.tokenizer,
+                                         tier_label=spec.model_tier)
+            if problems:
+                raise RunError("REFUSED — the run and its A6 view disagree: " + " · ".join(problems))
+            return {"checked": True, **info}
+        info, problems = v5e_mod.contract(man, model_cfg, tokenizer_key=spec.tokenizer,
+                                          tier_label=spec.model_tier)
+        if problems:
+            raise RunError("REFUSED — the run and its v5e view disagree: " + " · ".join(problems))
+        return {"checked": True, **info}
+    if getattr(model_cfg, "dv", False):
+        raise RunError(f"model tier {spec.model_tier!r} is a DV tier (A6) and data.shard "
+                       f"{spec.shard!r} is not an {v5e_mod.VIEW_FORMAT} view: A6 reads its own "
+                       "view only (scmd.train.dv_source)")
+    if int(getattr(model_cfg, "index_pool", 0) or 0) and (root / "manifest.json").is_file():
+        raise RunError(
+            f"model tier {spec.model_tier!r} is a corpus v5e tier (index tokens, roles, slot "
+            f"handles) and data.shard {spec.shard!r} is not an {v5e_mod.VIEW_FORMAT} view: its "
+            "batches carry no handles, which the model refuses, and its ids are another layout")
     from scmd.data.shard import ShardError, vocab_contract
 
     try:
         info, problems = vocab_contract(Path(cfg.shard_root) / spec.shard,
                                         tokenizer_key=spec.tokenizer,
                                         model_vocab_size=int(model_cfg.vocab_size),
-                                        tier_label=spec.model_tier)
+                                        tier_label=spec.model_tier,
+                                        model_target_pointers=bool(
+                                            getattr(model_cfg, "target_pointers", False)))
     except ShardError as exc:
         raise RunError(f"data.shard {spec.shard!r}: {exc}") from exc
     if problems:
@@ -1538,9 +2478,13 @@ def build_provenance(spec: RunSpec, cfg: HostConfig, *, run_id: str = "",
         git8=sha if sha != "unknown" else "nogit000", cfg8=cfg_hash)
     notes = "" if spec.gpu_name else ("hardware.gpu_name is unset: the MFU in this run is "
                                       "arithmetic, not a §2.2 measurement of a card")
+    if ident.get("splits_sha"):
+        # WPM-069 (WP-O): the held-out partition this run trained against, by its bytes, in the run
+        # row itself — `RunProvenance` has no column for it, and a scored read must name it
+        notes = "; ".join(x for x in (notes, f"splits_sha256={ident['splits_sha']}") if x)
     return metrics_mod.RunProvenance(
         run_id=rid, arm=spec.arm, tier=spec.tier, corpus_id=ident["corpus_id"],
-        config_hash=cfg_hash, tokenizer_id=tokenizer_identity(spec),
+        config_hash=cfg_hash, tokenizer_id=tokenizer_identity(spec, cfg),
         shard_manifest_sha=ident["shard_manifest_sha"], git_sha=sha, git_dirty=dirty,
         host=cfg.name, clip_norm=spec.clip_norm, n_params=int(n_params), pid=os.getpid(),
         gpu_name=gpu_name or spec.gpu_name, notes=notes)
@@ -1568,6 +2512,10 @@ class Runner:
     flops: FlopCount
     device: str
     lease: Any = None
+    #: The config `flops` was computed from (the matched-AR twin for the AR arm). With it, a step's
+    #: FLOPs are counted at each batch's own premise axis when the source reports one
+    #: (`drain_shapes`: a K-bucketed batch's `K` is its bucket, not `k_max`).
+    flops_cfg: Any = None
     supervisor: Any = None
     t0: float = field(default_factory=time.time)
     n_logged: int = 0
@@ -1586,6 +2534,17 @@ class Runner:
     #: holding rather than at the first cadence hit hours in.
     evaluator: Any = None
     n_evals: int = 0
+    #: V-C3a (`ScmdConfig.slot_graph`): `scmd.train.slot_graph_probe.MgraphProbe` over a fixed
+    #: train-row batch, or None for every other model. Read at the run's start (an empty graph is
+    #: refused), at step 0 and at `[eval].every_steps` (`_maybe_mgraph`).
+    mgraph_probe: Any = None
+    mgraph_started: bool = False
+    #: 2026-10-28: dynamo's silent fallbacks (a frame past its recompile budget runs eager; eager flex
+    #: is the unfused reference) recorded as run events — `scmd.train.compile_watch`; None when the
+    #: run does not compile
+    compile_watch: Any = None
+    #: V6 `[curriculum]`, heldout mode: the `curriculum_metric_missing` event is written once.
+    curriculum_missing_warned: bool = False
 
     @property
     def run_id(self) -> str:
@@ -1614,13 +2573,14 @@ class Runner:
         is the one line that stops a 100-epoch run dying at step 3,014 (GAP-M5-005).
         """
         step_s = max(out.step_ms / 1e3, 1e-9)
-        tokens = out.n_examples * self.trainer.cfg.tokens_per_example
+        per_example, tokens_per = self._per_example_cost()
+        tokens = out.n_examples * tokens_per
         return metrics_mod.StepRow(
             step=out.step, epoch=out.epoch, wall_s=time.time() - self.t0, loss=out.loss,
             loss_by_t=list(out.loss_by_t),
             grad_norm_preclip=out.grad_norm_preclip, grad_norm_postclip=out.grad_norm_postclip,
             lr=out.lr,
-            mfu=metrics_mod.mfu(model_flops_per_step=self.flops.total * out.n_examples,
+            mfu=metrics_mod.mfu(model_flops_per_step=per_example * out.n_examples,
                                 step_s=step_s, peak_flops=self.spec.peak_flops),
             tokens=tokens, step_ms=out.step_ms, tok_per_s=tokens / step_s,
             vram_peak_gb=self._vram_peak_gb(),
@@ -1630,12 +2590,81 @@ class Runner:
             ptr_frac_pred=getattr(out, "ptr_frac_pred", None),
             ptr_frac_gold=getattr(out, "ptr_frac_gold", None))
 
+    def _drain_shapes(self) -> list[tuple[int, int]]:
+        fn = getattr(self.source, "drain_shapes", None)
+        return list(fn()) if fn is not None else []
+
+    def _drain_canvases(self) -> list[tuple[int, int, int, int, int]]:
+        fn = getattr(self.source, "drain_canvases", None)
+        return list(fn()) if fn is not None else []
+
+    def _per_example_cost(self) -> tuple[float, float]:
+        """`(FLOPs, tokens)` per example for the step just run.
+
+        Without bucketing every batch is padded to `k_max`, and this is `flops.total` and the
+        loop's `tokens_per_example` exactly as before. A K-bucketed step's batches are padded to
+        their own buckets, so both are the example-weighted mean over the step's batches at each
+        batch's `K` — the dense count would put a K = 16 step 5x too high at the v5e pilot's
+        geometry and raise `MfuAboveOne` on a card running it at a fifth of its peak. Weighted to
+        the examples the step carried, as `out.n_examples` is (a SAM step's second pass re-serves
+        the same batches, and is counted once, as before)."""
+        canv = self._drain_canvases()
+        pairs = self._drain_shapes()
+        if canv and self.flops_cfg is not None:
+            # The v5e source reports each example's REAL encoder lengths and the decoder's canvas:
+            # priced at those (`real_flops_per_example`), the tokens §2.2's definition counts.
+            c = self.flops_cfg
+            fl = tok = 0.0
+            n = 0
+            for ly, ex in canv:
+                for t, s1, s2, kr in ex:
+                    fl += real_flops_per_example(c, t=t, s1=s1, s2=s2, k=kr, ly=ly).total
+                    tok += t + s1 + ly
+                    n += 1
+            return fl / max(n, 1), tok / max(n, 1)
+        if not pairs or self.flops_cfg is None:
+            return self.flops.total, float(self.trainer.cfg.tokens_per_example)
+        c = self.flops_cfg
+        n = sum(b for _k, b in pairs)
+        fl = sum(flops_per_example(c, k=k).total * b for k, b in pairs) / n
+        tok = sum((int(c.lt) + k * int(c.lp) + int(c.ly)) * b for k, b in pairs) / n
+        return fl, tok
+
     # ── the loop ─────────────────────────────────────────────────────────────────────────────────
     def fit(self, n_steps: int) -> int:
         """`n_steps` optimizer steps, logged and checkpointed. Returns the step reached."""
         target = self.trainer.step + int(n_steps)
+        if self.mgraph_probe is not None and not self.mgraph_started:
+            # V-C3a: the probe reads the graph BEFORE anything is spent — at step 0 of a fresh run
+            # (and logs that read), and at a resume's or a branch's first step (the check only) —
+            # so an arm whose graph is empty is refused rather than trained as A0 plus capacity.
+            self.mgraph_started = True
+            self._maybe_mgraph(start=True)
+        if self.trainer.step == 0 and not getattr(self, "_step_zero_evaluated", False):
+            # `[eval].at_step_zero` (default true): the held-out read of the INITIALISED model.
+            # `_maybe_eval` used to run only after a step, so `due(0)` was never asked and no run
+            # had a step-0 row whatever its config said (WP-L, 2026-10-23). It is the read A6's
+            # GAP-M3-006 decision names. Scoring draws nothing from the training generators (the
+            # corruptions are built once, dropout is off, the mode is restored), so the
+            # trajectory is the same with or without it. Fresh runs only: a resume or a branch
+            # starts past step 0.
+            self._step_zero_evaluated = True
+            self._maybe_eval()
+            drain_into(self.compile_watch, self.handle, step=self.trainer.step)
         while self.trainer.step < target:
+            phase_before = getattr(self.trainer.stream, "phase", None)
             out = self.trainer.run_step()
+            if phase_before is not None and self.trainer.stream.phase != phase_before:
+                # V6 `[curriculum]`: the stream entered a new phase at this step — in BOTH modes,
+                # and whether the boundary was the schedule's, the trigger's or a cap the trigger
+                # never fired on (a read without the watched row; a read that FAILS now stops a
+                # heldout run instead, R22). The record of the switch itself, beside the record
+                # of the decision (`curriculum_advance`).
+                self.handle.event("curriculum_phase", {
+                    "step": self.trainer.step, "phase_from": phase_before,
+                    "phase_to": self.trainer.stream.phase, "epoch": self.trainer.stream.epoch,
+                    "n_examples": self.trainer.stream.n_examples,
+                    "boundaries": list(self.trainer.stream.boundaries)})
             if self.supervisor is not None:
                 # The store has ONE connection and one writer, so the intruder poll's findings are
                 # drained HERE rather than written from its own thread — and the heartbeat rides
@@ -1647,6 +2676,8 @@ class Runner:
                 # `Trainer._abort` writes this through its sink, and this file gives it none — so
                 # the event has to be written here or "a NaN loss aborts the step" leaves no trace.
                 self.n_skipped += 1
+                self._drain_shapes()                # the skipped step's batches price nothing
+                self._drain_canvases()
                 self.handle.event("nonfinite_step", {"step": out.step, "epoch": out.epoch,
                                                      "reason": out.reason})
                 continue
@@ -1654,6 +2685,8 @@ class Runner:
             self.n_logged += 1
             self._ptr_guard(out)
             self._maybe_eval()
+            drain_into(self.compile_watch, self.handle, step=self.trainer.step)
+            self._maybe_mgraph()
             if self.trainer.step % self.spec.ckpt_interval == 0:
                 self.checkpoint()
         return self.trainer.step
@@ -1704,16 +2737,40 @@ class Runner:
         dies inside the eval then shows the step it reached and an `eval_failed` event, rather than
         a gap that reads as the trainer stalling.
 
-        A FAILING EVAL DOES NOT KILL THE RUN. It is a diagnostic; losing it costs a curve, and
-        killing a 1.4-day arm over a diagnostic costs the arm. The failure is recorded as an event
-        and the evaluator is dropped so the run does not spend the cadence failing repeatedly.
+        A FAILING EVAL DOES NOT KILL THE RUN — unless the run's data plan reads it. Where it is a
+        diagnostic, losing it costs a curve, and killing a 1.4-day arm over a diagnostic costs the
+        arm: the failure is recorded as an `eval_failed` event and the evaluator is dropped so the
+        run does not spend the cadence failing repeatedly.
+
+        A HELDOUT-ADVANCE CURRICULUM IS THE EXCEPTION (R22 / WP-M V09-01 option O2, 2026-10-25).
+        There the eval is the trigger's input: dropping it would let every remaining boundary fall
+        on its cap — the state `check_curriculum` refuses statically as "the schedule mode wearing
+        the wrong name" — with nothing a reader sees, and a resume would rebuild the evaluator and
+        hand a once-dead arm back to the trigger mid-run. So the read that raises, or that carries a
+        non-finite row (V09-02: `log_eval` refuses NaN/inf, so one bad slice row was already a
+        failed read, just a partial one), writes `eval_failed` with `stops_run: true` and raises
+        `HeldoutEvalFailed`. The rows are validated BEFORE any is written, so the failed read
+        leaves no partial read in the append-only store; and the eval runs before the step's
+        checkpoint, so no checkpoint carries a trigger state past a read it missed — a `--resume`
+        re-runs from the last checkpoint and re-reads this step with the state that checkpoint saved.
         """
         if self.evaluator is None or not self.spec.eval_spec.due(self.trainer.step):
             return
+        cs = self.spec.curriculum_spec
+        feeds_plan = bool(cs.enabled and cs.advance == "heldout")
+        rows_map: dict[str, float] | None = None
+        nonfinite: list[str] = []
         try:
             scored = self.evaluator.score(self.trainer.model, step=self.trainer.step,
                                           ema=getattr(self.trainer, "ema", None))
-            for name, value, n in self.evaluator.rows(scored):
+            rows = list(self.evaluator.rows(scored))
+            if feeds_plan:
+                nonfinite = [str(name) for name, value, _n in rows
+                             if value is not None and not math.isfinite(float(value))]
+                if nonfinite:
+                    raise metrics_mod.NonFiniteMetric(
+                        f"non-finite held-out row(s) {nonfinite} at step {self.trainer.step}")
+            for name, value, n in rows:
                 self.handle.log_eval(name, value, step=self.trainer.step, n=n,
                                      estimator=scored["estimator"],
                                      extra={"design_sha": scored["design_sha"],
@@ -1723,14 +2780,102 @@ class Runner:
                                                "wall_s": scored["wall_s"],
                                                "design_sha": scored["design_sha"],
                                                "union": scored["populations"]["union"].get("loss")})
+            rows_map = {str(name): float(value) for name, value, _n in rows if value is not None}
         except Exception as exc:  # noqa: BLE001 - a diagnostic may not take the run down
-            self.handle.event("eval_failed", {"step": self.trainer.step,
-                                              "error": f"{type(exc).__name__}: {exc}"[:500]})
+            err = f"{type(exc).__name__}: {exc}"[:500]
+            payload: dict[str, Any] = {"step": self.trainer.step, "error": err,
+                                       "stops_run": feeds_plan}
+            if nonfinite:
+                payload["nonfinite"] = nonfinite
+            self.handle.event("eval_failed", payload)
+            if feeds_plan:
+                raise HeldoutEvalFailed(
+                    f"the in-loop held-out eval failed at step {self.trainer.step} ({err}) in a run "
+                    "whose [curriculum].advance = 'heldout'. That eval is the curriculum trigger's "
+                    "input, so the run stops here rather than letting every remaining boundary "
+                    "fall on its cap (R22 / WP-M V09-01 O2). Nothing past the last checkpoint is "
+                    "kept: fix the eval and --resume, which re-reads this step from the trigger "
+                    "state that checkpoint saved.") from exc
             self.evaluator = None
+        # OUTSIDE the try: the curriculum is not a diagnostic. A trigger that raised would be a
+        # defect in the run's data plan, and must stop the run rather than drop the evaluator.
+        # Never at step 0: the A8 advance rule was pre-registered against post-step reads, and the
+        # initialised model's loss as the trigger's first `best` would make any later read an
+        # "improvement" (R2's 0.75% is relative to the best read so far).
+        if rows_map is not None and self.trainer.step > 0:
+            self._curriculum_observe(rows_map)
+
+    def _maybe_mgraph(self, *, start: bool = False) -> None:
+        """V-C3a's diagnostics (`scmd.train.slot_graph_probe`): the five `mgraph_*` rows through
+        `log_eval`, at step 0 and every `[eval].every_steps` (the in-loop eval's cadence, read even
+        when that eval is off; 0 = step 0 only), AFTER `_maybe_eval` and before the step's checkpoint.
+
+        The probe draws no RNG, encodes a fixed batch through a COPY of the source, eagerly, under
+        `no_grad`, and restores the model's mode — so a run's trajectory is the same with or without
+        it (`tests/unit/test_train_v6_mgraph_probe.py`). At `start` it is a GATE: an empty graph, or
+        a probe that cannot run, raises `RunError` before anything is spent. After the start it is a
+        diagnostic, as `_maybe_eval`'s rows are: a failure is an `mgraph_probe_failed` event and the
+        probe is dropped. A resume's start reads the graph and logs nothing — the rows at the
+        checkpoint's step were written before the run stopped, and the store is append-only."""
+        if self.mgraph_probe is None:
+            return
+        from scmd.train.slot_graph_probe import ROW_NAMES, ProbeError, check_not_empty
+        step = self.trainer.step
+        every = int(self.spec.eval_spec.every_steps)
+        due = step == 0 or (every > 0 and step % every == 0)
+        if not (start or due):
+            return
+        try:
+            rows, stats = self.mgraph_probe.read(self.trainer.model)
+            if start:
+                check_not_empty(stats, step=step)
+            if not due or (start and step > 0):
+                return
+            for name in ROW_NAMES:
+                self.handle.log_eval(name, rows[name], step=step, n=int(stats["examples"]),
+                                     extra={"in_loop": True, "probe": "mgraph",
+                                            "probe_rows": len(self.mgraph_probe.rows),
+                                            "edges": stats["edges"]})
+        except ProbeError as exc:
+            if start:
+                raise RunError(f"V-C3a mention-graph probe: {exc}") from exc
+            self._mgraph_failed(exc)
+        except Exception as exc:  # noqa: BLE001 - after the start, a diagnostic may not take the run down
+            if start:
+                raise
+            self._mgraph_failed(exc)
+
+    def _mgraph_failed(self, exc: BaseException) -> None:
+        self.handle.event("mgraph_probe_failed", {"step": self.trainer.step,
+                                                  "error": f"{type(exc).__name__}: {exc}"[:500]})
+        self.mgraph_probe = None
+
+    def _curriculum_observe(self, rows: Mapping[str, float]) -> None:
+        """V6 `[curriculum]`, heldout mode: feed the eval's rows to the trigger and record what it
+        decided. The decision lands in the NEXT checkpoint (`Runner.fit` evals before it
+        checkpoints); a decision after the last checkpoint is re-made on resume from the same
+        rows, which the store rollback deletes and the eval re-produces."""
+        stream = self.trainer.stream
+        trig = getattr(stream, "trigger", None)
+        if trig is None:
+            return
+        step = self.trainer.step
+        adv = trig.observe(step, rows)
+        if trig.last_missing and not self.curriculum_missing_warned:
+            # The metric WP-C produces is not in this eval's rows: the trigger cannot fire and
+            # every boundary will fall on its cap. Said once, as an event, not silently.
+            self.curriculum_missing_warned = True
+            self.handle.event("curriculum_metric_missing", {
+                "step": step, "metric": trig.last_missing, "have": sorted(rows)[:64]})
+        if adv is not None:
+            self.handle.event("curriculum_advance", {
+                "step": step, "phase_from": adv.phase, "phase_to": adv.phase + 1,
+                "boundary": adv.boundary, "reason": adv.reason, "metric": adv.metric,
+                "value": adv.value, "best": adv.best, "boundaries": list(stream.boundaries)})
 
     def _ptr_guard(self, out: Any) -> None:
         """Refuse a real-shard run whose first `PTR_GUARD_STEPS` steps saw no gold pointer label."""
-        if self.ptr_guard_done or self.spec.source != "shards":
+        if self.ptr_guard_done or self.spec.source not in ("shards", "tree"):
             return
         g = getattr(out, "ptr_frac_gold", None)
         if g is None:
@@ -1763,9 +2908,16 @@ class Runner:
                                  git_dirty=bool(prov.git_dirty) if prov else False,
                                  host=self.host.name)
         dropped = ckpt_mod.prune(self.paths.ckpt, keep_last=self.spec.ckpt_retain,
-                                 pin_first=self.spec.ckpt_pin_first)
-        self.handle.event("checkpoint", {"step": self.trainer.step, "stem": stem.name,
-                                         "pruned": len(dropped)})
+                                 keep_steps=self.spec.ckpt_keep_steps,
+                                 pin_first=self.spec.ckpt_pin_first,
+                                 keep_all=self.spec.ckpt_keep_all)
+        payload: dict[str, Any] = {"step": self.trainer.step, "stem": stem.name,
+                                   "pruned": len(dropped)}
+        if getattr(self.source, "stats", None):
+            # corpus v5e: what the data source counted so far — batches per K bucket and every cut
+            # at collate (a symbols-stage view, or slot views over `Lp` at any stage).
+            payload["data"] = dict(self.source.stats)
+        self.handle.event("checkpoint", payload)
         return stem
 
     def resume_latest(self) -> int | None:
@@ -1806,7 +2958,53 @@ class Runner:
             return None
         self.handle.event("checkpoint_loaded", {
             "stem": stem.name, "step": step, "pt_sha256": meta.pt_sha256,
-            "steps_deleted": rolled.steps_deleted, "evals_deleted": rolled.evals_deleted})
+            "steps_deleted": rolled.steps_deleted, "evals_deleted": rolled.evals_deleted,
+            # CF-18: False means the checkpoint predates the objective-generator field, so this
+            # resume re-draws its masks from the seed (not bitwise); None, no private generator
+            "objective_rng_restored": getattr(self.trainer, "objective_rng_restored", None)})
+        return step
+
+    def branch_from(self, stem: str | Path) -> int:
+        """Continue a TRUNK's checkpoint under this run's config and id — or, if this run already
+        has a checkpoint of its own, resume that instead.
+
+        The second clause is what makes the queue argv idempotent: `tools/run_until.py` and the
+        overnight queue relaunch a stopped job with the SAME argv, so the second launch of a branch
+        must continue the branch, not re-read the trunk and replay the cooldown's first hours. The
+        first clause does what `resume_latest` does — restore, roll the index to `s` (this id has no
+        rows yet, or has the rows a crash-before-first-checkpoint left, which are superseded) — and
+        writes `branched_from` with the lineage. The refusals (`ckpt.require_branchable`,
+        `loop.require_lr_prefix`) surface as `RunError` so `main` prints them rather than a trace.
+        """
+        from scmd.train import ckpt as ckpt_mod
+
+        stem = Path(stem)
+        # The id refusal comes FIRST, on the meta alone: under the parent's own id the "has its own
+        # checkpoint" clause below would otherwise quietly resume the trunk as if it were a branch.
+        parent = ckpt_mod.read_meta(stem)
+        if parent.run_id and parent.run_id == self.run_id:
+            raise RunError(f"--branch-from {stem}: that checkpoint belongs to run {self.run_id!r}, "
+                           "which is this run's own id. A branch is a NEW run; use --resume to "
+                           "continue this one, or give the branch its own --run-id.")
+        if ckpt_mod.latest_valid(self.paths.ckpt) is not None:
+            at = self.resume_latest()
+            self.handle.event("branch_resumed_own", {
+                "parent_stem": str(stem), "step": at,
+                "detail": "this branch already has a checkpoint; resumed it rather than re-reading "
+                          "the trunk (same-argv relaunch)"})
+            return int(at or 0)
+        try:
+            meta = self.trainer.branch(stem)
+        except ckpt_mod.NotBranchable as exc:
+            raise RunError(f"--branch-from {stem}: {exc}") from exc
+        step = int(meta.step)
+        rolled = self.handle.resume(step)
+        self.handle.event("branched_from", {
+            "stem": stem.name, "parent_stem": str(stem), "step": step,
+            "parent_run_id": meta.run_id, "pt_sha256": meta.pt_sha256,
+            "lineage": self.trainer.lineage,
+            "steps_deleted": rolled.steps_deleted, "evals_deleted": rolled.evals_deleted,
+            "objective_rng_restored": getattr(self.trainer, "objective_rng_restored", None)})
         return step
 
     def close(self) -> None:
@@ -1820,11 +3018,14 @@ class Runner:
 
 def build_runner(spec: RunSpec, cfg: HostConfig, *, store: metrics_mod.MetricStore,
                  run_id: str = "", gate: bool = False, take_lease: bool = True,
-                 supervise: bool = True, stamp: str | None = None) -> Runner:
+                 supervise: bool = True, stamp: str | None = None,
+                 branch_from: str = "", stop: Mapping[str, Any] | None = None) -> Runner:
     """Everything, in the one order that is correct. See `Runner`'s docstring for why it is that one.
 
     `take_lease` and `supervise` exist for the unit tests and for `--dry-run`; production passes
-    neither, which is the only arrangement under which the default is the safe one.
+    neither, which is the only arrangement under which the default is the safe one. `stop` is the
+    cap `cmd_run` launches the run with, recorded in the `start` event; a caller that runs its own
+    step count passes none.
     """
     import torch
 
@@ -1838,7 +3039,19 @@ def build_runner(spec: RunSpec, cfg: HostConfig, *, store: metrics_mod.MetricSto
     if spec.model_tier not in TIERS:
         raise RunError(f"run.model_tier {spec.model_tier!r} is not one of {sorted(TIERS)}")
     model_cfg = TIERS[spec.model_tier]
-    flops = flops_per_example(model_cfg.matched_ar() if spec.arm == "ar" else model_cfg)
+    # D25: a tree tier's constructor and slot tables are the sidecar's `TreeVocab`'s, supplied here
+    # before anything is priced or built; nothing reads them from a registered constant.
+    tree_kw: dict[str, int] = {}
+    if model_cfg.tree:
+        model_cfg, tree_kw = _tree_model_config(spec, cfg)
+    flops_cfg = model_cfg.matched_ar() if spec.arm == "ar" else model_cfg
+    flops = flops_per_example(flops_cfg)
+    # A6 (WP-M V15-02): a DV tier reads A6's view or nothing — refused HERE, before the lease, the
+    # model and the store row (it used to be refused after all three, a store row per refusal)
+    if model_cfg.dv and spec.source != "shards":
+        raise RunError(f"model tier {spec.model_tier!r} is a DV tier (A6): it trains on A6's view "
+                       f"(data.source = 'shards'), not on data.source = {spec.source!r}, whose "
+                       "batches are not DV batches")
     # GAP-RUNS-016, before the lease and before any store row: a run whose tokenizer or model vocab
     # is not the shard's does not start.
     check_shard_vocab_contract(spec, cfg, model_cfg)
@@ -1849,8 +3062,13 @@ def build_runner(spec: RunSpec, cfg: HostConfig, *, store: metrics_mod.MetricSto
                                              store=store)
         lease.acquire()
     try:
+        # `run.init_seed_from_run`: the override is passed ONLY when the key is on, so every
+        # existing config builds through exactly the call it always made.
+        seed_kw = {"init_seed": int(spec.seed)} if spec.init_seed_from_run else {}
         model = build_model(spec.model_tier, causal=(spec.arm == "ar"),
-                            dropout_dec=spec.dropout_dec).to(device)
+                            dropout_dec=spec.dropout_dec, **seed_kw, **tree_kw).to(device)
+        if tree_kw:
+            model.cfg.require_tree_vocab(**tree_kw)
         n_params = sum(p.numel() for p in model.parameters())
         # `[perf]`, in this order and after `.to(device)`. The `BlockMask` is built on the device the
         # memory mask lives on, and `torch.compile` should see the parameters where they will be
@@ -1874,7 +3092,7 @@ def build_runner(spec: RunSpec, cfg: HostConfig, *, store: metrics_mod.MetricSto
                     "Inductor's CPU backend either. The forward path IS exercised on CPU by the "
                     "unit tests, which run under `no_grad`; a TRAINING run cannot.")
             model.use_flex_cross_attention(True)
-        if spec.compile_model:
+        if spec.compile_model and not model_cfg.dv:
             model = compile_model_fn(model, mode="default")
         prov = build_provenance(spec, cfg, run_id=run_id, n_params=n_params,
                                 gpu_name=card.get("found") or spec.gpu_name,
@@ -1889,23 +3107,93 @@ def build_runner(spec: RunSpec, cfg: HostConfig, *, store: metrics_mod.MetricSto
             # `GpuBusy` can name the holder — which is the only thing that message is for.
             lease.attach_run(prov.run_id)
 
-        source = (SyntheticSource(model_cfg, n_examples=spec.n_examples, seed=spec.seed,
-                                  device=device)
-                  if spec.source == "synthetic"
-                  else ShardSource.from_host(cfg, spec, device=device,
-                                             k_choices=spec.train_k_choices))
-        loss_fn = _objective_for(spec)
-        tcfg = spec.train_config(tokens_per_example=model_cfg.mem_len + model_cfg.ly,
-                                 corpus_id=prov.corpus_id)
-        from scmd.train.loop import IndexStream, Trainer
+        if spec.source == "synthetic":
+            source = SyntheticSource(model_cfg, n_examples=spec.n_examples, seed=spec.seed,
+                                     device=device)
+        elif spec.source == "tree":
+            source = _tree_source(cfg, spec, device=device, model_cfg=model_cfg)
+        else:
+            source = ShardSource.from_host(cfg, spec, device=device,
+                                           k_choices=spec.train_k_choices, v5e_ok=True)
+        loss_fn = _objective_for(spec, source)
+        r9_dv = None
+        if model_cfg.dv:
+            # A6 (WP-E3): R9 RESTATED OVER THE DECLARATION COUNT, re-solved on a sample of REAL
+            # examples (the first `r9_cal_examples` served rows of the train universe at epoch 0;
+            # deterministic) before anything trains — the construction-time solve read a synthetic
+            # batch. Then `torch.compile`, which for a DV model compiles `encode_dv` / `decode_dv`
+            # and is deferred to here so the solve runs eager (a compiled entry point would trace a
+            # `no_grad` graph only to retrace it at step 1).
+            r9_dv = _dv_calibrate_on_source(model, source, device=device)
+            if spec.compile_model:
+                model = compile_model_fn(model, mode="default")
+        # A tree step's decoder positions are the node canvas, capped at `tree_ln` (D8).
+        dec_len = model_cfg.tree_ln if model_cfg.tree else model_cfg.ly
+        # V6 `[curriculum]`: the phase universes, from the view's per-row module and the source's
+        # train universe. Priced into the TrainConfig (row counts + digest) BEFORE the trainer
+        # exists, so a resume against a differently-composed view is a `ConfigDrift`.
+        phases = _phase_universes(spec, source) if spec.curriculum_spec.enabled else None
+        phase_info = None
+        if phases is not None:
+            from scmd.train.curriculum import phase_rows_sha
+            phase_info = {"phase_rows": [len(p) for p in phases],
+                          "phase_rows_sha": phase_rows_sha(phases)}
+        # V6 `data.train_families` (X-080): the kept rows, priced into the TrainConfig the same
+        # way. The SOURCE is untouched — its universe is still the distractor pool and the eval's
+        # exclusion set — only the stream below iterates the kept rows.
+        kept = _family_universe(spec, source) if spec.train_families else None
+        kept_info = None
+        if kept is not None:
+            from scmd.train.curriculum import family_rows_sha
+            kept_info = {"n_rows": len(kept), "rows_sha": family_rows_sha(spec.train_families, kept)}
+        # V6 `data.train_subsample` (X-088, A1b): the same plumbing — the kept rows priced into the
+        # TrainConfig, the source untouched, the stream below iterating them. `check_train_subsample`
+        # refused it beside `train_families`, so at most one of the two `kept`s exists.
+        sub_info = None
+        if spec.train_subsample:
+            kept = _subsample_universe(spec, source)
+            from scmd.train.curriculum import subsample_rows_sha
+            sub_info = {"n_rows": len(kept), "rows_sha": subsample_rows_sha(*spec.train_subsample, kept),
+                        "n_universe": int(source.n_examples)}
+        tcfg = spec.train_config(tokens_per_example=model_cfg.mem_len + dec_len,
+                                 corpus_id=prov.corpus_id, curriculum=phase_info,
+                                 train_rows=kept_info, subsample_rows=sub_info)
+        from scmd.train.loop import IndexStream, PhasedIndexStream, Trainer
 
         # THE UNIVERSE IS THE SOURCE'S, NOT `range(n)`. `ShardSource` resolves `data.split` to the
         # shard rows that are TRAIN-side in every named split and reports them here; a synthetic
         # source has no splits and answers `None`, which reproduces `list(range(n))` bitwise.
         # Shuffling the universe rather than a position range also makes `sampler_index_sha256`
         # depend on WHICH rows — see `IndexStream.universe`.
-        stream = IndexStream(source.n_examples, run_seed=spec.seed, epoch=0,
-                             universe=getattr(source, "universe", None))
+        # K-bucketing (`data.k_bucket`): the permutation is reordered into single-K micro-batches,
+        # keyed by the source's own `final_k` — the same rule its batches are assembled with.
+        if spec.k_bucket and not hasattr(source, "final_k"):
+            raise RunError("data.k_bucket needs a shard source: a synthetic batch has no K draw")
+        # `EpochBuckets` keys an epoch in a forked pool and one epoch ahead (552,219 serial
+        # assemblies were ~14 min of idle card per epoch on the v6 view); same keys, same order.
+        from scmd.train.buckets import EpochBuckets
+        bucket = ({"bucket_of": EpochBuckets(source.final_k), "micro_batch": spec.micro_batch}
+                  if spec.k_bucket else {})
+        if phases is not None:
+            # V6 `[curriculum]`: schedule mode's boundaries are the config's; heldout mode's are
+            # the trigger's, which `Runner._maybe_eval` feeds. Same seed, same bucketing, same
+            # epoch counter — the phase universe is the only thing that differs from the plain
+            # stream, and with one phase it would be the plain stream exactly.
+            cs = spec.curriculum_spec
+            if cs.advance == "schedule":
+                plan_kw: dict[str, Any] = {"boundaries": cs.schedule_boundaries()}
+            else:
+                from scmd.train.curriculum import Trigger
+                plan_kw = {"trigger": Trigger(cs)}
+            stream = PhasedIndexStream(phases, run_seed=spec.seed, epoch=0, **plan_kw, **bucket)
+        elif kept is not None:
+            # One phase, no boundary: `IndexStream` over the kept rows. Its epoch is a pass over
+            # them and its digest fingerprints them; the source's `set_epoch` follows that epoch
+            # counter, so the assembly of `(epoch, row)` is the unfiltered run's for the same pair.
+            stream = IndexStream(len(kept), run_seed=spec.seed, epoch=0, universe=kept, **bucket)
+        else:
+            stream = IndexStream(source.n_examples, run_seed=spec.seed, epoch=0,
+                                 universe=getattr(source, "universe", None), **bucket)
         # Ordering rule 1, wired: the source learns the new epoch AT the moment the permutation is
         # built, before `take()` can hand out an index from it.
         stream.on_epoch_start.append(source.set_epoch)
@@ -1917,13 +3205,59 @@ def build_runner(spec: RunSpec, cfg: HostConfig, *, store: metrics_mod.MetricSto
                             else None))
 
         runner = Runner(spec=spec, host=cfg, store=store, handle=handle, trainer=trainer,
-                        source=source, paths=paths, flops=flops, device=device, lease=lease)
+                        source=source, paths=paths, flops=flops, device=device, lease=lease,
+                        flops_cfg=flops_cfg)
+        if spec.compile_model:
+            runner.compile_watch = CompileWatch().install()
         runner.evaluator = _build_evaluator(spec, cfg, source, device)
+        runner._drain_shapes()                      # the eval's batches are not a training step
+        if model_cfg.slot_graph != "none":
+            # V-C3a: the fixed probe batch, chosen now (no RNG); `fit` reads it before step 1.
+            from scmd.train.slot_graph_probe import MgraphProbe, ProbeError
+            try:
+                runner.mgraph_probe = MgraphProbe(source)
+            except ProbeError as exc:
+                raise RunError(f"V-C3a mention-graph probe: {exc}") from exc
         handle.event("start", {
             "spec": spec.as_dict(), "device": device, "card": card, "n_params": n_params,
+            # `--branch-from`: the trunk stem this run continues, or None. The lineage itself is
+            # on the `branched_from` event and in every checkpoint's meta.
+            "branch": {"from": str(branch_from)} if branch_from else None,
+            # where the run was launched to stop (`cmd_run`, V07-02): `--stop-at-step`, `--steps`,
+            # or the schedule's end; None when the caller runs its own step count.
+            "stop": dict(stop) if stop is not None else None,
             "eval": (runner.evaluator.as_dict() if runner.evaluator is not None
                      else {"enabled": False}),
             "hard_negatives_dropped": getattr(source, "hard_drop", {}),
+            # V6 `[curriculum]`: the per-phase row counts and the boundaries as they stand at
+            # step 0 (schedule mode: final; heldout mode: every undecided one at its cap).
+            "curriculum": ({"enabled": True, "mode": stream.mode, "total_steps": spec.total_steps,
+                            "phases": [p.name for p in spec.curriculum_spec.phases],
+                            "phase_rows": phase_info["phase_rows"],
+                            "phase_rows_sha": phase_info["phase_rows_sha"],
+                            "boundaries": list(stream.boundaries)}
+                           if phases is not None else {"enabled": False}),
+            # V6 `data.train_families`: the filter, the rows it kept, and the universe it kept
+            # them from (which is still the pool and n_examples).
+            "train_families": ({"enabled": True, "families": list(spec.train_families),
+                                "n_rows": kept_info["n_rows"], "rows_sha": kept_info["rows_sha"],
+                                "n_universe": int(source.n_examples)}
+                               if kept_info is not None else {"enabled": False}),
+            # V6 `data.train_subsample` (X-088, A1b): the rule, the rows it kept, and the universe.
+            "train_subsample": ({"enabled": True, "n": spec.train_subsample[0],
+                                 "seed": spec.train_subsample[1], **sub_info}
+                                if sub_info is not None else {"enabled": False}),
+            # corpus v5e: the view, the arm, its core list and the id layout, on the record.
+            "data": source.describe() if hasattr(source, "describe") else {},
+            # A6 (WP-E3): R9's DV solve on real examples; absent (not null) for every other run, so
+            # their start events keep their shape.
+            **({"r9_dv": r9_dv} if r9_dv is not None else {}),
+            # V-C3a: the probe's batch (absent for every other run, so their start events keep
+            # their shape).
+            **({"mgraph_probe": {"mode": model_cfg.slot_graph, "rows": len(runner.mgraph_probe.rows),
+                                 "chunk": runner.mgraph_probe.chunk,
+                                 "every_steps": int(spec.eval_spec.every_steps)}}
+               if runner.mgraph_probe is not None else {}),
             "flops_per_example": flops.as_dict(),
             "cpu_affinity": list(daemon_mod.pin_cpus(spec.trainer_cpus)),
             "cpu_affinity_requested": spec.trainer_cpus,
@@ -1940,6 +3274,110 @@ def build_runner(spec: RunSpec, cfg: HostConfig, *, store: metrics_mod.MetricSto
         raise
 
 
+def _dv_calibrate_on_source(model: Any, source: Any, *, device: str) -> dict[str, float]:
+    """R9 for an A6 run on REAL examples (`scmd.model.dv.dv_r9_calibrate`): the first
+    `r9_cal_examples` served rows of the source's universe at epoch 0, collated as a sampling batch
+    (the canvas at `Ly / b` positions, as the construction-time solve sizes it). Returns the record
+    the run's `start` event carries."""
+    from scmd.model.dv import dv_r9_calibrate
+    from scmd.train.dv_source import DvSourceError, calibration_rows
+
+    cfg = model.cfg
+    try:
+        rows = calibration_rows(source, int(cfg.r9_cal_examples), epoch=0)
+    except DvSourceError as exc:
+        raise RunError(str(exc)) from exc
+    batch = source.device_batch(source.collate(rows, sampling=True), device)
+    ly = max(1, min(int(cfg.ly), -(-int(cfg.ly) // len(rows))))
+    rec = dv_r9_calibrate(model, batch, ly=ly, source="real")
+    model.r9_calibration = rec          # the record the report reads is the solve that took effect
+    return rec
+
+
+def _tree_model_config(spec: RunSpec, cfg: HostConfig) -> tuple[Any, dict[str, int]]:
+    """D25: the registered tree tier supplied with the sidecar's `n_cons` / `n_slots`, and the
+    overrides `build` takes. The sidecar's vocab sha and grammar sha are checked on the way in."""
+    from scmd.train import tree as tree_mod
+
+    try:
+        vocab = tree_mod.sidecar_vocab(cfg, spec)
+        mcfg = tree_mod.model_config(spec.model_tier, vocab)
+    except (tree_mod.TreeError, ValueError) as exc:
+        raise RunError(f"data.tree_sidecar {spec.tree_sidecar!r}: {exc}") from exc
+    return mcfg, {"n_cons": int(vocab.n_cons), "n_slots": int(vocab.n_slots)}
+
+
+def _phase_universes(spec: RunSpec, source: Any) -> tuple[tuple[int, ...], ...]:
+    """V6 `[curriculum]`: each phase's rows over the source's train universe, by the view's
+    per-row module (`Shard2.module` / `modules`). Every refusal is a `RunError`: an unmapped
+    module root, an empty phase, a family in the universe no phase ever adds, or a source that
+    carries no module at all (pre-v5e shards, the synthetic source)."""
+    from scmd.train.curriculum import phase_rows
+
+    shard = getattr(source, "shard", None)
+    modules = getattr(shard, "modules", None)
+    module_of_row = getattr(shard, "module", None)
+    if modules is None or module_of_row is None:
+        raise RunError(
+            f"[curriculum] needs a v5e/v6 view (rows carry a module); data.shard = {spec.shard!r} "
+            f"loaded as {type(source).__name__}, which has none")
+    try:
+        return phase_rows(spec.curriculum_spec, list(modules), module_of_row.tolist(),
+                          getattr(source, "universe", None))
+    except CurriculumError as exc:
+        raise RunError(f"[curriculum] over data.shard {spec.shard!r}: {exc}") from exc
+
+
+def _family_universe(spec: RunSpec, source: Any) -> tuple[int, ...]:
+    """V6 `data.train_families`: the source's train-universe rows whose family is named, by the
+    view's per-row module. Refusals as `_phase_universes`'."""
+    from scmd.train.curriculum import family_rows
+
+    shard = getattr(source, "shard", None)
+    modules = getattr(shard, "modules", None)
+    module_of_row = getattr(shard, "module", None)
+    if modules is None or module_of_row is None:
+        raise RunError(
+            f"data.train_families needs a v5e/v6 view (rows carry a module); data.shard = "
+            f"{spec.shard!r} loaded as {type(source).__name__}, which has none")
+    try:
+        return family_rows(spec.train_families, list(modules), module_of_row.tolist(),
+                           getattr(source, "universe", None))
+    except CurriculumError as exc:
+        raise RunError(f"data.train_families over data.shard {spec.shard!r}: {exc}") from exc
+
+
+def _subsample_universe(spec: RunSpec, source: Any) -> tuple[int, ...]:
+    """V6 `data.train_subsample`: the seeded uniform subsample of the source's train universe, keyed
+    by the view's per-row const id (`Shard2.const`). Refusals as `_family_universe`'."""
+    from scmd.train.curriculum import subsample_rows
+
+    shard = getattr(source, "shard", None)
+    const = getattr(shard, "const", None)
+    if const is None:
+        raise RunError(
+            f"data.train_subsample needs a v5e/v6 view (rows carry a const id); data.shard = "
+            f"{spec.shard!r} loaded as {type(source).__name__}, which has none")
+    universe = getattr(source, "universe", None)
+    rows = list(range(len(const))) if universe is None else [int(i) for i in universe]
+    n, seed = spec.train_subsample
+    try:
+        return subsample_rows(n, seed, rows, const.tolist())
+    except CurriculumError as exc:
+        raise RunError(f"data.train_subsample over data.shard {spec.shard!r}: {exc}") from exc
+
+
+def _tree_source(cfg: HostConfig, spec: RunSpec, *, device: str, model_cfg: Any) -> Any:
+    """`scmd.train.tree.TreeSource`; every refusal reaches the caller as a `RunError`."""
+    from scmd.train import tree as tree_mod
+
+    try:
+        return tree_mod.TreeSource.from_host(cfg, spec, device=device, model_cfg=model_cfg)
+    except tree_mod.TreeError as exc:
+        raise RunError(f"data.shard {spec.shard!r} / data.tree_sidecar {spec.tree_sidecar!r}: "
+                       f"{exc}") from exc
+
+
 def _build_evaluator(spec: RunSpec, cfg: HostConfig, source: Any, device: str) -> Any:
     """`[eval]` -> an `InLoopEval`, or None. Raises only when the eval was ASKED for and cannot run.
 
@@ -1952,6 +3390,15 @@ def _build_evaluator(spec: RunSpec, cfg: HostConfig, source: Any, device: str) -
     es = spec.eval_spec
     if not es.enabled:
         return None
+    if spec.source == "tree":
+        # REFUSED, never skipped (this function's rule): `InLoopEval` scores FLAT MDLM batches over
+        # the held-out complement — its corruption draw, its loss and its decode are the flat
+        # path's — and nothing builds a tree held-out batch yet. A tree run reads its held-out
+        # curve from the sampler and `tree_print` path (workload §5, smoke step 3-6) instead.
+        raise RunError(
+            "[eval].enabled is true on a code-tree run (data.source = 'tree'). The in-loop held-out "
+            "eval (scmd.eval.inloop.InLoopEval) scores flat MDLM batches and has no tree path; "
+            "set [eval].enabled = false, or build the tree eval before asking for it.")
     if spec.source != "shards":
         raise RunError(
             f"[eval].enabled is true but data.source is {spec.source!r}. The held-out population is "
@@ -1961,8 +3408,51 @@ def _build_evaluator(spec: RunSpec, cfg: HostConfig, source: Any, device: str) -
     from scmd.data.shard import ShardReader
     from scmd.data.splits import load_assignment
     from scmd.eval.inloop import InLoopEval
+    from scmd.train import v5e as v5e_mod
 
     shard_dir = cfg.shard_root / spec.shard
+    if isinstance(source, v5e_mod.V5eSource) or getattr(source, "is_dv", False):
+        # corpus v5e: the held-out population keyed by const id through the view's
+        # `assignment_by_id` (`decls` are the shard's const ids as strings, which `split_indices`
+        # reads positionally), over the VIEW's splits — it has no temporal side. A run that trains
+        # on a split the eval does not hold out would score rows it trained on: refused.
+        doc = source.splits_doc or v5e_mod.load_splits(shard_dir)
+        view_splits = tuple(doc.get("splits") or ())
+        train_splits = tuple(spec.split_names)
+        # The eval holds out `[eval].splits` (default: every split the run trains on). Each must be
+        # one the run TRAINS ON — a row test-side in such a split is outside the training universe
+        # (train-side in every training split) by construction — and one the view HAS. Before v6
+        # the rule was equality with the view's splits; a v6 run trains on all five slices and a
+        # curriculum reads one, so the eval set may be any non-empty subset (WP-C, 2026-10-19).
+        want = tuple(es.splits) if es.splits else train_splits
+        if not want:
+            raise RunError("[eval] on a v5e view needs a split to hold out: data.split names none "
+                           "and [eval].splits names none")
+        not_trained = [s for s in want if s not in train_splits]
+        if not_trained:
+            raise RunError(
+                f"[eval] on a v5e view holds out {list(want)}, but data.split = {spec.split!r} "
+                f"does not train on {not_trained}: a row test-side there may be train-side in "
+                "every split the run DOES train on, so the eval would score rows that population "
+                "trains on. Name only splits the run trains on.")
+        missing = [s for s in want if s not in view_splits]
+        if missing:
+            raise RunError(f"[eval] holds out {missing}, which the view's splits.json does not "
+                           f"have (it has {list(view_splits)})")
+        ev = InLoopEval.build(
+            eval_spec=es, run_spec=spec, source=source,
+            decls=[str(int(c)) for c in source.shard.const.tolist()],
+            assignment=doc["assignment_by_id"], device=device, shard=spec.shard,
+            corpus_id=str(source.info.get("view_id") or ""), splits=want)
+        # THE PROPERTY, CHECKED RATHER THAN ARGUED: no held-out row is in the training universe.
+        universe = getattr(source, "universe", None)
+        if universe is not None:
+            leak = sorted(set(ev.design.rows) & set(int(r) for r in universe))
+            if leak:
+                raise RunError(f"[eval] on a v5e view: {len(leak)} held-out rows are in the "
+                               f"training universe (first {leak[:5]}); refusing a curve that "
+                               "scores rows the run trains on")
+        return ev
     reader = ShardReader(shard_dir)
     return InLoopEval.build(
         eval_spec=es, run_spec=spec, source=source, decls=reader.decls,
@@ -1970,16 +3460,50 @@ def _build_evaluator(spec: RunSpec, cfg: HostConfig, source: Any, device: str) -
         shard=spec.shard, corpus_id=str(reader.manifest.corpus_id))
 
 
-def _objective_for(spec: RunSpec) -> Any:
+def _objective_for(spec: RunSpec, source: Any = None) -> Any:
+    """The run's objective. A tree tier's is its source's (`TreeSource.objective`): the tree
+    objectives need the layout and legality tables only the sidecar-backed source holds, so a tree
+    spec without one is refused rather than handed a flat objective it would silently train."""
     from scmd.model.objective import ArObjective, MdlmObjective
+    from scmd.model.scmd import TIERS
 
+    if getattr(TIERS.get(spec.model_tier), "dv", False):
+        return _dv_objective_for(spec)
+    if getattr(TIERS.get(spec.model_tier), "tree", False):
+        if source is None or not hasattr(source, "objective"):
+            raise RunError(f"model tier {spec.model_tier!r} is a tree tier: its objective is built "
+                           "by its TreeSource (scmd.train.tree), which was not passed")
+        return source.objective(seed=spec.seed)
     if spec.arm == "ar":
-        return ArObjective()
+        # X-074 (ruled 2026-10-13): `ar_scoring = "natural"` scores the proof and its `<eos>` only.
+        # `all` (the default) is `ArObjective()` as every AR run before it trained, bit for bit.
+        return ArObjective(scoring=spec.ar_scoring)
     return MdlmObjective(p_tac=spec.p_tac, seed=spec.seed,
                          ptr_aux_weight=spec.ptr_aux_weight, pad_weight=spec.pad_weight,
                          pad_norm=spec.pad_norm, eos_terminator=spec.eos_terminator,
                          t_weight=spec.t_weight, cart_p=spec.cart_p,
-                         cart_prefix=spec.cart_prefix)
+                         cart_prefix=spec.cart_prefix, p_block=spec.p_block,
+                         block_len=spec.block_len, block_unit=spec.block_unit)
+
+
+def _dv_objective_for(spec: RunSpec) -> Any:
+    """A6's objective (`DvObjective`): `p_tac`, the seed, and the two P17 knobs A0 trains with
+    (`eos_terminator`, `pad_weight`). Every other objective knob is REFUSED on a DV tier rather than
+    ignored — each is a second decision for A6 and would be its own arm."""
+    from scmd.model.objective import DvObjective
+
+    if spec.arm != "scmd":
+        raise RunError(f"run.arm = {spec.arm!r} on a DV tier: A6's AR form is a second design, not a "
+                       "combination (ScmdConfig refuses causal=True under dv)")
+    off = {"ptr_aux_weight": (spec.ptr_aux_weight, 0.0), "pad_norm": (spec.pad_norm, "base"),
+           "t_weight": (spec.t_weight, "inv_t"), "cart_p": (spec.cart_p, 0.0),
+           "p_block": (spec.p_block, 0.0)}
+    bad = [f"{k} = {v!r}" for k, (v, want) in off.items() if v != want]
+    if bad:
+        raise RunError(f"objective knob(s) {bad} on a DV tier: DvObjective implements p_tac, "
+                       "eos_terminator and pad_weight only; the rest are refused, not ignored")
+    return DvObjective(p_tac=spec.p_tac, seed=spec.seed, eos_terminator=spec.eos_terminator,
+                       pad_weight=spec.pad_weight)
 
 
 # ══ `[S12]`'s three declared measurements ════════════════════════════════════════════════════════
@@ -2096,31 +3620,78 @@ def cmd_run(args: argparse.Namespace) -> int:
             device: str = resolve_device(spec)
         except RunError as exc:
             device = f"REFUSED: {exc}"
+        flop_cfg = TIERS[spec.model_tier]
+        if flop_cfg.tree:
+            # D25: priced at the sidecar's vocabulary; an unreadable sidecar is REPORTED, as a
+            # missing shard is above, and the count falls back to the tier without the n_cons term.
+            try:
+                flop_cfg, _kw = _tree_model_config(spec, cfg)
+            except RunError as exc:
+                shard = {**shard, "tree_vocab_unavailable": str(exc)}
         print(json.dumps({"spec": spec.as_dict(), "host": cfg.name,
                           "device": device, "shard": shard,
-                          "flops_per_example": flops_per_example(
-                              TIERS[spec.model_tier]).as_dict()},
+                          "flops_per_example": flops_per_example(flop_cfg).as_dict()},
                          indent=2, sort_keys=True, default=str))
         return 0
+
+    branch_from = str(getattr(args, "branch_from", "") or "")
+    stop_at = int(getattr(args, "stop_at_step", 0) or 0)
+    if branch_from:
+        from scmd.train import ckpt as ckpt_mod
+
+        if not args.run_id:
+            raise RunError("--branch-from needs an explicit --run-id: a branch is a NEW run and "
+                           "its id is its name in the record (the trunk's id is refused)")
+        try:
+            parent = ckpt_mod.read_meta(Path(branch_from))
+        except ckpt_mod.CheckpointError as exc:
+            raise RunError(f"--branch-from {branch_from}: {exc}") from exc
+        if parent.run_id and parent.run_id == str(args.run_id):
+            raise RunError(f"--branch-from {branch_from} carries run id {parent.run_id!r}, the "
+                           "same as --run-id: a branch may not reuse its parent's id (use --resume "
+                           "to continue the parent, or a new --run-id for the branch)")
+    if stop_at and args.steps:
+        raise RunError("--stop-at-step and --steps are two caps on one run; give one. "
+                       "--stop-at-step is ABSOLUTE (optimizer step N), --steps relative to the "
+                       "resumed step")
+    if stop_at < 0:
+        raise RunError(f"--stop-at-step must be >= 0 (0 = the schedule's end), got {stop_at}")
+    # Where the run ends. `--stop-at-step` is absolute and `--steps` relative; with neither, the
+    # SCHEDULE's end (`spec.schedule_steps`: `optim.schedule_total_steps` when set, else
+    # `total_steps`), not `epochs x steps_per_epoch`, which a WSD trunk's epochs only have to cover —
+    # an uncapped launch trained on at the floor LR past it (V07-02: the unit's trunk 2,452 steps, an
+    # uncapped 1x branch 507,052). The start event records the cap the run was launched with.
+    if args.steps:
+        stop: dict[str, Any] = {"by": "--steps", "steps": int(args.steps)}
+    elif stop_at:
+        stop = {"by": "--stop-at-step", "at_step": stop_at}
+    else:
+        stop = {"by": "optim.schedule_total_steps" if spec.schedule_total_steps else "total_steps",
+                "at_step": spec.schedule_steps}
 
     store = metrics_mod.MetricStore.for_host(cfg)
     runner: Runner | None = None
     try:
         runner = build_runner(spec, cfg, store=store, run_id=_run_id_for(args),
-                              gate=bool(args.gate))
+                              gate=bool(args.gate), branch_from=branch_from, stop=stop)
         if args.run_id_file:
             Path(args.run_id_file).parent.mkdir(parents=True, exist_ok=True)
             Path(args.run_id_file).write_text(runner.run_id + "\n", encoding="utf-8")
         print(f"run {runner.run_id}  device={runner.device}  "
               f"{spec.steps_per_epoch} steps/epoch x {spec.epochs} = {spec.total_steps}",
               file=sys.stderr, flush=True)
-        if args.resume:
+        if branch_from:
+            at = runner.branch_from(Path(branch_from))
+            print(f"branched at step {at} (lineage: {runner.trainer.lineage})",
+                  file=sys.stderr, flush=True)
+        elif args.resume:
             at = runner.resume_latest()
             print(f"resumed at step {at}" if at is not None else "no checkpoint to resume from",
                   file=sys.stderr, flush=True)
         else:
             runner.refuse_stale_index()
-        want = int(args.steps) if args.steps else (spec.total_steps - runner.trainer.step)
+        want = (int(args.steps) if args.steps
+                else max(0, int(stop["at_step"]) - runner.trainer.step))
         with runner.handle:
             runner.fit(want)
             runner.checkpoint()
@@ -2142,7 +3713,8 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--host", default="")
     ap.add_argument("--set", action="append", default=[], metavar="a.b=v",
                     help="override a resolved key; a key that does not exist is an error")
-    ap.add_argument("--steps", type=int, default=0, help="0 = the config's total_steps")
+    ap.add_argument("--steps", type=int, default=0,
+                    help="0 = the schedule's end (optim.schedule_total_steps, else total_steps)")
     ap.add_argument("--resume", action="store_true", help="continue from the newest valid ckpt")
     ap.add_argument("--gate", action="store_true",
                     help="R4-grade: refuses a dirty tree, a synthetic corpus and an unnamed card")
@@ -2152,6 +3724,13 @@ def build_parser() -> argparse.ArgumentParser:
                          "ExecStopPost=finalize, and read back by --resume so a restart continues "
                          "the run rather than starting a second one")
     ap.add_argument("--dry-run", action="store_true", help="resolve and print, allocate nothing")
+    ap.add_argument("--branch-from", default="", metavar="STEM",
+                    help="start THIS config (a new --run-id) from a trunk's checkpoint stem, "
+                         "e.g. <data_root>/runs/<trunk>/ckpt/step_00123456; only the LR schedule's "
+                         "tail may differ from the trunk's config (see the module docstring)")
+    ap.add_argument("--stop-at-step", type=int, default=0, metavar="N",
+                    help="stop at ABSOLUTE optimizer step N (0 = the schedule's end); "
+                         "unlike --steps it does not over-shoot when the same argv is relaunched")
     ap.set_defaults(func=cmd_run)
     return ap
 
@@ -2183,6 +3762,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 __all__ = [
     "ARMS",
     "FlopCount",
+    "HeldoutEvalFailed",
     "MATCHED_FIELDS",
     "RunError",
     "RunPaths",

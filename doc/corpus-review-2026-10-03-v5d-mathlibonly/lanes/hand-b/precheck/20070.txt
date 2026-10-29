@@ -1,0 +1,17 @@
+# row 20070  BoxIntegral.TaggedPrepartition.IsSubordinate.disjUnion  [ok / alpha]  module Mathlib.Analysis.BoxIntegral.Partition.Tagged
+CHECK record: {"const": 52103, "err": "", "raw": "", "status": "alpha", "t": "check"}
+RENDER record form=stmt level=0 status=alpha tries=[[0, 'alpha']] err=''
+STMT len=475 ↑=1 @=0 ⋯=0 ✝=0 sorry=False «=0 _scmdb=False
+STMT-UNCOVERED identifiers: []
+ALIGN src_lines=7 proof_lines=7 shifted_lines=0 renames={'J': 'x₅', 'hJ': 'h₃', 'h₁': 'h₀', 'h₂': 'h₁'}
+  renames not in `renamed` (header parameters): {'h₁': 'h₀', 'h₂': 'h₁'}
+  whitespace-only lines in proof: 0
+PROOF-UNCOVERED identifiers (4):
+   _@131  «isjUnion_tag_of_mem_left _ h₃]⏎    exact h₀ _ h₃⏎  »
+   _@150  «_left _ h₃]⏎    exact h₀ _ h₃⏎  · rw [disjUnion_tag»
+   _@190  «sjUnion_tag_of_mem_right _ h₃]⏎    exact h₁ _ h₃»
+   _@209  «right _ h₃]⏎    exact h₁ _ h₃»
+OCC-NAME flagged (2) of 5 const occs:
+   58-59 '1' -> Iff.mp  ['TEXT≠NAME', 'prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'> (Finset.mem_union.1 h₃).elim (fun h₃ =>'»
+   64-68 'elim' -> Or.elim  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'set.mem_union.1 h₃).elim (fun h₃ => ?_) fun '»
+PREMISES 5; named by a proof occurrence 4; not named in the text: ['congrArg']

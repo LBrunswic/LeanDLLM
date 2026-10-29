@@ -1,0 +1,11 @@
+[
+ {
+  "blocks": [],
+  "fix": "CLOSED by maintainer ruling R21 (2026-10-25): the decoder cross-attention is drawn at 0.1 on the DV tiers only (`ScmdConfig.cross_att_init_std`, `V6_DV_CROSS_ATT_INIT_STD`, set by `_dv_tier`); `init_std` stays 0.02 and R9 still solves (ptr_q, balance) over the declaration count after it. The control the gap named (cross-attention x5) is now the shipped init, applied inside the shared draw so every other tensor and the global RNG are the pre-R21 model's, and no non-DV tier moves (test_model_dv_inert.py's golden passes unregenerated). The strict xfail is now a passing floor at the gap's own threshold (entry accuracy >= 3 x chance = 0.5 at seed 0, 1,000 steps: 0.95), with the pre-R21 init as its negative control (0.19, below the floor). MEASURED RESIDUAL, disclosed rather than closed by the floor (node1, 2026-10-25, one thread): R21 makes leaving the content saddle frequent, not certain — at 1,000 steps the entry pointer leaves chance in 4 of 8 seeds (0.95/0.67/0.89/0.69; the other four 0.09-0.27), in 7 of 8 by 4,000 (0.59/0.78/0.56), and seed 3 is still at chance (0.14) at 8,000; the pre-R21 init leaves it in 0 of 8 at 1,000 and 0 of 4 at 4,000. The pilot-scale reading is R21's second half, the report-only in-loop row `heldout_ptr_top1_t1_entry` (scmd/eval/inloop.py), and v5e-ptr's per-class `by_class.entry` ratio at the epoch-16 stop clause.",
+  "id": "GAP-M3-006",
+  "severity": "major",
+  "state": "closed-at-S50",
+  "summary": "A6's ENTRY (content) pointer stays at chance on the CPU toy smoke at the shipped init_std 0.02, with R9 restated over the declaration count ON (re-solved on the task's own examples): 0.09-0.30 against chance 1/6 at every read through 6,000 steps, at lr 3e-4/1e-3/3e-3, on small_v6_dv and micro_v6_dv; the loss falls and both binder pointers reach 1.0. R9's (ptr_q, balance) solve fixes the pointer block's competition with the vocabulary, not the content saddle, which sits in the decoder cross-attention. WP-E3, node1, 2026-10-23.",
+  "test": "tests/unit/test_model_dv_smoke.py::test_at_the_shipped_init_the_entry_pointer_rises_above_chance"
+ }
+]

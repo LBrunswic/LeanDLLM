@@ -93,6 +93,7 @@ _JOIN_SQL: Final[dict[str, str]] = {
     "row": "integer NOT NULL", "decl": "text NOT NULL", "join_mode": "smallint",
     "atlas_row": "bigint", "row_dup_rank": "integer", "n_rows_same_name": "integer",
     "split_file": "smallint", "split_temporal": "smallint", "split_novel_premises": "smallint",
+    "n_literal_outside_base": "integer",
 }
 
 

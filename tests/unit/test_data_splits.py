@@ -858,3 +858,77 @@ def test_force_holdout_refuses_a_split_name_that_is_not_there():
     sp = _three({"file": ({"x", "q"}, {"w"})})
     with _pytest.raises(SplitError, match="no split named"):
         force_holdout(sp, ["x"], into="flie")
+
+
+# ── corpus_v5c: the prefix-filtering statement half must find exactly the rare/dense pairs ──────
+
+def _pairs(res):
+    return {(p["a"], p["b"]) for p in res.near_dups}
+
+
+def _both(decls, owner, statements, **kw):
+    from scmd.data.splits import cross_source_duplicates
+
+    old = cross_source_duplicates(decls, owner, {}, statements, max_offenders=10**9, **kw)
+    new = cross_source_duplicates(decls, owner, {}, statements, max_offenders=10**9,
+                                  method="prefix", **kw)
+    return old, new
+
+
+def test_the_prefix_search_finds_the_twin_the_dense_pass_exists_for():
+    """The completeness fixture above, re-run through the prefix search: the same 30 pairs."""
+    twins = [f"b.t{i}" for i in range(30)]
+    filler = [f"m.f{i}" for i in range(40)]
+    decls = ["Mathlib.twin", *filler, *twins]
+    owner = {"Mathlib.twin": "mathlib", **{f: "mathlib" for f in filler},
+             **{t: "batteries" for t in twins}}
+    statements = {"Mathlib.twin": _xstmt(0), **{t: _xstmt(0) for t in twins},
+                  **{f: _xstmt(i + 1) for i, f in enumerate(filler)}}
+    old, new = _both(decls, owner, statements)
+    assert old.n_statement_pairs == new.n_statement_pairs == 30
+    assert _pairs(old) == _pairs(new)
+    assert new.as_dict()["method"] == "prefix" and "method" not in old.as_dict()
+
+
+def test_the_prefix_search_agrees_pair_for_pair_on_random_corpora():
+    """Randomised near-duplicates across three libraries, including exact twins, one-token edits and
+    statements too short to shingle. Any pair one search finds and the other misses fails the test."""
+    import random
+
+    words = [f"w{i}" for i in range(40)] + ["→", "=", "∀", "(", ")", ":", "≤", "+"]
+    for seed in range(12):
+        rng = random.Random(seed)
+        base = [" ".join(rng.choice(words) for _ in range(rng.choice([1, 2, 6, 12, 20])))
+                for _ in range(60)]
+        decls, owner, statements = [], {}, {}
+        for i in range(240):
+            src = rng.choice(["mathlib", "mathlib", "flt", "defs"])
+            text = rng.choice(base)
+            if rng.random() < 0.5:
+                toks = text.split()
+                if toks:
+                    toks[rng.randrange(len(toks))] = rng.choice(words)
+                text = " ".join(toks)
+            d = f"{src}.d{i}"
+            decls.append(d)
+            owner[d] = src
+            statements[d] = f"theorem x : {text}"
+        old, new = _both(decls, owner, statements)
+        assert _pairs(old) == _pairs(new), f"seed {seed}"
+        assert old.n_dup_decls == new.n_dup_decls and old.n_statements_read == new.n_statements_read
+
+
+def test_the_prefix_length_is_computed_exactly_at_the_threshold():
+    """A pair AT the threshold: 9 shared shingles of 10. `0.9 * n` in floats can land a hair above
+    an integer, so a float `ceil` would drop one prefix shingle, and it may be the only shared one."""
+    from scmd.data.splits import shingles
+
+    a = " ".join(f"t{i}" for i in range(21))                 # 19 shingles
+    b = " ".join(f"t{i}" for i in range(20)) + " zz"         # 19 shingles, 18 shared
+    sa, sb = shingles(a), shingles(b)
+    assert (len(sa & sb), len(sa | sb)) == (18, 20)           # jaccard exactly 0.9
+    decls = ["m.a", "f.b"] + [f"m.f{i}" for i in range(10)]
+    owner = {"m.a": "mathlib", "f.b": "flt", **{f"m.f{i}": "mathlib" for i in range(10)}}
+    statements = {"m.a": a, "f.b": b, **{f"m.f{i}": _xstmt(i + 1) for i in range(10)}}
+    old, new = _both(decls, owner, statements)
+    assert _pairs(old) == _pairs(new) == {("f.b", "m.a")}

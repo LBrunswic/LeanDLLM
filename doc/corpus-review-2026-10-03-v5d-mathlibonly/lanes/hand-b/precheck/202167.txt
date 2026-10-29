@@ -1,0 +1,22 @@
+# row 202167  StructureGroupoid.LocalInvariantProp.liftPropWithinAt_indep_chart_target_aux2  [ok / alpha_norm]  module Mathlib.Geometry.Manifold.LocalInvariantProperties
+CHECK record: {"const": 522449, "err": "", "raw": "", "status": "alpha_norm", "t": "check"}
+RENDER record form=stmt level=0 status=alpha_norm tries=[[0, 'alpha_norm']] err=''
+STMT len=648 ↑=2 @=0 ⋯=0 ✝=0 sorry=False «=0 _scmdb=False
+STMT-UNCOVERED identifiers: []
+ALIGN src_lines=8 proof_lines=8 shifted_lines=0 renames={'hcont': 'h₄', "H'": 'x₁', 'g': 'x₇', 'x': 'x₈', 's': 'x₉', 'hgs': 'h₃', 'hG': 'h₀', 'hf': 'h₁', 'xf': 'h₂', 'y': 'x₁₀', 'f': 'x₅'}
+  renames not in `renamed` (header parameters): {"H'": 'x₁', 'g': 'x₇', 'x': 'x₈', 's': 'x₉', 'hgs': 'h₃', 'hG': 'h₀', 'hf': 'h₁', 'xf': 'h₂', 'f': 'x₅'}
+  whitespace-only lines in proof: 0
+PROOF-UNCOVERED identifiers (2):
+   x@217  «_mem_maximalAtlas_right (x := x₇ x₈) h₁) h₄⏎      (»
+   mfld_simps@256  «) h₄⏎      (by simp [h₂, mfld_simps])]⏎  refine h₀.congr_iff»
+OCC-NAME flagged (8) of 15 const occs:
+   38-63 '(chartAt x₁ (x₇ x₈)) ∘ x₇' -> Function.comp  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'ContinuousWithinAt ((chartAt x₁ (x₇ x₈)) ∘ x₇) x₉ x₈ :=\n    ((cha'»
+   100-112 'continuousAt' -> OpenPartialHomeomorph.continuousAt  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'chartAt x₁ (x₇ x₈)).continuousAt (by simp)).comp_con'»
+   124-147 'comp_continuousWithinAt' -> ContinuousAt.comp_continuousWithinAt  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'inuousAt (by simp)).comp_continuousWithinAt h₃\n  rw [← h₀.left_'»
+   162-177 'left_invariance' -> StructureGroupoid.LocalInvariantProp.left_invariance  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'hinAt h₃\n  rw [← h₀.left_invariance (compatible_of_mem_'»
+   282-302 'congr_iff_nhdsWithin' -> StructureGroupoid.LocalInvariantProp.congr_iff_nhdsWithin  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'imps])]\n  refine h₀.congr_iff_nhdsWithin ?_ (by simp)\n  exac'»
+   328-338 'eventually' -> Filter.Tendsto.eventually  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'y simp)\n  exact (h₃.eventually <| (chartAt x₁ (x₇ '»
+   363-386 'eventually_left_inverse' -> OpenPartialHomeomorph.eventually_left_inverse  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'chartAt x₁ (x₇ x₈)).eventually_left_inverse\n    (mem_chart_sour'»
+   422-426 'mono' -> Filter.Eventually.mono  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'source x₁ (x₇ x₈))).mono fun x₁₀ ↦ congr_arg'»
+OVERLAPPING const occ spans: [((38, 63, 'Function.comp'), (39, 46, 'chartAt'))]
+PREMISES 24; named by a proof occurrence 10; not named in the text: ['Eq.symm', 'Eq.trans', 'OpenPartialHomeomorph.left_inv', 'OpenPartialHomeomorph.map_source', 'Set.mem_inter_iff', 'Set.mem_preimage', 'and_self', 'congr', 'congrArg', "congrFun'", 'eq_self', 'eq_true', 'of_eq_true', 'propext']

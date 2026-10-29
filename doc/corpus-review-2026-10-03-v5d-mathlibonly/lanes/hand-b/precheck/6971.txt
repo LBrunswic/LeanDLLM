@@ -1,0 +1,18 @@
+# row 6971  AdicCompletion.ofTensorProduct_surjective_of_finite  [ok / alpha]  module Mathlib.RingTheory.AdicCompletion.AsTensorProduct
+CHECK record: {"const": 15092, "err": "", "raw": "", "status": "alpha", "t": "check"}
+RENDER record form=stmt level=0 status=alpha tries=[[0, 'alpha']] err=''
+STMT len=182 ↑=0 @=0 ⋯=0 ✝=0 sorry=False «=0 _scmdb=False
+STMT-UNCOVERED identifiers: []
+ALIGN src_lines=13 proof_lines=13 shifted_lines=0 renames={'n': 'x₃', 'p': 'x₄', 'hp': 'h₀', 'R': 'x₀', 'M': 'x₂', 'f': 'x₅', 'I': 'x₁', 'g': 'x₆', 'hfg': 'h₁', 'hf': 'h₂'}
+  renames not in `renamed` (header parameters): {'R': 'x₀', 'M': 'x₂', 'I': 'x₁'}
+  whitespace-only lines in proof: 0
+PROOF-UNCOVERED identifiers (0):
+OCC-NAME flagged (6) of 19 const occs:
+   75-136 'ofTensorProduct x₁ x₂ ∘ₗ x₄.baseChange (AdicCompletion x₁ x₀)' -> LinearMap.comp  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«"' x₀ x₂\n  let x₅ := ofTensorProduct x₁ x₂ ∘ₗ x₄.baseChange (AdicCompletion x₁ x₀)\n  let x₆ := map x₁ "»
+   75-136 'ofTensorProduct x₁ x₂ ∘ₗ x₄.baseChange (AdicCompletion x₁ x₀)' -> RingHom.id  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«"' x₀ x₂\n  let x₅ := ofTensorProduct x₁ x₂ ∘ₗ x₄.baseChange (AdicCompletion x₁ x₀)\n  let x₆ := map x₁ "»
+   103-113 'baseChange' -> LinearMap.baseChange  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'Product x₁ x₂ ∘ₗ x₄.baseChange (AdicCompletion x₁ '»
+   149-194 'map x₁ x₄ ∘ₗ ofTensorProduct x₁ (Fin x₃ → x₀)' -> LinearMap.comp  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«' x₁ x₀)\n  let x₆ := map x₁ x₄ ∘ₗ ofTensorProduct x₁ (Fin x₃ → x₀)\n  have h₁ : x₅ = x₆'»
+   149-194 'map x₁ x₄ ∘ₗ ofTensorProduct x₁ (Fin x₃ → x₀)' -> RingHom.id  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«' x₁ x₀)\n  let x₆ := map x₁ x₄ ∘ₗ ofTensorProduct x₁ (Fin x₃ → x₀)\n  have h₁ : x₅ = x₆'»
+   483-493 'surjective' -> Function.Bijective.surjective  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'intype x₁ (Fin x₃)).surjective\n  exact Function.Su'»
+OVERLAPPING const occ spans: [((75, 90, 'AdicCompletion.ofTensorProduct'), (75, 136, 'LinearMap.comp')), ((75, 136, 'LinearMap.comp'), (75, 136, 'RingHom.id')), ((75, 136, 'RingHom.id'), (103, 113, 'LinearMap.baseChange')), ((149, 152, 'AdicCompletion.map'), (149, 194, 'LinearMap.comp')), ((149, 194, 'LinearMap.comp'), (149, 194, 'RingHom.id')), ((149, 194, 'RingHom.id'), (162, 177, 'AdicCompletion.ofTensorProduct'))]
+PREMISES 23; named by a proof occurrence 6; not named in the text: ['AdicCompletion.ext', 'AdicCompletion.ofTensorProduct_tmul', 'Eq.refl', 'Eq.trans', 'Exists.casesOn', 'LinearMap.comp.congr_simp', 'LinearMap.ext_ring', "LinearMap.pi_ext'", 'TensorProduct.AlgebraTensorModule.curry_apply', 'TensorProduct.AlgebraTensorModule.curry_injective', 'congr', 'congrArg', 'congrFun', "congrFun'", 'eq_self', 'of_eq_true', 'one_smul']

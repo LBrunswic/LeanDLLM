@@ -1,0 +1,17 @@
+[      0s] matched v5d rows 193195
+[      9s] names 4317581
+[     16s] constants 749141
+[     27s] kernel/text rows kept 193195 193195
+[     58s] statement renders 193177
+[     91s] rows 20000 module Mathlib.Algebra.Order.Floor.Extended
+[    131s] rows 40000 module Mathlib.Analysis.Calculus.ContDiff.Comp
+[    168s] rows 60000 module Mathlib.CategoryTheory.Category.RelCat
+[    221s] rows 80000 module Mathlib.Computability.Language
+[    245s] rows 100000 module Mathlib.Data.Vector.Basic
+[    287s] rows 120000 module Mathlib.LinearAlgebra.RootSystem.Base
+[    347s] rows 140000 module Mathlib.NumberTheory.Zsqrtd.GaussianInt
+[    383s] rows 160000 module Mathlib.RingTheory.Flat.FaithfullyFlat.Algebra
+[    424s] rows 180000 module Mathlib.Topology.Category.Profinite.Nobeling.Successor
+[    447s] per-row pass done 193195 {}
+[    501s] signatures 151902 of 153463 ; population 358070
+[    535s] done

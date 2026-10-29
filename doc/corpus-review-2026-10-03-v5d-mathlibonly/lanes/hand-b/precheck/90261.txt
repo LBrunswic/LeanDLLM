@@ -1,0 +1,12 @@
+# row 90261  Finsupp.supportedEquivFinsupp_symm_apply_coe  [ok / alpha]  module Mathlib.LinearAlgebra.Finsupp.Supported
+CHECK record: {"const": 200438, "err": "", "raw": "", "status": "alpha", "t": "check"}
+RENDER record form=stmt level=3 status=alpha tries=[[0, 'elab_error'], [1, 'elab_error'], [2, 'elab_error'], [3, 'alpha']] err=''
+STMT len=688 ↑=3 @=0 ⋯=0 ✝=0 sorry=False «=0 _scmdb=True
+STMT-UNCOVERED identifiers: ['P']
+ALIGN src_lines=2 proof_lines=2 shifted_lines=0 renames={}
+  renames not in `renamed` (header parameters): {}
+  whitespace-only lines in proof: 0
+PROOF-UNCOVERED identifiers (1):
+   convert!@8(tactic-start)
+OCC-NAME flagged (0) of 1 const occs:
+PREMISES 7; named by a proof occurrence 1; not named in the text: ['Eq.refl', 'Eq.symm', 'HEq.refl', 'eq_of_heq', 'funext', 'heq_of_eq']

@@ -1,0 +1,42 @@
+# X-085, arm A5 — THE MATCHED NATURAL-AR REFERENCE ON v6 (`doc/v6beta-arms-2026-10-19.md` r4). A0
+# (`pilot40m-v6-none.toml`, which this file includes) with `run.arm = "ar"`: `build("pilot_v6",
+# causal=True)`, i.e. `PILOT_V6.matched_ar()` — the same 2+9 model with the ambient500 SHOWN core
+# (`n_core = 500`, `core_shown`, `anchor = "late"`), the same parameter count, the same view, slices,
+# batch, WSD trunk (90 epochs = 745,380 steps on the v6b view, R19), checkpoints, in-loop eval design and
+# `init_seed_from_run`. The AR twin is the RUN tier `ar40m-v6`, as X-074's is `ar40m-v5e`: no model
+# tier is registered, because `causal` is the only structural difference and `build` applies it.
+#
+# CAN A CAUSAL MODEL CARRY THE v6 TIER? YES, WITH NO CODE CHANGE (WP-G, 2026-10-20). `core_shown`
+# acts PER POSITION: the encoder anchors a core token in the target and in slot memory (neither is
+# causal in either arm), and `Scmd.core_input` adds `ptr_in(pooled_j)` at a decoder-input position
+# from that position's own token and the encoder output alone, so a causal decoder reading
+# `[<proof>, y_0 … y_{i-1}]` sees no later token through it. `tests/unit/test_model_v6_ar.py` pins
+# it: the causal ambient500 model's logits at positions < i are bitwise unchanged when the core
+# tokens at and after i are replaced, natural-AR trains on it, and the parameter count is PILOT_V6's.
+#
+# THE RULING (maintainer, 2026-10-13, X-074), carried: NATURAL AR — `ArObjective(scoring="natural")`
+# scores the proof's positions and its `<eos>`, no `<pad>`. The diffusion knobs A0 inherits
+# (`eos_terminator = true`, `pad_weight = 0.1`) are refused on the AR arm, so they are restored to
+# their defaults here. `matched_pair_diff(A0, A5)` therefore reads EXACTLY the ruling's cost —
+#     pad_weight      0.1   -> 1.0
+#     eos_terminator  True  -> False
+#     ar_scoring      "all" -> "natural"
+# — and every other MATCHED field is A0's (`tests/unit/test_model_v6_ar.py` asserts both diffs). The
+# losses are per-arm quantities, never compared; the pair compares verified pass@k (`v5e-draw
+# --sampler ar`, 160 draws on all five slices).
+#
+# PLACEMENT. `run.tier = "ar40m-v6"` is admitted by no host (`test_train_v6_configs.py`); the
+# full-shape memory/throughput pre-flight of the causal arm precedes any launch (X-074's rule), and
+# placement is the orchestrator's.
+
+include = "pilot40m-v6-none.toml"
+
+[run]
+arm = "ar"
+tier = "ar40m-v6"
+
+[objective]
+ar_scoring = "natural"
+# A0's diffusion knobs, restored to their defaults (see above).
+eos_terminator = false
+pad_weight = 1.0

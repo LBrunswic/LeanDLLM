@@ -1,0 +1,3 @@
+# row 11958  AlgebraicGeometry.PresheafedSpace.GlueData.ιInvApp_π  [refused / no_render]  module Mathlib.Geometry.RingedSpace.PresheafedSpace.Gluing
+CHECK record: {"const": 30239, "err": "", "raw": "", "status": "no_render", "t": "check", "tags": []}
+RENDER record form=stmt level=6 status=too_long tries=[[0, 'mismatch'], [1, 'mismatch'], [2, 'mismatch'], [3, 'mismatch'], [4, 'mismatch'], [5, 'mismatch'], [6, 'too_long']] err='377816 characters, over maxRenderChars = 262144'

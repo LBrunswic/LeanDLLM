@@ -1,0 +1,13 @@
+{
+ "format": "scmd-view-core/1",
+ "arm": "none",
+ "recipe": "the empty list",
+ "source": {
+  "database_id": "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a",
+  "view_id": "545a1e673ea1b6fbf3cba6a522b9341627db8cf2fd2f6f44d4f4c518377b38b3",
+  "split": "file",
+  "side": "train"
+ },
+ "n_train_rows": 169408,
+ "constants": []
+}

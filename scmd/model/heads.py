@@ -105,9 +105,11 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from typing import Any
 
 import torch
 from torch import Tensor, nn
+from torch.nn import functional as F
 
 from scmd.common.schemas import MASK_ID, PREMISE_ID, PTR_IN_VOCAB
 
@@ -141,9 +143,12 @@ class PointerHead(nn.Module):
     mean and a dual arm needs no second calibration band.
     """
 
-    def __init__(self, d: int, *, key_dim: int | None = None) -> None:
+    def __init__(self, d: int, *, key_dim: int | None = None, gate: bool = False) -> None:
         super().__init__()
         self.d = d
+        #: RV-07(c)'s factorised output (`ScmdConfig.ptr_gate`): `g = sigmoid(gate(x))` is the
+        #: probability that a position is a pointer at all. `None` is the shipped head, bit for bit.
+        self.gate = nn.Linear(d, 1) if gate else None
         #: What `logits` and `input_embedding` expect `pooled`'s last axis to be. `d` unless the
         #: readout is dual, in which case the key is `[text ; signature]`.
         self.key_dim = d if key_dim is None else key_dim
@@ -180,6 +185,47 @@ class PointerHead(nn.Module):
         return self.ptr_in(torch.gather(pooled, 1, idx))
 
 
+def gated_output(vocab_logits: Tensor, ptr_logits: Tensor, gate_logit: Tensor) -> Tensor:
+    """RV-07(c): `(B, T, V)`, `(B, T, K)`, `(B, T, 1)` -> `(B, T, V + K)` LOG-PROBABILITIES.
+
+    `log P(token v) = log(1 - g) + log_softmax(vocab)[v]` and
+    `log P(slot k) = log g + log_softmax(slots)[k]`, with `g = sigmoid(gate_logit)`. The pointer
+    half is normalised among the SLOTS only, so its mass is set by one learned gate per position
+    rather than by a scalar `balance` that must out-shout every vocabulary row (RV-08).
+
+    Returned in the joint space the shipped head uses, so nothing downstream changes: a log-prob
+    vector is its own `log_softmax`, so the objective's cross-entropy reads `-log P(gold)`, and a
+    sampler's softmax, argmax or temperature reads the same distribution. `<mask>` is forbidden
+    exactly as in `apply_output_constraints`; an example with no real slot puts all mass on the
+    vocabulary (`log(1 - g)` replaced by 0) instead of producing a NaN.
+    """
+    forbidden = torch.zeros(vocab_logits.shape[-1], dtype=torch.bool, device=vocab_logits.device)
+    forbidden[MASK_ID] = True
+    log_v = torch.log_softmax(vocab_logits.float().masked_fill(forbidden, NEG_INF), dim=-1)
+    absent = torch.isneginf(ptr_logits)
+    has = (~absent).any(dim=-1, keepdim=True)
+    log_p = torch.log_softmax(ptr_logits.float().masked_fill(~has, 0.0), dim=-1)
+    log_p = log_p.masked_fill(absent, NEG_INF)
+    g = gate_logit.float()
+    log_on = torch.where(has, F.logsigmoid(g), torch.full_like(g, NEG_INF))
+    log_off = torch.where(has, F.logsigmoid(-g), torch.zeros_like(g))
+    out = torch.cat([log_v + log_off, log_p + log_on], dim=-1)
+    return out.to(vocab_logits.dtype)
+
+
+def output_vocab(cfg: Any) -> int:
+    """`V_out`, the first pointer id: the tokenizer's `vocab_size` plus the named core's `n_core`.
+
+    THE POINTER OFFSET HAS ONE DEFINITION. corpus v5e places a D7 arm's core constants as vocabulary
+    rows after the tokenizer's, inside the tied table, so `vocab_size` alone is no longer where the
+    pointers start once `n_core > 0` — and a consumer that kept reading it would score the first
+    `n_core` pointers as core tokens with nothing raised. `ScmdConfig.v_out` is the same number;
+    this reads it off any config-shaped object, because the objective and the samplers are also
+    driven by duck-typed stand-ins that predate `n_core` and, having no core, default it to 0.
+    """
+    return int(cfg.vocab_size) + int(getattr(cfg, "n_core", 0))
+
+
 def split_ptr_in_ids(y: Tensor, vocab_size: int, k_max: int) -> tuple[Tensor, Tensor, Tensor]:
     """`y` over `[0, V+K)` -> `(token_ids, slot_ids, is_pointer)`, all the same shape as `y`.
 
@@ -209,6 +255,19 @@ def apply_output_constraints(vocab_logits: Tensor, ptr_logits: Tensor) -> Tensor
     # Out-of-place. `joint[..., MASK_ID] = -inf` is an in-place write into the output of `cat`, which
     # autograd tolerates today and which no test would catch the day it stops tolerating it.
     return joint.masked_fill(forbidden, NEG_INF)
+
+
+def tree_output(vocab_logits: Tensor, ptr_logits: Tensor, cons_logits: Tensor) -> Tensor:
+    """The tree canvas's output space: `[vocab V_out | pointers K | constructors n_cons]`.
+
+    `scmd.data.tree.types` fixes the order (`TreeLayout.cons_output(c, k) = V_out + k + c`), so the
+    first `V_out + K` columns are EXACTLY the flat head's — `apply_output_constraints` on the same
+    two blocks, `<mask>` forbidden (fix 3, a property of every forward) and absent slots `-inf` —
+    and the constructor block is appended raw. Nothing here knows the grammar: which of these
+    columns a given hole may take is `scmd.data.tree.canvas.legal_mask`'s, applied by the objective
+    and the sampler (workload D10), so the model's numbers do not depend on the legality table.
+    """
+    return torch.cat([apply_output_constraints(vocab_logits, ptr_logits), cons_logits], dim=-1)
 
 
 def carry_over_unmask(joint: Tensor, y: Tensor, *, mask_id: int = MASK_ID) -> Tensor:
@@ -264,7 +323,7 @@ def exchangeable_pointer_mass(vocab_size: int, k: int) -> float:
     return k / float(vocab_size + k)
 
 
-def r9_spread_scale(vocab_logits: Tensor, ptr_logits: Tensor) -> float:
+def r9_spread_scale(vocab_logits: Tensor, ptr_logits: Tensor, *, absent_ok: bool = False) -> float:
     """`alpha` making the pointer logits' within-position spread match the vocab logits'.
 
     WITHIN-position, over the last axis, and not the spread over the whole tensor: a max over `K`
@@ -273,11 +332,27 @@ def r9_spread_scale(vocab_logits: Tensor, ptr_logits: Tensor) -> float:
     Averaging the per-position standard deviations rather than taking one global one is what keeps
     that distinction — the two differ by exactly the rank-1 term the module docstring measures.
     """
-    sv = float(vocab_logits.detach().float().std(dim=-1).mean())
-    sp = float(ptr_logits.detach().float().std(dim=-1).mean())
+    if absent_ok:
+        # A6 (`scmd.model.dv.dv_r9_calibrate`): each row's spread over its FINITE logits only — the
+        # `-inf` columns are declarations a position cannot point at, and `<mask>`, not values.
+        sv, sp = _finite_spread(vocab_logits), _finite_spread(ptr_logits)
+    else:
+        sv = float(vocab_logits.detach().float().std(dim=-1).mean())
+        sp = float(ptr_logits.detach().float().std(dim=-1).mean())
     if not (sp > 0.0) or not (sv > 0.0):
         return 1.0
     return sv / sp
+
+
+def _finite_spread(x: Tensor) -> float:
+    """Mean over rows of the standard deviation of each row's finite entries (`absent_ok`)."""
+    x = x.detach().double()
+    fin = torch.isfinite(x)
+    n = fin.sum(-1).clamp(min=1)
+    x0 = torch.where(fin, x, torch.zeros_like(x))
+    mean = x0.sum(-1, keepdim=True) / n.unsqueeze(-1)
+    var = torch.where(fin, (x0 - mean) ** 2, torch.zeros_like(x)).sum(-1) / (n - 1).clamp(min=1)
+    return float(var.sqrt().mean())
 
 
 @dataclass(frozen=True)
@@ -297,13 +372,26 @@ class R9Calibration:
     n_positions: int
 
 
-def _r9_stats(vocab_logits: Tensor, ptr_logits: Tensor) -> tuple[Tensor, Tensor, Tensor, Tensor]:
+def _r9_stats(vocab_logits: Tensor, ptr_logits: Tensor, *,
+              absent_ok: bool = False) -> tuple[Tensor, Tensor, Tensor, Tensor]:
     """`(z, logsumexp(v), max(v), max(z))` — everything the nested solve reads, flattened over
     positions and in float64. Computed once; the solve never touches the full `(N, V)` tensor again,
-    which is what makes a 60x80 nested bisection cost nothing."""
+    which is what makes a 60x80 nested bisection cost nothing.
+
+    `absent_ok` (A6 only, `scmd.model.dv.dv_r9_calibrate`): a pointer column may be `-inf` — under
+    the dynamic vocabulary the set of declarations a position can point at is the EXAMPLE's (its
+    entries and statement binders), so the column count varies by example and padding is `-inf` by
+    construction. A `-inf` column adds nothing to `logsumexp(alpha·z + c)` at any `alpha > 0`, so the
+    solve is unchanged by how many there are; a row with NO finite column, or a NaN / `+inf`, is
+    still refused."""
     v = vocab_logits.detach().double().reshape(-1, vocab_logits.shape[-1])
     z = ptr_logits.detach().double().reshape(-1, ptr_logits.shape[-1])
-    if not bool(torch.isfinite(z).all()):
+    if absent_ok:
+        ok = (torch.isfinite(z) | torch.isneginf(z)).all() and torch.isfinite(z).any(-1).all()
+        if not bool(ok):
+            raise ValueError("the R9 solve (absent_ok) needs every position to have at least one "
+                             "finite pointer logit and none NaN or +inf")
+    elif not bool(torch.isfinite(z).all()):
         raise ValueError(
             "the R9 solve needs finite pointer logits, i.e. a calibration batch whose slots are all "
             "real. Absent slots are -inf and would make the solved balance depend on how much "
@@ -335,7 +423,8 @@ def r9_balance_for_mass(z: Tensor, lse_v: Tensor, target_mass: float, *, alpha: 
 
 def r9_calibrate(vocab_logits: Tensor, ptr_logits: Tensor, *, target_mass: float,
                  target_argmax: float, iters: int = 60,
-                 alpha_lo: float = 1e-3, alpha_hi: float = 1e6) -> R9Calibration:
+                 alpha_lo: float = 1e-3, alpha_hi: float = 1e6,
+                 absent_ok: bool = False) -> R9Calibration:
     """Fix 6's solve: `(alpha, balance)` hitting both pre-registered bands at once.
 
     Outer bisection on `log alpha` against the argmax rate, inner bisection on `balance` against the
@@ -364,7 +453,7 @@ def r9_calibrate(vocab_logits: Tensor, ptr_logits: Tensor, *, target_mass: float
     `alpha` drives every pointer logit down instead of spreading the top one up, and the rate is
     pinned at 0 from both ends.
     """
-    z, lse_v, m_v, m_z = _r9_stats(vocab_logits, ptr_logits)
+    z, lse_v, m_v, m_z = _r9_stats(vocab_logits, ptr_logits, absent_ok=absent_ok)
     n = int(z.shape[0])
 
     def rate_at(alpha: float) -> float:
@@ -390,7 +479,7 @@ def r9_calibrate(vocab_logits: Tensor, ptr_logits: Tensor, *, target_mass: float
 
     a1 = alpha_for(target_argmax)
     if a1 is None:
-        return solved(r9_spread_scale(vocab_logits, ptr_logits), False)
+        return solved(r9_spread_scale(vocab_logits, ptr_logits, absent_ok=absent_ok), False)
     # The next level the sample can resolve. `rate_at(a1)` rather than `target_argmax`, because a
     # target below `1/n` resolves to the first crossing and the plateau above it starts there.
     a2 = alpha_for(rate_at(a1) + 1.0 / n)

@@ -1,0 +1,475 @@
+{
+ "counts": {
+  "case_label_term": 5927,
+  "const_at_local_span": 295,
+  "const_text_is_local_name": 399,
+  "denoted_kernel": 1765110,
+  "depth1": 1792341,
+  "kernel_refs": 8352712,
+  "local_noncanon_written|binder|KEPT": 62,
+  "local_noncanon_written|binder|renamed": 284318,
+  "local_noncanon_written|binder|unaligned_line": 172,
+  "local_noncanon_written|use|KEPT": 2292,
+  "local_noncanon_written|use|no_source_token": 54,
+  "local_noncanon_written|use|renamed": 832972,
+  "local_noncanon_written|use|unaligned_line": 1001,
+  "occ|auxlocal": 831,
+  "occ|field": 8741,
+  "occ|fvar": 1282579,
+  "occ|option": 5,
+  "occ|syntax": 792,
+  "occ|term": 1216664,
+  "pattern_rfl_token": 11753,
+  "pattern_rfl_token_with_const": 1,
+  "rfl_const|syntax|intro_PATTERN": 9,
+  "rfl_const|term|intro_PATTERN": 17,
+  "rfl_const|term|no_pattern_tactic": 28311,
+  "rfl_const|term|obtain_PATTERN": 1,
+  "rfl_const|term|obtain_rhs": 165,
+  "rfl_const|term|rcases_target": 19,
+  "rows": 185361,
+  "rows_empty_depth1": 136,
+  "rows_text_not_kernel": 15614,
+  "rows_with_row_refs_ignored": 162,
+  "term_before_assign|prev=\"'\"|view=term": 4,
+  "term_before_assign|prev='('|view=option": 7,
+  "term_before_assign|prev=')'|view=term": 58,
+  "term_before_assign|prev='*'|view=term": 9,
+  "term_before_assign|prev=','|view=term": 2,
+  "term_before_assign|prev='-'|view=option": 3,
+  "term_before_assign|prev='-'|view=term": 1,
+  "term_before_assign|prev='/'|view=term": 1,
+  "term_before_assign|prev='1'|view=term": 1,
+  "term_before_assign|prev=':'|view=term": 13,
+  "term_before_assign|prev='='|view=term": 118,
+  "term_before_assign|prev='>'|view=term": 1,
+  "term_before_assign|prev='@'|view=term": 1,
+  "term_before_assign|prev='D'|view=term": 1,
+  "term_before_assign|prev='E'|view=term": 1,
+  "term_before_assign|prev='K'|view=term": 1,
+  "term_before_assign|prev=']'|view=term": 13,
+  "term_before_assign|prev='_'|view=term": 3,
+  "term_before_assign|prev='a'|view=term": 4,
+  "term_before_assign|prev='b'|view=term": 1,
+  "term_before_assign|prev='d'|view=term": 1,
+  "term_before_assign|prev='e'|view=term": 21,
+  "term_before_assign|prev='f'|view=term": 3,
+  "term_before_assign|prev='g'|view=term": 3,
+  "term_before_assign|prev='j'|view=term": 1,
+  "term_before_assign|prev='l'|view=term": 12,
+  "term_before_assign|prev='m'|view=term": 1,
+  "term_before_assign|prev='n'|view=term": 4,
+  "term_before_assign|prev='p'|view=term": 48,
+  "term_before_assign|prev='r'|view=term": 2,
+  "term_before_assign|prev='s'|view=term": 1,
+  "term_before_assign|prev='t'|view=term": 12,
+  "term_before_assign|prev='x'|view=term": 1,
+  "term_before_assign|prev='y'|view=term": 1,
+  "term_before_assign|prev='}'|view=term": 2,
+  "term_before_assign|prev='ˢ'|view=term": 1,
+  "term_before_assign|prev='α'|view=term": 1,
+  "term_before_assign|prev='η'|view=term": 1,
+  "term_before_assign|prev='μ'|view=term": 7,
+  "term_before_assign|prev='ν'|view=term": 5,
+  "term_before_assign|prev='π'|view=term": 1,
+  "term_before_assign|prev='σ'|view=term": 1,
+  "term_before_assign|prev='ᵥ'|view=term": 2,
+  "term_before_assign|prev='•'|view=term": 4,
+  "term_before_assign|prev='₂'|view=term": 1,
+  "term_before_assign|prev='ₘ'|view=term": 1,
+  "term_before_assign|prev='ℚ'|view=term": 1,
+  "term_before_assign|prev='ℝ'|view=term": 2,
+  "term_before_assign|prev='↑'|view=term": 1,
+  "term_before_assign|prev='→'|view=term": 10,
+  "term_before_assign|prev='↔'|view=term": 2,
+  "term_before_assign|prev='∂'|view=term": 1,
+  "term_before_assign|prev='∈'|view=term": 8,
+  "term_before_assign|prev='∘'|view=term": 16,
+  "term_before_assign|prev='≅'|view=term": 1,
+  "term_before_assign|prev='≠'|view=term": 15,
+  "term_before_assign|prev='≤'|view=term": 1,
+  "term_before_assign|prev='≫'|view=term": 15,
+  "term_before_assign|prev='⊂'|view=term": 1,
+  "term_before_assign|prev='⊆'|view=term": 4,
+  "term_before_assign|prev='⊕'|view=term": 1,
+  "term_before_assign|prev='⊗'|view=term": 1,
+  "term_before_assign|prev='⊚'|view=term": 1,
+  "term_before_assign|prev='⋙'|view=term": 4,
+  "term_before_assign|prev='⥤'|view=term": 4,
+  "term_before_assign|prev='𝓟'|view=term": 1,
+  "text_not_kernel": 27231
+ },
+ "shapes": {
+  "exact": 381339,
+  "dotted_suffix": 313314,
+  "field_piece": 225932,
+  "numeric_field_piece": 39352,
+  "notation_token": 16985,
+  "leading_dot": 6902,
+  "root": 1145,
+  "ALIAS_OR_OUTSIDE": 65,
+  "escaped": 4
+ },
+ "shape_by_prov": {
+  "syntax|ALIAS_OR_OUTSIDE": 1,
+  "syntax|dotted_suffix": 351,
+  "syntax|exact": 439,
+  "syntax|root": 1,
+  "term|ALIAS_OR_OUTSIDE": 64,
+  "term|dotted_suffix": 312963,
+  "term|escaped": 4,
+  "term|exact": 380900,
+  "term|field_piece": 225932,
+  "term|leading_dot": 6902,
+  "term|notation_token": 16985,
+  "term|numeric_field_piece": 39352,
+  "term|root": 1144
+ },
+ "viewkind": {
+  "term": 688672,
+  "field_notation": 265284,
+  "notation": 249324,
+  "label": 14668,
+  "leading_dot": 6852,
+  "option": 1323,
+  "auxlocal": 826,
+  "alias": 69
+ },
+ "role_text_not_kernel": {
+  "premise": 23685,
+  "definition": 2699,
+  "inductive": 560,
+  "projection": 151,
+  "class": 121,
+  "constructor": 15
+ },
+ "const_text_not_kernel_top": [
+  [
+   "Function.comp_apply",
+   747
+  ],
+  [
+   "Set.mem_ofPred_eq",
+   573
+  ],
+  [
+   "smul_eq_mul",
+   535
+  ],
+  [
+   "ne_eq",
+   523
+  ],
+  [
+   "Function.comp_def",
+   496
+  ],
+  [
+   "Set",
+   434
+  ],
+  [
+   "Set.subset_def",
+   192
+  ],
+  [
+   "LinearMap",
+   179
+  ],
+  [
+   "Pi.zero_apply",
+   178
+  ],
+  [
+   "id_eq",
+   150
+  ],
+  [
+   "Pi.add_apply",
+   149
+  ],
+  [
+   "LinearMap.coe_comp",
+   144
+  ],
+  [
+   "Real.norm_eq_abs",
+   143
+  ],
+  [
+   "rfl",
+   141
+  ],
+  [
+   "Pi.smul_apply",
+   140
+  ],
+  [
+   "reduceIte",
+   113
+  ],
+  [
+   "CategoryTheory.Functor.comp_obj",
+   113
+  ],
+  [
+   "reduceDIte",
+   101
+  ],
+  [
+   "MeasureTheory.measureReal_def",
+   97
+  ],
+  [
+   "Pi.one_apply",
+   88
+  ],
+  [
+   "LinearEquiv.coe_coe",
+   86
+  ],
+  [
+   "Pi.sub_apply",
+   81
+  ],
+  [
+   "Matrix.mul_apply",
+   78
+  ],
+  [
+   "CategoryTheory.op_comp",
+   78
+  ],
+  [
+   "Nat.succ_eq_add_one",
+   74
+  ],
+  [
+   "Pi.mul_apply",
+   66
+  ],
+  [
+   "FunLike",
+   64
+  ],
+  [
+   "LinearMap.smul_apply",
+   63
+  ],
+  [
+   "CategoryTheory.Functor.id_obj",
+   62
+  ],
+  [
+   "Set.preimage_ofPred_eq",
+   60
+  ],
+  [
+   "Pi.neg_apply",
+   58
+  ],
+  [
+   "List.prod_cons",
+   57
+  ],
+  [
+   "LinearMap.comp_apply",
+   57
+  ],
+  [
+   "Matrix.of_apply",
+   56
+  ],
+  [
+   "RingHom.coe_comp",
+   55
+  ],
+  [
+   "CategoryTheory.eqToHom_refl",
+   53
+  ],
+  [
+   "CategoryTheory.Functor.comp_map",
+   49
+  ],
+  [
+   "Finset.card_univ",
+   47
+  ],
+  [
+   "Units.smul_def",
+   45
+  ],
+  [
+   "CategoryTheory.NatTrans.comp_app",
+   45
+  ]
+ ],
+ "kept_names_top": [
+  [
+   "h",
+   643
+  ],
+  [
+   "f",
+   85
+  ],
+  [
+   "hn",
+   67
+  ],
+  [
+   "h'",
+   57
+  ],
+  [
+   "S",
+   57
+  ],
+  [
+   "hab",
+   55
+  ],
+  [
+   "hi",
+   43
+  ],
+  [
+   "H",
+   41
+  ],
+  [
+   "hs",
+   29
+  ],
+  [
+   "r",
+   28
+  ],
+  [
+   "s",
+   28
+  ],
+  [
+   "h2",
+   25
+  ],
+  [
+   "hle",
+   24
+  ],
+  [
+   "h1",
+   24
+  ],
+  [
+   "hX",
+   24
+  ],
+  [
+   "hY",
+   23
+  ],
+  [
+   "hm",
+   22
+  ],
+  [
+   "M",
+   22
+  ],
+  [
+   "h_1",
+   21
+  ],
+  [
+   "x",
+   21
+  ],
+  [
+   "S'",
+   21
+  ],
+  [
+   "i",
+   19
+  ],
+  [
+   "hx",
+   17
+  ],
+  [
+   "hf",
+   17
+  ],
+  [
+   "g",
+   17
+  ],
+  [
+   "e",
+   17
+  ],
+  [
+   "ha",
+   17
+  ],
+  [
+   "hr",
+   16
+  ],
+  [
+   "hij",
+   15
+  ],
+  [
+   "hmn",
+   15
+  ],
+  [
+   "ht",
+   14
+  ],
+  [
+   "hlt",
+   14
+  ],
+  [
+   "hk",
+   13
+  ],
+  [
+   "h0",
+   12
+  ],
+  [
+   "hz",
+   12
+  ],
+  [
+   "t₂",
+   12
+  ],
+  [
+   "R'",
+   12
+  ],
+  [
+   "hp",
+   11
+  ],
+  [
+   "hxy",
+   11
+  ],
+  [
+   "t₁",
+   11
+  ]
+ ],
+ "kept_distinct": 287,
+ "kept_rows_uses": 932,
+ "kept_rows_binders": 50,
+ "kept_rows_any": 938,
+ "wall_s": 167.2
+}

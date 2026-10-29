@@ -1,0 +1,14 @@
+# pilot-40M on corpus v5e, [S43h] arm 2 `init_shown` (maintainer ruling 2026-10-13): 1,164 static core
+# rows — `lean_core`'s 164 first, then the next 1,000 Init constants by train-row reference frequency
+# (config/views/cores/init_core.json; floor ~6 rows; Std has 7 constants in this view) — PRESENTED like
+# every other constant (`core_shown`), so every load's slots are the `none` arm's and [S43f]'s `none`
+# pair is the comparator, REUSED, paired by construction.
+#
+# Everything else is `pilot40m-v5e.toml`'s, which this file includes: it sets the run tier and the
+# model tier and nothing more. Placement is the orchestrator's, after [S43h] is signed.
+
+include = "pilot40m-v5e.toml"
+
+[run]
+tier = "pilot40m-v5e-init-shown"
+model_tier = "pilot_v5e_init_shown"

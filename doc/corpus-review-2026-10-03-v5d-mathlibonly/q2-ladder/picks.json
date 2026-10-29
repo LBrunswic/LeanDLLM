@@ -1,0 +1,988 @@
+{
+ "0": [
+  {
+   "c": 747871,
+   "name": 3266880,
+   "module": "Mathlib.Topology.UnitInterval",
+   "status": "exact",
+   "tries": [
+    "exact"
+   ],
+   "text": ": unitInterval.symm 0 = 1",
+   "components": [
+    [
+     "s",
+     "unitInterval"
+    ],
+    [
+     "s",
+     "symm_zero"
+    ]
+   ],
+   "display": "unitInterval.symm_zero"
+  },
+  {
+   "c": 747867,
+   "name": 3266833,
+   "module": "Mathlib.Topology.UnitInterval",
+   "status": "exact",
+   "tries": [
+    "exact"
+   ],
+   "text": ": unitInterval.symm 1 = 0",
+   "components": [
+    [
+     "s",
+     "unitInterval"
+    ],
+    [
+     "s",
+     "symm_one"
+    ]
+   ],
+   "display": "unitInterval.symm_one"
+  },
+  {
+   "c": 738040,
+   "name": 3027954,
+   "module": "Mathlib.NumberTheory.FLT.Basic",
+   "status": "exact",
+   "tries": [
+    "exact"
+   ],
+   "text": ": ¬FermatLastTheoremFor 2",
+   "components": [
+    [
+     "s",
+     "not_fermatLastTheoremFor_two"
+    ]
+   ],
+   "display": "not_fermatLastTheoremFor_two"
+  },
+  {
+   "c": 738039,
+   "name": 3027953,
+   "module": "Mathlib.NumberTheory.FLT.Basic",
+   "status": "exact",
+   "tries": [
+    "exact"
+   ],
+   "text": ": ¬FermatLastTheoremFor 1",
+   "components": [
+    [
+     "s",
+     "not_fermatLastTheoremFor_one"
+    ]
+   ],
+   "display": "not_fermatLastTheoremFor_one"
+  },
+  {
+   "c": 736978,
+   "name": 4049191,
+   "module": "Mathlib.Topology.Order",
+   "status": "exact",
+   "tries": [
+    "exact"
+   ],
+   "text": ": 𝓝 True = Pure.pure True",
+   "components": [
+    [
+     "s",
+     "nhds_true"
+    ]
+   ],
+   "display": "nhds_true"
+  },
+  {
+   "c": 733879,
+   "name": 2852381,
+   "module": "Mathlib.MeasureTheory.Constructions.BorelSpace.Real",
+   "status": "exact",
+   "tries": [
+    "exact"
+   ],
+   "text": ": Measurable EReal.toReal",
+   "components": [
+    [
+     "s",
+     "measurable_ereal_toReal"
+    ]
+   ],
+   "display": "measurable_ereal_toReal"
+  }
+ ],
+ "1": [
+  {
+   "c": 447170,
+   "name": 2325394,
+   "module": "Mathlib.Data.Real.Basic",
+   "status": "exact",
+   "tries": [
+    "elab_error",
+    "exact"
+   ],
+   "text": ": { cauchy := 0 : ℝ } = 0",
+   "components": [
+    [
+     "s",
+     "Real"
+    ],
+    [
+     "s",
+     "ofCauchy_zero"
+    ]
+   ],
+   "display": "Real.ofCauchy_zero"
+  },
+  {
+   "c": 447166,
+   "name": 2325391,
+   "module": "Mathlib.Data.Real.Basic",
+   "status": "exact",
+   "tries": [
+    "elab_error",
+    "exact"
+   ],
+   "text": ": { cauchy := 1 : ℝ } = 1",
+   "components": [
+    [
+     "s",
+     "Real"
+    ],
+    [
+     "s",
+     "ofCauchy_one"
+    ]
+   ],
+   "display": "Real.ofCauchy_one"
+  },
+  {
+   "c": 429567,
+   "name": 2109704,
+   "module": "Mathlib.Computability.Primrec.Basic",
+   "status": "exact",
+   "tries": [
+    "elab_error",
+    "exact"
+   ],
+   "text": ": Primrec₂ (α := ℕ) Min.min",
+   "components": [
+    [
+     "s",
+     "Primrec"
+    ],
+    [
+     "s",
+     "nat_min"
+    ]
+   ],
+   "display": "Primrec.nat_min"
+  },
+  {
+   "c": 429566,
+   "name": 2109703,
+   "module": "Mathlib.Computability.Primrec.Basic",
+   "status": "exact",
+   "tries": [
+    "elab_error",
+    "exact"
+   ],
+   "text": ": Primrec₂ (α := ℕ) Max.max",
+   "components": [
+    [
+     "s",
+     "Primrec"
+    ],
+    [
+     "s",
+     "nat_max"
+    ]
+   ],
+   "display": "Primrec.nat_max"
+  },
+  {
+   "c": 446672,
+   "name": 1469024,
+   "module": "Mathlib.Analysis.Normed.Group.Uniform",
+   "status": "exact",
+   "tries": [
+    "elab_error",
+    "exact"
+   ],
+   "text": ": Isometry (β := ℝ) Int.cast",
+   "components": [
+    [
+     "s",
+     "Real"
+    ],
+    [
+     "s",
+     "isometry_intCast"
+    ]
+   ],
+   "display": "Real.isometry_intCast"
+  },
+  {
+   "c": 446016,
+   "name": 4028590,
+   "module": "Mathlib.Topology.MetricSpace.HausdorffDimension",
+   "status": "exact",
+   "tries": [
+    "elab_error",
+    "exact"
+   ],
+   "text": ": dimH (X := ℝ) Set.univ = 1",
+   "components": [
+    [
+     "s",
+     "Real"
+    ],
+    [
+     "s",
+     "dimH_univ"
+    ]
+   ],
+   "display": "Real.dimH_univ"
+  }
+ ],
+ "2": [
+  {
+   "c": 747992,
+   "name": 3641626,
+   "module": "Mathlib.SetTheory.Cardinal.UnivLE",
+   "status": "exact",
+   "tries": [
+    "mismatch",
+    "mismatch",
+    "exact"
+   ],
+   "text": ": UnivLE.{u, v} ∨ UnivLE.{v, u}",
+   "components": [
+    [
+     "s",
+     "univLE_total"
+    ]
+   ],
+   "display": "univLE_total"
+  },
+  {
+   "c": 557107,
+   "name": 2847643,
+   "module": "Mathlib.Logic.UnivLE",
+   "status": "alpha",
+   "tries": [
+    "mismatch",
+    "mismatch",
+    "alpha"
+   ],
+   "text": "[UnivLE.{u, v}] : UnivLE.{u, v + 1}",
+   "components": [
+    [
+     "s",
+     "UnivLE"
+    ],
+    [
+     "s",
+     "succ"
+    ]
+   ],
+   "display": "UnivLE.succ"
+  },
+  {
+   "c": 742872,
+   "name": 1656946,
+   "module": "Mathlib.Logic.Small.Defs",
+   "status": "alpha",
+   "tries": [
+    "mismatch",
+    "mismatch",
+    "alpha"
+   ],
+   "text": "(x₀ : Type v) : Small.{max w v, v} x₀",
+   "components": [
+    [
+     "s",
+     "small_max"
+    ]
+   ],
+   "display": "small_max"
+  },
+  {
+   "c": 742904,
+   "name": 2846833,
+   "module": "Mathlib.Logic.Small.Defs",
+   "status": "exact",
+   "tries": [
+    "mismatch",
+    "mismatch",
+    "exact"
+   ],
+   "text": ": Small.{max (u + 1) v, u + 1} (Type u)",
+   "components": [
+    [
+     "s",
+     "small_type"
+    ]
+   ],
+   "display": "small_type"
+  },
+  {
+   "c": 557108,
+   "name": 2847649,
+   "module": "Mathlib.Logic.UnivLE",
+   "status": "alpha",
+   "tries": [
+    "mismatch",
+    "mismatch",
+    "alpha"
+   ],
+   "text": "[UnivLE.{u, v}] [UnivLE.{v, w}] : UnivLE.{u, w}",
+   "components": [
+    [
+     "s",
+     "UnivLE"
+    ],
+    [
+     "s",
+     "trans"
+    ]
+   ],
+   "display": "UnivLE.trans"
+  },
+  {
+   "c": 56532,
+   "name": 3654727,
+   "module": "Mathlib.SetTheory.Ordinal.Univ",
+   "status": "exact",
+   "tries": [
+    "mismatch",
+    "mismatch",
+    "exact"
+   ],
+   "text": ": Ne.{max (u + 3) (v + 2)} Cardinal.univ.{u, v} 0",
+   "components": [
+    [
+     "s",
+     "Cardinal"
+    ],
+    [
+     "s",
+     "univ_ne_zero"
+    ]
+   ],
+   "display": "Cardinal.univ_ne_zero"
+  }
+ ],
+ "3": [
+  {
+   "c": 740503,
+   "name": 3087285,
+   "module": "Mathlib.NumberTheory.Primorial",
+   "status": "exact",
+   "tries": [
+    "elab_error",
+    "elab_error",
+    "elab_error",
+    "exact"
+   ],
+   "text": ": Eq.{1} ((0 : ℕ)#) (1 : ℕ)",
+   "components": [
+    [
+     "s",
+     "primorial_zero"
+    ]
+   ],
+   "display": "primorial_zero"
+  },
+  {
+   "c": 740502,
+   "name": 3087284,
+   "module": "Mathlib.NumberTheory.Primorial",
+   "status": "exact",
+   "tries": [
+    "elab_error",
+    "elab_error",
+    "elab_error",
+    "exact"
+   ],
+   "text": ": Eq.{1} ((2 : ℕ)#) (2 : ℕ)",
+   "components": [
+    [
+     "s",
+     "primorial_two"
+    ]
+   ],
+   "display": "primorial_two"
+  },
+  {
+   "c": 740499,
+   "name": 3087278,
+   "module": "Mathlib.NumberTheory.Primorial",
+   "status": "exact",
+   "tries": [
+    "elab_error",
+    "elab_error",
+    "elab_error",
+    "exact"
+   ],
+   "text": ": Eq.{1} ((1 : ℕ)#) (1 : ℕ)",
+   "components": [
+    [
+     "s",
+     "primorial_one"
+    ]
+   ],
+   "display": "primorial_one"
+  },
+  {
+   "c": 448260,
+   "name": 1333091,
+   "module": "Mathlib.Data.Real.Basic",
+   "status": "exact",
+   "tries": [
+    "mismatch",
+    "mismatch",
+    "mismatch",
+    "exact"
+   ],
+   "text": ": LT.lt.{0} (0 : ℝ) (1 : ℝ)",
+   "components": [
+    [
+     "s",
+     "Real"
+    ],
+    [
+     "s",
+     "zero_lt_one"
+    ]
+   ],
+   "display": "Real.zero_lt_one"
+  },
+  {
+   "c": 442214,
+   "name": 1520930,
+   "module": "Mathlib.Analysis.RCLike.Basic",
+   "status": "exact",
+   "tries": [
+    "elab_error",
+    "elab_error",
+    "elab_error",
+    "exact"
+   ],
+   "text": ": Eq.{1} RCLike.I.{0} (0 : ℝ)",
+   "components": [
+    [
+     "s",
+     "RCLike"
+    ],
+    [
+     "s",
+     "I_to_real"
+    ]
+   ],
+   "display": "RCLike.I_to_real"
+  },
+  {
+   "c": 412016,
+   "name": 2312414,
+   "module": "Mathlib.Data.PNat.Basic",
+   "status": "exact",
+   "tries": [
+    "mismatch",
+    "mismatch",
+    "mismatch",
+    "exact"
+   ],
+   "text": ": Eq.{1} Bot.bot.{0} (1 : ℕ+)",
+   "components": [
+    [
+     "s",
+     "PNat"
+    ],
+    [
+     "s",
+     "bot_eq_one"
+    ]
+   ],
+   "display": "PNat.bot_eq_one"
+  }
+ ],
+ "4": [
+  {
+   "c": 174694,
+   "name": 2326360,
+   "module": "Mathlib.Data.Real.ENatENNReal",
+   "status": "exact",
+   "tries": [
+    "mismatch",
+    "mismatch",
+    "mismatch",
+    "mismatch",
+    "exact"
+   ],
+   "text": ": Eq.{1} (ENat.toENNReal Top.top.{0}) ∞",
+   "components": [
+    [
+     "s",
+     "ENat"
+    ],
+    [
+     "s",
+     "toENNReal_top"
+    ]
+   ],
+   "display": "ENat.toENNReal_top"
+  },
+  {
+   "c": 400445,
+   "name": 3652598,
+   "module": "Mathlib.SetTheory.Ordinal.Notation",
+   "status": "alpha",
+   "tries": [
+    "elab_error",
+    "elab_error",
+    "elab_error",
+    "elab_error",
+    "alpha"
+   ],
+   "text": "(x₀ : ℕ) : Eq.{2} (ONote.repr (ONote.ofNat x₀)) (Nat.cast.{1} x₀)",
+   "components": [
+    [
+     "s",
+     "ONote"
+    ],
+    [
+     "s",
+     "repr_ofNat"
+    ]
+   ],
+   "display": "ONote.repr_ofNat"
+  },
+  {
+   "c": 570400,
+   "name": 868699,
+   "module": "Mathlib.Data.ZMod.Basic",
+   "status": "alpha",
+   "tries": [
+    "mismatch",
+    "mismatch",
+    "mismatch",
+    "mismatch",
+    "alpha"
+   ],
+   "text": "{x₀ : ℕ} (x₁ : ZMod x₀) : Eq.{1} (Int.cast.{0} (ZMod.cast.{0} x₁)) x₁",
+   "components": [
+    [
+     "s",
+     "ZMod"
+    ],
+    [
+     "s",
+     "intCast_zmod_cast"
+    ]
+   ],
+   "display": "ZMod.intCast_zmod_cast"
+  },
+  {
+   "c": 56161,
+   "name": 3637750,
+   "module": "Mathlib.SetTheory.Cardinal.ENat",
+   "status": "exact",
+   "tries": [
+    "elab_error",
+    "elab_error",
+    "elab_error",
+    "elab_error",
+    "exact"
+   ],
+   "text": ": Eq.{u_1 + 2} (Cardinal.ofENat.{u_1} Top.top.{0}) Cardinal.aleph0.{u_1}",
+   "components": [
+    [
+     "s",
+     "Cardinal"
+    ],
+    [
+     "s",
+     "ofENat_top"
+    ]
+   ],
+   "display": "Cardinal.ofENat_top"
+  },
+  {
+   "c": 400368,
+   "name": 3650587,
+   "module": "Mathlib.SetTheory.Ordinal.Notation",
+   "status": "alpha",
+   "tries": [
+    "elab_error",
+    "elab_error",
+    "elab_error",
+    "elab_error",
+    "alpha"
+   ],
+   "text": ": ∀ (x₀ : ℕ), ONote.NFBelow (ONote.ofNat x₀) (OfNat.ofNat.{1} (nat_lit 1))",
+   "components": [
+    [
+     "s",
+     "ONote"
+    ],
+    [
+     "s",
+     "nfBelow_ofNat"
+    ]
+   ],
+   "display": "ONote.nfBelow_ofNat"
+  },
+  {
+   "c": 39443,
+   "name": 3012308,
+   "module": "Mathlib.NumberTheory.ArithmeticFunction.Defs",
+   "status": "alpha",
+   "tries": [
+    "mismatch",
+    "mismatch",
+    "mismatch",
+    "mismatch",
+    "alpha"
+   ],
+   "text": "(x₀ : ArithmeticFunction.{0} ℤ) :\n  Eq.{1} (ArithmeticFunction.ofInt.{0} x₀) x₀",
+   "components": [
+    [
+     "s",
+     "ArithmeticFunction"
+    ],
+    [
+     "s",
+     "intCoe_int"
+    ]
+   ],
+   "display": "ArithmeticFunction.intCoe_int"
+  }
+ ],
+ "5": [
+  {
+   "c": 569626,
+   "name": 2098411,
+   "module": "Mathlib.Combinatorics.Young.YoungDiagram",
+   "status": "alpha",
+   "tries": [
+    "elab_error",
+    "elab_error",
+    "elab_error",
+    "elab_error",
+    "elab_error",
+    "alpha"
+   ],
+   "text": "(x₀ : Prod.{0, 0} Nat Nat) :\n  Not (Membership.mem.{0, 0} (γ := YoungDiagram) Bot.bot.{0} x₀)",
+   "components": [
+    [
+     "s",
+     "YoungDiagram"
+    ],
+    [
+     "s",
+     "notMem_bot"
+    ]
+   ],
+   "display": "YoungDiagram.notMem_bot"
+  },
+  {
+   "c": 412493,
+   "name": 3656656,
+   "module": "Mathlib.SetTheory.ZFC.PSet",
+   "status": "alpha",
+   "tries": [
+    "elab_error",
+    "elab_error",
+    "elab_error",
+    "elab_error",
+    "elab_error",
+    "alpha"
+   ],
+   "text": "(x₀ : PSet.{u}) :\n  Not (Membership.mem.{u + 1, u + 1} (γ := PSet.{u}) EmptyCollection.emptyCollection.{u + 1} x₀)",
+   "components": [
+    [
+     "s",
+     "PSet"
+    ],
+    [
+     "s",
+     "notMem_empty"
+    ]
+   ],
+   "display": "PSet.notMem_empty"
+  },
+  {
+   "c": 569952,
+   "name": 3655917,
+   "module": "Mathlib.SetTheory.ZFC.Basic",
+   "status": "alpha",
+   "tries": [
+    "elab_error",
+    "elab_error",
+    "elab_error",
+    "elab_error",
+    "elab_error",
+    "alpha"
+   ],
+   "text": "(x₀ : ZFSet.{u}) :\n  Not (Membership.mem.{u + 1, u + 1} (γ := ZFSet.{u}) EmptyCollection.emptyCollection.{u + 1} x₀)",
+   "components": [
+    [
+     "s",
+     "ZFSet"
+    ],
+    [
+     "s",
+     "notMem_empty"
+    ]
+   ],
+   "display": "ZFSet.notMem_empty"
+  },
+  {
+   "c": 136728,
+   "name": 3657705,
+   "module": "Mathlib.SetTheory.ZFC.Class",
+   "status": "alpha",
+   "tries": [
+    "elab_error",
+    "elab_error",
+    "elab_error",
+    "elab_error",
+    "elab_error",
+    "alpha"
+   ],
+   "text": "(x₀ : Class.{u}) :\n  Not (Membership.mem.{u + 1, u + 1} (γ := Class.{u}) EmptyCollection.emptyCollection.{u + 1} x₀)",
+   "components": [
+    [
+     "s",
+     "Class"
+    ],
+    [
+     "s",
+     "notMem_empty"
+    ]
+   ],
+   "display": "Class.notMem_empty"
+  },
+  {
+   "c": 557983,
+   "name": 899084,
+   "module": "Mathlib.Order.UpperLower.CompleteLattice",
+   "status": "alpha",
+   "tries": [
+    "elab_error",
+    "elab_error",
+    "elab_error",
+    "elab_error",
+    "elab_error",
+    "alpha"
+   ],
+   "text": "{x₀ : Type u_1} [LE.{u_1} x₀] {x₁ : x₀} :\n  Not (Membership.mem.{u_1, u_1} (γ := UpperSet.{u_1} x₀) Top.top.{u_1} x₁)",
+   "components": [
+    [
+     "s",
+     "UpperSet"
+    ],
+    [
+     "s",
+     "notMem_top"
+    ]
+   ],
+   "display": "UpperSet.notMem_top"
+  },
+  {
+   "c": 441271,
+   "name": 1966297,
+   "module": "Mathlib.Data.Quot",
+   "status": "alpha",
+   "tries": [
+    "elab_error",
+    "elab_error",
+    "elab_error",
+    "elab_error",
+    "elab_error",
+    "alpha"
+   ],
+   "text": "{x₀ : Sort u_1} {x₁ : Setoid.{u_1} x₀} (x₂ : x₀) :\n  Setoid.r.{u_1} (Quotient.out.{u_1} (Quotient.mk.{u_1} x₁ x₂)) x₂",
+   "components": [
+    [
+     "s",
+     "Quotient"
+    ],
+    [
+     "s",
+     "mk_out"
+    ]
+   ],
+   "display": "Quotient.mk_out"
+  }
+ ],
+ "6": [
+  {
+   "c": 438096,
+   "name": 3774407,
+   "module": "Mathlib.Util.Qq",
+   "status": "alpha",
+   "tries": [
+    "elab_error",
+    "elab_error",
+    "elab_error",
+    "elab_error",
+    "elab_error",
+    "elab_error",
+    "alpha"
+   ],
+   "text": "{x₀ : Lean.Level} {x₁ : Qq.Quoted (Lean.Expr.sort x₀)} {x₂ : Qq.Quoted x₁} :\n  @Qq.QuotedDefEq x₀ x₁ x₂ x₂",
+   "components": [
+    [
+     "s",
+     "Qq"
+    ],
+    [
+     "s",
+     "QuotedDefEq"
+    ],
+    [
+     "s",
+     "rfl"
+    ]
+   ],
+   "display": "Qq.QuotedDefEq.rfl"
+  },
+  {
+   "c": 136730,
+   "name": 3658054,
+   "module": "Mathlib.SetTheory.ZFC.Class",
+   "status": "alpha",
+   "tries": [
+    "elab_error",
+    "elab_error",
+    "elab_error",
+    "elab_error",
+    "elab_error",
+    "elab_error",
+    "alpha"
+   ],
+   "text": "(x₀ : ZFSet.{u}) :\n  Not (@EmptyCollection.emptyCollection.{u + 1} Class.{u} instEmptyCollectionClass.{u} x₀)",
+   "components": [
+    [
+     "s",
+     "Class"
+    ],
+    [
+     "s",
+     "not_empty_hom"
+    ]
+   ],
+   "display": "Class.not_empty_hom"
+  },
+  {
+   "c": 569942,
+   "name": 3655626,
+   "module": "Mathlib.SetTheory.ZFC.Basic",
+   "status": "alpha",
+   "tries": [
+    "mismatch",
+    "mismatch",
+    "mismatch",
+    "mismatch",
+    "mismatch",
+    "mismatch",
+    "alpha"
+   ],
+   "text": "(x₀ : PSet.{u_1}) :\n  @Eq.{u_1 + 2} ZFSet.{u_1} (@Quotient.mk.{u_1 + 2} PSet.{u_1} PSet.setoid.{u_1} x₀)\n    (ZFSet.mk.{u_1} x₀)",
+   "components": [
+    [
+     "s",
+     "ZFSet"
+    ],
+    [
+     "s",
+     "mk_eq"
+    ]
+   ],
+   "display": "ZFSet.mk_eq"
+  },
+  {
+   "c": 566050,
+   "name": 3261963,
+   "module": "Mathlib.Order.WithBot",
+   "status": "alpha",
+   "tries": [
+    "elab_error",
+    "elab_error",
+    "elab_error",
+    "elab_error",
+    "elab_error",
+    "elab_error",
+    "alpha"
+   ],
+   "text": "{x₀ : Type u_1} :\n  @Eq.{u_1 + 1} (Option.{u_1} x₀) (@Option.none.{u_1} x₀)\n    (@Bot.bot.{u_1} (WithBot.{u_1} x₀) (@WithBot.bot.{u_1} x₀))",
+   "components": [
+    [
+     "s",
+     "WithBot"
+    ],
+    [
+     "s",
+     "none_eq_bot"
+    ]
+   ],
+   "display": "WithBot.none_eq_bot"
+  },
+  {
+   "c": 380605,
+   "name": 537819,
+   "module": "Mathlib.Data.Multiset.Defs",
+   "status": "alpha",
+   "tries": [
+    "elab_error",
+    "elab_error",
+    "elab_error",
+    "mismatch",
+    "mismatch",
+    "mismatch",
+    "alpha"
+   ],
+   "text": "{x₀ : Type u_1} (x₁ : List.{u_1} x₀) :\n  @Eq.{u_1 + 1} (Multiset.{u_1} x₀)\n    (@Quotient.mk.{u_1 + 1} (List.{u_1} x₀) (List.isSetoid.{u_1} x₀) x₁)\n    (@Multiset.ofList.{u_1} x₀ x₁)",
+   "components": [
+    [
+     "s",
+     "Multiset"
+    ],
+    [
+     "s",
+     "quot_mk_to_coe"
+    ]
+   ],
+   "display": "Multiset.quot_mk_to_coe"
+  },
+  {
+   "c": 380607,
+   "name": 873424,
+   "module": "Mathlib.Data.Multiset.Defs",
+   "status": "alpha",
+   "tries": [
+    "elab_error",
+    "elab_error",
+    "elab_error",
+    "mismatch",
+    "mismatch",
+    "mismatch",
+    "alpha"
+   ],
+   "text": "{x₀ : Type u_1} (x₁ : List.{u_1} x₀) :\n  @Eq.{u_1 + 1} (Multiset.{u_1} x₀)\n    (@Quot.mk.{u_1 + 1} (List.{u_1} x₀)\n      (@Setoid.r.{u_1 + 1} (List.{u_1} x₀) (List.isSetoid.{u_1} x₀)) x₁)\n    (@Multiset.ofList.{u_1} x₀ x₁)",
+   "components": [
+    [
+     "s",
+     "Multiset"
+    ],
+    [
+     "s",
+     "quot_mk_to_coe''"
+    ]
+   ],
+   "display": "Multiset.quot_mk_to_coe''"
+  }
+ ]
+}

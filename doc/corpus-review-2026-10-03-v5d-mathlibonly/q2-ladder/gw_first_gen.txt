@@ -1,0 +1,6 @@
+constants with an L0 print: 358,070; L0 reads back as the same term: 76.5%
+ancestor occurrences of served statements with an L0 print: 3,708,151; sufficient: 94.5%
+insufficient served statements: 33,340; ancestors each: median 20, mean 25.0
+mu1 = insufficient ancestors per insufficient statement: mean 2.037, median 1, p90 7, share with none 45.7%
+ancestors with no L0 print in this release, per insufficient statement: mean 0.00
+insufficient ancestors by role: instance 50.1%, definition 20.5%, projection 15.1%, inductive 9.6%, class 2.9%, premise 1.3%

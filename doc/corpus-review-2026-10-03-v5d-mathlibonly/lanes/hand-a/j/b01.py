@@ -1,0 +1,55 @@
+# judgments batch 01 — rows read by hand (JUDGED). Format: J(row, stmt, proof, refs, row, classes)
+J(3832,
+  ("minor", "same proposition read at root, but the render prints `associator` for the source's `_root_.associator`; read in namespace AddMonoidHom it resolves to AddMonoidHom.associator, so the row check says mismatch", "((AddMonoidHom.associator x₁) x₂) x₃ = associator x₁ x₂ x₃"),
+  ("ok", "`:= rfl`, identical to source", None),
+  ("ok", "rfl→rfl; statement heads AddMonoidHom.associator / associator (root) correct", None),
+  ("minor", "correctly refused (mismatch); the cause is a namespace-unaware render, the row itself is a one-token rfl simp lemma", None),
+  ["REFUSED-NAMESPACE-SHADOW", "ROW-ONE-TOKEN"])
+J(7840,
+  ("ok", "same proposition; e.trans e.symm printed as AffineEquiv.trans x₅ (AffineEquiv.symm x₅) (no field notation), ≃ᵃ[ ] notation kept", None),
+  ("ok", "`ext x₅.symm_apply_apply` = source with e→x₅", None),
+  ("ok", "ext→AffineEquiv.ext, symm_apply_apply→AffineEquiv.symm_apply_apply (identProj), AffineSpace→AddTorsor (notation) all right", None),
+  ("ok", "short term proof selecting ext + a lemma", None),
+  ["ONE-LEMMA"])
+J(8383,
+  ("ok", "same proposition; omitted section instances correctly absent; scoped μHE[·] notation kept with a span to euclideanHausdorffMeasure", None),
+  ("ok", "identical to source", None),
+  ("ok", "isometry_subtype_coe and .euclideanHausdorffMeasure_image→Isometry.euclideanHausdorffMeasure_image correct", None),
+  ("ok", "one-line term proof that selects the right lemma by dot notation", None),
+  ["ONE-LEMMA"])
+J(9161,
+  ("minor", "faithful (alpha) but L4: every head carries universes, named args (α := …)(F := …)(β := fun (x_scmdb1 : x₁) ↦ x₂), a machine binder x_scmdb1, DFunLike.coe for ⇑; 7 lines for a 1-line source", "Eq.{max (v + 1) (w + 1)} (α := x₁ → x₂) (DFunLike.coe.{max (v + 1) (w + 1), v + 1, w + 1} (F := AlgHom.{u, v, w} x₀ x₁ x₂) (β := fun (x_scmdb1 : x₁) ↦ x₂) …"),
+  ("ok", "`rfl`", None),
+  ("ok", "all heads right (AlgHomClass.toAlgHom, DFunLike.coe, AlgHom, FunLike)", None),
+  ("minor", "one-token rfl coercion lemma", None),
+  ["STMT-HEAVY-RENDER", "STMT-SCMDB-NAME", "ROW-ONE-TOKEN"])
+J(9340,
+  ("minor", "faithful but L3: 14 universe-annotated heads, typed numerals, `→ₐ[R]`/`→ₗ[R]` shown as AlgHom.{…}/LinearMap.{…} (RingHom.id x₀)", "Eq.{max (u_2 + 1) (u_4 + 1)} (WithConv.toConv.{max (u_2 + 1) (u_4 + 1)} (AlgHom.toLinearMap.{u_1, u_4, u_2} …"),
+  ("ok", "`rfl`", None),
+  ("ok", "spans right (WithConv.toConv constructor, WithConv.ofConv projection)", None),
+  ("minor", "one-token rfl", None),
+  ["STMT-HEAVY-RENDER", "ROW-ONE-TOKEN"])
+J(9521,
+  ("minor", "faithful (L1) but pp.analyze noise: (α := …)(β := …) on Function.Bijective, HSMul.hSMul (β := …) for •, `(f.mapKer halg y).2` becomes an ascribed Subtype.property (p := fun (x_scmdb5 : …) ↦ …), machine name x_scmdb5", "(Subtype.property (p := fun (x_scmdb5 : Algebra.Extension.Ring x₄) ↦ x_scmdb5 ∈ Algebra.Extension.ker x₄) …"),
+  ("ok", "12 lines = source with renames (S,T,P,Q,f,halg,H,x,y header; r,e proof-bound); layout intact", None),
+  ("ok", "all 27 constant occurrences checked: dot idents (.of_algebraMap_eq', .mk→Cotangent.mk), identProj fields, notation spans x₇ ⊗ₜ x₈→TensorProduct.tmul and ∘ₗ→LinearMap.comp(+RingHom.id) over whole expressions; nothing spelled uncovered", None),
+  ("ok", "a real 9-step tactic proof (let/have instances, trans, change, rw, simp)", None),
+  ["STMT-HEAVY-RENDER", "STMT-SCMDB-NAME", "NOTATION-SPAN-WIDE"])
+J(10410,
+  ("minor", "render prints `TensorProduct.lid` for the source's `_root_.TensorProduct.lid`; in namespace Algebra.TensorProduct it reads as Algebra.TensorProduct.lid, so the row check says mismatch; also `↑` hides AlgEquiv.toLinearEquiv (no span)", "↑(Algebra.TensorProduct.lid x₀ x₁) = TensorProduct.lid x₀ x₁"),
+  ("ok", "`:= rfl`", None),
+  ("minor", "statement uses AlgEquiv.toLinearEquiv (kernel ref, side 3) behind `↑` with no span", None),
+  ("minor", "correctly refused; a one-token rfl lemma", None),
+  ["REFUSED-NAMESPACE-SHADOW", "ROW-ONE-TOKEN"])
+J(12464,
+  ("ok", "same proposition; full names and no field notation expose the parent projection (𝒰.I₀ → PreZeroHypercover.I₀ (ZeroHypercover.toPreZeroHypercover x₂)), long but readable", None),
+  ("ok", "`LocallyDirected.w x₅` = source (hij→x₅)", None),
+  ("ok", "LocallyDirected.w→AlgebraicGeometry.Scheme.Cover.LocallyDirected.w (a Prop class field: role projection, so the row has 0 premises)", None),
+  ("ok", "one-lemma term proof", None),
+  ["ONE-LEMMA", "STMT-VERBOSE-PROJ"])
+J(14294,
+  ("ok", "same proposition, compact", None),
+  ("ok", "`(iff.mp h₀).1` = source (h→h₀)", None),
+  ("ok", "iff→AlgebraicGeometry.ValuativeCriterion.iff (namespace from the dotted decl name), .mp→Iff.mp, .1→And.left", None),
+  ("ok", "short term proof: select iff, take mp, project", None),
+  ["ONE-LEMMA"])

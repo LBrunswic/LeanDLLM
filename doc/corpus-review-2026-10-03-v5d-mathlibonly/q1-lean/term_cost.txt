@@ -1,0 +1,7 @@
+print_chars  n=185,361 median=199 p90=508 p99=1,866 max=252,880 mean=402.2
+term_tree    n=185,361 median=169 p90=1,281 p99=14,391 max=4,421,593 mean=1,101.6
+term_nodes   n=185,361 median=93 p90=292 p99=754 max=3,934 mean=139.6
+refs_stmt    n=185,361 median=16 p90=39 p99=76 max=215 mean=20.0
+term_tree/print_chars median=0.874 p90=3.693
+statement-side references by role: instance 1,793,195 (48.4%), definition 618,244 (16.7%), inductive 467,348 (12.6%), projection 406,267 (11.0%), class 384,402 (10.4%), constructor 21,475 (0.6%), premise 16,437 (0.4%), recursor 578 (0.0%), quot 195 (0.0%), axiom 10 (0.0%)
+refs_machinery(instance+projection+class) n=185,361 median=10 p90=30 p99=63 max=147 mean=13.9

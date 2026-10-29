@@ -1,0 +1,14 @@
+# row 214979  UniformOnFun.isUniformInducing_pi_restrict  [ok / alpha]  module Mathlib.Topology.UniformSpace.UniformConvergenceTopology
+CHECK record: {"const": 554663, "err": "", "raw": "", "status": "alpha", "t": "check"}
+RENDER record form=stmt level=0 status=alpha tries=[[0, 'alpha']] err=''
+STMT len=204 ↑=2 @=0 ⋯=0 ✝=0 sorry=False «=0 _scmdb=False
+STMT-UNCOVERED identifiers: []
+ALIGN src_lines=4 proof_lines=4 shifted_lines=0 renames={}
+  renames not in `renamed` (header parameters): {}
+  whitespace-only lines in proof: 0
+PROOF-UNCOVERED identifiers (0):
+OCC-NAME flagged (2) of 7 const occs:
+   8-143 'simp_rw [isUniformInducing_iff_uniformSpace, Pi.uniformSpace_eq, UniformSpace.comap_iInf,\n    ← UniformSpace.comap_comap, iInf_subtype]' -> Lean.Meta.Simp.Config.failIfUnchanged  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\n  simp_rw [isUniformInducing_iff_uniformSpace, Pi.uniformSpace_eq, UniformSpace.comap_iInf,\n    ← UniformSpace.comap_comap, iInf_subtype]\n  rfl'»
+   8-143 'simp_rw [isUniformInducing_iff_uniformSpace, Pi.uniformSpace_eq, UniformSpace.comap_iInf,\n    ← UniformSpace.comap_comap, iInf_subtype]' -> Bool.false  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\n  simp_rw [isUniformInducing_iff_uniformSpace, Pi.uniformSpace_eq, UniformSpace.comap_iInf,\n    ← UniformSpace.comap_comap, iInf_subtype]\n  rfl'»
+OVERLAPPING const occ spans: [((8, 143, 'Bool.false'), (8, 143, 'Lean.Meta.Simp.Config.failIfUnchanged')), ((8, 143, 'Lean.Meta.Simp.Config.failIfUnchanged'), (17, 51, 'isUniformInducing_iff_uniformSpace'))]
+PREMISES 14; named by a proof occurrence 5; not named in the text: ['Eq.refl', 'Eq.symm', 'Eq.trans', 'Iff.of_eq', 'congrArg', "congrFun'", 'funext', 'iInf_congr_Prop', 'propext']

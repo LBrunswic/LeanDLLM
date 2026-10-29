@@ -1,0 +1,1016 @@
+{
+ "host": "ladmin-System-Product-Name",
+ "jobs": 20,
+ "maxrss_children_mb": 9586,
+ "maxrss_self_mb": 9586,
+ "render_batches": {
+  "batch00000": {
+   "cap_gb": 12,
+   "maxrss_mb": 9586,
+   "rc": 0,
+   "wall_s": 11.1
+  },
+  "batch00001": {
+   "cap_gb": 12,
+   "maxrss_mb": 9586,
+   "rc": 0,
+   "slow_jobs": [
+    {
+     "form": "sig",
+     "job": "render",
+     "level": 6,
+     "ms": 314390,
+     "name": "CategoryTheory.Bicategory.Prod.fst_mapId_hom",
+     "rungs": [
+      [
+       0,
+       12,
+       480
+      ],
+      [
+       1,
+       3651,
+       14759
+      ],
+      [
+       2,
+       77876,
+       25612
+      ],
+      [
+       3,
+       77456,
+       25612
+      ],
+      [
+       4,
+       77931,
+       25612
+      ],
+      [
+       5,
+       77162,
+       25612
+      ],
+      [
+       6,
+       299,
+       513890
+      ]
+     ],
+     "status": "too_long",
+     "text_chars": 513890,
+     "tries": 7
+    },
+    {
+     "form": "sig",
+     "job": "render",
+     "level": 6,
+     "ms": 313622,
+     "name": "CategoryTheory.Bicategory.Prod.fst_mapId_inv",
+     "rungs": [
+      [
+       0,
+       12,
+       480
+      ],
+      [
+       1,
+       3694,
+       14759
+      ],
+      [
+       2,
+       77829,
+       25612
+      ],
+      [
+       3,
+       77420,
+       25612
+      ],
+      [
+       4,
+       77641,
+       25612
+      ],
+      [
+       5,
+       76724,
+       25612
+      ],
+      [
+       6,
+       298,
+       513890
+      ]
+     ],
+     "status": "too_long",
+     "text_chars": 513890,
+     "tries": 7
+    },
+    {
+     "form": "sig",
+     "job": "render",
+     "level": 6,
+     "ms": 319221,
+     "name": "CategoryTheory.Bicategory.Prod.fst_mapComp_inv",
+     "rungs": [
+      [
+       0,
+       17,
+       545
+      ],
+      [
+       1,
+       4894,
+       18355
+      ],
+      [
+       2,
+       78799,
+       31950
+      ],
+      [
+       3,
+       78525,
+       31950
+      ],
+      [
+       4,
+       78824,
+       31950
+      ],
+      [
+       5,
+       77745,
+       31950
+      ],
+      [
+       6,
+       413,
+       715452
+      ]
+     ],
+     "status": "too_long",
+     "text_chars": 715452,
+     "tries": 7
+    },
+    {
+     "form": "sig",
+     "job": "render",
+     "level": 6,
+     "ms": 319211,
+     "name": "CategoryTheory.Bicategory.Prod.fst_mapComp_hom",
+     "rungs": [
+      [
+       0,
+       22,
+       545
+      ],
+      [
+       1,
+       4921,
+       18355
+      ],
+      [
+       2,
+       78744,
+       31950
+      ],
+      [
+       3,
+       78620,
+       31950
+      ],
+      [
+       4,
+       78759,
+       31950
+      ],
+      [
+       5,
+       77728,
+       31950
+      ],
+      [
+       6,
+       412,
+       715452
+      ]
+     ],
+     "status": "too_long",
+     "text_chars": 715452,
+     "tries": 7
+    },
+    {
+     "form": "sig",
+     "job": "render",
+     "level": 6,
+     "ms": 7090,
+     "name": "CategoryTheory.Bicategory.Prod.sectL_mapId_hom",
+     "rungs": [
+      [
+       0,
+       24,
+       509
+      ],
+      [
+       1,
+       1534,
+       15601
+      ],
+      [
+       2,
+       1235,
+       21298
+      ],
+      [
+       3,
+       1208,
+       21298
+      ],
+      [
+       4,
+       1234,
+       21298
+      ],
+      [
+       5,
+       1303,
+       21298
+      ],
+      [
+       6,
+       550,
+       783985
+      ]
+     ],
+     "status": "too_long",
+     "text_chars": 783985,
+     "tries": 7
+    },
+    {
+     "form": "sig",
+     "job": "render",
+     "level": 6,
+     "ms": 7168,
+     "name": "CategoryTheory.Bicategory.Prod.sectL_mapId_inv",
+     "rungs": [
+      [
+       0,
+       23,
+       509
+      ],
+      [
+       1,
+       1516,
+       15601
+      ],
+      [
+       2,
+       1215,
+       21298
+      ],
+      [
+       3,
+       1235,
+       21298
+      ],
+      [
+       4,
+       1305,
+       21298
+      ],
+      [
+       5,
+       1317,
+       21298
+      ],
+      [
+       6,
+       553,
+       783985
+      ]
+     ],
+     "status": "too_long",
+     "text_chars": 783985,
+     "tries": 7
+    },
+    {
+     "form": "sig",
+     "job": "render",
+     "level": 6,
+     "ms": 4499,
+     "name": "CategoryTheory.Bicategory.Prod.sectL_map\u2082",
+     "rungs": [
+      [
+       0,
+       27,
+       561
+      ],
+      [
+       1,
+       844,
+       9323
+      ],
+      [
+       2,
+       703,
+       13346
+      ],
+      [
+       3,
+       664,
+       13346
+      ],
+      [
+       4,
+       700,
+       13346
+      ],
+      [
+       5,
+       693,
+       13346
+      ],
+      [
+       6,
+       865,
+       243768
+      ]
+     ],
+     "status": "alpha",
+     "text_chars": 243768,
+     "tries": 7
+    },
+    {
+     "form": "sig",
+     "job": "render",
+     "level": 6,
+     "ms": 6917,
+     "name": "CategoryTheory.Bicategory.Prod.sectR_mapId_hom",
+     "rungs": [
+      [
+       0,
+       23,
+       509
+      ],
+      [
+       1,
+       1523,
+       15329
+      ],
+      [
+       2,
+       1228,
+       20692
+      ],
+      [
+       3,
+       1191,
+       20692
+      ],
+      [
+       4,
+       1237,
+       20692
+      ],
+      [
+       5,
+       1214,
+       20692
+      ],
+      [
+       6,
+       497,
+       656845
+      ]
+     ],
+     "status": "too_long",
+     "text_chars": 656845,
+     "tries": 7
+    },
+    {
+     "form": "sig",
+     "job": "render",
+     "level": 6,
+     "ms": 6772,
+     "name": "CategoryTheory.Bicategory.Prod.sectR_mapId_inv",
+     "rungs": [
+      [
+       0,
+       22,
+       509
+      ],
+      [
+       1,
+       1470,
+       15329
+      ],
+      [
+       2,
+       1187,
+       20692
+      ],
+      [
+       3,
+       1217,
+       20692
+      ],
+      [
+       4,
+       1205,
+       20692
+      ],
+      [
+       5,
+       1197,
+       20692
+      ],
+      [
+       6,
+       470,
+       656845
+      ]
+     ],
+     "status": "too_long",
+     "text_chars": 656845,
+     "tries": 7
+    },
+    {
+     "form": "sig",
+     "job": "render",
+     "level": 6,
+     "ms": 4222,
+     "name": "CategoryTheory.Bicategory.Prod.sectR_map\u2082",
+     "rungs": [
+      [
+       0,
+       20,
+       561
+      ],
+      [
+       1,
+       822,
+       9161
+      ],
+      [
+       2,
+       658,
+       13082
+      ],
+      [
+       3,
+       656,
+       13082
+      ],
+      [
+       4,
+       661,
+       13082
+      ],
+      [
+       5,
+       646,
+       13082
+      ],
+      [
+       6,
+       757,
+       205088
+      ]
+     ],
+     "status": "alpha",
+     "text_chars": 205088,
+     "tries": 7
+    },
+    {
+     "form": "sig",
+     "job": "render",
+     "level": 6,
+     "ms": 316686,
+     "name": "CategoryTheory.Bicategory.Prod.snd_mapComp_inv",
+     "rungs": [
+      [
+       0,
+       30,
+       545
+      ],
+      [
+       1,
+       4696,
+       18355
+      ],
+      [
+       2,
+       77969,
+       31950
+      ],
+      [
+       3,
+       77589,
+       31950
+      ],
+      [
+       4,
+       78215,
+       31950
+      ],
+      [
+       5,
+       77748,
+       31950
+      ],
+      [
+       6,
+       433,
+       715452
+      ]
+     ],
+     "status": "too_long",
+     "text_chars": 715452,
+     "tries": 7
+    },
+    {
+     "form": "sig",
+     "job": "render",
+     "level": 6,
+     "ms": 310998,
+     "name": "CategoryTheory.Bicategory.Prod.snd_mapId_hom",
+     "rungs": [
+      [
+       0,
+       16,
+       480
+      ],
+      [
+       1,
+       3538,
+       14759
+      ],
+      [
+       2,
+       76717,
+       25612
+      ],
+      [
+       3,
+       76577,
+       25612
+      ],
+      [
+       4,
+       76881,
+       25612
+      ],
+      [
+       5,
+       76983,
+       25612
+      ],
+      [
+       6,
+       282,
+       513890
+      ]
+     ],
+     "status": "too_long",
+     "text_chars": 513890,
+     "tries": 7
+    },
+    {
+     "form": "sig",
+     "job": "render",
+     "level": 6,
+     "ms": 311133,
+     "name": "CategoryTheory.Bicategory.Prod.snd_mapId_inv",
+     "rungs": [
+      [
+       0,
+       13,
+       480
+      ],
+      [
+       1,
+       3512,
+       14759
+      ],
+      [
+       2,
+       76918,
+       25612
+      ],
+      [
+       3,
+       76489,
+       25612
+      ],
+      [
+       4,
+       77324,
+       25612
+      ],
+      [
+       5,
+       76567,
+       25612
+      ],
+      [
+       6,
+       306,
+       513890
+      ]
+     ],
+     "status": "too_long",
+     "text_chars": 513890,
+     "tries": 7
+    },
+    {
+     "form": "sig",
+     "job": "render",
+     "level": 6,
+     "ms": 317068,
+     "name": "CategoryTheory.Bicategory.Prod.snd_mapComp_hom",
+     "rungs": [
+      [
+       0,
+       17,
+       545
+      ],
+      [
+       1,
+       4517,
+       18355
+      ],
+      [
+       2,
+       77669,
+       31950
+      ],
+      [
+       3,
+       78530,
+       31950
+      ],
+      [
+       4,
+       77969,
+       31950
+      ],
+      [
+       5,
+       77923,
+       31950
+      ],
+      [
+       6,
+       434,
+       715452
+      ]
+     ],
+     "status": "too_long",
+     "text_chars": 715452,
+     "tries": 7
+    },
+    {
+     "form": "sig",
+     "job": "render",
+     "level": 3,
+     "ms": 20101,
+     "name": "_private.Mathlib.CategoryTheory.Galois.EssSurj.0.CategoryTheory.PreGaloisCategory.coconeQuotientDiagDesc",
+     "rungs": [
+      [
+       0,
+       441,
+       830
+      ],
+      [
+       1,
+       9745,
+       1037
+      ],
+      [
+       2,
+       9863,
+       1495
+      ],
+      [
+       3,
+       51,
+       1637
+      ]
+     ],
+     "status": "alpha",
+     "text_chars": 1637,
+     "tries": 4
+    },
+    {
+     "form": "sig",
+     "job": "render",
+     "level": 6,
+     "ms": 5777,
+     "name": "_private.Mathlib.RingTheory.Extension.Cotangent.Basis.0.Algebra.Generators.PresentationOfFreeCotangent.Aux.cotangentEquivProd",
+     "rungs": [
+      [
+       0,
+       85,
+       1001
+      ],
+      [
+       1,
+       760,
+       9797
+      ],
+      [
+       2,
+       733,
+       21052
+      ],
+      [
+       3,
+       733,
+       24388
+      ],
+      [
+       4,
+       745,
+       27416
+      ],
+      [
+       5,
+       741,
+       27416
+      ],
+      [
+       6,
+       1978,
+       3524050
+      ]
+     ],
+     "status": "too_long",
+     "text_chars": 3524050,
+     "tries": 7
+    },
+    {
+     "form": "sig",
+     "job": "render",
+     "level": 3,
+     "ms": 2325,
+     "name": "_private.Mathlib.NumberTheory.NumberField.Ideal.Asymptotics.0.NumberField.Ideal.tendsto_norm_le_and_mk_eq_div_atTop_aux\u2082",
+     "rungs": [
+      [
+       0,
+       96,
+       760
+      ],
+      [
+       1,
+       723,
+       3650
+      ],
+      [
+       2,
+       695,
+       4360
+      ],
+      [
+       3,
+       809,
+       6131
+      ]
+     ],
+     "status": "defeq_inst",
+     "text_chars": 6131,
+     "tries": 4
+    },
+    {
+     "form": "sig",
+     "job": "render",
+     "level": 6,
+     "ms": 1580640,
+     "name": "CategoryTheory.Bicategory.Prod.swap_mapId_hom",
+     "rungs": [
+      [
+       0,
+       23,
+       605
+      ],
+      [
+       1,
+       6777,
+       16261
+      ],
+      [
+       2,
+       393171,
+       30625
+      ],
+      [
+       3,
+       393536,
+       30625
+      ],
+      [
+       4,
+       391881,
+       30625
+      ],
+      [
+       5,
+       394337,
+       30625
+      ],
+      [
+       6,
+       909,
+       1586468
+      ]
+     ],
+     "status": "too_long",
+     "text_chars": 1586468,
+     "tries": 7
+    },
+    {
+     "form": "sig",
+     "job": "render",
+     "level": 6,
+     "ms": 1581419,
+     "name": "CategoryTheory.Bicategory.Prod.swap_mapId_inv",
+     "rungs": [
+      [
+       0,
+       24,
+       605
+      ],
+      [
+       1,
+       6769,
+       16261
+      ],
+      [
+       2,
+       396379,
+       30625
+      ],
+      [
+       3,
+       395152,
+       30625
+      ],
+      [
+       4,
+       389321,
+       30625
+      ],
+      [
+       5,
+       392867,
+       30625
+      ],
+      [
+       6,
+       902,
+       1586468
+      ]
+     ],
+     "status": "too_long",
+     "text_chars": 1586468,
+     "tries": 7
+    },
+    {
+     "form": "sig",
+     "job": "render",
+     "level": 3,
+     "ms": 18585,
+     "name": "_private.Mathlib.CategoryTheory.Galois.EssSurj.0.CategoryTheory.PreGaloisCategory.coconeQuotientDiagIsColimit",
+     "rungs": [
+      [
+       0,
+       143,
+       592
+      ],
+      [
+       1,
+       9226,
+       793
+      ],
+      [
+       2,
+       9181,
+       1121
+      ],
+      [
+       3,
+       34,
+       1263
+      ]
+     ],
+     "status": "alpha",
+     "text_chars": 1263,
+     "tries": 4
+    },
+    {
+     "form": "sig",
+     "job": "render",
+     "level": 6,
+     "ms": 32374,
+     "name": "_private.Mathlib.Condensed.Light.Sequence.0.InternalProjectivityProof.cocone_\u03b9_app",
+     "rungs": [
+      [
+       0,
+       889,
+       8367
+      ],
+      [
+       1,
+       4628,
+       14283
+      ],
+      [
+       2,
+       3786,
+       16899
+      ],
+      [
+       3,
+       3791,
+       17693
+      ],
+      [
+       4,
+       3890,
+       18051
+      ],
+      [
+       5,
+       3890,
+       18159
+      ],
+      [
+       6,
+       11499,
+       24007223
+      ]
+     ],
+     "status": "too_long",
+     "text_chars": 24007223,
+     "tries": 7
+    },
+    {
+     "form": "sig",
+     "job": "render",
+     "level": 6,
+     "ms": 17133,
+     "name": "_private.Mathlib.NumberTheory.NumberField.Ideal.KummerDedekind.0.NumberField.Ideal.primesOverSpanEquivMonicFactorsModAux",
+     "rungs": [
+      [
+       0,
+       159,
+       373
+      ],
+      [
+       1,
+       8012,
+       1668
+      ],
+      [
+       2,
+       8093,
+       2423
+      ],
+      [
+       3,
+       234,
+       2501
+      ],
+      [
+       4,
+       242,
+       2585
+      ],
+      [
+       5,
+       237,
+       2764
+      ],
+      [
+       6,
+       156,
+       35788
+      ]
+     ],
+     "status": "alpha",
+     "text_chars": 35788,
+     "tries": 7
+    }
+   ],
+   "wall_s": 2263.4
+  }
+ },
+ "render_retried": [],
+ "render_slice": "scmdv5dml.slice",
+ "render_wall_s": 2263.6,
+ "resumed": false,
+ "wall_s": 2286.7
+}

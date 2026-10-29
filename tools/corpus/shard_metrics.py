@@ -39,6 +39,40 @@ U16_MAX = 65535
 _PTR_COLUMNS = ("n_prem_uses", "n_prem_uses_distinct", "n_gold_unpointed")
 
 
+def _distinct_slots(off, ids, V, n, np):
+    """Distinct pointed-at slots per row of one ragged array (pointers are `>= V`)."""
+    isptr = ids >= V
+    where = np.flatnonzero(isptr)
+    slots = ids[where] - V
+    rowof = np.searchsorted(off, where, side="right") - 1
+    return where, slots, rowof
+
+
+def _gold_pointed(r, n, np):
+    """Distinct slots pointed at by the proof OR the target, per row (corpus_v5c, ruling 2).
+
+    On a target-pointer shard a slot only the statement names is pointed in the TARGET, so a gold
+    slot is unpointed only if neither array points at it. Exactly the proof's own count on every
+    older shard, whose target carries no pointer."""
+    V = int(r.manifest.geometry.vocab_size)
+    rows, slots = [], []
+    for arr in ("proof", "target"):
+        off = np.asarray(r._o[arr], dtype=np.int64)
+        ids = np.asarray(r._a[arr], dtype=np.int64)
+        _w, sl, ro = _distinct_slots(off, ids, V, n, np)
+        rows.append(ro)
+        slots.append(sl)
+    ro, sl = np.concatenate(rows), np.concatenate(slots)
+    out = np.zeros(n, dtype=np.int64)
+    if ro.size:
+        order = np.lexsort((sl, ro))
+        rs, ss = ro[order], sl[order]
+        first = np.ones(rs.size, dtype=bool)
+        first[1:] = (rs[1:] != rs[:-1]) | (ss[1:] != ss[:-1])
+        np.add.at(out, rs[first], 1)
+    return out
+
+
 def _pointer_columns(r, n, np):
     """`n_prem_uses`, `n_prem_uses_distinct`, `n_gold_unpointed` in one vectorised pass.
 
@@ -79,6 +113,38 @@ def _load_atlas(d, np, json, Path):
     return cols, names, tabs, meta
 
 
+def _write_refs(con, occ_path, acols, anames, atabs) -> tuple[int, int]:
+    """The `ref` table: `(module, full_name)` -> `decl_ord` through the atlas's own columns (unique
+    within a module's environment), then every proof and statement reference of that declaration.
+    A line whose declaration the atlas does not hold is counted, not guessed at."""
+    from scmd.data.corpus_db import write_ref_table
+    modtab = atabs.get("module") or []
+    key = {}
+    for i, nm in enumerate(anames):
+        mi = int(acols["module"][i])
+        key[(modtab[mi] if 0 <= mi < len(modtab) else "", nm)] = int(acols["decl_ord"][i])
+    miss = [0]
+
+    def rows():
+        with occ_path.open(encoding="utf-8") as fh:
+            for line in fh:
+                r = json.loads(line)
+                d = key.get((r["mod"], r["n"]))
+                if d is None:
+                    miss[0] += 1
+                    continue
+                skip = set(r.get("proof_cont") or ()) | set(r.get("proof_label") or ())
+                for i, (a, b, c) in enumerate(r.get("refs") or ()):
+                    yield (d, c, "proof", int(a), int(b), int(i not in skip), "ilean")
+                s_skip = set(r.get("stmt_cont") or ())
+                # statement refs in RAW stmt_source coordinates, with their own first-piece flags
+                for i, (a, b, c) in enumerate(r.get("stmt_refs_raw") or ()):
+                    yield (d, c, "statement", int(a), int(b), int(i not in s_skip), "ilean")
+
+    n = write_ref_table(con, rows())
+    return n, miss[0]
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -92,6 +158,13 @@ def main() -> int:
                     help="`exact` uses the shard's own `prov` ordinals and refuses without them; "
                          "`name` is the NAMED DEGRADATION for a pre-prov shard and is wrong on "
                          "every duplicated name (995 of them over 3,100 rows on corpus_v5b)")
+    ap.add_argument("--literal-counts", default="",
+                    help="`cited_outside_base.py --row-counts` output (.npy, one uint16 per shard "
+                         "row): joined as `n_literal_outside_base`. Without it the column is -1")
+    ap.add_argument("--refs", default="",
+                    help="occurrences.jsonl (tools/corpus/ilean_occurrences.py): with --export "
+                         "sqlite, write the documented `ref` table — every resolved reference, keyed "
+                         "by decl_ord (corpus_v5c, Article 12)")
     ap.add_argument("--export", default="none", choices=("none", "sqlite", "csv"),
                     help="ad-hoc query surface beside the arrays")
     args = ap.parse_args()
@@ -131,8 +204,9 @@ def main() -> int:
     uses, distinct = _pointer_columns(r, n, np)
     cols["n_prem_uses"][:] = np.minimum(uses, U16_MAX)
     cols["n_prem_uses_distinct"][:] = np.minimum(distinct, U16_MAX)
+    # unpointed = gold slots neither the proof nor the target points at (`_gold_pointed`)
     cols["n_gold_unpointed"][:] = np.minimum(
-        np.maximum(np.diff(off["premise_len"]) - distinct, 0), U16_MAX)
+        np.maximum(np.diff(off["premise_len"]) - _gold_pointed(r, n, np), 0), U16_MAX)
 
     out = Path(args.out) if args.out else shard / "metrics.u16"
     np.stack([cols[c] for c in COLUMNS], axis=1).astype("<u2").tofile(out)
@@ -208,6 +282,15 @@ def main() -> int:
         joined[name] = v
     joined["join_mode"] = join_mode
     joined["atlas_row"] = src
+    # corpus_v5c: the shard-level audit, computed by a tool that needs a name table and the
+    # tokenizer (which this one does not), so it arrives as an input. -1, never 0, when absent.
+    lit = np.full(n, -1, dtype=np.int64)
+    if args.literal_counts:
+        lc = np.load(args.literal_counts)
+        if lc.shape != (n,):
+            raise SystemExit(f"REFUSED: --literal-counts has shape {lc.shape}, the shard {n} rows")
+        lit[:] = lc.astype(np.int64)
+    joined["n_literal_outside_base"] = lit
     for c in COLUMNS:
         joined[c] = cols[c].astype(np.int64)
 
@@ -310,6 +393,10 @@ def main() -> int:
                   "complexity_index": None, "absent": ajson["absent"],
                   "written_by": "tools/corpus/shard_metrics.py", "git_head": head or None, "git_dirty": dirty,
                   "exported_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())})
+        if args.refs:
+            n_ref, n_miss = _write_refs(con, Path(args.refs), acols, anames, atabs)
+            print(f"ref: {n_ref} references; {n_miss} occurrences lines with no atlas row",
+                  flush=True)
         con.close()
         print(f"export: {dbp} ({dbp.stat().st_size / 1e6:.1f} MB)")
     elif args.export == "csv":

@@ -28,6 +28,8 @@ Written by `tools/corpus/shard_metrics.py --shard <shard> --atlas <atlas> --join
 | `_lookup` | every dictionary: `(column_name, code, value)` |
 | `_groups`, `_readme`, `_examples` | groups, conventions, worked queries |
 | `_meta` | this database's provenance: corpus_id, hashes, geometry, join witness |
+| `ref` | (corpus_v5c on) one row per resolved reference in a statement or gold proof — below |
+| `_ref_columns` | the `ref` table's column documentation |
 
 ## `identity` — Which example this is, and how it was joined to its declaration.
 
@@ -164,6 +166,11 @@ Written by `tools/corpus/shard_metrics.py --shard <shard> --atlas <atlas> --join
 | `n_charged_thm` | count | Charged premises that are theorems. | no tactic spans to read a charge from — a term-mode proof (`charge_basis = 0`; 164,651 rows on corpus_v5b) |
 | `n_thm_outside_base` | count | Charged theorems NOT in BASE — the sharper reading of `n_charged_outside_base`. | no tactic spans to read a charge from — a term-mode proof (`charge_basis = 0`; 164,651 rows on corpus_v5b) |
 | `n_thm_outside_base_manual` | count | The same, charged by NON-automation spans only (a `simp`/`aesop` step charges its whole default set, which is ambient). The sharpest rung: a theorem missing here is a defect of the extraction. | no tactic spans to read a charge from — a term-mode proof (`charge_basis = 0`; 164,651 rows on corpus_v5b) |
+| `n_resolved_outside_base` | count | Premise-universe constants the proof names (re-resolved offline under the name table's boundary, `scmd.data.premise_audit`) that the recorded BASE does not carry — each one reaches the model as spelled-out vocabulary, never a pointer. Lexer-based: the FLT class is exact on hand-check, the Mathlib class about half noise. | no `deps.jsonl` record for this declaration (on corpus_v5b: 24,659 rows, essentially the `instance` declarations) — NOT an empty BASE |
+| `n_resolved_outside_base_flt` | count | The same, restricted to FLT `Theorems.*`/`Definitions.*` constants — the class corpus_v5b's deps resolution classified ambient (it ran under `(Mathlib., P2M.)`). | no `deps.jsonl` record for this declaration (on corpus_v5b: 24,659 rows, essentially the `instance` declarations) — NOT an empty BASE |
+| `n_private_cited` | count | Same-module private helpers the proof cites. M1's resolver sends them to ambient, so none is in BASE unless patched. | no `deps.jsonl` record for this declaration (on corpus_v5b: 24,659 rows, essentially the `instance` declarations) — NOT an empty BASE |
+| `has_patch` | bool | The deps record was extended by `tools/corpus/deps_patch.py` (corpus_v5c's repair). | — |
+| `n_literal_outside_base` | count | Distinct premise-universe names still WRITTEN in the shard's proof — what the model is actually shown (`tools/corpus/cited_outside_base.py --row-counts`). A LOWER bound: a shard row carries no `open` list. | the export was run without `--literal-counts` |
 
 ## `splits` — Which side of each held-out split the row is on.
 
@@ -184,6 +191,20 @@ Written by `tools/corpus/shard_metrics.py --shard <shard> --atlas <atlas> --join
 | `topic_s` | text | `topic` decoded to its string. | — |
 | `subject_s` | text | `subject` decoded to its string. | — |
 | `solution_key_s` | text | `solution_key` decoded to its string. | — |
+
+## `ref` — every resolved reference (corpus_v5c, Article 12)
+
+Written by `shard_metrics.py --export sqlite --refs <occurrences.jsonl>`. One row per identifier Lean's elaborator resolved in a statement or gold proof; keyed by `decl_ord`, never by name.
+
+| column | type | meaning |
+|---|---|---|
+| `decl_ord` | INTEGER | The citing declaration: its index among all declarations of records.jsonl (join to `rows.decl_ord`, or to the atlas). |
+| `const` | TEXT | The constant referenced, demangled (a private helper under its user name). |
+| `where` | TEXT | `statement` or `proof`. |
+| `char_start` | INTEGER | Codepoint offset of the reference: into `proof_source` for a proof reference, into `stmt_source` for a statement reference. |
+| `char_end` | INTEGER | End offset, exclusive, in the same coordinates. |
+| `first_piece` | INTEGER | 1 if the reference is a WRITTEN name's first piece — what depth-1 BASE is built from; 0 for field notation after a `.` or a case-alternative label. |
+| `source` | TEXT | `ilean` (the elaborator's resolution of the source); `kernel` is reserved for the declaration base's kernel-term surplus. |
 
 ## Codes
 
@@ -251,6 +272,12 @@ Written by `tools/corpus/shard_metrics.py --shard <shard> --atlas <atlas> --join
 Every `bool` column is `0` = no, `1` = yes.
 
 ## Worked queries
+
+**Rows citing a premise outside BASE, by library (the corpus_v5b defect; skipping -1)**
+
+```sql
+SELECT library_s, COUNT(*) AS n, SUM(n_resolved_outside_base > 0) AS outside, SUM(n_resolved_outside_base_flt > 0) AS flt, SUM(n_private_cited > 0) AS private FROM rows WHERE n_resolved_outside_base >= 0 GROUP BY 1
+```
 
 **Rows per library and role**
 

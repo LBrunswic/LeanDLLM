@@ -1,0 +1,292 @@
+{
+ "occurrences": 433,
+ "rows": 320,
+ "rows_emitted": 215,
+ "by_shape": {
+  "simp_erase": 277,
+  "minus": 153,
+  "named_arg": 3
+ },
+ "examples": [
+  {
+   "row": 143922,
+   "reason": "target_over_lt",
+   "const": "ModuleCat.hom_comp",
+   "shape": "simp_erase",
+   "ctx": "           \n  simp [toKernelSubobject, -⟦hom_comp⟧, ← CategoryTheory.comp_a"
+  },
+  {
+   "row": 58471,
+   "reason": "emitted",
+   "const": "Finset.cons_eq_insert",
+   "shape": "simp_erase",
+   "ctx": "cons_Ioo (pow_pos h₀.pos _)]\n    simp [-⟦cons_eq_insert⟧, add_assoc]\n  _ = _ := b"
+  },
+  {
+   "row": 1299,
+   "reason": "emitted",
+   "const": "AddChar.neg_apply",
+   "shape": "simp_erase",
+   "ctx": ":= by\n  cases x₂ <;> simp [-⟦neg_apply⟧, neg_apply']"
+  },
+  {
+   "row": 203865,
+   "reason": "emitted",
+   "const": "Subgroup.subset_closure",
+   "shape": "simp_erase",
+   "ctx": ":= by\n  simpa [-⟦subset_closure⟧] using subset_closure (k"
+  },
+  {
+   "row": 48701,
+   "reason": "emitted",
+   "const": "DerivedCategory.Q_obj_single_obj",
+   "shape": "simp_erase",
+   "ctx": "uiv_mkInv, SmallHom.equiv_mk]\n  dsimp [-⟦Q_obj_single_obj⟧, singleδ, triangleOfSESδ"
+  },
+  {
+   "row": 100084,
+   "reason": "target_over_lt",
+   "const": "HomologicalComplex.homotopyCofiber.inr_XIsoBiprod_inv",
+   "shape": "simp_erase",
+   "ctx": "btain rfl := x₂.next_eq' h₀\n    simpa [-⟦inr_XIsoBiprod_inv⟧, -inr_XIsoBiprod_inv_ass"
+  },
+  {
+   "row": 100084,
+   "reason": "target_over_lt",
+   "const": "HomologicalComplex.homotopyCofiber.inr_XIsoBiprod_inv_assoc",
+   "shape": "simp_erase",
+   "ctx": "eq' h₀\n    simpa [-inr_XIsoBiprod_inv, -⟦inr_XIsoBiprod_inv_assoc⟧, inrX, dif_pos h₀] using"
+  },
+  {
+   "row": 116524,
+   "reason": "emitted",
+   "const": "Set.mem_Ioo",
+   "shape": "simp_erase",
+   "ctx": "x₇.biSup_comp (Ioo x₅ x₆)]\n  simp [x₇, -⟦mem_Ioo⟧]"
+  },
+  {
+   "row": 222186,
+   "reason": "emitted",
+   "const": "ZSpan.floor",
+   "shape": "minus",
+   "ctx": "\n  cases nonempty_fintype x₁\n  refine ⟨-⟦floor⟧ x₃ x₄, ?_, fun x₇ h₀ => "
+  },
+  {
+   "row": 222186,
+   "reason": "emitted",
+   "const": "ZSpan.floor",
+   "shape": "minus",
+   "ctx": " exact (vadd_mem_fundamentalDomain x₃ (-⟦floor⟧ x₃ x₄) x₄).mpr rfl\n  · e"
+  },
+  {
+   "row": 150171,
+   "reason": "emitted",
+   "const": "MvPolynomial.mul_monomial_mem_coeffsIn",
+   "shape": "simp_erase",
+   "ctx": ":= by\n  simpa [-⟦mul_monomial_mem_coeffsIn⟧] using! mul_monomial_mem"
+  },
+  {
+   "row": 222644,
+   "reason": "emitted",
+   "const": "MvPolynomial.isEmptyRingEquiv_apply",
+   "shape": "minus",
+   "ctx": "yRingEquiv x₁ PEmpty).injective,\n      -⟦isEmptyRingEquiv_apply⟧, isEmptyRingEquiv_eq_coe"
+  },
+  {
+   "row": 149642,
+   "reason": "emitted",
+   "const": "MvPolynomial.renameEquiv_apply",
+   "shape": "simp_erase",
+   "ctx": " [Polynomial.natDegree_mul] <;> simpa [-⟦renameEquiv_apply⟧, EmbeddingLike.map_eq_ze"
+  },
+  {
+   "row": 55338,
+   "reason": "emitted",
+   "const": "CauSeq.lim",
+   "shape": "minus",
+   "ctx": "nst\n    (show LimZero (-x₃ - const x₂ (-⟦lim⟧ x₃)) by\n      rw [const_"
+  },
+  {
+   "row": 105156,
+   "reason": "emitted",
+   "const": "Int.floor_add_fract",
+   "shape": "simp_erase",
+   "ctx": "₁ => rw [← floor_add_fract x₁]\n  simp [-⟦floor_add_fract⟧]"
+  },
+  {
+   "row": 146308,
+   "reason": "emitted",
+   "const": "MulAction.mem_stabilizer_iff",
+   "shape": "simp_erase",
+   "ctx": "o Finset x₁ using h₀\n  classical simp [-⟦mem_stabilizer_iff⟧, mem_stabilizer_finset']"
+  },
+  {
+   "row": 167964,
+   "reason": "emitted",
+   "const": "Polynomial.erase",
+   "shape": "minus",
+   "ctx": "₂) = degree (erase (natDegree x₂) x₁ + -⟦erase⟧ (natDegree x₂) x₂) := by"
+  },
+  {
+   "row": 69808,
+   "reason": "emitted",
+   "const": "Derivation.compAEval_apply",
+   "shape": "simp_erase",
+   "ctx": "al x₃ x₅) := rfl\n    _ = _ := by simp [-⟦compAEval_apply⟧, compAEval_eq]"
+  },
+  {
+   "row": 169203,
+   "reason": "emitted",
+   "const": "Polynomial.X",
+   "shape": "minus",
+   "ctx": ":=\n  eval₂_mul_noncomm C (-⟦X⟧) fun _ ↦ Commute.symm (c"
+  },
+  {
+   "row": 115424,
+   "reason": "emitted",
+   "const": "LaurentPolynomial.single_eq_C_mul_T",
+   "shape": "simp_erase",
+   "ctx": ":= by\n  simp [smeval, -⟦single_eq_C_mul_T⟧]"
+  },
+  {
+   "row": 115433,
+   "reason": "emitted",
+   "const": "LaurentPolynomial.single_eq_C_mul_T",
+   "shape": "simp_erase",
+   "ctx": "using hn\n    simp [toFinsupp_monomial, -⟦single_eq_C_mul_T⟧]\n  · ext x₃\n    have : x"
+  },
+  {
+   "row": 115433,
+   "reason": "emitted",
+   "const": "LaurentPolynomial.single_eq_C_mul_T",
+   "shape": "simp_erase",
+   "ctx": "    have : x₃ ≠ x₁ := by lia\n    simp [-⟦single_eq_C_mul_T⟧, single_eq_of_ne this]"
+  },
+  {
+   "row": 167001,
+   "reason": "emitted",
+   "const": "Polynomial.X",
+   "shape": "minus",
+   "ctx": "lc\n    ((-1) ^ x₁.natDegree * x₁.comp (-⟦X⟧)).leadingCoeff =\n       "
+  },
+  {
+   "row": 167001,
+   "reason": "emitted",
+   "const": "Polynomial.X",
+   "shape": "minus",
+   "ctx": "(-X)).leadingCoeff =\n        (x₁.comp (-⟦X⟧) * C ((-1) ^ x₁.natDegre"
+  },
+  {
+   "row": 168656,
+   "reason": "emitted",
+   "const": "Polynomial.C",
+   "shape": "minus",
+   "ctx": ":=\n  ⟨-⟦C⟧ h₀.unit⁻¹.val, C h₀.unit"
+  },
+  {
+   "row": 170009,
+   "reason": "proof_over_ly",
+   "const": "Polynomial.leadingCoeff_mul",
+   "shape": "simp_erase",
+   "ctx": " ((X - C x₂) * x₁) := by\n        simp [-⟦leadingCoeff_mul⟧, ← sign_ne_zero,\n       "
+  },
+  {
+   "row": 87311,
+   "reason": "emitted",
+   "const": "Function.Periodic",
+   "shape": "simp_erase",
+   "ctx": "oList.map x₄).periodic_prod (by simpa [-⟦Periodic⟧])"
+  },
+  {
+   "row": 11389,
+   "reason": "emitted",
+   "const": "Classical.not_not",
+   "shape": "simp_erase",
+   "ctx": " simpa [← h₀.fromSpec_image_basicOpen, -⟦not_not⟧] using! this\n  simp_rw ["
+  },
+  {
+   "row": 218482,
+   "reason": "emitted",
+   "const": "WeierstrassCurve.Jacobian.Y_sub_Y_add_Y_sub_negY",
+   "shape": "minus",
+   "ctx": "    linear_combination (norm := ring1) -⟦Y_sub_Y_add_Y_sub_negY⟧ h₁ + h₂ + h₃"
+  },
+  {
+   "row": 218523,
+   "reason": "emitted",
+   "const": "WeierstrassCurve.Jacobian.negAddY_of_X_eq'",
+   "shape": "minus",
+   "ctx": "negY_eq, addZ_of_X_eq h₂]; ring1))\n    -⟦negAddY_of_X_eq'⟧ h₀ h₁ h₂"
+  },
+  {
+   "row": 218747,
+   "reason": "emitted",
+   "const": "WeierstrassCurve.Projective.Y_sub_Y_add_Y_sub_negY",
+   "shape": "minus",
+   "ctx": "    linear_combination (norm := ring1) -⟦Y_sub_Y_add_Y_sub_negY⟧ h₁ + h₂ + h₃"
+  },
+  {
+   "row": 218857,
+   "reason": "emitted",
+   "const": "WeierstrassCurve.Projective.negDblY_of_Y_eq'",
+   "shape": "minus",
+   "ctx": "    dblZ_of_Y_eq h₂ h₃ h₄ h₅]; ring1)) -⟦negDblY_of_Y_eq'⟧ h₀ h₂ h₃ h₄ h₅"
+  },
+  {
+   "row": 12959,
+   "reason": "target_over_lt",
+   "const": "AlgebraicGeometry.Scheme.mem_zeroLocus_iff",
+   "shape": "simp_erase",
+   "ctx": ":= by\n  simpa [-⟦mem_zeroLocus_iff⟧, h₀] using congr(x₂ ∈ $("
+  },
+  {
+   "row": 11595,
+   "reason": "emitted",
+   "const": "AlgebraicGeometry.IsOpenImmersion.ΓIso_inv",
+   "shape": "simp_erase",
+   "ctx": ":= by\n  rw [← map_ΓIso_inv]\n  simp [-⟦ΓIso_inv⟧]"
+  },
+  {
+   "row": 12553,
+   "reason": "gold_unrenderable",
+   "const": "AlgebraicGeometry.Scheme.Hom.comp_appLE",
+   "shape": "simp_erase",
+   "ctx": "o_hom, app_eq_appLE, appLE_comp_appLE, -⟦comp_appLE⟧]"
+  },
+  {
+   "row": 15553,
+   "reason": "emitted",
+   "const": "AlgebraicTopology.NormalizedMooreComplex.objD",
+   "shape": "simp_erase",
+   "ctx": ":= by\n  simp [-⟦objD⟧, -obj_X]"
+  },
+  {
+   "row": 15553,
+   "reason": "emitted",
+   "const": "AlgebraicTopology.NormalizedMooreComplex.obj_X",
+   "shape": "simp_erase",
+   "ctx": ":= by\n  simp [-objD, -⟦obj_X⟧]"
+  },
+  {
+   "row": 187309,
+   "reason": "target_over_lt",
+   "const": "SSet.ιChainComplex_toNormalizedChainComplex_f",
+   "shape": "minus",
+   "ctx": "hainComplex, Preadditive.sum_comp,\n    -⟦ιChainComplex_toNormalizedChainComplex_f⟧]"
+  },
+  {
+   "row": 164530,
+   "reason": "emitted",
+   "const": "CategoryTheory.nerve_obj",
+   "shape": "simp_erase",
+   "ctx": "tructor\n  · rintro ⟨x₂, rfl⟩\n    simp [-⟦nerve_obj⟧, nerve.σ_obj]\n  · intro "
+  },
+  {
+   "row": 20960,
+   "reason": "emitted",
+   "const": "Set.mem_Icc",
+   "shape": "simp_erase",
+   "ctx": ":= by\n  ext\n  simp [-⟦mem_Icc⟧, inr_mem_Icc_iff_norm_le"
+  }
+ ]
+}

@@ -1,0 +1,289 @@
+{
+ "accounting_identity": {
+  "database_rows": 254161,
+  "holds": true,
+  "refusals": 96165,
+  "view_rows": 157996
+ },
+ "bad": {
+  "decode_kind": [
+   [
+    326,
+    "proof",
+    "field_notation",
+    "_root_.abs x₂ • x₁⌋._root_.Int.natAbs : "
+   ],
+   [
+    326,
+    "proof",
+    "field_notation",
+    "_root_.abs x₂ • x₁⌋._root_.Int.natAbs :="
+   ],
+   [
+    16942,
+    "proof",
+    "field_notation",
+    "ne ⟨⟨x₁.val 1, x₁⁻¹._root_.Units.val 1, "
+   ],
+   [
+    31019,
+    "proof",
+    "term",
+    "dIsoPullback x₃ x₃).inv)] at h₀\n  intro "
+   ],
+   [
+    57763,
+    "proof",
+    "field_notation",
+    ": x₁ ∈ x₂, h₄ : x₂ᶜ._root_.Set.Finite⟩\n "
+   ],
+   [
+    59256,
+    "proof",
+    "field_notation",
+    "mpl\n    refine ⟨x₄ᶜ._root_.Set.indicator"
+   ],
+   [
+    65933,
+    "proof",
+    "field_notation",
+    "y\n  simpa using x₃†._root_.ContinuousLin"
+   ],
+   [
+    72223,
+    "proof",
+    "field_notation",
+    "n x₅ x₆ ↦ h₀ x₅ (↑ⁿ._root_.OrderMonoidIs"
+   ],
+   [
+    74119,
+    "proof",
+    "field_notation",
+    "(h₁ ▸ h₀.ne : 0 ≠ ∞._root_.ENNReal.toRea"
+   ],
+   [
+    75681,
+    "proof",
+    "field_notation",
+    "v.Perm.support x₄)ᶜ._root_.Finset.card f"
+   ],
+   [
+    75700,
+    "proof",
+    "field_notation",
+    "e : 1 < x₂.supportᶜ._root_.Finset.card :"
+   ],
+   [
+    75758,
+    "proof",
+    "field_notation",
+    "uiv.Perm x₀ => x₂⁻¹._root_.Equiv.Perm.cy"
+   ],
+   [
+    75851,
+    "proof",
+    "field_notation",
+    "hotomy x₁.ncard x₁ᶜ._root_.Set.ncard\n  ·"
+   ],
+   [
+    76027,
+    "proof",
+    "field_notation",
+    "em_finPairsLT, x₁⁻¹._root_.Equiv.injecti"
+   ],
+   [
+    77819,
+    "proof",
+    "field_notation",
+    "em, ← x₃.directionᗮ._root_.Submodule.add"
+   ],
+   [
+    78471,
+    "proof",
+    "field_notation",
+    " x₄ x₅ → x₄ (x₅⟮x₇⟯._root_.IntermediateF"
+   ],
+   [
+    78475,
+    "proof",
+    "field_notation",
+    "   exact x₀⟮x₃.val⟯._root_.IntermediateF"
+   ],
+   [
+    78520,
+    "proof",
+    "field_notation",
+    "x₀ x₁ <| x₀⟮x₂, x₃⟯._root_.IntermediateF"
+   ],
+   [
+    78521,
+    "proof",
+    "field_notation",
+    "ble x₀ x₁ <| x₀⟮x₂⟯._root_.IntermediateF"
+   ],
+   [
+    78522,
+    "proof",
+    "field_notation",
+    "x₀ x₁ <| x₀⟮x₂, x₃⟯._root_.IntermediateF"
+   ]
+  ],
+  "pointer": [
+   [
+    71540,
+    "proof",
+    {
+     "169195": 1
+    },
+    {}
+   ],
+   [
+    92150,
+    "proof",
+    {
+     "400536": 1
+    },
+    {}
+   ],
+   [
+    112434,
+    "proof",
+    {
+     "400536": 1
+    },
+    {}
+   ],
+   [
+    193189,
+    "proof",
+    {
+     "38240": 1,
+     "38241": 1
+    },
+    {}
+   ],
+   [
+    197475,
+    "proof",
+    {
+     "338164": 1
+    },
+    {}
+   ],
+   [
+    223792,
+    "proof",
+    {
+     "392774": 1
+    },
+    {}
+   ],
+   [
+    227341,
+    "proof",
+    {
+     "176052": 1
+    },
+    {}
+   ],
+   [
+    234804,
+    "proof",
+    {
+     "218786": 1,
+     "218802": 1
+    },
+    {}
+   ],
+   [
+    244394,
+    "proof",
+    {
+     "176039": 2
+    },
+    {}
+   ]
+  ]
+ },
+ "collapsed_concepts_per_row": {
+  "mean": 0.613408,
+  "n_rows": 157996,
+  "rows_with_any": 42060
+ },
+ "database_id": "258bae4d0f4e1d057e86bbacedf579c0f75c05ba05e2ff64134e086686c11316",
+ "decode_kind_agreement": {
+  "agree": 1589749,
+  "disagree": 147
+ },
+ "denoting_spans_written_as_text": {
+  "field_notation": 11,
+  "leading_dot": 1
+ },
+ "depth1_in_base_frac": 1.0,
+ "gold_slot_universe_equal_frac": 1.0,
+ "machine_generated_proof_token_frac": 0.0,
+ "n_rows": 157996,
+ "pointer_mismatch_rows": 9,
+ "pointer_without_reference": 0,
+ "reference_token_violations": 1334348,
+ "reference_without_pointer": 12,
+ "refusals": {
+  "duplicate": 85,
+  "gold_over_k_max": 364,
+  "gold_unrenderable": 3385,
+  "proof_over_ly": 777,
+  "spelled_outside_reference": 595,
+  "status:elab_failed": 61,
+  "status:not_written": 67276,
+  "status:refused": 1463,
+  "target_over_lt": 22159
+ },
+ "role_composition": {
+  "axiom": 43,
+  "class": 284240,
+  "constructor": 5702,
+  "definition": 362997,
+  "inductive": 89476,
+  "instance": 2104,
+  "premise": 459380,
+  "projection": 100770,
+  "quot": 92,
+  "recursor": 213
+ },
+ "splits": {
+  "cross_split_exact_twins": 0,
+  "frac": {
+   "file": 0.05,
+   "novel_premises": 0.05
+  },
+  "frozen_eval_population_leak": 0,
+  "novel_premises_lexicographic_p": 0.0003988305237700572,
+  "seed": 20261001,
+  "stats": {
+   "closed_by_alpha_class": 9,
+   "frozen_rows": 611,
+   "n_candidate_premises": 101323,
+   "n_families": 6844,
+   "n_held_families": 343,
+   "n_held_premises": 8341,
+   "n_rows": 157996,
+   "novel_premises_lexicographic_p": 0.0003988305237700572,
+   "test_rows": {
+    "file": 8703,
+    "novel_premises": 8479
+   },
+   "train_rows": 141795
+  }
+ },
+ "theorem_shim_share": 0.0,
+ "tokenizer": {
+  "fit_violation": "the card records no fit_text (the tokenizer was fit to whole source files)",
+  "key": "ms16k"
+ },
+ "train_exact_alpha_dups": 0,
+ "train_structural_dups": 124,
+ "unassemblable_rows": 0,
+ "unk_rows": 0,
+ "view_comment_rows": 0,
+ "view_id": "f73df992c02b3ff376b5cc3237465c04784efe30f367edc5287fc425382ed760"
+}

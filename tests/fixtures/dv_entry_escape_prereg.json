@@ -1,0 +1,43 @@
+{
+ "_doc": "PRE-REGISTRATION for X-092 — A6's entry-pointer escape across seeds, at R21's cross-attention init, one notch past it, and the pre-R21 control, on the DV toy. Committed BEFORE any run of this sweep; tools/measure/dv_entry_escape.py reads every number below from this file and nothing else, and its decision is `decide()` applied to the results. NOT A GATED MEASUREMENT: no key here is read by config/gates.toml, and the sweep decides nothing by itself — every outcome below is a recommendation the maintainer rules on.",
+ "declared_at": "2026-10-27T12:00:00Z",
+ "requested_by": "the integrator session (WP-P), under the maintainer's /experiment-spec on 2026-10-27 ('You choose'), from the open item R21 left: the shipped init makes leaving the content saddle frequent on the toy, not certain",
+ "question": "Does R21's decoder cross-attention init (0.1 on the DV tiers) take the A6 toy's ENTRY pointer out of its content saddle reliably across seeds, and does one notch more (0.2) do it faster without costing the binder pointers? A6's pilot run is 6-8 GPU-days; a seed that stays in the saddle at pilot scale wastes all of it.",
+ "mechanism": "GAP-M3-006 (reports/gaps/S50.json; tests/unit/test_model_dv_smoke.py's docstring): at 0.02 everywhere the toy's two binder pointers reach 1.0 within 250 steps while the entry pointer stays at chance through 6,000 steps; a control that multiplied ONLY the decoder cross-attention weights by 5 learned it, while x5 on ptr_in/ptr_k did not — the saddle is the decoder's cross-attention routing the target's anchor to the query, which R9's (ptr_q, balance) solve cannot reach. A larger cross-attention init breaks that symmetry sooner; the open question is how reliably across seeds, and whether the next notch helps or starts to hurt.",
+ "evidence_before_this_sweep": "8 seeds, node1 2026-10-25 (the smoke test's docstring table): shipped 0.1 left chance (entry >= 0.5) in 4 of 8 at 1,000 steps and 7 of 8 by 4,000, seed 3 still 0.14 at 8,000; pre-R21 0.02 in 0 of 8 at 1,000 and 0 of 4 by 4,000. Nothing has been measured at 0.2.",
+ "instrument": {
+  "toy": "tests/unit/test_model_dv_smoke.py::run_smoke (one thread per run; small_v6_dv, 0.34M parameters; _dv_standin.example_random: 6 entries, Ly 8; R9 re-solved on the task's own examples before step 1; AdamW lr 3e-4, batch 16)",
+  "reads_inert": "an intermediate read is a no-grad eval-mode forward on the fixed 64-example held-out batch and draws from no generator, so a run with reads is bitwise the run without them (tests/unit/test_model_dv_smoke.py::test_an_intermediate_read_does_not_move_the_trajectory)",
+  "driver": "tools/measure/dv_entry_escape.py --prereg tests/fixtures/dv_entry_escape_prereg.json --out <dir> [--workers N]"
+ },
+ "arms": {
+  "pre_r21": {"case": "pre_r21", "cross_att_init_std": null, "role": "the negative control: GAP-M3-006's state (0.02 everywhere)"},
+  "shipped": {"case": "shipped", "cross_att_init_std": 0.1, "role": "R21, the init every DV tier ships"},
+  "xatt_0.2": {"case": "xatt_0.2", "cross_att_init_std": 0.2, "role": "one notch past R21 (x10 the global init)"}
+ },
+ "one_knob": "the three arms differ in the DV tier's decoder cross-attention init std alone (every other weight, the R9 solve, the task, the seeds, the optimiser and the reads are shared); the arms are values of one knob, not three changes",
+ "seeds": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+ "steps": 8000,
+ "reads": [1000, 2000, 4000, 8000],
+ "escape_floor": 0.5,
+ "escape_floor_why": "3 x chance (1/6) — GAP-M3-006's own floor (the smoke test's ENTRY_FLOOR), kept rather than fitted",
+ "decision_read": 4000,
+ "reliable": {"min_escaped": 15, "of": 16, "why": "a seed stuck in the saddle at pilot scale costs a 6-8 day run; 15 of 16 allows one stuck toy seed (seed 3 at the shipped init never left chance through 8,000 in the 8-seed table)"},
+ "horizon": "TOY STEPS (1,000 / 2,000 / 4,000 / 8,000 of a 0.34M-parameter model on a six-entry task). The answer is scoped to the toy: it claims nothing about the escape at pilot scale (47M parameters, real rows, |D| up to 2,048, ~248k steps to the 1x read), which A6's in-loop `heldout_ptr_top1_t1_entry` and `v5e-ptr`'s `by_class.entry` read on the real run.",
+ "scoring_key": {"primary": "per arm and read: the number of seeds (of 16) whose held-out entry accuracy is >= escape_floor", "secondary": "per arm: the minimum binder-pointer accuracy (proof_binder, target_binder) at the last read and the median loss_last over the seeds; the per-seed entry trajectory"},
+ "unreadable_if": [
+  "pre_r21 escapes in 2 or more of 16 seeds at the decision read (the toy no longer shows GAP-M3-006's saddle, so the sweep measures nothing about it)",
+  "any run of any arm has proof_binder or target_binder below 0.95 at its last read, or loss_last not below 0.25 x loss_first (a broken run, by the smoke tests' own bars)",
+  "any (arm, seed) of the 48 is missing from the results"
+ ],
+ "decision_rule": [
+  "1. UNREADABLE if any unreadable_if condition holds — no recommendation is read.",
+  "2. KEEP R21: shipped escapes in >= 15 of 16 at the decision read (4,000). The DV tiers keep cross_att_init_std = 0.1.",
+  "3. PROPOSE 0.2: shipped escapes in < 15 of 16 at 4,000 AND xatt_0.2 escapes in >= 15 of 16 at 4,000 — a recommendation to amend R21's value, which is the maintainer's ruling; this sweep does not change the tier.",
+  "4. RETURN TO THE MAINTAINER: neither arm reaches 15 of 16 at 4,000. Reported with both arms' counts at 8,000 and the seeds that never escape; on the toy, R21 alone is then not a reliable fix, and whether A6's pilot launches on it is the maintainer's call."
+ ],
+ "prediction": "Written before any run, from the 8-seed table: shipped escapes in ~8 of 16 at 1,000, ~14 of 16 at 4,000 and ~15 of 16 at 8,000 (so outcome 2 is close: it hinges on one or two seeds); xatt_0.2 escapes at least as often as shipped at every read, with binder pointers unchanged; pre_r21 escapes in 0 of 16 at every read.",
+ "price": "48 runs x 8,000 steps at the smoke test's measured ~18 s per 1,000 steps on one thread (node1, 2026-10-25) ~= 2 CPU-h, plus four held-out reads per run; ~15-20 min of wall at 8 single-thread processes on an unloaded node1, several times that at load ~50. No GPU, no Lean.",
+ "not_in_scope": "the pilot-scale escape (A6's own run reads it); any init other than the decoder cross-attention's; the binder pointers' learning speed beyond the broken-run bar; changing the DV tier (a ruling, not this sweep)",
+ "amendments": []
+}

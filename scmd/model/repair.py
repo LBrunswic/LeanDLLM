@@ -226,10 +226,16 @@ class RepairLoop:
         self.sampler = sampler or ConfidenceSampler()
         self.rounds = int(rounds)
         self.mask_id = int(mask_id)
+        self.last_sampled: Any = None
 
     def run(self, model: Any, batch: Mapping[str, Any], y: Tensor,
-            spans: Sequence[Sequence[Span]], verify_fn: VerifyFn) -> RepairResult:
+            spans: Sequence[Sequence[Span]], verify_fn: VerifyFn,
+            **sample_kwargs: Any) -> RepairResult:
         """Repair `y` in place of nothing: returns a new tensor and never edits the candidate.
+
+        `sample_kwargs` (X-073) pass through to every round's `sampler.sample` call — the
+        `generator` a draw shares across its batches, a view decoder's `grammar` — and are empty
+        by default, which is the call this loop always made.
 
         The round structure is verify -> localise -> re-mask -> re-denoise, and the loop exits as
         soon as every example verifies. At most `self.rounds` re-denoisings happen per example, so
@@ -279,7 +285,7 @@ class RepairLoop:
                 for i in still:
                     records[i].reason = "rounds-exhausted"
                 break
-            cur, stalled = self._round(model, batch, cur, targets, records)
+            cur, stalled = self._round(model, batch, cur, targets, records, **sample_kwargs)
             active = [i for i in still if i not in stalled]
             if not active:
                 break
@@ -289,7 +295,8 @@ class RepairLoop:
         return RepairResult(y=cur, records=records)
 
     def _round(self, model: Any, batch: Mapping[str, Any], cur: Tensor,
-               targets: Mapping[int, Span], records: list[RepairRecord]) -> tuple[Tensor, set[int]]:
+               targets: Mapping[int, Span], records: list[RepairRecord],
+               **sample_kwargs: Any) -> tuple[Tensor, set[int]]:
         """Re-mask each target's span, re-denoise, and check locality bitwise. Returns the new `y`
         and the set of examples that stalled.
 
@@ -303,7 +310,10 @@ class RepairLoop:
         y_masked = cur.clone()
         for i, span in targets.items():
             y_masked[i] = remask(cur[i], span, mask_id=self.mask_id)
-        out = self.sampler.sample(model, batch, y_init=y_masked)
+        out = self.sampler.sample(model, batch, y_init=y_masked, **sample_kwargs)
+        #: the round's `Sampled`, kept so a caller can price the round (`decoded_rows`,
+        #: `steps_taken`) against a matched-compute control (`scmd.eval.v5e_repair`).
+        self.last_sampled = out
         new = out.y
         stalled: set[int] = set()
         for i in range(int(cur.shape[0])):

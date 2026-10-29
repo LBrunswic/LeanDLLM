@@ -60,3 +60,46 @@ def test_parse_class_is_a_parser_message_not_the_word_expected(reason, parse):
     ver = {("t", "a"): {"verdict": "rejected", "reason": reason}}
     d = {"target": "t", "draw": 0, "proof_sha": "a", "text": "x", "decode_error": None}
     assert (M.classify(d, ver) == "parse_error") is parse
+
+
+def _tree(status, *, text=None, sha=None, err=None):
+    return {"target": "t", "draw": 0, "tree_status": status, "text": text, "proof_sha": sha,
+            "decode_error": err if err is not None else (None if status == "ok" else status)}
+
+
+def test_classify_tree_refines_decode_error_into_the_tree_classes():
+    """A code-tree draw's failure before the kernel is one of the TREE classes; a printed tree takes
+    X-064's classes exactly as a flat text does; and `classify` alone still calls every tree failure
+    `decode_error`, so `v5e_score.join` and the old reducer agree on what a failure is."""
+    ver = {("t", "a"): {"verdict": "accepted"},
+           ("t", "b"): {"verdict": "rejected", "reason": "elab_error: unexpected token ')'; expected ']'"},
+           ("t", "c"): {"verdict": "rejected", "reason": "elab_error: Unknown identifier `x`"}}
+    cases = [(_tree("step_cap"), "tree_unfinished"), (_tree("illegal"), "tree_bug"),
+             (_tree("canvas_overflow"), "tree_bug"),
+             (_tree("ok", err="render_error:DecodeError: …"), "tree_render_error"),
+             (_tree("ok", err="tree_print_failed:escape_parse_error"), "tree_print_failed"),
+             (_tree("ok"), "tree_unprinted"),
+             (_tree("ok", text="x", sha="a"), "accepted"), (_tree("ok", text="x", sha="b"), "parse_error"),
+             (_tree("ok", text="x", sha="c"), "other_rejection"), (_tree("ok", text="x", sha="z"), "unverified")]
+    for d, want in cases:
+        assert M.classify_any(d, ver) == want, d
+        assert want in M.TREE_CLASSES or want in M.CLASSES
+        if want in M.TREE_CLASSES:
+            assert M.classify(d, ver) == "decode_error"
+    flat = {"target": "t", "draw": 0, "proof_sha": "a", "text": "x", "decode_error": None}
+    assert M.classify_any(flat, ver) == M.classify(flat, ver) == "accepted"
+
+
+def test_the_classify_subcommand_writes_every_draw_s_class(tmp_path, capsys):
+    import json
+    job = tmp_path / "job"
+    job.mkdir()
+    rows = [_tree("step_cap"), {**_tree("ok", text="x", sha="a"), "draw": 1}]
+    (job / "draws.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    (tmp_path / "v.jsonl").write_text(json.dumps({"target": "t", "proof_sha": "a", "verdict": "accepted"}) + "\n")
+    assert M.main(["classify", "--draws", str(job), "--verdicts", str(tmp_path / "v.jsonl"),
+                   "--out", str(tmp_path / "c.jsonl")]) == 0
+    got = [json.loads(x)["class"] for x in (tmp_path / "c.jsonl").read_text().splitlines()]
+    assert got == ["tree_unfinished", "accepted"]
+    assert json.loads(capsys.readouterr().out)[str(job / "draws.jsonl")]["classes"] == \
+        {"tree_unfinished": 1, "accepted": 1}

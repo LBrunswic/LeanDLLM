@@ -158,15 +158,18 @@ def measure(shard_dir: Path, *, records: Path | None, deps: Path | None,
     # A pointer id decodes to dep index `id - V` (`manifest.extra.labels = "dep_indexed_v1"`,
     # enforced at scmd/data/shard.py:229). Distinct pointed-at deps per row is what "supervised"
     # means; a repeated pointer to one dep does not supervise a second slot.
+    #
+    # A target-pointer shard (corpus_v5c, ruling 2) also points in the TARGET: depth 1 includes the
+    # constants only the statement names, and their slots are pointed there. So "supervised" is the
+    # union over proof and target, which is exact on every older shard (no target pointer exists).
     pointed_distinct = np.zeros(n, dtype=np.int64)
-    if is_ptr.any():
+    tg_ptr = val_tg >= v
+    if is_ptr.any() or tg_ptr.any():
         for i in range(n):
-            s, e = off_pr[i], off_pr[i + 1]
-            if e > s:
-                seg = val_pr[s:e]
-                p = seg[seg >= v]
-                if p.size:
-                    pointed_distinct[i] = np.unique(p).size
+            seg = np.concatenate([val_pr[off_pr[i]:off_pr[i + 1]], val_tg[off_tg[i]:off_tg[i + 1]]])
+            p = seg[seg >= v]
+            if p.size:
+                pointed_distinct[i] = np.unique(p).size
     unpointed_gold = np.maximum(n_gold - pointed_distinct, 0)
 
     unk_proof = per_row(val_pr == UNK_ID, off_pr)

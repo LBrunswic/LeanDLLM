@@ -159,6 +159,63 @@ def _from_source(name: str, stmt_source: str) -> str:
     return f"{name} {rest}" if rest else name
 
 
+def from_source_with_map(name: str, stmt_source: str) -> tuple[str, list[int]]:
+    """`_from_source` plus the position of every `stmt_source` character in its output.
+
+    `m[i]` is the index in the returned text of `stmt_source[i]`, or `-1` where that character was
+    dropped (attributes, doc comment, keyword, the written name, collapsed whitespace). `m` has one
+    more entry than the source, for an end offset. Built by replaying `_from_source` step by step on
+    an index-carrying copy, and REFUSED if the text differs from `_from_source`'s — the two can never
+    drift, because the second is the definition. corpus_v5c uses it to carry the elaborator's
+    statement references (`.ilean`, source coordinates) into the TARGET the shard encodes.
+    """
+    from scmd.lean.verify import strip_attributes
+
+    want = _from_source(name, stmt_source)
+    stripped = strip_attributes(stmt_source)
+    base = len(stmt_source) - len(stripped)
+    if stmt_source[base:] != stripped:
+        raise ValueError("strip_attributes did not remove a prefix; the map cannot be built")
+    # whitespace collapse + strip, carrying source indices
+    chars: list[tuple[str, int]] = []
+    in_ws = False
+    for i, ch in enumerate(stripped, start=base):
+        if ch.isspace():
+            if not in_ws:
+                chars.append((" ", -1))
+            in_ws = True
+        else:
+            chars.append((ch, i))
+            in_ws = False
+    while chars and chars[0][0] == " ":
+        chars.pop(0)
+    while chars and chars[-1][0] == " ":
+        chars.pop()
+    text = "".join(c for c, _ in chars)
+    at = 0
+    for kw in _KEYWORDS:
+        if text.startswith(kw):
+            at = len(kw)
+            while at < len(text) and text[at] == " ":
+                at += 1
+            break
+    k = at
+    while k < len(text) and not text[k].isspace() and text[k] not in "(:{[⦃":
+        k += 1
+    while k < len(text) and text[k] == " ":
+        k += 1
+    rest = chars[k:]
+    out_text = f"{name} " + "".join(c for c, _ in rest) if rest else name
+    m = [-1] * (len(stmt_source) + 1)
+    off = len(name) + 1 if rest else len(name)
+    for j, (_c, src) in enumerate(rest):
+        if src >= 0:
+            m[src] = off + j
+    if out_text != want:
+        raise ValueError(f"from_source_with_map diverged from _from_source for {name!r}")
+    return out_text, m
+
+
 @dataclass
 class LpStats:
     """Counts for one `(style, tokenizer, Lp)` cell of the F2 table."""

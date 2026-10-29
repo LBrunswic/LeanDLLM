@@ -1,0 +1,31 @@
+{
+ "declarations_in_atlas": 849937,
+ "distinct_names_in_atlas": 845831,
+ "citing_declarations_in_ref": 844313,
+ "distinct_constants_referenced": 765836,
+ "referenced_constants_with_own_declaration_row": 697563,
+ "referenced_constants_outside_the_built_modules": 68273,
+ "referenced_constants_whose_name_has_several_declarations": 1300,
+ "refs_by_where_firstpiece": [
+  [
+   "proof",
+   0,
+   2800748
+  ],
+  [
+   "proof",
+   1,
+   8915719
+  ],
+  [
+   "statement",
+   0,
+   2351260
+  ],
+  [
+   "statement",
+   1,
+   7772959
+  ]
+ ]
+}

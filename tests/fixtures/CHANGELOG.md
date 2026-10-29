@@ -12,3 +12,4 @@ Written only by `tools/fixtures.py --accept`; a hand-written row here is a row t
 | 2026-08-03 | `schemas_golden` | `b63d8ce` | P4: six model.*_p4 rows re-measured at Lp = 80 (WR-53); the Lp = 32 rows are kept |
 | 2026-08-04 | `schemas_golden` | `79a56a0` | S9: the adopted stack re-pin — eight model.*_adopted rows added beside the untouched Lp=32 and _p4 sets, none edited |
 | 2026-08-05 | `schemas_golden` | `440adf1` | S17-prep: two [d] epochs_per_day rows for the 168,807-row train-side intersection (GAP-RUNS-004); no existing row edited |
+| 2026-10-19 | `schemas_golden` | `665ebd7` | v6 WP-0: V6_SLICES and SPLIT_NAMES_ALL added beside SPLITS (additive, no schema bump) |

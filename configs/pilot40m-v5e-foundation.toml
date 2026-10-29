@@ -1,0 +1,17 @@
+# pilot-40M on corpus v5e, X-062's arm `foundation`: a static core of at most ~500 constants chosen
+# for IDENTIFIABILITY, one vocabulary row each (config/views/cores/foundation.json, committed by the
+# v5e program session; n_core is the tier's, a placeholder until that list is frozen).
+#
+# Everything else is `pilot40m-v5e.toml`'s, which this file includes; it sets the run tier and the
+# model tier and nothing more. The model tier differs from `none`'s in `n_core` alone, and the
+# comparator is [S43f]'s `none` pair, REUSED — so nothing else may differ, here or upstream.
+# Why, and what makes the comparison unreadable: doc/v5e-foundation-pilot-2026-10-10.md.
+#
+# Not admitted on any host yet: the host files' tiers_allowed is placement, and placement is the
+# orchestrator's (tests/unit/test_v5e_foundation_arm.py pins that no host admits it).
+
+include = "pilot40m-v5e.toml"
+
+[run]
+tier = "pilot40m-v5e-foundation"
+model_tier = "pilot_v5e_foundation"

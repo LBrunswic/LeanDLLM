@@ -1,0 +1,628 @@
+# V-acc seeded sample (seed 20261004) of 20 own-bound instance-command rows, text status not_written
+
+## row 12418 `AlgebraicGeometry.Scheme.Cover.instIsIsoFromGlued` — Mathlib.AlgebraicGeometry.Gluing:431 (instance_kw, is_instance=True)
+
+```lean
+instance : IsIso 𝒰.fromGlued :=
+  let F := Scheme.forgetToLocallyRingedSpace ⋙ LocallyRingedSpace.forgetToSheafedSpace ⋙
+    SheafedSpace.forgetToPresheafedSpace
+  have : IsIso (F.map (fromGlued 𝒰)) := by
+    change IsIso 𝒰.fromGlued.toPshHom
+    apply PresheafedSpace.IsOpenImmersion.to_iso
+  isIso_of_reflects_iso _ F
+```
+
+## row 249745 `small_set_zero` — Mathlib.Algebra.Group.Pointwise.Set.Small:23 (declId, is_instance=True)
+
+```lean
+instance small_set_zero [Zero α] : Small.{u} (0 : Set α) := small_single _
+```
+
+## row 225618 `algebra_finiteType_of_liesOver` — Mathlib.RingTheory.Finiteness.Quotient:28 (declId, is_instance=True)
+
+```lean
+/-- `B ⧸ P` is a finitely generated `A ⧸ p`-algebra if `B` is a finitely generated `A`-algebra. -/
+instance algebra_finiteType_of_liesOver [Algebra.FiniteType A B] :
+    Algebra.FiniteType (A ⧸ p) (B ⧸ P) :=
+  Algebra.FiniteType.of_restrictScalars_finiteType A (A ⧸ p) (B ⧸ P)
+```
+
+## row 26014 `CategoryTheory.Comma.isEquivalenceMap` — Mathlib.CategoryTheory.Comma.Basic:310 (declId, is_instance=True)
+
+```lean
+@[to_dual self (reorder := A B, 2 4, A' B', 8 10, L R, L' R', F₁ F₂, α β, 22 23, 26 27)]
+noncomputable instance isEquivalenceMap
+    [F₁.IsEquivalence] [F₂.IsEquivalence] [F.Faithful] [F.Full] [IsIso α] [IsIso β] :
+    (map α β).IsEquivalence where
+```
+
+## row 38117 `CategoryTheory.Limits.hasPullbackHorizPaste` — Mathlib.CategoryTheory.Limits.Shapes.Pullback.Pasting:454 (declId, is_instance=True)
+
+```lean
+instance hasPullbackHorizPaste : HasPullback (f' ≫ f) g :=
+  HasLimit.mk {
+    cone := (pullback.cone f g).pasteHoriz (pullback.cone f' (pullback.fst f g)) rfl
+    isLimit := pasteHorizIsPullback rfl (pullback.isLimit f g)
+      (pullback.isLimit f' (pullback.fst f g))
+  }
+```
+
+## row 237251 `instSecondCountableTopologyContinuousLinearMapIdOfFiniteDimensional` — Mathlib.Analysis.Normed.Module.FiniteDimension:409 (instance_kw, is_instance=True)
+
+```lean
+instance [FiniteDimensional 𝕜 E] [SecondCountableTopology F] :
+    SecondCountableTopology (E →L[𝕜] F) := by
+  let d := Module.finrank 𝕜 E
+  let e₁ : E ≃L[𝕜] Fin d → 𝕜 :=
+    ContinuousLinearEquiv.ofFinrankEq (finrank_fin_fun 𝕜).symm
+  let e₂ : (E →L[𝕜] F) ≃L[𝕜] Fin d → F :=
+    (e₁.arrowCongr (1 : F ≃L[𝕜] F)).trans (ContinuousLinearEquiv.piRing (Fin d))
+  exact e₂.toHomeomorph.secondCountableTopology
+```
+
+## row 158818 `Option.instUncountable` — Mathlib.Data.Countable.Basic:81 (declId, is_instance=True)
+
+```lean
+instance Option.instUncountable [Uncountable α] : Uncountable (Option α) :=
+  Injective.uncountable fun _ _ ↦ Option.some_inj.1
+```
+
+## row 11525 `AlgebraicGeometry.IsImmersion.instHasOfPostcompPropertySchemeTopMorphismProperty` — Mathlib.AlgebraicGeometry.Morphisms.Immersion:214 (instance_kw, is_instance=True)
+
+```lean
+instance : MorphismProperty.HasOfPostcompProperty @IsImmersion ⊤ :=
+  MorphismProperty.hasOfPostcompProperty_iff_le_diagonal.mpr
+    fun _ _ _ _ ↦ inferInstanceAs (IsImmersion _)
+```
+
+## row 165427 `Pi.continuousMul'` — Mathlib.Topology.Algebra.Monoid:232 (declId, is_instance=True)
+
+```lean
+/-- A version of `Pi.continuousMul` for non-dependent functions. It is needed because sometimes
+Lean 3 fails to use `Pi.continuousMul` for non-dependent functions. -/
+@[to_additive /-- A version of `Pi.continuousAdd` for non-dependent functions. It is needed
+because sometimes Lean fails to use `Pi.continuousAdd` for non-dependent functions. -/]
+instance Pi.continuousMul' : ContinuousMul (ι → M) :=
+  Pi.continuousMul
+```
+
+## row 108792 `IsDedekindDomain.HeightOneSpectrum.adicCompletion.instCompleteSpace` — Mathlib.RingTheory.DedekindDomain.AdicValuation:726 (instance_kw, is_instance=True)
+
+```lean
+noncomputable instance : CompleteSpace (adicCompletion K v) :=
+  ((isUniformInducing_toCompletion K v).completeSpace_congr (toCompletion_surjective K v)).mpr
+    inferInstance
+```
+
+## row 237050 `instNoBotOrderOfNoMinOrder` — Mathlib.Order.Max:89 (instance_kw, is_instance=True)
+
+```lean
+@[to_dual]
+instance (priority := 100) [Preorder α] [NoMinOrder α] : NoBotOrder α :=
+  ⟨fun a => (exists_lt a).imp fun _ => not_le_of_gt⟩
+```
+
+## row 111717 `IsNonarchimedeanLocalField.instCompleteSpaceSubtypeMemSubringIntegerValueGroupWithZeroValuation` — Mathlib.NumberTheory.LocalField.Basic:167 (instance_kw, is_instance=True)
+
+```lean
+instance : CompleteSpace 𝒪[K] :=
+  letI : (Valued.v (R := K)).RankOne :=
+  { hom' := IsRankLeOne.nonempty.some.emb (R := K).comp MonoidWithZeroHom.ValueGroup₀.embedding
+    strictMono' := IsRankLeOne.nonempty.some.strictMono.comp
+        MonoidWithZeroHom.ValueGroup₀.embedding_strictMono }
+  (compactSpace_iff_completeSpace_and_isDiscreteValuationRing_and_finite_residueField.mp
+    (inferInstanceAs (CompactSpace 𝒪[K]))).1
+```
+
+## row 220938 `WithZero.instMulLeftReflectLT` — Mathlib.Algebra.Order.GroupWithZero.Canonical:392 (declId, is_instance=True)
+
+```lean
+instance instMulLeftReflectLT [Mul α] [MulLeftReflectLT α] :
+    MulLeftReflectLT (WithZero α) := by
+  refine ⟨fun a b c h => ?_⟩
+  have := h.ne_zero
+  induction a
+  · simp at this
+  induction c
+  · simp at this
+  induction b
+  exacts [zero_lt_coe _, coe_lt_coe.mpr (lt_of_mul_lt_mul_left' <| coe_lt_coe.mp h)]
+```
+
+## row 47963 `CategoryTheory.SheafOfTypes.finitary_extensive` — Mathlib.CategoryTheory.Sites.LeftExact:328 (declId, is_instance=True)
+
+```lean
+instance SheafOfTypes.finitary_extensive [HasSheafify J (Type w)] :
+    FinitaryExtensive (Sheaf J (Type w)) :=
+  inferInstance
+```
+
+## row 236759 `instIsOrderedModule` — Mathlib.Algebra.Order.Star.Basic:412 (instance_kw, is_instance=True)
+
+```lean
+instance : IsOrderedModule R A where
+  smul_le_smul_of_nonneg_left r hr a b hab := by
+    rw [StarOrderedRing.nonneg_iff] at hr
+    rw [StarOrderedRing.le_iff] at hab ⊢
+    obtain ⟨a, ha, rfl⟩ := hab
+    exact ⟨r • a, smul_mem_closure_star_mul hr ha, smul_add ..⟩
+  smul_le_smul_of_nonneg_right a ha r s hrs := by
+    rw [StarOrderedRing.nonneg_iff] at ha
+    rw [StarOrderedRing.le_iff] at hrs ⊢
+    obtain ⟨r, hr, rfl⟩ := hrs
+    exact ⟨r • a, smul_mem_closure_star_mul hr ha, add_smul ..⟩
+```
+
+## row 36930 `CategoryTheory.Limits.WalkingParallelPair.instIsConnectedStructuredArrowWalkingReflexivePairInclusionWalkingReflexivePair` — Mathlib.CategoryTheory.Limits.Shapes.Reflexive:297 (instance_kw, is_instance=True)
+
+```lean
+open WalkingReflexivePair.Hom in
+instance (X : WalkingReflexivePair) :
+    IsConnected (StructuredArrow X inclusionWalkingReflexivePair) := by
+  cases X with
+  | zero =>
+      refine IsConnected.of_induct (j₀ := StructuredArrow.mk (Y := one) (𝟙 _)) ?_
+      rintro p h₁ h₂ ⟨⟨⟨⟩⟩, (_ | _), ⟨_⟩⟩
+      · exact (h₂ (StructuredArrow.homMk .left)).2 h₁
+      · exact h₁
+  | one =>
+      refine IsConnected.of_induct (j₀ := StructuredArrow.mk (Y := zero) (𝟙 _))
+        (fun p h₁ h₂ ↦ ?_)
+      have hₗ : StructuredArrow.mk left ∈ p := (h₂ (StructuredArrow.homMk .left)).1 h₁
+      have hᵣ : StructuredArrow.mk right ∈ p := (h₂ (StructuredArrow.homMk .right)).1 h₁
+      rintro ⟨⟨⟨⟩⟩, (_ | _), ⟨_⟩⟩
+      · exact (h₂ (StructuredArrow.homMk .left)).2 hₗ
+      · exact (h₂ (StructuredArrow.homMk .right)).2 hᵣ
+      all_goals assumption
+```
+
+## row 96307 `Group.IsPerfect.subsingleton_of_isMulCommutative` — Mathlib.GroupTheory.IsPerfect:87 (declId, is_instance=True)
+
+```lean
+instance subsingleton_of_isMulCommutative
+    [hG : IsPerfect G] [h_comm : IsMulCommutative G] : Subsingleton G := by
+  by_contra! h_not_subsingleton
+  exact not_isMulCommutative G h_comm
+```
+
+## row 31418 `CategoryTheory.FunctorToTypes.instHasStrongEpiMonoFactorisationsFunctorType` — Mathlib.CategoryTheory.Limits.FunctorCategory.Shapes.Images:56 (instance_kw, is_instance=True)
+
+```lean
+instance : HasStrongEpiMonoFactorisations (C ⥤ Type*) where
+  has_fac {F G} f := ⟨{ I := image f, m := image.ι f, e := factorThruImage f }⟩
+```
+
+## row 11616 `AlgebraicGeometry.IsOpenImmersion.instPreservesLimitSchemeTopCatWalkingCospanCospanForgetToTop` — Mathlib.AlgebraicGeometry.OpenImmersion:618 (instance_kw, is_instance=True)
+
+```lean
+set_option backward.defeqAttrib.useBackward true in
+instance : PreservesLimit (cospan f g) Scheme.forgetToTop := by
+  delta Scheme.forgetToTop
+  refine @Limits.comp_preservesLimit _ _ _ _ _ _ (K := cospan f g) _ _ (F := forget)
+    (G := LocallyRingedSpace.forgetToTop) ?_ ?_
+  · infer_instance
+  refine @preservesLimit_of_iso_diagram _ _ _ _ _ _ _ _ _ (diagramIsoCospan.{u} _).symm ?_
+  dsimp [LocallyRingedSpace.forgetToTop]
+  infer_instance
+```
+
+## row 12687 `AlgebraicGeometry.Scheme.Hom.isIso_toLRSHom` — Mathlib.AlgebraicGeometry.Scheme:421 (declId, is_instance=True)
+
+```lean
+instance isIso_toLRSHom {X Y : Scheme} (f : X ⟶ Y) [IsIso f] : IsIso f.toLRSHom :=
+  forgetToLocallyRingedSpace.map_isIso f
+```
+
+# every where / let rec / mutual / other authored candidate
+
+## row 221741 `ZMod.algebraOfModule.proof` — Mathlib.Algebra.Algebra.ZMod:50 (definition @ where)
+
+```lean
+set_option backward.isDefEq.respectTransparency false in
+/-- Any ring with a `ZMod p`-module structure can be upgraded to a `ZMod p`-algebra. Not an
+instance because this is usually not the default way, and this will cause typeclass search loop. -/
+@[instance_reducible]
+def algebraOfModule (n : ℕ) (R : Type*) [Ring R] [Module (ZMod n) R] : Algebra (ZMod n) R :=
+  Algebra.ofModule' (proof · · |>.1) (proof · · |>.2) where
+  proof (r : ZMod n) (x : R) : r • 1 * x = r • x ∧ x * r • 1 = r • x := by
+    obtain _ | n := n
+    · obtain rfl : ((inferInstance : Module ℤ R)) = ‹_› := Subsingleton.elim _ _
+      simp [ZMod, Int.cast_comm]
+    · obtain ⟨r, rfl⟩ := ZMod.natCast_zmod_surjective r
+      simp [Nat.cast_smul_eq_nsmul, Nat.cast_comm]
+```
+
+## row 222698 `_private.Mathlib.Algebra.TrivSqZeroExt.Basic.0.TrivSqZeroExt.snd_pow_of_smul_comm.aux` — Mathlib.Algebra.TrivSqZeroExt.Basic:572 (theorem @ where)
+
+```lean
+theorem snd_pow_of_smul_comm [Monoid R] [AddMonoid M] [DistribMulAction R M]
+    [DistribMulAction Rᵐᵒᵖ M] [SMulCommClass R Rᵐᵒᵖ M] (x : tsze R M) (n : ℕ)
+    (h : x.snd <• x.fst = x.fst •> x.snd) : snd (x ^ n) = n • x.fst ^ n.pred •> x.snd := by
+  simp_rw [snd_pow_eq_sum, ← smul_comm (_ : R) (_ : Rᵐᵒᵖ), aux, smul_smul, ← pow_add]
+  match n with
+  | 0 => rw [Nat.pred_zero, pow_zero, List.range_zero, zero_smul, List.map_nil, List.sum_nil]
+  | (Nat.succ n) =>
+    simp_rw [Nat.pred_succ]
+    exact (List.sum_eq_card_nsmul _ (x.fst ^ n • x.snd) (by grind)).trans
+      (by rw [List.length_map, List.length_range])
+where
+  aux : ∀ n : ℕ, x.snd <• x.fst ^ n = x.fst ^ n •> x.snd := by
+    intro n
+    induction n with
+    | zero => simp
+    | succ n ih =>
+      rw [pow_succ, op_mul, mul_smul, mul_smul, ← h, smul_comm (_ : R) (op x.fst) x.snd, ih]
+```
+
+## row 223462 `_private.Mathlib.Data.List.Lex.0.List.Lex.asymm.aux` — Mathlib.Data.List.Lex:83 (instance @ where)
+
+```lean
+instance asymm (r : α → α → Prop) [Std.Asymm r] : Std.Asymm (Lex r) where
+  asymm := aux where
+    aux
+    | _, _, Lex.rel h₁, Lex.rel h₂ => _root_.asymm h₁ h₂
+    | _, _, Lex.rel h₁, Lex.cons _ => _root_.asymm h₁ h₁
+    | _, _, Lex.cons _, Lex.rel h₂ => _root_.asymm h₂ h₂
+    | _, _, Lex.cons h₁, Lex.cons h₂ => aux _ _ h₁ h₂
+```
+
+## row 223463 `_private.Mathlib.Data.List.Lex.0.List.Lex.isOrderConnected.aux` — Mathlib.Data.List.Lex:58 (instance @ where)
+
+```lean
+instance isOrderConnected (r : α → α → Prop) [IsOrderConnected α r] [Std.Trichotomous r] :
+    IsOrderConnected (List α) (Lex r) where
+  conn := aux where
+    aux
+    | _, [], _ :: _, nil => Or.inr nil
+    | _, [], _ :: _, rel _ => Or.inr nil
+    | _, [], _ :: _, cons _ => Or.inr nil
+    | _, _ :: _, _ :: _, nil => Or.inl nil
+    | _ :: _, b :: _, _ :: _, rel h => (IsOrderConnected.conn _ b _ h).imp rel rel
+    | a :: l₁, b :: l₂, _ :: l₃, cons h => by
+      rcases trichotomous_of r a b with (ab | rfl | ab)
+      · exact Or.inl (rel ab)
+      · exact (aux _ l₂ _ h).imp cons cons
+      · exact Or.inr (rel ab)
+```
+
+## row 223464 `_private.Mathlib.Data.List.Lex.0.List.Lex.trichotomous.aux` — Mathlib.Data.List.Lex:73 (instance @ where)
+
+```lean
+instance trichotomous (r : α → α → Prop) [Std.Trichotomous r] : Std.Trichotomous (Lex r) where
+  trichotomous := aux where
+    aux
+    | [], [], _, _ => rfl
+    | [], _ :: _, hab, _ => hab nil |>.elim
+    | _ :: _, [], _, hba => hba nil |>.elim
+    | a :: l₁, b :: l₂, hab, hba => by
+      obtain rfl := Std.Trichotomous.trichotomous a b (mt rel hab) (mt rel hba)
+      rw [aux l₁ l₂ (mt cons hab) (mt cons hba)]
+```
+
+## row 224082 `_private.Mathlib.NumberTheory.LucasLehmer.0.LucasLehmer.norm_num_ext.sModNatTR_eq_sModNat.helper` — Mathlib.NumberTheory.LucasLehmer:667 (theorem @ where)
+
+```lean
+theorem sModNatTR_eq_sModNat (q i : ℕ) : sModNatTR q i = sModNat q i := by
+  rw [sModNatTR, helper, sModNatAux_eq]
+where
+  helper b q k : sModNatTR.go q k b = sModNatAux b q k := by
+    induction k generalizing b with
+    | zero => rfl
+    | succ k ih =>
+      rw [sModNatTR.go, ih, sModNatAux]
+      clear ih
+      induction k with
+      | zero => rfl
+      | succ k ih =>
+        rw [sModNatAux, ih, sModNatAux]
+```
+
+## row 224326 `_private.Mathlib.RingTheory.AdicCompletion.Exactness.0.AdicCompletion.mapExactAux.h2` — Mathlib.RingTheory.AdicCompletion.Exactness:151 (definition @ where)
+
+```lean
+include hfg in
+/-- Inductively construct preimage of Cauchy sequence in kernel of `g.adicCompletion I`. -/
+private noncomputable def mapExactAux :
+    (n : ℕ) → { a : M | f a - x (k + n) ∈ (I ^ (k + n) • ⊤ : Submodule R N) }
+  | .zero =>
+    let d := (h2 0).choose
+    let y := (h2 0).choose_spec.choose
+    have hdy : f y = x (k + 0) - d := (h2 0).choose_spec.choose_spec.right
+    have hdmem := (h2 0).choose_spec.choose_spec.left
+    ⟨y, by simpa [hdy]⟩
+  | .succ n =>
+    let d := (h2 <| n + 1).choose
+    let y := (h2 <| n + 1).choose_spec.choose
+    have hdy : f y = x (k + (n + 1)) - d := (h2 <| n + 1).choose_spec.choose_spec.right
+    have hdmem := (h2 <| n + 1).choose_spec.choose_spec.left
+    let ⟨yₙ, (hyₙ : f yₙ - x (k + n) ∈ (I ^ (k + n) • ⊤ : Submodule R N))⟩ :=
+      mapExactAux n
+    let ⟨d, hd⟩ := mapExactAuxDelta hf hkn x hdmem hdy hyₙ
+    ⟨yₙ + d, hd⟩
+where
+  h1 (n : ℕ) : g (x (k + n)) ∈ Submodule.map g (I ^ (k + n) • ⊤ : Submodule R N) := by
+    rw [map_smul'', Submodule.map_top, range_eq_top.mpr hg]
+    exact hker (k + n)
+  h2 (n : ℕ) : ∃ (d : N) (y : M),
+      d ∈ (I ^ (k + n) • ⊤ : Submodule R N) ∧ f y = x (k + n) - d := by
+    obtain ⟨d, hdmem, hd⟩ := h1 n
+    obtain ⟨y, hdy⟩ := (hfg (x (k + n) - d)).mp (by simp [hd])
+    exact ⟨d, y, hdmem, hdy⟩
+```
+
+## row 224325 `_private.Mathlib.RingTheory.AdicCompletion.Exactness.0.AdicCompletion.mapExactAux.h1` — Mathlib.RingTheory.AdicCompletion.Exactness:151 (definition @ where)
+
+```lean
+include hfg in
+/-- Inductively construct preimage of Cauchy sequence in kernel of `g.adicCompletion I`. -/
+private noncomputable def mapExactAux :
+    (n : ℕ) → { a : M | f a - x (k + n) ∈ (I ^ (k + n) • ⊤ : Submodule R N) }
+  | .zero =>
+    let d := (h2 0).choose
+    let y := (h2 0).choose_spec.choose
+    have hdy : f y = x (k + 0) - d := (h2 0).choose_spec.choose_spec.right
+    have hdmem := (h2 0).choose_spec.choose_spec.left
+    ⟨y, by simpa [hdy]⟩
+  | .succ n =>
+    let d := (h2 <| n + 1).choose
+    let y := (h2 <| n + 1).choose_spec.choose
+    have hdy : f y = x (k + (n + 1)) - d := (h2 <| n + 1).choose_spec.choose_spec.right
+    have hdmem := (h2 <| n + 1).choose_spec.choose_spec.left
+    let ⟨yₙ, (hyₙ : f yₙ - x (k + n) ∈ (I ^ (k + n) • ⊤ : Submodule R N))⟩ :=
+      mapExactAux n
+    let ⟨d, hd⟩ := mapExactAuxDelta hf hkn x hdmem hdy hyₙ
+    ⟨yₙ + d, hd⟩
+where
+  h1 (n : ℕ) : g (x (k + n)) ∈ Submodule.map g (I ^ (k + n) • ⊤ : Submodule R N) := by
+    rw [map_smul'', Submodule.map_top, range_eq_top.mpr hg]
+    exact hker (k + n)
+  h2 (n : ℕ) : ∃ (d : N) (y : M),
+      d ∈ (I ^ (k + n) • ⊤ : Submodule R N) ∧ f y = x (k + n) - d := by
+    obtain ⟨d, hdmem, hd⟩ := h1 n
+    obtain ⟨y, hdy⟩ := (hfg (x (k + n) - d)).mp (by simp [hd])
+    exact ⟨d, y, hdmem, hdy⟩
+```
+
+## row 224508 `_private.Mathlib.RingTheory.Regular.RegularSequence.0.RingTheory.Sequence.IsWeaklyRegular.prototype_perm.aux` — Mathlib.RingTheory.Regular.RegularSequence:594 (lemma @ where)
+
+```lean
+lemma IsWeaklyRegular.prototype_perm {rs : List R} (h : IsWeaklyRegular M rs)
+    {rs'} (h'' : rs ~ rs') (h' : ∀ a b rs', (a :: b :: rs') <+~ rs →
+      let K := torsionBy R (M ⧸ (Ideal.ofList rs' • ⊤ : Submodule R M)) b
+      K = a • K → K = ⊥) : IsWeaklyRegular M rs' :=
+  have H := LinearEquiv.isWeaklyRegular_congr <| quotEquivOfEqBot _ <|
+    Eq.trans (congrArg (· • ⊤) Ideal.ofList_nil) (bot_smul ⊤)
+  (H rs').mp <| (aux [] h'' (.refl rs) (h''.symm.subperm)) <| (H rs).mpr h
+  where aux {rs₁ rs₂} (rs₀ : List R)
+    (h₁₂ : rs₁ ~ rs₂) (H₁ : rs₀ ++ rs₁ <+~ rs) (H₃ : rs₀ ++ rs₂ <+~ rs)
+    (h : IsWeaklyRegular (M ⧸ (Ideal.ofList rs₀ • ⊤ : Submodule R M)) rs₁) :
+    IsWeaklyRegular (M ⧸ (Ideal.ofList rs₀ • ⊤ : Submodule R M)) rs₂ := by {
+  induction h₁₂ generalizing rs₀ with
+  | nil => exact .nil R _
+  | cons r _ ih =>
+    let e := quotOfListConsSMulTopEquivQuotSMulTopOuter M r rs₀
+    rw [isWeaklyRegular_cons_iff, ← e.isWeaklyRegular_congr] at h ⊢
+    refine h.imp_right (ih (r :: rs₀) ?_ ?_) <;>
+      exact List.perm_middle.subperm_right.mp ‹_›
+  | swap a b t =>
+    rw [show ∀ x y z, x :: y :: z = [x, y] ++ z from fun _ _ _ => rfl,
+      isWeaklyRegular_append_iff] at h ⊢
+    have : Ideal.ofList [b, a] = Ideal.ofList [a, b] :=
+      congrArg Ideal.span <| Set.ext fun _ => (List.Perm.swap a b []).mem_iff
+    rw [(quotEquivOfEq _ _ (congrArg₂ _ this rfl)).isWeaklyRegular_congr] at h
+    rw [List.append_cons, List.append_cons, List.append_assoc _ [b] [a]] at H₁
+    apply (List.subl
+```
+
+## row 55839 `ChevalleyThm.MvPolynomialC.numBound_casesOn_succ` — Mathlib.RingTheory.Spectrum.Prime.ChevalleyComplexity:616 (mutual @ declId)
+
+```lean
+mutual
+
+lemma degBound_casesOn_succ (k₀ k : ℕ) (D : ℕ → ℕ) :
+    ∀ n, degBound k₀ (fun t ↦ Nat.casesOn t k D) (n + 1) =
+      (k₀ * k) ^ (k₀ * k) * degBound (k₀ * k) ((k₀ * k) ^ (k₀ * k) • D) n
+  | 0 => by simp
+  | n + 1 => by
+    rw [degBound_succ, numBound_casesOn_succ, degBound_casesOn_succ, numBound_succ, degBound_succ,
+      numBound_succ]
+    ring
+
+lemma numBound_casesOn_succ (k₀ k : ℕ) (D : ℕ → ℕ) :
+    ∀ n, numBound k₀ (Nat.casesOn · k D) (n + 1) = numBound (k₀ * k) ((k₀ * k) ^ (k₀ * k) • D) n
+  | 0 => by simp
+  | n + 1 => by
+    rw [numBound_succ (n := n + 1), numBound_casesOn_succ k₀ k D n, numBound_succ,
+      degBound_casesOn_succ]
+    dsimp
+    ring
+
+end
+```
+
+## row 55840 `ChevalleyThm.MvPolynomialC.numBound_mono` — Mathlib.RingTheory.Spectrum.Prime.ChevalleyComplexity:640 (mutual @ declId)
+
+```lean
+mutual
+
+lemma degBound_le_degBound (hk : k₁ ≤ k₂) :
+    ∀ (n) (_ : ∀ i < n, D₁ i ≤ D₂ i), degBound k₁ D₁ n ≤ degBound k₂ D₂ n
+  | 0, hD => by simp
+  | n + 1, hD => by
+    rw [degBound_succ, degBound_succ]
+    refine Nat.mul_le_mul (Nat.pow_self_mono (numBound_mono hk _ hD)) (degBound_le_degBound hk _
+      fun i hi ↦ hD _ (hi.trans n.lt_succ_self))
+
+lemma numBound_mono (hk : k₁ ≤ k₂) :
+    ∀ n, (∀ i < n, D₁ i ≤ D₂ i) → numBound k₁ D₁ n ≤ numBound k₂ D₂ n
+  | 0, hD => by simpa using hk
+  | n + 1, hD => by
+    rw [numBound_succ, numBound_succ]
+    gcongr
+    · exact numBound_mono hk _ fun i hi ↦ hD _ (hi.trans n.lt_succ_self)
+    · exact degBound_le_degBound hk _ fun i hi ↦ hD _ (hi.trans n.lt_succ_self)
+    · exact hD _ n.lt_succ_self
+
+end
+```
+
+## row 55834 `ChevalleyThm.MvPolynomialC.degBound_casesOn_succ` — Mathlib.RingTheory.Spectrum.Prime.ChevalleyComplexity:616 (mutual @ declId)
+
+```lean
+mutual
+
+lemma degBound_casesOn_succ (k₀ k : ℕ) (D : ℕ → ℕ) :
+    ∀ n, degBound k₀ (fun t ↦ Nat.casesOn t k D) (n + 1) =
+      (k₀ * k) ^ (k₀ * k) * degBound (k₀ * k) ((k₀ * k) ^ (k₀ * k) • D) n
+  | 0 => by simp
+  | n + 1 => by
+    rw [degBound_succ, numBound_casesOn_succ, degBound_casesOn_succ, numBound_succ, degBound_succ,
+      numBound_succ]
+    ring
+
+lemma numBound_casesOn_succ (k₀ k : ℕ) (D : ℕ → ℕ) :
+    ∀ n, numBound k₀ (Nat.casesOn · k D) (n + 1) = numBound (k₀ * k) ((k₀ * k) ^ (k₀ * k) • D) n
+  | 0 => by simp
+  | n + 1 => by
+    rw [numBound_succ (n := n + 1), numBound_casesOn_succ k₀ k D n, numBound_succ,
+      degBound_casesOn_succ]
+    dsimp
+    ring
+
+end
+```
+
+## row 55835 `ChevalleyThm.MvPolynomialC.degBound_le_degBound` — Mathlib.RingTheory.Spectrum.Prime.ChevalleyComplexity:640 (mutual @ declId)
+
+```lean
+mutual
+
+lemma degBound_le_degBound (hk : k₁ ≤ k₂) :
+    ∀ (n) (_ : ∀ i < n, D₁ i ≤ D₂ i), degBound k₁ D₁ n ≤ degBound k₂ D₂ n
+  | 0, hD => by simp
+  | n + 1, hD => by
+    rw [degBound_succ, degBound_succ]
+    refine Nat.mul_le_mul (Nat.pow_self_mono (numBound_mono hk _ hD)) (degBound_le_degBound hk _
+      fun i hi ↦ hD _ (hi.trans n.lt_succ_self))
+
+lemma numBound_mono (hk : k₁ ≤ k₂) :
+    ∀ n, (∀ i < n, D₁ i ≤ D₂ i) → numBound k₁ D₁ n ≤ numBound k₂ D₂ n
+  | 0, hD => by simpa using hk
+  | n + 1, hD => by
+    rw [numBound_succ, numBound_succ]
+    gcongr
+    · exact numBound_mono hk _ fun i hi ↦ hD _ (hi.trans n.lt_succ_self)
+    · exact degBound_le_degBound hk _ fun i hi ↦ hD _ (hi.trans n.lt_succ_self)
+    · exact hD _ n.lt_succ_self
+
+end
+```
+
+## row 125438 `Mathlib.Tactic.ClickSuggestions.instNonemptySectionState` — Mathlib.Tactic.ClickSuggestions.SectionState:41 (structure @ instance_kw)
+
+```lean
+/-- The state of one section of library search suggestions.
+We use this for 4 kinds of suggestions: `rw`, `grw`, `apply` and `apply at`. -/
+structure SectionState (α : Type) where
+  /-- The results of the theorems that successfully applied. -/
+  results : Array (Result α) := #[]
+  /-- The results of the theorems that threw an error when trying to apply them.
+  Usually, errors will be caught, except for when using `click_suggestions.debug`. -/
+  errors : Array Html := #[]
+  deriving Nonempty
+```
+
+## row 209523 `Tactic.ComputeAsymptotics.MultiseriesExpansion.Multiseries.const_sorted` — Mathlib.Tactic.ComputeAsymptotics.Multiseries.Basic:149 (mutual @ declId)
+
+```lean
+mutual
+
+theorem Multiseries.const_sorted {basis_hd : ℝ → ℝ} {basis_tl : Basis} {c : ℝ} :
+    (Multiseries.const basis_hd basis_tl c).Sorted := by
+  simp only [Multiseries.const]
+  exact const_sorted.cons_nil
+
+/-- Constants are well-ordered. -/
+theorem const_sorted {basis : Basis} {c : ℝ} :
+    (const basis c).Sorted := by
+  cases basis with
+  | nil => constructor
+  | cons basis_hd basis_tl =>
+    simpa only [const, sorted_iff_seq_sorted, mk_seq] using Multiseries.const_sorted
+
+end
+```
+
+## row 209576 `Tactic.ComputeAsymptotics.MultiseriesExpansion.monomialRpow_sorted` — Mathlib.Tactic.ComputeAsymptotics.Multiseries.Basic:214 (mutual @ declId)
+
+```lean
+mutual
+
+theorem Multiseries.monomialRpow_sorted {basis_hd : ℝ → ℝ} {basis_tl : Basis} {n : ℕ} {r : ℝ} :
+    (@Multiseries.monomialRpow basis_hd basis_tl n r).Sorted := by
+  cases n with
+  | zero =>
+    simp only [Multiseries.monomialRpow]
+    exact Sorted.cons_nil const_sorted
+  | succ m =>
+    simp only [Multiseries.monomialRpow]
+    exact Sorted.cons_nil monomialRpow_sorted
+
+/-- `monomial` is well-ordered. -/
+theorem monomialRpow_sorted {basis : Basis} {n : ℕ} {r : ℝ} :
+    (monomialRpow basis n r).Sorted := by
+  cases basis with
+  | nil => constructor
+  | cons basis_hd basis_tl =>
+    simpa only [sorted_iff_seq_sorted, monomialRpow_seq] using Multiseries.monomialRpow_sorted
+
+end
+```
+
+## row 209561 `Tactic.ComputeAsymptotics.MultiseriesExpansion.const_sorted` — Mathlib.Tactic.ComputeAsymptotics.Multiseries.Basic:149 (mutual @ declId)
+
+```lean
+mutual
+
+theorem Multiseries.const_sorted {basis_hd : ℝ → ℝ} {basis_tl : Basis} {c : ℝ} :
+    (Multiseries.const basis_hd basis_tl c).Sorted := by
+  simp only [Multiseries.const]
+  exact const_sorted.cons_nil
+
+/-- Constants are well-ordered. -/
+theorem const_sorted {basis : Basis} {c : ℝ} :
+    (const basis c).Sorted := by
+  cases basis with
+  | nil => constructor
+  | cons basis_hd basis_tl =>
+    simpa only [const, sorted_iff_seq_sorted, mk_seq] using Multiseries.const_sorted
+
+end
+```
+
+## row 209545 `Tactic.ComputeAsymptotics.MultiseriesExpansion.Multiseries.monomialRpow_sorted` — Mathlib.Tactic.ComputeAsymptotics.Multiseries.Basic:214 (mutual @ declId)
+
+```lean
+mutual
+
+theorem Multiseries.monomialRpow_sorted {basis_hd : ℝ → ℝ} {basis_tl : Basis} {n : ℕ} {r : ℝ} :
+    (@Multiseries.monomialRpow basis_hd basis_tl n r).Sorted := by
+  cases n with
+  | zero =>
+    simp only [Multiseries.monomialRpow]
+    exact Sorted.cons_nil const_sorted
+  | succ m =>
+    simp only [Multiseries.monomialRpow]
+    exact Sorted.cons_nil monomialRpow_sorted
+
+/-- `monomial` is well-ordered. -/
+theorem monomialRpow_sorted {basis : Basis} {n : ℕ} {r : ℝ} :
+    (monomialRpow basis n r).Sorted := by
+  cases basis with
+  | nil => constructor
+  | cons basis_hd basis_tl =>
+    simpa only [sorted_iff_seq_sorted, monomialRpow_seq] using Multiseries.monomialRpow_sorted
+
+end
+```
+

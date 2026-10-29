@@ -1,0 +1,28 @@
+{
+ "n_consts": 749141,
+ "keysets": {
+  "decl_uid|has_value|id|is_aux_recursor|is_class|is_instance|is_internal|is_matcher|is_no_confusion|is_projection|is_prop_type|is_reserved|kind|lparams|module|name|package|private|prop_method|protected|range|refs|role|type|type_refs|user_name|value|zone": 749141
+ },
+ "kinds": {
+  "def": 202646,
+  "thm": 521517,
+  "induct": 6479,
+  "ctor": 8966,
+  "rec": 6602,
+  "opaque": 2912,
+  "axiom": 15,
+  "quot": 4
+ },
+ "roles": {
+  "definition": 141441,
+  "premise": 517772,
+  "inductive": 4102,
+  "instance": 42369,
+  "recursor": 22188,
+  "projection": 12943,
+  "constructor": 5937,
+  "class": 2377,
+  "axiom": 9,
+  "quot": 3
+ }
+}

@@ -1,0 +1,26 @@
+{
+ "52923": {
+  "occ:()": 8,
+  "occ:fun () ↦ x₂": 1,
+  "occ:fun () ↦ x₃": 1,
+  "occ:fun () ↦ x₄": 1,
+  "occ:fun () ↦ x₅": 1,
+  "local:()": 4
+ },
+ "125118": {
+  "occ:| _, _, _, _, _, _, rfl, ⟨rfl⟩, ⟨rfl⟩, rfl => ⟨(Nat.cast_mul ..).symm⟩": 20,
+  "occ:rfl": 2,
+  "local:| _, _, _, _, _, _, rfl, ⟨rfl⟩, ⟨rfl⟩, rfl => ⟨(Nat.cast_mul ..).symm⟩": 10,
+  "local:rfl": 2
+ },
+ "150852": {
+  "occ:h": 2
+ },
+ "169293": {
+  "occ:hpn": 1
+ },
+ "251444": {
+  "occ:⟨h₀⟩": 2,
+  "local:⟨h₀⟩": 1
+ }
+}

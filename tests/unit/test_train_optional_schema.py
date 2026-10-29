@@ -247,3 +247,294 @@ def test_an_arm_without_per_chunk_vectors_says_so_rather_than_reporting_a_number
     ranked = [_arm("new", [0.4] * 8, 0.01), old]
     _pair_against_best(ranked)
     assert "note" in old["paired_vs_best"] and "delta" not in old["paired_vs_best"]
+
+
+# ── run.init_seed_from_run (the [S43f] post-mortem's shared-init defect) ────────────────────────
+
+def test_init_seed_from_run_defaults_off_and_is_read_when_declared():
+    """Off by default (every shipped config builds with `init_seed = 0` exactly as before), and a
+    config that turns it on is read — the post-mortem's §2.3 found two seeds sharing one init."""
+    assert _spec("configs/pilot40m.toml").init_seed_from_run is False
+    cfg = dict(_spec("configs/micro.toml").resolved)
+    assert cfg["run"]["init_seed_from_run"] is False
+    cfg["run"] = {**cfg["run"], "init_seed_from_run": True}
+    assert RunSpec.from_resolved(cfg).init_seed_from_run is True
+
+
+# ── V6 [curriculum]: the second optional table ───────────────────────────────────────────────────
+
+def _curriculum_table(**over) -> dict:
+    return {"enabled": True, "total_steps": 1000,
+            "phases": [{"name": "a", "add": ["init", "std"]},
+                       {"name": "b", "add": ["mathlib"], "start_frac": 0.5}], **over}
+
+
+def _micro_with(table, **cfg_over) -> RunSpec:
+    cfg = dict(_spec("configs/micro.toml").resolved)
+    cfg["ckpt"] = {**cfg["ckpt"], "every_steps": 100}
+    cfg["optim"] = {**cfg["optim"], "warmup_steps": 10}
+    cfg["data"] = {**cfg["data"], "source": "shards"}
+    for k, v in cfg_over.items():
+        table_name, key = k.split("__")
+        cfg[table_name] = {**cfg[table_name], key: v}
+    cfg["curriculum"] = table
+    return RunSpec.from_resolved(cfg)
+
+
+def test_no_committed_config_declares_curriculum_so_no_config_hash_moves():
+    """`[eval]`'s regression guard, for the second optional table: an absent table is absent from
+    the resolved config and so from every committed config's hash."""
+    from scmd.common.config import resolve
+    from scmd.train.curriculum import CurriculumSpec
+
+    paths = sorted((REPO / "configs").glob("*.toml"))
+    assert len(paths) > 10
+    # A8 (X-084, ruling R2, 2026-10-20) is the one config whose arm IS the table; nothing else moves
+    declared = sorted(p.name for p in paths if "curriculum" in resolve(p))
+    assert declared == ["pilot40m-v6-curriculum.toml"], declared
+    spec = _spec("configs/pilot40m.toml")
+    assert spec.curriculum_spec == CurriculumSpec() and not spec.curriculum_spec.enabled
+    tc = spec.train_config(tokens_per_example=5632, corpus_id="c").resolved()
+    assert "curriculum" not in tc and "total_steps_override" not in tc
+
+
+def test_an_unknown_key_in_a_declared_curriculum_table_is_refused():
+    cfg = dict(_spec("configs/micro.toml").resolved)
+    cfg["curriculum"] = {"enabled": False, "patiense": 2}
+    with pytest.raises(RunError, match="patiense"):
+        RunSpec.from_resolved(cfg)
+    cfg["curriculum"] = {"enabled": True, "total_steps": 1000,
+                         "phases": [{"name": "a", "add": ["init"]},
+                                    {"name": "b", "add": ["mathlib"], "start_fraction": 0.5}]}
+    with pytest.raises(RunError, match="start_fraction"):
+        RunSpec.from_resolved(cfg)
+    cfg["curriculum"] = {"enabled": False}
+    spec = RunSpec.from_resolved(cfg)
+    assert not spec.curriculum_spec.enabled and spec.total_steps == spec.steps_per_epoch * spec.epochs
+
+
+def test_the_run_level_curriculum_refusals_fire_at_parse_time():
+    spec = _micro_with(_curriculum_table())
+    assert spec.curriculum_spec.enabled and spec.total_steps == 1000 == spec.schedule_steps
+    assert spec.ckpt_interval == 100
+    tc = spec.train_config(tokens_per_example=5632, corpus_id="c")
+    assert tc.total_steps == 1000 and tc.resolved()["total_steps_override"] == 1000
+    assert tc.resolved()["curriculum"]["phases"][1]["add"] == ["mathlib"]
+    with pytest.raises(RunError, match="ckpt.every_steps = 0"):
+        _micro_with(_curriculum_table(), ckpt__every_steps=0)
+    with pytest.raises(RunError, match="keep_epochs"):
+        _micro_with(_curriculum_table(), ckpt__keep_epochs=[1])
+    with pytest.raises(RunError, match="data.source = 'shards'"):
+        _micro_with(_curriculum_table(), data__source="synthetic")
+    # a schedule may END before [curriculum].total_steps only at or after the last boundary (step
+    # 500 here): a cooldown branch's (A8's 1x read). Before it, or longer than the run, is refused.
+    with pytest.raises(RunError, match="disagree"):
+        _micro_with(_curriculum_table(), optim__schedule_total_steps=499)
+    with pytest.raises(RunError, match="disagree"):
+        _micro_with(_curriculum_table(), optim__schedule_total_steps=1001)
+    assert _micro_with(_curriculum_table(), optim__schedule_total_steps=500).schedule_steps == 500
+    with pytest.raises(RunError, match="heldout"):
+        _micro_with(_curriculum_table(advance="heldout", patience=2,
+                                      phases=[{"name": "a", "add": ["init"]},
+                                              {"name": "b", "add": ["mathlib"],
+                                               "floor_frac": 0.2, "cap_frac": 0.6}]))
+    with pytest.raises(RunError, match="total_steps must be set"):
+        _micro_with(_curriculum_table(total_steps=0))
+
+
+def test_curriculum_spec_is_a_matched_field():
+    from scmd.train.run import MATCHED_FIELDS
+
+    assert "curriculum_spec" in MATCHED_FIELDS
+    on, off = _micro_with(_curriculum_table()), _micro_with({"enabled": False})
+    assert set(matched_pair_diff(on, off)) == {"curriculum_spec"}
+    assert matched_pair_diff(on, _micro_with(_curriculum_table())) == {}
+
+
+# ── V6 `data.train_families` (WP-G, X-080): A1 as one knob on A0's view ─────────────────────────
+
+def _micro_families(fams, **cfg_over) -> RunSpec:
+    """micro with a family filter, on the shard source, at an explicit schedule and cadence."""
+    cfg = dict(_spec("configs/micro.toml").resolved)
+    cfg.pop("curriculum", None)
+    cfg["ckpt"] = {**cfg["ckpt"], "every_steps": 100}
+    cfg["optim"] = {**cfg["optim"], "warmup_steps": 10, "schedule_total_steps": 5000}
+    cfg["data"] = {**cfg["data"], "source": "shards", "train_families": fams}
+    for k, v in cfg_over.items():
+        table_name, key = k.split("__")
+        if table_name == "curriculum":
+            cfg["curriculum"] = v
+        else:
+            cfg[table_name] = {**cfg[table_name], key: v}
+    return RunSpec.from_resolved(cfg)
+
+
+def test_no_committed_config_but_a1_and_the_search_tier_declares_train_families():
+    """The `[curriculum]` guard for the `[data]` key: an absent key is absent from the resolved
+    config and so from every committed config's hash. The search tier declares it at its default
+    (`[]`, as it declares every optional key), the A1 arm declares its filter, and nothing else."""
+    from scmd.common.config import resolve
+
+    declared = {}
+    for path in sorted((REPO / "configs").glob("*.toml")):
+        fams = resolve(path)["data"].get("train_families")
+        if fams is not None:
+            declared[path.name] = fams
+    assert {k: v for k, v in declared.items() if v} == {
+        "pilot40m-v6-a1.toml": ["mathlib", "init", "std"]}
+    assert set(k for k, v in declared.items() if not v) <= {"micro.toml", "micro-node1.toml"}
+    spec = _spec("configs/pilot40m.toml")
+    assert spec.train_families == ()
+    tc = spec.train_config(tokens_per_example=5632, corpus_id="c").resolved()
+    assert "train_families" not in tc
+    assert _spec("configs/micro.toml").train_families == ()
+
+
+def test_the_family_filter_is_recorded_in_the_train_config_and_is_not_a_length():
+    spec = _micro_families(["mathlib", "init", "std"])
+    off = _micro_families([])
+    assert spec.train_families == ("mathlib", "init", "std")
+    assert (spec.n_examples, spec.steps_per_epoch, spec.total_steps, spec.schedule_steps) == \
+        (off.n_examples, off.steps_per_epoch, off.total_steps, off.schedule_steps)
+    tc = spec.train_config(tokens_per_example=5632, corpus_id="c",
+                           train_rows={"n_rows": 7, "rows_sha": "f" * 64}).resolved()
+    assert tc["train_families"] == {"families": ["mathlib", "init", "std"], "n_rows": 7,
+                                    "rows_sha": "f" * 64}
+    assert tc["derived"]["total_steps"] == off.train_config(tokens_per_example=5632,
+                                                            corpus_id="c").resolved()["derived"]["total_steps"]
+    from scmd.train.ckpt import config_diff
+    assert [ln.split(":")[0].strip() for ln in config_diff(
+        off.train_config(tokens_per_example=5632, corpus_id="c").resolved(), tc)] == \
+        ["train_families.families", "train_families.n_rows", "train_families.rows_sha"]
+
+
+def test_the_family_filter_refusals_fire_at_parse_time():
+    with pytest.raises(RunError, match=r"names \['p2m'\]"):
+        _micro_families(["mathlib", "p2m"])                     # a slice name, not a family
+    with pytest.raises(RunError, match="twice"):
+        _micro_families(["init", "init"])
+    with pytest.raises(RunError, match="the string"):
+        _micro_families("mathlib")
+    with pytest.raises(RunError, match="data.source = 'shards'"):
+        _micro_families(["init"], data__source="synthetic")
+    with pytest.raises(RunError, match=r"\[curriculum\] are both set"):
+        _micro_families(["init"], curriculum__x=_curriculum_table(total_steps=5000))
+    with pytest.raises(RunError, match="keep_epochs"):
+        _micro_families(["init"], ckpt__keep_epochs=[1])
+    with pytest.raises(RunError, match="every_steps = 0"):
+        _micro_families(["init"], ckpt__every_steps=0)
+    with pytest.raises(RunError, match="schedule_total_steps is not"):
+        _micro_families(["init"], optim__schedule_total_steps=0)
+
+
+def test_train_families_is_not_a_matched_field():
+    """The arm's knob, as `run.tier` is the arm's name: the A1-vs-A0 pair diffs {} on the matched
+    fields, and the resolved config says what differs."""
+    from scmd.train.run import MATCHED_FIELDS
+
+    assert "train_families" not in MATCHED_FIELDS
+    assert matched_pair_diff(_micro_families(["mathlib"]), _micro_families([])) == {}
+
+
+# ── V6 `data.train_subsample` (X-088, A1b; ruling R12): train_families' plumbing ─────────────────────
+
+def _micro_sub(sub, **cfg_over) -> RunSpec:
+    cfg = dict(_spec("configs/micro.toml").resolved)
+    cfg.pop("curriculum", None)
+    cfg["ckpt"] = {**cfg["ckpt"], "every_steps": 100}
+    cfg["optim"] = {**cfg["optim"], "warmup_steps": 10, "schedule_total_steps": 5000}
+    cfg["data"] = {**cfg["data"], "source": "shards", "train_subsample": sub}
+    for k, v in cfg_over.items():
+        table_name, key = k.split("__")
+        if table_name == "curriculum":
+            cfg["curriculum"] = v
+        else:
+            cfg[table_name] = {**cfg[table_name], key: v}
+    return RunSpec.from_resolved(cfg)
+
+
+def test_no_committed_config_but_a1b_and_the_search_tier_declares_train_subsample():
+    from scmd.common.config import resolve
+
+    declared = {}
+    for path in sorted((REPO / "configs").glob("*.toml")):
+        sub = resolve(path)["data"].get("train_subsample")
+        if sub is not None:
+            declared[path.name] = sub
+    # n is A1's kept-row count on the view the v6 configs pin (201,912 on v6b; v6a's 217,878), held
+    # to the view by `test_train_v6_configs.py`; restating it here would be a second literal to move
+    assert {k for k, v in declared.items() if v} == {"pilot40m-v6-a1b.toml"}
+    assert set(declared["pilot40m-v6-a1b.toml"]) == {"n", "seed"}
+    assert declared["pilot40m-v6-a1b.toml"]["seed"] == 20261020 and declared["pilot40m-v6-a1b.toml"]["n"] >= 1
+    assert set(k for k, v in declared.items() if not v) <= {"micro.toml", "micro-node1.toml"}
+    spec = _spec("configs/pilot40m.toml")
+    assert spec.train_subsample == ()
+    assert "train_subsample" not in spec.train_config(tokens_per_example=5632, corpus_id="c").resolved()
+    assert _spec("configs/micro.toml").train_subsample == ()
+
+
+def test_the_subsample_is_recorded_in_the_train_config_and_is_not_a_length():
+    spec, off = _micro_sub({"n": 5, "seed": 3}), _micro_sub({})
+    assert spec.train_subsample == (5, 3) and off.train_subsample == ()
+    assert (spec.n_examples, spec.steps_per_epoch, spec.total_steps, spec.schedule_steps) == \
+        (off.n_examples, off.steps_per_epoch, off.total_steps, off.schedule_steps)
+    tc = spec.train_config(tokens_per_example=5632, corpus_id="c",
+                           subsample_rows={"n_rows": 5, "rows_sha": "f" * 64}).resolved()
+    assert tc["train_subsample"] == {"n": 5, "seed": 3, "n_rows": 5, "rows_sha": "f" * 64}
+    from scmd.train.ckpt import config_diff
+    assert [ln.split(":")[0].strip() for ln in config_diff(
+        off.train_config(tokens_per_example=5632, corpus_id="c").resolved(), tc)] == \
+        ["train_subsample.n", "train_subsample.n_rows", "train_subsample.rows_sha", "train_subsample.seed"]
+
+
+def test_the_subsample_refusals_fire_at_parse_time():
+    for bad, msg in (({"n": 5}, "exactly n and seed"), ({"n": 5, "seed": 1, "k": 2}, "exactly n and seed"),
+                     ({"n": "5", "seed": 1}, "must be an integer"), ({"n": True, "seed": 1}, "must be an integer"),
+                     ({"n": 0, "seed": 1}, "n must be >= 1"), ({"n": 5, "seed": -1}, "seed >= 0"),
+                     ([5, 1], "must be a table")):
+        with pytest.raises(RunError, match=msg):
+            _micro_sub(bad)
+    with pytest.raises(RunError, match="data.source = 'shards'"):
+        _micro_sub({"n": 5, "seed": 1}, data__source="synthetic")
+    with pytest.raises(RunError, match="train_families are both set"):
+        _micro_sub({"n": 5, "seed": 1}, data__train_families=["init"])
+    with pytest.raises(RunError, match=r"\[curriculum\] are both set"):
+        _micro_sub({"n": 5, "seed": 1}, curriculum__x=_curriculum_table(total_steps=5000))
+    with pytest.raises(RunError, match="keep_epochs"):
+        _micro_sub({"n": 5, "seed": 1}, ckpt__keep_epochs=[1])
+    with pytest.raises(RunError, match="every_steps = 0"):
+        _micro_sub({"n": 5, "seed": 1}, ckpt__every_steps=0)
+    with pytest.raises(RunError, match="schedule_total_steps is not"):
+        _micro_sub({"n": 5, "seed": 1}, optim__schedule_total_steps=0)
+
+
+def test_train_subsample_is_not_a_matched_field():
+    from scmd.train.run import MATCHED_FIELDS
+
+    assert "train_subsample" not in MATCHED_FIELDS
+    assert matched_pair_diff(_micro_sub({"n": 5, "seed": 1}), _micro_sub({})) == {}
+
+
+def test_subsample_rows_is_a_seeded_uniform_draw_keyed_by_const_id():
+    from scmd.train.curriculum import CurriculumError, subsample_rows, subsample_rows_sha
+
+    universe = list(range(0, 2000, 2))                      # 1,000 rows
+    const = [10_000 + 3 * i for i in range(2000)]
+    a = subsample_rows(250, 1, universe, const)
+    assert len(a) == 250 and list(a) == sorted(a) and set(a) <= set(universe)
+    assert a == subsample_rows(250, 1, list(reversed(universe)), const), "row order is not an input"
+    assert a != subsample_rows(250, 2, universe, const)
+    # keyed by CONST ID: the same consts at other row positions get the same verdicts
+    moved = [None] * 4000
+    for i in universe:
+        moved[i + 2000] = const[i]
+    b = subsample_rows(250, 1, [i + 2000 for i in universe], moved)
+    assert [i - 2000 for i in b] == list(a)
+    # uniform: each half of the universe holds ~half the kept rows (binomial sd ~7.9 at n = 250)
+    assert abs(sum(1 for i in a if i < 1000) - 125) < 40
+    assert subsample_rows(1000, 1, universe, const) == tuple(universe)
+    with pytest.raises(CurriculumError, match="above the 1000"):
+        subsample_rows(1001, 1, universe, const)
+    with pytest.raises(CurriculumError, match="at least one"):
+        subsample_rows(0, 1, universe, const)
+    assert subsample_rows_sha(250, 1, a) != subsample_rows_sha(250, 2, a)

@@ -1,0 +1,17 @@
+# row 122767  List.mem_keys_of_mem_keys_kerase  [ok / alpha]  module Mathlib.Data.List.Sigma
+CHECK record: {"const": 326733, "err": "", "raw": "", "status": "alpha", "t": "check"}
+RENDER record form=stmt level=0 status=alpha tries=[[0, 'alpha']] err=''
+STMT len=144 ↑=0 @=0 ⋯=0 ✝=0 sorry=False «=0 _scmdb=False
+STMT-UNCOVERED identifiers: []
+ALIGN src_lines=2 proof_lines=2 shifted_lines=0 renames={}
+  renames not in `renamed` (header parameters): {}
+  whitespace-only lines in proof: 0
+PROOF-UNCOVERED identifiers (6):
+   _@25  «:=⏎  @kerase_keys_subset _ _ _ _ _ _»
+   _@27  «⏎  @kerase_keys_subset _ _ _ _ _ _»
+   _@29  « @kerase_keys_subset _ _ _ _ _ _»
+   _@31  «kerase_keys_subset _ _ _ _ _ _»
+   _@33  «rase_keys_subset _ _ _ _ _ _»
+   _@35  «se_keys_subset _ _ _ _ _ _»
+OCC-NAME flagged (0) of 1 const occs:
+PREMISES 1; named by a proof occurrence 1; not named in the text: []

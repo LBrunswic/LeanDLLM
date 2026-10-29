@@ -1,0 +1,79 @@
+schema = 1
+name = "2026-10-13-node1-flat-preflights"
+created_at = "2026-10-13T19:25:00.000Z"
+until = "2026-10-20T00:00:00.000Z"
+host_id = "node1"
+cuda_visible_devices = "0"
+
+note = """
+FULL-SHAPE PRE-FLIGHTS for the path-B arms the maintainer ruled on 2026-10-13, before any of them is given a
+multi-day slot: X-075's three encoder/decoder rungs (4+7, 3+4, and 6+5, which the ruling of that day reopened)
+and X-074's matched flat AR (natural AR, `configs/ar40m-v5e.toml`). Each inherits micro 8 x accum 8 from the
+2+9 control UNMEASURED at its depth split (proposal-arch §4 Q5), and the AR arm runs a causal decoder whose
+VRAM and ms/step have never been taken at v5e geometry. 400 optimizer steps each (~5-8 min [est] on a 4090,
+the AR arm's draws are not part of this): each run's metrics.jsonl gives vram_peak_gb and step_ms, and
+run_until writes the host peak (read peak_pss_gb beside summed RSS: a compiled run's ~33 inductor workers
+over-count VmRSS ~3.7x, e4fad85).
+
+PLACEMENT IS THE ORCHESTRATOR'S. host_id names node1 only because a queue must name one: the jobs are short,
+host-independent in their pass/fail (a VRAM ceiling read against the card it ran on) and may be re-hosted to
+any 4090 — a 5080 reading is not a 4090 reading. Before launch, the host's `gpu.tiers_allowed` must admit
+`pilot40m-v5e-e4d7`, `pilot40m-v5e-e3d4`, `pilot40m-v5e-e6d5` and `ar40m-v5e`; node1's does, from the commit
+that adds configs/ar40m-v5e.toml (`check_host_allows` refuses the run on any other host until it is admitted there). on_fail = continue: one rung's OOM says nothing about another's.
+
+What each reading decides: a rung whose peak VRAM exceeds the card at micro 8 needs its micro/accum re-cut
+(same effective batch 64) before its 100-epoch run is queued; ms/step re-prices proposal-arch §2's [est]
+wall-days, which are linear-in-GFLOP upper bounds.
+"""
+
+[[job]]
+id = "x075-preflight-e4d7"
+title = "X-075 pre-flight: 4+7, 400 steps"
+needs_gpu = false
+timeout_s = 3600
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "tools/run_until.py",
+        "--deadline", "2026-10-20T00:00:00Z", "--stop-file", "/data/scmd/pm/tree-train.STOP",
+        "--rss-log", "/data/scmd/pm/x075-preflight-e4d7.rss.json", "--",
+        "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.train.run",
+        "--config", "configs/pilot40m-v5e-e4d7.toml", "--run-id", "x075-preflight-e4d7",
+        "--set", "seed=1", "--steps", "400"]
+
+[[job]]
+id = "x075-preflight-e3d4"
+title = "X-075 pre-flight: 3+4 (iso-compute), 400 steps"
+needs_gpu = false
+timeout_s = 3600
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "tools/run_until.py",
+        "--deadline", "2026-10-20T00:00:00Z", "--stop-file", "/data/scmd/pm/tree-train.STOP",
+        "--rss-log", "/data/scmd/pm/x075-preflight-e3d4.rss.json", "--",
+        "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.train.run",
+        "--config", "configs/pilot40m-v5e-e3d4.toml", "--run-id", "x075-preflight-e3d4",
+        "--set", "seed=1", "--steps", "400"]
+
+[[job]]
+id = "x075-preflight-e6d5"
+title = "X-075 pre-flight: 6+5 (ruling reopened 2026-10-13), 400 steps"
+needs_gpu = false
+timeout_s = 3600
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "tools/run_until.py",
+        "--deadline", "2026-10-20T00:00:00Z", "--stop-file", "/data/scmd/pm/tree-train.STOP",
+        "--rss-log", "/data/scmd/pm/x075-preflight-e6d5.rss.json", "--",
+        "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.train.run",
+        "--config", "configs/pilot40m-v5e-e6d5.toml", "--run-id", "x075-preflight-e6d5",
+        "--set", "seed=1", "--steps", "400"]
+
+[[job]]
+id = "x074-preflight-ar"
+title = "X-074 pre-flight: natural flat AR at v5e, 400 steps"
+needs_gpu = false
+timeout_s = 3600
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "tools/run_until.py",
+        "--deadline", "2026-10-20T00:00:00Z", "--stop-file", "/data/scmd/pm/tree-train.STOP",
+        "--rss-log", "/data/scmd/pm/x074-preflight-ar.rss.json", "--",
+        "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.train.run",
+        "--config", "configs/ar40m-v5e.toml", "--run-id", "x074-preflight-ar",
+        "--set", "seed=1", "--steps", "400"]

@@ -77,7 +77,7 @@ import json
 import os
 import struct
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Final
@@ -129,6 +129,11 @@ class ConfigDrift(CheckpointError):
     """A resume whose config differs from the one that produced the checkpoint."""
 
 
+class NotBranchable(ConfigDrift):
+    """A `--branch-from` whose config differs from the trunk's in something other than the LR
+    schedule's tail, or whose schedule does not reproduce the trunk's LR up to the branch step."""
+
+
 # ══ RNG ══════════════════════════════════════════════════════════════════════════════════════════
 @dataclass(frozen=True)
 class RngSnapshot:
@@ -155,6 +160,13 @@ class RngSnapshot:
     torch_cpu: str
     torch_cuda: tuple[str, ...] = ()
     numpy: dict[str, Any] | None = None
+    #: The OBJECTIVE's private corruption generator (`MdlmObjective.generator`, CF-18), as hex — the
+    #: fourth stream, and the one the masks of a flat MDLM run are drawn from. It is not global, so
+    #: `capture` cannot see it: `Trainer.save` adds it (`with_objective`) and `Trainer.resume` puts it
+    #: back (`restore_objective`). `None` when the loss has no such generator (the tree objectives
+    #: draw their states from `state_rng(seed, epoch, row)`) and in every checkpoint written before
+    #: 2026-10-12, whose resume therefore restarts the masking stream exactly as it always did.
+    objective: str | None = None
 
     @staticmethod
     def capture() -> RngSnapshot:
@@ -188,6 +200,23 @@ class RngSnapshot:
         if self.numpy is not None:
             _restore_numpy(self.numpy)
 
+    def with_objective(self, generator: torch.Generator | None) -> RngSnapshot:
+        """This snapshot plus `generator`'s state (`objective`); unchanged for `None`."""
+        if generator is None:
+            return self
+        return dataclasses.replace(self, objective=_tensor_hex(generator.get_state()))
+
+    def restore_objective(self, generator: torch.Generator | None) -> bool | None:
+        """Put the objective's generator back. `True` restored; `False` the loss has a generator and
+        this snapshot carries none (a pre-CF-18 checkpoint: the masking stream restarts from its
+        seed, as every resume did before); `None` the loss has no generator to restore."""
+        if generator is None:
+            return None
+        if self.objective is None:
+            return False
+        generator.set_state(_hex_tensor(self.objective))
+        return True
+
     def as_dict(self) -> dict[str, Any]:
         d = dataclasses.asdict(self)
         d["torch_cuda"] = list(self.torch_cuda)
@@ -198,7 +227,7 @@ class RngSnapshot:
         return RngSnapshot(python=d["python"], python_gauss=d["python_gauss"],
                            torch_cpu=d["torch_cpu"],
                            torch_cuda=tuple(d.get("torch_cuda") or ()),
-                           numpy=d.get("numpy"))
+                           numpy=d.get("numpy"), objective=d.get("objective"))
 
 
 def _tensor_hex(t: Tensor) -> str:
@@ -256,16 +285,25 @@ class DataPosition:
     sampler_index_sha256: str
     cursor: int = 0
     examples_seen: int = 0
+    #: V6 `[curriculum]`: which phase's universe `sampler_index_sha256` is a permutation of
+    #: (`scmd.train.loop.PhasedIndexStream`). `None` for a plain stream, and OMITTED from
+    #: `as_dict` then, so every checkpoint without a curriculum is byte-identical to before.
+    phase: int | None = None
 
     def as_dict(self) -> dict[str, Any]:
-        return dataclasses.asdict(self)
+        d = dataclasses.asdict(self)
+        if self.phase is None:
+            d.pop("phase")
+        return d
 
     @staticmethod
     def from_dict(d: Mapping[str, Any]) -> DataPosition:
+        phase = d.get("phase")
         return DataPosition(epoch=int(d["epoch"]), epoch_seed=int(d["epoch_seed"]),
                             sampler_index_sha256=str(d["sampler_index_sha256"]),
                             cursor=int(d.get("cursor", 0)),
-                            examples_seen=int(d.get("examples_seen", 0)))
+                            examples_seen=int(d.get("examples_seen", 0)),
+                            phase=None if phase is None else int(phase))
 
 
 # ══ the meta half ════════════════════════════════════════════════════════════════════════════════
@@ -294,11 +332,26 @@ class CheckpointMeta:
     n_params: int = 0
     created_at: str = ""
     notes: str = ""
+    #: V6 `[curriculum]`: `{mode, phase, boundaries, trigger}` as `PhasedIndexStream.plan()` wrote
+    #: it, restored by `Trainer.resume` and never re-decided. `None` for a plain stream, and
+    #: OMITTED from `as_dict` then; `from_dict` tolerates its absence, so `CKPT_SCHEMA` stays 1
+    #: and every older meta still loads.
+    curriculum: dict[str, Any] | None = None
+    #: V6 generation 1 (`--branch-from`): what this run was branched FROM, or None for a run that
+    #: started from step 0. `{parent_run_id, parent_step, parent_stem, parent_pt_sha256,
+    #: parent_config_hash, diff, parent_lineage}` — the last one carries the parent's own record, so
+    #: a branch of a branch is a chain and not a single hop. Every checkpoint a branched run writes
+    #: carries it, which is what makes "which trunk did this cooldown come from" a field rather than
+    #: a directory name. `CKPT_SCHEMA` does not move: `from_dict` already ignores unknown keys and
+    #: a meta written before the field existed reads `None`.
+    lineage: dict[str, Any] | None = None
 
     def as_dict(self) -> dict[str, Any]:
         d = dataclasses.asdict(self)
         d["data_position"] = self.data_position.as_dict()
         d["rng"] = self.rng.as_dict()
+        if self.curriculum is None:
+            d.pop("curriculum")
         return d
 
     @staticmethod
@@ -403,6 +456,8 @@ def save(stem: str | Path, *, model: nn.Module, step: int, epoch: int, lr: float
          optimizer: torch.optim.Optimizer | None = None, ema: Any | None = None,
          rng: RngSnapshot | None = None, run_id: str = "", git_sha: str = "",
          git_dirty: bool = False, host: str = "", notes: str = "",
+         curriculum: Mapping[str, Any] | None = None,
+         lineage: Mapping[str, Any] | None = None,
          _fault_hook: Callable[[str], None] | None = None) -> Path:
     """Write `<stem>.pt`, `<stem>.meta.json`, `<stem>.done` atomically. Returns the stem.
 
@@ -442,7 +497,10 @@ def save(stem: str | Path, *, model: nn.Module, step: int, epoch: int, lr: float
         run_id=run_id, git_sha=git_sha, git_dirty=bool(git_dirty), host=host,
         torch_version=torch.__version__,
         n_params=sum(p.numel() for p in model.parameters()),
-        created_at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), notes=notes)
+        created_at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), notes=notes,
+        curriculum=(None if curriculum is None
+                    else json.loads(json.dumps(dict(curriculum), sort_keys=True))),
+        lineage=None if lineage is None else json.loads(json.dumps(dict(lineage), sort_keys=True)))
 
     pt_tmp = pt.with_name(pt.name + ".tmp")
     meta_tmp = meta_path.with_name(meta_path.name + ".tmp")
@@ -546,6 +604,15 @@ def load(stem: str | Path, *, map_location: Any = "cpu") -> Loaded:
     return Loaded(stem=stem, tensors=tensors, meta=meta)
 
 
+def read_meta(stem: str | Path) -> CheckpointMeta:
+    """Validate, then read the META half only — no tensors. For a refusal that must happen before
+    752 MB is read (`--branch-from` under the parent's own run id), and for lineage lookups."""
+    stem = Path(stem)
+    validate(stem)
+    _, meta_path, _ = _paths(stem)
+    return CheckpointMeta.from_dict(json.loads(meta_path.read_text(encoding="utf-8")))
+
+
 def restore(loaded: Loaded, *, model: nn.Module,
             optimizer: torch.optim.Optimizer | None = None, ema: Any | None = None,
             rng: bool = True) -> CheckpointMeta:
@@ -625,6 +692,52 @@ def require_same_config(old: Mapping[str, Any], new: Mapping[str, Any]) -> None:
               "describe two experiments.")
 
 
+#: The keys a `--branch-from` config may differ from its trunk in: the LR schedule's TAIL and the
+#: run's length, and nothing else. `schedule_total_steps` / `derived.schedule_steps` is what a
+#: cooldown re-targets (`T' = s + D`); `schedule_shape` / `decay_frac` / `decay_shape` turn a held
+#: peak into a decay; `cooldown_beta2` is the decay's own beta2; `floor_lr` is where the decay
+#: lands; `epochs` / `derived.total_steps` let a branch declare a different nominal length. The LR
+#: PREFIX is checked separately (`scmd.train.loop.require_lr_prefix`), which is what makes changing
+#: these admissible at all: a branch that reproduced the trunk's `lr(k)` for every k <= s differs
+#: from a straight run of its own config only in which process computed the first s steps.
+#: `peak_lr`, `warmup_steps`, `seed`, the batch, the data and the objective stay refused, because
+#: the branch inherits a trajectory those produced.
+BRANCH_ALLOWED: Final[tuple[str, ...]] = (
+    "schedule_total_steps", "derived.schedule_steps", "schedule_shape", "decay_frac",
+    "decay_shape", "cooldown_beta2", "floor_lr", "epochs", "derived.total_steps",
+)
+
+
+def require_branchable(old: Mapping[str, Any], new: Mapping[str, Any], *,
+                       allowed: Iterable[str] = BRANCH_ALLOWED) -> list[str]:
+    """`require_same_config` with a whitelist. Returns the (admitted) diff lines for the lineage.
+
+    Raises `NotBranchable` WITH THE DIFF if any key outside `allowed` moved. `allowed` is a set of
+    FLATTENED keys (`derived.schedule_steps`), the same spelling `config_diff` prints, so the
+    refusal and the whitelist read in one vocabulary.
+    """
+    flat_old, flat_new = _flatten(old), _flatten(new)
+    ok = set(allowed)
+    admitted: list[str] = []
+    refused: list[str] = []
+    for key in sorted(set(flat_old) | set(flat_new)):
+        a = flat_old.get(key, "<absent>")
+        b = flat_new.get(key, "<absent>")
+        if a == b:
+            continue
+        line = f"  {key}: {a!r} -> {b!r}"
+        (admitted if key in ok else refused).append(line)
+    if refused:
+        raise NotBranchable(
+            "cannot branch: the config differs from the trunk's in key(s) a branch may not move.\n"
+            + "\n".join(refused)
+            + ("\n(admitted, schedule-tail keys:\n" + "\n".join(admitted) + ")" if admitted else "")
+            + f"\nA branch may differ only in {sorted(ok)}: it inherits the trunk's trajectory, "
+              "so everything that produced that trajectory must be the same. Start a fresh run "
+              "for anything else.")
+    return admitted
+
+
 def _flatten(obj: Mapping[str, Any], prefix: str = "") -> dict[str, Any]:
     out: dict[str, Any] = {}
     for k, v in obj.items():
@@ -640,7 +753,7 @@ def _flatten(obj: Mapping[str, Any], prefix: str = "") -> dict[str, Any]:
 
 # ══ retention ════════════════════════════════════════════════════════════════════════════════════
 def prune(directory: str | Path, *, keep_last: int = 16, keep_steps: Sequence[int] = (),
-          pin_first: int = 0) -> list[Path]:
+          pin_first: int = 0, keep_all: bool = False) -> list[Path]:
     """Delete all but the newest `keep_last` checkpoints (plus any pinned steps). Returns what went.
 
     16 × 752 MB is the 12.3 GB the pilot tier is budgeted for. Pinned steps exist because §9's
@@ -652,11 +765,27 @@ def prune(directory: str | Path, *, keep_last: int = 16, keep_steps: Sequence[in
     which `ckpt.every_steps = 0` resolves against a realised epoch count — so they are read off
     disk, and that is well-defined precisely BECAUSE they are exempt: the prefix never changes, at
     every call and across every resume. `keep_steps` still names steps explicitly and the two union.
+
+    `keep_all` (V6, `ckpt.keep_all`) keeps EVERY checkpoint and is the only way to: `keep_last = 0`
+    used to mean the same thing by the accident of an empty slice, undocumented and unvalidated, so
+    a config that typo'd `retain = 0` kept 300 checkpoints without saying so. Now "keep everything"
+    is a declared intent — `keep_last = 0` without `keep_all` is refused here, and `RunSpec.check`
+    refuses the contradictory mixes (`keep_all` beside `keep_epochs` / `pin_first` / `retain > 0`)
+    before a run starts. Step-keyed, so it is well-defined under `[curriculum]`, where "epoch" is not.
     """
+    if keep_all:
+        if keep_steps or pin_first:
+            raise CheckpointError("prune(keep_all=True) beside keep_steps / pin_first: the pins are "
+                                  "redundant under keep-all and a mix reads as two policies")
+        return []
+    if int(keep_last) <= 0:
+        raise CheckpointError(
+            f"prune(keep_last={keep_last}): zero would keep every checkpoint by the accident of an "
+            "empty slice. Say so — keep_all=True (ckpt.keep_all = true) — or keep at least one.")
     stems = list_checkpoints(directory)
     keep_pinned = {int(s) for s in keep_steps}
     keep_pinned |= {_step_of(s) for s in stems[:max(int(pin_first), 0)]}
-    doomed = [s for s in stems[:-keep_last] if _step_of(s) not in keep_pinned] if keep_last else []
+    doomed = [s for s in stems[:-keep_last] if _step_of(s) not in keep_pinned]
     for stem in doomed:
         for path in _paths(stem):
             path.unlink(missing_ok=True)
@@ -677,12 +806,14 @@ __all__ = [
     "META_SUFFIX",
     "PT_SUFFIX",
     "CheckpointError",
+    "BRANCH_ALLOWED",
     "CheckpointMeta",
     "ConfigDrift",
     "CorruptCheckpoint",
     "DataPosition",
     "IncompleteCheckpoint",
     "Loaded",
+    "NotBranchable",
     "RngSnapshot",
     "config_diff",
     "is_valid",
@@ -690,6 +821,8 @@ __all__ = [
     "list_checkpoints",
     "load",
     "prune",
+    "read_meta",
+    "require_branchable",
     "require_same_config",
     "restore",
     "save",

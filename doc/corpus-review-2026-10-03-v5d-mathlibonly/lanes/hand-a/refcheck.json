@@ -1,0 +1,1913 @@
+{
+ "occ_not_ref": [
+  {
+   "row": 46625,
+   "text": "cat_disch",
+   "const": "id",
+   "prov": "term",
+   "kind": "ident",
+   "original": false,
+   "macro": "lemma"
+  },
+  {
+   "row": 46625,
+   "text": "cat_disch",
+   "const": "Option.some",
+   "prov": "term",
+   "kind": "ident",
+   "original": false,
+   "macro": "lemma"
+  },
+  {
+   "row": 46625,
+   "text": "cat_disch",
+   "const": "Lean.Meta.TransparencyMode.default",
+   "prov": "term",
+   "kind": "Lean.Parser.Term.dotIdent",
+   "original": false,
+   "macro": "lemma"
+  },
+  {
+   "row": 46625,
+   "text": "cat_disch",
+   "const": "Aesop.Options.introsTransparency?",
+   "prov": "field",
+   "kind": "ident",
+   "original": false,
+   "macro": "lemma"
+  },
+  {
+   "row": 46625,
+   "text": "cat_disch",
+   "const": "Bool.true",
+   "prov": "term",
+   "kind": "ident",
+   "original": false,
+   "macro": "lemma"
+  },
+  {
+   "row": 46625,
+   "text": "cat_disch",
+   "const": "Aesop.Options.terminal",
+   "prov": "field",
+   "kind": "ident",
+   "original": false,
+   "macro": "lemma"
+  },
+  {
+   "row": 52923,
+   "text": "()",
+   "const": "Unit.unit",
+   "prov": "term",
+   "kind": "ident",
+   "original": false,
+   "macro": "Lean.Parser.Term.fun"
+  },
+  {
+   "row": 52923,
+   "text": "()",
+   "const": "PUnit.unit",
+   "prov": "term",
+   "kind": "ident",
+   "original": false,
+   "macro": "Lean.Parser.Term.fun"
+  },
+  {
+   "row": 52923,
+   "text": "()",
+   "const": "Unit.unit",
+   "prov": "term",
+   "kind": "ident",
+   "original": false,
+   "macro": "Lean.Parser.Term.fun"
+  },
+  {
+   "row": 52923,
+   "text": "()",
+   "const": "PUnit.unit",
+   "prov": "term",
+   "kind": "ident",
+   "original": false,
+   "macro": "Lean.Parser.Term.fun"
+  },
+  {
+   "row": 52923,
+   "text": "()",
+   "const": "Unit.unit",
+   "prov": "term",
+   "kind": "ident",
+   "original": false,
+   "macro": "Lean.Parser.Term.fun"
+  },
+  {
+   "row": 52923,
+   "text": "()",
+   "const": "PUnit.unit",
+   "prov": "term",
+   "kind": "ident",
+   "original": false,
+   "macro": "Lean.Parser.Term.fun"
+  },
+  {
+   "row": 52923,
+   "text": "()",
+   "const": "Unit.unit",
+   "prov": "term",
+   "kind": "ident",
+   "original": false,
+   "macro": "Lean.Parser.Term.fun"
+  },
+  {
+   "row": 52923,
+   "text": "()",
+   "const": "PUnit.unit",
+   "prov": "term",
+   "kind": "ident",
+   "original": false,
+   "macro": "Lean.Parser.Term.fun"
+  },
+  {
+   "row": 55025,
+   "text": "unop_comp",
+   "const": "CategoryTheory.unop_comp",
+   "prov": "term",
+   "kind": "ident",
+   "original": true,
+   "macro": ""
+  },
+  {
+   "row": 95498,
+   "text": "simp_rw [neg_mul, Finset.mul_sum, integral_cexp_neg_sum_mul_",
+   "const": "Lean.Meta.Simp.Config.failIfUnchanged",
+   "prov": "term",
+   "kind": "ident",
+   "original": false,
+   "macro": ""
+  },
+  {
+   "row": 95498,
+   "text": "simp_rw [neg_mul, Finset.mul_sum, integral_cexp_neg_sum_mul_",
+   "const": "Bool.false",
+   "prov": "term",
+   "kind": "ident",
+   "original": false,
+   "macro": ""
+  },
+  {
+   "row": 109170,
+   "text": "simp_rw [atom, ← sub_eq_add_neg, sub_neg_eq_add, mul_comm]",
+   "const": "Lean.Meta.Simp.Config.failIfUnchanged",
+   "prov": "term",
+   "kind": "ident",
+   "original": false,
+   "macro": "lemma"
+  },
+  {
+   "row": 109170,
+   "text": "simp_rw [atom, ← sub_eq_add_neg, sub_neg_eq_add, mul_comm]",
+   "const": "Bool.false",
+   "prov": "term",
+   "kind": "ident",
+   "original": false,
+   "macro": "lemma"
+  },
+  {
+   "row": 125118,
+   "text": "rfl",
+   "const": "rfl",
+   "prov": "term",
+   "kind": "ident",
+   "original": true,
+   "macro": ""
+  },
+  {
+   "row": 125118,
+   "text": "rfl",
+   "const": "rfl",
+   "prov": "term",
+   "kind": "ident",
+   "original": true,
+   "macro": ""
+  },
+  {
+   "row": 125118,
+   "text": "rfl",
+   "const": "rfl",
+   "prov": "term",
+   "kind": "ident",
+   "original": true,
+   "macro": ""
+  },
+  {
+   "row": 125118,
+   "text": "rfl",
+   "const": "rfl",
+   "prov": "term",
+   "kind": "ident",
+   "original": true,
+   "macro": ""
+  },
+  {
+   "row": 141807,
+   "text": "LinearMap.id_coe",
+   "const": "LinearMap.id_coe",
+   "prov": "term",
+   "kind": "ident",
+   "original": true,
+   "macro": ""
+  },
+  {
+   "row": 141807,
+   "text": "LinearEquiv.coe_coe",
+   "const": "LinearEquiv.coe_coe",
+   "prov": "term",
+   "kind": "ident",
+   "original": true,
+   "macro": ""
+  },
+  {
+   "row": 141807,
+   "text": "Finsupp.coe_lsum",
+   "const": "Finsupp.coe_lsum",
+   "prov": "term",
+   "kind": "ident",
+   "original": true,
+   "macro": ""
+  },
+  {
+   "row": 141807,
+   "text": "LinearMap.coe_comp",
+   "const": "LinearMap.coe_comp",
+   "prov": "term",
+   "kind": "ident",
+   "original": true,
+   "macro": ""
+  },
+  {
+   "row": 141807,
+   "text": "comp_apply",
+   "const": "Function.comp_apply",
+   "prov": "term",
+   "kind": "ident",
+   "original": true,
+   "macro": ""
+  },
+  {
+   "row": 151448,
+   "text": "agmSequences",
+   "const": "NNReal.agmSequences.eq_1",
+   "prov": "term",
+   "kind": "ident",
+   "original": false,
+   "macro": "lemma"
+  },
+  {
+   "row": 151448,
+   "text": "agmSequences",
+   "const": "NNReal.agmSequences.eq_1",
+   "prov": "term",
+   "kind": "ident",
+   "original": false,
+   "macro": "lemma"
+  },
+  {
+   "row": 157624,
+   "text": "simp_rw [completeFamily, dif_neg x₅.prop, sum_expMap_symm_ap",
+   "const": "Lean.Meta.Simp.Config.failIfUnchanged",
+   "prov": "term",
+   "kind": "ident",
+   "original": false,
+   "macro": ""
+  },
+  {
+   "row": 157624,
+   "text": "simp_rw [completeFamily, dif_neg x₅.prop, sum_expMap_symm_ap",
+   "const": "Bool.false",
+   "prov": "term",
+   "kind": "ident",
+   "original": false,
+   "macro": ""
+  },
+  {
+   "row": 157624,
+   "text": "zero",
+   "const": "Submodule.zero",
+   "prov": "term",
+   "kind": "ident",
+   "original": true,
+   "macro": ""
+  },
+  {
+   "row": 157624,
+   "text": "add",
+   "const": "Submodule.add",
+   "prov": "term",
+   "kind": "ident",
+   "original": true,
+   "macro": ""
+  },
+  {
+   "row": 157624,
+   "text": "smul",
+   "const": "Submodule.smul",
+   "prov": "term",
+   "kind": "ident",
+   "original": true,
+   "macro": ""
+  },
+  {
+   "row": 159178,
+   "text": "by_contra h₁",
+   "const": "Decidable.byContradiction",
+   "prov": "term",
+   "kind": "ident",
+   "original": false,
+   "macro": "Lean.Parser.Command.declaration"
+  },
+  {
+   "row": 168346,
+   "text": "contextual",
+   "const": "Lean.Meta.Simp.Config.contextual",
+   "prov": "term",
+   "kind": "ident",
+   "original": true,
+   "macro": "lemma"
+  },
+  {
+   "row": 168346,
+   "text": "+",
+   "const": "Bool.true",
+   "prov": "term",
+   "kind": "ident",
+   "original": false,
+   "macro": "lemma"
+  },
+  {
+   "row": 168346,
+   "text": "contextual",
+   "const": "Lean.Meta.Simp.Config.contextual",
+   "prov": "term",
+   "kind": "ident",
+   "original": true,
+   "macro": "lemma"
+  },
+  {
+   "row": 168346,
+   "text": "+",
+   "const": "Bool.true",
+   "prov": "term",
+   "kind": "ident",
+   "original": false,
+   "macro": "lemma"
+  },
+  {
+   "row": 169293,
+   "text": "leadingCoeff",
+   "const": "Polynomial.leadingCoeff.eq_1",
+   "prov": "term",
+   "kind": "ident",
+   "original": false,
+   "macro": ""
+  },
+  {
+   "row": 182531,
+   "text": "add_hom",
+   "const": "Rep.add_hom",
+   "prov": "term",
+   "kind": "ident",
+   "original": true,
+   "macro": "lemma"
+  },
+  {
+   "row": 215368,
+   "text": "simp_rw [← UniqueFactorizationMonoid.irreducible_iff_prime] ",
+   "const": "Lean.Meta.Simp.Config.failIfUnchanged",
+   "prov": "term",
+   "kind": "ident",
+   "original": false,
+   "macro": ""
+  },
+  {
+   "row": 215368,
+   "text": "simp_rw [← UniqueFactorizationMonoid.irreducible_iff_prime] ",
+   "const": "Bool.false",
+   "prov": "term",
+   "kind": "ident",
+   "original": false,
+   "macro": ""
+  },
+  {
+   "row": 224660,
+   "text": "simp_rw [glueDist, add_add_add_comm _ x₅, add_assoc]",
+   "const": "Lean.Meta.Simp.Config.failIfUnchanged",
+   "prov": "term",
+   "kind": "ident",
+   "original": false,
+   "macro": ""
+  },
+  {
+   "row": 224660,
+   "text": "simp_rw [glueDist, add_add_add_comm _ x₅, add_assoc]",
+   "const": "Bool.false",
+   "prov": "term",
+   "kind": "ident",
+   "original": false,
+   "macro": ""
+  },
+  {
+   "row": 239876,
+   "text": "simp_rw [isPGroup_iff_pow_pow_eq_one, orderOf_dvd_iff_pow_eq",
+   "const": "Lean.Meta.Simp.Config.failIfUnchanged",
+   "prov": "term",
+   "kind": "ident",
+   "original": false,
+   "macro": ""
+  },
+  {
+   "row": 239876,
+   "text": "simp_rw [isPGroup_iff_pow_pow_eq_one, orderOf_dvd_iff_pow_eq",
+   "const": "Bool.false",
+   "prov": "term",
+   "kind": "ident",
+   "original": false,
+   "macro": ""
+  },
+  {
+   "row": 244220,
+   "text": "RingHom.mem_ker",
+   "const": "RingHom.mem_ker",
+   "prov": "term",
+   "kind": "ident",
+   "original": true,
+   "macro": "Lean.Parser.Term.anonymousCtor"
+  },
+  {
+   "row": 244220,
+   "text": "RingHom.coe_comp",
+   "const": "RingHom.coe_comp",
+   "prov": "term",
+   "kind": "ident",
+   "original": true,
+   "macro": "Lean.Parser.Term.anonymousCtor"
+  },
+  {
+   "row": 244220,
+   "text": "coe_evalRingHom",
+   "const": "Polynomial.coe_evalRingHom",
+   "prov": "term",
+   "kind": "ident",
+   "original": true,
+   "macro": "Lean.Parser.Term.anonymousCtor"
+  },
+  {
+   "row": 244220,
+   "text": "coe_mapRingHom",
+   "const": "Polynomial.coe_mapRingHom",
+   "prov": "term",
+   "kind": "ident",
+   "original": true,
+   "macro": "Lean.Parser.Term.anonymousCtor"
+  },
+  {
+   "row": 244220,
+   "text": "Function.comp_apply",
+   "const": "Function.comp_apply",
+   "prov": "term",
+   "kind": "ident",
+   "original": true,
+   "macro": "Lean.Parser.Term.anonymousCtor"
+  },
+  {
+   "row": 244220,
+   "text": "eval_map_algebraMap",
+   "const": "Polynomial.eval_map_algebraMap",
+   "prov": "term",
+   "kind": "ident",
+   "original": true,
+   "macro": "Lean.Parser.Term.anonymousCtor"
+  }
+ ],
+ "span_not_ref": [
+  {
+   "row": 133415,
+   "text": "LinearEquiv.{0, 0, u_1, u_1}",
+   "const": "LinearEquiv",
+   "kind": "head",
+   "ref": null
+  }
+ ],
+ "stmt_ref_no_span": [
+  {
+   "row": 8383,
+   "hidden": [
+    [
+     "DFunLike.coe",
+     "projection"
+    ],
+    [
+     "ENNReal",
+     "definition"
+    ],
+    [
+     "MeasureTheory.Measure",
+     "inductive"
+    ],
+    [
+     "Membership.mem",
+     "projection"
+    ],
+    [
+     "Subtype",
+     "inductive"
+    ]
+   ]
+  },
+  {
+   "row": 9340,
+   "hidden": [
+    [
+     "OfNat.ofNat",
+     "projection"
+    ]
+   ]
+  },
+  {
+   "row": 9521,
+   "hidden": [
+    [
+     "AddCommMonoid",
+     "class"
+    ],
+    [
+     "AddMonoidHom",
+     "inductive"
+    ],
+    [
+     "DFunLike.coe",
+     "projection"
+    ],
+    [
+     "Ideal",
+     "definition"
+    ],
+    [
+     "IsScalarTower",
+     "class"
+    ],
+    [
+     "LinearMap",
+     "inductive"
+    ],
+    [
+     "Module",
+     "class"
+    ],
+    [
+     "OfNat.ofNat",
+     "projection"
+    ],
+    [
+     "RingHom",
+     "inductive"
+    ],
+    [
+     "RingHom.id",
+     "definition"
+    ],
+    [
+     "SMulCommClass.of_commMonoid",
+     "premise"
+    ],
+    [
+     "Semiring",
+     "class"
+    ],
+    [
+     "Subtype",
+     "inductive"
+    ],
+    [
+     "Subtype.val",
+     "projection"
+    ]
+   ]
+  },
+  {
+   "row": 12464,
+   "hidden": [
+    [
+     "CategoryTheory.PreZeroHypercover.X",
+     "projection"
+    ]
+   ]
+  },
+  {
+   "row": 17197,
+   "hidden": [
+    [
+     "Associates.FactorSet",
+     "definition"
+    ],
+    [
+     "Irreducible",
+     "inductive"
+    ],
+    [
+     "Multiset",
+     "definition"
+    ],
+    [
+     "OfNat.ofNat",
+     "projection"
+    ],
+    [
+     "Subtype",
+     "inductive"
+    ]
+   ]
+  },
+  {
+   "row": 17728,
+   "hidden": [
+    [
+     "Max.max",
+     "projection"
+    ]
+   ]
+  },
+  {
+   "row": 22252,
+   "hidden": [
+    [
+     "DFunLike.coe",
+     "projection"
+    ],
+    [
+     "MonoidWithZeroHom",
+     "inductive"
+    ],
+    [
+     "Nat",
+     "inductive"
+    ]
+   ]
+  },
+  {
+   "row": 46625,
+   "hidden": [
+    [
+     "CategoryTheory.Pretriangulated.Triangle.obj₁",
+     "projection"
+    ],
+    [
+     "Exists",
+     "inductive"
+    ],
+    [
+     "OfNat.ofNat",
+     "projection"
+    ],
+    [
+     "Set",
+     "definition"
+    ]
+   ]
+  },
+  {
+   "row": 50151,
+   "hidden": [
+    [
+     "CategoryTheory.Functor.obj",
+     "projection"
+    ],
+    [
+     "OfNat.ofNat",
+     "projection"
+    ],
+    [
+     "Opposite",
+     "inductive"
+    ],
+    [
+     "SimplexCategory",
+     "inductive"
+    ]
+   ]
+  },
+  {
+   "row": 58037,
+   "hidden": [
+    [
+     "DFunLike.coe",
+     "projection"
+    ]
+   ]
+  },
+  {
+   "row": 59350,
+   "hidden": [
+    [
+     "Complex",
+     "inductive"
+    ],
+    [
+     "Nat",
+     "inductive"
+    ],
+    [
+     "OfNat.ofNat",
+     "projection"
+    ]
+   ]
+  },
+  {
+   "row": 63940,
+   "hidden": [
+    [
+     "DFunLike.coe",
+     "projection"
+    ]
+   ]
+  },
+  {
+   "row": 71653,
+   "hidden": [
+    [
+     "DFunLike.coe",
+     "projection"
+    ],
+    [
+     "Finset.sum",
+     "definition"
+    ],
+    [
+     "Finset.univ",
+     "definition"
+    ],
+    [
+     "Nat.cast",
+     "definition"
+    ],
+    [
+     "OfNat.ofNat",
+     "projection"
+    ]
+   ]
+  },
+  {
+   "row": 72838,
+   "hidden": [
+    [
+     "EReal",
+     "definition"
+    ],
+    [
+     "Filter",
+     "inductive"
+    ],
+    [
+     "Prod",
+     "inductive"
+    ]
+   ]
+  },
+  {
+   "row": 76976,
+   "hidden": [
+    [
+     "Equiv",
+     "inductive"
+    ]
+   ]
+  },
+  {
+   "row": 85542,
+   "hidden": [
+    [
+     "And",
+     "inductive"
+    ],
+    [
+     "Exists",
+     "inductive"
+    ],
+    [
+     "Membership.mem",
+     "projection"
+    ]
+   ]
+  },
+  {
+   "row": 90290,
+   "hidden": [
+    [
+     "OfNat.ofNat",
+     "projection"
+    ]
+   ]
+  },
+  {
+   "row": 90361,
+   "hidden": [
+    [
+     "Singleton.singleton",
+     "projection"
+    ]
+   ]
+  },
+  {
+   "row": 92272,
+   "hidden": [
+    [
+     "OfNat.ofNat",
+     "projection"
+    ]
+   ]
+  },
+  {
+   "row": 95498,
+   "hidden": [
+    [
+     "Complex.ofReal",
+     "definition"
+    ],
+    [
+     "Finset.sum",
+     "definition"
+    ],
+    [
+     "Finset.univ",
+     "definition"
+    ],
+    [
+     "Nat.cast",
+     "definition"
+    ],
+    [
+     "OfNat.ofNat",
+     "projection"
+    ]
+   ]
+  },
+  {
+   "row": 102232,
+   "hidden": [
+    [
+     "Membership.mem",
+     "projection"
+    ]
+   ]
+  },
+  {
+   "row": 108941,
+   "hidden": [
+    [
+     "Ideal",
+     "definition"
+    ],
+    [
+     "Max.max",
+     "projection"
+    ],
+    [
+     "Membership.mem",
+     "projection"
+    ],
+    [
+     "RingHom",
+     "inductive"
+    ],
+    [
+     "Subtype",
+     "inductive"
+    ]
+   ]
+  },
+  {
+   "row": 110572,
+   "hidden": [
+    [
+     "Set",
+     "definition"
+    ]
+   ]
+  },
+  {
+   "row": 117229,
+   "hidden": [
+    [
+     "And",
+     "inductive"
+    ],
+    [
+     "CategoryTheory.Functor",
+     "inductive"
+    ],
+    [
+     "CategoryTheory.Precoherent",
+     "class"
+    ],
+    [
+     "CategoryTheory.Presheaf.IsSheaf",
+     "definition"
+    ],
+    [
+     "CategoryTheory.coherentTopology",
+     "definition"
+    ],
+    [
+     "LightProfinite",
+     "definition"
+    ],
+    [
+     "Opposite",
+     "inductive"
+    ],
+    [
+     "SecondCountableTopology",
+     "class"
+    ],
+    [
+     "TopCat",
+     "inductive"
+    ],
+    [
+     "TopCat.carrier",
+     "projection"
+    ],
+    [
+     "TotallyDisconnectedSpace",
+     "class"
+    ]
+   ]
+  },
+  {
+   "row": 118426,
+   "hidden": [
+    [
+     "DFunLike.coe",
+     "projection"
+    ],
+    [
+     "LinearEquiv",
+     "inductive"
+    ],
+    [
+     "Membership.mem",
+     "projection"
+    ],
+    [
+     "MonoidHom",
+     "inductive"
+    ],
+    [
+     "RingHom.id",
+     "definition"
+    ],
+    [
+     "Submonoid",
+     "inductive"
+    ],
+    [
+     "Subtype",
+     "inductive"
+    ],
+    [
+     "Units",
+     "inductive"
+    ]
+   ]
+  },
+  {
+   "row": 127296,
+   "hidden": [
+    [
+     "OfNat.ofNat",
+     "projection"
+    ],
+    [
+     "Sum",
+     "inductive"
+    ]
+   ]
+  },
+  {
+   "row": 133415,
+   "hidden": [
+    [
+     "ContinuousLinearEquiv.toLinearEquiv",
+     "projection"
+    ],
+    [
+     "DFunLike.coe",
+     "projection"
+    ],
+    [
+     "LinearEquiv.toLinearMap",
+     "projection"
+    ],
+    [
+     "MonoidHom",
+     "inductive"
+    ]
+   ]
+  },
+  {
+   "row": 135194,
+   "hidden": [
+    [
+     "DFunLike.coe",
+     "projection"
+    ],
+    [
+     "NNReal",
+     "definition"
+    ]
+   ]
+  },
+  {
+   "row": 138464,
+   "hidden": [
+    [
+     "MeasureTheory.ae",
+     "definition"
+    ],
+    [
+     "OfNat.ofNat",
+     "projection"
+    ],
+    [
+     "Real",
+     "inductive"
+    ]
+   ]
+  },
+  {
+   "row": 140640,
+   "hidden": [
+    [
+     "OfNat.ofNat",
+     "projection"
+    ]
+   ]
+  },
+  {
+   "row": 141807,
+   "hidden": [
+    [
+     "DFunLike.coe",
+     "projection"
+    ],
+    [
+     "Finset.sum",
+     "definition"
+    ],
+    [
+     "Finset.univ",
+     "definition"
+    ],
+    [
+     "LinearMap",
+     "inductive"
+    ],
+    [
+     "RingHom.id",
+     "definition"
+    ]
+   ]
+  },
+  {
+   "row": 146106,
+   "hidden": [
+    [
+     "Membership.mem",
+     "projection"
+    ],
+    [
+     "Subtype",
+     "inductive"
+    ]
+   ]
+  },
+  {
+   "row": 146609,
+   "hidden": [
+    [
+     "DFunLike.coe",
+     "projection"
+    ],
+    [
+     "MonoidHom",
+     "inductive"
+    ],
+    [
+     "MulAut",
+     "definition"
+    ],
+    [
+     "MulEquiv",
+     "inductive"
+    ]
+   ]
+  },
+  {
+   "row": 148984,
+   "hidden": [
+    [
+     "Multiset",
+     "definition"
+    ],
+    [
+     "OfNat.ofNat",
+     "projection"
+    ]
+   ]
+  },
+  {
+   "row": 150852,
+   "hidden": [
+    [
+     "Finsupp",
+     "inductive"
+    ],
+    [
+     "Lex",
+     "definition"
+    ],
+    [
+     "Nat",
+     "inductive"
+    ],
+    [
+     "OfNat.ofNat",
+     "projection"
+    ],
+    [
+     "WithTop",
+     "definition"
+    ]
+   ]
+  },
+  {
+   "row": 151448,
+   "hidden": [
+    [
+     "DFunLike.coe",
+     "projection"
+    ],
+    [
+     "OfNat.ofNat",
+     "projection"
+    ],
+    [
+     "OrderIso",
+     "definition"
+    ],
+    [
+     "Prod",
+     "inductive"
+    ]
+   ]
+  },
+  {
+   "row": 153962,
+   "hidden": [
+    [
+     "Multiset",
+     "definition"
+    ]
+   ]
+  },
+  {
+   "row": 157624,
+   "hidden": [
+    [
+     "Finset.sum",
+     "definition"
+    ],
+    [
+     "Finset.univ",
+     "definition"
+    ],
+    [
+     "OfNat.ofNat",
+     "projection"
+    ],
+    [
+     "Submodule",
+     "inductive"
+    ],
+    [
+     "Subtype.val",
+     "projection"
+    ]
+   ]
+  },
+  {
+   "row": 157817,
+   "hidden": [
+    [
+     "Nat",
+     "inductive"
+    ]
+   ]
+  },
+  {
+   "row": 161511,
+   "hidden": [
+    [
+     "Ordinal",
+     "definition"
+    ]
+   ]
+  },
+  {
+   "row": 167266,
+   "hidden": [
+    [
+     "AlgHom",
+     "inductive"
+    ],
+    [
+     "DFunLike.coe",
+     "projection"
+    ],
+    [
+     "RingHom",
+     "inductive"
+    ]
+   ]
+  },
+  {
+   "row": 168346,
+   "hidden": [
+    [
+     "OfNat.ofNat",
+     "projection"
+    ]
+   ]
+  },
+  {
+   "row": 169293,
+   "hidden": [
+    [
+     "AlgHom",
+     "inductive"
+    ],
+    [
+     "DFunLike.coe",
+     "projection"
+    ]
+   ]
+  },
+  {
+   "row": 169870,
+   "hidden": [
+    [
+     "DFunLike.coe",
+     "projection"
+    ],
+    [
+     "Polynomial",
+     "inductive"
+    ],
+    [
+     "RingHom",
+     "inductive"
+    ]
+   ]
+  },
+  {
+   "row": 172280,
+   "hidden": [
+    [
+     "Nat",
+     "inductive"
+    ]
+   ]
+  },
+  {
+   "row": 181807,
+   "hidden": [
+    [
+     "DFunLike.coe",
+     "projection"
+    ],
+    [
+     "ENNReal",
+     "definition"
+    ],
+    [
+     "Finset.prod",
+     "definition"
+    ],
+    [
+     "Finset.univ",
+     "definition"
+    ],
+    [
+     "MeasureTheory.Measure",
+     "inductive"
+    ],
+    [
+     "Set",
+     "definition"
+    ]
+   ]
+  },
+  {
+   "row": 182809,
+   "hidden": [
+    [
+     "CategoryTheory.Functor.obj",
+     "projection"
+    ],
+    [
+     "CategoryTheory.MonoidalCategoryStruct.tensorObj",
+     "projection"
+    ],
+    [
+     "Rep",
+     "inductive"
+    ],
+    [
+     "Rep.V",
+     "projection"
+    ],
+    [
+     "Rep.ρ",
+     "projection"
+    ],
+    [
+     "Representation.IntertwiningMap",
+     "inductive"
+    ]
+   ]
+  },
+  {
+   "row": 197692,
+   "hidden": [
+    [
+     "List",
+     "inductive"
+    ],
+    [
+     "Sym2",
+     "definition"
+    ]
+   ]
+  },
+  {
+   "row": 202097,
+   "hidden": [
+    [
+     "OfNat.ofNat",
+     "projection"
+    ],
+    [
+     "RingHom.id",
+     "definition"
+    ],
+    [
+     "StrongDual",
+     "definition"
+    ]
+   ]
+  },
+  {
+   "row": 204873,
+   "hidden": [
+    [
+     "Membership.mem",
+     "projection"
+    ],
+    [
+     "Subtype",
+     "inductive"
+    ],
+    [
+     "Subtype.val",
+     "projection"
+    ]
+   ]
+  },
+  {
+   "row": 208344,
+   "hidden": [
+    [
+     "Finset",
+     "inductive"
+    ],
+    [
+     "Sum",
+     "inductive"
+    ]
+   ]
+  },
+  {
+   "row": 215368,
+   "hidden": [
+    [
+     "OfNat.ofNat",
+     "projection"
+    ]
+   ]
+  },
+  {
+   "row": 216085,
+   "hidden": [
+    [
+     "MulEquivClass.toMulEquiv",
+     "definition"
+    ]
+   ]
+  },
+  {
+   "row": 216176,
+   "hidden": [
+    [
+     "Real",
+     "inductive"
+    ],
+    [
+     "UpperHalfPlane.coe",
+     "projection"
+    ]
+   ]
+  },
+  {
+   "row": 218892,
+   "hidden": [
+    [
+     "Nat",
+     "inductive"
+    ]
+   ]
+  },
+  {
+   "row": 222232,
+   "hidden": [
+    [
+     "DFunLike.coe",
+     "projection"
+    ]
+   ]
+  },
+  {
+   "row": 224660,
+   "hidden": [
+    [
+     "Nat",
+     "inductive"
+    ],
+    [
+     "OfNat.ofNat",
+     "projection"
+    ]
+   ]
+  },
+  {
+   "row": 229445,
+   "hidden": [
+    [
+     "RingHom.id",
+     "definition"
+    ]
+   ]
+  },
+  {
+   "row": 239876,
+   "hidden": [
+    [
+     "Exists",
+     "inductive"
+    ]
+   ]
+  },
+  {
+   "row": 240011,
+   "hidden": [
+    [
+     "Exists",
+     "inductive"
+    ],
+    [
+     "Membership.mem",
+     "projection"
+    ],
+    [
+     "SetLike.coe",
+     "projection"
+    ]
+   ]
+  },
+  {
+   "row": 242662,
+   "hidden": [
+    [
+     "Filter",
+     "inductive"
+    ],
+    [
+     "ModelWithCorners.toFun'",
+     "definition"
+    ],
+    [
+     "PartialEquiv.toFun",
+     "projection"
+    ]
+   ]
+  },
+  {
+   "row": 243022,
+   "hidden": [
+    [
+     "Exists",
+     "inductive"
+    ],
+    [
+     "MDifferentiableOn",
+     "definition"
+    ]
+   ]
+  },
+  {
+   "row": 244220,
+   "hidden": [
+    [
+     "AlgHom",
+     "inductive"
+    ],
+    [
+     "DFunLike.coe",
+     "projection"
+    ],
+    [
+     "OfNat.ofNat",
+     "projection"
+    ]
+   ]
+  },
+  {
+   "row": 248387,
+   "hidden": [
+    [
+     "ContinuousMap",
+     "inductive"
+    ],
+    [
+     "Membership.mem",
+     "projection"
+    ],
+    [
+     "Set",
+     "definition"
+    ],
+    [
+     "Set.Elem",
+     "definition"
+    ],
+    [
+     "spectrum",
+     "definition"
+    ]
+   ]
+  },
+  {
+   "row": 249126,
+   "hidden": [
+    [
+     "Exists",
+     "inductive"
+    ],
+    [
+     "Finset.filter",
+     "definition"
+    ],
+    [
+     "Nat.cast",
+     "definition"
+    ],
+    [
+     "OfNat.ofNat",
+     "projection"
+    ]
+   ]
+  },
+  {
+   "row": 249918,
+   "hidden": [
+    [
+     "OfNat.ofNat",
+     "projection"
+    ]
+   ]
+  }
+ ],
+ "summary": {
+  "ok_rows": 93,
+  "proof_const_occ": 451,
+  "proof_const_occ_orig": 385,
+  "stmt_spans": 1100,
+  "stmt_refs_noninst": 959,
+  "stmt_refs_hidden": 194,
+  "rows_with_hidden_stmt_ref": 66,
+  "proof_const_occ_synth": 66,
+  "occ_not_ref": 54,
+  "occ_not_ref_synth": 32,
+  "rows_with_occ_not_ref": 17,
+  "occ_not_ref_orig": 22,
+  "span_not_ref": 1
+ },
+ "hidden_by_role": {
+  "projection": 70,
+  "definition": 50,
+  "inductive": 66,
+  "class": 7,
+  "premise": 1
+ },
+ "hidden_by_name": [
+  [
+   "OfNat.ofNat",
+   24
+  ],
+  [
+   "DFunLike.coe",
+   18
+  ],
+  [
+   "Membership.mem",
+   9
+  ],
+  [
+   "Subtype",
+   7
+  ],
+  [
+   "Nat",
+   7
+  ],
+  [
+   "Exists",
+   6
+  ],
+  [
+   "RingHom.id",
+   5
+  ],
+  [
+   "Finset.univ",
+   5
+  ],
+  [
+   "RingHom",
+   4
+  ],
+  [
+   "Set",
+   4
+  ],
+  [
+   "Finset.sum",
+   4
+  ],
+  [
+   "Subtype.val",
+   3
+  ],
+  [
+   "Multiset",
+   3
+  ],
+  [
+   "Nat.cast",
+   3
+  ],
+  [
+   "MonoidHom",
+   3
+  ],
+  [
+   "AlgHom",
+   3
+  ],
+  [
+   "ENNReal",
+   2
+  ],
+  [
+   "MeasureTheory.Measure",
+   2
+  ],
+  [
+   "Ideal",
+   2
+  ],
+  [
+   "LinearMap",
+   2
+  ],
+  [
+   "Max.max",
+   2
+  ],
+  [
+   "CategoryTheory.Functor.obj",
+   2
+  ],
+  [
+   "Opposite",
+   2
+  ],
+  [
+   "Filter",
+   2
+  ],
+  [
+   "Prod",
+   2
+  ],
+  [
+   "And",
+   2
+  ],
+  [
+   "Sum",
+   2
+  ],
+  [
+   "Real",
+   2
+  ],
+  [
+   "AddCommMonoid",
+   1
+  ],
+  [
+   "AddMonoidHom",
+   1
+  ],
+  [
+   "IsScalarTower",
+   1
+  ],
+  [
+   "Module",
+   1
+  ],
+  [
+   "SMulCommClass.of_commMonoid",
+   1
+  ],
+  [
+   "Semiring",
+   1
+  ],
+  [
+   "CategoryTheory.PreZeroHypercover.X",
+   1
+  ],
+  [
+   "Associates.FactorSet",
+   1
+  ],
+  [
+   "Irreducible",
+   1
+  ],
+  [
+   "MonoidWithZeroHom",
+   1
+  ],
+  [
+   "CategoryTheory.Pretriangulated.Triangle.obj₁",
+   1
+  ],
+  [
+   "SimplexCategory",
+   1
+  ]
+ ],
+ "occ_not_ref_by_const": [
+  [
+   "Lean.Meta.Simp.Config.failIfUnchanged",
+   6
+  ],
+  [
+   "Bool.false",
+   6
+  ],
+  [
+   "Unit.unit",
+   4
+  ],
+  [
+   "PUnit.unit",
+   4
+  ],
+  [
+   "rfl",
+   4
+  ],
+  [
+   "Bool.true",
+   3
+  ],
+  [
+   "Function.comp_apply",
+   2
+  ],
+  [
+   "NNReal.agmSequences.eq_1",
+   2
+  ],
+  [
+   "Lean.Meta.Simp.Config.contextual",
+   2
+  ],
+  [
+   "id",
+   1
+  ],
+  [
+   "Option.some",
+   1
+  ],
+  [
+   "Lean.Meta.TransparencyMode.default",
+   1
+  ],
+  [
+   "Aesop.Options.introsTransparency?",
+   1
+  ],
+  [
+   "Aesop.Options.terminal",
+   1
+  ],
+  [
+   "CategoryTheory.unop_comp",
+   1
+  ],
+  [
+   "LinearMap.id_coe",
+   1
+  ],
+  [
+   "LinearEquiv.coe_coe",
+   1
+  ],
+  [
+   "Finsupp.coe_lsum",
+   1
+  ],
+  [
+   "LinearMap.coe_comp",
+   1
+  ],
+  [
+   "Submodule.zero",
+   1
+  ],
+  [
+   "Submodule.add",
+   1
+  ],
+  [
+   "Submodule.smul",
+   1
+  ],
+  [
+   "Decidable.byContradiction",
+   1
+  ],
+  [
+   "Polynomial.leadingCoeff.eq_1",
+   1
+  ],
+  [
+   "Rep.add_hom",
+   1
+  ],
+  [
+   "RingHom.mem_ker",
+   1
+  ],
+  [
+   "RingHom.coe_comp",
+   1
+  ],
+  [
+   "Polynomial.coe_evalRingHom",
+   1
+  ],
+  [
+   "Polynomial.coe_mapRingHom",
+   1
+  ],
+  [
+   "Polynomial.eval_map_algebraMap",
+   1
+  ]
+ ]
+}

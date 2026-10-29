@@ -17,10 +17,10 @@ import json
 
 import pytest
 
-from scmd.lean.hypo import (HYP_BASE_OPTIONS, HypRendering, HypStats, LADDER, RUNGS,
+from scmd.lean.hypo import (HYP_BASE_OPTIONS, HypRendering, HypStats, LADDER, LEVEL_RUNGS, RUNGS,
                             drop_instance_names, joint_scope, load_bank, observe_record,
                             probe_command, rename_universes, renumber_universes, summarise_bank,
-                            universe_vars, _first_type)
+                            universe_vars, _check_reply, _first_type)
 
 PI = "∀ {ι : Type u_1} {M : Type u_2} [inst : AddCommMonoid M] {f : ι → M}, f = f"
 
@@ -149,9 +149,33 @@ def test_joint_scope_with_no_universes_emits_no_universe_line():
 # ── the option ladder ────────────────────────────────────────────────────────────────────────────
 
 def test_the_ladder_is_ordered_cheapest_first_and_ends_at_explicit():
+    """The five printings come first and in their measured order; corpus_v5c's explicit-level rungs
+    are APPENDED, so no rendering an earlier rung accepted can move to a level rung."""
     assert RUNGS[0] == "root"
-    assert RUNGS[-1] == "explicit"
+    base = [r for r in RUNGS if r not in LEVEL_RUNGS]
+    assert base == ["root", "fix", "analyze", "analyzeI", "explicit"]
+    assert RUNGS[:5] == tuple(base) and set(RUNGS[5:]) == LEVEL_RUNGS
     assert len(set(RUNGS)) == len(RUNGS)
+
+
+def test_each_level_rung_repeats_a_base_rungs_printing():
+    opts = dict(LADDER)
+    assert opts["rootL"] == opts["root"] and opts["fixL"] == opts["fix"]
+    assert opts["explicitL"] == opts["explicit"]
+
+
+def test_the_level_probe_instantiates_and_declares_every_level():
+    """`Small.{u_1, u_2} : Type u_2 → Prop` — `u_1` occurs only in the body, so `@Small` leaves a
+    level metavariable; the probe names both levels and declares both, including the one the type
+    never mentions."""
+    out = probe_command("Type u_2 → Prop", "Small", levels=("u_1", "u_2"))
+    assert out.splitlines()[0] == "universe u_2 u_1"
+    assert out.endswith("noncomputable example : Type u_2 → Prop := @Small.{u_1, u_2}")
+
+
+def test_without_levels_the_probe_is_unchanged():
+    assert probe_command("Type u_2 → Prop", "Small") == \
+        "universe u_2\nnoncomputable example : Type u_2 → Prop := @Small"
 
 
 def test_elisions_are_off_in_every_rung():
@@ -175,6 +199,8 @@ def test_binder_types_omitted_from_an_exists_are_restored():
 
 def test_each_rung_after_root_actually_adds_options():
     for name, extra in LADDER[1:]:
+        if name in LEVEL_RUNGS:
+            continue          # a level rung changes the PROBE, not the printing
         assert extra.strip(), name
 
 
@@ -209,6 +235,24 @@ def test_a_levelled_head_for_another_name_is_still_refused():
 def test_a_reply_for_another_name_is_not_accepted():
     r = _R([{"data": "@Other.thing : ℕ"}])
     assert _first_type(r, "Foo.bar") == ""
+
+
+def test_an_exported_constant_answering_under_its_alias_is_accepted():
+    """corpus_v5c pass 2: `#check @MeasureTheory.MeasureSpace.volume` answers `@MeasureTheory.volume`
+    and `Lean.Meta.MetaM` answers `Lean.MetaM` — 111 names, 4,479 rows, recorded as 'no #check
+    reply' although Lean had answered."""
+    r = _R([{"data": "@MeasureTheory.volume : {α : Type u_1} → [self : MeasureTheory.MeasureSpace "
+                     "α] → MeasureTheory.Measure α"}])
+    assert _first_type(r, "MeasureTheory.MeasureSpace.volume").startswith("{α : Type u_1}")
+    assert _first_type(_R([{"data": "Lean.MetaM : Type → Type"}]), "Lean.Meta.MetaM") == \
+        "Type → Type"
+
+
+def test_the_head_levels_are_returned_and_only_when_they_are_names():
+    assert _check_reply(_R([{"data": "Rep.{u_1, u_2, u_3} : (k : Type u_2) → Type u_3"}]),
+                        "Rep") == ("(k : Type u_2) → Type u_3", ("u_1", "u_2", "u_3"))
+    assert _check_reply(_R([{"data": "@Foo.bar : ℕ"}]), "Foo.bar") == ("ℕ", ())
+    assert _check_reply(_R([{"data": "Foo.{max u v} : Type"}]), "Foo") == ("Type", ())
 
 
 def test_no_reply_at_all_is_the_empty_string():

@@ -1,0 +1,54 @@
+[    7.5s] constants 749141
+[   15.9s] names 4317581
+[   22.6s] display names built
+[   28.6s] renders 50000
+[   36.9s] renders 100000
+[   39.9s] renders 150000
+[   42.4s] renders 200000
+[   44.6s] renders 250000
+[   47.7s] renders 300000
+[   51.5s] renders 350000
+[   51.9s] renders done 358070
+[   61.0s] rows {'ok': 185361, 'not_written': 67276, 'refused': 1463, 'elab_failed': 61} ok 185361 modules 7268
+[   61.2s] module 0 7692 Mathlib.Algebra.AddConstMap.Basic
+[   71.6s] module 500 7692 Mathlib.Algebra.GroupWithZero.Defs
+[   84.4s] module 1000 7692 Mathlib.Algebra.Order.Monoid.Associated
+[   99.1s] module 1500 7692 Mathlib.AlgebraicTopology.SimplicialObject.ChainHomotopy
+[  114.1s] module 2000 7692 Mathlib.Analysis.InnerProductSpace.Reproducing
+[  126.4s] module 2500 7692 Mathlib.CategoryTheory.Category.PartialFun
+[  139.2s] module 3000 7692 Mathlib.CategoryTheory.Monoidal.Closed.Braided
+[  150.0s] module 3500 7692 Mathlib.Combinatorics.SetFamily.LYM
+[  155.7s] module 4000 7692 Mathlib.Data.NNRat.Lemmas
+[  163.8s] module 4500 7692 Mathlib.Geometry.Manifold.VectorBundle.Pullback
+[  171.9s] module 5000 7692 Mathlib.LinearAlgebra.RootSystem.GeckConstruction.Relations
+[  181.7s] module 5500 7692 Mathlib.NumberTheory.FLT.Three
+[  189.7s] module 6000 7692 Mathlib.Order.Zorn
+[  198.7s] module 6500 7692 Mathlib.RingTheory.LocalProperties.Projective
+[  204.3s] module 7000 7692 Mathlib.Tactic.NormNum.IsCoprime
+[  210.5s] module 7500 7692 Mathlib.Topology.MetricSpace.Snowflaking
+[  213.3s] modules done; kinds {'term': 688672, 'notation': 249324, 'field_notation': 265284, 'leading_dot': 6852, 'label_case': 5927, 'label': 8741, 'auxlocal': 826, 'option': 1323, 'alias': 69} errors {}
+[  216.2s] depth1 done; distinct depth1 constants 156280 with accepted sig 154822
+[  230.5s] done
+	Command being timed: "systemd-run --user --scope -q -p MemoryMax=6G -p MemorySwapMax=0 nice -n 15 ionice -c2 -n7 env PYTHONNOUSERSITE=1 /home/maxbrain/miniconda3/envs/scmd/bin/python scripts/s2_v5d.py"
+	User time (seconds): 190.92
+	System time (seconds): 6.12
+	Percent of CPU this job got: 83%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 3:55.63
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 4828132
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 1550594
+	Voluntary context switches: 10506
+	Involuntary context switches: 5741
+	Swaps: 0
+	File system inputs: 1063712
+	File system outputs: 779192
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

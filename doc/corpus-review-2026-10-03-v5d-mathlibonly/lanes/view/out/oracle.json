@@ -1,0 +1,878 @@
+{
+ "pinned_absent": {
+  "n": 700,
+  "by_role_and_top_module": {
+   "1:P2M": 150,
+   "2:P2M": 300,
+   "3:Theorems": 125,
+   "4:Definitions": 125
+  },
+  "any_mathlib_absent": 0,
+  "any_non_mathlib_present": 0
+ },
+ "pinned_by_role_status": {
+  "1:absent_from_database": 150,
+  "2:absent_from_database": 300,
+  "3:absent_from_database": 125,
+  "4:absent_from_database": 125,
+  "5:checked": 240,
+  "5:not_in_view": 37,
+  "5:row_status:not_written": 21,
+  "5:row_status:refused": 2
+ },
+ "pinned_row_status": [
+  {
+   "name": "RingCat.forgetReflectIsos",
+   "module": "Mathlib.Algebra.Category.Ring.Basic",
+   "status": "row_status:not_written",
+   "fixture_keyword": "instance"
+  },
+  {
+   "name": "Subfield.charP",
+   "module": "Mathlib.Algebra.CharP.Algebra",
+   "status": "row_status:not_written",
+   "fixture_keyword": "instance"
+  },
+  {
+   "name": "IntermediateField.charZero",
+   "module": "Mathlib.Algebra.CharP.IntermediateField",
+   "status": "row_status:not_written",
+   "fixture_keyword": "instance"
+  },
+  {
+   "name": "AlgebraicGeometry.AffineSpace.instIsAffineHomOverSchemeInferInstanceOverClass",
+   "module": "Mathlib.AlgebraicGeometry.AffineSpace",
+   "status": "row_status:not_written",
+   "fixture_keyword": "instance"
+  },
+  {
+   "name": "CategoryTheory.isCofilteredOrEmpty_of_semilatticeInf",
+   "module": "Mathlib.CategoryTheory.Filtered.Basic",
+   "status": "row_status:not_written",
+   "fixture_keyword": "instance"
+  },
+  {
+   "name": "CategoryTheory.Functor.instIsRightKanExtensionObjRanAppRanCounit",
+   "module": "Mathlib.CategoryTheory.Functor.KanExtension.Adjunction",
+   "status": "row_status:not_written",
+   "fixture_keyword": "instance"
+  },
+  {
+   "name": "CategoryTheory.GradedObject.Monoidal.instHasMapProdObjFunctorMapBifunctorCurriedTensorSingle₀TensorUnit_1",
+   "module": "Mathlib.CategoryTheory.GradedObject.Monoidal",
+   "status": "row_status:not_written",
+   "fixture_keyword": "instance"
+  },
+  {
+   "name": "CategoryTheory.MorphismProperty.instHasPushoutHomDiscretePUnitOfHasPushoutsAlong",
+   "module": "Mathlib.CategoryTheory.MorphismProperty.OverAdjunction",
+   "status": "row_status:not_written",
+   "fixture_keyword": "instance"
+  },
+  {
+   "name": "CategoryTheory.Functor.preservesInjectiveObjects_of_isEquivalence",
+   "module": "Mathlib.CategoryTheory.Preadditive.Injective.Preserves",
+   "status": "row_status:not_written",
+   "fixture_keyword": "instance"
+  },
+  {
+   "name": "instCountableNat",
+   "module": "Mathlib.Data.Countable.Defs",
+   "status": "row_status:not_written",
+   "fixture_keyword": "instance"
+  },
+  {
+   "name": "Finset.lawfulApplicative",
+   "module": "Mathlib.Data.Finset.Functor",
+   "status": "row_status:not_written",
+   "fixture_keyword": "instance"
+  },
+  {
+   "name": "Finite.Set.finite_biUnion'",
+   "module": "Mathlib.Data.Set.Finite.Lattice",
+   "status": "row_status:not_written",
+   "fixture_keyword": "instance"
+  },
+  {
+   "name": "ContinuousInf.measurableInf₂",
+   "module": "Mathlib.MeasureTheory.Constructions.BorelSpace.Order",
+   "status": "row_status:not_written",
+   "fixture_keyword": "instance"
+  },
+  {
+   "name": "IsSimpleOrder.instIsAtomistic",
+   "module": "Mathlib.Order.Atoms",
+   "status": "row_status:not_written",
+   "fixture_keyword": "instance"
+  },
+  {
+   "name": "Localization.AtPrime.instIsLiesOverAlgebra",
+   "module": "Mathlib.RingTheory.Localization.AtPrime.Basic",
+   "status": "row_status:not_written",
+   "fixture_keyword": "instance"
+  },
+  {
+   "name": "IsLocalization.instIsNoetherianRingLocalization",
+   "module": "Mathlib.RingTheory.Localization.Submodule",
+   "status": "row_status:not_written",
+   "fixture_keyword": "instance"
+  },
+  {
+   "name": "MvPolynomial.instSmall",
+   "module": "Mathlib.RingTheory.MvPolynomial.Basic",
+   "status": "row_status:not_written",
+   "fixture_keyword": "instance"
+  },
+  {
+   "name": "Polynomial.instIsLocalHomRingHomAlgebraMap",
+   "module": "Mathlib.RingTheory.Polynomial.Nilpotent",
+   "status": "row_status:not_written",
+   "fixture_keyword": "instance"
+  },
+  {
+   "name": "Algebra.Smooth.DescentAux.coeffs_q_subset",
+   "module": "Mathlib.RingTheory.Smooth.NoetherianDescent",
+   "status": "row_status:refused",
+   "fixture_keyword": "lemma"
+  },
+  {
+   "name": "Ordinal.IsFundamentalSequence.trans",
+   "module": "Mathlib.SetTheory.Ordinal.FundamentalSequence",
+   "status": "row_status:refused",
+   "fixture_keyword": "theorem"
+  },
+  {
+   "name": "instFaithfulLightDiagramProfiniteLightDiagramToProfinite",
+   "module": "Mathlib.Topology.Category.LightProfinite.Basic",
+   "status": "row_status:not_written",
+   "fixture_keyword": "instance"
+  },
+  {
+   "name": "TopCat.topCat_hasLimits",
+   "module": "Mathlib.Topology.Category.TopCat.Limits.Basic",
+   "status": "row_status:not_written",
+   "fixture_keyword": "instance"
+  },
+  {
+   "name": "Pi.locallyConnectedSpace_of_finite",
+   "module": "Mathlib.Topology.Connected.LocallyConnected",
+   "status": "row_status:not_written",
+   "fixture_keyword": "instance"
+  }
+ ],
+ "pinned_not_in_view": {
+  "by_reason": {
+   "target_over_lt": 29,
+   "gold_unrenderable": 6,
+   "proof_over_ly": 2
+  },
+  "examples": {
+   "target_over_lt": [
+    "Subalgebra.coe_prod",
+    "LinearMap.coe_comp",
+    "LinearEquiv.ofSubmodule'_toLinearMap",
+    "AntivaryOn.sum_smul_le_sum_smul_comp_perm",
+    "HasFPowerSeriesWithinAt.const_smul",
+    "ContDiffOn.comp_inter"
+   ],
+   "gold_unrenderable": [
+    "CategoryTheory.DifferentialObject.objEqToHom_d",
+    "SSet.Truncated.HomotopyCategory.homToNerveMk_app_zero",
+    "CategoryTheory.Comma.eqToHom_left",
+    "List.find?_not_eq_head_dropWhile",
+    "LinearMap.continuous_of_isClosed_ker",
+    "TopologicalSpace.NonemptyCompacts.locallyConnectedSpace_iff"
+   ],
+   "proof_over_ly": [
+    "Monotone.ae_hasDerivAt",
+    "InformationTheory.klDiv_smul_right_eq_smul_left"
+   ]
+  }
+ },
+ "dev_not_in_view": {
+  "by_reason": {
+   "target_over_lt": 113,
+   "gold_unrenderable": 23,
+   "proof_over_ly": 6,
+   "spelled_outside_reference": 5,
+   "gold_over_k_max": 1
+  },
+  "examples": {
+   "target_over_lt": [
+    "AlgHom.coe_coe",
+    "LieDerivation.coe_sub_linearMap",
+    "toIocMod_ofNat_mul_add'",
+    "DirectLimit.lift_zpow",
+    "AntivaryOn.card_smul_sum_le_sum_smul_sum",
+    "LinearEquiv.toAddMonoidHom_commutes"
+   ],
+   "gold_unrenderable": [
+    "List.prod_mul_prod_eq_prod_zipWith_mul_prod_drop",
+    "HomologicalComplex.isIso_πTruncGE_iff",
+    "DerivedCategory.right_fac_of_isStrictlyLE",
+    "CochainComplex.Plus.modelCategoryQuillen.cm5a_cof.step₂.degreewiseEpiWithInjectiveKernel_π",
+    "AlgebraicGeometry.Scheme.Opens.ι_app_self",
+    "Path.Homotopy.trans_assoc_reparam"
+   ],
+   "gold_over_k_max": [
+    "mellin_hasDerivAt_of_isBigO_rpow"
+   ],
+   "spelled_outside_reference": [
+    "mfderivWithin_inter",
+    "HasMFDerivAt.congr_mfderiv",
+    "UniqueMDiffOn.image_denseRange",
+    "HasMFDerivAt.add",
+    "ZFSet.Definable₂.out_equiv"
+   ],
+   "proof_over_ly": [
+    "LinearMap.transvection.det_ofField",
+    "MeasureTheory.LevyProkhorov.continuous_toMeasure_probabilityMeasure",
+    "PythagoreanTriple.isPrimitiveClassified_of_coprime_of_odd_of_pos",
+    "ProbabilityTheory.Kernel.IsCondKernel.isProbabilityMeasure_ae",
+    "PrimeSpectrum.isIntegral_of_isClosedMap_comap_mapRingHom",
+    "loc_compact_Haus_tot_disc_of_zero_dim"
+   ]
+  }
+ },
+ "view_reason_mix_over_ok_rows": {
+  "emitted": [
+   157996,
+   0.85237
+  ],
+  "target_over_lt": [
+   22159,
+   0.11955
+  ],
+  "gold_unrenderable": [
+   3385,
+   0.01826
+  ],
+  "proof_over_ly": [
+   777,
+   0.00419
+  ],
+  "spelled_outside_reference": [
+   595,
+   0.00321
+  ],
+  "gold_over_k_max": [
+   364,
+   0.00196
+  ],
+  "duplicate": [
+   85,
+   0.00046
+  ]
+ },
+ "lean_status_vs_database_row_check": {
+  "counts": {
+   "same": 1091
+  },
+  "differences": [],
+  "difference_pairs": {}
+ },
+ "checked_overlap_pinned_dev": 2,
+ "pointer_checks": {
+  "n_checked_rows": 1091,
+  "pointer_tokens": {
+   "target": 6501,
+   "proof": 4827
+  },
+  "rows_with_no_pointer": 1,
+  "gold_mean": 8.482
+ },
+ "decode_kind": {
+  "n_pointers": 147,
+  "n_rows": 119,
+  "by_db_kind_and_decoder_field": {
+   "field_notation|decoder_field=False": 127,
+   "term|decoder_field=True": 20
+  },
+  "char_before_dot_when_db_says_field": {
+   "¹": 37,
+   "ᶜ": 31,
+   "⟯": 19,
+   "ᵀ": 13,
+   "ᗮ": 10,
+   "✶": 4,
+   "⦌": 3,
+   "⌋": 2,
+   "⁆": 2,
+   "†": 1,
+   "ⁿ": 1,
+   "∞": 1,
+   "‖": 1,
+   "⁰": 1,
+   "₊": 1
+  },
+  "rows_written_as_root_after_dot": 102,
+  "among_checked_rows": [],
+  "count_mismatch_rows": 9,
+  "examples": [
+   {
+    "part": "proof",
+    "db_kind": "field_notation",
+    "decoder_field": false,
+    "prev": "bs x₂ • x₁⌋.",
+    "written": "_root_.Int.natAbs",
+    "src": " x₈ % x₂) / abs x₂ • x₁⌋.⟦natAbs⟧ : ℤ) = ⌊↑(x₃ x₉ % x₂) / ",
+    "c": 235478,
+    "row": 326
+   },
+   {
+    "part": "proof",
+    "db_kind": "field_notation",
+    "decoder_field": false,
+    "prev": "val 1, x₁⁻¹.",
+    "written": "_root_.Units.val",
+    "src": " refine ⟨⟨x₁.val 1, x₁⁻¹.⟦val⟧ 1, ?_, ?_⟩, rfl⟩\n    · r",
+    "c": 557047,
+    "row": 16942
+   },
+   {
+    "part": "proof",
+    "db_kind": "term",
+    "decoder_field": true,
+    "prev": "back x₃ x₃).",
+    "written": "inv",
+    "src": " (prodIsoPullback x₃ x₃).⟦inv⟧)] at h₀\n  intro x₆ x₇\n  ",
+    "c": 76457,
+    "row": 31019
+   },
+   {
+    "part": "proof",
+    "db_kind": "field_notation",
+    "decoder_field": false,
+    "prev": "₂, h₄ : x₂ᶜ.",
+    "written": "_root_.Set.Finite",
+    "src": " ⟨h₃ : x₁ ∈ x₂, h₄ : x₂ᶜ.⟦Finite⟧⟩\n    exact ⟨x₂, Subset.r",
+    "c": 465688,
+    "row": 57763
+   },
+   {
+    "part": "proof",
+    "db_kind": "field_notation",
+    "decoder_field": false,
+    "prev": "refine ⟨x₄ᶜ.",
+    "written": "_root_.Set.indicator",
+    "src": "en_compl\n    refine ⟨x₄ᶜ.⟦indicator⟧ 1, ?_, by simpa, fun x₂ ",
+    "c": 469970,
+    "row": 59256
+   },
+   {
+    "part": "proof",
+    "db_kind": "field_notation",
+    "decoder_field": false,
+    "prev": "a using x₃†.",
+    "written": "_root_.ContinuousLinearMap.adjoint_comp_self_injective_iff",
+    "src": ":= by\n  simpa using x₃†.⟦adjoint_comp_self_injective_iff⟧",
+    "c": 155987,
+    "row": 65933
+   },
+   {
+    "part": "proof",
+    "db_kind": "field_notation",
+    "decoder_field": false,
+    "prev": "↦ h₀ x₅ (↑ⁿ.",
+    "written": "_root_.OrderMonoidIso.symm",
+    "src": "on fun x₅ x₆ ↦ h₀ x₅ (↑ⁿ.⟦symm⟧ x₆)",
+    "c": 406953,
+    "row": 72223
+   },
+   {
+    "part": "proof",
+    "db_kind": "field_notation",
+    "decoder_field": false,
+    "prev": ".ne : 0 ≠ ∞.",
+    "written": "_root_.ENNReal.toReal",
+    "src": "op ▸ (h₁ ▸ h₀.ne : 0 ≠ ∞.⟦toReal⟧)\n    this rfl,\n    fun h",
+    "c": 173992,
+    "row": 74119
+   },
+   {
+    "part": "proof",
+    "db_kind": "field_notation",
+    "decoder_field": false,
+    "prev": "upport x₄)ᶜ.",
+    "written": "_root_.Finset.card",
+    "src": "edPoints = (support x₄)ᶜ.⟦card⟧ from\n    this ▸ (card_co",
+    "c": 192975,
+    "row": 75681
+   },
+   {
+    "part": "proof",
+    "db_kind": "field_notation",
+    "decoder_field": false,
+    "prev": "x₂.supportᶜ.",
+    "written": "_root_.Finset.card",
+    "src": "  have : 1 < x₂.supportᶜ.⟦card⟧ := by grind [Finset.card",
+    "c": 192975,
+    "row": 75700
+   },
+   {
+    "part": "proof",
+    "db_kind": "field_notation",
+    "decoder_field": false,
+    "prev": " x₀ => x₂⁻¹.",
+    "written": "_root_.Equiv.Perm.cycleType",
+    "src": "fun x₂ : Perm x₀ => x₂⁻¹.⟦cycleType⟧ = x₂.cycleType) x₁ rfl\n ",
+    "c": 176616,
+    "row": 75758
+   },
+   {
+    "part": "proof",
+    "db_kind": "field_notation",
+    "decoder_field": false,
+    "prev": "₁.ncard x₁ᶜ.",
+    "written": "_root_.Set.ncard",
+    "src": "_trichotomy x₁.ncard x₁ᶜ.⟦ncard⟧\n  · exact isCoatom_stabi",
+    "c": 471274,
+    "row": 75851
+   },
+   {
+    "part": "proof",
+    "db_kind": "field_notation",
+    "decoder_field": false,
+    "prev": "irsLT, x₁⁻¹.",
+    "written": "_root_.Equiv.injective",
+    "src": "mp [mem_finPairsLT, x₁⁻¹.⟦injective⟧ h₂] at h₀, by\n          ",
+    "c": 178162,
+    "row": 76027
+   },
+   {
+    "part": "proof",
+    "db_kind": "field_notation",
+    "decoder_field": false,
+    "prev": ".directionᗮ.",
+    "written": "_root_.Submodule.add_mem_iff_left",
+    "src": "iff_mem, ← x₃.directionᗮ.⟦add_mem_iff_left⟧ (x := x₅ -ᵥ x₆)\n    (vsu",
+    "c": 527440,
+    "row": 77819
+   },
+   {
+    "part": "proof",
+    "db_kind": "field_notation",
+    "decoder_field": false,
+    "prev": " x₄ (x₅⟮x₇⟯.",
+    "written": "_root_.IntermediateField.restrictScalars",
+    "src": " x₁), x₄ x₅ → x₄ (x₅⟮x₇⟯.⟦restrictScalars⟧ x₀) := by\n      intro x₅",
+    "c": 240039,
+    "row": 78471
+   },
+   {
+    "part": "proof",
+    "db_kind": "field_notation",
+    "decoder_field": false,
+    "prev": " x₀⟮x₃.val⟯.",
+    "written": "_root_.IntermediateField.zero_mem",
+    "src": "h₁]\n    exact x₀⟮x₃.val⟯.⟦zero_mem⟧\n  · obtain ⟨x₅, h₂⟩ := S",
+    "c": 240130,
+    "row": 78475
+   },
+   {
+    "part": "proof",
+    "db_kind": "field_notation",
+    "decoder_field": false,
+    "prev": " x₀⟮x₂, x₃⟯.",
+    "written": "_root_.IntermediateField.add_mem",
+    "src": "able x₀ x₁ <| x₀⟮x₂, x₃⟯.⟦add_mem⟧ (subset_adjoin x₀ _ (.in",
+    "c": 239278,
+    "row": 78520
+   },
+   {
+    "part": "proof",
+    "db_kind": "field_notation",
+    "decoder_field": false,
+    "prev": "₁ <| x₀⟮x₂⟯.",
+    "written": "_root_.IntermediateField.inv_mem",
+    "src": "eparable x₀ x₁ <| x₀⟮x₂⟯.⟦inv_mem⟧ <| mem_adjoin_simple_sel",
+    "c": 239756,
+    "row": 78521
+   },
+   {
+    "part": "proof",
+    "db_kind": "field_notation",
+    "decoder_field": false,
+    "prev": " x₀⟮x₂, x₃⟯.",
+    "written": "_root_.IntermediateField.mul_mem",
+    "src": "able x₀ x₁ <| x₀⟮x₂, x₃⟯.⟦mul_mem⟧ (subset_adjoin x₀ _ (.in",
+    "c": 239920,
+    "row": 78522
+   },
+   {
+    "part": "proof",
+    "db_kind": "field_notation",
+    "decoder_field": false,
+    "prev": "₁ <| x₀⟮x₂⟯.",
+    "written": "_root_.IntermediateField.neg_mem",
+    "src": "eparable x₀ x₁ <| x₀⟮x₂⟯.⟦neg_mem⟧ <| mem_adjoin_simple_sel",
+    "c": 239924,
+    "row": 78523
+   },
+   {
+    "part": "proof",
+    "db_kind": "field_notation",
+    "decoder_field": false,
+    "prev": " x₀⟮x₂, x₃⟯.",
+    "written": "_root_.IntermediateField.sub_mem",
+    "src": "able x₀ x₁ <| x₀⟮x₂, x₃⟯.⟦sub_mem⟧ (subset_adjoin x₀ _ (.in",
+    "c": 240082,
+    "row": 78524
+   },
+   {
+    "part": "proof",
+    "db_kind": "field_notation",
+    "decoder_field": false,
+    "prev": "₄ (h₁ : x₄ᶜ.",
+    "written": "_root_.Set.Finite",
+    "src": "ite, fun h₀ x₄ (h₁ : x₄ᶜ.⟦Finite⟧) => ?_⟩\n  rw [← compl_co",
+    "c": 465688,
+    "row": 80596
+   },
+   {
+    "part": "proof",
+    "db_kind": "field_notation",
+    "decoder_field": false,
+    "prev": ":=\n  x₁ᶜ.",
+    "written": "_root_.Finset.card_lt_iff_ne_univ",
+    "src": ":=\n  x₁ᶜ.⟦card_lt_iff_ne_univ⟧.trans x₁.compl_ne_univ_i",
+    "c": 193162,
+    "row": 84646
+   },
+   {
+    "part": "proof",
+    "db_kind": "term",
+    "decoder_field": true,
+    "prev": "bove x₂ x₉).",
+    "written": "Nonempty",
+    "src": "x₄.bipartiteAbove x₂ x₉).⟦Nonempty⟧))\n      (fun x₁₀ h₂ ↦ ca",
+    "c": 395796,
+    "row": 84764
+   },
+   {
+    "part": "proof",
+    "db_kind": "field_notation",
+    "decoder_field": false,
+    "prev": " x₁‖ = ‖x₁‖.",
+    "written": "_root_.Nat.descFactorial",
+    "src": "un x₃ ↦ ‖x₃ ↪ x₁‖ = ‖x₁‖.⟦descFactorial⟧ ‖x₃‖)\n        (fun x₄ x₅",
+    "c": 387813,
+    "row": 90392
+   },
+   {
+    "part": "proof",
+    "db_kind": "field_notation",
+    "decoder_field": false,
+    "prev": " x₀⟮x₂⟯⟮x₄⟯.",
+    "written": "_root_.Subalgebra.algebra",
+    "src": " x₀⟮x₂⟯ x₅ := x₀⟮x₂⟯⟮x₄⟯.⟦algebra⟧\n  let : Module x₀⟮x₂⟯ x₅",
+    "c": 523325,
+    "row": 95236
+   },
+   {
+    "part": "proof",
+    "db_kind": "term",
+    "decoder_field": true,
+    "prev": "ex.I * ↑x₁).",
+    "written": "im",
+    "src": " _ (by simpa : (I * ↑x₁).⟦im⟧ ≤ 0)]",
+    "c": 146708,
+    "row": 101733
+   },
+   {
+    "part": "proof",
+    "db_kind": "term",
+    "decoder_field": true,
+    "prev": "ex.I * ↑x₁).",
+    "written": "im",
+    "src": " _ (by simpa : (I * ↑x₁).⟦im⟧ ≤ 0)]",
+    "c": 146708,
+    "row": 101766
+   },
+   {
+    "part": "proof",
+    "db_kind": "field_notation",
+    "decoder_field": false,
+    "prev": "f_fg x₀⟮x₂⟯.",
+    "written": "_root_.IntermediateField.toSubalgebra",
+    "src": "ine .of_mem_of_fg x₀⟮x₂⟯.⟦toSubalgebra⟧ ?_ x₂ ?_\n  · exact (Subm",
+    "c": 240106,
+    "row": 105672
+   },
+   {
+    "part": "proof",
+    "db_kind": "field_notation",
+    "decoder_field": false,
+    "prev": "f_fg x₀⟮x₂⟯.",
+    "written": "_root_.IntermediateField.toSubalgebra",
+    "src": "ine .of_mem_of_fg x₀⟮x₂⟯.⟦toSubalgebra⟧ ?_ x₂ ?_\n  · exact (Subm",
+    "c": 240106,
+    "row": 105676
+   },
+   {
+    "part": "proof",
+    "db_kind": "field_notation",
+    "decoder_field": false,
+    "prev": "carrier⟮x₄⟯.",
+    "written": "_root_.IntermediateField.restrictScalars",
+    "src": "let x₈ := x₃.carrier⟮x₄⟯.⟦restrictScalars⟧ x₀\n  letI : Algebra x₃.c",
+    "c": 240039,
+    "row": 105682
+   },
+   {
+    "part": "proof",
+    "db_kind": "field_notation",
+    "decoder_field": false,
+    "prev": "₅, h₅, (x₁⁰.",
+    "written": "_root_.Submonoid.pow_mem",
+    "src": "h₃\n  exact ⟨x₅, h₅, (x₁⁰.⟦pow_mem⟧ h₁ (rootMultiplicity 0 x",
+    "c": 531353,
+    "row": 107202
+   },
+   {
+    "part": "proof",
+    "db_kind": "field_notation",
+    "decoder_field": false,
+    "prev": "tSpace (x₅ᶜ.",
+    "written": "_root_.Set.domRestrict",
+    "src": "have : CompactSpace (x₅ᶜ.⟦domRestrict⟧ '' x₂) :=\n    isCompact_",
+    "c": 468562,
+    "row": 108101
+   },
+   {
+    "part": "proof",
+    "db_kind": "field_notation",
+    "decoder_field": false,
+    "prev": "exact (x₃⁻¹.",
+    "written": "_root_.Units.isUnit_units_mul",
+    "src": "_one h₁) <;> exact (x₃⁻¹.⟦isUnit_units_mul⟧ _).mp",
+    "c": 556803,
+    "row": 110543
+   },
+   {
+    "part": "proof",
+    "db_kind": "field_notation",
+    "decoder_field": false,
+    "prev": " (h₁.unit⁻¹.",
+    "written": "_root_.Units.isUnit",
+    "src": "dd ?_\n  exact (h₁.unit⁻¹.⟦isUnit⟧.isNilpotent_mul_unit_of_",
+    "c": 556799,
+    "row": 111637
+   },
+   {
+    "part": "proof",
+    "db_kind": "field_notation",
+    "decoder_field": false,
+    "prev": "x₃ ∈ x₅⟮x₃⟯.",
+    "written": "_root_.IntermediateField.restrictScalars",
+    "src": "\n  have h₃ : x₃ ∈ x₅⟮x₃⟯.⟦restrictScalars⟧ x₀ := mem_adjoin_simple_",
+    "c": 240039,
+    "row": 113298
+   },
+   {
+    "part": "proof",
+    "db_kind": "field_notation",
+    "decoder_field": false,
+    "prev": "mutator x₂⁆.",
+    "written": "_root_.Subgroup.normalizerMonoidHom",
+    "src": "tator x₂, commutator x₂⁆.⟦normalizerMonoidHom⟧\n    rwa [Subgroup.normal",
+    "c": 525970,
+    "row": 114367
+   },
+   {
+    "part": "proof",
+    "db_kind": "field_notation",
+    "decoder_field": false,
+    "prev": "_iff, ← x₁ᶜ.",
+    "written": "_root_.Set.biUnion_of_singleton",
+    "src": "sClosed_compl_iff, ← x₁ᶜ.⟦biUnion_of_singleton⟧]\n  refine x₁ᶜ.toFinite.i",
+    "c": 468022,
+    "row": 114643
+   },
+   {
+    "part": "proof",
+    "db_kind": "field_notation",
+    "decoder_field": false,
+    "prev": "x₀ _ _ (x₂ᵀ.",
+    "written": "_root_.Matrix.toNormedAddCommGroup",
+    "src": "t_orthogonal x₀ _ _ (x₂ᵀ.⟦toNormedAddCommGroup⟧ h₀.transpose)\n    (x₂ᵀ.t",
+    "c": 347211,
+    "row": 114788
+   },
+   {
+    "part": "proof",
+    "db_kind": "field_notation",
+    "decoder_field": false,
+    "prev": " x₀) _ (x₂ᵀ.",
+    "written": "_root_.Matrix.toNormedAddCommGroup",
+    "src": "ular x₀ (x₁ → x₀) _ (x₂ᵀ.⟦toNormedAddCommGroup⟧ h₀.transpose)\n      (x₂ᵀ",
+    "c": 347211,
+    "row": 114789
+   }
+  ]
+ },
+ "by_area": {
+  "Algebra": {
+   "checked": 168,
+   "ok": 168
+  },
+  "Analysis": {
+   "checked": 140,
+   "ok": 140
+  },
+  "Data": {
+   "checked": 128,
+   "ok": 128
+  },
+  "Topology": {
+   "checked": 97,
+   "ok": 97
+  },
+  "Order": {
+   "checked": 74,
+   "ok": 74
+  },
+  "RingTheory": {
+   "checked": 71,
+   "ok": 71
+  },
+  "CategoryTheory": {
+   "checked": 63,
+   "ok": 63
+  },
+  "MeasureTheory": {
+   "checked": 60,
+   "ok": 60
+  },
+  "Combinatorics": {
+   "checked": 46,
+   "ok": 46
+  },
+  "LinearAlgebra": {
+   "checked": 45,
+   "ok": 45
+  },
+  "NumberTheory": {
+   "checked": 35,
+   "ok": 35
+  },
+  "GroupTheory": {
+   "checked": 28,
+   "ok": 28
+  },
+  "SetTheory": {
+   "checked": 22,
+   "ok": 22
+  },
+  "AlgebraicGeometry": {
+   "checked": 15,
+   "ok": 15
+  },
+  "Logic": {
+   "checked": 14,
+   "ok": 14
+  },
+  "FieldTheory": {
+   "checked": 13,
+   "ok": 13
+  },
+  "Geometry": {
+   "checked": 13,
+   "ok": 13
+  },
+  "Probability": {
+   "checked": 12,
+   "ok": 12
+  },
+  "AlgebraicTopology": {
+   "checked": 9,
+   "ok": 9
+  },
+  "ModelTheory": {
+   "checked": 8,
+   "ok": 8
+  },
+  "Computability": {
+   "checked": 6,
+   "ok": 6
+  },
+  "Tactic": {
+   "checked": 6,
+   "ok": 6
+  },
+  "RepresentationTheory": {
+   "checked": 5,
+   "ok": 5
+  },
+  "Dynamics": {
+   "checked": 4,
+   "ok": 4
+  },
+  "InformationTheory": {
+   "checked": 2,
+   "ok": 2
+  },
+  "Control": {
+   "checked": 2,
+   "ok": 2
+  },
+  "Lean": {
+   "checked": 2,
+   "ok": 2
+  },
+  "Condensed": {
+   "checked": 1,
+   "ok": 1
+  },
+  "Testing": {
+   "checked": 1,
+   "ok": 1
+  },
+  "Util": {
+   "checked": 1,
+   "ok": 1
+  }
+ },
+ "defeq_inst_details": [
+  {
+   "name": "CochainComplex.quasiIso_shift_iff",
+   "detail": "Int.instAdd  ≠  ((AddRightCancelMonoid.toAddRightCancelSemigroup.{0} Int (AddCancelMonoid.toAddRightCancelMonoid.{0} Int (AddGroup.toAddCancelMonoid.{0} Int Int.instAddGroup))).1).1"
+  },
+  {
+   "name": "IsLocalizedModule.exist_integer_multiples_of_finset",
+   "detail": "(instHSMul.{u_1, u_3} (Subtype.{succ u_1} #14 (fun (x : #14) => ((SetLike.instMembership.{u_1, u_1} (Submonoid.{u_1} #14 ((instMulZeroOneClassOfSemiring.{u_1} #14 #13.1).1)) #14 (Submonoid.instSetLike"
+  },
+  {
+   "name": "UpperHalfPlane.contMDiff_inv_denom",
+   "detail": "(((NormedAddCommGroup.toSeminormedAddCommGroup.{0} Complex Complex.instNormedAddCommGroup).3).7).1  ≠  ((((NormedCommRing.toSeminormedCommRing.{0} Complex (NormedField.toNormedCommRing.{0} Complex Com"
+  },
+  {
+   "name": "CFC.tendsto_cfc_rpow_sub_one_log",
+   "detail": "_private.Mathlib.Analysis.SpecialFunctions.ContinuousFunctionalCalculus.ExpLog.Order.0.CFC.tendsto_cfc_rpow_sub_one_log._auto_1  ≠  CFC.tendsto_cfc_rpow_sub_one_log._auto_1"
+  },
+  {
+   "name": "IsUnit.cfcNNRpow",
+   "detail": "_private.Mathlib.Analysis.SpecialFunctions.ContinuousFunctionalCalculus.Rpow.Basic.0.IsUnit.cfcNNRpow._auto_1  ≠  IsUnit.cfcNNRpow._auto_1"
+  },
+  {
+   "name": "Matroid.map_isLoop_iff",
+   "detail": "_private.Mathlib.Combinatorics.Matroid.Loop.0.Matroid.map_isLoop_iff._auto_1  ≠  Matroid.map_isLoop_iff._auto_1"
+  },
+  {
+   "name": "ENat.recTopCoe_top",
+   "detail": "fun (x._@.Mathlib.Data.ENat.Defs.2578843825._hygCtx._hyg.29 : ENat) => #2 x._@.Mathlib.Data.ENat.Defs.2578843825._hygCtx._hyg.29  ≠  #2"
+  },
+  {
+   "name": "CommGrpCat.coe_id",
+   "detail": "(MonoidHom.instFunLike.{u_1, u_1} #0.1 #0.1 ((Monoid.toMulOneClass.{u_1} #0.1 #0.2.1.1.1).1) ((Monoid.toMulOneClass.{u_1} #0.1 #0.2.1.1.1).1)).1  ≠  ((fun (X : CommGrpCat.{u_1}) (Y : CommGrpCat.{u_1})"
+  },
+  {
+   "name": "CategoryTheory.DifferentialObject.d_squared_apply",
+   "detail": "(CategoryTheory.Discrete.mk.{0} Int ((instOfNat 1).1)).1  ≠  (CategoryTheory.Discrete.mk.{0} Int ((One.toOfNat1.{0} Int (((Ring.toAddGroupWithOne.{0} Int Int.instRing).2).3)).1)).1"
+  },
+  {
+   "name": "Polynomial.derivative_rootMultiplicity_of_root",
+   "detail": "(LinearMap.instFunLike.{u, u, u, u} #6 #6 (Polynomial.{u} #6 #5.1.1) (Polynomial.{u} #6 #5.1.1) #5.1.1 #5.1.1 ((Polynomial.semiring.{u} #6 #5.1.1).1) ((Polynomial.semiring.{u} #6 #5.1.1).1) (Polynomia"
+  }
+ ]
+}

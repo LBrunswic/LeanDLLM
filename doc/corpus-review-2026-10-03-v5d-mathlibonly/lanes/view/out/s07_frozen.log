@@ -1,0 +1,20 @@
+{
+ "populations": {
+  "heldout600": 600,
+  "pinned200": 200,
+  "train400": 400
+ },
+ "n_frozen_names": 800,
+ "overlap_heldout600_pinned200": 0,
+ "by_outcome": {
+  "view_row": 611,
+  "refused:target_over_lt": 113,
+  "refused:status:not_written": 40,
+  "refused:gold_unrenderable": 22,
+  "refused:status:refused": 8,
+  "refused:spelled_outside_reference": 3,
+  "absent_from_database": 2,
+  "refused:proof_over_ly": 1
+ },
+ "non_mathlib_modules_among_hits": 0
+}

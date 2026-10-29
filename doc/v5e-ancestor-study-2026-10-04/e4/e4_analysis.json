@@ -1,0 +1,1502 @@
+{
+ "n_lines": 1997,
+ "by_stratum": {
+  "definitional": {
+   "n_rows": 600,
+   "errors": {},
+   "baseline_refused": 0,
+   "n_baseline_ok": 600,
+   "suff_refused": [
+    0.0,
+    0.0,
+    0.0064
+   ],
+   "suff_rescued_by_one": 0,
+   "with_candidates": [
+    0.8883,
+    0.8606,
+    0.9111
+   ],
+   "candidates_per_row": {
+    "mean": 2.95,
+    "median": 2.0
+   },
+   "statement_refused": [
+    0.2133,
+    0.1824,
+    0.2479
+   ],
+   "statement_or_proof_refused": [
+    0.785,
+    0.7504,
+    0.816
+   ],
+   "closure_nonempty": 20,
+   "statement_unknown": 0,
+   "statement_needs_size": {
+    "0": 472,
+    "1": 88,
+    "2": 18,
+    "3": 22
+   },
+   "statement_needs_top": [
+    [
+     "Set.Elem",
+     11
+    ],
+    [
+     "Ideal",
+     10
+    ],
+    [
+     "FunLike",
+     6
+    ],
+    [
+     "SSet",
+     6
+    ],
+    [
+     "CategoryTheory.Functor.comp",
+     5
+    ],
+    [
+     "AlgebraicGeometry.Scheme.Opens",
+     3
+    ],
+    [
+     "CategoryTheory.Over.left",
+     3
+    ],
+    [
+     "WithCStarModule",
+     3
+    ],
+    [
+     "Module.Dual",
+     3
+    ],
+    [
+     "Matrix",
+     3
+    ],
+    [
+     "CategoryTheory.ComposableArrows",
+     2
+    ],
+    [
+     "CategoryTheory.ComposableArrows.obj'",
+     2
+    ],
+    [
+     "autoParam",
+     2
+    ],
+    [
+     "CategoryTheory.GlueData.diagram",
+     2
+    ],
+    [
+     "CategoryTheory.Limits.MultispanIndex.multispan",
+     2
+    ],
+    [
+     "CategoryTheory.Limits.MultispanShape.prod",
+     2
+    ],
+    [
+     "CategoryTheory.Limits.WalkingCospan",
+     2
+    ],
+    [
+     "CategoryTheory.Sheaf",
+     2
+    ],
+    [
+     "CategoryTheory.Grpd",
+     2
+    ],
+    [
+     "CategoryTheory.Limits.WalkingSpan",
+     2
+    ]
+   ],
+   "opaque_refused": {
+    "all": [
+     0.735,
+     0.6983,
+     0.7687
+    ],
+    "noabbrev": [
+     0.695,
+     0.657,
+     0.7305
+    ],
+    "nocore": [
+     0.7183,
+     0.681,
+     0.7528
+    ],
+    "neither": [
+     0.6783,
+     0.6399,
+     0.7145
+    ]
+   },
+   "opaque_unknown": {
+    "all": 0,
+    "noabbrev": 0,
+    "nocore": 0,
+    "neither": 0
+   },
+   "budget_exhausted": 1,
+   "needs_body_rows": [
+    0.735,
+    0.6983,
+    0.7687
+   ],
+   "needs_body_size": {
+    "0": 159,
+    "1": 257,
+    "2": 114,
+    "3+": 70
+   },
+   "needs_body_within_unfolds": [
+    0.0,
+    0.0,
+    0.0086
+   ],
+   "needs_body_has_abbrev": [
+    0.1202,
+    0.0931,
+    0.1539
+   ],
+   "needs_body_has_core": [
+    0.068,
+    0.0481,
+    0.0955
+   ],
+   "ddmin_incomplete": 3,
+   "ddmin_tests_mean": 6.61,
+   "refusal_kinds_all": {
+    "declTypeMismatch": 425,
+    "funExpected": 8,
+    "invalidProj": 6,
+    "appTypeMismatch": 2
+   },
+   "ms": {
+    "median": 83,
+    "p95": 428,
+    "max": 326924
+   },
+   "needs_body_top": [
+    [
+     "Equiv.symm",
+     10,
+     "regular",
+     false
+    ],
+    [
+     "LinearEquiv.symm",
+     10,
+     "regular",
+     false
+    ],
+    [
+     "Nat.cast",
+     9,
+     "regular",
+     true
+    ],
+    [
+     "Matrix",
+     7,
+     "regular",
+     false
+    ],
+    [
+     "TensorProduct.tmul",
+     7,
+     "regular",
+     false
+    ],
+    [
+     "Function.comp",
+     6,
+     "regular",
+     true
+    ],
+    [
+     "Set.preimage",
+     6,
+     "regular",
+     false
+    ],
+    [
+     "AlgEquiv.symm",
+     5,
+     "regular",
+     false
+    ],
+    [
+     "Decidable.decide",
+     5,
+     "regular",
+     true
+    ],
+    [
+     "RingHom.id",
+     5,
+     "regular",
+     false
+    ],
+    [
+     "Set",
+     5,
+     "regular",
+     false
+    ],
+    [
+     "OrderIso.symm",
+     4,
+     "regular",
+     false
+    ],
+    [
+     "OrderDual",
+     4,
+     "regular",
+     false
+    ],
+    [
+     "LinearMap.comp",
+     3,
+     "regular",
+     false
+    ],
+    [
+     "CategoryTheory.Over.Hom.left",
+     3,
+     "abbrev",
+     false
+    ],
+    [
+     "ContinuousLinearEquiv.toContinuousLinearMap",
+     3,
+     "regular",
+     false
+    ],
+    [
+     "Int.cast",
+     3,
+     "regular",
+     true
+    ],
+    [
+     "LinearIsometryEquiv.symm",
+     3,
+     "regular",
+     false
+    ],
+    [
+     "OrderDual.toDual",
+     3,
+     "regular",
+     false
+    ],
+    [
+     "AddChar.toAddMonoidHomEquiv",
+     2,
+     "regular",
+     false
+    ],
+    [
+     "Ideal.Quotient.mk",
+     2,
+     "regular",
+     false
+    ],
+    [
+     "Quotient.mk",
+     2,
+     "regular",
+     true
+    ],
+    [
+     "CategoryTheory.Iso.refl",
+     2,
+     "regular",
+     false
+    ],
+    [
+     "BoundedOrderHom.comp",
+     2,
+     "regular",
+     false
+    ],
+    [
+     "CategoryTheory.ComposableArrows.map'",
+     2,
+     "abbrev",
+     false
+    ],
+    [
+     "GE.ge",
+     2,
+     "regular",
+     true
+    ],
+    [
+     "Int.Internal.Linear.Context",
+     2,
+     "abbrev",
+     true
+    ],
+    [
+     "Int.Internal.Linear.Expr.denote",
+     2,
+     "abbrev",
+     true
+    ],
+    [
+     "Int.Internal.Linear.Poly.denote'",
+     2,
+     "abbrev",
+     true
+    ],
+    [
+     "Int.Internal.Linear.Poly.isUnsatLe",
+     2,
+     "regular",
+     true
+    ]
+   ]
+  },
+  "equation_users": {
+   "n_rows": 600,
+   "errors": {},
+   "baseline_refused": 0,
+   "n_baseline_ok": 600,
+   "suff_refused": [
+    0.0,
+    0.0,
+    0.0064
+   ],
+   "suff_rescued_by_one": 0,
+   "with_candidates": [
+    1.0,
+    0.9936,
+    1.0
+   ],
+   "candidates_per_row": {
+    "mean": 11.71,
+    "median": 9.0
+   },
+   "statement_refused": [
+    0.2533,
+    0.2202,
+    0.2896
+   ],
+   "statement_or_proof_refused": [
+    0.75,
+    0.7138,
+    0.783
+   ],
+   "closure_nonempty": 305,
+   "statement_unknown": 0,
+   "statement_needs_size": {
+    "0": 448,
+    "1": 102,
+    "2": 36,
+    "3": 14
+   },
+   "statement_needs_top": [
+    [
+     "FunLike",
+     43
+    ],
+    [
+     "MvPolynomial",
+     19
+    ],
+    [
+     "Ideal",
+     17
+    ],
+    [
+     "Set.Elem",
+     15
+    ],
+    [
+     "DecidableEq",
+     11
+    ],
+    [
+     "DecidablePred",
+     8
+    ],
+    [
+     "Algebra.Generators.Ring",
+     4
+    ],
+    [
+     "Matrix",
+     4
+    ],
+    [
+     "Matrix.GeneralLinearGroup",
+     4
+    ],
+    [
+     "PowerSeries",
+     4
+    ],
+    [
+     "Module.End",
+     4
+    ],
+    [
+     "AlgebraicGeometry.Scheme.Opens",
+     3
+    ],
+    [
+     "outParam",
+     3
+    ],
+    [
+     "Module.Dual",
+     3
+    ],
+    [
+     "NumberField.mixedEmbedding.mixedSpace",
+     3
+    ],
+    [
+     "WeierstrassCurve.Jacobian",
+     3
+    ],
+    [
+     "Function.comp",
+     2
+    ],
+    [
+     "Algebra.H1Cotangent",
+     2
+    ],
+    [
+     "CategoryTheory.ExponentiableMorphism.id",
+     2
+    ],
+    [
+     "DirectSum",
+     2
+    ]
+   ],
+   "opaque_refused": {
+    "all": [
+     0.6883,
+     0.6502,
+     0.7241
+    ],
+    "noabbrev": [
+     0.63,
+     0.5907,
+     0.6677
+    ],
+    "nocore": [
+     0.55,
+     0.51,
+     0.5894
+    ],
+    "neither": [
+     0.49,
+     0.4502,
+     0.5299
+    ]
+   },
+   "opaque_unknown": {
+    "all": 0,
+    "noabbrev": 1,
+    "nocore": 0,
+    "neither": 0
+   },
+   "budget_exhausted": 4,
+   "needs_body_rows": [
+    0.6883,
+    0.6502,
+    0.7241
+   ],
+   "needs_body_size": {
+    "0": 187,
+    "1": 101,
+    "2": 62,
+    "3+": 250
+   },
+   "needs_body_within_unfolds": [
+    0.0484,
+    0.0316,
+    0.0736
+   ],
+   "needs_body_has_abbrev": [
+    0.4818,
+    0.434,
+    0.53
+   ],
+   "needs_body_has_core": [
+    0.6538,
+    0.6066,
+    0.698
+   ],
+   "ddmin_incomplete": 100,
+   "ddmin_tests_mean": 45.96,
+   "refusal_kinds_all": {
+    "appTypeMismatch": 335,
+    "funExpected": 67,
+    "letTypeMismatch": 5,
+    "invalidProj": 3,
+    "declTypeMismatch": 3
+   },
+   "ms": {
+    "median": 208,
+    "p95": 2040,
+    "max": 725158
+   },
+   "needs_body_top": [
+    [
+     "Ne",
+     122,
+     "regular",
+     true
+    ],
+    [
+     "Not",
+     64,
+     "regular",
+     true
+    ],
+    [
+     "Nat.cast",
+     55,
+     "regular",
+     true
+    ],
+    [
+     "DecidableEq",
+     47,
+     "abbrev",
+     true
+    ],
+    [
+     "Set",
+     39,
+     "regular",
+     false
+    ],
+    [
+     "Function.comp",
+     37,
+     "regular",
+     true
+    ],
+    [
+     "Set.ofPred",
+     32,
+     "regular",
+     false
+    ],
+    [
+     "FunLike",
+     32,
+     "abbrev",
+     false
+    ],
+    [
+     "Decidable.decide",
+     28,
+     "regular",
+     true
+    ],
+    [
+     "Int.neg",
+     28,
+     "regular",
+     true
+    ],
+    [
+     "Lean.Grind.alreadyNorm",
+     26,
+     "regular",
+     true
+    ],
+    [
+     "Lean.Grind.CommRing.Context",
+     24,
+     "abbrev",
+     true
+    ],
+    [
+     "Lean.Grind.CommRing.Expr.denote",
+     24,
+     "abbrev",
+     true
+    ],
+    [
+     "Int.cast",
+     23,
+     "regular",
+     true
+    ],
+    [
+     "ite",
+     22,
+     "regular",
+     true
+    ],
+    [
+     "Nat.rawCast",
+     21,
+     "regular",
+     false
+    ],
+    [
+     "Lean.Grind.CommRing.Stepwise.core_cert",
+     19,
+     "regular",
+     true
+    ],
+    [
+     "AddLeftMono",
+     19,
+     "abbrev",
+     false
+    ],
+    [
+     "Int.Internal.Linear.Context",
+     19,
+     "abbrev",
+     true
+    ],
+    [
+     "Int.Internal.Linear.Expr.denote",
+     19,
+     "abbrev",
+     true
+    ],
+    [
+     "RingHom.id",
+     18,
+     "regular",
+     false
+    ],
+    [
+     "Int.Internal.Linear.Poly.isUnsatLe",
+     18,
+     "regular",
+     true
+    ],
+    [
+     "Int.Internal.Linear.norm_eq_cert",
+     18,
+     "regular",
+     true
+    ],
+    [
+     "Int.mul",
+     18,
+     "regular",
+     true
+    ],
+    [
+     "Int.add",
+     18,
+     "regular",
+     true
+    ],
+    [
+     "DecidablePred",
+     17,
+     "abbrev",
+     true
+    ],
+    [
+     "Function.Injective",
+     17,
+     "regular",
+     true
+    ],
+    [
+     "id",
+     17,
+     "regular",
+     true
+    ],
+    [
+     "Lean.Grind.CommRing.norm_cnstr_cert",
+     17,
+     "regular",
+     true
+    ],
+    [
+     "Int.Internal.Linear.Poly.denote'",
+     16,
+     "abbrev",
+     true
+    ]
+   ]
+  },
+  "uniform": {
+   "n_rows": 800,
+   "errors": {},
+   "baseline_refused": 0,
+   "n_baseline_ok": 800,
+   "suff_refused": [
+    0.0,
+    0.0,
+    0.0048
+   ],
+   "suff_rescued_by_one": 0,
+   "with_candidates": [
+    0.9525,
+    0.9355,
+    0.9652
+   ],
+   "candidates_per_row": {
+    "mean": 5.72,
+    "median": 4.0
+   },
+   "statement_refused": [
+    0.1888,
+    0.1631,
+    0.2173
+   ],
+   "statement_or_proof_refused": [
+    0.6713,
+    0.6379,
+    0.7029
+   ],
+   "closure_nonempty": 217,
+   "statement_unknown": 0,
+   "statement_needs_size": {
+    "0": 649,
+    "1": 91,
+    "2": 32,
+    "3": 28
+   },
+   "statement_needs_top": [
+    [
+     "FunLike",
+     27
+    ],
+    [
+     "Set.Elem",
+     13
+    ],
+    [
+     "CategoryTheory.Functor.comp",
+     12
+    ],
+    [
+     "Ideal",
+     12
+    ],
+    [
+     "autoParam",
+     10
+    ],
+    [
+     "CategoryTheory.ComposableArrows",
+     7
+    ],
+    [
+     "CategoryTheory.Functor.id",
+     6
+    ],
+    [
+     "SSet",
+     6
+    ],
+    [
+     "Matrix.GeneralLinearGroup",
+     6
+    ],
+    [
+     "MvPolynomial",
+     6
+    ],
+    [
+     "CategoryTheory.Functor.const",
+     5
+    ],
+    [
+     "outParam",
+     5
+    ],
+    [
+     "DecidableEq",
+     4
+    ],
+    [
+     "CategoryTheory.SimplicialObject",
+     3
+    ],
+    [
+     "Set",
+     3
+    ],
+    [
+     "PowerSeries",
+     3
+    ],
+    [
+     "CategoryTheory.InducedCategory",
+     2
+    ],
+    [
+     "id",
+     2
+    ],
+    [
+     "CategoryTheory.SmallCategory",
+     2
+    ],
+    [
+     "CategoryTheory.evaluation",
+     2
+    ]
+   ],
+   "opaque_refused": {
+    "all": [
+     0.6062,
+     0.572,
+     0.6395
+    ],
+    "noabbrev": [
+     0.5613,
+     0.5267,
+     0.5953
+    ],
+    "nocore": [
+     0.5125,
+     0.4779,
+     0.547
+    ],
+    "neither": [
+     0.4713,
+     0.4369,
+     0.5059
+    ]
+   },
+   "opaque_unknown": {
+    "all": 1,
+    "noabbrev": 1,
+    "nocore": 1,
+    "neither": 1
+   },
+   "budget_exhausted": 1,
+   "needs_body_rows": [
+    0.6075,
+    0.5732,
+    0.6407
+   ],
+   "needs_body_size": {
+    "0": 314,
+    "1": 229,
+    "2": 106,
+    "3+": 151
+   },
+   "needs_body_within_unfolds": [
+    0.0,
+    0.0,
+    0.0078
+   ],
+   "needs_body_has_abbrev": [
+    0.2881,
+    0.2496,
+    0.3299
+   ],
+   "needs_body_has_core": [
+    0.3539,
+    0.3127,
+    0.3974
+   ],
+   "ddmin_incomplete": 47,
+   "ddmin_tests_mean": 20.56,
+   "refusal_kinds_all": {
+    "appTypeMismatch": 266,
+    "declTypeMismatch": 151,
+    "funExpected": 61,
+    "letTypeMismatch": 4,
+    "invalidProj": 3,
+    "timeout": 1
+   },
+   "ms": {
+    "median": 87,
+    "p95": 1247,
+    "max": 494664
+   },
+   "needs_body_top": [
+    [
+     "Ne",
+     56,
+     "regular",
+     true
+    ],
+    [
+     "Function.comp",
+     39,
+     "regular",
+     true
+    ],
+    [
+     "Set",
+     32,
+     "regular",
+     false
+    ],
+    [
+     "Not",
+     32,
+     "regular",
+     true
+    ],
+    [
+     "FunLike",
+     17,
+     "abbrev",
+     false
+    ],
+    [
+     "Set.ofPred",
+     17,
+     "regular",
+     false
+    ],
+    [
+     "Nat.cast",
+     16,
+     "regular",
+     true
+    ],
+    [
+     "Int.Internal.Linear.Context",
+     15,
+     "abbrev",
+     true
+    ],
+    [
+     "Int.Internal.Linear.Expr.denote",
+     15,
+     "abbrev",
+     true
+    ],
+    [
+     "Int.Internal.Linear.norm_eq_cert",
+     15,
+     "regular",
+     true
+    ],
+    [
+     "DecidableEq",
+     15,
+     "abbrev",
+     true
+    ],
+    [
+     "Int.Internal.Linear.Poly.denote'",
+     14,
+     "abbrev",
+     true
+    ],
+    [
+     "autoParam",
+     13,
+     "abbrev",
+     true
+    ],
+    [
+     "Set.preimage",
+     13,
+     "regular",
+     false
+    ],
+    [
+     "Set.Elem",
+     12,
+     "regular",
+     false
+    ],
+    [
+     "Int.cast",
+     12,
+     "regular",
+     true
+    ],
+    [
+     "Function.Injective",
+     12,
+     "regular",
+     true
+    ],
+    [
+     "Nat.Internal.Linear.Context",
+     10,
+     "abbrev",
+     true
+    ],
+    [
+     "Nat.Internal.Linear.ExprCnstr.denote",
+     10,
+     "abbrev",
+     true
+    ],
+    [
+     "Nat.Internal.Linear.ExprCnstr.toNormPoly",
+     10,
+     "regular",
+     true
+    ],
+    [
+     "RingHom.id",
+     10,
+     "regular",
+     false
+    ],
+    [
+     "Nat.Internal.Linear.ExprCnstr.toPoly",
+     9,
+     "regular",
+     true
+    ],
+    [
+     "id",
+     9,
+     "regular",
+     true
+    ],
+    [
+     "Int.neg",
+     8,
+     "regular",
+     true
+    ],
+    [
+     "Int.Internal.Linear.Poly.isUnsatLe",
+     8,
+     "regular",
+     true
+    ],
+    [
+     "Int.Internal.Linear.le_combine_cert",
+     8,
+     "regular",
+     true
+    ],
+    [
+     "Int.Internal.Linear.Poly.isUnsatDiseq_k",
+     8,
+     "regular",
+     true
+    ],
+    [
+     "GT.gt",
+     8,
+     "regular",
+     true
+    ],
+    [
+     "Equiv.symm",
+     8,
+     "regular",
+     false
+    ],
+    [
+     "AddRightMono",
+     7,
+     "abbrev",
+     false
+    ]
+   ]
+  }
+ },
+ "all": {
+  "n_rows": 1997,
+  "errors": {},
+  "baseline_refused": 0,
+  "n_baseline_ok": 1997,
+  "suff_refused": [
+   0.0,
+   0.0,
+   0.0019
+  ],
+  "suff_rescued_by_one": 0,
+  "with_candidates": [
+   0.9474,
+   0.9367,
+   0.9564
+  ],
+  "candidates_per_row": {
+   "mean": 6.68,
+   "median": 4
+  },
+  "statement_refused": [
+   0.2153,
+   0.1979,
+   0.2339
+  ],
+  "statement_or_proof_refused": [
+   0.7286,
+   0.7087,
+   0.7476
+  ],
+  "closure_nonempty": 540,
+  "statement_unknown": 0,
+  "statement_needs_size": {
+   "0": 1567,
+   "1": 280,
+   "2": 86,
+   "3": 64
+  },
+  "statement_needs_top": [
+   [
+    "FunLike",
+    76
+   ],
+   [
+    "Ideal",
+    39
+   ],
+   [
+    "Set.Elem",
+    39
+   ],
+   [
+    "MvPolynomial",
+    27
+   ],
+   [
+    "CategoryTheory.Functor.comp",
+    17
+   ],
+   [
+    "DecidableEq",
+    17
+   ],
+   [
+    "autoParam",
+    12
+   ],
+   [
+    "SSet",
+    12
+   ],
+   [
+    "Matrix.GeneralLinearGroup",
+    11
+   ],
+   [
+    "DecidablePred",
+    10
+   ],
+   [
+    "CategoryTheory.ComposableArrows",
+    9
+   ],
+   [
+    "outParam",
+    8
+   ],
+   [
+    "Matrix",
+    8
+   ],
+   [
+    "PowerSeries",
+    8
+   ],
+   [
+    "Module.Dual",
+    8
+   ],
+   [
+    "AlgebraicGeometry.Scheme.Opens",
+    7
+   ],
+   [
+    "CategoryTheory.Functor.const",
+    7
+   ],
+   [
+    "CategoryTheory.Functor.id",
+    6
+   ],
+   [
+    "Equiv.Perm",
+    5
+   ],
+   [
+    "QuadraticForm",
+    5
+   ]
+  ],
+  "opaque_refused": {
+   "all": [
+    0.669,
+    0.6481,
+    0.6893
+   ],
+   "noabbrev": [
+    0.6219,
+    0.6005,
+    0.6429
+   ],
+   "nocore": [
+    0.5859,
+    0.5641,
+    0.6073
+   ],
+   "neither": [
+    0.5398,
+    0.5179,
+    0.5616
+   ]
+  },
+  "opaque_unknown": {
+   "all": 1,
+   "noabbrev": 2,
+   "nocore": 1,
+   "neither": 1
+  },
+  "budget_exhausted": 6,
+  "needs_body_rows": [
+   0.6695,
+   0.6486,
+   0.6898
+  ],
+  "needs_body_size": {
+   "0": 660,
+   "1": 585,
+   "2": 282,
+   "3+": 470
+  },
+  "needs_body_within_unfolds": [
+   0.015,
+   0.0097,
+   0.023
+  ],
+  "needs_body_has_abbrev": [
+   0.2924,
+   0.2687,
+   0.3174
+  ],
+  "needs_body_has_core": [
+   0.3515,
+   0.3264,
+   0.3775
+  ],
+  "ddmin_incomplete": 150,
+  "ddmin_tests_mean": 23.79,
+  "refusal_kinds_all": {
+   "appTypeMismatch": 602,
+   "declTypeMismatch": 578,
+   "funExpected": 135,
+   "invalidProj": 12,
+   "letTypeMismatch": 9,
+   "timeout": 1
+  },
+  "ms": {
+   "median": 94,
+   "p95": 1276,
+   "max": 725158
+  },
+  "needs_body_top": [
+   [
+    "Ne",
+    177,
+    "regular",
+    true
+   ],
+   [
+    "Not",
+    97,
+    "regular",
+    true
+   ],
+   [
+    "Function.comp",
+    81,
+    "regular",
+    true
+   ],
+   [
+    "Nat.cast",
+    80,
+    "regular",
+    true
+   ],
+   [
+    "Set",
+    76,
+    "regular",
+    false
+   ],
+   [
+    "DecidableEq",
+    62,
+    "abbrev",
+    true
+   ],
+   [
+    "Set.ofPred",
+    51,
+    "regular",
+    false
+   ],
+   [
+    "FunLike",
+    49,
+    "abbrev",
+    false
+   ],
+   [
+    "Decidable.decide",
+    40,
+    "regular",
+    true
+   ],
+   [
+    "Int.cast",
+    38,
+    "regular",
+    true
+   ],
+   [
+    "Int.neg",
+    36,
+    "regular",
+    true
+   ],
+   [
+    "Int.Internal.Linear.Context",
+    36,
+    "abbrev",
+    true
+   ],
+   [
+    "Int.Internal.Linear.Expr.denote",
+    36,
+    "abbrev",
+    true
+   ],
+   [
+    "Int.Internal.Linear.norm_eq_cert",
+    35,
+    "regular",
+    true
+   ],
+   [
+    "RingHom.id",
+    33,
+    "regular",
+    false
+   ],
+   [
+    "Set.preimage",
+    33,
+    "regular",
+    false
+   ],
+   [
+    "Int.Internal.Linear.Poly.denote'",
+    32,
+    "abbrev",
+    true
+   ],
+   [
+    "Lean.Grind.alreadyNorm",
+    29,
+    "regular",
+    true
+   ],
+   [
+    "Function.Injective",
+    29,
+    "regular",
+    true
+   ],
+   [
+    "Int.Internal.Linear.Poly.isUnsatLe",
+    28,
+    "regular",
+    true
+   ],
+   [
+    "Lean.Grind.CommRing.Context",
+    27,
+    "abbrev",
+    true
+   ],
+   [
+    "Lean.Grind.CommRing.Expr.denote",
+    27,
+    "abbrev",
+    true
+   ],
+   [
+    "id",
+    27,
+    "regular",
+    true
+   ],
+   [
+    "Equiv.symm",
+    25,
+    "regular",
+    false
+   ],
+   [
+    "Nat.rawCast",
+    25,
+    "regular",
+    false
+   ],
+   [
+    "AddLeftMono",
+    25,
+    "abbrev",
+    false
+   ],
+   [
+    "ite",
+    24,
+    "regular",
+    true
+   ],
+   [
+    "Int.add",
+    24,
+    "regular",
+    true
+   ],
+   [
+    "GE.ge",
+    24,
+    "regular",
+    true
+   ],
+   [
+    "Int.mul",
+    24,
+    "regular",
+    true
+   ]
+  ]
+ },
+ "suff_vs_term_only": {
+  "n": 1997,
+  "term_ok_closure_ok": 1997,
+  "term_ok_closure_refused": 0,
+  "term_refused_closure_ok": 0,
+  "both_refused": 0,
+  "examples_closure_only": []
+ }
+}

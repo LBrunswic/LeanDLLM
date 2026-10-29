@@ -1,0 +1,320 @@
+[
+  {
+    "key": "v5e.database_id",
+    "measured": "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a",
+    "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode/audit.json",
+    "target": "== 0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a (the Phase B release this block pins)",
+    "tol": "exact",
+    "verdict": "pass"
+  },
+  {
+    "key": "v5e.db_verify_ok",
+    "measured": true,
+    "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode/audit.json; the release's VALIDATE.json",
+    "target": "== true",
+    "tol": "exact",
+    "verdict": "pass"
+  },
+  {
+    "key": "v5e.db_row_check_kernel",
+    "measured": true,
+    "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode/audit.json; the release's features",
+    "target": "== true",
+    "tol": "exact",
+    "verdict": "pass"
+  },
+  {
+    "key": "v5e.db_after_colon_frac",
+    "measured": 0.999946,
+    "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode/audit.json; over every ok and refused text row",
+    "target": ">= 1.0 (every text row's colon split recorded)",
+    "tol": "exact",
+    "verdict": "fail"
+  },
+  {
+    "key": "v5e.db_referenced_definitions_with_equations_frac",
+    "measured": 0.999039,
+    "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode/audit.json; the reader's population, 30 missing of 31205",
+    "target": ">= 0.99",
+    "tol": "exact",
+    "verdict": "pass"
+  },
+  {
+    "key": "v5e.db_structures_rederived",
+    "measured": true,
+    "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode/audit.json; the release's verify",
+    "target": "== true",
+    "tol": "exact",
+    "verdict": "pass"
+  },
+  {
+    "key": "v5e.target_identity_frac",
+    "measured": 1.0,
+    "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode/audit.json; print: decodes byte for byte to its faithful print; term: parses back to dag/alpha.b16",
+    "target": ">= 1.0",
+    "tol": "exact",
+    "verdict": "pass"
+  },
+  {
+    "key": "v5e.slot_identity_frac",
+    "measured": 1.0,
+    "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode/audit.json; 141233 slots, 169419 segments {'print': 120403, 'term': 49016}, companions included",
+    "target": ">= 1.0",
+    "tol": "exact",
+    "verdict": "pass"
+  },
+  {
+    "key": "v5e.write_set_in_base_frac.none",
+    "measured": 1.0,
+    "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode/audit.json; 20000 assembled rows of arm none; with W re-derived from the database 1.0",
+    "target": ">= 1.0",
+    "tol": "exact",
+    "verdict": "pass"
+  },
+  {
+    "key": "v5e.write_set_in_base_frac.lean_core",
+    "measured": 1.0,
+    "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode/audit.json; 20000 assembled rows of arm lean_core; with W re-derived from the database 1.0",
+    "target": ">= 1.0",
+    "tol": "exact",
+    "verdict": "pass"
+  },
+  {
+    "key": "v5e.write_set_in_base_frac.top100",
+    "measured": 1.0,
+    "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode/audit.json; 20000 assembled rows of arm top100; with W re-derived from the database 1.0",
+    "target": ">= 1.0",
+    "tol": "exact",
+    "verdict": "pass"
+  },
+  {
+    "key": "v5e.cutoff_proof_independent",
+    "measured": true,
+    "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode/audit.json; 0 of 20000 differ with the proof and W withheld",
+    "target": "== true",
+    "tol": "exact",
+    "verdict": "pass"
+  },
+  {
+    "key": "v5e.spelled_names",
+    "measured": 0,
+    "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode/audit.json",
+    "target": "<= 0",
+    "tol": "exact",
+    "verdict": "pass"
+  },
+  {
+    "key": "v5e.reference_violations",
+    "measured": 0,
+    "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode/audit.json",
+    "target": "<= 0",
+    "tol": "exact",
+    "verdict": "pass"
+  },
+  {
+    "key": "v5e.anon_on_shown_constant",
+    "measured": 0,
+    "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode/audit.json",
+    "target": "<= 0",
+    "tol": "exact",
+    "verdict": "pass"
+  },
+  {
+    "key": "v5e.view_comment_rows",
+    "measured": 0,
+    "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode/audit.json",
+    "target": "<= 0",
+    "tol": "exact",
+    "verdict": "pass"
+  },
+  {
+    "key": "v5e.unk_rows",
+    "measured": 0,
+    "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode/audit.json",
+    "target": "<= 0",
+    "tol": "exact",
+    "verdict": "pass"
+  },
+  {
+    "key": "v5e.shown_definitions_with_equations_frac",
+    "measured": 0.999862,
+    "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode/audit.json; over the shown definitions that HAVE lemmas (the signed reading): 362989 of 363039 shown slots, arm none",
+    "target": ">= 1.0",
+    "tol": "exact",
+    "verdict": "fail"
+  },
+  {
+    "key": "v5e.index_overflow_frac",
+    "measured": 0.0,
+    "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode/audit.json; examples with an overflowed constant at the spec's H; by H {'256': 0.4872, '384': 0.1694, '400': 0.14405, '512': 0.0288, '1024': 0.0}, within Lt/Lp {'128': 0.77335, '256': 0.22205, '384': 0.008, '400': 0.00535, '512': 0.0, '1024': 0.0}",
+    "target": "<= 0.001 (D1's rule, which sets H)",
+    "tol": "exact",
+    "verdict": "pass"
+  },
+  {
+    "key": "v5e.alpha_dups_within_train",
+    "measured": 0,
+    "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode/audit.json; the view's splits.json audit",
+    "target": "<= 0",
+    "tol": "exact",
+    "verdict": "pass"
+  },
+  {
+    "key": "v5e.cross_split_alpha_twins",
+    "measured": 0,
+    "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode/audit.json; the view's splits.json audit",
+    "target": "<= 0",
+    "tol": "exact",
+    "verdict": "pass"
+  },
+  {
+    "key": "v5e.novel_premises_auc_deviation",
+    "measured": 0.009282,
+    "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode/audit.json; the view's splits.json audit",
+    "target": "<= 0.05",
+    "tol": "exact",
+    "verdict": "pass"
+  },
+  {
+    "key": "v5e.family_shares",
+    "measured": {
+      "slots_universe": {
+        "print": 0.820885,
+        "term": 0.179115
+      },
+      "targets": {
+        "print": 0.851946,
+        "term": 0.148054
+      }
+    },
+    "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode/audit.json",
+    "target": "report-only: targets and universe slots by family",
+    "tol": "\u2014",
+    "verdict": "pass"
+  },
+  {
+    "key": "v5e.out_of_context_indices",
+    "measured": [
+      202,
+      353,
+      491,
+      797
+    ],
+    "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode/audit.json",
+    "target": "report-only: per example q50/q90/q99/max: distinct constants no row shows",
+    "tol": "\u2014",
+    "verdict": "pass"
+  },
+  {
+    "key": "v5e.context_rows_by_role",
+    "measured": {
+      "axiom_or_opaque": 7,
+      "class": 235845,
+      "constructor": 7757,
+      "definition": 320756,
+      "other": 388,
+      "structure_or_inductive": 211200,
+      "theorem": 4074
+    },
+    "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode/audit.json",
+    "target": "report-only: context rows by role, arm none",
+    "tol": "\u2014",
+    "verdict": "pass"
+  },
+  {
+    "key": "v5e.shown_definitions_without_lemmas",
+    "measured": 596,
+    "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode/audit.json",
+    "target": "report-only: distinct shown definitions Lean gives no lemma: 5710 shown slots; in D4's population 16 ['Fin.isValue', 'Int.reduceAdd', 'Int.reduceNeg', 'Int.reducePow', 'Multiset.Pi.empty', 'Nat.reduceAdd', 'Nat.reduceDiv', 'Nat.reduceEqDiff', 'Nat.reduceLeDiff', 'Nat.reduceSubDiff', 'PEmpty.elim', 'Rat.div', 'Vector3.nil', 'reduceCtorEq', 'reduceDIte', 'reduceIte']",
+    "tol": "\u2014",
+    "verdict": "pass"
+  },
+  {
+    "key": "v5e.H",
+    "measured": 1024,
+    "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode/audit.json",
+    "target": "report-only: D1's rule over what assembly injects",
+    "tol": "\u2014",
+    "verdict": "pass"
+  },
+  {
+    "key": "v5e.surface_probe_auc_folded_max",
+    "measured": 0.5587,
+    "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode/probes.json; the largest folded within-example AUC of a single probe, default draw, epoch 99, seed 0, 20000 rows; combined logistic 0.5871; by probe bank_regex 0.5014, carries_equations 0.5562, combined 0.5871, family 0.5041, n_companions 0.5559, n_reference_tokens 0.5587, n_shown_relations 0.5397, rest_begins_colon 0.5462, role 0.5001, slot_len 0.5542",
+    "target": "<= 0.55",
+    "tol": "exact",
+    "verdict": "fail"
+  },
+  {
+    "key": "v5e.retrieval_hard_tier_tell",
+    "measured": 0.6671,
+    "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode/probes.json",
+    "target": "report-only: the retrieval-hard tier's largest folded tell",
+    "tol": "\u2014",
+    "verdict": "pass"
+  },
+  {
+    "key": "v5e.gold_oracle_whole_view_frac",
+    "measured": 0.999449,
+    "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode/oracle.json; kernel mode, scmd-bench 1ca1aefe8f61, toolchain leanprover/lean4:v4.33.1; 1815 of 1816 pinned view rows accepted; pinned 2000 (seed 20261005): accepted 1815, not_in_view 184, rejected 1",
+    "target": ">= 1.0 (decoded gold proofs accepted, exact or alpha, with the axiom audit)",
+    "tol": "exact",
+    "verdict": "fail"
+  },
+  {
+    "key": "v5e.cst2k_round_trip_frac",
+    "measured": 1.0,
+    "source": "s43e-gate [m] node1-v5; /data/scmd/tok/cst2k_v2/measure/measurements.json; artifact e0e67e4c7047112c, stage fitted; 620672 texts {'proof': {'n': 181642, 'round_trip': 181642}, 'render': {'n': 345290, 'round_trip': 345290}, 'term': {'n': 93740, 'round_trip': 93740}}",
+    "target": ">= 1.0",
+    "tol": "exact",
+    "verdict": "pass"
+  },
+  {
+    "key": "v5e.cst2k_unk",
+    "measured": 0,
+    "source": "s43e-gate [m] node1-v5; /data/scmd/tok/cst2k_v2/measure/measurements.json; artifact e0e67e4c7047112c, stage fitted",
+    "target": "<= 0",
+    "tol": "exact",
+    "verdict": "pass"
+  },
+  {
+    "key": "v5e.cst2k_spelled_constants",
+    "measured": 0,
+    "source": "s43e-gate [m] node1-v5; /data/scmd/tok/cst2k_v2/measure/measurements.json; artifact e0e67e4c7047112c, stage fitted; hits by class {'token': 1297, 'notation_token': 390, 'label': 488, 'tactic': 6, 'local': 9}",
+    "target": "<= 0",
+    "tol": "exact",
+    "verdict": "pass"
+  },
+  {
+    "key": "v5e.cst2k_span_alignment_frac",
+    "measured": 0.9979880847739037,
+    "source": "s43e-gate [m] node1-v5; /data/scmd/tok/cst2k_v2/measure/measurements.json; artifact e0e67e4c7047112c, stage fitted; 255975 outermost tactic spans",
+    "target": ">= 0.995",
+    "tol": "exact",
+    "verdict": "pass"
+  },
+  {
+    "key": "v5e.cst2k_pure_parity",
+    "measured": true,
+    "source": "s43e-gate [m] node1-v5; /data/scmd/tok/cst2k_v2/measure/measurements.json; artifact e0e67e4c7047112c, stage fitted",
+    "target": "== true",
+    "tol": "exact",
+    "verdict": "pass"
+  },
+  {
+    "key": "v5e.cst2k_fit_text_certified",
+    "measured": true,
+    "source": "s43e-gate [m] node1-v5; /data/scmd/tok/cst2k_v2/measure/measurements.json; artifact e0e67e4c7047112c, stage fitted; {'violation': None, 'sha256_rederived': True, 'comment_free_checked': 15879042, 'n_texts': 15879042}",
+    "target": "== true",
+    "tol": "exact",
+    "verdict": "pass"
+  },
+  {
+    "key": "v5e.V",
+    "measured": 2560,
+    "source": "s43e-gate [m] node1-v5; /data/scmd/tok/cst2k_v2/measure/measurements.json; artifact e0e67e4c7047112c, stage fitted",
+    "target": "report-only: cst2k's rule: 2,048, or 2,560 if the base exceeds 1,536 (base 1908, 652 merges)",
+    "tol": "\u2014",
+    "verdict": "pass"
+  }
+]

@@ -1,0 +1,27 @@
+BooleanSubalgebra.coe_top
+  alpha-equal: false
+  defeq at .reducible: false
+  defeq at .instances: true
+  type formers, original: [BooleanAlgebra, BooleanSubalgebra, Eq, Set]
+  type formers, read-back: [BooleanAlgebra, Eq, Set]
+  in original, missing from read-back: [BooleanSubalgebra]
+  original : ∀ {α : Type u_2} [inst : BooleanAlgebra α],
+  @Eq (Set α)
+    (@SetLike.coe (@BooleanSubalgebra α inst) α (@BooleanSubalgebra.instSetLike α inst)
+      (@Top.top (@BooleanSubalgebra α inst) (@BooleanSubalgebra.instTop α inst)))
+    (@Set.univ α)
+  read-back: ∀ {x₀ : Type u_2} [BooleanAlgebra x₀],
+  @Eq (Set x₀) (@Top.top (Set x₀) (@BooleanAlgebra.toTop (Set x₀) (@Set.instBooleanAlgebra x₀))) (@Set.univ x₀)
+Finset.mem_coe
+  alpha-equal: false
+  defeq at .reducible: false
+  defeq at .instances: true
+  type formers, original: [Finset, Iff, Set, Membership.mem]
+  type formers, read-back: [Finset, Iff, Membership.mem]
+  in original, missing from read-back: [Set]
+  original : ∀ {α : Type u_1} {a : α} {s : Finset α},
+  Iff (@Membership.mem α (Set α) (@Set.instMembership α) (@SetLike.coe (Finset α) α (@Finset.instSetLike α) s) a)
+    (@Membership.mem α (Finset α) (@SetLike.instMembership (Finset α) α (@Finset.instSetLike α)) s a)
+  read-back: ∀ {x₀ : Type u_1} {x₁ : x₀} {x₂ : Finset x₀},
+  Iff (@Membership.mem x₀ (Finset x₀) (@SetLike.instMembership (Finset x₀) x₀ (@Finset.instSetLike x₀)) x₂ x₁)
+    (@Membership.mem x₀ (Finset x₀) (@SetLike.instMembership (Finset x₀) x₀ (@Finset.instSetLike x₀)) x₂ x₁)

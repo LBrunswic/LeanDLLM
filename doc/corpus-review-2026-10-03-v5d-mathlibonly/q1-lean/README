@@ -1,0 +1,1 @@
+Run 2026-10-03 on node1: lake env lean in /data/scmd/lean/library-v4.33.1/flt (Mathlib db584cd, Lean v4.33.1), MemoryMax=6G, beside B-7. Exit 0: rc_coe_top := rfl and rc_mem_coe := Iff.rfl elaborate against the stored texts.

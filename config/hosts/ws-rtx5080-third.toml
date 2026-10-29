@@ -36,7 +36,21 @@ enabled = false
 index = 0
 name = "NVIDIA GeForce RTX 5080"
 vram_gb = 16
-tiers_allowed = ["micro", "pilot40m", "pilot40m-v3", "pilot40m-screen"]
+tiers_allowed = ["micro", "pilot40m", "pilot40m-v3", "pilot40m-screen",
+                 # 2026-10-06, [S43f]'s RV-07 emission 2x2 on the v5e view; the pilot40m-v5e tiers
+                 # arrive in the launch commit (test_no_host_allows_a_v5e_pilot_tier_yet)
+                 "micro-v5e", "micro-v5e-emit-base", "micro-v5e-emit-eos",
+                 "micro-v5e-emit-gate", "micro-v5e-emit-eosgate",
+                 # [S43f], re-signed 2026-10-07 (BD-033): this card runs its placed arm only
+                 "pilot40m-v5e-top100",
+                 # 2026-10-13, X-075 (the maintainer: the ladder trains on the 5080s, draws on a 4090):
+                 "pilot40m-v5e-e4d7",
+                 # 2026-10-16, orchestrator 79eac270 on the maintainer's "schedule as needed" (the workload
+                 # of doc/tree-train/workload-2026-10-12.md unchanged): X-075's 3+4 rung, seed 1
+                 "pilot40m-v5e-e3d4",
+                 # X-062 / [S43g] draft (2026-10-11, orchestrator): the foundation arm is placed here,
+                 # one seed per card (spec §6); its queues are HELD on the maintainer's sign-off marker
+                 "pilot40m-v5e-foundation"]
 lock_path = "/home/jiaming/scmd/locks/gpu0.lock"
 intruder_poll_s = 60
 

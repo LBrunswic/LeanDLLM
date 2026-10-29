@@ -1003,8 +1003,13 @@ def equiv_check(var: Variant, *, tier: str, examples: int = 4) -> dict[str, Any]
             _XA["bm"] = create_block_mask(lambda bi, hi, qi, ki: mmp[bi, ki], examples, None,
                                           cfg.ly, cfg.mem_len, device="cuda",
                                           BLOCK_SIZE=(128, _XA["bs"]))
+        # A target pointer (corpus_v5c) follows its slot: reversal is its own inverse.
+        vt = cfg.vocab_size
+        tgt_p = torch.where(batch["target"] >= vt,
+                            vt + (cfg.k_max - 1 - (batch["target"] - vt).clamp(min=0)),
+                            batch["target"])
         with torch.no_grad():
-            permuted = model(batch["target"], batch["premise"][:, perm], batch["y_noisy"],
+            permuted = model(tgt_p, batch["premise"][:, perm], batch["y_noisy"],
                              target_mask=batch["target_mask"],
                              premise_len=batch["premise_len"][:, perm],
                              premise_mask=batch["premise_mask"][:, perm]).to(torch.float64)

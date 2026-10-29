@@ -507,3 +507,146 @@ def test_labels_for_a_proof_with_no_premises_are_just_the_proof(tok):
     ids = gold_labels(text, [], {}, tok, V, base_names=[])
     assert ids == tok.encode(text)
     assert render_proof(ids, [], V, tokenizer=tok) == text
+
+
+# ══ pointer_rules = "v2" (corpus_v5c, 2026-09-25) ════════════════════════════════════════════════
+# Each recovery gets one firing case and one quiet case, and v1 must be byte-identical to before.
+
+SHIM = "by p2m_exact_reverting @_root_.P2MW.S_X.solution"
+SHIM_DEP = ["P2MW.S_X.solution"]
+
+
+def test_v2_points_the_name_after_root_and_leaves_root_as_text(tok):
+    al = dep_occurrences(SHIM, SHIM_DEP, pointer_rules="v2")
+    assert [(o.dep, o.written) for o in al.occurrences] == [("P2MW.S_X.solution", "P2MW.S_X.solution")]
+    o = al.occurrences[0]
+    assert SHIM[o.char_start - len("_root_."):o.char_start] == "_root_."
+    assert al.n_root_prefix == 1
+    # the canonical text still says `_root_.` — the proof means what it meant
+    assert canonical_text(SHIM, al.occurrences, SHIM_DEP, {"P2MW.S_X.solution": 0}) == SHIM
+    ids = gold_labels(SHIM, al.occurrences, {SHIM_DEP[0]: 0}, tok, V, base_names=SHIM_DEP)
+    assert any(i >= V for i in ids)
+    assert render_proof(ids, SHIM_DEP, V, tokenizer=tok) == SHIM
+
+
+def test_v1_leaves_the_root_prefixed_premise_spelled_as_before():
+    al = dep_occurrences(SHIM, SHIM_DEP)
+    assert al.occurrences == [] and al.n_root_prefix == 0
+
+
+def test_root_matching_nothing_stays_quiet():
+    assert dep_occurrences("by exact @_root_.Other.thing", SHIM_DEP, pointer_rules="v2").occurrences == []
+
+
+PROJ = "by\n  exact (Subgroup.mem_comap.mp hab)"
+PROJ_DEP = ["Subgroup.mem_comap"]
+
+
+def test_v2_points_the_constant_under_field_notation_when_the_elaborator_charged_it(tok):
+    al = dep_occurrences(PROJ, PROJ_DEP, used_constants={"Subgroup.mem_comap", "Iff.mp"},
+                         pointer_rules="v2")
+    assert [(o.dep, o.written) for o in al.occurrences] == [("Subgroup.mem_comap",
+                                                             "Subgroup.mem_comap")]
+    o = al.occurrences[0]
+    assert PROJ[o.char_end:o.char_end + 3] == ".mp"
+    assert al.n_projection_prefix == 1
+    ids = gold_labels(PROJ, al.occurrences, {PROJ_DEP[0]: 0}, tok, V, base_names=PROJ_DEP)
+    assert any(i >= V for i in ids)
+    assert render_proof(ids, PROJ_DEP, V, tokenizer=tok) == PROJ
+
+
+def test_an_abbreviated_constant_under_field_notation_canonicalises_to_the_full_name():
+    proof = "by\n  exact (mul_eq_zero.mp h).resolve_right hy"
+    al = dep_occurrences(proof, ["mul_eq_zero"], used_constants={"mul_eq_zero", "Iff.mp"},
+                         pointer_rules="v2")
+    assert [o.written for o in al.occurrences] == ["mul_eq_zero"]
+
+
+def test_a_local_with_the_same_dotted_shape_stays_local():
+    # `h` is a binder; `h.symm` is field notation on the LOCAL, whatever deps end in `.h`
+    stmt = "theorem t (h : a = b) : b = a"
+    al = dep_occurrences("by exact h.symm", ["Foo.h"], used_constants={"Foo.h", "Eq.symm"},
+                         stmt_source=stmt, pointer_rules="v2")
+    assert al.occurrences == [] and al.n_projection_prefix == 0
+
+
+def test_a_constant_in_a_namespace_is_not_a_projection_of_the_namespace():
+    # `Finset.card_le_card` is a constant in namespace `Finset`; the dep `Finset` (a def) must not
+    # take its pointer — the elaborator charged the whole name, which is what tells them apart
+    al = dep_occurrences("by exact Finset.card_le_card h", ["Finset"],
+                         used_constants={"Finset", "Finset.card_le_card"}, pointer_rules="v2")
+    assert al.occurrences == []
+
+
+def test_without_spans_field_notation_is_left_as_v1_leaves_it():
+    al = dep_occurrences(PROJ, PROJ_DEP, used_constants=None, pointer_rules="v2")
+    assert al.occurrences == []
+
+
+def test_an_unknown_rule_set_is_refused():
+    with pytest.raises(ValueError, match="pointer_rules"):
+        dep_occurrences(PROJ, PROJ_DEP, pointer_rules="v3")
+
+
+# ══ pointer_rules = "v3": the elaborator's references decide ════════════════════════════════════
+
+
+def _refs(text, *pairs):
+    """`(written, const)` pairs -> `{(start, end): const}` at each written form's first match."""
+    out = {}
+    for w, c in pairs:
+        i = text.index(w)
+        out[(i, i + len(w))] = c
+    return out
+
+
+def test_v3_points_an_ambiguous_unconfirmed_name_the_uncertainty_rule_leaves_written(tok):
+    proof = "by\n  rw [sub_right_inj]"
+    deps = ["ENNReal.sub_right_inj", "sub_right_inj"]
+    # v1: the suffix matches two deps -> no pointer, counted ambiguous
+    assert dep_occurrences(proof, deps).occurrences == []
+    # v3: Lean resolved it to the ROOT constant, and that decides
+    al = dep_occurrences(proof, deps, pointer_rules="v3",
+                         resolved_refs=_refs(proof, ("sub_right_inj", "sub_right_inj")))
+    assert [(o.dep, o.written) for o in al.occurrences] == [("sub_right_inj", "sub_right_inj")]
+    assert al.n_resolved_pointed == 1
+
+
+def test_v3_points_the_first_piece_of_a_dotted_atom_and_never_a_later_one(tok):
+    proof = "by\n  exact Subtype.coe_inj.symm"
+    i = proof.index("Subtype.coe_inj")
+    refs = {(i, i + 15): "Subtype.coe_inj", (i + 16, i + 20): "Iff.symm"}
+    assert proof[i + 16:i + 20] == "symm"
+    al = dep_occurrences(proof, ["Subtype.coe_inj", "Iff.symm"], pointer_rules="v3",
+                         resolved_refs=refs)
+    assert [(o.dep, o.char_start, o.char_end) for o in al.occurrences] == [
+        ("Subtype.coe_inj", i, i + 15)]
+    ids = gold_labels(proof, al.occurrences, {"Subtype.coe_inj": 0, "Iff.symm": 1}, tok, V,
+                      base_names=["Subtype.coe_inj", "Iff.symm"])
+    assert render_proof(ids, ["Subtype.coe_inj", "Iff.symm"], V, tokenizer=tok) == proof
+
+
+def test_v3_gives_no_pointer_where_lean_resolved_a_non_dep(tok):
+    # the text suffix-matches the dep `Foo.bar`, but Lean resolved `bar` to `Other.bar`
+    proof = "by exact bar"
+    al = dep_occurrences(proof, ["Foo.bar"], pointer_rules="v3",
+                         resolved_refs=_refs(proof, ("bar", "Other.bar")))
+    assert al.occurrences == [] and al.n_resolved_not_in_deps == 1
+
+
+def test_v3_falls_back_to_the_text_rules_where_lean_recorded_nothing(tok):
+    proof = "by exact mul_comm"
+    al = dep_occurrences(proof, ["mul_comm"], pointer_rules="v3", resolved_refs={})
+    assert [o.dep for o in al.occurrences] == ["mul_comm"] and al.n_resolved_pointed == 0
+
+
+def test_v3_keeps_the_position_guard_on_a_case_label(tok):
+    proof = "by\n  induction n with\n  | zero => rfl\n  | succ n ih => exact ih"
+    al = dep_occurrences(proof, ["Nat.zero"], pointer_rules="v3",
+                         resolved_refs=_refs(proof, ("zero", "Nat.zero")))
+    assert al.occurrences == [] and [o.dep for o in al.non_term] == ["Nat.zero"]
+
+
+def test_v3_without_references_is_refused():
+    with pytest.raises(ValueError, match="resolved_refs"):
+        dep_occurrences("by rfl", [], pointer_rules="v3")

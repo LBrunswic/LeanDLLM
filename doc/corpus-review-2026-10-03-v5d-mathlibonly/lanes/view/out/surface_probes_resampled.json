@@ -1,0 +1,66 @@
+{
+ "random_seed20261003": {
+  "bank_regex": {
+   "auc": 0.429871,
+   "separation": 0.570129,
+   "mean_gold": 0.5126,
+   "mean_distractor": 0.6529
+  },
+  "rest_begins_colon": {
+   "auc": 0.49982,
+   "separation": 0.50018,
+   "mean_gold": 0.0198,
+   "mean_distractor": 0.0202
+  },
+  "slot_len": {
+   "auc": 0.234383,
+   "separation": 0.765617,
+   "mean_gold": 31.9813,
+   "mean_distractor": 52.2582
+  },
+  "n_reference_tokens": {
+   "auc": 0.5,
+   "separation": 0.5,
+   "mean_gold": 0.0,
+   "mean_distractor": 0.0
+  },
+  "role_is_premise": {
+   "auc": 0.270473,
+   "separation": 0.729527,
+   "mean_gold": 0.3554,
+   "mean_distractor": 0.8145
+  }
+ },
+ "strided": {
+  "bank_regex": {
+   "auc": 0.427448,
+   "separation": 0.572552,
+   "mean_gold": 0.5097,
+   "mean_distractor": 0.6548
+  },
+  "rest_begins_colon": {
+   "auc": 0.499542,
+   "separation": 0.500458,
+   "mean_gold": 0.0192,
+   "mean_distractor": 0.0202
+  },
+  "slot_len": {
+   "auc": 0.231995,
+   "separation": 0.768005,
+   "mean_gold": 31.9175,
+   "mean_distractor": 52.4588
+  },
+  "n_reference_tokens": {
+   "auc": 0.5,
+   "separation": 0.5,
+   "mean_gold": 0.0,
+   "mean_distractor": 0.0
+  },
+  "role_is_premise": {
+   "auc": 0.268065,
+   "separation": 0.731935,
+   "mean_gold": 0.3512,
+   "mean_distractor": 0.8151
+  }
+ }
+}

@@ -1,0 +1,13 @@
+{
+ "_doc": "corpus_v5c declared ambient list A (maintainer ruling 5, 2026-09-26; corpus-master ruling on the pass-2 STOP report, 2026-09-26): ONLY constants that cannot be rendered BY CONSTRUCTION. Everything else the defeq-verified ladder (scmd.lean.hypo, tools/corpus/v5_bank.py) fails to render is REFUSED at build (n_unrenderable_premise) and listed in the refusal ledger, never declared ambient. Every member must be one token of the corpus tokenizer: cmd_build --ambient refuses otherwise (tests/unit/test_ilean_deps.py::test_article2_declared_ambient_is_one_token). Exact names, no prefixes; the file's sha256 folds into corpus_id.",
+ "corpus": "corpus_v5c",
+ "decided": "2026-09-26",
+ "supersedes": "the 165-name list of b9ce8d9, which declared renderer failures ambient",
+ "constants": [
+  {
+   "name": "inferInstance",
+   "reason": "invalid binder annotation, type is not a class instance α — its type {α : Sort u_1} → [i : α] → α binds an instance argument of a variable type, which Lean refuses as a hypothesis type; unrenderable in hypothesis style by construction (ms16k id 2917, one token bare and after a word)",
+   "rows_citing_pass2": 15950
+  }
+ ]
+}

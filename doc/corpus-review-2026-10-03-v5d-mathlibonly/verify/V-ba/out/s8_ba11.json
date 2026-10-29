@@ -1,0 +1,127 @@
+{
+ "n_universe": 150646,
+ "n_sample_rows_used": 5867,
+ "n_gold_occ": 55769,
+ "n_same_module_pairs": 55108,
+ "hyp_rate": {
+  "gold_occurrences_sample": 0.5169,
+  "gold_distinct_sample": 0.6245,
+  "universe_distinct": 0.657,
+  "universe_distinct_nongold_of_sample": 0.6619,
+  "universe_occurrence_weighted_all_rows": 0.521,
+  "random_tier_negatives": 0.6548,
+  "same_module_negatives": 0.698
+ },
+ "auc_random_tier": {
+  "len": 0.234,
+  "leading_brace": 0.3745,
+  "has_Prop": 0.5625,
+  "colon_rel_pos": 0.5956,
+  "colon_first": 0.4999,
+  "n_binders": 0.3081,
+  "hyp_regex": 0.431,
+  "ends_Prop": 0.5473,
+  "ends_Type_or_Sort": 0.6275,
+  "eq_like_after_colon": 0.3402,
+  "n_lines": 0.2461,
+  "univ_args": 0.4726,
+  "n_inst_binders": 0.3586
+ },
+ "auc_same_module": {
+  "len": 0.1802,
+  "leading_brace": 0.3667,
+  "has_Prop": 0.5706,
+  "colon_rel_pos": 0.5814,
+  "colon_first": 0.5024,
+  "n_binders": 0.2501,
+  "hyp_regex": 0.4099,
+  "ends_Prop": 0.5511,
+  "ends_Type_or_Sort": 0.6314,
+  "eq_like_after_colon": 0.3331,
+  "n_lines": 0.1902,
+  "univ_args": 0.4672,
+  "n_inst_binders": 0.2995
+ },
+ "probe_random_tier": [
+  0.8191,
+  {
+   "len": -0.039,
+   "leading_brace": 0.051,
+   "has_Prop": 0.174,
+   "colon_rel_pos": 0.377,
+   "colon_first": -0.087,
+   "n_binders": 0.241,
+   "hyp_regex": -0.113,
+   "ends_Prop": 0.149,
+   "ends_Type_or_Sort": 0.731,
+   "eq_like_after_colon": -0.159,
+   "n_lines": 0.156,
+   "univ_args": 0.085,
+   "n_inst_binders": -0.055,
+   "log_len": -1.144
+  }
+ ],
+ "probe_same_module": [
+  0.858,
+  {
+   "len": 0.004,
+   "leading_brace": 0.079,
+   "has_Prop": 0.231,
+   "colon_rel_pos": 0.399,
+   "colon_first": -0.108,
+   "n_binders": 0.293,
+   "hyp_regex": -0.11,
+   "ends_Prop": 0.136,
+   "ends_Type_or_Sort": 0.854,
+   "eq_like_after_colon": -0.151,
+   "n_lines": 0.146,
+   "univ_args": 0.132,
+   "n_inst_binders": -0.176,
+   "log_len": -1.556
+  }
+ ],
+ "role_mix": {
+  "gold_occ": {
+   "premise": 18864,
+   "definition": 15176,
+   "class": 12110,
+   "projection": 4988,
+   "inductive": 4044,
+   "instance": 314,
+   "constructor": 261,
+   "recursor": 6,
+   "quot": 4,
+   "axiom": 2
+  },
+  "universe_distinct": {
+   "premise": 116291,
+   "definition": 24014,
+   "projection": 4645,
+   "instance": 2012,
+   "class": 1768,
+   "inductive": 1427,
+   "constructor": 440,
+   "recursor": 45,
+   "quot": 3,
+   "axiom": 1
+  },
+  "random_negatives": {
+   "premise": 43008,
+   "definition": 8931,
+   "projection": 1732,
+   "instance": 755,
+   "class": 636,
+   "inductive": 515,
+   "constructor": 167,
+   "recursor": 22,
+   "quot": 2,
+   "axiom": 1
+  }
+ },
+ "len_median": {
+  "gold_occ": 76.0,
+  "random_negatives": 180.0,
+  "same_module_gold": 76.0,
+  "same_module_negatives": 217.0
+ }
+}

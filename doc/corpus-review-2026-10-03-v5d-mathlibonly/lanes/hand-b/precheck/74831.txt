@@ -1,0 +1,13 @@
+# row 74831  EReal.continuous_coe_iff  [ok / alpha]  module Mathlib.Topology.Instances.EReal.Lemmas
+CHECK record: {"const": 175007, "err": "", "raw": "", "status": "alpha", "t": "check"}
+RENDER record form=stmt level=1 status=alpha tries=[[0, 'mismatch'], [1, 'alpha']] err=''
+STMT len=122 ↑=1 @=0 ⋯=0 ✝=0 sorry=False «=0 _scmdb=False
+STMT-UNCOVERED identifiers: ['Y']
+ALIGN src_lines=2 proof_lines=2 shifted_lines=0 renames={}
+  renames not in `renamed` (header parameters): {}
+  whitespace-only lines in proof: 0
+PROOF-UNCOVERED identifiers (0):
+OCC-NAME flagged (2) of 3 const occs:
+   21-35 'continuous_iff' -> Topology.IsEmbedding.continuous_iff  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'=\n  isEmbedding_coe.continuous_iff.symm'»
+   36-40 'symm' -> Iff.symm  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'_coe.continuous_iff.symm'»
+PREMISES 3; named by a proof occurrence 3; not named in the text: []

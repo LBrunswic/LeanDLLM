@@ -1,0 +1,182 @@
+{
+ "n_served": 185361,
+ "served_level": {
+  "L0": [
+   154972,
+   0.8361
+  ],
+  "L1": [
+   15907,
+   0.0858
+  ],
+  "L2": [
+   1220,
+   0.0066
+  ],
+  "L3": [
+   10788,
+   0.0582
+  ],
+  "L4": [
+   1030,
+   0.0056
+  ],
+  "L5": [
+   443,
+   0.0024
+  ],
+  "L6": [
+   1001,
+   0.0054
+  ]
+ },
+ "served_status": {
+  "alpha": 152865,
+  "exact": 1887,
+  "alpha_norm": 7161,
+  "defeq_inst": 6674,
+  "alpha_univ": 16742,
+  "alpha_aux": 32
+ },
+ "flag_counts": {
+  "named": [
+   16092,
+   0.0868
+  ],
+  "prefixnot": [
+   21289,
+   0.1149
+  ],
+  "univ": [
+   24134,
+   0.1302
+  ],
+  "scmdb": [
+   4485,
+   0.0242
+  ],
+  "at": [
+   2828,
+   0.0153
+  ],
+  "internal_span": [
+   1366,
+   0.0074
+  ],
+  "internal_txt": [
+   1327,
+   0.0072
+  ],
+  "long": [
+   1670,
+   0.009
+  ]
+ },
+ "noisy_any_flag_excl_internal_txt": [
+  33318,
+  0.1797
+ ],
+ "clean_L0": [
+  151814,
+  0.819
+ ],
+ "clean_any_level": [
+  152043,
+  0.8203
+ ],
+ "noisy_by_level": {
+  "L0": 3158,
+  "L1": 15679,
+  "L2": 1220,
+  "L3": 10787,
+  "L4": 1030,
+  "L5": 443,
+  "L6": 1001
+ },
+ "flag_by_level": {
+  "L0|at": 114,
+  "L0|internal_span": 928,
+  "L0|internal_txt": 915,
+  "L0|long": 89,
+  "L0|named": 7,
+  "L0|prefixnot": 2021,
+  "L0|scmdb": 31,
+  "L1|at": 1272,
+  "L1|internal_span": 257,
+  "L1|internal_txt": 253,
+  "L1|long": 395,
+  "L1|named": 12406,
+  "L1|prefixnot": 6533,
+  "L1|scmdb": 2156,
+  "L1|univ": 9654,
+  "L2|at": 38,
+  "L2|internal_span": 43,
+  "L2|internal_txt": 35,
+  "L2|long": 65,
+  "L2|named": 339,
+  "L2|prefixnot": 842,
+  "L2|scmdb": 102,
+  "L2|univ": 1220,
+  "L3|at": 324,
+  "L3|internal_span": 42,
+  "L3|internal_txt": 42,
+  "L3|long": 204,
+  "L3|named": 2242,
+  "L3|prefixnot": 9588,
+  "L3|scmdb": 586,
+  "L3|univ": 10787,
+  "L4|at": 58,
+  "L4|internal_span": 17,
+  "L4|internal_txt": 17,
+  "L4|long": 147,
+  "L4|named": 777,
+  "L4|prefixnot": 980,
+  "L4|scmdb": 590,
+  "L4|univ": 1030,
+  "L5|at": 21,
+  "L5|internal_span": 16,
+  "L5|internal_txt": 2,
+  "L5|long": 51,
+  "L5|named": 321,
+  "L5|prefixnot": 395,
+  "L5|scmdb": 110,
+  "L5|univ": 443,
+  "L6|at": 1001,
+  "L6|internal_span": 63,
+  "L6|internal_txt": 63,
+  "L6|long": 719,
+  "L6|prefixnot": 930,
+  "L6|scmdb": 910,
+  "L6|univ": 1000
+ },
+ "all_accepted_stmt_level": {
+  "L0": [
+   155916,
+   0.8352
+  ],
+  "L1": [
+   16123,
+   0.0864
+  ],
+  "L2": [
+   1246,
+   0.0067
+  ],
+  "L3": [
+   10857,
+   0.0582
+  ],
+  "L4": [
+   1051,
+   0.0056
+  ],
+  "L5": [
+   450,
+   0.0024
+  ],
+  "L6": [
+   1030,
+   0.0055
+  ]
+ }
+}

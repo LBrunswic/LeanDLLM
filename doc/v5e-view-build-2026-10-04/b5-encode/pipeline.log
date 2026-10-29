@@ -1,0 +1,18 @@
+build-base stopped 2026-10-05T09:09:18Z: bool-annotation mdata payloads become rows (O1), so the base changes and the view is rebuilt
+build-base rc 0 2026-10-05T09:51:42Z
+splits-base rc 0 2026-10-05T09:51:44Z
+fit-text rc 0 2026-10-05T10:23:34Z
+base pipeline done 2026-10-05T10:23:34Z
+term-symbols-base rc 0 2026-10-05T10:24:06Z
+fit rc 0 2026-10-05T10:25:59Z
+measure rc 0 2026-10-05T10:34:13Z
+build-encode rc 0 2026-10-05T11:42:36Z
+splits-encode rc 0 2026-10-05T11:42:38Z
+cores-encode rc 0 2026-10-05T11:42:40Z
+audit-encode rc 0 2026-10-05T11:46:49Z
+probes-encode rc 0 2026-10-05T11:50:50Z
+shape rc 0 2026-10-05T11:50:59Z
+final pipeline done 2026-10-05T11:50:59Z
+oracle rc 0 2026-10-05T12:10:30Z
+oracle run 1 kept as oracle-run1.*: 36 rejected, 35 by the audit's ambiguous 'some' pattern (fixed); re-run 2026-10-05T12:13:13Z
+oracle rc 0 2026-10-05T12:32:17Z

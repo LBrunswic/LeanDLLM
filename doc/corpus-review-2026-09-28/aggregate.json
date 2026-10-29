@@ -1,0 +1,38 @@
+{
+ "n": 200,
+ "codes": {
+  "SPELL-FIELD": 154,
+  "T-OTHER": 94,
+  "T-SELFNAME": 122,
+  "CONCEPT-BY-NAME": 186,
+  "OTHER": 44,
+  "BASE-MISSING": 52,
+  "VAL-DEGENERATE": 23,
+  "VAL-LEAK": 10,
+  "SLOT-PROOF": 57,
+  "SLOT-BODY": 56,
+  "SLOT-SPELLED": 86,
+  "SLOT-ARTEFACT": 112,
+  "PTR-ON-LOCAL": 16,
+  "PTR-MISSED": 6,
+  "T-PROOFTEXT": 6,
+  "SLOT-COMMENT": 18,
+  "SLOT-TRUNC": 25,
+  "VAL-BOILERPLATE": 27,
+  "PTR-SPLIT": 17,
+  "VAL-RESTATES": 37,
+  "SPELL-CONST": 8,
+  "BASE-UNUSED": 2,
+  "P-MISMATCH": 1,
+  "T-KEYWORD": 4,
+  "P-COMMENT": 1,
+  "SLOT-WRONGDECL": 3
+ },
+ "by_role": {
+  "definition_support (FLT Definitions.*)": 25,
+  "library (mathlib)": 60,
+  "solution (FLT/P2M flagship)": 30,
+  "solution_helper (local lemma in a P2M solution file)": 60,
+  "theorem_shim (FLT Theorems.*)": 25
+ }
+}

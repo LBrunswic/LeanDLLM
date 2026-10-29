@@ -1,0 +1,103 @@
+# A6's TRAINING view of corpus v6a (X-083 phase 2; rulings R5-R7, R13-R15): WP-A's encode view
+# (`v6a-ml-cst2k-encode.toml`) with A6's tokenizer `cst2k_v6dv` (no local rows: a local is one of three
+# placeholder rows by kind; no per-text local cap; `where` helpers admitted as locals of kind constant),
+# V-1/V-2's links, and the `[dv]` table. The base-stage twin is `v6a-ml-cst2k-dv.toml` (the view the fit
+# text is written from). Pipeline: doc/v6-view-build-2026-10-19/pipelines/dv_pipeline.sh. Record: the
+# WP-E section of doc/v6-gen1-implementation-2026-10-19.md.
+[view]
+name = "v6a-ml-cst2k-dv-encode"
+database_id = "59a84fd0825ec6e1d9f0a3e07caedc052e0d3363a8b30fbaa789af5ab13d0272"
+
+[database]
+needs = ["premise_rule_v3", "relations", "text_layer", "row_check_kernel", "eqns", "structures", "binder_links"]
+
+[tokenizer]
+key = "cst2k"
+artifact = "scmd/tok/artifacts/cst2k_v6dv"
+stage = "encode"
+
+[fields]
+binder_links = true
+# A6 (ruling R15): V-1 every universe segment's binder links, V-2 a term target's links keyed by the
+# database's statement binder ids. Under cst2k_v6dv a local is a placeholder row, so these links are the
+# ONLY binder identity the allocator reads. V-3/V-4: scmd-bench's `this` / `where`-helper sidecar
+# (`scmd-links/1`, released 2026-10-20 beside the release, generator 627f392; its README is the format):
+# an anonymous `this` gets an inserted declaration token at its anchor, uses are linked on recorded
+# evidence only; a row with unlinked `this` uses is refused by the allocator (`unlinked_local`), a row
+# whose helper is used above its declaration by the build (`aux_used_before_decl`). Its sha256 is
+# checked at load and folded into the view_id with this table.
+view_links = true
+stmt_term_links = true
+local_links = { path = "/data/scmd-bench/releases/v6a-59a84fd0825ec6e1-links/links.jsonl", sha256 = "fc5beff944b1a04ba688a9b927a6218ef8cb090b735ee6f1568e085f451cf12f" }
+
+[geometry]
+# the symbols stage measures lengths in base symbols and refuses no row for length; the pins are
+# the v5e training view's (provisional for v6: `doc/v6-view-build-2026-10-19.md` measures them)
+lt = 1024
+ly = 512
+lp = 256
+k_max = 128
+k_buckets = [16, 32, 64, 128]
+# index_pool: the H this view's AUDIT measured overflow at (D1's rule), folded into the view_id. The
+# view never uses H — the assembler takes it from the MODEL TIER at load — so a tier may EXCEED it
+# (`scmd.train.v5e.contract`): ruling R9 (2026-10-20) puts every v6 tier at H = 2,048 over this 1,024
+# (stand-in overflow 0.34% of loads at 1,024). Do not edit the value: it would move the view_id.
+index_pool = 1024
+refuse = true
+proof_eos = true
+
+[target]
+families = ["print", "term"]
+
+[term]
+strip_mdata = false
+drop_autoparam = false
+budget = 50000
+
+[cutoff]
+policy = "sym_total"
+budget = 64
+
+[distractors]
+draw = "F"
+report = ["H_match", "U"]
+
+[companions]
+equations = true
+ctors_max = 8
+
+[filters]
+statuses = ["ok"]
+dedup = "alpha"
+# option C: the database's `select` globs less `Theorems.**` (FLT's shims, 0 ok rows); `Mathlib.**`
+# leaves the umbrella `Mathlib` out as the corpus spec does
+modules = ["Mathlib.**", "P2M.Sol.**", "Definitions.**", "NavierStokes", "NavierStokes.**",
+           "Euler", "Euler.**", "Init.**", "Std.**"]
+exclude_private = true
+# the v6.beta certification's 20,291 uncertified (c, module) rows, by file and sha256 — ONE skip list
+# for the whole generation (review F11): the note records the gate-5 state it was frozen at, and a
+# later certification (a shorter list) is another view_id, never an edit of this one
+skip = { path = "/data/scmd-bench/releases/v6.beta-59a84fd0825ec6e1/UNCERTIFIED.jsonl", sha256 = "3cd665abe6844d9399226cc165d124099efa25a24835160d5ab4e2c2926586b2", note = "v6.beta README 2026-10-19: gate 5 phase A on ws-rtx5080-third finished 2026-10-19T00:34Z with 6,741 rows in 427 modules unjudged (module_failed); phase A on those modules still running; the 20,291 text rows of those modules are skipped (maintainer option A, 2026-10-18)" }
+# the 30 sufficiency.jsonl targets marked unjudged (joined by name; the file is sorted by target)
+exclude_unjudged = true
+
+[splits]
+scheme = "slices"
+seed = 20261019
+# the mathlib slice is [S43f]'s test1000 carried over BY NAME (name@module fallback)
+carry = "tests/fixtures/eval_populations_v5e.json"
+carry_key = "test1000"
+p2m = 500
+ns_euler = 250
+init = 1000
+std = 1000
+
+[cores]
+arms = ["none"]
+
+# A6's dynamic vocabulary (X-083), read by the A6 source: |D| (R7's rule; provisional pin
+# config/views/dv_capacity.json, re-measured on this view), R13's stubs, R14's draw-time coupling
+[dv]
+capacity = 2048
+stubs = true
+couple_decl_uses = true

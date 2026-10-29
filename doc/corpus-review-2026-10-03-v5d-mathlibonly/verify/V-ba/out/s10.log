@@ -1,0 +1,92 @@
+{
+ "n_gold_slots": 30935,
+ "gold_slot_render_kind": {
+  "source": 21085,
+  "bank": 9850
+ },
+ "n_mathlib_universe": 131432,
+ "hyp_rate": {
+  "gold_slots": 0.3145,
+  "random_negatives": 0.0064
+ },
+ "auc_random_tier": {
+  "len": 0.3539,
+  "leading_brace": 0.4335,
+  "has_Prop": 0.5581,
+  "colon_rel_pos": 0.3564,
+  "colon_first": 0.632,
+  "n_binders": 0.339,
+  "hyp_regex": 0.654,
+  "ends_Prop": 0.5186,
+  "ends_Type_or_Sort": 0.527,
+  "eq_like_after_colon": 0.3963,
+  "n_lines": 0.5,
+  "univ_args": 0.5048,
+  "n_inst_binders": 0.5046
+ },
+ "probe_random_tier": [
+  0.7977,
+  {
+   "len": 0.048,
+   "leading_brace": -0.02,
+   "has_Prop": 0.219,
+   "colon_rel_pos": -0.184,
+   "colon_first": -0.188,
+   "n_binders": 0.157,
+   "hyp_regex": 1.707,
+   "ends_Prop": 0.174,
+   "ends_Type_or_Sort": 0.306,
+   "eq_like_after_colon": -0.072,
+   "n_lines": 0.0,
+   "univ_args": -0.029,
+   "n_inst_binders": 0.056,
+   "log_len": -0.739
+  }
+ ],
+ "probe_random_tier_source_rendered_gold_only": [
+  0.708,
+  {
+   "len": 0.056,
+   "leading_brace": 0.013,
+   "has_Prop": 0.179,
+   "colon_rel_pos": -0.23,
+   "colon_first": -0.184,
+   "n_binders": 0.172,
+   "hyp_regex": 0.146,
+   "ends_Prop": 0.185,
+   "ends_Type_or_Sort": 0.183,
+   "eq_like_after_colon": -0.056,
+   "n_lines": 0.0,
+   "univ_args": -0.036,
+   "n_inst_binders": 0.016,
+   "log_len": -0.761
+  }
+ ],
+ "len_median": {
+  "gold": 45.0,
+  "neg": 69.0
+ }
+}
+	Command being timed: "systemd-run --user --scope -q -p MemoryMax=6G -p MemorySwapMax=0 nice -n 15 ionice -c2 -n7 env PYTHONNOUSERSITE=1 /home/maxbrain/miniconda3/envs/scmd/bin/python scripts/s10_v5c_ba11.py"
+	User time (seconds): 6.77
+	System time (seconds): 0.24
+	Percent of CPU this job got: 10%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:09.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 513808
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 143037
+	Voluntary context switches: 96
+	Involuntary context switches: 780
+	Swaps: 0
+	File system inputs: 87144
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

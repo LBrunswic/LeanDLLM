@@ -23,7 +23,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Iterator
+from typing import Any, Callable, Iterator, Mapping, Sequence
 
 from scmd.common.schemas import K_MAX, LY
 from scmd.tok.align import _field, align_spans, canonical_text, dep_occurrences, gold_labels
@@ -156,6 +156,54 @@ def load_deps(deps_path: str | Path) -> dict[str, tuple[str, ...]]:
     return out
 
 
+def load_deps_by_module(deps_path: str | Path) -> dict[tuple[str, str], tuple[str, ...]]:
+    """`(module, full_name) -> deps`: the key `load_deps` cannot have on a multi-environment corpus.
+
+    corpus_v5's FLT half is thousands of leaf files, each elaborated in its own environment, and one
+    public name is declared in several of them with different bodies. `deps_ilean_v5c.jsonl` has
+    1,351 names over 5,409 declarations, 512 of them with differing deps. `load_deps` keys by name
+    and the LAST record wins, so a row can be presented another declaration's premises. The
+    2026-09-27 mini gate found the `Mathlib.Algebra.Group.Defs` row for `inv_eq_of_mul` holding
+    GroupWithZero's BASE, so its proof spelled `left_inv_eq_right_inv` with no slot.
+
+    One environment declares a name once, so `(module, full_name)` is exact. It is unique over the
+    whole v5c deps file (847,361 keys) and over `canon_v9`'s blocks (703,970). A repeated key whose
+    records disagree is REFUSED: it would mean the file itself is ambiguous, and neither record is
+    better evidence than the other.
+    """
+    out: dict[tuple[str, str], tuple[str, ...]] = {}
+    with Path(deps_path).open("r", encoding="utf-8") as fh:
+        for line in fh:
+            rec = json.loads(line)
+            mod = rec.get("module") or ""
+            for r in (rec.get("decls") or ()):
+                key = (str(r.get("module") or mod), r["full_name"])
+                deps = tuple(r.get("deps") or ())
+                if key in out and out[key] != deps:
+                    raise ValueError(f"{deps_path}: {key} has two deps records that disagree")
+                out[key] = deps
+    return out
+
+
+def deps_union_by_name(by_module: Mapping[tuple[str, str], Sequence[str]]) -> dict[str, tuple[str, ...]]:
+    """`full_name -> deps` for the NAME-level consumers (splits, novel premises, the atlas).
+
+    A name declared once keeps its record exactly, order included. A name declared in several
+    modules gets the union of their deps in first-seen order. That is the conservative reading for
+    every name-level question asked of it: a premise counts as cited if ANY declaration of the
+    name cites it. BASE is never built from this table; `build_examples` reads `by_module`.
+    """
+    out: dict[str, list[str]] = {}
+    for (_mod, name), deps in by_module.items():
+        cur = out.get(name)
+        if cur is None:
+            out[name] = list(deps)
+        else:
+            have = set(cur)
+            cur.extend(d for d in deps if d not in have and not have.add(d))
+    return {k: tuple(v) for k, v in out.items()}
+
+
 def load_uncertain(deps_path: str | Path) -> dict[str, tuple[str, ...]]:
     """`full_name -> deps M1 resolved AMBIGUOUSLY and could not confirm`, for the rewrite filter.
 
@@ -185,6 +233,76 @@ def load_uncertain(deps_path: str | Path) -> dict[str, tuple[str, ...]]:
                 both = frozenset(amb) & frozenset(unc)
                 if both:
                     out[r["full_name"]] = tuple(sorted(both))
+    return out
+
+
+def load_resolved_refs(path: str | Path) -> dict[tuple[str, str], dict[tuple[int, int], str]]:
+    """`(module, full_name) -> {(start, end): const}` from `scmd.lean.ilean`'s `occurrences.jsonl`.
+
+    Keyed by MODULE too, and never joined across modules by name: a name is unique within one
+    module's environment and not across the corpus (995 v5b names are declared twice)."""
+    out: dict[tuple[str, str], dict[tuple[int, int], str]] = {}
+    with Path(path).open("r", encoding="utf-8") as fh:
+        for line in fh:
+            r = json.loads(line)
+            out[(r["mod"], r["n"])] = {(int(a), int(b)): c for a, b, c in r["refs"]}
+    return out
+
+
+def load_resolved_ref_flags(path: str | Path) -> dict[tuple[str, str], dict[tuple[int, int], str]]:
+    """`(module, full_name) -> {(start, end): "cont" | "label"}` for the proof references the deps
+    rule excludes by position (`scmd.data.ilean_deps.decl_deps`: `proof_cont`, a piece after a `.`;
+    `proof_label`, a case label). Only flagged references are stored. The build reads it to CLASSIFY
+    a reference that is not a dep (`scmd.tok.align.DepAlignment.resolved_not_in_deps_by_class`),
+    never to decide a pointer: `load_resolved_refs` is unchanged, so no label moves."""
+    out: dict[tuple[str, str], dict[tuple[int, int], str]] = {}
+    with Path(path).open("r", encoding="utf-8") as fh:
+        for line in fh:
+            r = json.loads(line)
+            refs = r["refs"]
+            flags: dict[tuple[int, int], str] = {}
+            for cls, key in (("label", "proof_label"), ("cont", "proof_cont")):
+                for i in r.get(key) or ():
+                    a, b, _c = refs[i]
+                    flags[(int(a), int(b))] = cls
+            if flags:
+                out[(r["mod"], r["n"])] = flags
+    return out
+
+
+def load_target_refs(path: str | Path) -> dict[tuple[str, str], list[tuple[int, int, str]]]:
+    """`(module, full_name) -> [(start, end, const)]` in TARGET-text coordinates, from the same
+    `occurrences.jsonl` — the statement references `ilean_occurrences.py` carried through
+    `from_source_with_map`, MINUS the non-first pieces (`target_cont`: field notation after a `.`).
+    corpus_v5c's target pointers (ruling 2, 2026-09-26)."""
+    out: dict[tuple[str, str], list[tuple[int, int, str]]] = {}
+    with Path(path).open("r", encoding="utf-8") as fh:
+        for line in fh:
+            r = json.loads(line)
+            skip = set(r.get("target_cont") or ())
+            out[(r["mod"], r["n"])] = [(int(a), int(b), c) for i, (a, b, c)
+                                       in enumerate(r.get("target_refs") or ()) if i not in skip]
+    return out
+
+
+def deps_premise_prefixes(deps_path: str | Path, *, probe: int = 4096) -> set[tuple[str, ...]]:
+    """The premise boundaries a `deps.jsonl` says it was resolved under (its records' stamps).
+
+    Empty for an artifact that predates the stamp (every deps file before 2026-09-25), which is
+    NOT evidence of the right boundary — only a stamp is. More than one element means the file was
+    assembled from runs under different boundaries, which is the canon_v9 defect in its general
+    form. Reads the head only, like `deps_carry_uncertainty`: the stamp is a property of the run.
+    """
+    out: set[tuple[str, ...]] = set()
+    seen = 0
+    with Path(deps_path).open("r", encoding="utf-8") as fh:
+        for line in fh:
+            rec = json.loads(line)
+            if "premise_prefixes" in rec:
+                out.add(tuple(sorted(rec["premise_prefixes"])))
+            seen += 1
+            if seen >= probe:
+                break
     return out
 
 
@@ -242,8 +360,16 @@ def antichain(spans: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 def run(records_path: str | Path, deps_path: str | Path, tokenizers: dict[str, Any], *,
         limit: int = 0, ly: int = LY, k_max: int = K_MAX,
-        on_progress: Callable[[str], None] | None = None) -> AlignStats:
-    """One pass. `tokenizers` maps artifact key -> tokenizer; the alignment uses the first."""
+        on_progress: Callable[[str], None] | None = None,
+        pointer_rules: str = "v1",
+        keep_names: frozenset[str] | None = None,
+        resolved_refs: Mapping[tuple[str, str], Mapping[tuple[int, int], str]] | None = None,
+        ) -> AlignStats:
+    """One pass. `tokenizers` maps artifact key -> tokenizer; the alignment uses the first.
+
+    `pointer_rules` is `scmd.tok.align.POINTER_RULES`' choice, so `render_exact_frac` can be
+    re-measured under the rules a corpus is built with (v2 at corpus_v5c); `keep_names` restricts
+    the pass to a keep list, as `build --only-names` does. Both default to the S5 pass as it was."""
     deps_by_name = load_deps(deps_path)
     if on_progress:
         on_progress(f"deps table: {len(deps_by_name)} declarations")
@@ -254,6 +380,8 @@ def run(records_path: str | Path, deps_path: str | Path, tokenizers: dict[str, A
     st.n_tokens = {k: 0 for k in keys}
 
     for decl in iter_blocks(records_path):
+        if keep_names is not None and decl["full_name"] not in keep_names:
+            continue
         proof = decl["proof_source"]
         st.n_blocks += 1
         try:
@@ -292,7 +420,11 @@ def run(records_path: str | Path, deps_path: str | Path, tokenizers: dict[str, A
             used = ({c for sp in spans for c in (_field(sp, "used_constants", ()) or ())}
                     if spans else None)
             da = dep_occurrences(proof, deps, used_constants=used,
-                                 stmt_source=decl.get("stmt_source") or "")
+                                 stmt_source=decl.get("stmt_source") or "",
+                                 pointer_rules=pointer_rules,
+                                 resolved_refs=(resolved_refs.get(
+                                     (decl.get("module") or "", decl["full_name"]), {})
+                                     if resolved_refs is not None else None))
             st.n_occurrences += len(da.occurrences)
             st.n_occurrences_full_name += da.n_full
             st.n_ambiguous_atoms += len(da.ambiguous)
@@ -305,7 +437,11 @@ def run(records_path: str | Path, deps_path: str | Path, tokenizers: dict[str, A
                 st.n_canonicalised += canon != proof
                 ids = gold_labels(proof, da.occurrences, slots, primary, primary.vocab_size,
                                   base_names=base_names)
-                if render_proof(ids, base_names, primary.vocab_size, tokenizer=primary) == canon:
+                # `k_max` passed through: `render_proof` defaults to the frozen K_MAX = 64 and refuses
+                # a pointer past it, so at a wide geometry (v5b's k_max = 208) every row with more
+                # than 64 premises read as a render ERROR — found 2026-09-25 measuring v5c.
+                if render_proof(ids, base_names, primary.vocab_size, tokenizer=primary,
+                                k_max=k_max) == canon:
                     st.n_render_exact += 1
                 elif len(st.examples) < 20:
                     st.examples.append({"name": decl["full_name"], "why": "render mismatch",

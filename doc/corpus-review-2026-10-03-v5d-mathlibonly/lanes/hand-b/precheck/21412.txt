@@ -1,0 +1,11 @@
+# row 21412  Cardinal.continuum_add_ofNat  [ok / defeq_inst]  module Mathlib.SetTheory.Cardinal.Continuum
+CHECK record: {"const": 55400, "err": "(no structural difference found)", "raw": "", "status": "defeq_inst", "t": "check"}
+RENDER record form=stmt level=0 status=defeq_inst tries=[[0, 'defeq_inst']] err=''
+STMT len=89 ↑=0 @=0 ⋯=0 ✝=0 sorry=False «=0 _scmdb=False
+STMT-UNCOVERED identifiers: []
+ALIGN src_lines=2 proof_lines=2 shifted_lines=0 renames={'n': 'x₀'}
+  renames not in `renamed` (header parameters): {'n': 'x₀'}
+  whitespace-only lines in proof: 0
+PROOF-UNCOVERED identifiers (0):
+OCC-NAME flagged (0) of 1 const occs:
+PREMISES 1; named by a proof occurrence 1; not named in the text: []

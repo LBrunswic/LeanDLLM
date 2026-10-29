@@ -214,3 +214,63 @@ def test_the_shared_positional_table_is_shared_and_sized_from_both_slots():
     assert "encoder.pos_enc.weight" in names
     assert names["encoder.pos_enc.weight"].shape[0] == max(PERM.lt, PERM.lp)
     assert not [n for n in names if "pos_prem" in n or "slot_emb" in n]
+
+
+# ── corpus_v5c: pointers in the TARGET (ruling 2, 2026-09-26) ────────────────────────────────────
+
+def test_permutation_invariance_holds_with_target_pointers_at_fp64():
+    """A target pointer is embedded from the premise it names (a gather over pooled slots), so a
+    slot permutation that remaps the target with the premises must leave every output invariant —
+    the same fp64 bound as the text-target claim."""
+    r = permutation_invariance(build("perm", target_pointers=True), perms=32, dtype="fp64",
+                               device="cpu", chunk=16, target_pointers=4)
+    assert r["rel_err"] < 1e-12, r
+    assert r["argmax_agree"] == 1.0, r
+
+
+def test_a_target_pointer_is_read_through_the_premise_it_names():
+    """FIRING: the same target pointing at a different slot encodes differently — the pointer is
+    embedded from that slot, not as a constant token."""
+    model = build("perm", target_pointers=True).double().eval()
+    cfg = model.cfg
+    b = synthetic_batch(cfg, examples=1, seed=0, target_pointers=1)
+    b["target"] = b["target"].clone()
+    b["target"][0, 0] = cfg.vocab_size + 0
+    with torch.no_grad():
+        a0 = _encode(model, b).mem[:, : cfg.lt]
+        b["target"][0, 0] = cfg.vocab_size + 1
+        a1 = _encode(model, b).mem[:, : cfg.lt]
+    assert float((a0 - a1).abs().max()) > 1e-6
+
+
+def test_the_target_pointer_path_is_static_no_sync_in_encode():
+    """QUIET + structural: with the switch on, a text-only target takes the pointer path and gives
+    the same memory as the text path (every `is_ptr` is 0), and `encode` contains no `.item()` /
+    `int(tensor)` sync a compiled graph would break on — the value checks live in `collate`."""
+    import inspect
+
+    from scmd.model import encoder as enc_mod
+    on = build("perm", target_pointers=True).double().eval()
+    off = build("perm").double().eval()
+    off.load_state_dict(on.state_dict())
+    b = synthetic_batch(on.cfg, examples=2, seed=0)
+    with torch.no_grad():
+        d = (_encode(on, b).mem - _encode(off, b).mem).abs().max()
+    assert float(d) == 0.0
+    src = inspect.getsource(enc_mod.SetEncoder.forward)
+    assert "target.max()" not in src and ".item()" not in src
+
+
+def test_a_model_without_the_switch_refuses_a_target_pointer_benchmark():
+    with pytest.raises(ValueError, match="target_pointers=True"):
+        permutation_invariance(build("perm"), perms=2, dtype="fp64", device="cpu", chunk=2,
+                               target_pointers=1)
+
+
+def test_a_target_pointer_with_no_embedding_to_take_is_refused():
+    model = build("perm", target_pointers=True).eval()
+    cfg = model.cfg
+    b = synthetic_batch(cfg, examples=1, seed=0, target_pointers=1)
+    with pytest.raises(ValueError, match="no target_ptr_embed"):
+        model.encoder(b["target"], b["target_mask"], b["premise"], b["premise_len"],
+                      b["premise_mask"])

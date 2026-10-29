@@ -467,6 +467,17 @@ def test_x043_the_schema_bump_is_the_switch_and_both_schemas_load():
 #: (`exp/tree-train`, `orch/s43h-arm3-placement`) when X-043 landed, and a cutoff that turned them
 #: red on merge would punish a file for predating the rule.
 NEW_QUEUE_CUTOFF = "2026-10-16"
+#: The same reason, one branch further: `v6/gen1` was cut from `orch/tt-2026-10-16`, whose queues
+#: dated 2026-10-16/17 were written (feffe96, 5212248, 752154e, 5f02a88) and RAN as schema 1 before
+#: X-043's parser reached that line (schema 2 was ported onto gen1 on 2026-10-25). They are records
+#: of placed runs, not templates; named here one by one so no new file can hide among them.
+ORCH_TT_SCHEMA1_RECORDS = frozenset({
+    "2026-10-16-node1-x067-tail-s2-r2.toml", "2026-10-16-node1-x068-tree-ar-s1.toml",
+    "2026-10-16-third-gpu0-x075-e3d4-s1.toml", "2026-10-16-third-gpu1-x075-e4d7-s2.toml",
+    "2026-10-16-top-gpu0-x075-e3d4-s2.toml", "2026-10-16-top-gpu1-x075-e6d5-s2.toml",
+    "2026-10-17-node1-x067-tail-s2-r3.toml", "2026-10-17-top-gpu1-x075-e6d5.toml",
+    "2026-10-17-ws4090-x066-tail-s2-r2.toml",
+})
 
 
 def test_x043_every_new_queue_file_declares_durations():
@@ -483,7 +494,7 @@ def test_x043_every_new_queue_file_declares_durations():
     for f in files:
         m = re.match(r"(\d{4}-\d{2}-\d{2})-", f.name)
         assert m, f"{f.name}: queue files are named YYYY-MM-DD-<host>-<what>.toml"
-        if m.group(1) < NEW_QUEUE_CUTOFF:
+        if m.group(1) < NEW_QUEUE_CUTOFF or f.name in ORCH_TT_SCHEMA1_RECORDS:
             continue
         schema = int(tomllib.loads(f.read_text(encoding="utf-8")).get("schema", 0))
         if schema < DURATION_SCHEMA:

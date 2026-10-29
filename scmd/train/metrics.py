@@ -129,8 +129,8 @@ from typing import Any, Callable, Final, Iterator, Mapping, Sequence
 from scmd.common.ids import canonical_json, sha256_str
 from scmd.common.paths import HostConfig
 from scmd.common.rng import python_random, stream_seed
-from scmd.common.schemas import (ABLATIONS, K_MAX, LP, LT, METRIC_SCHEMA, SPLITS, measured,
-                                 require_schema)
+from scmd.common.schemas import (ABLATIONS, K_MAX, LP, LT, METRIC_SCHEMA, SPLIT_NAMES_ALL, SPLITS,
+                                 measured, require_schema)
 
 # ══ frozen shapes ════════════════════════════════════════════════════════════════════════════════
 #: §6's `1/t` weighting spans three orders of magnitude over `t ~ U(0.001, 0.999)`, and the whole
@@ -651,9 +651,9 @@ class EvalKey:
     def __post_init__(self) -> None:
         if not self.metric or "/" in self.metric:
             raise MetricError(f"metric {self.metric!r} must be non-empty and contain no '/'")
-        if self.split and self.split not in SPLITS:
+        if self.split and self.split not in SPLIT_NAMES_ALL:
             raise MetricError(
-                f"split {self.split!r} is not one of {SPLITS}. §7.3 reports all three and a typo'd "
+                f"split {self.split!r} is not one of {SPLIT_NAMES_ALL}. §7.3 reports all three and a typo'd "
                 "fourth would render as its own column in the scoreboard, which is how a split "
                 "nobody defined acquires a number.")
         if self.ablation and self.ablation not in ABLATIONS:

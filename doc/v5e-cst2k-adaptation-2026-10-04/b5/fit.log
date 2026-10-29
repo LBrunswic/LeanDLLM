@@ -1,0 +1,17 @@
+{
+ "tokenizer_id": "e0e67e4c7047112ce8df5a546e83afadb7b5ab041bd1a90e9cd1e30f52315b5d",
+ "V": 2560,
+ "n_merges": 652,
+ "templates": {
+  "n": 398,
+  "by_arity": {
+   "0": 254,
+   "1": 216,
+   "2": 127,
+   "3": 45,
+   "4": 8,
+   "5": 2
+  },
+  "arity_of_merge_ids": "the k-th merge is id len(base)+k; its arity is its count of P"
+ }
+}

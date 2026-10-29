@@ -1,0 +1,29 @@
+# row 166293  Plausible.InjectiveFunction.applyId_mem_iff  [ok / alpha]  module Mathlib.Testing.Plausible.Functions
+CHECK record: {"const": 418985, "err": "", "raw": "", "status": "alpha", "t": "check"}
+RENDER record form=stmt level=0 status=alpha tries=[[0, 'alpha']] err=''
+STMT len=184 ↑=0 @=0 ⋯=0 ✝=0 sorry=False «=0 _scmdb=False
+STMT-UNCOVERED identifiers: []
+ALIGN src_lines=33 proof_lines=33 shifted_lines=0 renames={'h₃': 'h₂', 'x': 'x₃', 'xs': 'x₁', 'ys': 'x₂', 'val': 'x₄', 'h₂': 'h₃', "x'": 'x₅', 'xs_ih': 'h₄', 'y': 'x₆', 'h₄': 'h₆', 'h₆': 'h₇', 'a': 'x₇', 'b': 'x₈'}
+  renames not in `renamed` (header parameters): {'x': 'x₃', 'xs': 'x₁', 'ys': 'x₂'}
+  `renamed` pairs not seen in the text diff: {'h₅': 'h₅'}
+  whitespace-only lines in proof: 0
+PROOF-UNCOVERED identifiers (0):
+OCC-NAME flagged (16) of 48 const occs:
+   89-92 'zip' -> List.zip  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'ap Prod.toSigma (x₁.zip x₂)) with\n  | none '»
+   107-111 'none' -> Option.none  ['CASE-LABEL?']  ctx=«'₁.zip x₂)) with\n  | none =>\n    dsimp [Optio'»
+   150-157 'mem_iff' -> List.Perm.mem_iff  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'on.getD]\n    rw [h₁.mem_iff]\n  | some x₄ =>\n   '»
+   143-158 'rw [h₁.mem_iff]' -> Iff.rfl  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'p [Option.getD]\n    rw [h₁.mem_iff]\n  | some x₄ =>\n    '»
+   191-196 'Nodup' -> List.Nodup  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'=>\n    have h₃ : x₂.Nodup := h₁.nodup_iff.1 h'»
+   203-212 'nodup_iff' -> List.Perm.nodup_iff  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'h₃ : x₂.Nodup := h₁.nodup_iff.1 h₀\n    replace h₁'»
+   213-214 '1' -> Iff.mp  ['TEXT≠NAME', 'prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'dup := h₁.nodup_iff.1 h₀\n    replace h₁ :'»
+   238-244 'length' -> List.length  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'    replace h₁ : x₁.length = x₂.length := h₁.l'»
+   250-256 'length' -> List.length  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'h₁ : x₁.length = x₂.length := h₁.length_eq\n   '»
+   263-272 'length_eq' -> List.Perm.length_eq  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'h = x₂.length := h₁.length_eq\n    dsimp\n    induc'»
+   327-330 'nil' -> List.nil  ['CASE-LABEL?']  ctx=«'izing x₂ with\n    | nil => contradiction\n  '»
+   540-562 'split_ifs at h₂ with h' -> dite  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'eq_ite] at h₂\n      split_ifs at h₂ with h\n      · rw [Option.'»
+   871-878 'x₄ ∈ x₂' -> Membership.mem  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'s]\n        suffices x₄ ∈ x₂ by tauto\n        rw'»
+   882-887 'tauto' -> Classical.or_iff_not_imp_left  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'suffices x₄ ∈ x₂ by tauto\n        rw [← Optio'»
+   882-887 'tauto' -> Iff.mpr  ['TEXT≠NAME', 'prov=term kind=Lean.Parser.Term.identProj original=False']  ctx=«'suffices x₄ ∈ x₂ by tauto\n        rw [← Optio'»
+   1097-1098 '2' -> And.right  ['TEXT≠NAME', 'prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'List.of_mem_zip h₂).2\n        simp only ['»
+OVERLAPPING const occ spans: [((143, 158, 'Iff.rfl'), (150, 157, 'List.Perm.mem_iff')), ((882, 887, 'Classical.or_iff_not_imp_left'), (882, 887, 'Iff.mpr'))]
+PREMISES 46; named by a proof occurrence 20; not named in the text: ['Decidable.iff_iff_and_or_not_and_not', 'Eq.mpr_prop', 'Eq.refl', 'Eq.symm', 'Eq.trans', 'Exists.casesOn', 'HEq.refl', 'Iff.intro', 'List.Pairwise.casesOn', 'List.Pairwise.cons', 'List.Pairwise.nil', 'List.dlookup.congr_simp', 'Or.casesOn', 'congr', 'congrArg', "congrFun'", 'dite_congr', 'eq_false', 'eq_of_heq', 'eq_self', 'if_neg', 'if_pos', 'iff_self', 'noConfusion_of_Nat', 'of_eq_true', 'propext']

@@ -1,0 +1,179 @@
+{
+ "fallbacks": {
+  "accepted": {
+   "eqns": "realized_equations_only",
+   "row_check_kernel": "print_checked_term_targets",
+   "structures": "ctor_kind_dag_conclusion"
+  },
+  "uses": {
+   "eqns": 18680,
+   "row_check_kernel": 36818,
+   "structures": 3498
+  }
+ },
+ "features": [
+  "premise_rule_v3",
+  "relations",
+  "text_layer"
+ ],
+ "files": {
+  "n": 38,
+  "note": "per-file sha256 in the shard's own manifest"
+ },
+ "format": "scmd-view/2",
+ "hole_id": -1,
+ "n_examples": 184914,
+ "n_universe": 157908,
+ "stage": "symbols",
+ "stats": {
+  "families": {
+   "print": 148096,
+   "term": 36818
+  },
+  "identity": true,
+  "n_emitted": 184914,
+  "n_nested_denoting": 17,
+  "n_rows": 254161,
+  "n_self_holes": 0,
+  "n_tactic_spans": 278636,
+  "refusals": {
+   "duplicate": 96,
+   "spelled_outside_reference": 350,
+   "status:elab_failed": 61,
+   "status:not_written": 67276,
+   "status:refused": 1463,
+   "w_over_k_max": 1
+  },
+  "seconds": {
+   "rows": 4050.2,
+   "universe": 136.9
+  },
+  "spelled_shapes": {
+   "aesop_rule": 3,
+   "by_ascription": 1,
+   "notation_front": 394,
+   "unrecorded": 137
+  },
+  "term": {
+   "targets_autoparam_dropped": 0,
+   "targets_binders_numbered_here": 99140,
+   "targets_mdata_stripped": 0
+  },
+  "universe": {
+   "ctors_cut": 93,
+   "definitions": 27319,
+   "definitions_with_equations": 8639,
+   "gold_pool": 141985,
+   "inductives": 3498,
+   "inductives_with_ctors": 3495,
+   "n": 157908,
+   "term_autoparam_dropped": 0,
+   "term_mdata_stripped": 0,
+   "view_print": 128860,
+   "view_print_spelled_shape:notation_front": 184,
+   "view_print_spelled_shape:unrecorded": 202,
+   "view_print_spells_a_name": 299,
+   "view_term": 41512
+  }
+ },
+ "tokenizer": {
+  "name": "standin-base",
+  "self_id": 8,
+  "tokenizer_id": "e3b451e6113799383584ebdeb8f9a050ef24af3eac3bbfd209b0ca30aa4474c2",
+  "vocab_size": 4658
+ },
+ "view": {
+  "code_sha": "bc976a9635e4c21cbf9a82fce7569e964fbeb23709d531be28556d571b0063d0",
+  "database_id": "b0e240dc80c9457c0deb95f7c4285680c47981a6ac70d810d11572d57f08f57c",
+  "name": "v5e-mathlibonly-4a-dev",
+  "spec": {
+   "companions": {
+    "ctors_max": 8,
+    "equations": true
+   },
+   "cores": {
+    "arms": [
+     "none",
+     "lean_core",
+     "top100"
+    ]
+   },
+   "cutoff": {
+    "budget": 64,
+    "policy": "sym_total"
+   },
+   "database": {
+    "fallbacks": {
+     "eqns": "realized_equations_only",
+     "row_check_kernel": "print_checked_term_targets",
+     "structures": "ctor_kind_dag_conclusion"
+    },
+    "needs": [
+     "premise_rule_v3",
+     "relations",
+     "text_layer",
+     "row_check_kernel",
+     "eqns",
+     "structures"
+    ]
+   },
+   "distractors": {
+    "draw": "F",
+    "report": [
+     "H_match",
+     "U"
+    ]
+   },
+   "filters": {
+    "dedup": "alpha",
+    "statuses": [
+     "ok"
+    ]
+   },
+   "geometry": {
+    "index_pool": 512,
+    "k_buckets": [
+     16,
+     32,
+     64,
+     128
+    ],
+    "k_max": 128,
+    "lp": 80,
+    "lt": 256,
+    "ly": 384,
+    "refuse": false
+   },
+   "splits": {
+    "file_frac": 0.05,
+    "frozen": "tests/fixtures/eval_populations.json",
+    "frozen_exclude": [
+     "train400"
+    ],
+    "novel_auc_max": 0.05,
+    "novel_frac": 0.05,
+    "seed": 20261004
+   },
+   "target": {
+    "families": [
+     "print",
+     "term"
+    ]
+   },
+   "term": {
+    "budget": 50000,
+    "drop_autoparam": false,
+    "strip_mdata": false
+   },
+   "tokenizer": {
+    "key": "standin-base",
+    "stage": "symbols"
+   },
+   "view": {
+    "database_id": "b0e240dc80c9457c0deb95f7c4285680c47981a6ac70d810d11572d57f08f57c",
+    "name": "v5e-mathlibonly-4a-dev"
+   }
+  },
+  "view_id": "e3118b53be2541a352e0cfce7e7c2f1e01bd466750002b7a55af5a2cb6f38d7c"
+ }
+}

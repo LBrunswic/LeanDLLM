@@ -1,0 +1,3 @@
+bundle150 hits [(243957, 'target', 'mfderiv', 'mfderiv', 503, 'notation_front'), (243957, 'target', 'mfderiv', 'mfderiv', 531, 'notation_front')]
+lead hits on these rows [(243957, 'target', 'mfderiv', 'mfderiv', 503, 'notation_front'), (243957, 'target', 'mfderiv', 'mfderiv', 531, 'notation_front')]
+equal True

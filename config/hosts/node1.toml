@@ -77,7 +77,37 @@ tiers_allowed = ["tiny", "pilot40m", "pilot40m-v3", "ar40m", "main150m", "stretc
                  # PILOT geometry at 16 epochs with `optim.schedule_total_steps` set, so it
                  # is admitted where `micro` is refused — the S9b pin refuses the 11.1M
                  # screen model, not a pilot-sized arm that stops early.
-                 "pilot40m-screen"]
+                 "pilot40m-screen",
+                 # 2026-10-06, [S43f]'s RV-07 emission 2x2 on the v5e view; the pilot40m-v5e tiers
+                 # arrive in the launch commit (test_no_host_allows_a_v5e_pilot_tier_yet)
+                 "micro-v5e", "micro-v5e-emit-base", "micro-v5e-emit-eos",
+                 "micro-v5e-emit-gate", "micro-v5e-emit-eosgate",
+                 # [S43f], re-signed 2026-10-07 (BD-033): this card runs its placed arm only
+                 "pilot40m-v5e-top100",
+                 # 2026-10-13, the maintainer's GPU window (orchestrator hand-off): X-067, the tree
+                 # pilot (configs/pilot40m-tree.toml) and its GPU smoke — paired with X-066 on
+                 # jiaming-US-Desktop-Infinite-RS (the same 4090 card class).
+                 "pilot40m-tree",
+                 # 2026-10-13, the maintainer's rulings of that day: the full-shape pre-flights
+                 # (plan/queue/2026-10-13-node1-flat-preflights.toml) of X-075's three rungs — 6+5
+                 # reopened — and X-074's natural-AR arm. Admitted for the 400-step pre-flights;
+                 # where their 100-epoch runs go is a placement the orchestrator makes later.
+                 "pilot40m-v5e-e4d7", "pilot40m-v5e-e3d4", "pilot40m-v5e-e6d5", "ar40m-v5e",
+                 # 2026-10-16, orchestrator 79eac270 on the maintainer's "schedule as needed" (the workload
+                 # of doc/tree-train/workload-2026-10-12.md unchanged): X-068, the tree-AR control (K8), behind its own 400-step GPU smoke
+                 "pilot40m-tree-ar",
+                 # 2026-10-25, WP-P2 (v6 generation 1, S50): the gen-1 arms whose configs exist — A0, A1, A1b,
+                 # A8 and A5's AR twin — admitted for their 400-step GPU pre-flights
+                 # (plan/queue/2026-10-27-node1-v6-preflights.toml, emitted by tools/v6_arm_queue.py), which
+                 # measure peak VRAM with one in-loop read at [eval].micro_batch 32 (V09-04) and ms/step on
+                 # this card. tests/unit/test_v6_placement.py holds this list and the committed pre-flight
+                 # queues to each other; A4, A2 and A6 are PENDING there. Where the trunks run is the
+                 # orchestrator's placement, made from the pre-flights' read-out.
+                 "pilot40m-v6-none", "pilot40m-v6-a1", "pilot40m-v6-a1b", "pilot40m-v6-curriculum",
+                 "ar40m-v6",
+                 # A4 (X-082), 2026-10-26: its v6b tree sidecar is built (scratch/v6/tree/sidecar-v6b);
+                 # pre-flight only, like the five above
+                 "pilot40m-v6-tree"]
 lock_path = "/data/scmd/locks/gpu0.lock"
 # `ollama` listens on 127.0.0.1:11434 and is a LAZY GPU consumer — it allocates several GB the
 # instant anyone sends it a request. flock is advisory and cannot stop it, so the trainer polls

@@ -1,0 +1,149 @@
+{
+ "emitted_absent_occurrences": 146,
+ "by_shape_and_kernel": {
+  "negation|kernel_ref_side_2": 26,
+  "negation|kernel_ref_side_3": 1,
+  "simp_erase|kernel_ref_side_2": 3,
+  "simp_erase|not_a_kernel_ref": 116
+ },
+ "examples": {
+  "simp_erase|not_a_kernel_ref": [
+   [
+    58471,
+    "Finset.cons_eq_insert",
+    "premise",
+    "simp [-cons_eq_insert, add_assoc]"
+   ],
+   [
+    1299,
+    "AddChar.neg_apply",
+    "premise",
+    "cases n <;> simp [-neg_apply, neg_apply']"
+   ],
+   [
+    48701,
+    "DerivedCategory.Q_obj_single_obj",
+    "premise",
+    "dsimp [-Q_obj_single_obj, singleδ, triangleOfSESδ]"
+   ],
+   [
+    116524,
+    "Set.mem_Ioo",
+    "premise",
+    "simp [e, -mem_Ioo]"
+   ],
+   [
+    222644,
+    "MvPolynomial.isEmptyRingEquiv_apply",
+    "premise",
+    "-isEmptyRingEquiv_apply, isEmptyRingEquiv_eq_coeff_zero]"
+   ],
+   [
+    146308,
+    "MulAction.mem_stabilizer_iff",
+    "premise",
+    "classical simp [-mem_stabilizer_iff, mem_stabilizer_finset']"
+   ],
+   [
+    69808,
+    "Derivation.compAEval_apply",
+    "premise",
+    "_ = _ := by simp [-compAEval_apply, compAEval_eq]"
+   ],
+   [
+    115424,
+    "LaurentPolynomial.single_eq_C_mul_T",
+    "premise",
+    "simp [smeval, -single_eq_C_mul_T]"
+   ]
+  ],
+  "negation|kernel_ref_side_2": [
+   [
+    222186,
+    "ZSpan.floor",
+    "definition",
+    "refine ⟨-floor b x, ?_, fun y h => ?_⟩"
+   ],
+   [
+    222186,
+    "ZSpan.floor",
+    "definition",
+    "· exact (vadd_mem_fundamentalDomain b (-floor b x) x).mpr rfl"
+   ],
+   [
+    218482,
+    "WeierstrassCurve.Jacobian.Y_sub_Y_add_Y_sub_negY",
+    "premise",
+    "linear_combination (norm := ring1) -Y_sub_Y_add_Y_sub_negY hx + hy + hy'"
+   ],
+   [
+    218523,
+    "WeierstrassCurve.Jacobian.negAddY_of_X_eq'",
+    "premise",
+    "-negAddY_of_X_eq' hP hQ hx"
+   ],
+   [
+    218747,
+    "WeierstrassCurve.Projective.Y_sub_Y_add_Y_sub_negY",
+    "premise",
+    "linear_combination (norm := ring1) -Y_sub_Y_add_Y_sub_negY hx + hy + hy'"
+   ],
+   [
+    218857,
+    "WeierstrassCurve.Projective.negDblY_of_Y_eq'",
+    "premise",
+    "dblZ_of_Y_eq hQz hx hy hy']; ring1)) -negDblY_of_Y_eq' hP hQz hx hy hy'"
+   ],
+   [
+    187658,
+    "Inner.inner",
+    "projection",
+    "_ = ‖∫ (v : V), 𝐞 (-inner ℝ v x) • f v‖ := by rw [fourier_coe, Real.fourier_eq]"
+   ],
+   [
+    187658,
+    "Inner.inner",
+    "projection",
+    "_ ≤ ∫ (v : V), ‖𝐞 (-inner ℝ v x) • f v‖ := norm_integral_le_integral_norm _"
+   ]
+  ],
+  "simp_erase|kernel_ref_side_2": [
+   [
+    234546,
+    "Filter.map_add_left_nhdsNE",
+    "premise",
+    "simp [hasDerivAt_iff_tendsto_slope, this, -map_add_left_nhdsNE, slope, Function.comp_def]"
+   ],
+   [
+    120163,
+    "Finsupp.comapDomain_support",
+    "premise",
+    "· contrapose! ne; simp_all [-comapDomain_support]"
+   ],
+   [
+    150296,
+    "MvPolynomial.monomial_mul",
+    "premise",
+    "simp [show monomial (x + y) (1 : R) = monomial x 1 * monomial y 1 by simp, -monomial_mul,"
+   ]
+  ],
+  "negation|kernel_ref_side_3": [
+   [
+    232284,
+    "Real.exp",
+    "definition",
+    "have : Tendsto (fun x => -exp (-b * x) / b) atTop (𝓝 (-0 / b)) := by"
+   ]
+  ]
+ },
+ "all_shapes": {
+  "simp_erase": 280,
+  "negation": 153
+ },
+ "rows_by_shape_and_kernel_used": {
+  "negation|kernel_used=True": 19,
+  "simp_erase|kernel_used=False": 100,
+  "simp_erase|kernel_used=True": 3
+ },
+ "rows_with_a_kernel_used_constant_absent_from_base": 22
+}

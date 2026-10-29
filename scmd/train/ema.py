@@ -1,4 +1,4 @@
-"""§8.1's EMA: a fp32 shadow, advanced once per OPTIMIZER step, with no bias correction.
+"""§8.1's EMA: a float64 shadow, advanced once per OPTIMIZER step, with no bias correction.
 
 WHY THE EVALUATED WEIGHTS ARE NOT THE TRAINED ONES
 ──────────────────────────────────────────────────

@@ -1,0 +1,11 @@
+# row 119881  LinearMap.lift_rank_le_of_surjective  [ok / alpha]  module Mathlib.LinearAlgebra.Dimension.Basic
+CHECK record: {"const": 317726, "err": "", "raw": "", "status": "alpha", "t": "check"}
+RENDER record form=stmt level=1 status=alpha tries=[[0, 'elab_error'], [1, 'alpha']] err=''
+STMT len=305 ↑=0 @=0 ⋯=0 ✝=0 sorry=False «=0 _scmdb=False
+STMT-UNCOVERED identifiers: ["v'", 'α', 'β']
+ALIGN src_lines=3 proof_lines=3 shifted_lines=0 renames={'f': 'x₃', 'h': 'h₀'}
+  renames not in `renamed` (header parameters): {'f': 'x₃', 'h': 'h₀'}
+  whitespace-only lines in proof: 0
+PROOF-UNCOVERED identifiers (0):
+OCC-NAME flagged (0) of 2 const occs:
+PREMISES 4; named by a proof occurrence 2; not named in the text: ['Eq.symm', 'congrArg']

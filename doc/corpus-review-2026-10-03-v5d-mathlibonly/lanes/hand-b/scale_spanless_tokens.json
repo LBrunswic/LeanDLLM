@@ -1,0 +1,94 @@
+{
+ "tokens": {
+  "∑": {
+   "no_span": 3895,
+   "spanned": 114
+  },
+  "∏": {
+   "no_span": 2549,
+   "spanned": 347
+  },
+  "⨆": {
+   "no_span": 2267
+  },
+  "⨅": {
+   "no_span": 1451
+  },
+  "⋂": {
+   "no_span": 1163
+  },
+  "⋃": {
+   "no_span": 2149
+  },
+  "∃": {
+   "no_span": 9395,
+   "spanned": 1758
+  },
+  "∀ᶠ": {
+   "spanned": 1512
+  },
+  "∉": {
+   "no_span": 1612
+  },
+  "⊆": {
+   "no_span": 6970,
+   "spanned": 136
+  },
+  "<*>": {
+   "no_span": 74
+  },
+  "∑'": {
+   "spanned": 864
+  },
+  "∏'": {
+   "spanned": 311
+  },
+  "⋂₀": {
+   "spanned": 167
+  },
+  "⋃₀": {
+   "spanned": 331
+  }
+ },
+ "statements": {
+  "∑": {
+   "has_spanned": 732,
+   "has_spanless": 2807
+  },
+  "∏": {
+   "has_spanned": 437,
+   "has_spanless": 1750
+  },
+  "⨆": {
+   "has_spanless": 1488
+  },
+  "⨅": {
+   "has_spanless": 971
+  },
+  "⋂": {
+   "has_spanless": 695,
+   "has_spanned": 148
+  },
+  "⋃": {
+   "has_spanless": 1479,
+   "has_spanned": 284
+  },
+  "∃": {
+   "has_spanless": 8375,
+   "has_spanned": 1264
+  },
+  "∀ᶠ": {
+   "has_spanned": 1203
+  },
+  "∉": {
+   "has_spanless": 1480
+  },
+  "⊆": {
+   "has_spanless": 5769,
+   "has_spanned": 112
+  },
+  "<*>": {
+   "has_spanless": 47
+  }
+ }
+}

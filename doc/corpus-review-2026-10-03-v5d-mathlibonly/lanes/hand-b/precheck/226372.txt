@@ -1,0 +1,15 @@
+# row 226372  biSup_congr'  [refused / elab_error]  module Mathlib.Order.CompleteLattice.Basic
+CHECK record: {"const": 707108, "err": "Adaptation notes must be followed by a /-- comment -/", "raw": "elab_error", "status": "elab_error", "t": "check", "tags": []}
+RENDER record form=stmt level=0 status=alpha tries=[[0, 'alpha']] err=''
+  render text: {x₀ : Type u_1} {x₁ : Sort u_4} [SupSet x₀] {x₂ : x₁ → Prop}
+  {x₃ x₅ : (x₆ : x₁) → x₂ x₆ → x₀} (h₀ : ∀ (x₇ : x₁) (h₁ : x₂ x₇), x₃ x₇ h₁ = x₅ x₇ h₁) :
+  ⨆ (x₈ : x₁), ⨆ (h₂ : x₂ x₈), x₃ x₈ h₂ = ⨆ (x₉ : x₁), ⨆ (h₃ : x₂ x₉), x₅ x₉ h₃
+STMT len=230 ↑=0 @=0 ⋯=0 ✝=0 sorry=False «=0 _scmdb=False
+STMT-UNCOVERED identifiers: []
+ALIGN src_lines=6 proof_lines=6 shifted_lines=0 renames={}
+  renames not in `renamed` (header parameters): {}
+  whitespace-only lines in proof: 3
+PROOF-UNCOVERED identifiers (1):
+   adaptation_note@9  «:= by⏎  #adaptation_note                         »
+OCC-NAME flagged (0) of 0 const occs:
+PREMISES 6; named by a proof occurrence 0; not named in the text: ['Eq.trans', 'congrArg', "congrFun'", 'eq_self', 'funext', 'of_eq_true']

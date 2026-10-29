@@ -1,0 +1,1167 @@
+# capture(heuristic: head t with <ns>.t another constant): 193 rows in pool, 6 read
+
+## row 36513 `CategoryTheory.Limits.PullbackCone.IsLimit.equivPullbackObj_apply_fst` — Mathlib.CategoryTheory.Limits.Types.Pullbacks:73 check=elab_error raw=elab_error tags=[]
+
+capture hits: [('Prod.fst', 'Prod.fst', 'CategoryTheory.Prod.fst')]
+
+stmt render [alpha_norm, L1]: `{x₀ x₁ x₂ : Type v}
+  {x₃ : x₀ ⟶ x₂} {x₄ : x₁ ⟶ x₂} {x₅ : CategoryTheory.Limits.PullbackCone x₃ x₄}
+  (x₆ : CategoryTheory.Limits.IsLimit x₅) (x₇ : CategoryTheory.Limits.Cone.pt x₅) :
+  Eq (α := x₀)
+    (Prod.fst (β := x₁) ↑((CategoryTheory.Limits.PullbackCone.IsLimit.equivPullbackObj x₆) x₇) : x₀)
+    ((CategoryTheory.ConcreteCategory.hom (FC := TypeCat.Fun)
+          (CategoryTheory.Limits.PullbackCone.fst x₅))
+        x₇ :
+      (fun (x_scmdb1 : Type v) ↦ x_scmdb1) x₀)`
+
+render err: 
+
+check err: Type mismatch
+  (equivPullbackObj x₆) x₇
+has type
+  Types.PullbackObj x₃ x₄
+of sort `Type v` but is expected to have type
+  Type ?u.27
+of sort `Type (?u.27 + 1)`
+
+```lean
+@[simp]
+lemma equivPullbackObj_apply_fst (x : c.pt) : (equivPullbackObj hc x).1.1 = c.fst x :=
+  (congr_hom (IsLimit.conePointUniqueUpToIso_hom_comp hc
+    (Types.pullbackLimitCone f g).isLimit .left)) x
+```
+
+## row 30927 `CategoryTheory.Functor.prod'_δ_fst` — Mathlib.CategoryTheory.Monoidal.Functor:884 check=elab_error raw=elab_error tags=[]
+
+capture hits: [('Prod.fst', 'Prod.fst', 'CategoryTheory.Prod.fst')]
+
+stmt render [alpha_univ, L0]: `{x₀ : Type u₁}
+  [CategoryTheory.Category x₀] [CategoryTheory.MonoidalCategory x₀] {x₁ : Type u₂}
+  [CategoryTheory.Category x₁] [CategoryTheory.MonoidalCategory x₁] {x₂ : Type u₃}
+  [CategoryTheory.Category x₂] [CategoryTheory.MonoidalCategory x₂]
+  (x₃ : CategoryTheory.Functor x₀ x₁) (x₄ : CategoryTheory.Functor x₀ x₂)
+  [CategoryTheory.Functor.OplaxMonoidal x₃] [CategoryTheory.Functor.OplaxMonoidal x₄] (x₅ x₆ : x₀) :
+  Prod.fst (CategoryTheory.Functor.OplaxMonoidal.δ (CategoryTheory.Functor.prod' x₃ x₄) x₅ x₆) =
+    CategoryTheory.Functor.OplaxMonoidal.δ x₃ x₅ x₆`
+
+render err: 
+
+check err: Application type mismatch: The argument
+  δ (x₃.prod' x₄) x₅ x₆
+has type
+  (x₃.prod' x₄).obj (x₅ ⊗ x₆) ⟶ (x₃.prod' x₄).obj x₅ ⊗ (x₃.prod' x₄).obj x₆
+but is expected to have type
+  Type ?u.47
+in the application
+  @Prod.fst (δ (x₃.prod' x₄) x₅ x₆)
+
+```lean
+set_option backward.isDefEq.respectTransparency.types false in
+@[simp] lemma prod'_δ_fst (X Y : C) : (δ (prod' F G) X Y).1 = δ F X Y := by
+  change F.map (𝟙 _) ≫ _ = _
+  rw [Functor.map_id, Category.id_comp]
+  rfl
+```
+
+## row 46372 `CategoryTheory.Presieve.isSheafFor_sigmaDesc_iff` — Mathlib.CategoryTheory.Sites.CoproductSheafCondition:71 check=elab_error raw=elab_error tags=[]
+
+capture hits: [('Prod.fst', 'Prod.fst', 'CategoryTheory.Prod.fst'), ('Prod.snd', 'Prod.snd', 'CategoryTheory.Prod.snd')]
+
+stmt render [alpha_univ, L0]: `{x₀ : Type u_1}
+  [CategoryTheory.Category x₀] {x₁ : x₀} {x₂ : Type u_3} {x₃ : x₂ → x₀}
+  (x₄ : (x₅ : x₂) → x₃ x₅ ⟶ x₁)
+  [CategoryTheory.Presieve.HasPairwisePullbacks (CategoryTheory.Presieve.ofArrows x₃ x₄)]
+  {x₆ : CategoryTheory.Limits.Cofan x₃} (x₇ : CategoryTheory.Limits.IsColimit x₆)
+  (h₀ : CategoryTheory.IsUniversalColimit x₆)
+  [CategoryTheory.Limits.HasPullback (CategoryTheory.Limits.Cofan.IsColimit.desc x₇ x₄)
+      (CategoryTheory.Limits.Cofan.IsColimit.desc x₇ x₄)]
+  [∀ (x₈ : x₂),
+      CategoryTheory.Limits.HasPullback (x₄ x₈) (CategoryTheory.Limits.Cofan.IsColimit.desc x₇ x₄)]
+`
+
+render err: 
+
+check err: Application type mismatch: The argument
+  x₁₁
+has type
+  x₂ × x₂
+of sort `Type u_3` but is expected to have type
+  Type ?u.87
+of sort `Type (?u.87 + 1)` in the application
+  @Prod.fst x₁₁
+
+```lean
+set_option backward.defeqAttrib.useBackward true in
+set_option backward.isDefEq.respectTransparency false in
+open PreZeroHypercover in
+/--
+Let `{ fᵢ : Xᵢ ⟶ S }` be a family of morphisms. If `∐ᵢ Xᵢ` is a universal coproduct
+and the presheaf `F` preserves products, then `F` is a sheaf for the single object covering
+`{ ∐ᵢ Xᵢ ⟶ S }` if and only if it is a sheaf for `{ fᵢ : Xᵢ ⟶ S }ᵢ`.
+-/
+lemma Presieve.isSheafFor_sigmaDesc_iff {ι : Type*} {X : ι → C} (f : ∀ i, X i ⟶ S)
+    [(ofArrows X f).HasPairwisePullbacks] {c : Cofan X} (hc : IsColimit c)
+    (hc' : IsUniversalColimit c)
+    [HasPullback (Cofan.IsColimit.desc hc f) (Cofan.IsColimit.desc hc f)]
+    [∀ i, HasPullback (f i) (Cofan.IsColimit.desc hc f)]
+    (F : Cᵒᵖ ⥤ Type*)
+    [PreservesLimit (Discrete.functor <| fun i ↦ op (X i)) F]
+    [PreservesLimit (Discrete.functor fun (ij : ι × ι) ↦
+      op (Limits.pullback (f ij.1) (f ij.2))) F] :
+    Presieve.IsSheafFor F (.singleton <| Cofan.IsColimit.desc hc f) ↔
+      Presieve.IsSheafFor F (.ofArrows X f) := by
+  let E := PreZeroHypercover.mk _ _ f
+  have : (E.sigmaOfIsColimit hc).HasPullbacks :=
+    fun i j ↦ by dsimp [sigmaOfIsColimit]; infer_instance
+  have (i : E.I₀) : HasPullback (E.f i) ((E.sigmaOfIsColimit hc).f PUnit.unit) := by
+    dsimp [sigmaOfIsColimit_f]; infer_instance
+  have : PreservesLimit (Discrete.functor fun i ↦ op (E.toPreOneHypercover.X i)) F := by
+    dsimp [E]; infer_instance
+  have : PreservesLimit (Discrete.functor fun i ↦ op (E.toPreOneHypercover.Y' i)) F := by
+    convert! Functor.Initial.preservesLimit_of_comp (Discrete.equivalence <| .sigmaPUnit _).i
+```
+
+## row 64167 `ContinuousAlgHom.coe_id'` — Mathlib.Topology.Algebra.Algebra:322 check=elab_error raw=elab_error tags=[]
+
+capture hits: [('id', 'id', 'ContinuousAlgHom.id')]
+
+stmt render [alpha, L0]: `(x₀ : Type u_1) [CommSemiring x₀] (x₁ : Type u_2) [Semiring x₁]
+  [TopologicalSpace x₁] [Algebra x₀ x₁] : ⇑(ContinuousAlgHom.id x₀ x₁) = id`
+
+render err: 
+
+check err: Ambiguous term
+  id
+Possible interpretations:
+  _root_.id : ?m.8 → ?m.8
+  
+  Algebra.id : (R : Type ?u.17) → [inst : CommSemiring R] → Algebra R R
+
+```lean
+@[simp, norm_cast]
+theorem coe_id' : ⇑(ContinuousAlgHom.id R A) = _root_.id := rfl
+```
+
+## row 45306 `CategoryTheory.PreGaloisCategory.fiberPullbackEquiv_symm_snd_apply` — Mathlib.CategoryTheory.Galois.Basic:273 check=elab_error raw=elab_error tags=[]
+
+capture hits: [('Prod.fst', 'Prod.fst', 'CategoryTheory.Prod.fst'), ('Prod.snd', 'Prod.snd', 'CategoryTheory.Prod.snd')]
+
+stmt render [defeq_inst, L1]: `{x₀ : Type u₁}
+  [CategoryTheory.Category.{u₂, u₁} x₀]
+  (x₁ : CategoryTheory.Functor.{u₂, w, u₁, w + 1} x₀ FintypeCat)
+  [CategoryTheory.PreGaloisCategory.{u₁, u₂} x₀] [CategoryTheory.PreGaloisCategory.FiberFunctor x₁]
+  {x₂ x₃ x₄ : x₀} {x₅ : x₃ ⟶ x₂} {x₆ : x₄ ⟶ x₂}
+  (x₇ : CategoryTheory.ObjectProperty.FullSubcategory.obj (CategoryTheory.Functor.obj x₁ x₃))
+  (x₈ : CategoryTheory.ObjectProperty.FullSubcategory.obj (CategoryTheory.Functor.obj x₁ x₄))
+  (h₀ :
+    Eq (α :=
+      (fun (x_scmdb0 : CategoryTheory.ObjectProperty.FullSubcategory Finite) ↦
+          CategoryTheory.ObjectProperty.Full`
+
+render err: 
+
+check err: Application type mismatch: The argument
+  x_scmdb9
+has type
+  (x₁.obj x₃).obj × (x₁.obj x₄).obj
+of sort `Type w` but is expected to have type
+  Type ?u.359
+of sort `Type (?u.359 + 1)` in the application
+  @Prod.fst x_scmdb9
+
+```lean
+@[simp]
+lemma fiberPullbackEquiv_symm_snd_apply {X A B : C} {f : A ⟶ X} {g : B ⟶ X}
+    (a : F.obj A) (b : F.obj B) (h : F.map f a = F.map g b) :
+    F.map (pullback.snd f g) ((fiberPullbackEquiv F f g).symm ⟨(a, b), h⟩) = b := by
+  simp only [fiberPullbackEquiv, Functor.comp_map, Iso.toEquiv_symm_fun]
+  change ((Types.pullbackIsoPullback _ _).inv ≫ _ ≫
+    (F ⋙ FintypeCat.incl).map (pullback.snd f g)) _ = _
+  erw [PreservesPullback.iso_inv_snd, Types.pullbackIsoPullback_inv_snd]
+  rfl
+```
+
+## row 122989 `List.pairwise_disjoint_of_coe_toFinset_pairwiseDisjoint` — Mathlib.Data.Finset.Pairwise:89 check=elab_error raw=elab_error tags=[]
+
+capture hits: [('Disjoint', 'Disjoint', 'List.Disjoint')]
+
+stmt render [alpha, L0]: `{x₀ : Type u_5} {x₁ : Type u_6}
+  [PartialOrder x₀] [OrderBot x₀] [DecidableEq x₁] {x₂ : List x₁} {x₃ : x₁ → x₀}
+  (h₀ : Set.PairwiseDisjoint (↑(List.toFinset x₂)) x₃) (h₁ : List.Nodup x₂) :
+  List.Pairwise (Function.onFun Disjoint x₃) x₂`
+
+render err: 
+
+check err: Application type mismatch: The argument
+  x₃
+has type
+  x₁ → x₀
+but is expected to have type
+  x₁ → List ?m.14
+in the application
+  Disjoint on x₃
+
+```lean
+theorem pairwise_disjoint_of_coe_toFinset_pairwiseDisjoint {α ι} [PartialOrder α] [OrderBot α]
+    [DecidableEq ι] {l : List ι} {f : ι → α} (hl : (l.toFinset : Set ι).PairwiseDisjoint f)
+    (hn : l.Nodup) : l.Pairwise (_root_.Disjoint on f) :=
+  pairwise_of_coe_toFinset_pairwise hl hn
+```
+
+# anon_binder(heuristic: (_ : P) before the colon): 101 rows in pool, 6 read
+
+## row 83236 `Finite.false` — Mathlib.Data.Finite.Defs:162 check=elab_error raw=elab_error tags=[]
+
+stmt render [alpha, L0]: `{x₀ : Sort u_1} [Infinite x₀] : Finite x₀ → False`
+
+render err: 
+
+check err: failed to synthesize instance of type class
+  Finite x₀
+
+Hint: Type class instance resolution failures can be inspected with the `set_option trace.Meta.synthInstance true` command.
+
+```lean
+protected theorem Finite.false [Infinite α] (_ : Finite α) : False :=
+  not_finite α
+```
+
+## row 238505 `isArtinian_of_submodule_of_artinian` — Mathlib.RingTheory.Artinian.Module:365 check=elab_error raw=elab_error tags=[]
+
+stmt render [alpha, L0]: `(x₀ : Type u_1) (x₁ : Type u_2) [Semiring x₀]
+  [AddCommMonoid x₁] [Module x₀ x₁] (x₂ : Submodule x₀ x₁) : IsArtinian x₀ x₁ → IsArtinian x₀ ↥x₂`
+
+render err: 
+
+check err: failed to synthesize instance of type class
+  IsArtinian x₀ x₁ → IsArtinian x₀ ↥x₂
+
+Hint: Type class instance resolution failures can be inspected with the `set_option trace.Meta.synthInstance true` command.
+
+```lean
+theorem isArtinian_of_submodule_of_artinian (R M) [Semiring R] [AddCommMonoid M] [Module R M]
+    (N : Submodule R M) (_ : IsArtinian R M) : IsArtinian R N := inferInstance
+```
+
+## row 225559 `alexandrovDiscrete_iSup` — Mathlib.Topology.AlexandrovDiscrete:136 check=elab_error raw=elab_error tags=[]
+
+stmt render [alpha, L1]: `{x₀ : Sort u_1} {x₁ : Type u_3} {x₂ : x₀ → TopologicalSpace x₁} :
+  (∀ (x₃ : x₀), @AlexandrovDiscrete x₁ (x₂ x₃)) →
+    @AlexandrovDiscrete x₁ (⨆ (x_scmdb0 : x₀), x₂ x_scmdb0)`
+
+render err: 
+
+check err: failed to synthesize instance of type class
+  AlexandrovDiscrete x₁
+
+Hint: Type class instance resolution failures can be inspected with the `set_option trace.Meta.synthInstance true` command.
+
+```lean
+lemma alexandrovDiscrete_iSup {t : ι → TopologicalSpace α} (_ : ∀ i, @AlexandrovDiscrete α (t i)) :
+    @AlexandrovDiscrete α (⨆ i, t i) :=
+  @AlexandrovDiscrete.mk α (⨆ i, t i)
+    fun _S hS ↦ isOpen_iSup_iff.2
+      fun i ↦ @isOpen_sInter _ (t i) _ _
+        fun _s hs ↦ isOpen_iSup_iff.1 (hS _ hs) _
+```
+
+## row 219468 `WfDvdMonoid.of_wfDvdMonoid_associates` — Mathlib.RingTheory.UniqueFactorizationDomain.Basic:44 check=elab_error raw=elab_error tags=[]
+
+stmt render [alpha, L0]: `{x₀ : Type u_1} [CommMonoidWithZero x₀] :
+  WfDvdMonoid (Associates x₀) → WfDvdMonoid x₀`
+
+render err: 
+
+check err: Invalid `⟨...⟩` notation: The expected type
+  WfDvdMonoid (Associates x₀) → WfDvdMonoid x₀
+is not an inductive type
+
+Note: This notation can only be used when the expected type is an inductive type with a single constructor
+
+```lean
+theorem of_wfDvdMonoid_associates (_ : WfDvdMonoid (Associates α)) : WfDvdMonoid α :=
+  ⟨(mk_surjective.wellFounded_iff mk_dvdNotUnit_mk_iff.symm).2 wellFounded_dvdNotUnit⟩
+```
+
+## row 48725 `CategoryTheory.ShortComplex.ShortExact.mk'` — Mathlib.Algebra.Homology.ShortComplex.ShortExact:42 check=elab_error raw=elab_error tags=[]
+
+stmt render [alpha_univ, L0]: `{x₀ : Type u_1} [CategoryTheory.Category x₀]
+  [CategoryTheory.Limits.HasZeroMorphisms x₀] {x₁ : CategoryTheory.ShortComplex x₀}
+  (h₀ : CategoryTheory.ShortComplex.Exact x₁) :
+  CategoryTheory.Mono (CategoryTheory.ShortComplex.f x₁) →
+    CategoryTheory.Epi (CategoryTheory.ShortComplex.g x₁) →
+      CategoryTheory.ShortComplex.ShortExact x₁`
+
+render err: 
+
+check err: invalid {...} notation, expected type is not of the form (C ...)
+  Mono x₁.f → Epi x₁.g → x₁.ShortExact
+
+```lean
+lemma ShortExact.mk' (h : S.Exact) (_ : Mono S.f) (_ : Epi S.g) : S.ShortExact where
+  exact := h
+```
+
+## row 125775 `Mathlib.Tactic.Ring.Common.nsmul_congr` — Mathlib.Tactic.Ring.Common:1194 check=elab_error raw=elab_error tags=[]
+
+stmt render [alpha, L0]: `{x₀ : Type u_1} [CommSemiring x₀] {x₁ x₂ x₃ : x₀}
+  {x₄ x₅ : ℕ} : x₄ = x₅ → x₁ = x₂ → x₅ • x₂ = x₃ → x₄ • x₁ = x₃`
+
+render err: 
+
+check err: Tactic `rfl` failed: Expected the goal to be a binary relation
+
+Hint: Reflexivity tactics can only be used on goals of the form `x ~ x` or `R x x`
+
+x₀ : Type u_1
+inst✝ : CommSemiring x₀
+x₁ x₂ x₃ : x₀
+x₄ x₅ : ℕ
+⊢ x₄ = x₅ → x₁ = x₂ → x₅ • x₂ = x₃ → x₄ • x₁ = x₃
+
+```lean
+theorem nsmul_congr {a a' : ℕ} (_ : (a : ℕ) = a') (_ : b = b') (_ : a' • b' = c) :
+    (a • (b : R)) = c := by
+  subst_vars; rfl
+```
+
+# adaptation_note: 66 rows in pool, 6 read
+
+## row 90935 `FirstOrder.Language.DirectLimit.le_partialEquivLimit` — Mathlib.ModelTheory.PartialEquiv:358 check=elab_error raw=elab_error tags=[]
+
+stmt render [alpha_univ, L0]: `{x₀ : FirstOrder.Language}
+  {x₁ : Type w} {x₂ : Type w'} [FirstOrder.Language.Structure x₀ x₁]
+  [FirstOrder.Language.Structure x₀ x₂] {x₃ : Type u_1} [Preorder x₃] [Nonempty x₃]
+  [IsDirectedOrder x₃] (x₄ : x₃ →o FirstOrder.Language.PartialEquiv x₀ x₁ x₂) (x₅ : x₃) :
+  x₄ x₅ ≤ FirstOrder.Language.DirectLimit.partialEquivLimit x₄`
+
+render err: 
+
+check err: Adaptation notes must be followed by a /-- comment -/
+
+```lean
+set_option backward.isDefEq.respectTransparency false in
+theorem le_partialEquivLimit (i : ι) : S i ≤ partialEquivLimit S :=
+  ⟨le_iSup (f := fun i ↦ (S i).dom) _, by
+    #adaptation_note /-- https://github.com/leanprover/lean4/pull/5020
+    these two `simp` calls cannot be combined. -/
+    simp only [partialEquivLimit_comp_inclusion]
+    simp only [cod_partialEquivLimit, ← Embedding.comp_assoc,
+      subtype_comp_inclusion]⟩
+```
+
+## row 211834 `TopologicalSpace.IsTopologicalBasis.compacts` — Mathlib.Topology.Sets.VietorisTopology:469 check=elab_error raw=elab_error tags=[]
+
+stmt render [alpha, L0]: `{x₀ : Type u_1} [TopologicalSpace x₀]
+  {x₁ : Set (Set x₀)} (h₀ : TopologicalSpace.IsTopologicalBasis x₁) :
+  TopologicalSpace.IsTopologicalBasis
+    ((fun (x₂ : Set (Set x₀)) ↦
+        {x₃ : TopologicalSpace.Compacts x₀ | ↑x₃ ⊆ ⋃₀ x₂ ∧ ∀ x₄ ∈ x₂, Set.Nonempty (↑x₃ ∩ x₄)}) ''
+      {x₅ : Set (Set x₀) | Set.Finite x₅ ∧ x₅ ⊆ x₁})`
+
+render err: 
+
+check err: Adaptation notes must be followed by a /-- comment -/
+
+```lean
+/-- Given a basis `B` on a topological space `α`, the topology of `Compacts α` has a basis
+consisting of sets of the form `{K | K ⊆ U₁ ∪ … ∪ Uₙ, K ∩ U₁ ≠ ∅, …, K ∩ Uₙ ≠ ∅}`, where
+`U₁, …, Uₙ ∈ B`. -/
+theorem _root_.TopologicalSpace.IsTopologicalBasis.compacts
+    {B : Set (Set α)} (hB : IsTopologicalBasis B) :
+    IsTopologicalBasis <|
+      (fun u => {K : Compacts α | ↑K ⊆ ⋃₀ u ∧ ∀ U ∈ u, (↑K ∩ U).Nonempty}) ''
+      {u | u.Finite ∧ u ⊆ B} := by
+  refine hB.vietoris.isInducing isEmbedding_coe.isInducing
+    |>.isTopologicalBasis_of_exists_subset ?_ ?_ <;> simp_rw [forall_mem_image]
+  · intro u ⟨hu, huB⟩
+    simp_rw [ofPred_and, ofPred_forall]
+    exact .inter
+      (isOpen_subsets_of_isOpen <| isOpen_sUnion fun U hU => hB.isOpen <| huB hU)
+      (hu.isOpen_biInter fun U hU => isOpen_inter_nonempty_of_isOpen <| hB.isOpen <| huB hU)
+  · intro ⟨V, u⟩ ⟨hV, hu, huB, huV⟩ K ⟨hKV, hKu⟩
+    dsimp only at *
+    obtain ⟨w, hwB, hwV⟩ := hB.open_eq_sUnion hV
+    rw [hwV] at hKV
+    replace hwV := hwV.symm.subset
+    wlog hwK : ∀ W ∈ w, ((K : Set α) ∩ W).Nonempty generalizing w
+    · refine this {W ∈ w | (↑K ∩ W).Nonempty} (fun x hx => ?_) (by grind) (by grind) (by grind)
+      obtain ⟨W, hWw, hxW⟩ := mem_sUnion.mp (hKV hx)
+      exact mem_sUnion_of_mem hxW ⟨hWw, x, hx, hxW⟩
+    wlog hw : w.Finite generalizing w
+    · rw [sUnion_eq_biUnion] at hKV
+      obtain ⟨w', _⟩ := K.isCompact.elim_finite_subcover_image (fun W hW => hB.isOpen (hwB hW)) hKV
+      apply this w' <;> grind [sUnion_eq_biUnion]
+    wlog huw : u ⊆ w generalizing w
+    · apply this (u ∪ w) <;> grind [sUnion_union, Finite
+```
+
+## row 199311 `SimpleGraph.spanningCoe_induce_top` — Mathlib.Combinatorics.SimpleGraph.Subgraph:1185 check=elab_error raw=elab_error tags=[]
+
+stmt render [alpha, L1]: `{x₀ : Type u} {x₁ : SimpleGraph x₀} (x₂ : Set x₀) :
+  SimpleGraph.Subgraph.spanningCoe (G := x₁) (SimpleGraph.Subgraph.induce ⊤ x₂) =
+    SimpleGraph.spanningCoe (s := x₂) (SimpleGraph.induce x₂ x₁)`
+
+render err: 
+
+check err: Adaptation notes must be followed by a /-- comment -/
+
+```lean
+lemma _root_.SimpleGraph.spanningCoe_induce_top (s : Set V) :
+    ((⊤ : G.Subgraph).induce s).spanningCoe = (G.induce s).spanningCoe := by
+  #adaptation_note /-- Before https://github.com/leanprover/lean4/pull/13166
+  (replacing grind's canonicalizer with a type-directed normalizer), `grind` closed this goal.
+  It is not yet clear whether this is due to defeq abuse in Mathlib or a problem in the new
+  canonicalizer; a minimization would help. The original proof was:
+  `grind [induce_eq_coe_induce_top, Subgraph.spanningCoe_coe]` -/
+  rw [induce_eq_coe_induce_top]
+  exact (Subgraph.spanningCoe_coe _).symm
+```
+
+## row 57440 `CochainComplex.mappingCocone.δ_descCochain` — Mathlib.Algebra.Homology.HomotopyCategory.MappingCocone:142 check=elab_error raw=elab_error tags=[]
+
+stmt render [alpha_univ, L0]: `{x₀ : Type u_1} [CategoryTheory.Category x₀]
+  [CategoryTheory.Preadditive x₀] {x₁ x₂ : CochainComplex x₀ ℤ} (x₃ : x₁ ⟶ x₂)
+  [HomologicalComplex.HasHomotopyCofiber x₃] {x₄ : CochainComplex x₀ ℤ} {x₅ x₆ : ℤ}
+  (x₇ : CochainComplex.HomComplex.Cochain x₁ x₄ x₆)
+  (x₈ : CochainComplex.HomComplex.Cochain x₂ x₄ x₅) (h₀ : x₆ + 1 = x₅) (x₉ : ℤ) (h₁ : x₅ + 1 = x₉) :
+  CochainComplex.HomComplex.δ x₆ x₅ (CochainComplex.mappingCocone.descCochain x₃ x₇ x₈ h₀) =
+    CochainComplex.HomComplex.Cochain.comp
+        (CochainComplex.HomComplex.Cochain.ofHom (CochainComplex.mappingCocone.fst x₃))
+        (Cochai`
+
+render err: 
+
+check err: Adaptation notes must be followed by a /-- comment -/
+
+```lean
+set_option backward.defeqAttrib.useBackward true in
+set_option backward.isDefEq.respectTransparency false in
+lemma δ_descCochain (n' : ℤ) (hn' : n + 1 = n') :
+    δ m n (descCochain φ α β h) =
+      (Cochain.ofHom (fst φ)).comp
+        (δ m n α + m.negOnePow • (Cochain.ofHom φ).comp β (zero_add n)) (zero_add n) +
+      (snd φ).comp (δ n n' β) (by lia) := by
+  dsimp [descCochain, fst, snd, mappingCocone]
+  ext p q hpq
+  subst h
+  obtain rfl : n' = m + 2 := by lia
+  simp [Cochain.δ_leftShift _ (-1) _ (m + 1) _ (m + 2) (by lia),
+    mappingCone.δ_descCochain (m := m) (n := m + 1) _ _ _ _ (m + 2) (by lia),
+    Cochain.leftShift_v (n := 1) _ _ _ _ p p _ (p + -1) (by lia),
+    Cochain.leftShift_v (n := m + 2) _ (-1) _ _ _ q _ (p + -1) (by lia),
+    Cochain.leftShift_v _ _ _ _ _ _ _ _ (add_zero (p + -1)),
+    Cochain.comp_v (n₁ := 1) _ _ _ (p + -1) p _ (by lia) hpq,
+    Cochain.comp_v (n₂ := m + 2) _ _ _ p (p + -1) q rfl (by lia),
+    smul_smul, Int.negOnePow_add, Int.negOnePow_even 2 ⟨1, rfl⟩]
+  #adaptation_note /-- Before https://github.com/leanprover/lean4/pull/13166
+  (replacing grind's canonicalizer with a type-directed normalizer), `grind` closed this goal.
+  It is not yet clear whether this is due to defeq abuse in Mathlib or a problem in the new
+  canonicalizer; a minimization would help. The original proof was: `grind` -/
+  abel
+```
+
+## row 237939 `intervalIntegral.intervalIntegrable_cpow'` — Mathlib.Analysis.SpecialFunctions.Integrability.Basic:135 check=elab_error raw=elab_error tags=[]
+
+stmt render [alpha, L1]: `{x₀ x₁ : ℝ} {x₂ : ℂ} (h₀ : -1 < Complex.re x₂) :
+  IntervalIntegrable (ε := ℂ) (fun (x₃ : ℝ) ↦ ↑x₃ ^ x₂) MeasureTheory.MeasureSpace.volume x₀ x₁`
+
+render err: 
+
+check err: Adaptation notes must be followed by a /-- comment -/
+
+```lean
+/-- See `intervalIntegrable_cpow` for a version applying to any locally finite measure, but with a
+stronger hypothesis on `r`. -/
+theorem intervalIntegrable_cpow' {r : ℂ} (h : -1 < r.re) :
+    IntervalIntegrable (fun x : ℝ => (x : ℂ) ^ r) volume a b := by
+  suffices ∀ c : ℝ, IntervalIntegrable (fun x => (x : ℂ) ^ r) volume 0 c by
+    exact IntervalIntegrable.trans (this a).symm (this b)
+  have : ∀ c : ℝ, 0 ≤ c → IntervalIntegrable (fun x => (x : ℂ) ^ r) volume 0 c := by
+    intro c hc
+    rw [← IntervalIntegrable.intervalIntegrable_norm_iff]
+    · rw [intervalIntegrable_iff]
+      apply IntegrableOn.congr_fun
+      · rw [← intervalIntegrable_iff]; exact intervalIntegral.intervalIntegrable_rpow' h
+      · intro x hx
+        rw [uIoc_of_le hc] at hx
+        dsimp only
+        rw [Complex.norm_cpow_eq_rpow_re_of_pos hx.1]
+      · exact measurableSet_uIoc
+    · refine ContinuousOn.aestronglyMeasurable ?_ measurableSet_uIoc
+      refine continuousOn_of_forall_continuousAt fun x hx => ?_
+      rw [uIoc_of_le hc] at hx
+      refine (continuousAt_cpow_const (Or.inl ?_)).comp Complex.continuous_ofReal.continuousAt
+      rw [Complex.ofReal_re]
+      exact hx.1
+  intro c; rcases le_total 0 c with (hc | hc)
+  · exact this c hc
+  · rw [IntervalIntegrable.iff_comp_neg, neg_zero]
+    have m := (this (-c) (by linarith)).const_mul (Complex.exp (π * Complex.I * r))
+    rw [intervalIntegrable_iff, uIoc_of_le (by linarith : 0 ≤ -c)] at m ⊢
+    refine m.congr_fun (fun x hx => ?_) measurableSet_Ioc
+    #adaptation_note /-- 2026-05-17(kmill) added `dsimp only` because a slightly different
+    ins
+```
+
+## row 12741 `AlgebraicGeometry.Scheme.Hom.normalization.hom_ext` — Mathlib.AlgebraicGeometry.Normalization:437 check=elab_error raw=elab_error tags=[]
+
+stmt render [alpha_univ, L0]: `{x₀ x₁ : AlgebraicGeometry.Scheme}
+  (x₂ : x₀ ⟶ x₁) [AlgebraicGeometry.QuasiCompact x₂] [AlgebraicGeometry.QuasiSeparated x₂]
+  {x₃ : AlgebraicGeometry.Scheme} (x₄ x₅ : AlgebraicGeometry.Scheme.Hom.normalization x₂ ⟶ x₃)
+  (x₆ : x₃ ⟶ x₁) [AlgebraicGeometry.IsAffineHom x₆]
+  (h₀ :
+    AlgebraicGeometry.Scheme.Hom.toNormalization x₂ ≫ x₄ =
+      AlgebraicGeometry.Scheme.Hom.toNormalization x₂ ≫ x₅)
+  (h₁ : x₄ ≫ x₆ = AlgebraicGeometry.Scheme.Hom.fromNormalization x₂)
+  (h₂ : x₅ ≫ x₆ = AlgebraicGeometry.Scheme.Hom.fromNormalization x₂) : x₄ = x₅`
+
+render err: 
+
+check err: Adaptation notes must be followed by a /-- comment -/
+
+```lean
+set_option backward.isDefEq.respectTransparency false in
+/-- The uniqueness part of the universal property for relative normalization.
+Suppose `f : X ⟶ Y` is qcqs and factors into `X ⟶ T ⟶ Y` with `T ⟶ Y` affine, then
+there is at most one map `f.normalization ⟶ T` that commutes with them. -/
+lemma normalization.hom_ext (f₁ f₂ : f.normalization ⟶ T) (g : T ⟶ Y) [IsAffineHom g]
+    (H₁ : f.toNormalization ≫ f₁ = f.toNormalization ≫ f₂)
+    (hf₁ : f₁ ≫ g = f.fromNormalization) (hf₂ : f₂ ≫ g = f.fromNormalization) : f₁ = f₂ := by
+  apply f.normalizationOpenCover.hom_ext _ _ fun U ↦ ?_
+  let := (f.app U.1).hom.toAlgebra
+  have : IsAffineHom f₁ := have : IsAffineHom (f₁ ≫ g) := hf₁ ▸ inferInstance; .of_comp _ g
+  have : IsAffineHom f₂ := have : IsAffineHom (f₂ ≫ g) := hf₂ ▸ inferInstance; .of_comp _ g
+  let f₀ := toNormalization f ≫ f₁
+  have hf₀ : f₀ = toNormalization f ≫ f₂ := H₁
+  refine eq_of_SpecMap_comp_eq_of_isAffineOpen
+    (CommRingCat.ofHom (integralClosure Γ(Y, U.1) Γ(X, f ⁻¹ᵁ U.1)).val.toRingHom)
+    Subtype.val_injective _ (U.2.preimage g) ?_ ?_ ?_
+  · simp only [← Scheme.Hom.comp_preimage, Category.assoc, hf₁, ι_fromNormalization]; simp
+  · simp only [← Scheme.Hom.comp_preimage, Category.assoc, hf₂, ι_fromNormalization]; simp
+  · have h₁ : f ⁻¹ᵁ U.1 ≤ f₀ ⁻¹ᵁ g ⁻¹ᵁ U.1 := by
+      simp only [← Scheme.Hom.comp_preimage, f₀, Category.assoc,
+        hf₁, toNormalization_fromNormalization]; rfl
+    have h₁' : f ⁻¹ᵁ U.1 = toNormalization f ⁻¹ᵁ f₂ ⁻¹ᵁ g ⁻¹ᵁ U.1 := by
+      simp only [← Scheme.Hom.comp_preimage, hf₂, toNormalization_fromNormalization]
+    have h₂ : fromNorm
+```
+
+# rename_broken(raw accepted): 91 rows in pool, 6 read
+
+## row 102834 `Ideal.iSup_primaryComponent_eq_top` — Mathlib.Algebra.Module.Torsion.PrimaryComponent:140 check=elab_error raw=alpha tags=[]
+
+stmt render [alpha, L0]: `{x₀ : Type u_1} {x₁ : Type u_2} [CommRing x₀]
+  [AddCommGroup x₁] [Module x₀ x₁] [IsDedekindDomain x₀] (h₀ : Module.IsTorsion x₀ x₁) :
+  ⨆ (x₂ : IsDedekindDomain.HeightOneSpectrum x₀),
+      Ideal.primaryComponent x₁ (IsDedekindDomain.HeightOneSpectrum.asIdeal x₂) =
+    ⊤`
+
+render err: 
+
+check err: Invalid argument name `x₃` for function
+
+Hint: Perhaps you meant one of the following parameter names:
+  • `x`: x₃̵
+
+```lean
+theorem iSup_primaryComponent_eq_top (h : IsTorsion A M) :
+    ⨆ P : HeightOneSpectrum A, primaryComponent M (P : Ideal A) = ⊤ := by
+  rw [eq_top_iff']
+  intro x
+  obtain ⟨⟨a : A, ha : a ∈ A⁰⟩, hmem : a • x = 0⟩ := h (x := x)
+  replace hmem : x ∈ torsionBySet A M (span {a}) := by
+    simp_all [← torsionBySet_eq_torsionBySet_span {a}]
+  have ha0 : span {a} ≠ ⊥ := by simpa using nonZeroDivisors.ne_zero ha
+  rw [← iInf_maxPowDividing_eq ha0] at hmem
+  let : Fintype (mulSupport fun v : HeightOneSpectrum A => v.maxPowDividing (span {a})) :=
+    Finite.fintype (hasFiniteMulSupport ha0)
+  let S := (mulSupport fun v : HeightOneSpectrum A => v.maxPowDividing (span {a})).toFinset
+  have : (⨅ i : HeightOneSpectrum A, i.maxPowDividing (span {a})) =
+      (⨅ i ∈ S, i.maxPowDividing (span {a})) := by
+    ext x
+    constructor
+    · aesop
+    · simp only [mem_iInf]
+      intro h i
+      by_cases htop : i.maxPowDividing (span {a}) = ⊤ <;> simp_all [S]
+  have hPairwise : (S : Set (HeightOneSpectrum _)).Pairwise
+      fun i j ↦ i.maxPowDividing (span {a}) ⊔ j.maxPowDividing (span {a}) = ⊤ :=
+    fun r hr s hs hrs ↦ (isCoprime_pow_of_ne _ _ hrs _ _).sup_eq
+  rw [this, ← iSup_torsionBySet_ideal_eq_torsionBySet_iInf hPairwise] at hmem
+  revert x
+  rw [← SetLike.le_def]
+  refine iSup_mono (fun P x hxmem ↦ ?_)
+  by_cases hPS : P ∈ S
+  · simp_all only [mem_nonZeroDivisors_iff_ne_zero, ne_eq, mem_toFinset, mem_mulSupport,
+      one_eq_top, primaryComponent_mem, mem_torsionBySet_iff, SetLike.coe_sort_coe,
+      Subtype.forall, iSup_pos, S]
+    exact ⟨(Associates.mk P.asIdeal).count (Associates.mk (s
+```
+
+## row 66409 `ContinuousMap.continuous_mkD_restrict_of_uncurry` — Mathlib.Topology.CompactOpen:516 check=elab_error raw=alpha tags=[]
+
+stmt render [alpha, L0]: `{x₀ : Type u_2} {x₁ : Type u_3}
+  {x₂ : Type u_5} [TopologicalSpace x₀] [TopologicalSpace x₁] [TopologicalSpace x₂] {x₃ : Set x₀}
+  (x₄ : x₂ → x₀ → x₁) (x₅ : C(↑x₃, x₁)) (h₀ : ContinuousOn (Function.uncurry x₄) (Set.univ ×ˢ x₃)) :
+  Continuous fun (x₆ : x₂) ↦ ContinuousMap.mkD (Set.domRestrict x₃ (x₄ x₆)) x₅`
+
+render err: 
+
+check err: Unknown identifier `x₇`
+
+```lean
+open Set in
+lemma continuous_mkD_restrict_of_uncurry {t : Set X}
+    (f : T → X → Y) (g : C(t, Y)) (f_cont : ContinuousOn (Function.uncurry f) (univ ×ˢ t)) :
+    Continuous (fun x ↦ mkD (t.domRestrict (f x)) g) := by
+  have (x : _) : ContinuousOn (f x) t :=
+    f_cont.comp (Continuous.prodMk_right x).continuousOn fun _ hz ↦ ⟨trivial, hz⟩
+  refine continuous_of_continuous_uncurry _ ?_
+  conv in mkD _ _ => rw [mkD_of_continuousOn (this x)]
+  exact f_cont.comp_continuous (.prodMap continuous_id continuous_subtype_val)
+    fun xz ↦ ⟨trivial, xz.2.2⟩
+```
+
+## row 111643 `IsNilpotent.isUnit_quotient_mk_iff` — Mathlib.RingTheory.Ideal.Quotient.Nilpotent:53 check=elab_error raw=alpha tags=[]
+
+stmt render [alpha, L0]: `{x₀ : Type u_2} [CommRing x₀] {x₁ : Ideal x₀}
+  (h₀ : IsNilpotent x₁) {x₂ : x₀} : IsUnit ((Ideal.Quotient.mk x₁) x₂) ↔ IsUnit x₂`
+
+render err: 
+
+check err: Unknown identifier `x₁`
+
+```lean
+theorem IsNilpotent.isUnit_quotient_mk_iff {R : Type*} [CommRing R] {I : Ideal R}
+    (hI : IsNilpotent I) {x : R} : IsUnit (Ideal.Quotient.mk I x) ↔ IsUnit x := by
+  refine ⟨?_, fun h => h.map <| Ideal.Quotient.mk I⟩
+  revert x
+  apply Ideal.IsNilpotent.induction_on (S := R) I hI <;> clear hI I
+  swap
+  · introv e h₁ h₂ h₃
+    apply h₁
+    apply h₂
+    exact
+      h₃.map
+        ((DoubleQuot.quotQuotEquivQuotSup I J).trans
+              (Ideal.quotEquivOfEq (sup_eq_right.mpr e))).symm.toRingHom
+  · introv e H
+    obtain ⟨y, hy⟩ := Ideal.Quotient.mk_surjective (↑H.unit⁻¹ : S ⧸ I)
+    have : Ideal.Quotient.mk I (x * y) = Ideal.Quotient.mk I 1 := by
+      rw [map_one, map_mul, hy, IsUnit.mul_val_inv]
+    rw [Ideal.Quotient.eq] at this
+    have : (x * y - 1) ^ 2 = 0 := by
+      rw [← Ideal.mem_bot, ← e]
+      exact Ideal.pow_mem_pow this _
+    have : x * (y * (2 - x * y)) = 1 := by
+      rw [eq_comm, ← sub_eq_zero, ← this]
+      ring
+    exact .of_mul_eq_one _ this
+```
+
+## row 146060 `MonovaryOn.sum_smul_comp_perm_le_sum_smul` — Mathlib.Algebra.Order.Rearrangement:68 check=elab_error raw=exact tags=[]
+
+stmt render [alpha, L0]: `{x₀ : Type u_1} {x₁ : Type u_2}
+  {x₂ : Type u_3} [Semiring x₁] [LinearOrder x₁] [IsStrictOrderedRing x₁] [ExistsAddOfLE x₁]
+  [AddCommMonoid x₂] [LinearOrder x₂] [IsOrderedCancelAddMonoid x₂] [Module x₁ x₂]
+  [PosSMulMono x₁ x₂] {x₃ : Finset x₀} {x₄ : Equiv.Perm x₀} {x₅ : x₀ → x₁} {x₆ : x₀ → x₂}
+  (h₀ : MonovaryOn x₅ x₆ ↑x₃) (h₁ : {x₇ : x₀ | x₄ x₇ ≠ x₇} ⊆ ↑x₃) :
+  ∑ x₈ ∈ x₃, x₅ x₈ • x₆ (x₄ x₈) ≤ ∑ x₉ ∈ x₃, x₅ x₉ • x₆ x₉`
+
+render err: 
+
+check err: Function expected at
+  h₁
+but this term has type
+  x₄ x₁₃ = x₁₁
+
+Note: Expected a function because this term is being applied to the argument
+  fun h₉ ↦ h₈ <| h₉.symm.trans h₁
+
+```lean
+/-- **Rearrangement Inequality**: Pointwise scalar multiplication of `f` and `g` is maximized when
+`f` and `g` monovary together on `s`. Stated by permuting the entries of `g`. -/
+theorem MonovaryOn.sum_smul_comp_perm_le_sum_smul (hfg : MonovaryOn f g s)
+    (hσ : {x | σ x ≠ x} ⊆ s) : ∑ i ∈ s, f i • g (σ i) ≤ ∑ i ∈ s, f i • g i := by
+  classical
+  induction s using induction_on_max_value fun i ↦ toLex (g i, f i) generalizing σ with
+  | empty => simp only [le_rfl, Finset.sum_empty]
+  | insert a s has hamax hind => ?_
+  set τ : Perm ι := σ.trans (swap a (σ a)) with hτ
+  have hτs : {x | τ x ≠ x} ⊆ s := by
+    intro x hx
+    simp only [τ, Ne, Set.mem_ofPred_eq, Equiv.swap_comp_apply] at hx
+    split_ifs at hx with h₁ h₂
+    · obtain rfl | hax := eq_or_ne x a
+      · contradiction
+      · exact mem_of_mem_insert_of_ne (hσ fun h ↦ hax <| h.symm.trans h₁) hax
+    · exact (hx <| σ.injective h₂.symm).elim
+    · exact mem_of_mem_insert_of_ne (hσ hx) (ne_of_apply_ne _ h₂)
+  specialize hind (hfg.subset <| subset_insert _ _) hτs
+  simp_rw [sum_insert has]
+  grw [← hind]
+  obtain hσa | hσa := eq_or_ne a (σ a)
+  · rw [hτ, ← hσa, swap_self, trans_refl]
+  have h1s : σ.symm a ∈ s := by
+    rw [Ne, ← inv_eq_iff_eq] at hσa
+    refine mem_of_mem_insert_of_ne (hσ fun h ↦ hσa ?_) hσa
+    rwa [apply_symm_apply, eq_comm] at h
+  simp only [← s.sum_erase_add _ h1s, add_comm]
+  rw [← add_assoc, ← add_assoc]
+  simp only [hτ, swap_apply_left, Function.comp_apply, Equiv.coe_trans, apply_symm_apply]
+  refine add_le_add (smul_add_smul_le_smul_add_smul' ?_ ?_) (sum_congr rfl fun x hx ↦ ?_).le
+  · specialize
+```
+
+## row 109012 `IsDenseEmbedding.mk'` — Mathlib.Topology.DenseEmbedding:277 check=elab_error raw=alpha tags=[]
+
+stmt render [alpha, L0]: `{x₀ : Type u_1} {x₁ : Type u_2} [TopologicalSpace x₀]
+  [TopologicalSpace x₁] (x₂ : x₀ → x₁) (h₀ : Continuous x₂) (h₁ : DenseRange x₂)
+  (h₂ : Function.Injective x₂)
+  (h₃ : ∀ (x₃ : x₀), ∀ x₄ ∈ 𝓝 x₃, ∃ x₅ ∈ 𝓝 (x₂ x₃), ∀ (x₆ : x₀), x₂ x₆ ∈ x₅ → x₆ ∈ x₄) :
+  IsDenseEmbedding x₂`
+
+render err: 
+
+check err: `h₂` is not a field of structure `IsDenseEmbedding`
+
+```lean
+lemma IsDenseEmbedding.mk' [TopologicalSpace α] [TopologicalSpace β] (e : α → β) (c : Continuous e)
+    (dense : DenseRange e) (injective : Function.Injective e)
+    (H : ∀ (a : α), ∀ s ∈ 𝓝 a, ∃ t ∈ 𝓝 (e a), ∀ b, e b ∈ t → b ∈ s) : IsDenseEmbedding e :=
+  { IsDenseInducing.mk' e c dense H with injective }
+```
+
+## row 82833 `Fin.strictMono_insertNth_iff` — Mathlib.Order.Fin.Tuple:78 check=elab_error raw=exact tags=[]
+
+stmt render [alpha, L0]: `{x₀ : Type u_1} [Preorder x₀] {x₁ : ℕ} (x₂ : Fin (x₁ + 1))
+  (x₃ : x₀) (x₄ : Fin x₁ → x₀) :
+  StrictMono (Fin.insertNth x₂ x₃ x₄) ↔
+    StrictMono x₄ ∧
+      (∀ (x₅ : Fin x₁), Fin.castSucc x₅ < x₂ → x₄ x₅ < x₃) ∧
+        ∀ (x₆ : Fin x₁), x₂ ≤ Fin.castSucc x₆ → x₃ < x₄ x₆`
+
+render err: 
+
+check err: Invalid argument name `x₇` for function
+
+Hint: Perhaps you meant one of the following parameter names:
+  • `a`: x̵₇̵a̲
+  • `b`: x̵₇̵b̲
+
+```lean
+lemma Fin.strictMono_insertNth_iff (q : Fin (n + 1)) (x : α) (f : Fin n → α) :
+    StrictMono (q.insertNth x f) ↔
+      StrictMono f ∧ (∀ i, i.castSucc < q → f i < x) ∧ (∀ i, q ≤ i.castSucc → x < f i) := by
+  refine ⟨fun h ↦ ⟨fun a b hab ↦ ?_, ⟨fun i hlt ↦ ?_, fun i hlt ↦ ?_⟩⟩, ?_⟩
+  · simpa [hab] using h (a := q.succAbove a) (b := q.succAbove b)
+  · have : q.succAbove i < q := by simp [succAbove_of_castSucc_lt, hlt]
+    simpa using h this
+  · have : q < q.succAbove i := by simp [succAbove_of_le_castSucc, hlt, ← le_castSucc_iff]
+    simpa using h this
+  · rintro ⟨h, hlt, hgt⟩ a b hab
+    cases a using succAboveCases q <;> cases b using succAboveCases q
+    · simp at hab
+    · rename_i j
+      have : q ≤ j.castSucc := by simpa [lt_succAbove_iff_le_castSucc] using hab
+      simpa using hgt _ this
+    · rename_i j
+      have : j.castSucc < q := by simpa [succAbove_lt_iff_castSucc_lt] using hab
+      simpa using hlt _ this
+    · simpa using h <| (strictMono_succAbove _).lt_iff_lt.mp hab
+```
+
+# mismatch: 4 rows in pool, 4 read
+
+## row 10360 `Algebra.TensorProduct.comm_toLinearEquiv` — Mathlib.RingTheory.TensorProduct.Maps:383 check=mismatch raw=mismatch tags=[]
+
+capture hits: [('TensorProduct.comm', 'TensorProduct.comm', 'Algebra.TensorProduct.comm')]
+
+stmt render [defeq_inst, L0]: `(x₀ : Type uR) (x₁ : Type uA) (x₂ : Type uB)
+  [CommSemiring x₀] [Semiring x₁] [Algebra x₀ x₁] [Semiring x₂] [Algebra x₀ x₂] :
+  ↑(Algebra.TensorProduct.comm x₀ x₁ x₂) = TensorProduct.comm x₀ x₁ x₂`
+
+render err: 
+
+check err: AlgEquiv.{uR, max uA uB, max uA uB}  ≠  LinearEquiv.{uR, uR, max uA uB, max uA uB} #7 #7 #4.1 #4.1 (RingHom.id.{uR} #7 (Semiring.toNonAssocSemiring.{uR} #7 #4.1)) (RingHom.id.{uR} #7 (Semiring.toNonAssocSemiring.{uR} #7 #4.1))
+
+```lean
+@[simp] theorem comm_toLinearEquiv :
+    (Algebra.TensorProduct.comm R A B).toLinearEquiv = _root_.TensorProduct.comm R A B := rfl
+```
+
+## row 10410 `Algebra.TensorProduct.lid_toLinearEquiv` — Mathlib.RingTheory.TensorProduct.Maps:259 check=mismatch raw=mismatch tags=[]
+
+capture hits: [('TensorProduct.lid', 'TensorProduct.lid', 'Algebra.TensorProduct.lid')]
+
+stmt render [defeq_inst, L0]: `(x₀ : Type uR) (x₁ : Type uA) [CommSemiring x₀]
+  [Semiring x₁] [Algebra x₀ x₁] : ↑(Algebra.TensorProduct.lid x₀ x₁) = TensorProduct.lid x₀ x₁`
+
+render err: 
+
+check err: AlgEquiv.{uR, max uA uR, uA}  ≠  LinearEquiv.{uR, uR, max uA uR, uA} #4 #4 #2.1 #2.1 (RingHom.id.{uR} #4 (Semiring.toNonAssocSemiring.{uR} #4 #2.1)) (RingHom.id.{uR} #4 (Semiring.toNonAssocSemiring.{uR} #4 #2.1))
+
+```lean
+@[simp] theorem lid_toLinearEquiv :
+    (TensorProduct.lid R A).toLinearEquiv = _root_.TensorProduct.lid R A := rfl
+```
+
+## row 3832 `AddMonoidHom.associator_apply` — Mathlib.Algebra.Ring.Associator:115 check=mismatch raw=mismatch tags=[]
+
+capture hits: [('associator', 'associator', 'AddMonoidHom.associator')]
+
+stmt render [alpha, L0]: `{x₀ : Type u_1} [NonUnitalNonAssocRing x₀] (x₁ x₂ x₃ : x₀) :
+  ((AddMonoidHom.associator x₁) x₂) x₃ = associator x₁ x₂ x₃`
+
+render err: 
+
+check err: (AddMonoidHom.instFunLike.{u_1, u_1} #4 #4 ((AddMonoid.toAddZeroClass.{u_1} #4 #3.1.1.1.1).1) ((AddMonoid.toAddZeroClass.{u_1} #4 #3.1.1.1.1).1)).1  ≠  associator.{u_1} #4 #3 #2
+
+```lean
+@[simp]
+theorem associator_apply : associator a b c = _root_.associator a b c := rfl
+```
+
+## row 56833 `Coalgebra.TensorProduct.lid_toLinearEquiv` — Mathlib.RingTheory.Coalgebra.TensorProduct:255 check=mismatch raw=mismatch tags=[]
+
+capture hits: [('TensorProduct.lid', 'TensorProduct.lid', 'Coalgebra.TensorProduct.lid')]
+
+stmt render [alpha, L0]: `{x₀ : Type u_5} {x₁ : Type u_9}
+  [CommSemiring x₀] [AddCommMonoid x₁] [Module x₀ x₁] [Coalgebra x₀ x₁] :
+  CoalgEquiv.toLinearEquiv (Coalgebra.TensorProduct.lid x₀ x₁) = TensorProduct.lid x₀ x₁`
+
+render err: 
+
+check err: CoalgEquiv.toLinearEquiv.{u_5, max u_5 u_9, u_9} #5 #3 (TensorProduct.{u_5, u_5, u_9} #5 #3 #5 #4 #3.1.1 #2 (Semiring.toModule.{u_5} #5 #3.1) #1) #4 (TensorProduct.addCommMonoid.{u_5, u_5, u_9} #5 #3   ≠  TensorProduct.lid.{u_5, u_9}
+
+```lean
+@[simp]
+theorem lid_toLinearEquiv :
+    (Coalgebra.TensorProduct.lid R P) = _root_.TensorProduct.lid R P := rfl
+```
+
+# ofNat_comparator(no_render, mismatch, no diff): 42 rows in pool, 6 read
+
+## row 125365 `Mathlib.Tactic.Algebra.neg_ofNat_smul` — Mathlib.Tactic.Algebra.Lemmas:94 check=no_render raw=None tags=[]
+
+stmt render [mismatch, L6]: `{x₀ : Nat} {x₁ : Type u_3} {x₂ : Type u_4}
+  [inst_scmdb0 : CommRing.{u_3} x₁] [inst_scmdb1 : CommRing.{u_4} x₂]
+  [inst_scmdb2 :
+    @Algebra.{u_3, u_4} x₁ x₂ (@CommRing.toCommSemiring.{u_3} x₁ inst_scmdb0)
+      (@CommSemiring.toSemiring.{u_4} x₂ (@CommRing.toCommSemiring.{u_4} x₂ inst_scmdb1))]
+  {x₃ : x₂} [inst_scmdb3 : Nat.AtLeastTwo x₀] :
+  @Eq.{u_4 + 1} x₂
+    (@HSMul.hSMul.{u_3, u_4, u_4} x₁ x₂ x₂
+      (@instHSMul.{u_3, u_4} x₁ x₂
+        (@Algebra.toSMul.{u_3, u_4} x₁ x₂ (@CommRing.toCommSemiring.{u_3} x₁ inst_scmdb0)
+          (@CommSemiring.toSemiring.{u_4} x₂ (@CommRing.toCommSemi`
+
+render err: (no structural difference found)
+
+check err: 
+
+```lean
+theorem neg_ofNat_smul {R A} [CommRing R] [CommRing A] [Algebra R A] {a : A} [n.AtLeastTwo] :
+    (- ofNat(n) : R) • a = - (ofNat(n)) * a := by
+  simpa [← nat_rawCast_2] using! ofNat_smul
+```
+
+## row 154126 `Nat.ofNat_le_cast` — Mathlib.Data.Nat.Cast.Order.Basic:98 check=no_render raw=None tags=[]
+
+stmt render [mismatch, L6]: `{x₀ : Type u_1} [inst_scmdb0 : AddMonoidWithOne.{u_1} x₀]
+  [inst_scmdb1 : PartialOrder.{u_1} x₀]
+  [@AddLeftMono.{u_1} x₀
+      (@AddSemigroup.toAdd.{u_1} x₀
+        (@AddMonoid.toAddSemigroup.{u_1} x₀ (@AddMonoidWithOne.toAddMonoid.{u_1} x₀ inst_scmdb0)))
+      (@Preorder.toLE.{u_1} x₀ (@PartialOrder.toPreorder.{u_1} x₀ inst_scmdb1))]
+  [@ZeroLEOneClass.{u_1} x₀
+      (@AddZero.toZero.{u_1} x₀
+        (@AddZeroClass.toAddZero.{u_1} x₀
+          (@AddMonoid.toAddZeroClass.{u_1} x₀
+            (@AddMonoidWithOne.toAddMonoid.{u_1} x₀ inst_scmdb0))))
+      (@AddMonoidWithOne.toOne.{u_1} x₀ inst_`
+
+render err: (no structural difference found)
+
+check err: 
+
+```lean
+@[simp]
+theorem ofNat_le_cast : (ofNat(m) : α) ≤ n ↔ (OfNat.ofNat m : ℕ) ≤ n :=
+  cast_le
+```
+
+## row 154127 `Nat.ofNat_lt` — Mathlib.Data.Nat.Cast.Order.Basic:146 check=no_render raw=None tags=[]
+
+stmt render [mismatch, L6]: `{x₀ : Type u_1} [inst_scmdb0 : AddMonoidWithOne.{u_1} x₀]
+  [inst_scmdb1 : PartialOrder.{u_1} x₀]
+  [@AddLeftMono.{u_1} x₀
+      (@AddSemigroup.toAdd.{u_1} x₀
+        (@AddMonoid.toAddSemigroup.{u_1} x₀ (@AddMonoidWithOne.toAddMonoid.{u_1} x₀ inst_scmdb0)))
+      (@Preorder.toLE.{u_1} x₀ (@PartialOrder.toPreorder.{u_1} x₀ inst_scmdb1))]
+  [@ZeroLEOneClass.{u_1} x₀
+      (@AddZero.toZero.{u_1} x₀
+        (@AddZeroClass.toAddZero.{u_1} x₀
+          (@AddMonoid.toAddZeroClass.{u_1} x₀
+            (@AddMonoidWithOne.toAddMonoid.{u_1} x₀ inst_scmdb0))))
+      (@AddMonoidWithOne.toOne.{u_1} x₀ inst_`
+
+render err: (no structural difference found)
+
+check err: 
+
+```lean
+theorem ofNat_lt :
+    (ofNat(m) : α) < (ofNat(n) : α) ↔ (OfNat.ofNat m : ℕ) < OfNat.ofNat n :=
+  cast_lt
+```
+
+## row 127762 `Matrix.map_star_eq_ofNat` — Mathlib.LinearAlgebra.Matrix.ConjTranspose:234 check=no_render raw=None tags=[]
+
+stmt render [mismatch, L6]: `{x₀ : Type u_3} {x₁ : Type v}
+  [inst_scmdb0 : DecidableEq.{u_3 + 1} x₀] [inst_scmdb1 : Semiring.{v} x₁]
+  [inst_scmdb2 :
+    @StarRing.{v} x₁
+      (@NonAssocSemiring.toNonUnitalNonAssocSemiring.{v} x₁
+        (@Semiring.toNonAssocSemiring.{v} x₁ inst_scmdb1))]
+  {x₂ : Matrix.{u_3, u_3, v} x₀ x₀ x₁} {x₃ : Nat} [inst_scmdb3 : Nat.AtLeastTwo x₃] :
+  Iff
+    (@Eq.{max (u_3 + 1) (v + 1)} (Matrix.{u_3, u_3, v} x₀ x₀ x₁)
+      (@Matrix.map.{v, v, u_3, u_3} x₀ x₀ x₁ x₁ x₂
+        (@Star.star.{v} x₁
+          (@InvolutiveStar.toStar.{v} x₁
+            (@StarAddMonoid.toInvolutiveStar.{v} x₁
+         `
+
+render err: (no structural difference found)
+
+check err: 
+
+```lean
+@[simp] theorem map_star_eq_ofNat [DecidableEq n] [Semiring α] [StarRing α] {M : Matrix n n α}
+    {d : ℕ} [d.AtLeastTwo] : M.map star = ofNat(d) ↔ M = OfNat.ofNat d := map_star_eq_natCast
+```
+
+## row 154005 `Nat.not_ofNat_le_one` — Mathlib.Data.Nat.Cast.Order.Basic:126 check=no_render raw=None tags=[]
+
+stmt render [mismatch, L6]: `{x₀ : Type u_1} [inst_scmdb0 : AddMonoidWithOne.{u_1} x₀]
+  [inst_scmdb1 : PartialOrder.{u_1} x₀]
+  [@AddLeftMono.{u_1} x₀
+      (@AddSemigroup.toAdd.{u_1} x₀
+        (@AddMonoid.toAddSemigroup.{u_1} x₀ (@AddMonoidWithOne.toAddMonoid.{u_1} x₀ inst_scmdb0)))
+      (@Preorder.toLE.{u_1} x₀ (@PartialOrder.toPreorder.{u_1} x₀ inst_scmdb1))]
+  [@ZeroLEOneClass.{u_1} x₀
+      (@AddZero.toZero.{u_1} x₀
+        (@AddZeroClass.toAddZero.{u_1} x₀
+          (@AddMonoid.toAddZeroClass.{u_1} x₀
+            (@AddMonoidWithOne.toAddMonoid.{u_1} x₀ inst_scmdb0))))
+      (@AddMonoidWithOne.toOne.{u_1} x₀ inst_`
+
+render err: (no structural difference found)
+
+check err: 
+
+```lean
+@[simp]
+theorem not_ofNat_le_one : ¬(ofNat(n) : α) ≤ 1 :=
+  (cast_le_one.not.trans not_le).mpr AtLeastTwo.one_lt
+```
+
+## row 2136 `AddConstMapClass.map_ofNat'` — Mathlib.Algebra.AddConstMap.Basic:123 check=no_render raw=None tags=[]
+
+stmt render [mismatch, L6]: `{x₀ : Type u_1} {x₁ : Type u_2} {x₂ : Type u_3}
+  [inst_scmdb0 : FunLike.{u_1 + 1, u_2 + 1, u_3 + 1} x₀ x₁ x₂] {x₃ : x₂}
+  [inst_scmdb1 : AddMonoidWithOne.{u_2} x₁] [inst_scmdb2 : AddMonoid.{u_3} x₂]
+  [@AddConstMapClass.{u_1, u_2, u_3} x₀ x₁ x₂
+      (@AddSemigroup.toAdd.{u_2} x₁
+        (@AddMonoid.toAddSemigroup.{u_2} x₁ (@AddMonoidWithOne.toAddMonoid.{u_2} x₁ inst_scmdb1)))
+      (@AddSemigroup.toAdd.{u_3} x₂ (@AddMonoid.toAddSemigroup.{u_3} x₂ inst_scmdb2))
+      (@OfNat.ofNat.{u_2} x₁ (nat_lit 1)
+        (@One.toOfNat1.{u_2} x₁ (@AddMonoidWithOne.toOne.{u_2} x₁ inst_scmdb1)))
+      x₃ in`
+
+render err: (no structural difference found)
+
+check err: 
+
+```lean
+theorem map_ofNat' [AddMonoidWithOne G] [AddMonoid H] [AddConstMapClass F G H 1 b]
+    (f : F) (n : ℕ) [n.AtLeastTwo] :
+    f (ofNat(n)) = f 0 + (ofNat(n) : ℕ) • b :=
+  map_nat' f n
+```
+
+# aux_proof_not_standalone: 107 rows in pool, 6 read
+
+## row 26372 `CategoryTheory.ComposableArrows.Exact.cokerIsoKer_hom_fac` — Mathlib.Algebra.Homology.ExactSequenceFour:193 check=aux_proof_not_standalone raw=aux_proof_not_standalone tags=[]
+
+stmt render [defeq_inst, L1]: `{x₀ : Type u_1}
+  [CategoryTheory.Category.{u_2, u_1} x₀] [CategoryTheory.Preadditive.{u_2, u_1} x₀]
+  [CategoryTheory.Balanced.{u_2, u_1} x₀] {x₁ : ℕ}
+  {x₂ : CategoryTheory.ComposableArrows.{u_2, u_1} x₀ (x₁ + 3)}
+  (h₀ : CategoryTheory.ComposableArrows.Exact x₂) (x₃ : ℕ) (h₁ : x₃ ≤ x₁ := by lia)
+  [CategoryTheory.Limits.HasCokernel (X :=
+      CategoryTheory.Functor.obj x₂
+        ⟨x₃,
+          CategoryTheory.ComposableArrows.map'._proof_6 x₃ (x₃ + 1)
+            (CategoryTheory.ComposableArrows.IsComplex.cokerToKer'._proof_2 (n := x₁) x₃)
+            (CategoryTheory.ComposableArrows.Exact`
+
+render err: 
+
+check err: CategoryTheory.ComposableArrows.Exact.cokerIsoKer_hom_fac._proof_4: (kernel) unknown constant 'CategoryTheory.ComposableArrows.Exact.cokerIsoKer_hom_fac._auto_1'
+
+```lean
+@[reassoc (attr := simp)]
+lemma cokerIsoKer_hom_fac (k : ℕ) (hk : k ≤ n := by lia)
+    [HasCokernel (S.map' k (k + 1))] [HasKernel (S.map' (k + 2) (k + 3))] :
+    cokernel.π _ ≫ (hS.cokerIsoKer k).hom ≫ kernel.ι _ = S.map' (k + 1) (k + 2) :=
+  hS.toIsComplex.cokerToKer_fac k
+```
+
+## row 26512 `CategoryTheory.ComposableArrows.map'_comp` — Mathlib.CategoryTheory.ComposableArrows.Basic:93 check=aux_proof_not_standalone raw=aux_proof_not_standalone tags=[]
+
+stmt render [defeq_inst, L1]: `{x₀ : Type u_1}
+  [CategoryTheory.Category.{v_1, u_1} x₀] {x₁ : ℕ}
+  (x₂ : CategoryTheory.ComposableArrows.{v_1, u_1} x₀ x₁) (x₃ x₄ x₅ : ℕ) (h₀ : x₃ ≤ x₄ := by valid)
+  (h₁ : x₄ ≤ x₅ := by valid) (h₂ : x₅ ≤ x₁ := by valid) :
+  Eq (α :=
+    CategoryTheory.Functor.obj x₂
+        (⟨x₃,
+            CategoryTheory.ComposableArrows.map'._proof_6 x₃ x₅
+              (CategoryTheory.ComposableArrows.map'_comp._proof_7 x₃ x₄ x₅ h₀ h₁) h₂⟩ :
+          Fin (x₁ + 1)) ⟶
+      CategoryTheory.Functor.obj x₂ ⟨x₅, CategoryTheory.ComposableArrows.map'._proof_8 x₅ h₂⟩)
+    (CategoryTheory.ComposableArrows.map' x`
+
+render err: 
+
+check err: CategoryTheory.ComposableArrows.map'_comp._proof_7: (kernel) unknown constant 'CategoryTheory.ComposableArrows.map'_comp._auto_1'
+
+```lean
+lemma map'_comp (i j k : ℕ) (hij : i ≤ j := by valid)
+    (hjk : j ≤ k := by valid) (hk : k ≤ n := by valid) :
+    F.map' i k = F.map' i j ≫ F.map' j k :=
+  F.map_comp _ _
+```
+
+## row 187175 `SSet.stdSimplex.homOfLE_faceSingletonComplIso_inv_eq_facePairComplIso_inv_δ_pred` — Mathlib.AlgebraicTopology.SimplicialSet.StdSimplex:575 check=aux_proof_not_standalone raw=aux_proof_not_standalone tags=[]
+
+stmt render [defeq_inst, L2]: `{x₀ : ℕ}
+  (x₁ x₂ : Fin (HAdd.hAdd.{0, 0, 0} x₀ 3)) (h₀ : LT.lt.{0} x₁ x₂) :
+  Eq.{u + 1}
+    (CategoryTheory.CategoryStruct.comp.{u, u + 1}
+      (SSet.Subcomplex.homOfLE.{u}
+        (SSet.stdSimplex.homOfLE_faceSingletonComplIso_inv_eq_facePairComplIso_inv_δ_pred._proof_2.{u}
+          x₁ x₂))
+      (CategoryTheory.Iso.inv.{u, u + 1} (SSet.stdSimplex.faceSingletonComplIso.{u} x₁)))
+    (CategoryTheory.CategoryStruct.comp.{u, u + 1}
+      (CategoryTheory.Iso.inv.{u, u + 1} (SSet.stdSimplex.facePairComplIso.{u} x₁ x₂ h₀))
+      (CategoryTheory.CosimplicialObject.δ.{u, u + 1} SSet.stdSimplex.{u`
+
+render err: 
+
+check err: SSet.stdSimplex.homOfLE_faceSingletonComplIso_inv_eq_facePairComplIso_inv_δ_pred._proof_2: (kernel) unknown constant '_private.Mathlib.AlgebraicTopology.SimplicialSet.StdSimplex.0.SSet.stdSimplex.homOfLE_faceSingletonComplIso_inv_eq_facePairComplIso_inv_δ_pred._simp_1'
+
+```lean
+@[reassoc]
+lemma homOfLE_faceSingletonComplIso_inv_eq_facePairComplIso_inv_δ_pred {n : ℕ}
+    (i j : Fin (n + 3)) (h : i < j) :
+    Subcomplex.homOfLE (by simp [face_le_face_iff]) ≫
+      (faceSingletonComplIso.{u} i).inv =
+    (facePairComplIso i j h).inv ≫ stdSimplex.δ (j.pred (Fin.ne_zero_of_lt h)) := by
+  simp [← cancel_mono (faceSingletonComplIso i).hom,
+    ← cancel_mono (Subcomplex.ι _), ← cancel_epi (facePairComplIso i j h).hom,
+    facePairComplIso_hom_ι']
+```
+
+## row 46689 `CategoryTheory.Pretriangulated.commShiftIso_opOp_hom_app` — Mathlib.CategoryTheory.Triangulated.Opposite.OpOp:147 check=aux_proof_not_standalone raw=aux_proof_not_standalone tags=[]
+
+stmt render [defeq_inst, L1]: `{x₀ : Type u_1}
+  [CategoryTheory.Category.{v_1, u_1} x₀] [CategoryTheory.HasShift.{v_1, u_1, 0} x₀ ℤ] (x₁ : x₀)
+  (x₂ x₃ : ℤ) (h₀ : x₂ + x₃ = 0 := by lia) :
+  Eq.{v_1 + 1} (α :=
+    CategoryTheory.Functor.obj.{v_1, v_1, u_1, u_1}
+        (CategoryTheory.Functor.comp (CategoryTheory.shiftFunctor x₀ x₂) (CategoryTheory.opOp x₀))
+        x₁ ⟶
+      CategoryTheory.Functor.obj.{v_1, v_1, u_1, u_1}
+        (CategoryTheory.Functor.comp (CategoryTheory.opOp x₀)
+          (@CategoryTheory.shiftFunctor x₀ᵒᵖᵒᵖ _ _ _
+            (@CategoryTheory.Pretriangulated.Opposite.instHasShiftOppositeInt x₀ᵒᵖ _
+   `
+
+render err: 
+
+check err: CategoryTheory.Pretriangulated.commShiftIso_opOp_hom_app._proof_4: (kernel) unknown constant 'CategoryTheory.Pretriangulated.commShiftIso_opOp_hom_app._auto_1'
+
+```lean
+@[reassoc]
+lemma commShiftIso_opOp_hom_app (X : C) (n m : ℤ) (hnm : n + m = 0 := by lia) :
+    ((opOp C).commShiftIso n).hom.app X =
+      ((shiftFunctorOpIso C m n (by lia)).hom.app (op X)).op ≫
+        (shiftFunctorOpIso Cᵒᵖ _ _ hnm).inv.app (op (op X)) :=
+  OpOpCommShift.iso_hom_app ..
+```
+
+## row 96194 `Graph.mk_eq_self` — Mathlib.Combinatorics.Graph.Basic:341 check=aux_proof_not_standalone raw=aux_proof_not_standalone tags=[]
+
+stmt render [alpha, L0]: `{x₀ : Type u_1} {x₁ : Type u_2} (x₂ : Graph x₀ x₁) {x₃ : Set x₁}
+  (h₀ : ∀ (x₄ : x₁), x₄ ∈ x₃ ↔ ∃ (x₅ : x₀) (x₆ : x₀), Graph.IsLink x₂ x₄ x₅ x₆) :
+  { vertexSet := Graph.vertexSet x₂, IsLink := Graph.IsLink x₂, edgeSet := x₃,
+      isLink_symm := Graph.mk_eq_self._proof_2 x₂ h₀,
+      eq_or_eq_of_isLink_of_isLink :=
+        fun (x₇ : x₁) (x₈ x₉ x₁₀ x₁₁ : x₀) (h₁ : Graph.IsLink x₂ x₇ x₈ x₉)
+          (h₂ : Graph.IsLink x₂ x₇ x₁₀ x₁₁) ↦
+        Graph.IsLink.left_eq_or_eq h₁ h₂,
+      edge_mem_iff_exists_isLink := h₀,
+      left_mem_of_isLink := fun (x₁₂ : x₁) (x₁₃ x₁₄ : x₀) ↦ Graph.IsLink.left_m`
+
+render err: 
+
+check err: Graph.mk_eq_self._proof_2: (kernel) unknown constant '_private.Mathlib.Combinatorics.Graph.Basic.0.Graph.mk_eq_self._simp_1'
+
+```lean
+/-- `edgeSet` can be determined using `IsLink`, so the graph constructed from `G.vertexSet` and
+`G.IsLink` using any value for `edgeSet` is equal to `G` itself. -/
+@[simp]
+lemma mk_eq_self (G : Graph α β) {E : Set β} (hE : ∀ e, e ∈ E ↔ ∃ x y, G.IsLink e x y) :
+    Graph.mk V(G) G.IsLink E
+    (by simpa [show E = E(G) by simp [Set.ext_iff, hE, G.edge_mem_iff_exists_isLink]]
+      using G.isLink_symm)
+    (fun _ _ _ _ _ h h' ↦ h.left_eq_or_eq h') hE
+    (fun _ _ _ ↦ IsLink.left_mem) = G := by
+  obtain rfl : E = E(G) := by simp [Set.ext_iff, hE, G.edge_mem_iff_exists_isLink]
+  cases G with | _ _ _ _ _ _ h _ => simp
+```
+
+## row 46483 `CategoryTheory.Pretriangulated.Opposite.UnopUnopCommShift.iso_hom_app` — Mathlib.CategoryTheory.Triangulated.Opposite.OpOp:83 check=aux_proof_not_standalone raw=aux_proof_not_standalone tags=[]
+
+stmt render [defeq_inst, L1]: `{x₀ : Type u_1}
+  [CategoryTheory.Category.{v_1, u_1} x₀] [CategoryTheory.HasShift.{v_1, u_1, 0} x₀ ℤ] (x₁ : x₀ᵒᵖᵒᵖ)
+  (x₂ x₃ : ℤ) (h₀ : x₂ + x₃ = 0 := by lia) :
+  Eq (α :=
+    CategoryTheory.Functor.obj.{v_1, v_1, u_1, u_1}
+        (CategoryTheory.Functor.comp
+          (@CategoryTheory.shiftFunctor x₀ᵒᵖᵒᵖ _ _ _
+            (@CategoryTheory.Pretriangulated.Opposite.instHasShiftOppositeInt x₀ᵒᵖ _
+              (CategoryTheory.Pretriangulated.Opposite.instHasShiftOppositeInt x₀))
+            x₂)
+          (CategoryTheory.unopUnop x₀))
+        x₁ ⟶
+      CategoryTheory.Functor.obj.{v_1, v_1, u_1`
+
+render err: 
+
+check err: CategoryTheory.Pretriangulated.Opposite.UnopUnopCommShift.iso_hom_app._proof_4: (kernel) unknown constant 'CategoryTheory.Pretriangulated.Opposite.UnopUnopCommShift.iso_hom_app._auto_1'
+
+```lean
+@[reassoc]
+lemma iso_hom_app (X : Cᵒᵖᵒᵖ) (n m : ℤ) (hnm : n + m = 0 := by lia) :
+    (iso C n).hom.app X =
+      ((shiftFunctorOpIso Cᵒᵖ n m hnm).hom.app X).unop.unop ≫
+        ((shiftFunctorOpIso C m n (by lia)).inv.app X.unop).unop := by
+  obtain rfl : m = -n := by lia
+  rfl
+```
+

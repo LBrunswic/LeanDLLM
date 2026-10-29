@@ -1,0 +1,1924 @@
+{
+ "123102": {
+  "row": 123102,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {
+   "ys": "x₅",
+   "xs": "x₆",
+   "x": "x₇",
+   "y": "x₈"
+  },
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [
+   "2-4 '[]' -> List.nil  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'| [], x₅ => by simp\\n  | '»",
+   "28-30 '[]' -> List.nil  ['TEXT≠NAME', 'CASE-LABEL?', 'prov=term kind=ident original=False']  ctx=«' => by simp\\n  | x₆, [] => by simp\\n  | x₇ :'»",
+   "46-54 'x₇ :: x₆' -> List.cons  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«', [] => by simp\\n  | x₇ :: x₆, x₈ :: x₅ => by\\n   '»",
+   "56-64 'x₈ :: x₅' -> List.cons  ['TEXT≠NAME', 'CASE-LABEL?', 'prov=term kind=ident original=False']  ctx=«' simp\\n  | x₇ :: x₆, x₈ :: x₅ => by\\n    simp only'»",
+   "214-257 'prod_mul_prod_eq_prod_zipWith_mul_prod_drop' -> List.prod_mul_prod_eq_prod_zipWith_mul_prod_drop  ['prov=auxlocal kind=ident original=True']  ctx=«'      rw [mul_comm, prod_mul_prod_eq_prod_zipWith_mul_prod_drop x₆ x₅]\\n    simp [mu'»"
+  ],
+  "n_premises": 14,
+  "n_premises_unnamed": 12
+ },
+ "1504": {
+  "row": 1504,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {},
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [
+   "_@22  «:=⏎  (zsmul_add_modEq _).trans»"
+  ],
+  "occ_flagged": [
+   "25-30 'trans' -> AddCommGroup.ModEq.trans  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'(zsmul_add_modEq _).trans'»"
+  ],
+  "n_premises": 2,
+  "n_premises_unnamed": 0
+ },
+ "4841": {
+  "row": 4841,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [
+   "u_7"
+  ],
+  "align_problems": [],
+  "renames": {},
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [
+   "3-7 '.rfl' -> Iff.rfl  ['prov=term kind=Lean.Parser.Term.dotIdent original=True']  ctx=«':= .rfl'»"
+  ],
+  "n_premises": 1,
+  "n_premises_unnamed": 0
+ },
+ "214213": {
+  "row": 214213,
+  "status": "refused",
+  "check": "elab_error",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {
+   "f": "x₂",
+   "hf": "h₀"
+  },
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [
+   "35-39 '.imp' -> And.imp  ['prov=term kind=Lean.Parser.Term.dotIdent original=True']  ctx=«'x₂ (fun _ _ _ _ _ ↦ .imp (h₀ ·) (h₀ ·))'»"
+  ],
+  "n_premises": 2,
+  "n_premises_unnamed": 0
+ },
+ "22463": {
+  "row": 22463,
+  "status": "ok",
+  "check": "alpha_univ",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {},
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [],
+  "n_premises": 23,
+  "n_premises_unnamed": 20
+ },
+ "116147": {
+  "row": 116147,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {},
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [],
+  "n_premises": 1,
+  "n_premises_unnamed": 0
+ },
+ "116523": {
+  "row": 116523,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {
+   "k": "x₈",
+   "p": "x₅",
+   "q": "x₆"
+  },
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [
+   "23-24 'ℤ' -> Int  ['TEXT≠NAME', 'prov=term kind=termℤ original=True']  ctx=«'by\\n  have : ∀ (x₈ : ℤ), x₈ ∈ Ioo x₅ x₆ ↔ '»",
+   "23-24 'ℤ' -> Int  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'by\\n  have : ∀ (x₈ : ℤ), x₈ ∈ Ioo x₅ x₆ ↔ '»",
+   "27-65 'x₈ ∈ Ioo x₅ x₆ ↔ x₈ ∈ Finset.Ioo x₅ x₆' -> Iff  ['TEXT≠NAME', 'NAMED-ARG/FIELD-LABEL?', 'prov=term kind=ident original=False']  ctx=«' have : ∀ (x₈ : ℤ), x₈ ∈ Ioo x₅ x₆ ↔ x₈ ∈ Finset.Ioo x₅ x₆ := by simp\\n  simp_r'»",
+   "27-41 'x₈ ∈ Ioo x₅ x₆' -> Membership.mem  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«' have : ∀ (x₈ : ℤ), x₈ ∈ Ioo x₅ x₆ ↔ x₈ ∈ Finset.Ioo x'»",
+   "44-65 'x₈ ∈ Finset.Ioo x₅ x₆' -> Membership.mem  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'), x₈ ∈ Ioo x₅ x₆ ↔ x₈ ∈ Finset.Ioo x₅ x₆ := by simp\\n  simp_r'»",
+   "79-118 'simp_rw [genWeightSpaceChain_def, this]' -> Lean.Meta.Simp.Config.failIfUnchanged  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«' x₅ x₆ := by simp\\n  simp_rw [genWeightSpaceChain_def, this]'»",
+   "79-118 'simp_rw [genWeightSpaceChain_def, this]' -> Bool.false  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«' x₅ x₆ := by simp\\n  simp_rw [genWeightSpaceChain_def, this]'»"
+  ],
+  "n_premises": 16,
+  "n_premises_unnamed": 16
+ },
+ "247141": {
+  "row": 247141,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {
+   "hb": "h₀"
+  },
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [
+   "6-40 'rw [le_div_iff_of_neg h₀, one_mul]' -> Iff.rfl  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by rw [le_div_iff_of_neg h₀, one_mul]'»"
+  ],
+  "n_premises": 5,
+  "n_premises_unnamed": 2
+ },
+ "169734": {
+  "row": 169734,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {},
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [],
+  "n_premises": 9,
+  "n_premises_unnamed": 9
+ },
+ "199870": {
+  "row": 199870,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {
+   "a": "x₆",
+   "h": "h₀"
+  },
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [],
+  "n_premises": 10,
+  "n_premises_unnamed": 7
+ },
+ "199550": {
+  "row": 199550,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {},
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [],
+  "n_premises": 10,
+  "n_premises_unnamed": 10
+ },
+ "98141": {
+  "row": 98141,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {
+   "r": "x₈",
+   "hp": "h₂",
+   "hf": "h₀",
+   "h": "h₁"
+  },
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [
+   "38-54 '⟨x₈, h₂.mono h₁⟩' -> Exists.intro  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«', h₂⟩ := h₀\\n  exact ⟨x₈, h₂.mono h₁⟩'»",
+   "46-50 'mono' -> HasFPowerSeriesWithinOnBall.mono  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«' h₀\\n  exact ⟨x₈, h₂.mono h₁⟩'»"
+  ],
+  "n_premises": 3,
+  "n_premises_unnamed": 1
+ },
+ "234781": {
+  "row": 234781,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [
+   "u_7"
+  ],
+  "align_problems": [],
+  "renames": {
+   "x": "x₃",
+   "𝕜": "x₀",
+   "A": "x₁"
+  },
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [
+   "_@372  «.compContinuousLinearMap _ (r := 1)⏎  · simp [← ofR»",
+   "r@375  «mpContinuousLinearMap _ (r := 1)⏎  · simp [← ofReal»"
+  ],
+  "occ_flagged": [
+   "122-188 '(fun x₃ ↦ Ring.inverse (1 - x₃)) ∘ (-ContinuousLinearMap.id x₀ x₁)' -> Function.comp  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'FPowerSeriesOnBall ((fun x₃ ↦ Ring.inverse (1 - x₃)) ∘ (-ContinuousLinearMap.id x₀ x₁))\\n    ((formalMultil'»",
+   "237-260 'compContinuousLinearMap' -> FormalMultilinearSeries.compContinuousLinearMap  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'es_geometric x₀ x₁).compContinuousLinearMap (-ContinuousLinearM'»",
+   "88-301 'convert_to HasFPowerSeriesOnBall ((fun x₃ ↦ Ring.inverse (1 - x₃)) ∘ (-ContinuousLinearMap.id x₀ x₁))\\n    ((formalMultilinearSeries_geometric x₀ x₁).compContinuousLinearMap (-ContinuousLinearMap.id x₀ x₁))\\n    0 1' -> id  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'ometric_comp_neg]\\n  convert_to HasFPowerSeriesOnBall ((fun x₃ ↦ Ring.inverse (1 - x₃)) ∘ (-ContinuousLinearMap.id x₀ x₁))\\n    ((formalMultilinearSeries_geometric x₀ x₁).compContinuousLinearMap (-ContinuousLinearMap.id x₀ x₁))\\n    0 1\\n  · ext; simp\\n  con'»"
+  ],
+  "n_premises": 23,
+  "n_premises_unnamed": 19
+ },
+ "92167": {
+  "row": 92167,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {},
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [],
+  "n_premises": 11,
+  "n_premises_unnamed": 10
+ },
+ "20070": {
+  "row": 20070,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {
+   "J": "x₅",
+   "hJ": "h₃",
+   "h₁": "h₀",
+   "h₂": "h₁"
+  },
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [
+   "_@131  «isjUnion_tag_of_mem_left _ h₃]⏎    exact h₀ _ h₃⏎  »",
+   "_@150  «_left _ h₃]⏎    exact h₀ _ h₃⏎  · rw [disjUnion_tag»",
+   "_@190  «sjUnion_tag_of_mem_right _ h₃]⏎    exact h₁ _ h₃»",
+   "_@209  «right _ h₃]⏎    exact h₁ _ h₃»"
+  ],
+  "occ_flagged": [
+   "58-59 '1' -> Iff.mp  ['TEXT≠NAME', 'prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'> (Finset.mem_union.1 h₃).elim (fun h₃ =>'»",
+   "64-68 'elim' -> Or.elim  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'set.mem_union.1 h₃).elim (fun h₃ => ?_) fun '»"
+  ],
+  "n_premises": 5,
+  "n_premises_unnamed": 1
+ },
+ "215627": {
+  "row": 215627,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {},
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [],
+  "n_premises": 1,
+  "n_premises_unnamed": 0
+ },
+ "240723": {
+  "row": 240723,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {},
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [],
+  "n_premises": 1,
+  "n_premises_unnamed": 0
+ },
+ "68139": {
+  "row": 68139,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {
+   "hf": "h₀"
+  },
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [
+   "23-50 'locallyLipschitzOn_interior' -> ConvexOn.locallyLipschitzOn_interior  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'by\\n  simpa using h₀.locallyLipschitzOn_interior'»"
+  ],
+  "n_premises": 7,
+  "n_premises_unnamed": 6
+ },
+ "227199": {
+  "row": 227199,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {
+   "𝕜": "x₀",
+   "s": "x₂"
+  },
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [],
+  "n_premises": 11,
+  "n_premises_unnamed": 0
+ },
+ "251758": {
+  "row": 251758,
+  "status": "refused",
+  "check": "uses_local_notation",
+  "stmt_uncovered": []
+ },
+ "235969": {
+  "row": 235969,
+  "status": "refused",
+  "check": "uses_local_notation",
+  "stmt_uncovered": []
+ },
+ "140300": {
+  "row": 140300,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {
+   "x": "x₆",
+   "hx": "h₂",
+   "hf": "h₀",
+   "h'f": "h₁",
+   "y": "x₇",
+   "hy": "h₃"
+  },
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [
+   "8-80 'simp_rw [eventually_iff, mem_codiscreteWithin, disjoint_principal_right]' -> Lean.Meta.Simp.Config.failIfUnchanged  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\\n  simp_rw [eventually_iff, mem_codiscreteWithin, disjoint_principal_right]\\n  intro x₆ h₂\\n  fil'»",
+   "8-80 'simp_rw [eventually_iff, mem_codiscreteWithin, disjoint_principal_right]' -> Bool.false  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\\n  simp_rw [eventually_iff, mem_codiscreteWithin, disjoint_principal_right]\\n  intro x₆ h₂\\n  fil'»",
+   "97-203 'filter_upwards [(meromorphicOrderAt_ne_top_iff_eventually_ne_zero (h₀ x₆ h₂)).1 (h₁ x₆ h₂)]\\n    with x₇ h₃' -> Filter.mp_mem  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'ht]\\n  intro x₆ h₂\\n  filter_upwards [(meromorphicOrderAt_ne_top_iff_eventually_ne_zero (h₀ x₆ h₂)).1 (h₁ x₆ h₂)]\\n    with x₇ h₃\\n  simp [h₃]'»",
+   "175-176 '1' -> Iff.mp  ['TEXT≠NAME', 'prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'ne_zero (h₀ x₆ h₂)).1 (h₁ x₆ h₂)]\\n    wit'»",
+   "97-203 'filter_upwards [(meromorphicOrderAt_ne_top_iff_eventually_ne_zero (h₀ x₆ h₂)).1 (h₁ x₆ h₂)]\\n    with x₇ h₃' -> Lean.Meta.DSimp.Config.zeta  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'ht]\\n  intro x₆ h₂\\n  filter_upwards [(meromorphicOrderAt_ne_top_iff_eventually_ne_zero (h₀ x₆ h₂)).1 (h₁ x₆ h₂)]\\n    with x₇ h₃\\n  simp [h₃]'»",
+   "97-203 'filter_upwards [(meromorphicOrderAt_ne_top_iff_eventually_ne_zero (h₀ x₆ h₂)).1 (h₁ x₆ h₂)]\\n    with x₇ h₃' -> Bool.false  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'ht]\\n  intro x₆ h₂\\n  filter_upwards [(meromorphicOrderAt_ne_top_iff_eventually_ne_zero (h₀ x₆ h₂)).1 (h₁ x₆ h₂)]\\n    with x₇ h₃\\n  simp [h₃]'»",
+   "97-203 'filter_upwards [(meromorphicOrderAt_ne_top_iff_eventually_ne_zero (h₀ x₆ h₂)).1 (h₁ x₆ h₂)]\\n    with x₇ h₃' -> Set.mem_ofPred_eq  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'ht]\\n  intro x₆ h₂\\n  filter_upwards [(meromorphicOrderAt_ne_top_iff_eventually_ne_zero (h₀ x₆ h₂)).1 (h₁ x₆ h₂)]\\n    with x₇ h₃\\n  simp [h₃]'»"
+  ],
+  "n_premises": 19,
+  "n_premises_unnamed": 14
+ },
+ "24277": {
+  "row": 24277,
+  "status": "ok",
+  "check": "alpha_univ",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {},
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [],
+  "n_premises": 4,
+  "n_premises_unnamed": 3
+ },
+ "24665": {
+  "row": 24665,
+  "status": "ok",
+  "check": "alpha_univ",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {},
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [],
+  "n_premises": 36,
+  "n_premises_unnamed": 35
+ },
+ "27102": {
+  "row": 27102,
+  "status": "ok",
+  "check": "alpha_univ",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {},
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [
+   "6-15 'cat_disch' -> id  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by cat_disch'»",
+   "6-15 'cat_disch' -> Option.some  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by cat_disch'»",
+   "6-15 'cat_disch' -> Lean.Meta.TransparencyMode.default  ['TEXT≠NAME', 'prov=term kind=Lean.Parser.Term.dotIdent original=False']  ctx=«':= by cat_disch'»",
+   "6-15 'cat_disch' -> Aesop.Options.introsTransparency?  ['TEXT≠NAME', 'prov=field kind=ident original=False']  ctx=«':= by cat_disch'»",
+   "6-15 'cat_disch' -> Bool.true  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by cat_disch'»",
+   "6-15 'cat_disch' -> Aesop.Options.terminal  ['TEXT≠NAME', 'prov=field kind=ident original=False']  ctx=«':= by cat_disch'»"
+  ],
+  "n_premises": 20,
+  "n_premises_unnamed": 20
+ },
+ "37099": {
+  "row": 37099,
+  "status": "ok",
+  "check": "alpha_univ",
+  "stmt_uncovered": [
+   "uC"
+  ],
+  "align_problems": [],
+  "renames": {
+   "X": "x₂",
+   "Y": "x₃"
+  },
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [
+   "_@41  «oduct.isLimit x₂ x₃).fac _ ⟨WalkingPair.left⟩»"
+  ],
+  "occ_flagged": [
+   "37-40 'fac' -> CategoryTheory.Limits.IsLimit.fac  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'duct.isLimit x₂ x₃).fac _ ⟨WalkingPair.left'»",
+   "43-61 '⟨WalkingPair.left⟩' -> CategoryTheory.Discrete.mk  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'sLimit x₂ x₃).fac _ ⟨WalkingPair.left⟩'»"
+  ],
+  "n_premises": 0,
+  "n_premises_unnamed": 0
+ },
+ "38686": {
+  "row": 38686,
+  "status": "ok",
+  "check": "alpha_univ",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {
+   "h": "h₀"
+  },
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [],
+  "n_premises": 8,
+  "n_premises_unnamed": 8
+ },
+ "41870": {
+  "row": 41870,
+  "status": "ok",
+  "check": "alpha_univ",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {
+   "f": "x₄",
+   "g": "x₅",
+   "W": "x₆"
+  },
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [
+   "35-38 'hom' -> CategoryTheory.Iso.hom  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'omp_whiskerRight x₄.hom x₅.hom x₆)'»",
+   "42-45 'hom' -> CategoryTheory.Iso.hom  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'skerRight x₄.hom x₅.hom x₆)'»"
+  ],
+  "n_premises": 2,
+  "n_premises_unnamed": 0
+ },
+ "37203": {
+  "row": 37203,
+  "status": "ok",
+  "check": "alpha_univ",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {},
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [
+   "_@42  «tal (biproduct.isBilimit _)»"
+  ],
+  "occ_flagged": [],
+  "n_premises": 1,
+  "n_premises_unnamed": 0
+ },
+ "31958": {
+  "row": 31958,
+  "status": "ok",
+  "check": "alpha_univ",
+  "stmt_uncovered": [
+   "t"
+  ],
+  "align_problems": [],
+  "renames": {
+   "e": "x₁₈",
+   "S": "x₁₆",
+   "D": "x₂",
+   "i": "x₁₉"
+  },
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [
+   "_@75  «homOfLE (OrderTop.le_top _)⏎  rw [← colimit.w _ x₁₈»",
+   "_@96  «top _)⏎  rw [← colimit.w _ x₁₈.op]⏎  delta Cover.to»",
+   "C@274  «rete.multiequalizer_ext (C := x₂)⏎  intro x₁₉⏎  sim»"
+  ],
+  "occ_flagged": [
+   "39-46 'x₁₆ ⟶ ⊤' -> Quiver.Hom  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'toPlus]\\n  let x₁₈ : x₁₆ ⟶ ⊤ := homOfLE (OrderTo'»",
+   "45-46 '⊤' -> Top.top  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«']\\n  let x₁₈ : x₁₆ ⟶ ⊤ := homOfLE (OrderTo'»",
+   "102-104 'op' -> Quiver.Hom.op  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«' [← colimit.w _ x₁₈.op]\\n  delta Cover.toMu'»"
+  ],
+  "n_premises": 14,
+  "n_premises_unnamed": 9
+ },
+ "27511": {
+  "row": 27511,
+  "status": "refused",
+  "check": "aux_proof_not_standalone",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {
+   "h": "h₀",
+   "x": "x₇",
+   "F": "x₁",
+   "X": "x₂",
+   "Z": "x₈",
+   "C": "x₀",
+   "p₁": "x₉",
+   "p₂": "x₁₀",
+   "f": "x₄",
+   "c": "x₅",
+   "H": "h₁",
+   "hc": "x₆"
+  },
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [
+   "_@297  «Cone.IsLimit.lift_fst x₆ _ _ h₀, op_comp, Functor.m»",
+   "_@299  «ne.IsLimit.lift_fst x₆ _ _ h₀, op_comp, Functor.map»"
+  ],
+  "occ_flagged": [
+   "25-28 'obj' -> CategoryTheory.Functor.obj  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'\\n  have h₀ (x₇ : x₁.obj (op x₂)) : (∀ {x₈ :'»",
+   "40-179 '(∀ {x₈ : x₀} (x₉ x₁₀ : x₈ ⟶ x₂),\\n      x₉ ≫ x₄ = x₁₀ ≫ x₄ → x₁.map x₉.op x₇ = x₁.map x₁₀.op x₇) ↔ x₁.map x₅.fst.op x₇ = x₁.map x₅.snd.op x₇' -> Iff  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«': x₁.obj (op x₂)) : (∀ {x₈ : x₀} (x₉ x₁₀ : x₈ ⟶ x₂),\\n      x₉ ≫ x₄ = x₁₀ ≫ x₄ → x₁.map x₉.op x₇ = x₁.map x₁₀.op x₇) ↔ x₁.map x₅.fst.op x₇ = x₁.map x₅.snd.op x₇ := by\\n    refine ⟨f'»",
+   "63-70 'x₈ ⟶ x₂' -> Quiver.Hom  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'{x₈ : x₀} (x₉ x₁₀ : x₈ ⟶ x₂),\\n      x₉ ≫ x₄ = x'»",
+   "79-86 'x₉ ≫ x₄' -> CategoryTheory.CategoryStruct.comp  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'₀ : x₈ ⟶ x₂),\\n      x₉ ≫ x₄ = x₁₀ ≫ x₄ → x₁.map'»",
+   "89-97 'x₁₀ ≫ x₄' -> CategoryTheory.CategoryStruct.comp  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'₂),\\n      x₉ ≫ x₄ = x₁₀ ≫ x₄ → x₁.map x₉.op x₇ ='»",
+   "103-106 'map' -> CategoryTheory.Functor.map  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«' x₄ = x₁₀ ≫ x₄ → x₁.map x₉.op x₇ = x₁.map x'»",
+   "110-112 'op' -> Quiver.Hom.op  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'₁₀ ≫ x₄ → x₁.map x₉.op x₇ = x₁.map x₁₀.op '»",
+   "121-124 'map' -> CategoryTheory.Functor.map  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'₁.map x₉.op x₇ = x₁.map x₁₀.op x₇) ↔ x₁.map'»",
+   "129-131 'op' -> Quiver.Hom.op  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'.op x₇ = x₁.map x₁₀.op x₇) ↔ x₁.map x₅.fst'»",
+   "141-144 'map' -> CategoryTheory.Functor.map  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'map x₁₀.op x₇) ↔ x₁.map x₅.fst.op x₇ = x₁.m'»",
+   "148-151 'fst' -> CategoryTheory.Limits.PullbackCone.fst  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'.op x₇) ↔ x₁.map x₅.fst.op x₇ = x₁.map x₅.s'»",
+   "152-154 'op' -> Quiver.Hom.op  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'x₇) ↔ x₁.map x₅.fst.op x₇ = x₁.map x₅.snd.'»",
+   "163-166 'map' -> CategoryTheory.Functor.map  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'p x₅.fst.op x₇ = x₁.map x₅.snd.op x₇ := by\\n'»",
+   "170-173 'snd' -> CategoryTheory.Limits.PullbackCone.snd  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'t.op x₇ = x₁.map x₅.snd.op x₇ := by\\n    ref'»",
+   "174-176 'op' -> Quiver.Hom.op  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«' x₇ = x₁.map x₅.snd.op x₇ := by\\n    refine'»",
+   "197-253 '⟨fun h₁ ↦ h₁ _ _ x₅.condition, fun h₁ x₈ x₉ x₁₀ h₀ ↦ ?_⟩' -> Iff.intro  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'x₇ := by\\n    refine ⟨fun h₁ ↦ h₁ _ _ x₅.condition, fun h₁ x₈ x₉ x₁₀ h₀ ↦ ?_⟩\\n    rw [← PullbackC'»",
+   "217-226 'condition' -> CategoryTheory.Limits.PullbackCone.condition  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'⟨fun h₁ ↦ h₁ _ _ x₅.condition, fun h₁ x₈ x₉ x₁₀ h'»",
+   "475-487 'simp_rw [h₀]' -> Lean.Meta.Simp.Config.failIfUnchanged  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'eafFor_singleton]\\n  simp_rw [h₀]'»",
+   "475-487 'simp_rw [h₀]' -> Bool.false  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'eafFor_singleton]\\n  simp_rw [h₀]'»"
+  ],
+  "n_premises": 21,
+  "n_premises_unnamed": 14
+ },
+ "103906": {
+  "row": 103906,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {},
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [],
+  "n_premises": 14,
+  "n_premises_unnamed": 11
+ },
+ "129622": {
+  "row": 129622,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {
+   "I": "x₄",
+   "hI": "h₀",
+   "M": "x₁",
+   "C": "x₃",
+   "heI": "h₁",
+   "e": "x₂"
+  },
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [
+   "30-45 \"exists_isBasis'\" -> Matroid.exists_isBasis'  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«\"tain ⟨x₄, h₀⟩ := x₁.exists_isBasis' x₃\\n  rw [h₀.contrac\"»",
+   "58-85 'contract_eq_contract_delete' -> Matroid.IsBasis'.contract_eq_contract_delete  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«\"sBasis' x₃\\n  rw [h₀.contract_eq_contract_delete, delete_isLoop_iff,\"»",
+   "130-135 'indep' -> Matroid.IsBasis'.indep  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'ngleton_dep,\\n    h₀.indep.contract_dep_iff, s'»",
+   "136-152 'contract_dep_iff' -> Matroid.Indep.contract_dep_iff  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'n_dep,\\n    h₀.indep.contract_dep_iff, singleton_union, h'»",
+   "174-179 'indep' -> Matroid.IsBasis'.indep  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'singleton_union, h₀.indep.insert_dep_iff, h₀.'»",
+   "180-194 'insert_dep_iff' -> Matroid.Indep.insert_dep_iff  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'ton_union, h₀.indep.insert_dep_iff, h₀.closure_eq_clos'»",
+   "199-217 'closure_eq_closure' -> Matroid.IsBasis'.closure_eq_closure  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'.insert_dep_iff, h₀.closure_eq_closure]\\n  by_cases h₁ : x₂'»",
+   "235-242 'x₂ ∈ x₄' -> Membership.mem  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'re]\\n  by_cases h₁ : x₂ ∈ x₄\\n  · simp [h₁, h₀.su'»",
+   "221-242 'by_cases h₁ : x₂ ∈ x₄' -> dite  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'osure_eq_closure]\\n  by_cases h₁ : x₂ ∈ x₄\\n  · simp [h₁, h₀.su'»",
+   "260-266 'subset' -> Matroid.IsBasis'.subset  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'x₄\\n  · simp [h₁, h₀.subset h₁]\\n  simp [h₁, and'»"
+  ],
+  "n_premises": 29,
+  "n_premises_unnamed": 18
+ },
+ "177451": {
+  "row": 177451,
+  "status": "ok",
+  "check": "alpha_univ",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {
+   "n": "x₇",
+   "hn": "h₁",
+   "p": "x₃",
+   "v": "x₄",
+   "hv": "h₀",
+   "p₁": "x₈",
+   "p₂": "x₉",
+   "hp": "h₂"
+  },
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [
+   "31-89 '∃ x₇, ∃ h₁ : x₇ < x₃.vertices.length, x₄ = x₃.vertices[x₇]' -> Exists  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'ain ⟨x₇, h₁, rfl⟩ : ∃ x₇, ∃ h₁ : x₇ < x₃.vertices.length, x₄ = x₃.vertices[x₇] :=\\n    exists_mem_i'»",
+   "37-89 '∃ h₁ : x₇ < x₃.vertices.length, x₄ = x₃.vertices[x₇]' -> Exists  ['TEXT≠NAME', 'NAMED-ARG/FIELD-LABEL?', 'prov=term kind=ident original=False']  ctx=«'₇, h₁, rfl⟩ : ∃ x₇, ∃ h₁ : x₇ < x₃.vertices.length, x₄ = x₃.vertices[x₇] :=\\n    exists_mem_i'»",
+   "52-60 'vertices' -> Quiver.Path.vertices  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«' x₇, ∃ h₁ : x₇ < x₃.vertices.length, x₄ = x₃.ver'»",
+   "61-67 'length' -> List.length  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«' : x₇ < x₃.vertices.length, x₄ = x₃.vertices[x'»",
+   "74-89 'x₃.vertices[x₇]' -> GetElem.getElem  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'rtices.length, x₄ = x₃.vertices[x₇] :=\\n    exists_mem_i'»",
+   "77-85 'vertices' -> Quiver.Path.vertices  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'ces.length, x₄ = x₃.vertices[x₇] :=\\n    exists_m'»",
+   "120-122 'mp' -> Iff.mp  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'sts_mem_iff_getElem.mp ⟨x₄, h₀, rfl⟩\\n  obt'»",
+   "123-136 '⟨x₄, h₀, rfl⟩' -> Exists.intro  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'_mem_iff_getElem.mp ⟨x₄, h₀, rfl⟩\\n  obtain ⟨x₄, x₈, x'»",
+   "123-136 '⟨x₄, h₀, rfl⟩' -> And.intro  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'_mem_iff_getElem.mp ⟨x₄, h₀, rfl⟩\\n  obtain ⟨x₄, x₈, x'»",
+   "178-219 'exists_eq_comp_and_length_eq_of_lt_length' -> Quiver.Path.exists_eq_comp_and_length_eq_of_lt_length  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«' h₂, h₀, rfl⟩ := x₃.exists_eq_comp_and_length_eq_of_lt_length x₇ h₁\\n  exact ⟨x₈, '»",
+   "234-246 '⟨x₈, x₉, h₂⟩' -> Exists.intro  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'ength x₇ h₁\\n  exact ⟨x₈, x₉, h₂⟩'»"
+  ],
+  "n_premises": 7,
+  "n_premises_unnamed": 2
+ },
+ "223437": {
+  "row": 223437,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {
+   "s": "x₁₀",
+   "x": "x₁₁",
+   "y": "x₁₂",
+   "hy": "h₃",
+   "hπ": "h₀",
+   "σ": "x₄"
+  },
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [
+   "61-72 '(x₁₀, none)' -> Prod.mk  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'ain ⟨x₁₂, h₃⟩ := h₀ (x₁₀, none)\\n    exact ⟨⟨x₁₂, by'»",
+   "83-104 '⟨⟨x₁₂, by grind⟩, h₃⟩' -> Exists.intro  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'₁₀, none)\\n    exact ⟨⟨x₁₂, by grind⟩, h₃⟩\\n  · exact ⟨⟨x₄ x₁₁ '»",
+   "84-99 '⟨x₁₂, by grind⟩' -> Subtype.mk  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'₀, none)\\n    exact ⟨⟨x₁₂, by grind⟩, h₃⟩\\n  · exact ⟨⟨x₄'»",
+   "115-170 '⟨⟨x₄ x₁₁ x₁₀, by simp⟩, Prod.ext (by grind) (by grind)⟩' -> Exists.intro  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'ind⟩, h₃⟩\\n  · exact ⟨⟨x₄ x₁₁ x₁₀, by simp⟩, Prod.ext (by grind) (by grind)⟩'»",
+   "116-137 '⟨x₄ x₁₁ x₁₀, by simp⟩' -> Subtype.mk  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'nd⟩, h₃⟩\\n  · exact ⟨⟨x₄ x₁₁ x₁₀, by simp⟩, Prod.ext (by grind'»"
+  ],
+  "n_premises": 19,
+  "n_premises_unnamed": 17
+ },
+ "95276": {
+  "row": 95276,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {},
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [
+   "functor_norm@36  «xt <| by simp [comp_def, functor_norm]»"
+  ],
+  "occ_flagged": [],
+  "n_premises": 11,
+  "n_premises_unnamed": 10
+ },
+ "63395": {
+  "row": 63395,
+  "status": "ok",
+  "check": "alpha_norm",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {},
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [],
+  "n_premises": 1,
+  "n_premises_unnamed": 0
+ },
+ "73333": {
+  "row": 73333,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {
+   "r": "x₂",
+   "h": "h₀"
+  },
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [],
+  "n_premises": 2,
+  "n_premises_unnamed": 0
+ },
+ "81871": {
+  "row": 81871,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {},
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [],
+  "n_premises": 20,
+  "n_premises_unnamed": 19
+ },
+ "86593": {
+  "row": 86593,
+  "status": "refused",
+  "check": "aux_proof_not_standalone",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {},
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [
+   "_@43  « <| Multiset.map_disjSum _»"
+  ],
+  "occ_flagged": [],
+  "n_premises": 8,
+  "n_premises_unnamed": 6
+ },
+ "89912": {
+  "row": 89912,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {},
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [],
+  "n_premises": 10,
+  "n_premises_unnamed": 10
+ },
+ "69498": {
+  "row": 69498,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {
+   "h": "h₀"
+  },
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [],
+  "n_premises": 1,
+  "n_premises_unnamed": 0
+ },
+ "104695": {
+  "row": 104695,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {
+   "h": "h₀"
+  },
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [
+   "8-11 'sub' -> Int.ModEq.sub  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«':=\\n  h₀.sub ModEq.rfl'»"
+  ],
+  "n_premises": 2,
+  "n_premises_unnamed": 0
+ },
+ "122767": {
+  "row": 122767,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {},
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [
+   "_@25  «:=⏎  @kerase_keys_subset _ _ _ _ _ _»",
+   "_@27  «⏎  @kerase_keys_subset _ _ _ _ _ _»",
+   "_@29  « @kerase_keys_subset _ _ _ _ _ _»",
+   "_@31  «kerase_keys_subset _ _ _ _ _ _»",
+   "_@33  «rase_keys_subset _ _ _ _ _ _»",
+   "_@35  «se_keys_subset _ _ _ _ _ _»"
+  ],
+  "occ_flagged": [],
+  "n_premises": 1,
+  "n_premises_unnamed": 0
+ },
+ "178697": {
+  "row": 178697,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [
+   "α"
+  ],
+  "align_problems": [],
+  "renames": {
+   "hn": "h₀",
+   "n": "x₀"
+  },
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [
+   "8-28 'by_cases h₀ : x₀ = 0' -> dite  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\\n  by_cases h₀ : x₀ = 0\\n  · subst h₀\\n    si'»",
+   "68-69 'ℚ' -> Rat  ['TEXT≠NAME', 'prov=term kind=termℚ original=True']  ctx=«'mp\\n  · have : (x₀ : ℚ) ≠ 0 := by rwa [← i'»",
+   "68-69 'ℚ' -> Rat  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'mp\\n  · have : (x₀ : ℚ) ≠ 0 := by rwa [← i'»"
+  ],
+  "n_premises": 14,
+  "n_premises_unnamed": 10
+ },
+ "195317": {
+  "row": 195317,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {
+   "h": "h₀"
+  },
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [],
+  "n_premises": 2,
+  "n_premises_unnamed": 0
+ },
+ "195384": {
+  "row": 195384,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {
+   "x": "x₉",
+   "h": "h₂",
+   "hx": "h₃",
+   "j": "x₁₀",
+   "hj": "h₄",
+   "i": "x₅",
+   "hi": "h₀",
+   "hf": "h₁"
+  },
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [
+   "convert!@64(tactic-start)"
+  ],
+  "occ_flagged": [
+   "24-59 '⟨fun h₂ => ?_, fun h₃ x₁₀ h₄ => ?_⟩' -> Iff.intro  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'y\\n  ext x₉\\n  refine ⟨fun h₂ => ?_, fun h₃ x₁₀ h₄ => ?_⟩\\n  · convert! h₂ x₅ '»"
+  ],
+  "n_premises": 14,
+  "n_premises_unnamed": 11
+ },
+ "195031": {
+  "row": 195031,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {},
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [],
+  "n_premises": 2,
+  "n_premises_unnamed": 0
+ },
+ "208165": {
+  "row": 208165,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {
+   "h": "h₀"
+  },
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [],
+  "n_premises": 1,
+  "n_premises_unnamed": 0
+ },
+ "105687": {
+  "row": 105687,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {
+   "h": "h₁"
+  },
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [
+   "50-128 '⟨fun h₁ ↦ ⟨h₁.1.1.lt_of_ne h₁.2, h₁.1.2⟩, fun h₁ ↦ ⟨⟨h₁.1.le, h₁.2⟩, h₁.1.ne⟩⟩' -> Iff.intro  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'ne, le_iff]\\n  exact ⟨fun h₁ ↦ ⟨h₁.1.1.lt_of_ne h₁.2, h₁.1.2⟩, fun h₁ ↦ ⟨⟨h₁.1.le, h₁.2⟩, h₁.1.ne⟩⟩'»",
+   "60-90 '⟨h₁.1.1.lt_of_ne h₁.2, h₁.1.2⟩' -> Exists.intro  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«']\\n  exact ⟨fun h₁ ↦ ⟨h₁.1.1.lt_of_ne h₁.2, h₁.1.2⟩, fun h₁ ↦ ⟨⟨h₁.1.le'»",
+   "64-65 '1' -> And.left  ['TEXT≠NAME', 'prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'exact ⟨fun h₁ ↦ ⟨h₁.1.1.lt_of_ne h₁.2, h₁'»",
+   "68-76 'lt_of_ne' -> LE.le.lt_of_ne  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'t ⟨fun h₁ ↦ ⟨h₁.1.1.lt_of_ne h₁.2, h₁.1.2⟩, fun '»",
+   "80-81 '2' -> And.right  ['TEXT≠NAME', 'prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'⟨h₁.1.1.lt_of_ne h₁.2, h₁.1.2⟩, fun h₁ ↦ '»",
+   "86-87 '1' -> And.left  ['TEXT≠NAME', 'prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'1.lt_of_ne h₁.2, h₁.1.2⟩, fun h₁ ↦ ⟨⟨h₁.1'»",
+   "101-127 '⟨⟨h₁.1.le, h₁.2⟩, h₁.1.ne⟩' -> And.intro  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«', h₁.1.2⟩, fun h₁ ↦ ⟨⟨h₁.1.le, h₁.2⟩, h₁.1.ne⟩⟩'»",
+   "102-117 '⟨h₁.1.le, h₁.2⟩' -> Exists.intro  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«' h₁.1.2⟩, fun h₁ ↦ ⟨⟨h₁.1.le, h₁.2⟩, h₁.1.ne⟩⟩'»",
+   "108-110 'le' -> LT.lt.le  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'2⟩, fun h₁ ↦ ⟨⟨h₁.1.le, h₁.2⟩, h₁.1.ne⟩⟩'»",
+   "124-126 'ne' -> LT.lt.ne  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'₁.1.le, h₁.2⟩, h₁.1.ne⟩⟩'»"
+  ],
+  "n_premises": 10,
+  "n_premises_unnamed": 2
+ },
+ "202167": {
+  "row": 202167,
+  "status": "ok",
+  "check": "alpha_norm",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {
+   "hcont": "h₄",
+   "H'": "x₁",
+   "g": "x₇",
+   "x": "x₈",
+   "s": "x₉",
+   "hgs": "h₃",
+   "hG": "h₀",
+   "hf": "h₁",
+   "xf": "h₂",
+   "y": "x₁₀",
+   "f": "x₅"
+  },
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [
+   "x@217  «_mem_maximalAtlas_right (x := x₇ x₈) h₁) h₄⏎      (»",
+   "mfld_simps@256  «) h₄⏎      (by simp [h₂, mfld_simps])]⏎  refine h₀.congr_iff»"
+  ],
+  "occ_flagged": [
+   "38-63 '(chartAt x₁ (x₇ x₈)) ∘ x₇' -> Function.comp  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'ContinuousWithinAt ((chartAt x₁ (x₇ x₈)) ∘ x₇) x₉ x₈ :=\\n    ((cha'»",
+   "100-112 'continuousAt' -> OpenPartialHomeomorph.continuousAt  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'chartAt x₁ (x₇ x₈)).continuousAt (by simp)).comp_con'»",
+   "124-147 'comp_continuousWithinAt' -> ContinuousAt.comp_continuousWithinAt  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'inuousAt (by simp)).comp_continuousWithinAt h₃\\n  rw [← h₀.left_'»",
+   "162-177 'left_invariance' -> StructureGroupoid.LocalInvariantProp.left_invariance  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'hinAt h₃\\n  rw [← h₀.left_invariance (compatible_of_mem_'»",
+   "282-302 'congr_iff_nhdsWithin' -> StructureGroupoid.LocalInvariantProp.congr_iff_nhdsWithin  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'imps])]\\n  refine h₀.congr_iff_nhdsWithin ?_ (by simp)\\n  exac'»",
+   "328-338 'eventually' -> Filter.Tendsto.eventually  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'y simp)\\n  exact (h₃.eventually <| (chartAt x₁ (x₇ '»",
+   "363-386 'eventually_left_inverse' -> OpenPartialHomeomorph.eventually_left_inverse  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'chartAt x₁ (x₇ x₈)).eventually_left_inverse\\n    (mem_chart_sour'»",
+   "422-426 'mono' -> Filter.Eventually.mono  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'source x₁ (x₇ x₈))).mono fun x₁₀ ↦ congr_arg'»"
+  ],
+  "n_premises": 24,
+  "n_premises_unnamed": 14
+ },
+ "11958": {
+  "row": 11958,
+  "status": "refused",
+  "check": "no_render"
+ },
+ "203517": {
+  "row": 203517,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {
+   "i": "x₆",
+   "hi": "h₂",
+   "hs": "h₀"
+  },
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [],
+  "n_premises": 3,
+  "n_premises_unnamed": 1
+ },
+ "104187": {
+  "row": 104187,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {},
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [
+   "_@77  «ero_iff.mp.mt (NeZero.ne _))»"
+  ],
+  "occ_flagged": [
+   "60-62 'mp' -> Iff.mp  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'Continuous_zero_iff.mp.mt (NeZero.ne _))'»",
+   "63-65 'mt' -> Function.mt  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'tinuous_zero_iff.mp.mt (NeZero.ne _))'»"
+  ],
+  "n_premises": 4,
+  "n_premises_unnamed": 0
+ },
+ "104209": {
+  "row": 104209,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {},
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [],
+  "n_premises": 5,
+  "n_premises_unnamed": 3
+ },
+ "119881": {
+  "row": 119881,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [
+   "v'",
+   "α",
+   "β"
+  ],
+  "align_problems": [],
+  "renames": {
+   "f": "x₃",
+   "h": "h₀"
+  },
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [],
+  "n_premises": 4,
+  "n_premises_unnamed": 2
+ },
+ "18148": {
+  "row": 18148,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {
+   "R": "x₀",
+   "b": "x₃",
+   "s": "h₀"
+  },
+  "blank_lines_from_comments": 2,
+  "proof_uncovered": [
+   "g@284  «· apply Surjective.comp (g := x₃.repr.toLinearMap)⏎»"
+  ],
+  "occ_flagged": [
+   "200-204 'repr' -> Module.Basis.repr  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«\"ve' x₀\\n  · exact x₃.repr.toLinearMap.comp (F\"»",
+   "205-216 'toLinearMap' -> LinearEquiv.toLinearMap  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'₀\\n  · exact x₃.repr.toLinearMap.comp (Finsupp.linea'»",
+   "217-221 'comp' -> LinearMap.comp  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'x₃.repr.toLinearMap.comp (Finsupp.linearComb'»",
+   "292-296 'repr' -> Module.Basis.repr  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'ctive.comp (g := x₃.repr.toLinearMap)\\n    · '»",
+   "297-308 'toLinearMap' -> LinearEquiv.toLinearMap  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'.comp (g := x₃.repr.toLinearMap)\\n    · apply Linear'»"
+  ],
+  "n_premises": 10,
+  "n_premises_unnamed": 5
+ },
+ "90261": {
+  "row": 90261,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [
+   "P"
+  ],
+  "align_problems": [],
+  "renames": {},
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [
+   "convert!@8(tactic-start)"
+  ],
+  "occ_flagged": [],
+  "n_premises": 7,
+  "n_premises_unnamed": 6
+ },
+ "125852": {
+  "row": 125852,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {
+   "hs": "x₆",
+   "α": "x₀",
+   "b": "x₄",
+   "M": "x₃",
+   "a": "x₇",
+   "s": "x₈",
+   "m": "x₁",
+   "ih": "h₁",
+   "k": "x₉",
+   "i": "x₁₀",
+   "b'": "x₁₁",
+   "h'": "h₂",
+   "hM": "h₀",
+   "hb'": "h₃",
+   "l": "x₁₂",
+   "hl": "h₄",
+   "he": "x₁₃",
+   "hc": "h₅",
+   "hi": "h₆",
+   "j": "x₁₄",
+   "hj": "h₇"
+  },
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [
+   "_@123  «₇).det by⏎    exact this _ rfl⏎  intro x₈ x₆⏎  indu»",
+   "H@209  «n generalizing x₁ with | H x₈ h₁ =>⏎  subst x₆⏎  ca»",
+   "_@325  «ax' (univ_nonempty.image _)⏎  rw [twoBlockTriangula»",
+   "_@540  «rod_insert (notMem_erase _ _)]⏎    refine congr_arg»",
+   "_@542  «d_insert (notMem_erase _ _)]⏎    refine congr_arg _»",
+   "_@567  «_)]⏎    refine congr_arg _ ?_⏎    let x₁₁ := fun x₁»",
+   "convert!@793(tactic-start)",
+   "_@856  «e_erase x₉ x₄⏎    rw [h₁ _ (max'_mem _ _) h₂ h₃]⏎  »",
+   "_@868  «₄⏎    rw [h₁ _ (max'_mem _ _) h₂ h₃]⏎    refine Fin»",
+   "_@870  «    rw [h₁ _ (max'_mem _ _) h₂ h₃]⏎    refine Finse»",
+   "_@1289  «    apply lt_of_le_of_ne _ h₇⏎    exact Finset.le_m»",
+   "_@1335  «.le_max' (univ.image x₄) _ (mem_image_of_mem _ (mem»",
+   "_@1355  « x₄) _ (mem_image_of_mem _ (mem_univ _))»",
+   "_@1367  «image_of_mem _ (mem_univ _))»"
+  ],
+  "occ_flagged": [
+   "40-45 'image' -> Finset.image  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'₆ : Finset x₀, univ.image x₄ = x₆ → x₃.det = '»",
+   "59-62 'det' -> Matrix.det  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'.image x₄ = x₆ → x₃.det = ∏ x₇ ∈ x₆, (x₃.to'»",
+   "65-104 '∏ x₇ ∈ x₆, (x₃.toSquareBlock x₄ x₇).det' -> Finset.prod  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«' x₄ = x₆ → x₃.det = ∏ x₇ ∈ x₆, (x₃.toSquareBlock x₄ x₇).det by\\n    exact this _'»",
+   "80-93 'toSquareBlock' -> Matrix.toSquareBlock  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'et = ∏ x₇ ∈ x₆, (x₃.toSquareBlock x₄ x₇).det by\\n    e'»",
+   "101-104 'det' -> Matrix.det  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'oSquareBlock x₄ x₇).det by\\n    exact this _'»",
+   "289-294 'image' -> Finset.image  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«\"p\\n  let x₉ := (univ.image x₄).max' (univ_none\"»",
+   "299-303 \"max'\" -> Finset.max'  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«\" := (univ.image x₄).max' (univ_nonempty.imag\"»",
+   "319-324 'image' -> Finset.Nonempty.image  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«\"max' (univ_nonempty.image _)\\n  rw [twoBlockTr\"»",
+   "401-406 'image' -> Finset.image  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'x₉]\\n  · have : univ.image x₄ = insert x₉ ((un'»",
+   "429-434 'image' -> Finset.image  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«' = insert x₉ ((univ.image x₄).erase x₉) := by'»",
+   "439-444 'erase' -> Finset.erase  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'x₉ ((univ.image x₄).erase x₉) := by\\n      rw '»",
+   "597-617 '{ x₇ // x₄ x₇ ≠ x₉ }' -> Subtype  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'et x₁₁ := fun x₁₀ : { x₇ // x₄ x₇ ≠ x₉ } => x₄ ↑x₁₀\\n    have'»",
+   "663-680 'toSquareBlockProp' -> Matrix.toSquareBlockProp  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'BlockTriangular (x₃.toSquareBlockProp fun x₁₀ => x₄ x₁₀ ≠'»",
+   "715-724 'submatrix' -> Matrix.BlockTriangular.submatrix  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'x₁₀ ≠ x₉) x₁₁ := h₀.submatrix\\n    have h₃ : image'»",
+   "772-777 'erase' -> Finset.erase  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'v = (image x₄ univ).erase x₉ := by\\n      conv'»",
+   "944-990 '{ x₇ // x₁₁ x₇ = x₁₂ } ≃ { x₇ // x₄ x₇ = x₁₂ }' -> Equiv  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'=> ?_\\n    let x₁₃ : { x₇ // x₁₁ x₇ = x₁₂ } ≃ { x₇ // x₄ x₇ = x₁₂ } :=\\n      haveI h₅ :'»",
+   "944-966 '{ x₇ // x₁₁ x₇ = x₁₂ }' -> Subtype  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'=> ?_\\n    let x₁₃ : { x₇ // x₁₁ x₇ = x₁₂ } ≃ { x₇ // x₄ x₇ = x'»",
+   "969-990 '{ x₇ // x₄ x₇ = x₁₂ }' -> Subtype  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'// x₁₁ x₇ = x₁₂ } ≃ { x₇ // x₄ x₇ = x₁₂ } :=\\n      haveI h₅ :'»",
+   "1201-1205 'symm' -> Equiv.symm  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'et_reindex_self x₁₃.symm]\\n    rfl\\n  · intro '»",
+   "1325-1330 'image' -> Finset.image  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«\"inset.le_max' (univ.image x₄) _ (mem_image_of\"»"
+  ],
+  "n_premises": 37,
+  "n_premises_unnamed": 15
+ },
+ "126406": {
+  "row": 126406,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {},
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [
+   "27-33 'eq_iff' -> Function.Injective.eq_iff  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'p_intCast_injective.eq_iff'»"
+  ],
+  "n_premises": 2,
+  "n_premises_unnamed": 0
+ },
+ "210220": {
+  "row": 210220,
+  "status": "ok",
+  "check": "alpha_norm",
+  "stmt_uncovered": [
+   "u_7",
+   "u_8",
+   "u_12",
+   "u_14"
+  ],
+  "align_problems": [],
+  "renames": {},
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [],
+  "n_premises": 1,
+  "n_premises_unnamed": 0
+ },
+ "131460": {
+  "row": 131460,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {
+   "hf": "h₀"
+  },
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [
+   "21-46 'comp_aestronglyMeasurable' -> Continuous.comp_aestronglyMeasurable  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'=\\n  continuous_norm.comp_aestronglyMeasurable h₀'»"
+  ],
+  "n_premises": 2,
+  "n_premises_unnamed": 0
+ },
+ "59656": {
+  "row": 59656,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {},
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [
+   "14-86 'simp_rw [circleTransformDeriv, circleTransform, ← mul_smul, ← mul_assoc]' -> Lean.Meta.Simp.Config.failIfUnchanged  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\\n  ext\\n  simp_rw [circleTransformDeriv, circleTransform, ← mul_smul, ← mul_assoc]\\n  ring_nf\\n  rw [inv'»",
+   "14-86 'simp_rw [circleTransformDeriv, circleTransform, ← mul_smul, ← mul_assoc]' -> Bool.false  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\\n  ext\\n  simp_rw [circleTransformDeriv, circleTransform, ← mul_smul, ← mul_assoc]\\n  ring_nf\\n  rw [inv'»"
+  ],
+  "n_premises": 79,
+  "n_premises_unnamed": 77
+ },
+ "138970": {
+  "row": 138970,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {
+   "ht": "h₂",
+   "hs": "h₀",
+   "htμ": "h₃",
+   "hsμ": "h₁"
+  },
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [
+   "103-104 '2' -> Iff.mpr  ['TEXT≠NAME', 'prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'t (Bool.forall_bool.2 ⟨h₂, h₀⟩) (Bool.for'»",
+   "105-113 '⟨h₂, h₀⟩' -> And.intro  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'(Bool.forall_bool.2 ⟨h₂, h₀⟩) (Bool.forall_bool.'»",
+   "133-134 '2' -> Iff.mpr  ['TEXT≠NAME', 'prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«') (Bool.forall_bool.2 ⟨h₃, h₁⟩)'»",
+   "135-143 '⟨h₃, h₁⟩' -> And.intro  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'(Bool.forall_bool.2 ⟨h₃, h₁⟩)'»"
+  ],
+  "n_premises": 5,
+  "n_premises_unnamed": 1
+ },
+ "90837": {
+  "row": 90837,
+  "status": "ok",
+  "check": "alpha_norm",
+  "stmt_uncovered": [
+   "u'",
+   "v'",
+   "L'",
+   "β",
+   "g"
+  ],
+  "align_problems": [],
+  "renames": {
+   "φ": "x₁₅",
+   "ih1": "h₀",
+   "ih2": "h₁",
+   "ih3": "h₂"
+  },
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [
+   "31-37 'falsum' -> FirstOrder.Language.BoundedFormula.falsum  ['CASE-LABEL?']  ctx=«'uction x₁₅ with\\n  | falsum => rfl\\n  | equal =>'»",
+   "49-54 'equal' -> FirstOrder.Language.BoundedFormula.equal  ['CASE-LABEL?']  ctx=«'| falsum => rfl\\n  | equal => simp [mapTermRel'»",
+   "80-83 'rel' -> FirstOrder.Language.BoundedFormula.rel  ['CASE-LABEL?']  ctx=«'mp [mapTermRel]\\n  | rel => simp [mapTermRel'»"
+  ],
+  "n_premises": 7,
+  "n_premises_unnamed": 7
+ },
+ "101749": {
+  "row": 101749,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {
+   "a": "x₀"
+  },
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [
+   "110-113 'add' -> DifferentiableAt.add  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'ven_sub_one_div x₀).add (differentiable_hur'»"
+  ],
+  "n_premises": 7,
+  "n_premises_unnamed": 3
+ },
+ "108636": {
+  "row": 108636,
+  "status": "refused",
+  "check": "uses_local_notation",
+  "stmt_uncovered": [
+   "A",
+   "G"
+  ]
+ },
+ "193573": {
+  "row": 193573,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {
+   "h": "h₀"
+  },
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [
+   "8-13 'right' -> And.right  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«':=\\n  h₀.right'»"
+  ],
+  "n_premises": 0,
+  "n_premises_unnamed": 0
+ },
+ "226372": {
+  "row": 226372,
+  "status": "refused",
+  "check": "elab_error",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {},
+  "blank_lines_from_comments": 3,
+  "proof_uncovered": [
+   "adaptation_note@9  «:= by⏎  #adaptation_note                         »"
+  ],
+  "occ_flagged": [],
+  "n_premises": 6,
+  "n_premises_unnamed": 6
+ },
+ "87918": {
+  "row": 87918,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {
+   "s": "x₃",
+   "t": "x₄",
+   "f": "x₅"
+  },
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [],
+  "n_premises": 1,
+  "n_premises_unnamed": 0
+ },
+ "71452": {
+  "row": 71452,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {
+   "hd": "h₁",
+   "hf": "h₂",
+   "hs": "h₀"
+  },
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [
+   "25-40 'isLUB_ciSup_set' -> DirectedOn.isLUB_ciSup_set  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'(isLUB_le_iff <| h₁.isLUB_ciSup_set h₂ h₀).trans forall'»",
+   "48-53 'trans' -> Iff.trans  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'UB_ciSup_set h₂ h₀).trans forall_mem_image'»"
+  ],
+  "n_premises": 4,
+  "n_premises_unnamed": 0
+ },
+ "244072": {
+  "row": 244072,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {
+   "b": "x₂",
+   "a": "x₁",
+   "h": "h₀"
+  },
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [],
+  "n_premises": 2,
+  "n_premises_unnamed": 0
+ },
+ "82403": {
+  "row": 82403,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {},
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [],
+  "n_premises": 1,
+  "n_premises_unnamed": 0
+ },
+ "242447": {
+  "row": 242447,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {
+   "nh": "h₂",
+   "h₁": "h₀",
+   "h₂": "h₁",
+   "h": "h₃"
+  },
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [
+   "152-156 'symm' -> Ne.symm  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'₃ (ne_of_not_le h₂).symm\\n  · contradiction'»"
+  ],
+  "n_premises": 8,
+  "n_premises_unnamed": 3
+ },
+ "240101": {
+  "row": 240101,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {
+   "b": "h₀",
+   "x": "h₁"
+  },
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [
+   "87-88 '1' -> And.left  ['TEXT≠NAME', 'prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'act fun _ h₁ _ ↦ h₀.1.trans h₁'»",
+   "89-94 'trans' -> LE.le.trans  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'t fun _ h₁ _ ↦ h₀.1.trans h₁'»"
+  ],
+  "n_premises": 12,
+  "n_premises_unnamed": 8
+ },
+ "172959": {
+  "row": 172959,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {
+   "hf": "h₀",
+   "a": "x₂",
+   "r": "x₃"
+  },
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [],
+  "n_premises": 1,
+  "n_premises_unnamed": 0
+ },
+ "139901": {
+  "row": 139901,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {
+   "hN": "h₁",
+   "N": "x₄",
+   "f": "x₃",
+   "ω": "x₅",
+   "hab": "h₀",
+   "h₁": "h₂",
+   "k": "x₈",
+   "a": "x₁",
+   "b": "x₂",
+   "n": "x₉",
+   "hk": "h₃",
+   "h₂": "h₄"
+  },
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [
+   "_@78  «nset.sum_Ico_consecutive _ (Nat.succ_le_succ zero_l»"
+  ],
+  "occ_flagged": [
+   "8-28 'by_cases h₁ : x₄ = 0' -> dite  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\\n  by_cases h₁ : x₄ = 0\\n  · simp [h₁]\\n  rw '»",
+   "175-311 '∀ x₈ ∈ Finset.Ico 1 (upcrossingsBefore x₁ x₂ x₃ x₄ x₅ + 1),\\n      {x₉ : ℕ | upperCrossingTime x₁ x₂ x₃ x₄ x₉ x₅ < x₄}.indicator 1 x₈ = 1' -> Membership.mem  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'₅ h₀))]\\n  have h₂ : ∀ x₈ ∈ Finset.Ico 1 (upcrossingsBefore x₁ x₂ x₃ x₄ x₅ + 1),\\n      {x₉ : ℕ | upperCrossingTime x₁ x₂ x₃ x₄ x₉ x₅ < x₄}.indicator 1 x₈ = 1 := by\\n    rintro x₈'»",
+   "241-292 '{x₉ : ℕ | upperCrossingTime x₁ x₂ x₃ x₄ x₉ x₅ < x₄}' -> Set.ofPred  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'₃ x₄ x₅ + 1),\\n      {x₉ : ℕ | upperCrossingTime x₁ x₂ x₃ x₄ x₉ x₅ < x₄}.indicator 1 x₈ = 1 '»",
+   "247-248 'ℕ' -> Nat  ['TEXT≠NAME', 'prov=term kind=termℕ original=True']  ctx=«'₅ + 1),\\n      {x₉ : ℕ | upperCrossingTime'»",
+   "247-248 'ℕ' -> Nat  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'₅ + 1),\\n      {x₉ : ℕ | upperCrossingTime'»",
+   "293-302 'indicator' -> Set.indicator  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'₂ x₃ x₄ x₉ x₅ < x₄}.indicator 1 x₈ = 1 := by\\n    '»",
+   "475-476 '2' -> Iff.mpr  ['TEXT≠NAME', 'prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'Before (zero_lt_iff.2 h₁) h₀\\n        (Nat'»",
+   "509-510 '1' -> Iff.mp  ['TEXT≠NAME', 'prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'   (Nat.lt_succ_iff.1 h₃.2)\\n  have h₄ : ∀'»",
+   "514-515 '2' -> And.right  ['TEXT≠NAME', 'prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'at.lt_succ_iff.1 h₃.2)\\n  have h₄ : ∀ x₈ ∈'»",
+   "529-672 '∀ x₈ ∈ Finset.Ico (upcrossingsBefore x₁ x₂ x₃ x₄ x₅ + 1) (x₄ + 1),\\n      {x₉ : ℕ | upperCrossingTime x₁ x₂ x₃ x₄ x₉ x₅ < x₄}.indicator 1 x₈ = 0' -> Membership.mem  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'1 h₃.2)\\n  have h₄ : ∀ x₈ ∈ Finset.Ico (upcrossingsBefore x₁ x₂ x₃ x₄ x₅ + 1) (x₄ + 1),\\n      {x₉ : ℕ | upperCrossingTime x₁ x₂ x₃ x₄ x₉ x₅ < x₄}.indicator 1 x₈ = 0 := by\\n    rintro x₈'»",
+   "602-653 '{x₉ : ℕ | upperCrossingTime x₁ x₂ x₃ x₄ x₉ x₅ < x₄}' -> Set.ofPred  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«' 1) (x₄ + 1),\\n      {x₉ : ℕ | upperCrossingTime x₁ x₂ x₃ x₄ x₉ x₅ < x₄}.indicator 1 x₈ = 0 '»",
+   "608-609 'ℕ' -> Nat  ['TEXT≠NAME', 'prov=term kind=termℕ original=True']  ctx=«'₄ + 1),\\n      {x₉ : ℕ | upperCrossingTime'»",
+   "608-609 'ℕ' -> Nat  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'₄ + 1),\\n      {x₉ : ℕ | upperCrossingTime'»",
+   "654-663 'indicator' -> Set.indicator  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'₂ x₃ x₄ x₉ x₅ < x₄}.indicator 1 x₈ = 0 := by\\n    '»",
+   "880-881 '1' -> And.left  ['TEXT≠NAME', 'prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'ingsBefore_lt h₀ h₃.1).symm.le\\n  rw [Fins'»",
+   "883-887 'symm' -> Eq.symm  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'sBefore_lt h₀ h₃.1).symm.le\\n  rw [Finset.sum'»",
+   "888-890 'le' -> Eq.le  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'re_lt h₀ h₃.1).symm.le\\n  rw [Finset.sum_co'»"
+  ],
+  "n_premises": 43,
+  "n_premises_unnamed": 20
+ },
+ "163158": {
+  "row": 163158,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {},
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [],
+  "n_premises": 1,
+  "n_premises_unnamed": 0
+ },
+ "6971": {
+  "row": 6971,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {
+   "n": "x₃",
+   "p": "x₄",
+   "hp": "h₀",
+   "R": "x₀",
+   "M": "x₂",
+   "f": "x₅",
+   "I": "x₁",
+   "g": "x₆",
+   "hfg": "h₁",
+   "hf": "h₂"
+  },
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [
+   "75-136 'ofTensorProduct x₁ x₂ ∘ₗ x₄.baseChange (AdicCompletion x₁ x₀)' -> LinearMap.comp  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«\"' x₀ x₂\\n  let x₅ := ofTensorProduct x₁ x₂ ∘ₗ x₄.baseChange (AdicCompletion x₁ x₀)\\n  let x₆ := map x₁ \"»",
+   "75-136 'ofTensorProduct x₁ x₂ ∘ₗ x₄.baseChange (AdicCompletion x₁ x₀)' -> RingHom.id  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«\"' x₀ x₂\\n  let x₅ := ofTensorProduct x₁ x₂ ∘ₗ x₄.baseChange (AdicCompletion x₁ x₀)\\n  let x₆ := map x₁ \"»",
+   "103-113 'baseChange' -> LinearMap.baseChange  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'Product x₁ x₂ ∘ₗ x₄.baseChange (AdicCompletion x₁ '»",
+   "149-194 'map x₁ x₄ ∘ₗ ofTensorProduct x₁ (Fin x₃ → x₀)' -> LinearMap.comp  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«' x₁ x₀)\\n  let x₆ := map x₁ x₄ ∘ₗ ofTensorProduct x₁ (Fin x₃ → x₀)\\n  have h₁ : x₅ = x₆'»",
+   "149-194 'map x₁ x₄ ∘ₗ ofTensorProduct x₁ (Fin x₃ → x₀)' -> RingHom.id  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«' x₁ x₀)\\n  let x₆ := map x₁ x₄ ∘ₗ ofTensorProduct x₁ (Fin x₃ → x₀)\\n  have h₁ : x₅ = x₆'»",
+   "483-493 'surjective' -> Function.Bijective.surjective  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'intype x₁ (Fin x₃)).surjective\\n  exact Function.Su'»"
+  ],
+  "n_premises": 23,
+  "n_premises_unnamed": 17
+ },
+ "108956": {
+  "row": 108956,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {
+   "s": "x₂",
+   "i": "x₁₀",
+   "f": "x₃",
+   "e": "x₄",
+   "hi": "h₂",
+   "j": "x₁₁",
+   "hj": "h₃",
+   "hij": "h₄",
+   "prime": "h₀",
+   "coprime": "h₁"
+  },
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [
+   "159-162 'mpr' -> Iff.mpr  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'sCoprime_iff_sup_eq.mpr (pow_sup_pow_eq_top'»",
+   "274-281 'ne_zero' -> Prime.ne_zero  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'₁₀ h₂)) (h₀ x₁₀ h₂).ne_zero)\\n    (IsPrime.isMax'»",
+   "349-356 'ne_zero' -> Prime.ne_zero  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'₁₁ h₃)) (h₀ x₁₁ h₃).ne_zero)\\n    (h₁ x₁₀ h₂ x₁₁'»"
+  ],
+  "n_premises": 10,
+  "n_premises_unnamed": 2
+ },
+ "102321": {
+  "row": 102321,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {
+   "hI": "h₀",
+   "s": "x₂"
+  },
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [
+   "71-103 'multiset_prod_mem_iff_exists_mem' -> Ideal.IsPrime.multiset_prod_mem_iff_exists_mem  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«\"map_id']\\n  exact h₀.multiset_prod_mem_iff_exists_mem x₂.val\"»",
+   "107-110 'val' -> Finset.val  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'m_iff_exists_mem x₂.val'»"
+  ],
+  "n_premises": 4,
+  "n_premises_unnamed": 1
+ },
+ "221272": {
+  "row": 221272,
+  "status": "refused",
+  "check": "uses_local_notation",
+  "stmt_uncovered": [
+   "M",
+   "R",
+   "α",
+   "α",
+   "α",
+   "α",
+   "α"
+  ]
+ },
+ "10360": {
+  "row": 10360,
+  "status": "refused",
+  "check": "mismatch",
+  "stmt_uncovered": [
+   "uR",
+   "uA",
+   "uB"
+  ],
+  "align_problems": [],
+  "renames": {},
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [],
+  "n_premises": 1,
+  "n_premises_unnamed": 0
+ },
+ "217274": {
+  "row": 217274,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {},
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [],
+  "n_premises": 1,
+  "n_premises_unnamed": 0
+ },
+ "224561": {
+  "row": 224561,
+  "status": "refused",
+  "check": "elab_error",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {},
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [
+   "8-28 'ghost_fun_tac 1, ![]' -> congr_fun  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\\n  ghost_fun_tac 1, ![]'»",
+   "8-28 'ghost_fun_tac 1, ![]' -> congr_arg  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\\n  ghost_fun_tac 1, ![]'»",
+   "8-28 'ghost_fun_tac 1, ![]' -> WittVector.peval  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\\n  ghost_fun_tac 1, ![]'»",
+   "8-28 'ghost_fun_tac 1, ![]' -> wittStructureInt_prop  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\\n  ghost_fun_tac 1, ![]'»",
+   "25-28 '![]' -> Matrix.vecEmpty  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'\\n  ghost_fun_tac 1, ![]'»",
+   "8-28 'ghost_fun_tac 1, ![]' -> WittVector.wittZero  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\\n  ghost_fun_tac 1, ![]'»",
+   "8-28 'ghost_fun_tac 1, ![]' -> OfNat.ofNat  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\\n  ghost_fun_tac 1, ![]'»",
+   "8-28 'ghost_fun_tac 1, ![]' -> Zero.zero  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\\n  ghost_fun_tac 1, ![]'»",
+   "8-28 'ghost_fun_tac 1, ![]' -> WittVector.wittOne  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\\n  ghost_fun_tac 1, ![]'»",
+   "8-28 'ghost_fun_tac 1, ![]' -> One.one  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\\n  ghost_fun_tac 1, ![]'»",
+   "8-28 'ghost_fun_tac 1, ![]' -> HAdd.hAdd  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\\n  ghost_fun_tac 1, ![]'»",
+   "8-28 'ghost_fun_tac 1, ![]' -> Add.add  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\\n  ghost_fun_tac 1, ![]'»",
+   "8-28 'ghost_fun_tac 1, ![]' -> HSub.hSub  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\\n  ghost_fun_tac 1, ![]'»",
+   "8-28 'ghost_fun_tac 1, ![]' -> Sub.sub  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\\n  ghost_fun_tac 1, ![]'»",
+   "8-28 'ghost_fun_tac 1, ![]' -> Neg.neg  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\\n  ghost_fun_tac 1, ![]'»",
+   "8-28 'ghost_fun_tac 1, ![]' -> HMul.hMul  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\\n  ghost_fun_tac 1, ![]'»",
+   "8-28 'ghost_fun_tac 1, ![]' -> Mul.mul  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\\n  ghost_fun_tac 1, ![]'»",
+   "8-28 'ghost_fun_tac 1, ![]' -> HPow.hPow  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\\n  ghost_fun_tac 1, ![]'»",
+   "8-28 'ghost_fun_tac 1, ![]' -> Pow.pow  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\\n  ghost_fun_tac 1, ![]'»",
+   "8-28 'ghost_fun_tac 1, ![]' -> WittVector.wittNSMul  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\\n  ghost_fun_tac 1, ![]'»",
+   "8-28 'ghost_fun_tac 1, ![]' -> WittVector.wittZSMul  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\\n  ghost_fun_tac 1, ![]'»",
+   "8-28 'ghost_fun_tac 1, ![]' -> HSMul.hSMul  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\\n  ghost_fun_tac 1, ![]'»",
+   "8-28 'ghost_fun_tac 1, ![]' -> SMul.smul  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\\n  ghost_fun_tac 1, ![]'»",
+   "8-28 'ghost_fun_tac 1, ![]' -> Lean.Meta.Simp.Config.unfoldPartialApp  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\\n  ghost_fun_tac 1, ![]'»",
+   "8-28 'ghost_fun_tac 1, ![]' -> Bool.true  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\\n  ghost_fun_tac 1, ![]'»",
+   "8-28 'ghost_fun_tac 1, ![]' -> _private.Mathlib.RingTheory.WittVector.Basic.0.WittVector.ghostFun  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\\n  ghost_fun_tac 1, ![]'»",
+   "8-28 'ghost_fun_tac 1, ![]' -> MvPolynomial.aeval_rename  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\\n  ghost_fun_tac 1, ![]'»",
+   "8-28 'ghost_fun_tac 1, ![]' -> MvPolynomial.aeval_bind₁  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\\n  ghost_fun_tac 1, ![]'»",
+   "8-28 'ghost_fun_tac 1, ![]' -> Function.comp  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\\n  ghost_fun_tac 1, ![]'»",
+   "8-28 'ghost_fun_tac 1, ![]' -> Function.uncurry  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\\n  ghost_fun_tac 1, ![]'»",
+   "8-28 'ghost_fun_tac 1, ![]' -> WittVector.eval  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\\n  ghost_fun_tac 1, ![]'»"
+  ],
+  "n_premises": 17,
+  "n_premises_unnamed": 13
+ },
+ "21412": {
+  "row": 21412,
+  "status": "ok",
+  "check": "defeq_inst",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {
+   "n": "x₀"
+  },
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [],
+  "n_premises": 1,
+  "n_premises_unnamed": 0
+ },
+ "125628": {
+  "row": 125628,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {
+   "h1": "h₀",
+   "h2": "h₁"
+  },
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [],
+  "n_premises": 10,
+  "n_premises_unnamed": 10
+ },
+ "166290": {
+  "row": 166290,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {
+   "h": "h₀",
+   "y": "x₄",
+   "hy": "h₁"
+  },
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [
+   "67-68 '2' -> Iff.mpr  ['TEXT≠NAME', 'prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'ist.dlookup_eq_none.2]\\n  · rfl\\n  simp onl'»",
+   "275-276 '1' -> And.left  ['TEXT≠NAME', 'prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'List.of_mem_zip h₁).1'»"
+  ],
+  "n_premises": 14,
+  "n_premises_unnamed": 6
+ },
+ "166293": {
+  "row": 166293,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {
+   "h₃": "h₂",
+   "x": "x₃",
+   "xs": "x₁",
+   "ys": "x₂",
+   "val": "x₄",
+   "h₂": "h₃",
+   "x'": "x₅",
+   "xs_ih": "h₄",
+   "y": "x₆",
+   "h₄": "h₆",
+   "h₆": "h₇",
+   "a": "x₇",
+   "b": "x₈"
+  },
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [
+   "89-92 'zip' -> List.zip  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'ap Prod.toSigma (x₁.zip x₂)) with\\n  | none '»",
+   "107-111 'none' -> Option.none  ['CASE-LABEL?']  ctx=«'₁.zip x₂)) with\\n  | none =>\\n    dsimp [Optio'»",
+   "150-157 'mem_iff' -> List.Perm.mem_iff  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'on.getD]\\n    rw [h₁.mem_iff]\\n  | some x₄ =>\\n   '»",
+   "143-158 'rw [h₁.mem_iff]' -> Iff.rfl  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'p [Option.getD]\\n    rw [h₁.mem_iff]\\n  | some x₄ =>\\n    '»",
+   "191-196 'Nodup' -> List.Nodup  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'=>\\n    have h₃ : x₂.Nodup := h₁.nodup_iff.1 h'»",
+   "203-212 'nodup_iff' -> List.Perm.nodup_iff  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'h₃ : x₂.Nodup := h₁.nodup_iff.1 h₀\\n    replace h₁'»",
+   "213-214 '1' -> Iff.mp  ['TEXT≠NAME', 'prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'dup := h₁.nodup_iff.1 h₀\\n    replace h₁ :'»",
+   "238-244 'length' -> List.length  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'    replace h₁ : x₁.length = x₂.length := h₁.l'»",
+   "250-256 'length' -> List.length  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'h₁ : x₁.length = x₂.length := h₁.length_eq\\n   '»",
+   "263-272 'length_eq' -> List.Perm.length_eq  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'h = x₂.length := h₁.length_eq\\n    dsimp\\n    induc'»",
+   "327-330 'nil' -> List.nil  ['CASE-LABEL?']  ctx=«'izing x₂ with\\n    | nil => contradiction\\n  '»",
+   "540-562 'split_ifs at h₂ with h' -> dite  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'eq_ite] at h₂\\n      split_ifs at h₂ with h\\n      · rw [Option.'»",
+   "871-878 'x₄ ∈ x₂' -> Membership.mem  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'s]\\n        suffices x₄ ∈ x₂ by tauto\\n        rw'»",
+   "882-887 'tauto' -> Classical.or_iff_not_imp_left  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'suffices x₄ ∈ x₂ by tauto\\n        rw [← Optio'»",
+   "882-887 'tauto' -> Iff.mpr  ['TEXT≠NAME', 'prov=term kind=Lean.Parser.Term.identProj original=False']  ctx=«'suffices x₄ ∈ x₂ by tauto\\n        rw [← Optio'»",
+   "1097-1098 '2' -> And.right  ['TEXT≠NAME', 'prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'List.of_mem_zip h₂).2\\n        simp only ['»"
+  ],
+  "n_premises": 46,
+  "n_premises_unnamed": 26
+ },
+ "98491": {
+  "row": 98491,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {
+   "g": "x₄",
+   "h": "h₀"
+  },
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [
+   "5-13 '⟨x₄, h₀⟩' -> Exists.intro  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':=\\n  ⟨x₄, h₀⟩'»"
+  ],
+  "n_premises": 1,
+  "n_premises_unnamed": 0
+ },
+ "245691": {
+  "row": 245691,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {},
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [],
+  "n_premises": 1,
+  "n_premises_unnamed": 0
+ },
+ "228948": {
+  "row": 228948,
+  "status": "refused",
+  "check": "no_split"
+ },
+ "74831": {
+  "row": 74831,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [
+   "Y"
+  ],
+  "align_problems": [],
+  "renames": {},
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [
+   "21-35 'continuous_iff' -> Topology.IsEmbedding.continuous_iff  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'=\\n  isEmbedding_coe.continuous_iff.symm'»",
+   "36-40 'symm' -> Iff.symm  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'_coe.continuous_iff.symm'»"
+  ],
+  "n_premises": 3,
+  "n_premises_unnamed": 0
+ },
+ "16080": {
+  "row": 16080,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {
+   "x": "x₇",
+   "y": "x₈",
+   "g_inv": "h₂",
+   "hf": "h₀",
+   "g": "x₅",
+   "g_maps": "h₁"
+  },
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [
+   "using!@99  «Subtype.edist_mk_mk]⏎    using! h₀ ⟨x₅ x₇, h₁ x₇.mem⟩ ⟨x»"
+  ],
+  "occ_flagged": [
+   "58-61 'mem' -> Subtype.mem  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'strict_apply, h₂ x₇.mem, h₂ x₈.mem, Subtype'»",
+   "69-72 'mem' -> Subtype.mem  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'y, h₂ x₇.mem, h₂ x₈.mem, Subtype.edist_mk_m'»",
+   "109-127 '⟨x₅ x₇, h₁ x₇.mem⟩' -> Subtype.mk  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'k_mk]\\n    using! h₀ ⟨x₅ x₇, h₁ x₇.mem⟩ ⟨x₅ x₈, h₁ x₈.mem⟩'»",
+   "123-126 'mem' -> Subtype.mem  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'g! h₀ ⟨x₅ x₇, h₁ x₇.mem⟩ ⟨x₅ x₈, h₁ x₈.mem⟩'»",
+   "128-146 '⟨x₅ x₈, h₁ x₈.mem⟩' -> Subtype.mk  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«' ⟨x₅ x₇, h₁ x₇.mem⟩ ⟨x₅ x₈, h₁ x₈.mem⟩'»",
+   "142-145 'mem' -> Subtype.mem  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'.mem⟩ ⟨x₅ x₈, h₁ x₈.mem⟩'»"
+  ],
+  "n_premises": 3,
+  "n_premises_unnamed": 2
+ },
+ "140619": {
+  "row": 140619,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {
+   "A": "x₁",
+   "h_eq_empty": "h₁",
+   "h_nonempty": "h₂",
+   "ε": "x₂",
+   "hA": "h₀"
+  },
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [
+   "ε@86  « coveringNumber_eq_zero (ε := x₂)] at h₁⏎    simp [»"
+  ],
+  "occ_flagged": [
+   "168-170 'le' -> Eq.le  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'_of_ediam_le h₂ h₀).le'»"
+  ],
+  "n_premises": 13,
+  "n_premises_unnamed": 9
+ },
+ "70775": {
+  "row": 70775,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {},
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [],
+  "n_premises": 1,
+  "n_premises_unnamed": 0
+ },
+ "253048": {
+  "row": 253048,
+  "status": "refused",
+  "check": "no_split"
+ },
+ "214979": {
+  "row": 214979,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {},
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [
+   "8-143 'simp_rw [isUniformInducing_iff_uniformSpace, Pi.uniformSpace_eq, UniformSpace.comap_iInf,\\n    ← UniformSpace.comap_comap, iInf_subtype]' -> Lean.Meta.Simp.Config.failIfUnchanged  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\\n  simp_rw [isUniformInducing_iff_uniformSpace, Pi.uniformSpace_eq, UniformSpace.comap_iInf,\\n    ← UniformSpace.comap_comap, iInf_subtype]\\n  rfl'»",
+   "8-143 'simp_rw [isUniformInducing_iff_uniformSpace, Pi.uniformSpace_eq, UniformSpace.comap_iInf,\\n    ← UniformSpace.comap_comap, iInf_subtype]' -> Bool.false  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\\n  simp_rw [isUniformInducing_iff_uniformSpace, Pi.uniformSpace_eq, UniformSpace.comap_iInf,\\n    ← UniformSpace.comap_comap, iInf_subtype]\\n  rfl'»"
+  ],
+  "n_premises": 14,
+  "n_premises_unnamed": 9
+ },
+ "176415": {
+  "row": 176415,
+  "status": "ok",
+  "check": "alpha",
+  "stmt_uncovered": [],
+  "align_problems": [],
+  "renames": {},
+  "blank_lines_from_comments": 0,
+  "proof_uncovered": [],
+  "occ_flagged": [
+   "3-5 '⟨⟩' -> Qq.QuotedDefEq.unsafeIntro  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= ⟨⟩'»"
+  ],
+  "n_premises": 1,
+  "n_premises_unnamed": 0
+ }
+}

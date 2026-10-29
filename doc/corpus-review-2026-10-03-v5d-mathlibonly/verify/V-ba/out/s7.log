@@ -1,0 +1,20 @@
+{
+ "counts": {
+  "denoting": 960877,
+  "rfl_refs": 30510
+ },
+ "n_case": 720,
+ "n_case_matched_ok": 611,
+ "case_constructs": {
+  "equation": 513,
+  "match": 161,
+  "fun": 31,
+  "other": 11,
+  "rcases": 3,
+  "induction": 1
+ },
+ "n_notation_token": 413,
+ "n_notation_token_matched_ok": 396,
+ "n_rfl_pattern_like": 225,
+ "n_case_under_induction_cases": 1
+}

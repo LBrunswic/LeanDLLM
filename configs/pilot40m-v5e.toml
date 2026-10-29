@@ -1,0 +1,95 @@
+# pilot-40M on corpus v5e — the shared base of the first v5e pilot's three D7 arms (the corpus v5e
+# plan, Phase 6). Model tier `pilot_v5e` (`scmd.model.scmd.PILOT_V5E`): PILOT's width with the
+# decoder getting the depth — 2 encoder + 9 decoder layers, 47,488,513 parameters — V = V_tok +
+# N_core, Lt 1,024, Ly 512, slots up to 256 tokens packed (`slot_pack`) with the pointer key over
+# each slot's own statement (`pool_own`), k_max 128, H 1,024 index tokens, late anchoring, and an
+# 11-row role table (`scmd.model.scmd.V5E_N_ROLES`). RULED 2026-10-05, `doc/v5e-review-2026-10-05.md`
+# §5–§8; it changes `[S43f]`'s "pilot-40M width and depth" and goes to its re-signature.
+# `data.len_bucket` pads each batch's canvases to its own power-of-two bucket under those caps.
+#
+# THE ARMS. `pilot40m-v5e-none.toml`, `-leancore.toml` and `-top100.toml` include this file and set
+# `run.tier` and `run.model_tier` and nothing else; their model tiers differ in `n_core` alone. So
+# the three are one experiment with one varying axis — D7's named core — as `[S43f]` pre-registers
+# it (3 arms x 2 seeds x 100 epochs; the seed is the top-level `seed`, set per launch).
+#
+# WHAT WAS A PLACEHOLDER, AND WHAT STILL REFUSES. `data.shard`, `data.view_id` (545a1e67…) and
+# `data.n_examples` (161,461) are filled from the final view; the run still re-derives each and refuses
+# a mismatch (`scmd.train.v5e`; `doc/v5e-pipeline-2026-10-04.md`; constitution row 7(iv), CF-34). A host
+# runs a v5e tier only if its `gpu.tiers_allowed` names it (`check_host_allows`).
+# NO LONGER PLACEHOLDERS: `data.tokenizer = "cst2k"` resolves to the repo's cst2k card, and the run
+# checks the view was encoded with it (`tokenizer_id`); the tier's V_tok is 2,560, cst2k's V by the
+# pre-registered rule. The Lean-core arm's n_core is 164 (`config/views/cores/lean_core.json`); the run
+# refuses any core list whose length differs from its tier's n_core. The v5e data path — `_from_view_v5e`, `slot_handle` and `premise_role` in the
+# batch, K-bucketing over the view's {16, 32, 64, 128} — is `scmd.train.v5e`.
+
+include = "base.toml"
+
+[run]
+arm = "scmd"
+tier = "pilot40m-v5e"
+model_tier = "pilot_v5e"
+device = "auto"
+require_cuda = true
+epochs = 100
+
+[data]
+source = "shards"
+shard = "corpus_v5e_ml_view"
+tokenizer = "cst2k"
+# THE FINAL training view, after the maintainer's [S43e] rulings of 2026-10-05 (view branch
+# a45193d; every one of [S43e]'s 39 measurement rows passes): shard
+# /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode3, which `data.shard` must resolve to under the
+# host's shard root at launch. 178,717 rows (print 144,049, term 34,668), cst2k fitted
+# (tokenizer_id e0e67e4c…, V 2,560), Lt 1,024 / Ly 512 / Lp 256 / k_max 128 / H 1,024.
+view_id = "545a1e673ea1b6fbf3cba6a522b9341627db8cf2fd2f6f44d4f4c518377b38b3"
+# The view's rows train-side in BOTH splits (`file` and `novel_premises`, by const id); the run
+# re-derives it and refuses a mismatch.
+n_examples = 161461
+# The v5e split has two sides, `file` and `novel_premises` (`scmd.data.view.splits2`): no temporal
+# one. A row trains when it is train-side in both, by const id (`assignment_by_id`).
+split = "file,novel_premises"
+# Single-K micro-batches over the view's buckets {16, 32, 64, 128}, the premise axis padded to the
+# batch's own bucket rather than to k_max = 128 (`scmd.train.loop.IndexStream`, `bucket_of`).
+k_bucket = true
+# Canvases in power-of-two buckets under the caps (review 2026-10-05 §5).
+len_bucket = true
+
+[optim]
+# The plan's split for the six-card launch: micro 8 x accumulation 8 = 64, the pilot's effective
+# batch, sized for the 16 GB cards. MEASURED 2026-10-06 (`tools/measure/v5e_throughput.py`, RTX 5080,
+# compile + flex): peak allocated 7.40 GB at the K=128 bucket, so micro 8 fits a 16 GB card with room.
+micro_batch = 8
+accum_steps = 8
+peak_lr = 3e-4
+floor_lr = 3e-5
+warmup_steps = 2000
+
+[objective]
+# RULED 2026-10-07 (maintainer, on review §10's RV-07 2x2: "The Eos token accuracy raised fast. We can
+# train longer"): the eos arm's objective — one `<eos>` terminator scored at the proof's end and the
+# `<pad>` tail down-weighted to 0.1 — exactly as `micro-v5e-emit-eos.toml`. Measured on the micro tier
+# (review §11): pointer-emission ratio 0.505 / 0.499 at ~4k steps, 0.637 / 0.620 at 10,080, two seeds.
+# An objective change re-opens [S43f]; it goes to the re-signature with the geometry.
+eos_terminator = true
+pad_weight = 0.1
+
+[precision]
+autocast = "bf16"
+
+[perf]
+compile_model = true
+flex_cross_attention = true
+
+[hardware]
+# Empty: the arms run on a mix of RTX 5080s, the ws-rtx4090 and node1 (the plan's placement), so no
+# single peak is the right MFU denominator and the record must say so rather than pick one.
+gpu_name = ""
+
+[ckpt]
+# One per epoch. `[S43f]` reads epochs 16, 50 and 100: `retain` keeps the last sixteen (so 100),
+# `pin_first` the first sixteen (so 16), and `keep_epochs` names 16 and 50 outright — 50 is kept by
+# nothing else. Refused unless each named epoch's end is a checkpoint step (`every_steps = 0`).
+every_steps = 0
+retain = 16
+pin_first = 16
+keep_epochs = [16, 50]

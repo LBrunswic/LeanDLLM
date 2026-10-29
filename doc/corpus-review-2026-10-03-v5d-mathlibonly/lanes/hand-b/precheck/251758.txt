@@ -1,0 +1,10 @@
+# row 251758  tendsto_integral_exp_inner_smul_cocompact_of_continuous_compact_support  [refused / uses_local_notation]  module Mathlib.Analysis.Fourier.RiemannLebesgueLemma
+CHECK record: {"const": 745585, "err": "the proof expands a local notation over a local the declaration does not bind (a section variable)", "raw": "", "status": "uses_local_notation", "t": "check", "tags": ["uses_local_notation"]}
+RENDER record form=stmt level=0 status=alpha tries=[[0, 'alpha']] err=''
+  render text: {x₀ : Type u_1}
+  {x₁ : Type u_2} [NormedAddCommGroup x₀] [NormedSpace ℂ x₀] {x₂ : x₁ → x₀} [NormedAddCommGroup x₁]
+  [MeasurableSpace x₁] [BorelSpace x₁] [InnerProductSpace ℝ x₁] [FiniteDimensional ℝ x₁]
+  (h₀ : Continuous x₂) (h₁ : HasCompactSupport x₂) :
+  Filter.Tendsto (fun (x₃ : x₁) ↦ ∫ (x₄ : x₁), 𝐞 (-⟪x₄, x₃⟫) • x₂ x₄) (Filter.cocompact x₁) (𝓝 0)
+STMT len=355 ↑=0 @=0 ⋯=0 ✝=0 sorry=False «=0 _scmdb=False
+STMT-UNCOVERED identifiers: []

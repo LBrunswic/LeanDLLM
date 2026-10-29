@@ -1,0 +1,14 @@
+# row 90837  FirstOrder.Language.BoundedFormula.mapTermRel_mapTermRel  [ok / alpha_norm]  module Mathlib.ModelTheory.Syntax
+CHECK record: {"const": 201623, "err": "", "raw": "", "status": "alpha_norm", "t": "check"}
+RENDER record form=stmt level=1 status=alpha_norm tries=[[0, 'mismatch'], [1, 'alpha_norm']] err=''
+STMT len=1130 ↑=0 @=0 ⋯=0 ✝=0 sorry=False «=0 _scmdb=True
+STMT-UNCOVERED identifiers: ["u'", "v'", "L'", 'β', 'g']
+ALIGN src_lines=7 proof_lines=7 shifted_lines=0 renames={'φ': 'x₁₅', 'ih1': 'h₀', 'ih2': 'h₁', 'ih3': 'h₂'}
+  renames not in `renamed` (header parameters): {'φ': 'x₁₅'}
+  whitespace-only lines in proof: 0
+PROOF-UNCOVERED identifiers (0):
+OCC-NAME flagged (3) of 9 const occs:
+   31-37 'falsum' -> FirstOrder.Language.BoundedFormula.falsum  ['CASE-LABEL?']  ctx=«'uction x₁₅ with\n  | falsum => rfl\n  | equal =>'»
+   49-54 'equal' -> FirstOrder.Language.BoundedFormula.equal  ['CASE-LABEL?']  ctx=«'| falsum => rfl\n  | equal => simp [mapTermRel'»
+   80-83 'rel' -> FirstOrder.Language.BoundedFormula.rel  ['CASE-LABEL?']  ctx=«'mp [mapTermRel]\n  | rel => simp [mapTermRel'»
+PREMISES 7; named by a proof occurrence 0; not named in the text: ['Eq.refl', 'Eq.trans', 'congr', 'congrArg', "congrFun'", 'eq_self', 'of_eq_true']

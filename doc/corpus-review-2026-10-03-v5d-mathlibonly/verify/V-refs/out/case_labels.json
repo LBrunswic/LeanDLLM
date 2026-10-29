@@ -1,0 +1,526 @@
+{
+ "counts": {
+  "IN_PATTERN": 47,
+  "IN_PATTERN|enclosing=Lean.Parser.Tactic.match": 47,
+  "IN_PATTERN|kind=Lean.Parser.Term.dotIdent": 21,
+  "IN_PATTERN|kind=ident": 26,
+  "alt_name": 5880,
+  "alt_name|enclosing=Lean.Parser.Tactic.cases": 947,
+  "alt_name|enclosing=Lean.Parser.Tactic.induction": 4864,
+  "alt_name|enclosing=Lean.Parser.Tactic.match": 69,
+  "alt_name|kind=Lean.Parser.Term.dotIdent": 29,
+  "alt_name|kind=Lean.Parser.Term.hole": 74,
+  "alt_name|kind=ident": 5777,
+  "enclosing=Lean.Parser.Tactic.cases": 947,
+  "enclosing=Lean.Parser.Tactic.induction": 4864,
+  "enclosing=Lean.Parser.Tactic.match": 116
+ },
+ "match_rows": [
+  8643,
+  8656,
+  17549,
+  27480,
+  29641,
+  34625,
+  35835,
+  35942,
+  45869,
+  59622,
+  61547,
+  61550,
+  61552,
+  61562,
+  61653,
+  91814,
+  98946,
+  99175,
+  108786,
+  122233,
+  122855,
+  122858,
+  123461,
+  123601,
+  145224,
+  145932,
+  152428,
+  158768,
+  158881,
+  194343,
+  197385,
+  197534,
+  197842,
+  197960,
+  197965,
+  197982,
+  197991,
+  198196,
+  202036,
+  209563,
+  209597,
+  213683,
+  218286,
+  221644
+ ],
+ "match_kinds": {
+  "ident": 66,
+  "Lean.Parser.Term.dotIdent": 50
+ },
+ "examples": {
+  "alt_name": [
+   {
+    "row": 10896,
+    "text": "zero",
+    "lhs": "| zero =>",
+    "enc": "Lean.Parser.Tactic.induction"
+   },
+   {
+    "row": 10896,
+    "text": "succ",
+    "lhs": "| succ n ih =>",
+    "enc": "Lean.Parser.Tactic.induction"
+   },
+   {
+    "row": 205941,
+    "text": "zero",
+    "lhs": "| zero =>",
+    "enc": "Lean.Parser.Tactic.induction"
+   },
+   {
+    "row": 205941,
+    "text": "succ",
+    "lhs": "| succ n n_ih =>",
+    "enc": "Lean.Parser.Tactic.induction"
+   },
+   {
+    "row": 205943,
+    "text": "zero",
+    "lhs": "| zero =>",
+    "enc": "Lean.Parser.Tactic.induction"
+   },
+   {
+    "row": 205943,
+    "text": "succ",
+    "lhs": "| succ n n_ih =>",
+    "enc": "Lean.Parser.Tactic.induction"
+   },
+   {
+    "row": 205951,
+    "text": "zero",
+    "lhs": "| zero =>",
+    "enc": "Lean.Parser.Tactic.induction"
+   },
+   {
+    "row": 205951,
+    "text": "succ",
+    "lhs": "| succ n ih =>",
+    "enc": "Lean.Parser.Tactic.induction"
+   },
+   {
+    "row": 205951,
+    "text": "zero",
+    "lhs": "| zero =>",
+    "enc": "Lean.Parser.Tactic.cases"
+   },
+   {
+    "row": 205951,
+    "text": "succ",
+    "lhs": "| succ n =>",
+    "enc": "Lean.Parser.Tactic.cases"
+   },
+   {
+    "row": 10569,
+    "text": "nil",
+    "lhs": "| nil =>",
+    "enc": "Lean.Parser.Tactic.induction"
+   },
+   {
+    "row": 10569,
+    "text": "cons",
+    "lhs": "| cons hd tl ih =>",
+    "enc": "Lean.Parser.Tactic.induction"
+   },
+   {
+    "row": 10569,
+    "text": "nil",
+    "lhs": "| nil =>",
+    "enc": "Lean.Parser.Tactic.induction"
+   },
+   {
+    "row": 10569,
+    "text": "cons",
+    "lhs": "| cons hd tl ih =>",
+    "enc": "Lean.Parser.Tactic.induction"
+   },
+   {
+    "row": 10576,
+    "text": "algebraMap",
+    "lhs": "| algebraMap _ =>",
+    "enc": "Lean.Parser.Tactic.induction"
+   },
+   {
+    "row": 10576,
+    "text": "algebraMap",
+    "lhs": "| algebraMap r =>",
+    "enc": "Lean.Parser.Tactic.induction"
+   },
+   {
+    "row": 10576,
+    "text": "algebraMap",
+    "lhs": "| algebraMap _ =>",
+    "enc": "Lean.Parser.Tactic.induction"
+   },
+   {
+    "row": 10666,
+    "text": "algebraMap",
+    "lhs": "| algebraMap r =>",
+    "enc": "Lean.Parser.Tactic.induction"
+   },
+   {
+    "row": 10880,
+    "text": "algebraMap",
+    "lhs": "| algebraMap r =>",
+    "enc": "Lean.Parser.Tactic.induction"
+   },
+   {
+    "row": 17131,
+    "text": "empty",
+    "lhs": "| empty =>",
+    "enc": "Lean.Parser.Tactic.induction"
+   },
+   {
+    "row": 82960,
+    "text": "zero",
+    "lhs": "| zero =>",
+    "enc": "Lean.Parser.Tactic.induction"
+   },
+   {
+    "row": 82960,
+    "text": "succ",
+    "lhs": "| succ n IH =>",
+    "enc": "Lean.Parser.Tactic.induction"
+   },
+   {
+    "row": 123119,
+    "text": "zero",
+    "lhs": "| zero =>",
+    "enc": "Lean.Parser.Tactic.induction"
+   },
+   {
+    "row": 123119,
+    "text": "succ",
+    "lhs": "| succ i IH =>",
+    "enc": "Lean.Parser.Tactic.induction"
+   },
+   {
+    "row": 232773,
+    "text": "zero",
+    "lhs": "| zero =>",
+    "enc": "Lean.Parser.Tactic.induction"
+   }
+  ],
+  "match": [
+   {
+    "row": 123461,
+    "text": "true",
+    "lhs": "| true =>",
+    "enc": "Lean.Parser.Tactic.match"
+   },
+   {
+    "row": 123461,
+    "text": "false",
+    "lhs": "| false =>",
+    "enc": "Lean.Parser.Tactic.match"
+   },
+   {
+    "row": 145224,
+    "text": "some",
+    "lhs": "| some ⟨u, hu⟩ =>",
+    "enc": "Lean.Parser.Tactic.match"
+   },
+   {
+    "row": 213683,
+    "text": "Nat.succ",
+    "lhs": "| (Nat.succ n) =>",
+    "enc": "Lean.Parser.Tactic.match"
+   },
+   {
+    "row": 218286,
+    "text": "some",
+    "lhs": "| 0, some .. =>",
+    "enc": "Lean.Parser.Tactic.match"
+   },
+   {
+    "row": 218286,
+    "text": "some",
+    "lhs": "| some .., 0 =>",
+    "enc": "Lean.Parser.Tactic.match"
+   },
+   {
+    "row": 218286,
+    "text": "some",
+    "lhs": "| some x₁ .., some x₂ .. =>",
+    "enc": "Lean.Parser.Tactic.match"
+   },
+   {
+    "row": 218286,
+    "text": "some",
+    "lhs": "| some x₁ .., some x₂ .. =>",
+    "enc": "Lean.Parser.Tactic.match"
+   },
+   {
+    "row": 17549,
+    "text": "Int.ofNat",
+    "lhs": "| Int.ofNat _ =>",
+    "enc": "Lean.Parser.Tactic.match"
+   },
+   {
+    "row": 17549,
+    "text": "Int.negSucc",
+    "lhs": "| Int.negSucc _ =>",
+    "enc": "Lean.Parser.Tactic.match"
+   },
+   {
+    "row": 59622,
+    "text": "Int.ofNat",
+    "lhs": "| Int.ofNat m =>",
+    "enc": "Lean.Parser.Tactic.match"
+   },
+   {
+    "row": 59622,
+    "text": "Int.negSucc",
+    "lhs": "| Int.negSucc m =>",
+    "enc": "Lean.Parser.Tactic.match"
+   },
+   {
+    "row": 27480,
+    "text": "mk",
+    "lhs": "| mk F_obj F_map _ _, mk G_obj G_map _ _ =>",
+    "enc": "Lean.Parser.Tactic.match"
+   },
+   {
+    "row": 27480,
+    "text": "mk",
+    "lhs": "| mk F_obj F_map _ _, mk G_obj G_map _ _ =>",
+    "enc": "Lean.Parser.Tactic.match"
+   },
+   {
+    "row": 29641,
+    "text": "mk",
+    "lhs": "| mk F_obj _ _ _, mk G_obj _ _ _ =>",
+    "enc": "Lean.Parser.Tactic.match"
+   },
+   {
+    "row": 29641,
+    "text": "mk",
+    "lhs": "| mk F_obj _ _ _, mk G_obj _ _ _ =>",
+    "enc": "Lean.Parser.Tactic.match"
+   },
+   {
+    "row": 35835,
+    "text": ".mk",
+    "lhs": "| .mk s_pt s_ι =>",
+    "enc": "Lean.Parser.Tactic.match"
+   },
+   {
+    "row": 35942,
+    "text": ".mk",
+    "lhs": "| .mk s_pt s_π =>",
+    "enc": "Lean.Parser.Tactic.match"
+   },
+   {
+    "row": 34625,
+    "text": ".left",
+    "lhs": "| .left, .right =>",
+    "enc": "Lean.Parser.Tactic.match"
+   },
+   {
+    "row": 34625,
+    "text": ".right",
+    "lhs": "| .left, .right =>",
+    "enc": "Lean.Parser.Tactic.match"
+   },
+   {
+    "row": 34625,
+    "text": ".right",
+    "lhs": "| .right, .left =>",
+    "enc": "Lean.Parser.Tactic.match"
+   },
+   {
+    "row": 34625,
+    "text": ".left",
+    "lhs": "| .right, .left =>",
+    "enc": "Lean.Parser.Tactic.match"
+   },
+   {
+    "row": 45869,
+    "text": ".inl",
+    "lhs": "| .inl i =>",
+    "enc": "Lean.Parser.Tactic.match"
+   },
+   {
+    "row": 45869,
+    "text": ".inr",
+    "lhs": "| .inr i =>",
+    "enc": "Lean.Parser.Tactic.match"
+   },
+   {
+    "row": 45869,
+    "text": ".inl",
+    "lhs": "| .inl i =>",
+    "enc": "Lean.Parser.Tactic.match"
+   }
+  ],
+  "IN_PATTERN": [
+   {
+    "row": 213683,
+    "text": "Nat.succ",
+    "lhs": "| (Nat.succ n) =>",
+    "enc": "Lean.Parser.Tactic.match"
+   },
+   {
+    "row": 218286,
+    "text": "some",
+    "lhs": "| 0, some .. =>",
+    "enc": "Lean.Parser.Tactic.match"
+   },
+   {
+    "row": 218286,
+    "text": "some",
+    "lhs": "| some x₁ .., some x₂ .. =>",
+    "enc": "Lean.Parser.Tactic.match"
+   },
+   {
+    "row": 27480,
+    "text": "mk",
+    "lhs": "| mk F_obj F_map _ _, mk G_obj G_map _ _ =>",
+    "enc": "Lean.Parser.Tactic.match"
+   },
+   {
+    "row": 29641,
+    "text": "mk",
+    "lhs": "| mk F_obj _ _ _, mk G_obj _ _ _ =>",
+    "enc": "Lean.Parser.Tactic.match"
+   },
+   {
+    "row": 34625,
+    "text": ".right",
+    "lhs": "| .left, .right =>",
+    "enc": "Lean.Parser.Tactic.match"
+   },
+   {
+    "row": 34625,
+    "text": ".left",
+    "lhs": "| .right, .left =>",
+    "enc": "Lean.Parser.Tactic.match"
+   },
+   {
+    "row": 198196,
+    "text": ".inr",
+    "lhs": "| .inl _, .inr _ =>",
+    "enc": "Lean.Parser.Tactic.match"
+   },
+   {
+    "row": 198196,
+    "text": ".inl",
+    "lhs": "| .inr _, .inl _ =>",
+    "enc": "Lean.Parser.Tactic.match"
+   },
+   {
+    "row": 198196,
+    "text": ".inl",
+    "lhs": "| .inl _, .inl _ | .inr _, .inr _ =>",
+    "enc": "Lean.Parser.Tactic.match"
+   },
+   {
+    "row": 198196,
+    "text": ".inr",
+    "lhs": "| .inl _, .inl _ | .inr _, .inr _ =>",
+    "enc": "Lean.Parser.Tactic.match"
+   },
+   {
+    "row": 198196,
+    "text": ".inr",
+    "lhs": "| .inl _, .inl _ | .inr _, .inr _ =>",
+    "enc": "Lean.Parser.Tactic.match"
+   },
+   {
+    "row": 197385,
+    "text": ".nil",
+    "lhs": "| .cons hadj .nil =>",
+    "enc": "Lean.Parser.Tactic.match"
+   },
+   {
+    "row": 197385,
+    "text": ".cons",
+    "lhs": "| .cons _ <| .cons _ .nil =>",
+    "enc": "Lean.Parser.Tactic.match"
+   },
+   {
+    "row": 197385,
+    "text": ".nil",
+    "lhs": "| .cons _ <| .cons _ .nil =>",
+    "enc": "Lean.Parser.Tactic.match"
+   },
+   {
+    "row": 197385,
+    "text": ".cons",
+    "lhs": "| .cons _ <| .cons _ <| .cons _ _ =>",
+    "enc": "Lean.Parser.Tactic.match"
+   },
+   {
+    "row": 197385,
+    "text": ".cons",
+    "lhs": "| .cons _ <| .cons _ <| .cons _ _ =>",
+    "enc": "Lean.Parser.Tactic.match"
+   },
+   {
+    "row": 197960,
+    "text": ".nil",
+    "lhs": "| cons (v := w) h .nil, _ =>",
+    "enc": "Lean.Parser.Tactic.match"
+   },
+   {
+    "row": 197960,
+    "text": ".cons",
+    "lhs": "| cons (v := u') h₁ (.cons (v := v') h₂ p), _ =>",
+    "enc": "Lean.Parser.Tactic.match"
+   },
+   {
+    "row": 197965,
+    "text": ".nil",
+    "lhs": "| cons (v := w) h .nil =>",
+    "enc": "Lean.Parser.Tactic.match"
+   },
+   {
+    "row": 197965,
+    "text": ".cons",
+    "lhs": "| cons (v := u') h₁ (.cons (v := v') h₂ p) =>",
+    "enc": "Lean.Parser.Tactic.match"
+   },
+   {
+    "row": 8643,
+    "text": ".inr",
+    "lhs": "| .inr (.inr hgt) =>",
+    "enc": "Lean.Parser.Tactic.match"
+   },
+   {
+    "row": 8643,
+    "text": ".inl",
+    "lhs": "| .inr (.inl heq) =>",
+    "enc": "Lean.Parser.Tactic.match"
+   },
+   {
+    "row": 8656,
+    "text": ".inl",
+    "lhs": "| .inr (.inl hpos) =>",
+    "enc": "Lean.Parser.Tactic.match"
+   },
+   {
+    "row": 8656,
+    "text": ".inr",
+    "lhs": "| .inr (.inr hneg) =>",
+    "enc": "Lean.Parser.Tactic.match"
+   }
+  ]
+ }
+}

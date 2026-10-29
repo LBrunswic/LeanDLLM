@@ -24,6 +24,8 @@ pass@k does not depend on the classification, and re-derives passk_variants.json
 same draw indices (draw < n, which ARE the default sampler's draws at that n) is reported beside it as a check.
 
 Usage: python tools/measure/x064_m0.py [--out /data/scmd/data/x064/m0.json]
+       python tools/measure/x064_m0.py classify --draws <job>... --verdicts <verdicts.jsonl>... [--out <jsonl>]
+         (every draw's class, flat or code-tree: `classify_any`)
 """
 from __future__ import annotations
 
@@ -89,6 +91,70 @@ def classify(draw: dict, ver: dict) -> str:
     if r["verdict"] == ACCEPTED:
         return "accepted"
     return "parse_error" if PARSE.search(r.get("reason") or "") else "other_rejection"
+
+
+# ── the code-tree draws (`scmd.eval.v5e_draw.tree_record`, code-tree training) ─────────────────
+# A tree draw is a record with a `tree_status` (`scmd.model.tree_sample.STATUSES`) whose text, when it
+# has one, is Lean's print of the rendered tree (`scmd.lean.tree_print`, D20). Its failure before the
+# kernel is one of five TREE classes, each a refinement of what `classify` calls `decode_error` (the
+# record carries `decode_error`, so `classify` and `v5e_score.join` count it as one either way):
+#   tree_unfinished   `step_cap`: the sampler hit max_steps with holes open (a FAILED draw);
+#   tree_bug          `illegal` / `canvas_overflow`: states the legality and budget masks make
+#                     unreachable — any count above 0 is a sampler bug, never a model failure;
+#   tree_render_error the Python renderer refused an `ok` tree (`render_error:…`);
+#   tree_print_failed Lean's `tree_print` could not print it (`tree_print_failed:<status>`);
+#   tree_unprinted    an `ok` tree that never went through render -> tree_print (a pipeline gap).
+# A printed tree then takes X-064's classes, exactly as a flat text does.
+TREE_CLASSES = ("tree_unfinished", "tree_bug", "tree_render_error", "tree_print_failed", "tree_unprinted")
+TREE_BUG_STATUSES = ("illegal", "canvas_overflow")
+
+
+def classify_tree(draw: dict, ver: dict) -> str:
+    """A tree draw's class: one of `TREE_CLASSES`, or `classify`'s for a printed tree."""
+    st = draw.get("tree_status")
+    if st in TREE_BUG_STATUSES:
+        return "tree_bug"
+    if st is not None and st != "ok":
+        return "tree_unfinished"
+    err = str(draw.get("decode_error") or "")
+    if err.startswith("tree_print_failed:"):
+        return "tree_print_failed"
+    if err.startswith("render_error"):
+        return "tree_render_error"
+    if st == "ok" and draw.get("text") is None and not err:
+        return "tree_unprinted"     # an `ok` tree that never went through render -> tree_print
+    return classify(draw, ver)
+
+
+def classify_any(draw: dict, ver: dict) -> str:
+    """`classify_tree` for a tree record (it has `tree_status`), `classify` for a flat one."""
+    return classify_tree(draw, ver) if "tree_status" in draw else classify(draw, ver)
+
+
+def classify_main(argv) -> int:
+    """`x064_m0.py classify --draws <job dir or draws.jsonl>... --verdicts <verdicts.jsonl>... [--out]`:
+    every draw's class (`classify_any`) and the mix per draw file."""
+    ap = argparse.ArgumentParser(prog="x064_m0.py classify")
+    ap.add_argument("--draws", nargs="+", required=True)
+    ap.add_argument("--verdicts", nargs="*", default=[])
+    ap.add_argument("--out", default="", help="per-draw classes, JSONL (default: stdout summary only)")
+    a = ap.parse_args(argv)
+    ver = {}
+    for vf in a.verdicts:
+        ver.update({(r["target"], r["proof_sha"]): r for r in load_jsonl(Path(vf))})
+    summary, rows = {}, []
+    for d in a.draws:
+        p = Path(d) / "draws.jsonl" if Path(d).is_dir() else Path(d)
+        draws = load_jsonl(p)
+        cls = [classify_any(x, ver) for x in draws]
+        rows += [{"draws": str(p), "target": x["target"], "draw": x["draw"], "class": c}
+                 for x, c in zip(draws, cls)]
+        summary[str(p)] = {"n_draws": len(draws), "classes": dict(collections.Counter(cls))}
+    if a.out:
+        Path(a.out).parent.mkdir(parents=True, exist_ok=True)
+        Path(a.out).write_text("".join(json.dumps(r, sort_keys=True) + "\n" for r in rows), encoding="utf-8")
+    print(json.dumps(summary, indent=1, sort_keys=True))
+    return 0
 
 
 def per_target(draws, ver, targets=None, nmax=None):
@@ -192,6 +258,9 @@ def compare(var: dict, off: dict, names, ks) -> dict:
 
 
 def main(argv=None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if argv and argv[0] == "classify":
+        return classify_main(argv[1:])
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--out", default="/data/scmd/data/x064/m0.json")
     ap.add_argument("--seeds", default="1,2")

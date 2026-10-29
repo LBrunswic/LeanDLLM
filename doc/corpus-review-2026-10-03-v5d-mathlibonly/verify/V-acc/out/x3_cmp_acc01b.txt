@@ -1,0 +1,26 @@
+lane named_primary not in my authored set: 234
+   755 AddAction.IsPreprimitive.isQuasiPreprimitive Mathlib.GroupTheory.GroupAction.Primitive Lean.Parser.Command.instance | declId: IsPreprimitive.isQuasiPreprimitive | attrs: @[to_additive /-- In a preprimitive additive action,   any n | inst True
+   788 AddAction.Regular.isPretransitive Mathlib.Algebra.Group.Action.Pretransitive Lean.Parser.Command.instance | declId: Regular.isPretransitive | attrs: @[to_additive /-- The regular action of a group on itself is | inst True
+   814 AddAction.finite_quotient_of_finite_quotient_of_finite_quotient Mathlib.GroupTheory.GroupAction.Quotient Lean.Parser.Command.instance | declId: finite_quotient_of_finite_quotient_of_finite_quotient | attrs: @[to_additive] | inst True
+   815 AddAction.finite_quotient_of_pretransitive_of_finite_quotient Mathlib.GroupTheory.GroupAction.Quotient Lean.Parser.Command.instance | declId: finite_quotient_of_pretransitive_of_finite_quotient | attrs: @[to_additive] | inst True
+   834 AddAction.instIsPretransitiveOfSubsingleton Mathlib.Algebra.Group.Action.Pretransitive Lean.Parser.Command.instance | declId: MulAction.instIsPretransitiveOfSubsingleton | attrs: @[to_additive] | inst True
+   849 AddAction.isMinimal_of_pretransitive Mathlib.Dynamics.Minimal Lean.Parser.Command.instance | declId: MulAction.isMinimal_of_pretransitive | attrs: @[to_additive] | inst True
+   872 AddAction.isPretransitive_quotient Mathlib.GroupTheory.GroupAction.Quotient Lean.Parser.Command.instance | declId: isPretransitive_quotient | attrs: @[to_additive] | inst True
+   878 AddAction.isTopologicallyTransitive_of_isMinimal Mathlib.Dynamics.Transitive Lean.Parser.Command.instance | declId: MulAction.isTopologicallyTransitive_of_isMinimal | attrs: @[to_additive] | inst True
+   889 AddAction.left_quotientAction Mathlib.GroupTheory.GroupAction.Quotient Lean.Parser.Command.instance | declId: left_quotientAction | attrs: @[to_additive] | inst True
+   920 AddAction.minimalPeriod_pos Mathlib.Data.ZMod.QuotientGroup Lean.Parser.Command.instance | declId: minimalPeriod_pos | attrs: @[to_additive] | inst True
+   988 AddAction.right_quotientAction Mathlib.GroupTheory.GroupAction.Quotient Lean.Parser.Command.instance | declId: right_quotientAction | attrs: @[to_additive] | inst True
+   989 AddAction.right_quotientAction' Mathlib.GroupTheory.GroupAction.Quotient Lean.Parser.Command.instance | declId: right_quotientAction' | attrs: @[to_additive] | inst True
+Counter({('Lean.Parser.Command.instance', 'True'): 231, ('Lean.Parser.Command.instance', 'False'): 3})
+anon own with twin (mine): 421
+----- 58083 CommGrpCat.instFullGrpCatForget₂MonoidHomCarrierCarrier Mathlib.Algebra.Category.Grp.Basic 425
+@[to_additive]
+instance : (forget₂ CommGrpCat.{u} GrpCat).Full :=
+  fullyFaithfulForget₂ToGrp.full
+----- 96674 GrpCat.instFullMonCatForget₂MonoidHomCarrierCarrier Mathlib.Algebra.Category.Grp.Basic 224
+@[to_additive]
+instance : (forget₂ GrpCat.{u} MonCat).Full :=
+  fullyFaithfulForget₂ToMonCat.full
+----- 83504 FiniteGrp.instFiniteCarrierToGrp Mathlib.Algebra.Category.Grp.FiniteGrp 58
+@[to_additive]
+instance (G : FiniteGrp) : Finite G := G.isFinite

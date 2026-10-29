@@ -1,0 +1,24 @@
+	Command being timed: "systemd-run --user --scope -q -p MemoryMax=48G nice -n 12 env -i HOME=/home/jiaming PATH=/usr/bin:/bin LEAN_PATH=/home/jiaming/scmd/v5d-ml/flt/.lake/packages/Cli/.lake/build/lib/lean:/home/jiaming/scmd/v5d-ml/flt/.lake/packages/batteries/.lake/build/lib/lean:/home/jiaming/scmd/v5d-ml/flt/.lake/packages/Qq/.lake/build/lib/lean:/home/jiaming/scmd/v5d-ml/flt/.lake/packages/aesop/.lake/build/lib/lean:/home/jiaming/scmd/v5d-ml/flt/.lake/packages/proofwidgets/.lake/build/lib/lean:/home/jiaming/scmd/v5d-ml/flt/.lake/packages/importGraph/.lake/build/lib/lean:/home/jiaming/scmd/v5d-ml/flt/.lake/packages/LeanSearchClient/.lake/build/lib/lean:/home/jiaming/scmd/v5d-ml/flt/.lake/packages/plausible/.lake/build/lib/lean:/home/jiaming/scmd/v5d-ml/flt/.lake/packages/mathlib/.lake/build/lib/lean:/home/jiaming/scmd/v5d-ml/flt/.lake/build/lib/lean:/home/jiaming/scmd/v5d-ml/elan/toolchains/leanprover--lean4---v4.33.1/lib/lean /home/jiaming/scmd/v5e-ml/scmd-bench-probe/lean/scmd-probe/.lake/build/bin/scmd-probe eqns imports.txt defs.ndjson eqns.out --threads 12 --heartbeats 200000"
+	User time (seconds): 102.19
+	System time (seconds): 12.16
+	Percent of CPU this job got: 1020%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:11.20
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 7424936
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 12
+	Minor (reclaiming a frame) page faults: 964657
+	Voluntary context switches: 3602713
+	Involuntary context switches: 170558
+	Swaps: 0
+	File system inputs: 544
+	File system outputs: 8472
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+rc 0

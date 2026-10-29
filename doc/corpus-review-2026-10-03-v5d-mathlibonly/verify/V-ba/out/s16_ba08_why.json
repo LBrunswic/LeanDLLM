@@ -1,0 +1,227 @@
+{
+ "why": {
+  "typeless": 59,
+  "bank_vs_source_form": 41,
+  "empty": 11,
+  "body_comment_or_keyword": 6,
+  "other": 4,
+  "binder_names_only": 7
+ },
+ "examples": {
+  "typeless": [
+   [
+    "AddCommGroup",
+    "Set",
+    ": Type u_1 → Type u_1",
+    "(α : Type u)",
+    "(x₀ : Type u) : Type u"
+   ],
+   [
+    "Ring",
+    "Set",
+    ": Type u_1 → Type u_1",
+    "(α : Type u)",
+    "(x₀ : Type u) : Type u"
+   ],
+   [
+    "TopologicalSpace",
+    "Set",
+    ": Type u_1 → Type u_1",
+    "(α : Type u)",
+    "(x₀ : Type u) : Type u"
+   ],
+   [
+    "WithBot",
+    "BoxIntegral.Box",
+    "(α : Type*)",
+    ": Type u_1 → Type u_1",
+    "(x₀ : Type u_2) : Type u_2"
+   ],
+   [
+    "BoxIntegral.Box",
+    "WithBot",
+    ": Type u_1 → Type u_1",
+    "(α : Type*)",
+    "(x₀ : Type u_2) : Type u_2"
+   ]
+  ],
+  "bank_vs_source_form": [
+   [
+    "AlgebraicGeometry.QuasiCompact",
+    "AlgebraicGeometry.IsImmersion",
+    ": {X Y : AlgebraicGeometry.Scheme} → (X ⟶ Y) → Prop",
+    "(f : X ⟶ Y) : Prop extends IsPreimmersion f where isLocallyClosed_range :",
+    "{x₀ x₁ : AlgebraicGeometry.Scheme} (x₂ : x₀ ⟶ x₁) : Prop"
+   ],
+   [
+    "AlgebraicGeometry.IsImmersion",
+    "AlgebraicGeometry.IsClosedImmersion",
+    "(f : X ⟶ Y) : Prop extends IsPreimmersion f where isLocallyClosed_range :",
+    ": {X Y : AlgebraicGeometry.Scheme} → (X ⟶ Y) → Prop",
+    "{x₀ x₁ : AlgebraicGeometry.Scheme} (x₂ : x₀ ⟶ x₁) : Prop"
+   ],
+   [
+    "Multiset",
+    "List",
+    "{u} (α : Type u) : Type u",
+    ": Type u_1 → Type u_1",
+    "(x₀ : Type u) : Type u"
+   ],
+   [
+    "Filter.atBot",
+    "Filter.atTop",
+    ": {α : Type u_1} → [Preorder α] → Filter α",
+    "[Preorder α] : Filter α",
+    "{x₀ : Type u_3} [Preorder x₀] : Filter x₀"
+   ],
+   [
+    "CategoryTheory.Functor.IsEquivalence",
+    "CategoryTheory.Functor.Initial",
+    "(F : C ⥤ D) : Prop where faithful : F.Faithful := by infer_instance full : F.Full := by infer_instance essSurj : F.EssSu",
+    ": {C : Type u_3} → [CategoryTheory.Category.{u_1, u_3} C] → {D : Type u_4} → [CategoryTheory.Category.{u_2, u_4} D] → Ca",
+    "{x₀ : Type u₁} [CategoryTheory.Category x₀]\n  {x₁ : Type u₂} [CategoryTheory.Cat"
+   ]
+  ],
+  "empty": [
+   [
+    "TopCat",
+    "CommRingCat",
+    "",
+    ": Type (u_1 + 1)",
+    ": Type (u + 1)"
+   ],
+   [
+    "CategoryTheory.Limits.HasZeroObject",
+    "CategoryTheory.Limits.HasCoequalizers",
+    ": (C : Type u_2) → [CategoryTheory.Category.{u_1, u_2} C] → Prop",
+    "",
+    "(x₀ : Type u) [CategoryTheory.Category x₀] : Prop"
+   ],
+   [
+    "CategoryTheory.Limits.HasFiniteCoproducts",
+    "CategoryTheory.Limits.HasCoequalizers",
+    ": (C : Type u_2) → [CategoryTheory.Category.{u_1, u_2} C] → Prop",
+    "",
+    "(x₀ : Type u) [CategoryTheory.Category x₀] : Prop"
+   ],
+   [
+    "CategoryTheory.Limits.HasZeroObject",
+    "CategoryTheory.Limits.HasEqualizers",
+    ": (C : Type u_2) → [CategoryTheory.Category.{u_1, u_2} C] → Prop",
+    "",
+    "(x₀ : Type u) [CategoryTheory.Category x₀] : Prop"
+   ],
+   [
+    "CategoryTheory.Limits.HasFiniteProducts",
+    "CategoryTheory.Limits.HasEqualizers",
+    ": (C : Type u_2) → [CategoryTheory.Category.{u_1, u_2} C] → Prop",
+    "",
+    "(x₀ : Type u) [CategoryTheory.Category x₀] : Prop"
+   ]
+  ],
+  "body_comment_or_keyword": [
+   [
+    "CommMonCat",
+    "MonCat",
+    ": Type (u_1 + 1)",
+    ": Type (u + 1) where /-- The underlying type. -/ (carrier : Type u) [str : Monoid carrier]",
+    ": Type (u + 1)"
+   ],
+   [
+    "EuclideanDomain.lcm",
+    "EuclideanDomain.gcd",
+    "(x y : R) : R",
+    "(a b : R) : R := if a0 : a = 0 then b else have _ := mod_lt b a0 gcd (b % a) a termination_by",
+    "{x₀ : Type u} [EuclideanDomain x₀] [DecidableEq x₀] (x₁ x₂ : x₀) : x₀"
+   ],
+   [
+    "IsUnit",
+    "Irreducible",
+    "[Monoid M] (a : M) : Prop",
+    "(p : M) : Prop where /-- An irreducible element is not a unit. -/ not_isUnit : ¬IsUnit p /-- If an irreducible element f",
+    "{x₀ : Type u_1} [Monoid x₀] (x₁ : x₀) : Prop"
+   ],
+   [
+    "Irreducible",
+    "IsUnit",
+    "(p : M) : Prop where /-- An irreducible element is not a unit. -/ not_isUnit : ¬IsUnit p /-- If an irreducible element f",
+    "[Monoid M] (a : M) : Prop",
+    "{x₀ : Type u_1} [Monoid x₀] (x₁ : x₀) : Prop"
+   ],
+   [
+    "Irreducible",
+    "IsUnit",
+    "(p : M) : Prop where /-- An irreducible element is not a unit. -/ not_isUnit : ¬IsUnit p /-- If an irreducible element f",
+    "[Monoid M] (a : M) : Prop",
+    "{x₀ : Type u_1} [Monoid x₀] (x₁ : x₀) : Prop"
+   ]
+  ],
+  "other": [
+   [
+    "AntisymmRel",
+    "CompRel",
+    "(a b : α) : Prop",
+    "(r : α → α → Prop) (a b : α) : Prop",
+    "{x₀ : Type u_1} (x₁ : x₀ → x₀ → Prop) (x₂ x₃ : x₀) : Prop"
+   ],
+   [
+    "List.iterate",
+    "List.iterateTR",
+    "(f : α → α) (a : α) : (n : ℕ) → List α",
+    "(f : α → α) (a : α) (n : ℕ) : List α",
+    "{x₀ : Type u_1} (x₁ : x₀ → x₀) (x₂ : x₀) (x₃ : ℕ) : List x₀"
+   ],
+   [
+    "Primrec.PrimrecBounded",
+    "Primrec",
+    "(f : α → β) : Prop",
+    "{α β} [Primcodable α] [Primcodable β] (f : α → β) : Prop",
+    "{x₀ : Type u_1} {x₁ : Type u_2} [Primcodable x₀] [Primcodable x₁]\n  (x₂ : x₀ → x"
+   ],
+   [
+    "IsAntichain",
+    "IsChain",
+    "(r : α → α → Prop) (s : Set α) : Prop",
+    "(s : Set α) : Prop",
+    "{x₀ : Type u_1} (x₁ : x₀ → x₀ → Prop) (x₂ : Set x₀) : Prop"
+   ]
+  ],
+  "binder_names_only": [
+   [
+    "GenContFract.nextNum",
+    "GenContFract.nextDen",
+    "(a b ppredA predA : K) : K",
+    "(aₙ bₙ ppredB predB : K) : K",
+    "{x₀ : Type u_2} [DivisionRing x₀] (x₁ x₂ x₃ x₄ : x₀) : x₀"
+   ],
+   [
+    "IsBezout",
+    "IsDomain",
+    ": (R : Type u_1) → [Semiring R] → Prop",
+    ": (α : Type u_1) → [Semiring α] → Prop",
+    "(x₀ : Type u) [Semiring x₀] : Prop"
+   ],
+   [
+    "IsDomain",
+    "IsPrincipalIdealRing",
+    ": (α : Type u_1) → [Semiring α] → Prop",
+    ": (R : Type u_1) → [Semiring R] → Prop",
+    "(x₀ : Type u) [Semiring x₀] : Prop"
+   ],
+   [
+    "IsDomain",
+    "IsPrincipalIdealRing",
+    ": (α : Type u_1) → [Semiring α] → Prop",
+    ": (R : Type u_1) → [Semiring R] → Prop",
+    "(x₀ : Type u) [Semiring x₀] : Prop"
+   ],
+   [
+    "PrespectralSpace",
+    "QuasiSeparatedSpace",
+    ": (X : Type u_1) → [TopologicalSpace X] → Prop",
+    ": (α : Type u_1) → [TopologicalSpace α] → Prop",
+    "(x₀ : Type u_3) [TopologicalSpace x₀] : Prop"
+   ]
+  ]
+ }
+}

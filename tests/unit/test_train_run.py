@@ -966,6 +966,210 @@ def test_reopening_a_run_id_under_a_changed_config_is_refused(host, store):
         R.build_runner(moved, host, store=store, run_id=run_id, take_lease=False, supervise=False)
 
 
+# ── `--branch-from` (V6 generation 1) ────────────────────────────────────────────────────────────
+#: `_spec` is 44 examples / effective batch 8 / 4 epochs = 24 steps; a WSD trunk at `decay_frac`
+#: 0.25 holds its peak to step 18. The branch leaves at S = 8 and cools over D = 4.
+_BR_S, _BR_D = 8, 4
+
+
+def _trunk_spec(**over):
+    return _spec(**{"ckpt.every_steps": 4, "optim.schedule_shape": "wsd",
+                    "optim.decay_frac": 0.25, **over})
+
+
+def _branch_spec(**over):
+    from scmd.train.loop import cooldown_recipe
+
+    recipe = cooldown_recipe(_BR_S, _BR_D)
+    return _spec(**{"ckpt.every_steps": 4, "optim.schedule_shape": recipe["schedule_shape"],
+                    "optim.decay_frac": recipe["decay_frac"],
+                    "optim.schedule_total_steps": recipe["schedule_total_steps"],
+                    "optim.cooldown_beta2": 0.99, **over})
+
+
+@pytest.mark.cpu_int
+def test_a_branch_logs_from_s_plus_one_under_its_own_id_and_the_same_argv_resumes_it(host, store):
+    """`Runner.branch_from`, end to end. The branch is a NEW run id whose first logged step is
+    S + 1; its checkpoints carry the lineage; and a second launch with the SAME arguments (what
+    `tools/run_until.py` does after a stop) resumes the BRANCH's own newest checkpoint rather than
+    re-reading the trunk — which is what makes the queue argv idempotent."""
+    from scmd.train import ckpt as ckpt_mod
+
+    trunk = R.build_runner(_trunk_spec(), host, store=store, take_lease=False, supervise=False)
+    trunk_id = trunk.run_id
+    try:
+        trunk.fit(_BR_S)                            # checkpoints at 4 and 8
+    finally:
+        trunk.close()
+    stem = ckpt_mod.stem_for(trunk.paths.ckpt, _BR_S)
+    assert ckpt_mod.is_valid(stem)
+
+    bid = f"{trunk_id}-cd{_BR_S}"
+    first = R.build_runner(_branch_spec(), host, store=store, run_id=bid, take_lease=False,
+                           supervise=False, branch_from=str(stem))
+    try:
+        assert first.branch_from(stem) == _BR_S
+        assert first.trainer.step == _BR_S
+        assert first.trainer.lineage["parent_run_id"] == trunk_id
+        assert first.trainer.lineage["parent_step"] == _BR_S
+        first.fit(2)
+        first.checkpoint()                          # what cmd_run does at the end of its slice
+    finally:
+        first.close()
+    assert store.n_steps(trunk_id) == _BR_S, "the trunk's rows are untouched"
+    assert store.n_steps(bid) == 2
+    rows = [r["step"] for r in M.read_jsonl(store.record_path(bid)).records if r["kind"] == "step"]
+    assert rows == [_BR_S + 1, _BR_S + 2], "a branch logs from S + 1, never from 1"
+    start = json.loads(store.events(bid, kind="start")[0]["payload_json"])
+    assert start["branch"] == {"from": str(stem)}
+    assert json.loads(store.events(trunk_id, kind="start")[0]["payload_json"])["branch"] is None
+    branched = store.events(bid, kind="branched_from")
+    assert len(branched) == 1
+    payload = json.loads(branched[0]["payload_json"])
+    assert payload["parent_run_id"] == trunk_id and payload["step"] == _BR_S
+    assert payload["lineage"]["parent_pt_sha256"] == ckpt_mod.read_meta(stem).pt_sha256
+    own = ckpt_mod.latest_valid(first.paths.ckpt)
+    assert own is not None and ckpt_mod.read_meta(own).step == _BR_S + 2
+    assert ckpt_mod.read_meta(own).lineage["parent_run_id"] == trunk_id
+
+    # Same argv again: the branch has its own checkpoint now, so it is resumed, not re-branched.
+    again = R.build_runner(_branch_spec(), host, store=store, run_id=bid, take_lease=False,
+                           supervise=False, branch_from=str(stem))
+    try:
+        assert again.branch_from(stem) == _BR_S + 2
+        assert again.trainer.lineage["parent_run_id"] == trunk_id, "a resumed branch keeps its lineage"
+        again.fit(2)
+    finally:
+        again.close()
+    assert store.n_steps(bid) == 4
+    assert len(store.events(bid, kind="branched_from")) == 1
+    assert len(store.events(bid, kind="checkpoint_loaded")) == 1
+    assert len(store.events(bid, kind="branch_resumed_own")) == 1
+    assert len(store.runs()) == 2, "one trunk row, one branch row"
+    assert store.run(bid).config_hash != store.run(trunk_id).config_hash
+
+
+@pytest.mark.cpu_int
+def test_a_cosine_trunk_and_the_parents_own_id_are_refused_as_branch_points(host, store):
+    from scmd.train import ckpt as ckpt_mod
+
+    trunk = R.build_runner(_spec(**{"ckpt.every_steps": 4}), host, store=store, take_lease=False,
+                           supervise=False)
+    trunk_id = trunk.run_id
+    try:
+        trunk.fit(_BR_S)
+    finally:
+        trunk.close()
+    stem = ckpt_mod.stem_for(trunk.paths.ckpt, _BR_S)
+    br = R.build_runner(_branch_spec(), host, store=store, run_id=f"{trunk_id}-cd{_BR_S}",
+                        take_lease=False, supervise=False, branch_from=str(stem))
+    try:
+        with pytest.raises(R.RunError, match="cosine trunk cannot be branched"):
+            br.branch_from(stem)
+        assert br.trainer.step == 0 and not store.events(br.run_id, kind="branched_from")
+    finally:
+        br.close()
+    # The parent's own id: refused before anything is read, and the message names the alternative.
+    same = R.build_runner(_spec(**{"ckpt.every_steps": 4}), host, store=store, run_id=trunk_id,
+                          take_lease=False, supervise=False)
+    try:
+        with pytest.raises(R.RunError, match="own id"):
+            same.branch_from(stem)
+    finally:
+        same.close()
+
+
+def test_the_cli_refuses_a_branch_without_a_new_run_id(host, tmp_path, capsys):
+    """`--branch-from` needs `--run-id` (a branch is a new run), refuses the parent's id, refuses
+    an unreadable stem, and refuses two caps at once — each before a store is opened."""
+    cfg = tmp_path / "br.toml"
+    cfg.write_text(f'include = "{CONFIGS / "smoke.toml"}"\n[run]\ntier = "tiny"\n'
+                   'model_tier = "perm"\n', encoding="utf-8")
+    assert R.main(["--config", str(cfg), "--branch-from", str(tmp_path / "nowhere")]) == 2
+    assert "needs an explicit --run-id" in capsys.readouterr().err
+    assert R.main(["--config", str(cfg), "--run-id", "x", "--branch-from",
+                   str(tmp_path / "nowhere")]) == 2
+    assert "does not exist" in capsys.readouterr().err
+    assert R.main(["--config", str(cfg), "--stop-at-step", "5", "--steps", "5"]) == 2
+    assert "two caps" in capsys.readouterr().err
+    assert R.main(["--config", str(cfg), "--stop-at-step", "-1"]) == 2
+    assert ">= 0" in capsys.readouterr().err
+
+
+@pytest.mark.cpu_int
+def test_the_cli_branches_and_stops_at_an_absolute_step(host, store, tmp_path, capsys):
+    """The queue argv, as `tools/run_until.py` would relaunch it: `--run-id`, `--branch-from`,
+    `--stop-at-step`, `--resume`. Twice. The first launch branches and stops at the absolute
+    step; the second finds nothing left to do and resumes the branch's own checkpoint."""
+    from scmd.train import ckpt as ckpt_mod
+    from scmd.train.loop import cooldown_recipe
+
+    trunk = R.build_runner(_trunk_spec(), host, store=store, take_lease=False, supervise=False)
+    trunk_id = trunk.run_id
+    try:
+        trunk.fit(_BR_S)
+    finally:
+        trunk.close()
+    store.close()                                   # `main` opens the host's store itself
+    stem = ckpt_mod.stem_for(trunk.paths.ckpt, _BR_S)
+    recipe = cooldown_recipe(_BR_S, _BR_D)
+    cfg = tmp_path / "br.toml"
+    cfg.write_text(
+        f'include = "{CONFIGS / "smoke.toml"}"\n'
+        '[run]\ntier = "tiny"\nmodel_tier = "perm"\nepochs = 4\n'
+        '[data]\nn_examples = 44\n'
+        f'[optim]\nmicro_batch = 4\naccum_steps = 2\nwarmup_steps = 2\n'
+        f'schedule_shape = "{recipe["schedule_shape"]}"\ndecay_frac = {recipe["decay_frac"]!r}\n'
+        f'schedule_total_steps = {recipe["schedule_total_steps"]}\n'
+        '[ckpt]\nevery_steps = 4\n', encoding="utf-8")
+    bid = f"{trunk_id}-cd{_BR_S}"
+    argv = ["--config", str(cfg), "--run-id", bid, "--branch-from", str(stem),
+            "--stop-at-step", str(_BR_S + _BR_D), "--resume"]
+    assert R.main(argv) == 0, capsys.readouterr().err
+    err = capsys.readouterr().err
+    assert f"branched at step {_BR_S}" in err and f"step {_BR_S + _BR_D}" in err
+    with M.MetricStore.for_host(host) as st:
+        rows = [r["step"] for r in M.read_jsonl(st.record_path(bid)).records if r["kind"] == "step"]
+        assert rows == list(range(_BR_S + 1, _BR_S + _BR_D + 1))
+    assert R.main(argv) == 0, capsys.readouterr().err
+    err = capsys.readouterr().err
+    assert f"branched at step {_BR_S + _BR_D}" in err, "same argv: the branch's own checkpoint"
+    with M.MetricStore.for_host(host) as st:
+        assert st.n_steps(bid) == _BR_D, "nothing left to do past the absolute stop; no over-shoot"
+        assert len(st.events(bid, kind="branched_from")) == 1
+        assert len(st.events(bid, kind="branch_resumed_own")) == 1
+        assert st.run(bid).config_hash != st.run(trunk_id).config_hash
+
+
+@pytest.mark.cpu_int
+def test_a_launch_with_no_cap_ends_at_the_schedule_floor(host, tmp_path, capsys):
+    """V07-02 (maintainer decision): with neither `--stop-at-step` nor `--steps`, a run whose
+    `optim.schedule_total_steps` is shorter than `epochs x steps_per_epoch` stops where the schedule
+    reaches its floor — the v6 trunk's epochs only COVER its 756,900-step schedule (759,352), and the
+    unit's argv carries no cap, so an uncapped launch trained on at the floor LR. The `start` event
+    records the cap; an explicitly capped run is unchanged."""
+    cfg = tmp_path / "wsd.toml"
+    cfg.write_text(
+        f'include = "{CONFIGS / "smoke.toml"}"\n'
+        '[run]\ntier = "tiny"\nmodel_tier = "perm"\nepochs = 4\n'
+        '[data]\nn_examples = 44\n'
+        '[optim]\nmicro_batch = 4\naccum_steps = 2\nwarmup_steps = 2\nschedule_shape = "wsd"\n'
+        'decay_frac = 0.25\nschedule_total_steps = 12\n'
+        '[ckpt]\nevery_steps = 4\n', encoding="utf-8")
+    spec = R.RunSpec.load(cfg)
+    assert (spec.total_steps, spec.schedule_steps) == (24, 12)
+    assert R.main(["--config", str(cfg), "--run-id", "uncapped"]) == 0, capsys.readouterr().err
+    assert R.main(["--config", str(cfg), "--run-id", "capped",
+                   "--stop-at-step", "16"]) == 0, capsys.readouterr().err
+    with M.MetricStore.for_host(host) as st:
+        for rid, end, stop in (("uncapped", 12, {"by": "optim.schedule_total_steps", "at_step": 12}),
+                               ("capped", 16, {"by": "--stop-at-step", "at_step": 16})):
+            rows = [r["step"] for r in M.read_jsonl(st.record_path(rid)).records
+                    if r["kind"] == "step"]
+            assert rows[-1] == end == st.n_steps(rid), (rid, rows[-1])
+            assert json.loads(st.events(rid, kind="start")[0]["payload_json"])["stop"] == stop
+
+
 @pytest.mark.cpu_int
 def test_resuming_into_a_rebuilt_corpus_is_refused_by_both_layers(host, store, monkeypatch):
     """Caveat 12 and the config-drift rule, on the axis that is easiest to miss — and it has TWO
@@ -1348,6 +1552,9 @@ def test_universe_for_returns_the_intersection_and_none_without_a_split(host):
     `ShardReader` here would memory-map arrays to test a partition.
     """
     class _Reader:
+        # a ShardReader always carries a manifest; `universe_for` reads `extra.view` off it
+        manifest = type("M", (), {"extra": {}})()
+
         def __init__(self, decls):
             self.decls = decls
 
@@ -1419,7 +1626,7 @@ def test_the_shard_the_runner_reads_is_the_train_side_of_a_split():
 
 
 # ── GAP-RUNS-016: a run and its shard must agree about the vocabulary ────────────────────────────
-def _shard_dir(tmp_path, *, tokenizer_key: str, vocab_size: int):
+def _shard_dir(tmp_path, *, tokenizer_key: str, vocab_size: int, extra: dict | None = None):
     """A manifest-only shard directory: enough for the contract check, which reads nothing else."""
     from scmd.common.ids import tokenizer_id
     from scmd.data.shard import MANIFEST, SHARD_SCHEMA, ShardGeometry
@@ -1431,7 +1638,7 @@ def _shard_dir(tmp_path, *, tokenizer_key: str, vocab_size: int):
         "schema": SHARD_SCHEMA, "corpus_id": "0" * 64, "n_examples": 3, "split": "all", "seed": 0,
         "tokenizer_id": tokenizer_id(artifact_path(tokenizer_key)),
         "geometry": ShardGeometry(vocab_size=vocab_size).as_dict(),
-        "array_sha": {}, "extra": {}}), encoding="utf-8")
+        "array_sha": {}, "extra": extra or {}}), encoding="utf-8")
     return d
 
 
@@ -1453,6 +1660,35 @@ def test_a_run_whose_tokenizer_and_vocab_are_the_shards_starts(tmp_path):
     spec = _spec_on("pilot40m.toml")
     got = R.check_shard_vocab_contract(spec, _host(tmp_path), TIERS["pilot"])
     assert got["checked"] and got["shard_vocab_size"] == got["model_vocab_size"] == 16384
+
+
+def test_a_target_pointer_shard_refuses_a_model_without_the_switch(tmp_path):
+    """FIRING (corpus_v5c): the manifest says the target carries `V + slot` ids and the model was
+    not built to embed them — it would index its vocabulary table past its end."""
+    from dataclasses import replace
+
+    from scmd.model.scmd import TIERS
+
+    _shard_dir(tmp_path, tokenizer_key="ms16k", vocab_size=16384,
+               extra={"target_pointers": {"n_pointers": 12}})
+    spec = _spec_on("pilot40m.toml")
+    with pytest.raises(R.RunError, match="target_pointers=False"):
+        R.check_shard_vocab_contract(spec, _host(tmp_path), TIERS["pilot"])
+    got = R.check_shard_vocab_contract(spec, _host(tmp_path),
+                                       replace(TIERS["pilot"], target_pointers=True))
+    assert got["checked"] and got["shard_target_pointers"] is True
+
+
+def test_a_switched_model_refuses_a_text_target_shard(tmp_path):
+    from dataclasses import replace
+
+    from scmd.model.scmd import TIERS
+
+    _shard_dir(tmp_path, tokenizer_key="ms16k", vocab_size=16384)
+    spec = _spec_on("pilot40m.toml")
+    with pytest.raises(R.RunError, match="target_pointers=True"):
+        R.check_shard_vocab_contract(spec, _host(tmp_path),
+                                     replace(TIERS["pilot"], target_pointers=True))
 
 
 def test_main150m_as_shipped_is_refused_against_the_shard_it_trained_on(tmp_path):
@@ -1683,3 +1919,82 @@ def test_a_run_id_with_no_rows_is_not_refused(tmp_path):
             self.run_id = "never-seen"
 
     Runner.refuse_stale_index(_R())
+
+
+# ══ V6 (WP-F, review F7): `ckpt.keep_all`, the step-keyed keep-everything switch ═════════════════
+def test_keep_all_is_optional_off_by_default_and_on_every_record_the_start_event_carries():
+    """Absent from every committed config (so no `config_hash` moves — `test_train_optional_schema`
+    proves the frozen six declare no optional key and the tree fixture that `micro.toml` moved by
+    the inert keys alone); `False` when absent; and in `as_dict()`, which is what the `start` event
+    records as `spec`."""
+    spec = _spec()
+    assert spec.ckpt_keep_all is False
+    assert "keep_all" not in spec.resolved["ckpt"]
+    assert spec.as_dict()["ckpt_keep_all"] is False
+    for p in sorted(CONFIGS.glob("*.toml")):
+        s = R.RunSpec.load(p)
+        if p.name.startswith("pilot40m-v6") or p.name.startswith("ar40m-v6"):
+            # The v6 trunks and their branches DECLARE it on (r4 row 14, the maintainer's round-3
+            # ruling): every checkpoint is kept for the 1x/3x reads. Declared, so `retain = 0` with it.
+            assert s.ckpt_keep_all is True and s.resolved["ckpt"]["retain"] == 0, p.name
+            continue
+        assert s.ckpt_keep_all is False, p.name
+        if p.name not in ("micro.toml",) and "micro.toml" not in p.read_text(encoding="utf-8"):
+            assert "keep_all" not in s.resolved["ckpt"], f"{p.name} declares keep_all"
+    on = _spec(**{"ckpt.keep_all": True, "ckpt.retain": 0, "ckpt.pin_first": 0})
+    assert on.ckpt_keep_all is True and on.as_dict()["ckpt_keep_all"] is True
+    assert on.config_hash() != spec.config_hash(), "a declared keep_all is a different run"
+
+
+@pytest.mark.parametrize("over, msg", [
+    ({"ckpt.retain": 0}, "without ckpt.keep_all"),
+    ({"ckpt.keep_all": True}, "retain"),                                   # retain stays 16
+    ({"ckpt.keep_all": True, "ckpt.retain": 0, "ckpt.pin_first": 2}, "pin_first"),
+    ({"ckpt.keep_all": True, "ckpt.retain": 0, "ckpt.pin_first": 0, "ckpt.keep_epochs": [1],
+      "ckpt.every_steps": 0}, "keep_epochs"),
+])
+def test_keep_all_and_retain_zero_imply_each_other_and_a_mixed_policy_is_refused(over, msg):
+    with pytest.raises(R.RunError, match=msg):
+        _spec(**over)
+
+
+def test_keep_all_is_allowed_under_a_curriculum_because_it_is_keyed_by_step():
+    """`keep_epochs` is refused under `[curriculum]` (an epoch is no fixed population there);
+    `keep_all` names no epoch and is the switch the v6 arms use."""
+    cfg = config_mod.resolve(CONFIGS / "micro.toml")
+    cfg["ckpt"] = {**cfg["ckpt"], "every_steps": 100, "retain": 0, "pin_first": 0,
+                   "keep_epochs": [], "keep_all": True}
+    cfg["optim"] = {**cfg["optim"], "warmup_steps": 10}
+    cfg["data"] = {**cfg["data"], "source": "shards"}
+    cfg["curriculum"] = {"enabled": True, "total_steps": 1000,
+                         "phases": [{"name": "a", "add": ["init"]},
+                                    {"name": "b", "add": ["mathlib"], "start_frac": 0.5}]}
+    spec = R.RunSpec.from_resolved(cfg)
+    assert spec.ckpt_keep_all and spec.curriculum_spec.enabled and spec.ckpt_keep_steps == ()
+
+
+def test_the_runner_hands_keep_all_to_prune(monkeypatch, tmp_path):
+    """`Runner.checkpoint` is where the policy acts (as `test_train_v5e_configs` asserts for
+    `keep_steps`); with `keep_all` every call must say so, or `prune` would refuse `keep_last = 0`."""
+    from types import SimpleNamespace
+
+    from scmd.train import ckpt as C
+
+    seen: dict[str, Any] = {}
+    monkeypatch.setattr(C, "prune", lambda d, **kw: seen.update(kw) or [])
+    spec = _spec(**{"ckpt.keep_all": True, "ckpt.retain": 0, "ckpt.pin_first": 0})
+    trainer = SimpleNamespace(step=7, save=lambda d, **kw: tmp_path / "step_00000007")
+    runner = R.Runner(spec=spec, host=SimpleNamespace(name="h"),
+                      store=SimpleNamespace(run=lambda rid: None),
+                      handle=SimpleNamespace(run_id="r", event=lambda *a, **k: None),
+                      trainer=trainer, source=None, paths=R.RunPaths(tmp_path), flops=None,
+                      device="cpu")
+    runner.checkpoint()
+    assert seen == {"keep_last": 0, "keep_steps": (), "pin_first": 0, "keep_all": True}
+    # and the real `prune` under that call keeps everything rather than refusing
+    monkeypatch.undo()
+    for step in (1, 2, 3):
+        stem = C.stem_for(tmp_path, step)
+        for p in C._paths(stem):
+            p.write_bytes(b"x")
+    assert C.prune(tmp_path, **seen) == [] and len(C.list_checkpoints(tmp_path)) == 3

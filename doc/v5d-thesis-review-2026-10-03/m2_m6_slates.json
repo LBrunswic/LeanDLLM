@@ -1,0 +1,224 @@
+{
+ "modules": 1000,
+ "rows_sampled": 24961,
+ "rows_measured": 24961,
+ "rows_unaligned": 0,
+ "W": {
+  "median": 2,
+  "p90": 10,
+  "p99": 34,
+  "max": 106,
+  "mean": 4.5,
+  "share_over_32": 0.0112,
+  "share_over_64": 0.0012
+ },
+ "R1": {
+  "median": 17,
+  "p90": 41,
+  "p99": 76,
+  "max": 134,
+  "mean": 20.99,
+  "share_over_32": 0.177,
+  "share_over_64": 0.0221
+ },
+ "W|R1": {
+  "median": 20,
+  "p90": 49,
+  "p99": 90,
+  "max": 177,
+  "mean": 25.18,
+  "share_over_32": 0.2478,
+  "share_over_64": 0.0416
+ },
+ "W|R1e": {
+  "median": 10,
+  "p90": 22,
+  "p99": 46,
+  "max": 122,
+  "mean": 12.45,
+  "share_over_32": 0.03,
+  "share_over_64": 0.0027
+ },
+ "W|R1p": {
+  "median": 8,
+  "p90": 18,
+  "p99": 43,
+  "max": 159,
+  "mean": 10.03,
+  "share_over_32": 0.0232,
+  "share_over_64": 0.0026
+ },
+ "W|CONE": {
+  "median": 28,
+  "p90": 80,
+  "p99": 161,
+  "max": 305,
+  "mean": 38.72,
+  "share_over_32": 0.4369,
+  "share_over_64": 0.1592
+ },
+ "indices_W|R1_term_views": {
+  "median": 35,
+  "p90": 101,
+  "p99": 200,
+  "max": 395,
+  "mean": 48.19,
+  "share_over_32": 0.5389,
+  "share_over_64": 0.2374
+ },
+ "named_args": {
+  "median": 0,
+  "p90": 0,
+  "p99": 2,
+  "max": 14,
+  "mean": 0.06,
+  "share_over_32": 0.0,
+  "share_over_64": 0.0
+ },
+ "empty_W_share": 0.0413,
+ "non_denoting_spans": {
+  "notation": 36361,
+  "label": 2044,
+  "option": 233,
+  "auxlocal": 95
+ },
+ "rows_with_kind": {
+  "notation": 0.3121,
+  "named_arg": 0.0406,
+  "label": 0.0408,
+  "option": 0.0077,
+  "auxlocal": 0.0026
+ },
+ "label_vocabulary": {
+  "distinct": 448,
+  "occurrences": 2044,
+  "words_for_90pct": 244,
+  "top": [
+   [
+    "cat_disch",
+    168
+   ],
+   [
+    "zero",
+    162
+   ],
+   [
+    "succ",
+    153
+   ],
+   [
+    "finiteness",
+    54
+   ],
+   [
+    "cons",
+    51
+   ],
+   [
+    "mp",
+    48
+   ],
+   [
+    "mpr",
+    48
+   ],
+   [
+    "empty",
+    46
+   ],
+   [
+    "nil",
+    46
+   ],
+   [
+    "reflects",
+    40
+   ],
+   [
+    "inl",
+    29
+   ],
+   [
+    "inr",
+    29
+   ],
+   [
+    "preserves",
+    29
+   ],
+   [
+    "toFun",
+    25
+   ],
+   [
+    "single",
+    23
+   ]
+  ]
+ },
+ "named_arg_vocabulary": {
+  "distinct": 120,
+  "top": [
+   [
+    "f",
+    148
+   ],
+   [
+    "R",
+    141
+   ],
+   [
+    "norm",
+    80
+   ],
+   [
+    "a",
+    66
+   ],
+   [
+    "s",
+    62
+   ],
+   [
+    "x",
+    59
+   ],
+   [
+    "g",
+    52
+   ],
+   [
+    "A",
+    44
+   ],
+   [
+    "M",
+    44
+   ],
+   [
+    "b",
+    36
+   ],
+   [
+    "G",
+    35
+   ],
+   [
+    "n",
+    33
+   ],
+   [
+    "S",
+    31
+   ],
+   [
+    "K",
+    30
+   ],
+   [
+    "p",
+    30
+   ]
+  ]
+ }
+}

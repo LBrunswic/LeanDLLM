@@ -46,6 +46,19 @@ a seeded synthetic batch and solves for two knobs — a scale on `ptr_q` and the
 same config give bitwise identical parameters, and `Scmd.r9_calibration` records what the solve did,
 including whether it bracketed at all.
 
+**"Bitwise" holds only at a fixed intra-op thread configuration.** The solve reads a float32 forward
+pass whose reductions follow the PROCESS's intra-op pool (`torch.set_num_threads`, or the lazily
+initialised default). So the solved knobs, and every init built on them, depend on that pool as well
+as on `init_seed`. The same `init_seed` is therefore not bitwise across hosts with different core
+counts, or across thread settings on one host. Measured for `pilot_v5e` on node1 2026-10-12
+(`taskset -c 20-23`, one process, the same seeded build): `balance` -0.0314660191 on the default
+pool, -0.0314660319 / -0.0314658652 / -0.0314659754 on 4 / 3 / 2 threads, and -0.0314659216 on one
+thread every time **[m]**. That spread is rel ~1e-5, the size of `[S9]`'s fp32 tolerance. This is
+why `tests/unit/test_model_tree_inert.py` builds both fingerprints on one thread (`ab3e272`). Its
+`pilot_v5e` golden was captured on a multi-thread pool, so the test spends rel 3.5e-6 of its 1e-5
+tolerance permanently. A cross-host comparison of a fresh init must pin the thread count on both
+sides.
+
 `heads.py` carries the two measurements that shaped it. This file carries the third, which is about
 the calibration BATCH rather than about the head: **the argmax rate is an example-level property at
 init.** Over 32 fresh pilot examples, the per-example rate has median 0.0000 and maximum 0.1198
@@ -99,10 +112,34 @@ turned on afterwards. That is correct rather than merely convenient: the two pat
 than `[S9]`'s own `perm_rel_err_fp32_max = 1e-5`, and a calibration that depended on which kernel
 was compiled would make `test_two_constructions_of_the_same_config_are_bitwise_identical` a
 statement about Inductor.
+
+THE TREE DECODER (`ScmdConfig.tree`; `doc/tree-train/workload-2026-10-12.md` D9, D15-D18)
+─────────────────────────────────────────────────────────────────────────────────────────
+Code-tree training reads the proof as a node CANVAS (`scmd.data.tree.types`'s `TREE_BATCH_KEYS`)
+instead of a token block, through `Scmd.decode_tree`. It is a minimal delta on this model, and it is
+inert in the strong sense: with `tree = False` (the default) no tree module exists, no RNG is drawn
+for one, and `tests/unit/test_model_tree_inert.py` pins `micro_v5e`/`pilot_v5e` against a golden
+taken before any of it existed. With it on:
+
+  * `tree_cons` is ONE table, the constructor input row and its tied output row (D16);
+    `[V_out + K, V_out + K + n_cons)` are its logits. The structural PE (D17, `tree_pe = "struct"`)
+    is `tree_depth` + `tree_child` + the parent's constructor row read through `tree_cons` (0
+    parameters) + `tree_slot` + `tree_path`; the comparator `"preorder"` is `pos_dec` at the node's
+    pre-order index, clamped at `ly - 1` (D9). `anc_bias` adds a zero-initialised per-layer,
+    per-head bias over ancestor-relation buckets.
+  * **Every shared parameter is the flat model's, bit for bit, at the same `init_seed`** (D15).
+    The tree modules are BUILT after `_init_parameters` and its R9 solve have run, so the sorted-
+    name draw and the calibration batch never see them, and they are drawn from their own
+    generator, `derive(init_seed, "tree")`. `pos_dec` is always built (D9): it sorts between `nf.*`
+    and `ptr.*`, so dropping it would shift every pointer draw. R9 is solved on the flat path as
+    before; D18 states R9 for the tree as a report-only figure at legal global-leaf positions,
+    which is the objective's measurement and not a construction-time solve.
 """
 
 from __future__ import annotations
 
+import math
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from typing import Any, Final
@@ -112,18 +149,68 @@ import torch.nn.functional as F
 from torch import Tensor, nn
 
 from scmd.common.schemas import K_MAX, LP, LT, LY, MASK_ID, N_SPECIAL, out_dim
-from scmd.model.encoder import Encoded, SetEncoder
+from scmd.model.encoder import ANCHORS, ROLE_FIRST_KIND, Encoded, SetEncoder
 from scmd.model.heads import (
     PointerHead,
     apply_output_constraints,
     exchangeable_pointer_mass,
+    gated_output,
     pointer_argmax_rate,
     pointer_mass,
     r9_calibrate,
     split_ptr_in_ids,
+    tree_output,
 )
 from scmd.model.layers import DecoderLayer, cross_attention_block_mask, flex_attention_ops
 from scmd.model.premise_graph import R9_CAL_EDGE_DENSITY, SigBag, resolve as resolve_encoder
+
+#: The smallest role table: the pad row, the target row, and one slot row kind.
+_MIN_ROLES: Final[int] = ROLE_FIRST_KIND + 1
+#: The R9 calibration batch's index-token shares under `index_pool > 0` — ASSUMED [x], not measured:
+#: no v5e view exists yet. A quarter of the non-handle positions of the target and of every slot
+#: carry an index token, half naming another slot's constant (anchored) and half one no slot shows
+#: (unanchored), plus a rare `<c>`. R9's rule is that the solve must see a state real batches visit
+#: (`R9_CAL_EDGE_DENSITY`'s); these put every index path in the batch, and the bands are re-derived
+#: on the cst2k view before any run anyway (the tokenizer proposal's Q24).
+#: MEASURED 2026-10-07 on view 545a1e67 (RV-03, `tools/measure/v5e_r9_shares.py`, 4,000 train rows per
+#: arm): index share 0.176 / 0.142 / 0.171 (none / lean_core / top100), anchored:unanchored ~1:2,
+#: `<c>` 0.0. KEPT at 0.25: re-solving R9 at the measured shares moves `scale` 1-2% and `balance`
+#: by < 0.007 and lands every arm on the same targets (mass and argmax at the exchangeable point,
+#: bracketed) — review §12. Changing it would re-seed every v5e init for no change in the bands.
+_CAL_INDEX_SHARE: Final[float] = 0.25
+_CAL_OVERFLOW_SHARE: Final[float] = 0.005
+
+
+#: ══ the tree decoder's constants (workload D2, D8, D17) ═════════════════════════════════════
+#: `MAX_DEPTH`, `MAX_CHILD` and `PATH_LEN` are `scmd.data.tree.types`' — the batch is clamped to
+#: them — restated as literals because M3 does not import M2 (the `SIG_ATOMS_MAX` rule above);
+#: `tests/unit/test_model_tree.py` pins the two copies equal.
+TREE_MAX_DEPTH: Final[int] = 64
+TREE_MAX_CHILD: Final[int] = 80
+TREE_PATH_LEN: Final[int] = 16
+#: The path code's per-level alphabet: child index 0…6 each its own code and 7+ one overflow code
+#: (a path entry of 0 is "no ancestor at this level" and contributes nothing). A DESIGN CHOICE, not
+#: a measurement: `tree_child` already carries the node's own index exactly up to 79, and the path
+#: is the coarse shape of the route from the root (`shiv2019treepe`'s stacked branch choices,
+#: proposal-arch §1's `8·16 -> d` budget). Stored as a `(PATH_LEN, CODES, d)` table and summed over
+#: levels, which IS a bias-free `Linear` over the 16 stacked one-hots, without materialising them —
+#: and without a `16·8 = 128`-wide axis, which would equal the v5e `k_max` and trip fix 5.
+TREE_PATH_CODES: Final[int] = 8
+#: The two decoder PEs of D17: the structural one, and the pre-order comparator.
+TREE_PE: Final[tuple[str, ...]] = ("struct", "preorder")
+#: `anc_bias`'s relation buckets, computable from the batch's `parent_pos` and `child`:
+#: 0 other · 1 self · 2..9 ancestor at distance 1..8 (2 = parent) · 10 ancestor > 8 ·
+#: 11..18 descendant at distance 1..8 (11 = child) · 19 descendant > 8 · 20 earlier sibling ·
+#: 21 later sibling. proposal-graph §1 lists a 24th, the tactic-chain predecessor, which needs
+#: `TreeExample.after` — not in `TREE_BATCH_KEYS`, so not here (reported, not invented).
+TREE_N_REL: Final[int] = 22
+#: The batch keys `decode_tree` reads (`TREE_BATCH_KEYS` minus the objective's `target_id`/`weight`).
+TREE_INPUT_KEYS: Final[tuple[str, ...]] = ("canvas", "canvas_mask", "depth", "child", "parent_cons",
+                                           "slot", "path", "parent_pos")
+#: The parameters `ScmdConfig.cross_att_init_std` draws: the decoder's cross-attention matrices
+#: (`dec.<i>.cross_att.{q,kv,o}.weight`), named by the pattern GAP-M3-006's localisation control
+#: scaled (`tests/unit/test_model_dv_smoke.py`). Read in the shared draw (`Scmd._init_parameters`).
+CROSS_ATT_PARAM: Final[re.Pattern[str]] = re.compile(r"^dec\.\d+\.cross_att\.")
 
 
 @dataclass(frozen=True)
@@ -148,6 +235,15 @@ class ScmdConfig:
     #: GPT-2's value and is what the skeleton's counts were produced under; it is named here because
     #: R9's calibration is relative to the vocab logits' scale, which this sets.
     init_std: float = 0.02
+    #: The std of the decoder CROSS-ATTENTION matrices (`CROSS_ATT_PARAM`); `None` is `init_std`, which
+    #: is every tier but A6's, so their draw is the one it always was. R21 (maintainer, 2026-10-25):
+    #: 0.1 on the DV tiers only (`_dv_tier`), closing GAP-M3-006 — at 0.02 the DV toy never learns the
+    #: ENTRY (content) pointer, and the block is the cross-attention routing the target's anchor to the
+    #: query, a path R9's `(ptr_q, balance)` cannot reach (that control at x5 learned 0.84; a global
+    #: init 0.1 learned 0.67). Applied INSIDE the shared sorted-name draw: `normal_` scales one
+    #: standard-normal draw, so the generator stream, every other tensor and the global RNG are the
+    #: `None` model's bit for bit, and only the values of those matrices (and R9's solve after) move.
+    cross_att_init_std: float | None = None
     #: Disclosed deviation from the skeleton — see the module docstring. `False` reproduces its exact
     #: geometry, at the cost of making the R9 band depend on `n_enc`.
     enc_final_norm: bool = True
@@ -213,6 +309,14 @@ class ScmdConfig:
     #: hypotheses, not a capacity measurement, and the decision contrast is `dual - null` — same
     #: parameters, same init, differing only in whether the readout splits.
     null_channel: bool = False
+    #: corpus_v5c's TARGET POINTERS (maintainer ruling 2, 2026-09-26): the target may carry
+    #: `V + slot` ids, embedded through the pointer head's input embedding. A STATIC switch rather than
+    #: a data-dependent branch: under the adopted `torch.compile` a `.item()` sync plus a branch on it
+    #: is a graph break (or a recompile per branch), and the compile win exists because control flow
+    #: is static (GPU KB). No parameter depends on it — the pointer embedding already exists — so
+    #: `expected_params` is unchanged. The run guard (`scmd.train.run.check_shard_vocab_contract`)
+    #: refuses a model whose flag disagrees with the shard manifest's `extra.target_pointers`.
+    target_pointers: bool = False
     #: Seeds parameter init AND the calibration batch, so construction is reproducible end to end.
     init_seed: int = 0
     causal: bool = False
@@ -223,10 +327,138 @@ class ScmdConfig:
     #: it carries no parameters, so the count and the `state_dict` keys do not move.
     #:
     #: IT IS A MATCHED FIELD IN SPIRIT AND R4 CANNOT VARY IT PER ARM: `xu2026dataconstrained`
-    #: measures the AR-vs-diffusion verdict INVERTING when regularisation is tuned per arm, which is
-    #: exactly why `MATCHED_FIELDS` forbids it — a sweep here can price the axis, and adopting a
-    #: per-arm value is a pre-registration question, not a tuning one.
+    #: measures the AR-vs-diffusion verdict INVERTING when regularisation is tuned per arm — a sweep
+    #: here can price the axis, and adopting a per-arm value is a pre-registration question, not a
+    #: tuning one. It is NOT in `scmd.train.run.MATCHED_FIELDS` today, so `matched_pair_diff`
+    #: does not catch two arms differing in `optim.dropout_dec`; whether it joins is the
+    #: maintainer's call.
     dropout_dec: float = 0.0
+    # ── corpus v5e (Phase 6 of the v5e plan; `doc/v5e-model-2026-10-04.md`) ─────────────────────
+    #: The four fields below are ADDITIVE: at their defaults every model built before them is built
+    #: again bit for bit — the same keys, the same seeded draw, the same R9 solve, the same logits —
+    #: and `tests/unit/test_model_v5e_defaults.py` checks that against a golden taken from the code
+    #: before they existed, not against itself.
+    #:
+    #: THE ID LAYOUT THEY DEFINE, static per model (`k_max` slots, `H = index_pool`):
+    #:
+    #:     [0, V_tok)                    the tokenizer's vocabulary (`vocab_size`)    written, read
+    #:     [V_tok, V_out)                core tokens (`n_core`), tied output rows     written, read
+    #:     [V_out, V_out + k_max)        pointers, slot j = V_out + j                 the proof only
+    #:     [V_out + k_max, … + H)        index tokens η_0 … η_{H-1}                   read only
+    #:     V_out + k_max + H             `<c>`, the overflow index                    read only
+    #:
+    #: The output is a joint softmax over `[0, V_out + K)`. Index tokens and `<c>` live in their own
+    #: input table, so no output row can ever name one.
+    #:
+    #: `n_core`: constants of the D7 arm's named core, each one vocabulary row placed AFTER the
+    #: tokenizer's `V_tok` rows inside the tied table. `vocab_size` stays the tokenizer's size — the
+    #: three pilot arms differ in this field alone — and `v_out = vocab_size + n_core` is the first
+    #: pointer id. Every consumer that reads "the pointer offset" must read `v_out`.
+    n_core: int = 0
+    #: `H`: index tokens, the per-load handles of constants (D1). 0 is off — no index table, no
+    #: `<c>`, no `slot_handle` in the batch (refused if present: a mislabeled arm is worse than a
+    #: refused one). At least `k_max`, because every slot carries its own handle.
+    index_pool: int = 0
+    #: Rows of the ROLE table that replaces the 2-row segment embedding: `ROLE_PAD = 0`,
+    #: `ROLE_TARGET = 1`, and the slot row kinds from `ROLE_FIRST_KIND = 2` (`scmd.model.encoder`).
+    #: 0 keeps today's `seg` (target / premise) and refuses a `premise_role` in the batch.
+    n_roles: int = 0
+    #: How an index token is told WHICH slot, if any, shows its constant. `"none"`: `IDX[h]` only.
+    #: `"late"`: after the slot pass, the handle table `T[b, h] = ptr_in(pooled[b, j])` (or the
+    #: learned `U` for a handle no slot carries) is added at every index-token position of the slot
+    #: memory and embedded into the target. See `scmd.model.encoder.SetEncoder`.
+    anchor: str = "none"
+    # ── corpus v5e geometry (doc/v5e-review-2026-10-05.md §5–§8; maintainer rulings 2026-10-05) ──
+    #: Three ADDITIVE switches, each off by default so every model built before them is built again
+    #: bit for bit. None changes a parameter shape except `ptr_gate` (one `d -> 1` linear).
+    #:
+    #: `slot_pack`: the encoder runs each slot only over its REAL tokens, grouped by power-of-two
+    #: length (16 … Lp), and the decoder's cross-attention memory keeps only real slot tokens
+    #: (`[target ; packed slots]`, padded to the batch's longest). The function is the padded
+    #: path's up to float reordering: a key-padded slot's real positions never read its padding.
+    #: On the encode-stage view only 40.8% of a padded `K x Lp80` memory is real (§5 [m]), and at
+    #: `Lp = 256` it would be ~15%; this is what makes `Lp = 256` affordable.
+    slot_pack: bool = False
+    #: `pool_own`: the pointer key (`pooled`) is the masked mean over the slot's OWN statement —
+    #: its handle and own view — and not over its companions (equation lemmas, constructors), which
+    #: still enter the decoder's memory. S34's measurement is the reason: a channel appended inside
+    #: the slot and pooled with it LOSES, read on its own it wins. Needs `premise_own_len` in the
+    #: batch (`scmd.train.v5e.V5eSource.collate`); refused without it.
+    pool_own: bool = False
+    #: `ptr_gate`: the factorised output head of review RV-07(c). A per-position gate
+    #: `g = sigmoid(w . x + b)` splits the output into `(1 - g) * softmax(vocab)` and
+    #: `g * softmax(slots)`, so the pointer half no longer competes logit-for-logit with every
+    #: vocabulary row through one scalar `balance` (RV-08). The output is returned as LOG-PROBS
+    #: over the same `[0, V_out + K)` space, so the objective's cross-entropy and every sampler's
+    #: softmax read it unchanged (`log_softmax` of a log-prob vector is itself). R9 calibrates the
+    #: gate's bias to the exchangeable mass instead of solving `balance`.
+    ptr_gate: bool = False
+    # ── code-tree training (`doc/tree-train/workload-2026-10-12.md` D9, D15-D18) ────────────────
+    #: All OFF by default, and at the defaults every model is built again bit for bit — no module,
+    #: no draw, no RNG advance (`tests/unit/test_model_tree_inert.py`, a golden taken before them).
+    #: `tree`: the decoder can run over a node canvas (`Scmd.decode_tree`). Needs the v5e id layout
+    #: (`index_pool > 0`), because the constructor input ids sit after `<c>` (`TreeLayout.cons_base`).
+    tree: bool = False
+    #: Constructor rows: the sidecar's `TreeVocab.n_cons` (D2 counted 586 = 500 kinds + `null/k`
+    #: buckets + `⟨other/L⟩` + `⟨dotted/k⟩` + `⟨num/k⟩`; the built sidecar has 587). One tied table,
+    #: input row = output row (D16). Refused without `tree`. D25: SUPPLIED, never a constant — a
+    #: registered tree tier carries 0 here and `Scmd` refuses to build until the caller passes
+    #: `build(tier, n_cons=vocab.n_cons, n_slots=vocab.n_slots)`.
+    n_cons: int = 0
+    #: Slot ids in the batch's `slot` key (`TreeVocab.n_slots`; 4,674 in the built sidecar);
+    #: `tree_slot` has `n_slots + 1` rows, row 0 for a position with no slot (pad). Supplied from
+    #: the sidecar's vocabulary with `n_cons` (D25).
+    n_slots: int = 0
+    #: The node-canvas cap; 0 means `ly`. D8 rules 1,024 (0 rows over, p99 387).
+    ln: int = 0
+    #: D17: `"struct"` (depth, child, parent kind, slot, path code) or `"preorder"` (`pos_dec` at the
+    #: pre-order index, clamped at `ly - 1` — D9: 651 rows have a node at index >= 512). Read only
+    #: under `tree`; another value without it is refused.
+    tree_pe: str = "struct"
+    #: A per-layer, per-head bias over `TREE_N_REL` ancestor relations on the decoder's
+    #: SELF-attention, zero-initialised (so the model at init is the no-bias model's function).
+    anc_bias: bool = False
+    #: `core_shown`: the maintainer's fix for D7 (2026-10-13; `doc/v5e-d7-arms-2026-10-13.md`).
+    #: Under a named core as [S43f] shipped it, a core constant is a core token everywhere and a
+    #: slot NOWHERE, so the model never reads what `Iff.mp` states and writes it from its row alone.
+    #: With `core_shown`, the ambient theory is PRESENTED the way every other constant is — a core
+    #: constant is gold, distractor and context like any other (the data side,
+    #: `V5eAssembler(core_shown=True)`), and its slot opens with its CORE TOKEN where another slot
+    #: opens with its handle — while its id stays STATIC in the vocabulary. The model side is the
+    #: anchoring an index token already gets: a core-token position (target, slot memory, decoder
+    #: input) whose constant a real slot shows adds that slot's `ptr_in(pooled)`, exactly the vector
+    #: `anchor = "late"` adds at an index token. A core token whose constant is not shown keeps its
+    #: row alone (no `U`: an unshown core constant is still named). No parameter is added; off, the
+    #: model is the pre-switch one bit for bit. Needs `n_core > 0` and `anchor = "late"`.
+    core_shown: bool = False
+    # ── A6's dynamic vocabulary (X-083 phase 2; rulings R5–R7, R13, R14; `scmd.model.dv`) ──────
+    #: All OFF by default, and at the defaults every model is built again bit for bit — no module,
+    #: no draw, no global-RNG advance (`tests/unit/test_model_dv_inert.py`, a golden taken at the
+    #: branch point before these fields existed).
+    #: `dv`: every entity occurrence is a D-id read through its ANCHOR (R6 = Q2 (b)): no per-id row,
+    #: the output is a pointer over the example's declarations plus ALLOCATE (`scmd.model.dv`). The
+    #: model is driven through `encode_dv` / `decode_dv`; `encode` / `decode` refuse it. Needs the
+    #: plain set encoder with no η, no core rows (R5: the core takes D-ids too), no target pointers,
+    #: no anchoring, no gate and no tree.
+    dv: bool = False
+    #: `|D|` (R7: the smallest power of two with `dynamic_capacity` refusals <= 0.1%; 2,048
+    #: provisionally, `config/views/dv_capacity.json`). A DATA contract — `scmd.train.dv.collate_dv`
+    #: refuses an example with `k > |D|` (D7) — that shapes NO parameter (R6: no per-id row).
+    dynamic_size: int = 0
+    #: The decoder layer at whose input a proof use copies its binder's contextual state
+    #: (`scmd.model.dv.DvModule`'s docstring: why `n_dec // 2`). 0: no copy (identity only).
+    dv_bind_layer: int = 0
+    # ── V-C3a, the premise–premise mention graph (WP-S2, 2026-10-26; `scmd.model.slot_graph`) ────
+    #: `"none"` (the default) builds NOTHING — no module, no draw, no global-RNG advance, no op in
+    #: the forward — so every model built before it is built again bit for bit
+    #: (`tests/unit/test_model_mgraph_inert.py`, a golden taken at the branch point before it existed).
+    #: `"mention_bias"`: one attention block over the pooled slot vectors, after slot pooling and
+    #: before late anchoring, its logits biased by the mention graph the encoder reads off its own
+    #: index-token (and, under `core_shown`, core-token) match — no batch channel. `"attend"`: the
+    #: GRAPH-BLIND TWIN, the same block with no bias, which prices the added cross-slot capacity.
+    #: Needs index tokens and late anchoring; refused beside `dv`, `tree`, `dual_key`, `sig_bag`,
+    #: `gnn_mp` and target pointers.
+    slot_graph: str = "none"
 
     def __post_init__(self) -> None:
         if self.d % self.h:
@@ -239,6 +471,9 @@ class ScmdConfig:
             raise ValueError(f"vocab_size {self.vocab_size} must exceed the {N_SPECIAL} specials")
         if not 0.0 <= self.dropout_dec < 1.0:
             raise ValueError(f"dropout_dec must be in [0, 1), got {self.dropout_dec}")
+        if self.cross_att_init_std is not None and not self.cross_att_init_std > 0.0:
+            raise ValueError(f"cross_att_init_std must be > 0 (None = init_std), got "
+                             f"{self.cross_att_init_std!r}")
         from scmd.model.premise_graph import resolve
         resolve(self.encoder_kind)          # loud on an unknown kind, naming the legal ones
         if self.encoder_kind == "set" and self.mp_rounds:
@@ -282,16 +517,224 @@ class ScmdConfig:
                 f"dual_key under encoder_kind={self.encoder_kind!r} is a shape error rather than a "
                 "combination: SlotGraphRefiner concatenates a d-wide target summary with the pooled "
                 "slots and every Linear inside it is sized on d. Widening it is a second design")
+        # ── V-C3a's slot graph (WP-S2): the same rules — no knob that does nothing, no K axis ──────
+        from scmd.model.slot_graph import D_ATTN, N_EDGE_TYPES, N_HEADS, check_mode
+        check_mode(self.slot_graph)
+        if self.slot_graph != "none":
+            clash = [f"{f}={getattr(self, f)!r}" for f, off in
+                     (("dv", False), ("tree", False), ("dual_key", False), ("sig_bag", False),
+                      ("encoder_kind", "set"), ("target_pointers", False))
+                     if getattr(self, f) != off]
+            if clash:
+                raise ValueError(
+                    f"slot_graph={self.slot_graph!r} with {', '.join(clash)}: V-C3a is A0 with ONE "
+                    "change. dv drops the index tokens the graph is read from; the tree decoder, the "
+                    "dual-key / sig-bag readouts and the gnn_mp refiner each rewrite the same pooled "
+                    "keys another way; a target pointer embeds the PRE-refine key. A combined arm "
+                    "could attribute nothing — each is a second design, not a combination")
+            if not self.index_pool or self.anchor != "late":
+                raise ValueError(
+                    f"slot_graph={self.slot_graph!r} with index_pool={self.index_pool}, "
+                    f"anchor={self.anchor!r}: the mention graph is read off late anchoring's own "
+                    "index-token match and reaches the memory through its anchors, so it needs index "
+                    "tokens (index_pool > 0) and anchor='late' (the mp_rounds rule)")
+            hit = [n for n, v in (("d_attn", D_ATTN), ("heads", N_HEADS),
+                                  ("edge types", N_EDGE_TYPES)) if v == self.k_max]
+            if hit:
+                raise ValueError(
+                    f"the slot-graph block's {hit} == k_max ({self.k_max}) would give it a K-sized "
+                    "axis and `k_axis_offenders` would rightly flag it — SMALL's d=48 lesson, same rule")
+        # ── corpus v5e: the same rules again — no knob that does nothing, no K-sized axis ──────
+        for f in ("n_core", "index_pool", "n_roles"):
+            if getattr(self, f) < 0:
+                raise ValueError(f"{f} must be >= 0, got {getattr(self, f)}")
+        if self.anchor not in ANCHORS:
+            raise ValueError(f"anchor {self.anchor!r} must be one of {ANCHORS}")
+        if self.anchor != "none" and not self.index_pool:
+            raise ValueError(
+                f"anchor={self.anchor!r} with index_pool=0 is a knob that does nothing: there are "
+                "no index tokens to anchor (the mp_rounds rule)")
+        if self.index_pool and self.index_pool < self.k_max:
+            raise ValueError(
+                f"index_pool={self.index_pool} < k_max={self.k_max}: every slot carries its OWN "
+                "handle, so a K-slot example needs K distinct handles out of H")
+        if self.n_roles and self.n_roles < _MIN_ROLES:
+            raise ValueError(
+                f"n_roles={self.n_roles}: the role table needs the pad row, the target row and at "
+                f"least one slot row kind ({_MIN_ROLES}); 0 keeps today's 2-row segment embedding")
+        if (self.slot_pack or self.pool_own) and (self.dual_key or self.sig_bag
+                                                  or self.encoder_kind != "set"):
+            raise ValueError(
+                "slot_pack / pool_own are defined for the plain set encoder's single pooled key; "
+                "dual_key, sig_bag and gnn_mp read the padded (B·K, Lp) layout and are not v5e arms")
+        if self.pool_own and not self.index_pool:
+            raise ValueError(
+                "pool_own needs the v5e batch's per-slot own-statement length (premise_own_len), "
+                "which only an index-token (v5e) model is fed; off a v5e model it would do nothing")
+        if self.core_shown and not (self.n_core and self.anchor == "late"):
+            raise ValueError(
+                f"core_shown with n_core={self.n_core}, anchor={self.anchor!r} is a knob that does "
+                "nothing: it anchors CORE tokens to the slots showing their constants, so it needs a "
+                "named core (n_core > 0) and the late handle table (anchor = 'late') to read from")
+        if self.n_roles == self.k_max:
+            raise ValueError(
+                f"n_roles == k_max ({self.k_max}) would give the role table a K-sized axis and "
+                "`k_axis_offenders` would rightly flag it — SMALL's d=48 lesson, same rule")
+        # ── A6's dynamic vocabulary: the same rules — no knob that does nothing ──────────────────
+        if not self.dv:
+            idle = [f"{f}={getattr(self, f)!r}" for f in ("dynamic_size", "dv_bind_layer")
+                    if getattr(self, f)]
+            if idle:
+                raise ValueError(f"{', '.join(idle)} without dv=True is a knob that does nothing; a "
+                                 "mislabeled arm is worse than a refused one (the mp_rounds rule)")
+        else:
+            if self.dynamic_size < 1:
+                raise ValueError("dv=True needs dynamic_size = |D| >= 1 (R7; the collate refuses "
+                                 "k > |D|, D7)")
+            if not 0 <= self.dv_bind_layer < self.n_dec:
+                raise ValueError(f"dv_bind_layer={self.dv_bind_layer} must name a decoder layer "
+                                 f"in [0, n_dec = {self.n_dec}) (0: no binder copy)")
+            clash = [f"{f}={getattr(self, f)!r}" for f, off in
+                     (("n_core", 0), ("index_pool", 0), ("anchor", "none"), ("core_shown", False),
+                      ("target_pointers", False), ("dual_key", False), ("sig_bag", False),
+                      ("encoder_kind", "set"), ("ptr_gate", False), ("tree", False),
+                      ("pool_own", False), ("causal", False))
+                     if getattr(self, f) != off]
+            if clash:
+                raise ValueError(
+                    f"dv=True with {', '.join(clash)}: A6 drops the η / pointer / ⟨c⟩ families and "
+                    "the static core rows (D1, R5), so an id-layout switch has nothing to act on; "
+                    "the gated, graph, tree and AR forms of A6 are second designs, not combinations "
+                    "(R9 is restated over the declaration count: `scmd.model.dv.dv_r9_calibrate`)")
+        # ── the tree decoder: the same three rules once more ─────────────────────────────────────
+        for f in ("n_cons", "n_slots", "ln"):
+            if getattr(self, f) < 0:
+                raise ValueError(f"{f} must be >= 0, got {getattr(self, f)}")
+        if self.tree_pe not in TREE_PE:
+            raise ValueError(f"tree_pe {self.tree_pe!r} must be one of {TREE_PE}")
+        if not self.tree:
+            idle = [f"{f}={getattr(self, f)!r}" for f, off in
+                    (("n_cons", 0), ("n_slots", 0), ("ln", 0), ("anc_bias", False),
+                     ("tree_pe", "struct")) if getattr(self, f) != off]
+            if idle:
+                raise ValueError(
+                    f"{', '.join(idle)} without tree=True is a knob that does nothing; a mislabeled "
+                    "arm is worse than a refused one (the mp_rounds rule)")
+        else:
+            # D25: `(0, 0)` is the registered tier's "not yet supplied" — a config that names the
+            # tree geometry and leaves the vocabulary to the sidecar. It is a valid CONFIG and an
+            # unbuildable MODEL (`Scmd.__init__`, `expected_params`). One supplied and not the other
+            # is neither: half a vocabulary is a typo, not a template.
+            if (self.n_cons < 1) != (self.n_slots < 1):
+                raise ValueError(
+                    f"tree=True with n_cons={self.n_cons}, n_slots={self.n_slots}: both come from "
+                    "the sidecar's TreeVocab and are supplied together (D25), or both left 0 in a "
+                    "registered tier")
+            if not self.index_pool:
+                raise ValueError(
+                    "tree=True needs the v5e id layout (index_pool > 0): constructor input ids sit "
+                    "at cons_base = <c> + 1 (scmd.data.tree.types.TreeLayout), and a global leaf is "
+                    "resolved per load by the v5e assembler")
+            if self.ptr_gate:
+                raise ValueError(
+                    "tree with ptr_gate: the gated head returns LOG-PROBS over [V_out + K], and a raw "
+                    "constructor block concatenated to them is not one distribution. The tree's "
+                    "output is raw logits; a gated tree head is a second design")
+            # `core_shown` is ADMITTED (maintainer ruling R20, 2026-10-25: A4 = A0 + tree): the
+            # tree decoder applies `core_input` to a core leaf exactly as the flat `decoder_input`
+            # applies it to a core token (`tree_decoder_input`). WP-M V13-01 refused the pair while
+            # the tree decoder skipped it — the switch half-applied — and the question was open.
+            axes = {"tree_depth rows (MAX_DEPTH)": TREE_MAX_DEPTH,
+                    "tree_child rows (MAX_CHILD)": TREE_MAX_CHILD,
+                    "tree_cons rows (n_cons)": self.n_cons,
+                    "tree_slot rows (n_slots + 1)": self.n_slots + 1,
+                    "tree_path levels (PATH_LEN)": TREE_PATH_LEN,
+                    "tree_path codes": TREE_PATH_CODES}
+            if self.anc_bias:
+                axes.update({"tree_anc relations": TREE_N_REL, "tree_anc layers": self.n_dec,
+                             "tree_anc heads": self.h})
+            hit = [n for n, v in axes.items() if v == self.k_max]
+            if hit:
+                raise ValueError(
+                    f"{hit} == k_max ({self.k_max}) would give a tree table a K-sized axis and "
+                    "`k_axis_offenders` would rightly flag it — SMALL's d=48 lesson, same rule")
+
+    @property
+    def v_out(self) -> int:
+        """`V_out = V_tok + n_core`: the rows the model WRITES from its vocabulary half, and so the
+        first pointer id. `vocab_size` when there is no named core, which is every pre-v5e model."""
+        return self.vocab_size + self.n_core
 
     @property
     def out_dim(self) -> int:
-        """`V + K` — §5.3's augmented output space. One definition, in `scmd.common.schemas`."""
-        return out_dim(self.vocab_size, self.k_max)
+        """`V_out + K` — §5.3's augmented output space. One definition, in `scmd.common.schemas`."""
+        return out_dim(self.v_out, self.k_max)
+
+    @property
+    def index_base(self) -> int:
+        """The first index-token id, `η_0 = V_out + k_max`. Static per model, whatever a batch's
+        `K` is, so an index id never moves with K-bucketing."""
+        return self.v_out + self.k_max
+
+    @property
+    def overflow_id(self) -> int:
+        """`<c>`, the overflow index: `index_base + H`. Meaningful only when `index_pool > 0`."""
+        return self.index_base + self.index_pool
+
+    @property
+    def in_dim(self) -> int:
+        """The size of the whole INPUT id space: `out_dim`, plus `H + 1` read-only ids when the
+        index tokens are on."""
+        return self.overflow_id + 1 if self.index_pool else self.out_dim
 
     @property
     def mem_len(self) -> int:
         """`Lt + K·Lp` cross-attention keys per example. 5,248 at the shipped geometry."""
         return self.lt + self.k_max * self.lp
+
+    @property
+    def tree_ln(self) -> int:
+        """The node-canvas cap: `ln`, or `ly` when `ln` is 0."""
+        return self.ln or self.ly
+
+    @property
+    def tree_vocab_supplied(self) -> bool:
+        """D25: has this tree config been given the sidecar's `n_cons` / `n_slots`? A registered
+        tree tier has not (`MICRO_TREE`, `PILOT_TREE`, …); `build(tier, n_cons=…, n_slots=…)`
+        supplies them. Meaningless (False) without `tree`."""
+        return bool(self.tree) and self.n_cons >= 1 and self.n_slots >= 1
+
+    def require_tree_supplied(self) -> None:
+        """Refuse a tree config whose vocabulary was never supplied (D25) — before a parameter is
+        counted or allocated, because a table sized from a stale constant embeds every slot id at an
+        unrelated row and nothing downstream raises."""
+        if self.tree and not self.tree_vocab_supplied:
+            raise ValueError(
+                "a tree tier's n_cons and n_slots MUST BE SUPPLIED from the sidecar's TreeVocab "
+                "(D25): build it with `build(tier, n_cons=vocab.n_cons, n_slots=vocab.n_slots)`, "
+                "or, from a checkpoint, `tree_shapes_of(state_dict)` checked against the vocab. "
+                "There is no default: the stage-1 constants (586 / 2,024) did not match the built "
+                "sidecar (587 / 4,674)")
+
+    @property
+    def cons_base(self) -> int:
+        """The first constructor INPUT id, `<c> + 1` — `scmd.data.tree.types.TreeLayout.cons_base`
+        for this model's `(vocab_size, n_core, k_max, H)`. Meaningful only under `tree`."""
+        return self.overflow_id + 1
+
+    def require_tree_vocab(self, *, n_cons: int, n_slots: int) -> None:
+        """Refuse a tree model whose constructor or slot tables do not match the sidecar's
+        `TreeVocab` (`.n_cons`, `.n_slots`). The run wiring calls this before a step (D25): a model
+        trained against the wrong table embeds every slot id at an unrelated row with nothing
+        raised. An unsupplied config (`tree_vocab_supplied` False) is refused here too."""
+        if not self.tree:
+            raise ValueError("require_tree_vocab on a model with tree=False")
+        self.require_tree_supplied()
+        if (self.n_cons, self.n_slots) != (int(n_cons), int(n_slots)):
+            raise ValueError(
+                f"the model's tree tables are n_cons={self.n_cons}, n_slots={self.n_slots}; the "
+                f"sidecar's vocabulary is n_cons={n_cons}, n_slots={n_slots}. Build the tier with "
+                "`build(tier, n_cons=vocab.n_cons, n_slots=vocab.n_slots)`")
 
     def matched_ar(self) -> ScmdConfig:
         """§9's baseline: the same model with a causal decoder. The ONLY permitted difference."""
@@ -304,8 +747,12 @@ class ScmdConfig:
         a second positional table — fails a test instead of quietly widening the model that §9's
         "same parameter count" claim is about.
         """
+        self.require_tree_supplied()
         d, dd = self.d, self.d * self.d
-        emb = d * (self.vocab_size + max(self.lt, self.lp) + self.ly + 2)
+        # The tied table holds the core rows after the tokenizer's; `seg` is the role table when
+        # `n_roles > 0` and today's 2-row segment embedding otherwise.
+        emb = d * (self.vocab_size + self.n_core + max(self.lt, self.lp) + self.ly
+                   + (self.n_roles or 2))
         enc = self.n_enc * (4 * d + 12 * dd)
         dec = self.n_dec * (6 * d + 16 * dd)
         norms = (2 * d if self.enc_final_norm else 0) + 2 * d
@@ -320,9 +767,38 @@ class ScmdConfig:
             #: `SetEncoder.no_sig`, the learned second half for a slot whose suffix was truncated
             #: away. One `d`-vector, not a table: see the class docstring for why zero is wrong.
             extra += d
+        if self.index_pool:
+            #: `SetEncoder.index`: `IDX[0..H-1]` and `<c>`, read-only rows outside the tied table.
+            extra += d * (self.index_pool + 1)
+        if self.anchor == "late":
+            #: `SetEncoder.unanchored`, `U` — the anchor of a handle no slot carries.
+            extra += d
         #: `ptr_q` is always `d x d`; `ptr_k` and `ptr_in` read the POOLED key, which `dual_key`
         #: doubles. `+ 1` is `PointerHead.balance`, R9's scalar vocab-vs-pointer balance term.
         key_d = 2 * d if self.dual_key else d
+        if self.ptr_gate:
+            #: `PointerHead.gate`: `d -> 1` with a bias, the RV-07(c) pointer gate.
+            extra += d + 1
+        if self.tree:
+            #: `tree_cons`, tied input/output (D16); the parent-kind term reads it (0 parameters).
+            extra += d * self.n_cons
+            if self.tree_pe == "struct":
+                #: `tree_depth`, `tree_child`, `tree_slot` (+1: the no-slot row), `tree_path`.
+                extra += d * (TREE_MAX_DEPTH + TREE_MAX_CHILD + self.n_slots + 1
+                              + TREE_PATH_LEN * TREE_PATH_CODES)
+            if self.anc_bias:
+                extra += self.n_dec * self.h * TREE_N_REL
+        if self.dv:
+            #: `Scmd.dv` (`scmd.model.dv.DvModule`): the kind table, the is-declaration flag, the
+            #: unknown anchor, the allocate head, the proof-binder key and (when `dv_bind_layer`)
+            #: the binder copy. Nothing with a `|D|` axis (R6).
+            from scmd.model.dv import DvModule
+            extra += DvModule.expected_params(d, bind=self.dv_bind_layer > 0)
+        if self.slot_graph != "none":
+            #: `Scmd.mgraph` (`scmd.model.slot_graph.SlotMentionBias`): LayerNorm, Q/K/V/out at
+            #: `d_attn = 64`, and in the arm the edge table and `b_T`. Nothing with a K axis.
+            from scmd.model.slot_graph import SlotMentionBias
+            extra += SlotMentionBias.expected_params(d, mode=self.slot_graph)
         return emb + enc + dec + norms + dd + 2 * (d * key_d) + 1 + extra
 
 
@@ -503,6 +979,238 @@ PILOT_K32: Final[ScmdConfig] = replace(PILOT, k_max=32)
 #: the tier is recoverable from its own weights like every other.
 PILOT_V5: Final[ScmdConfig] = replace(PILOT, k_max=32, lt=384, ly=1024)
 
+#: ══ corpus v5e (Phase 6): the first v5e pilot and its three D7 arms ════════════════════════════
+#:
+#: THE GEOMETRY, AS THE v5e PLAN STATES IT: `V = V_tok + N_core`, `Lt` 256, `k_max` 128, `H` 512,
+#: late anchoring and a role table — at `PILOT`'s width and depth, so a v5e arm differs from the
+#: pilot in what an EXAMPLE is and not in what the model is. `Ly` (384) and `Lp` (80) are
+#: `PILOT`'s: the plan does not move them, and cst2k's stream-length census, which may, does not
+#: exist yet.
+#:
+#: THE ROLE TABLE IS 11 ROWS, agreed with the view side on 2026-10-04 (the plan said "10 roles"
+#: before the view counted its kinds; `doc/v5e-view-design-2026-10-04.md` §5 carries the same
+#: table). The model fixes rows 0 and 1 (`scmd.model.encoder.ROLE_PAD`, `ROLE_TARGET`); the view's
+#: nine slot ROW KINDS take 2..10, and none of them is gold / distractor / context status:
+#:
+#:     0 pad          3 definition               6 constructor   9 axiom or opaque
+#:     1 target       4 structure or inductive   7 projection   10 other
+#:     2 theorem      5 class                    8 instance
+#:
+#: NO PLACEHOLDER LEFT (2026-10-05); the history is kept below. Replacing it moves the
+#: tied table's row count, so a checkpoint trained on a placeholder can never load into the
+#: corrected tier — which is the point of a placeholder that is honest about itself.
+#:   * `V5E_V_TOK` is 2,560, NO LONGER A PLACEHOLDER (2026-10-04, the pipeline half of Phase 6):
+#:     cst2k's pre-registered rule is 2,048, or 2,560 if its base exceeds 1,536 rows, and the base
+#:     measured 1,846 rows on the 4A release (`doc/v5e-cst2k-adaptation-2026-10-04.md`; the
+#:     artifact's `CARD.json`, `V = 2560`). It was 2,048 before; no checkpoint was trained at it.
+#:   * `V5E_LEAN_CORE_N_CORE` is 164, NO LONGER A PLACEHOLDER (2026-10-05): the list committed at
+#:     `config/views/cores/lean_core.json` was rebuilt from the training view's `file` train split
+#:     (views 22d64a79… and the final 545a1e67…). It stood at 256 before; `scmd.train.v5e.resolve_arm` refuses a list of
+#:     any other length, so no run could launch on the placeholder.
+#:
+#: The three arms differ in `n_core` ALONE (`vocab_size` is the tokenizer's in all three), so the
+#: D7 comparison varies the named core and nothing else; their exchangeable pointer mass at
+#: `k_max = 128` is `128 / (V_out + 128)`: 0.04762 (none, V_out 2,560), 0.04591 (top100, 2,660),
+#: 0.04488 (Lean core, 2,724). R9's band is `[0.5, 2.0]` times each arm's OWN figure.
+V5E_V_TOK: Final[int] = 2560
+V5E_TOP100_N_CORE: Final[int] = 100
+V5E_LEAN_CORE_N_CORE: Final[int] = 164
+#: X-062 (`doc/v5e-foundation-pilot-2026-10-10.md`): the `foundation` arm's static core. 401, NO
+#: LONGER A PLACEHOLDER (2026-10-11): the list frozen by the v5e program session at
+#: `config/views/cores/foundation.json` (sha256 75d181d1be4346c4…, 5410604) is the v6a ambient list
+#: ambient-v3-lean4 (500 lean4 non-theorem constants) restricted to the 401 this view knows.
+#: `resolve_arm` refuses a list of any other length (it stood at a placeholder of 500 until then).
+V5E_FOUNDATION_N_CORE: Final[int] = 401
+#: [S43h] arm 2 (`init_shown`, maintainer ruling 2026-10-13): `lean_core`'s 164 constants first, then
+#: the next 1,000 Init/Std constants by train-row reference frequency (`config/views/cores/
+#: init_core.json`, `scmd.data.view.core.build_init_list`).
+V5E_INIT_N_CORE: Final[int] = 1164
+#: `ROLE_PAD`, `ROLE_TARGET` and the view's nine slot row kinds (the table above).
+V5E_N_ROLES: Final[int] = 11
+#: `H`, the per-load index-token pool, is the training view's (`config/views/
+#: v5e-mathlibonly-b5-cst2k-encode.toml`, view `a2f70ec`): D1's rule takes the smallest power of two
+#: >= 400 whose overflow is <= 0.1%, and build 5's stand-in view overflows 5.2% of examples at 512
+#: and none at 1,024. The 512 this tier carried was the design's placeholder. `scmd.train.v5e.contract`
+#: refuses a model pool SMALLER than the view's audited `index_pool`; a larger one overflows no
+#: more often than audited and is admitted and recorded as `model_index_pool` (R9, kept under
+#: R16), so the two cannot drift apart silently.
+V5E_INDEX_POOL: Final[int] = 1024
+#: THE GEOMETRY, RULED 2026-10-05 (`doc/v5e-review-2026-10-05.md` §5–§8). The vocabulary fell 6.4x
+#: from ms16k and a constant became one token, so the ms16k pilot's canvases no longer fit v5e:
+#:   * `Lt = 1,024`: fitted term-family targets are 147 / 622 / 1,732 tokens (p50/p90/p99); Lt 256
+#:     refused 11,171 of them (31%), 1,024 keeps ~96%. Batches are length-bucketed, so the cap
+#:     costs only the rows that use it (`scmd.train.v5e.V5eSource.collate`).
+#:   * `Ly = 512`: fitted proofs are 14 / 80 / 353; 99.55% fit, and a fixed canvas would be ~93%
+#:     padding — buckets again.
+#:   * `Lp = 256` with `slot_pack`: a slot is its own statement then its companions; 99.7% of own
+#:     statements and 93.9% of companion sets fit whole at 256, against 97.1% / 73.1% at Lp 80.
+#:   * `n_enc = 2, n_dec = 9`: the decoder gets the depth (maintainer: Lean CODE, ITERATIVE
+#:     decoding, REASONING; `literature/enc-dec-depth/SYNTHESIS.md`). 47,488,513 parameters [m]:
+#:     47,029,761 for the 2+9 body at V 2,560 and H 1,024 — iso with every earlier pilot — plus
+#:     458,752 for the position tables at Lt 1,024 / Ly 512. A decoder layer costs ~5.2x less than
+#:     an encoder layer once proofs are bucketed (§6).
+PILOT_V5E: Final[ScmdConfig] = replace(PILOT, vocab_size=V5E_V_TOK, lt=1024, ly=512, lp=256,
+                                       k_max=128, n_enc=2, n_dec=9,
+                                       index_pool=V5E_INDEX_POOL, n_roles=V5E_N_ROLES,
+                                       anchor="late", slot_pack=True, pool_own=True)
+PILOT_V5E_LEANCORE: Final[ScmdConfig] = replace(PILOT_V5E,
+                                                n_core=V5E_LEAN_CORE_N_CORE)
+PILOT_V5E_TOP100: Final[ScmdConfig] = replace(PILOT_V5E, n_core=V5E_TOP100_N_CORE)
+#: X-075's encoder/decoder ladder (`doc/tree-train/proposal-arch.md` §2; workload §4): PILOT_V5E's
+#: whole data contract and width, depth moved from the decoder to the encoder. NOT iso-parameter:
+#: 4+7 is 45,389,313 [d] (4.4% under 2+9) and 3+4 is 29,649,409 [d], the iso-COMPUTE rung (274.2
+#: against 270.9 GFLOP/example [d], proposal-arch §2). The sequential sampler pays per DECODER layer,
+#: so a draw costs ~n_dec/9 of 2+9's [est]. The `none` arm (n_core = 0). 6+5 (43,290,113 [d], 8.8%
+#: under 2+9; 506.1 GFLOP/example, 1.87x) contradicted the 2026-10-05 ruling ("encoder-heavy shapes
+#: are out"); the maintainer REOPENED that ruling on 2026-10-13 and ordered 6+5 run now, beside 4+7
+#: and 3+4 rather than gated on 4+7's reading.
+PILOT_V5E_E4D7: Final[ScmdConfig] = replace(PILOT_V5E, n_enc=4, n_dec=7)
+PILOT_V5E_E3D4: Final[ScmdConfig] = replace(PILOT_V5E, n_enc=3, n_dec=4)
+PILOT_V5E_E6D5: Final[ScmdConfig] = replace(PILOT_V5E, n_enc=6, n_dec=5)
+#: X-062's arm: differs from `PILOT_V5E` in `n_core` alone, like the three [S43f] arms.
+PILOT_V5E_FOUNDATION: Final[ScmdConfig] = replace(PILOT_V5E, n_core=V5E_FOUNDATION_N_CORE)
+#: [S43h] arms 1 and 2 (`doc/v5e-d7-arms-2026-10-13.md`; maintainer rulings 2026-10-13): a named core
+#: PRESENTED like every other constant (gold, distractor and context slots, with its statement) and
+#: kept STATIC in the vocabulary — `core_shown`. Each differs from its hidden-core twin in that one
+#: switch, and from `PILOT_V5E` in `n_core` and `core_shown` alone. No parameter is added by the switch.
+PILOT_V5E_LEANCORE_SHOWN: Final[ScmdConfig] = replace(PILOT_V5E_LEANCORE, core_shown=True)
+PILOT_V5E_INIT_SHOWN: Final[ScmdConfig] = replace(PILOT_V5E, n_core=V5E_INIT_N_CORE, core_shown=True)
+#: [S43h] arm 3 (`none_deep`): the `none` MODEL, unchanged — the arm differs in its VIEW (the deep view
+#: b47d6f49…). A tier of its own only so that every record (the run, the draw manifest, the score)
+#: carries the arm's name: under `pilot_v5e` it would read `none` and be scored AS its own comparator.
+#: Shape-identical to `PILOT_V5E`, so both are in `UNDECIDABLE_FROM_WEIGHTS` (declared, never inferred).
+PILOT_V5E_DEEP: Final[ScmdConfig] = replace(PILOT_V5E)
+#: The smoke rungs: `PILOT_V5E`'s whole data contract (`V`, `Lt`, `Ly`, `Lp`, `k_max`, `H`, roles,
+#: anchoring) at `MICRO`'s and `SMALL`'s width and depth, so `micro-v5e` and `tiny-v5e` read the
+#: same view the pilot reads. `n_core = 0`: a smoke test of the `none` arm's path.
+#: The micro rung keeps the pilot's decoder-heavy proportion (1 + 5 at MICRO's width) rather than
+#: MICRO's 3 + 4, because it is the rung the pointer-emission probe (RV-07) runs on.
+MICRO_V5E: Final[ScmdConfig] = replace(PILOT_V5E, d=MICRO.d, h=MICRO.h, n_enc=1, n_dec=5)
+#: RV-07(c)'s arm of the emission probe: MICRO_V5E with the factorised pointer gate.
+MICRO_V5E_GATE: Final[ScmdConfig] = replace(MICRO_V5E, ptr_gate=True)
+SMALL_V5E: Final[ScmdConfig] = replace(PILOT_V5E, d=SMALL.d, h=SMALL.h, n_enc=SMALL.n_enc,
+                                       n_dec=SMALL.n_dec)
+
+#: ══ corpus v6a (option C, `doc/v6-gen1-briefs/M2-view-port.md` §5): the v6 tiers ═════════════
+#:
+#: Every v6 arm reads the SAME shown static core: the release's 500 ambient constants
+#: (`config/views/cores/ambient500.json`, arm `ambient500`, in AMBIENT order), presented like every
+#: other constant and kept static in the vocabulary (`core_shown`, [S43h]'s switch). So a v6 tier is
+#: its v5e twin with `n_core = 500`, `core_shown = True` and nothing else moved (H: R16, below): `V_out =
+#: 2,560 + 500 = 3,060`, core ids `[2560, 3060)`, exchangeable pointer mass at `k_max = 128` is
+#: `128 / (3060 + 128) = 0.04015` [d]. The geometry (Lt 1,024 / Ly 512 / Lp 256 / H 1,024) is the v5e
+#: training view's, kept for v6 by ruling R17 (Lt / Ly) and R16 (H) on the ENCODE view's measurement
+#: (`doc/v6-view-build-2026-10-19.md` §6). `scmd.train.v5e.contract` / `resolve_arm` refuse a v6 tier
+#: without `core_shown` (the ambient would then be hidden, which no v6 arm is).
+#:
+#: `H = index_pool = 1,024` — MAINTAINER RULING R16 (2026-10-20, `doc/v6-gen1-implementation-2026-10-19.md`
+#: §RULINGS), which REVERTS R9's 2,048. D1's rule (the smallest power of two >= 400 whose overflow is
+#: <= 0.1%) on the encode view's FITTED ids measured 0.08% of loads overflowing at 1,024 (0.0% within
+#: Lt / Lp), under the bar, so it returns 1,024; R9's 2,048 rested on the stand-in view's base-symbol
+#: count (0.34%). The parameter counts are back to pilot 47,744,513 / micro 7,677,697 / small 407,473
+#: [d], `<c>` = 4,212 and the input id space 4,213. `scmd.train.v5e.contract`'s relaxation (a tier pool
+#: >= the view's audited H is admitted) stays: it is harmless at equality, which is what every v6 tier
+#: now is. (`test_model_dv_inert.py`'s golden was captured while R9 stood; it builds the three v6
+#: tiers at the golden's H, and the H move itself is pinned by `test_model_v6_tiers.py`.)
+V6_N_CORE: Final[int] = 500
+V6_INDEX_POOL: Final[int] = 1024
+PILOT_V6: Final[ScmdConfig] = replace(PILOT_V5E, n_core=V6_N_CORE, core_shown=True,
+                                      index_pool=V6_INDEX_POOL)
+MICRO_V6: Final[ScmdConfig] = replace(MICRO_V5E, n_core=V6_N_CORE, core_shown=True,
+                                      index_pool=V6_INDEX_POOL)
+SMALL_V6: Final[ScmdConfig] = replace(SMALL_V5E, n_core=V6_N_CORE, core_shown=True,
+                                      index_pool=V6_INDEX_POOL)
+
+#: ══ A6, the dynamic vocabulary (X-083 phase 2; `scmd.model.dv`): the DV tiers ══════════════════
+#:
+#: `PILOT_V6` with `dv` on and what the switch makes meaningless switched off, each for its ruling:
+#:   * `n_core = 0`, `core_shown = False` — R5: the 500 ambient core constants take D-ids too, so
+#:     there are no static core rows (`V_out = V_tok = 2,560`) and nothing for `core_shown` to anchor;
+#:   * `index_pool = 0`, `anchor = "none"` — D1 drops the η / pointer / ⟨c⟩ families: every constant
+#:     is a D-id read through its declaration's anchor (R6), so there is no handle table to anchor;
+#:   * `pool_own = False` — under A6 a slot's `%eqn` / `%ctor` companions are their OWN entries
+#:     (design note P-2), so an entry's pooled key is already its own statement;
+#:   * `n_roles = 0` — `scmd.data.view.dv_example` (`scmd-dv-example/1`) carries no row kind per
+#:     entry; the entry head's KIND (constant / type) is the DV kind embedding. Restoring the role
+#:     table is one field in the contract and `V5E_N_ROLES` here;
+#:   * `r9_calibrate` stays ON, RESTATED over the declaration count (WP-E3): the pointer block's
+#:     mass and argmax rate at t = 1 are solved to `D / (V_out + D + 4)` (`dv.dv_r9_calibrate`) —
+#:     at construction on a synthetic DV batch, and again on REAL examples before a run trains
+#:     (`scmd.train.run.build_runner`). WP-E2-model shipped it off; its smoke then needed
+#:     `init_std = 0.1` to leave the small-init pointer saddle, which the shipped 0.02 + R9 now does
+#:     for the BINDER pointers — not for the ENTRY (content) pointer (GAP-M3-006, below);
+#:   * `cross_att_init_std = 0.1` — R21: the decoder cross-attention drawn 5x the shipped 0.02, the
+#:     one block GAP-M3-006 localised the content saddle to (`V6_DV_CROSS_ATT_INIT_STD`);
+#:   * `dynamic_size = 2,048` — R7, PROVISIONAL (`config/views/dv_capacity.json`, re-measured on the
+#:     built encode view); `dv_bind_layer = n_dec // 2` (`scmd.model.dv.DvModule`).
+#: `k_max` keeps its v6 value and caps NOTHING under `dv`: the encoder takes the batch's own entry
+#: count (entries <= k <= |D|), and no parameter has a K axis (`k_axis_offenders`).
+V6_DV_DYNAMIC_SIZE: Final[int] = 2048
+#: R21 (maintainer, 2026-10-25; GAP-M3-006 closed): the DV tiers draw the decoder cross-attention at
+#: 0.1 (`ScmdConfig.cross_att_init_std`); `init_std` stays 0.02 and R9 still solves `(ptr_q, balance)`
+#: over the declaration count after it. A DV tier's init draw is therefore not its pre-R21 draw (the
+#: cross-attention matrices x5, R9's solve with them); its `tier_key` does not move (an init is not
+#: geometry, `scmd.eval.smoke.tier_key`). No other tier moves.
+V6_DV_CROSS_ATT_INIT_STD: Final[float] = 0.1
+
+
+def _dv_tier(c: ScmdConfig) -> ScmdConfig:
+    return replace(c, n_core=0, core_shown=False, index_pool=0, anchor="none", pool_own=False,
+                   n_roles=0, dv=True, dynamic_size=V6_DV_DYNAMIC_SIZE,
+                   dv_bind_layer=c.n_dec // 2, cross_att_init_std=V6_DV_CROSS_ATT_INIT_STD)
+
+
+PILOT_V6_DV: Final[ScmdConfig] = _dv_tier(PILOT_V6)
+MICRO_V6_DV: Final[ScmdConfig] = _dv_tier(MICRO_V6)
+SMALL_V6_DV: Final[ScmdConfig] = _dv_tier(SMALL_V6)
+
+#: ══ code-tree training (`doc/tree-train/workload-2026-10-12.md`): the tree tiers ══════════════
+#:
+#: `MICRO_V5E` / `PILOT_V5E` with the tree decoder on, and nothing else moved: the same encoder, the
+#: same decoder stack, the same `ly = 512` `pos_dec` (D9), so a tree arm and its flat control share
+#: every common parameter bitwise at one `init_seed` (D15) and differ in what the decoder READS.
+#:
+#: `ln = 1,024` is D8.
+#:
+#: **`n_cons` AND `n_slots` ARE NOT HERE, ON PURPOSE (D25).** Stage 1 registered the tiers at
+#: D2's 586 constructors and the vocab probe's 2,024 slots; the built sidecar has 587 and 4,674
+#: (`/data/scmd/scratch/tree-train/sidecar`, vocab_sha f88228ea…), so a constant was already wrong
+#: once and would be wrong again at the next vocabulary rebuild. A registered tree tier carries
+#: `(0, 0)` — "not supplied" — and `Scmd` refuses to build it (`ScmdConfig.require_tree_supplied`).
+#: Every builder supplies the sidecar's numbers: `build(tier, n_cons=vocab.n_cons,
+#: n_slots=vocab.n_slots)` in the run wiring (`scmd.train.tree`), the checkpoint's own shapes
+#: (`tree_shapes_of`) checked against the vocab at a checkpoint load, explicit overrides in tests.
+TREE_LN: Final[int] = 1024
+MICRO_TREE: Final[ScmdConfig] = replace(MICRO_V5E, tree=True, ln=TREE_LN)
+PILOT_TREE: Final[ScmdConfig] = replace(PILOT_V5E, tree=True, ln=TREE_LN)
+#: X-070's two PE arms (workload §4, D17): (a) the comparator `tree_pe = "preorder"` (`pos_dec` at
+#: the node's pre-order index, clamped at `ly - 1`, D9), and (b) the struct PE plus the zero-init
+#: ancestor-relation bias. Each is `PILOT_TREE` with ONE field moved, so `matched_pair_diff`
+#: against X-067 reads the model tier alone. A tier rather than a config key because `[run]` has no
+#: `[model]` table and a tier is what `tier_of_checkpoint` reads back off the weights (`tier_key`).
+PILOT_TREE_PE: Final[ScmdConfig] = replace(PILOT_TREE, tree_pe="preorder")
+PILOT_TREE_ANC: Final[ScmdConfig] = replace(PILOT_TREE, anc_bias=True)
+#: A4 on corpus v6 (X-082; maintainer ruling R20, 2026-10-25: A4 = A0 + tree): `PILOT_V6` /
+#: `MICRO_V6` — the shown ambient500 core (`n_core = 500`, `core_shown`), H = 1,024 — with the tree
+#: decoder on (`ln = 1,024`, D8) and nothing else moved, exactly as `PILOT_TREE` is `PILOT_V5E` plus
+#: the tree. The tree decoder reads a core leaf through `core_input` (`tree_decoder_input`), so the
+#: ambient core reaches the decoder as it does in A0. `n_cons` / `n_slots` are the v6 sidecar's,
+#: supplied at build (D25), as for every tree tier.
+PILOT_V6_TREE: Final[ScmdConfig] = replace(PILOT_V6, tree=True, ln=TREE_LN)
+MICRO_V6_TREE: Final[ScmdConfig] = replace(MICRO_V6, tree=True, ln=TREE_LN)
+#: V-C3a on corpus v6 (WP-S2, 2026-10-26; `scmd.model.slot_graph`): A0's tiers with the mention-graph
+#: block and NOTHING else moved, so `matched_pair_diff` against A0 reads the model tier alone. The arm
+#: (`"mention_bias"`) is +132,144 parameters at the pilot (0.277% of 47,744,513 -> 47,876,657) and
+#: +66,096 at the micro; the graph-blind twin (`"attend"`) builds no edge table and no `b_T`, 48
+#: fewer. Every shared tensor is A0's at one `init_seed` (the block is drawn from
+#: `derive(init_seed, "mgraph")` after R9), and the block's `out` is zero, so step 0 is A0. The
+#: small rung exists for the structural tests; it has no twin.
+PILOT_V6_MGRAPH: Final[ScmdConfig] = replace(PILOT_V6, slot_graph="mention_bias")
+PILOT_V6_MGRAPH_ATTEND: Final[ScmdConfig] = replace(PILOT_V6, slot_graph="attend")
+MICRO_V6_MGRAPH: Final[ScmdConfig] = replace(MICRO_V6, slot_graph="mention_bias")
+MICRO_V6_MGRAPH_ATTEND: Final[ScmdConfig] = replace(MICRO_V6, slot_graph="attend")
+SMALL_V6_MGRAPH: Final[ScmdConfig] = replace(SMALL_V6, slot_graph="mention_bias")
+
 TIERS: Final[Mapping[str, ScmdConfig]] = {"pilot": PILOT, "main": MAIN, "micro": MICRO,
                                           "small": SMALL, "perm": PERM,
                                           "micro_l5": MICRO_L5, "micro_l14": MICRO_L14,
@@ -514,7 +1222,116 @@ TIERS: Final[Mapping[str, ScmdConfig]] = {"pilot": PILOT, "main": MAIN, "micro":
                                           "pilot_sig": PILOT_SIG, "micro_sig": MICRO_SIG,
                                           "pilot_gnnsig": PILOT_GNNSIG,
                                           "micro_gnnsig": MICRO_GNNSIG,
-                                          "small_gnn": SMALL_GNN, "perm_gnn": PERM_GNN}
+                                          "small_gnn": SMALL_GNN, "perm_gnn": PERM_GNN,
+                                          "pilot_v5e": PILOT_V5E,
+                                          "pilot_v5e_leancore": PILOT_V5E_LEANCORE,
+                                          "pilot_v5e_top100": PILOT_V5E_TOP100,
+                                          "pilot_v5e_e4d7": PILOT_V5E_E4D7,
+                                          "pilot_v5e_e3d4": PILOT_V5E_E3D4,
+                                          "pilot_v5e_e6d5": PILOT_V5E_E6D5,
+                                          "pilot_v5e_foundation": PILOT_V5E_FOUNDATION,
+                                          "pilot_v5e_leancore_shown": PILOT_V5E_LEANCORE_SHOWN,
+                                          "pilot_v5e_init_shown": PILOT_V5E_INIT_SHOWN,
+                                          "pilot_v5e_deep": PILOT_V5E_DEEP,
+                                          "micro_v5e": MICRO_V5E, "small_v5e": SMALL_V5E,
+                                          "micro_v5e_gate": MICRO_V5E_GATE,
+                                          "pilot_v6": PILOT_V6, "micro_v6": MICRO_V6,
+                                          "small_v6": SMALL_V6,
+                                          "pilot_v6_dv": PILOT_V6_DV, "micro_v6_dv": MICRO_V6_DV,
+                                          "small_v6_dv": SMALL_V6_DV,
+                                          "micro_tree": MICRO_TREE, "pilot_tree": PILOT_TREE,
+                                          "pilot_tree_pe": PILOT_TREE_PE,
+                                          "pilot_tree_anc": PILOT_TREE_ANC,
+                                          "pilot_v6_tree": PILOT_V6_TREE,
+                                          "micro_v6_tree": MICRO_V6_TREE,
+                                          "pilot_v6_mgraph": PILOT_V6_MGRAPH,
+                                          "pilot_v6_mgraph_attend": PILOT_V6_MGRAPH_ATTEND,
+                                          "micro_v6_mgraph": MICRO_V6_MGRAPH,
+                                          "micro_v6_mgraph_attend": MICRO_V6_MGRAPH_ATTEND,
+                                          "small_v6_mgraph": SMALL_V6_MGRAPH}
+
+
+def tree_structure(parent_pos: Tensor, child: Tensor, canvas_mask: Tensor, *, rank: bool = False,
+                   relations: bool = False) -> dict[str, Tensor]:
+    """The canvas's tree, read off `parent_pos` and `child` alone: pre-order ranks and relations.
+
+    `parent_pos` `(B, L)` is each position's parent's canvas position (-1 for the root), `child` its
+    index among its siblings, `canvas_mask` True at real positions. Pad positions are treated as
+    absent whatever they hold.
+
+    WHY NOTHING HERE READS THE STORAGE ORDER. `scmd.data.tree.canvas.features` writes the canvas in
+    pre-order, so `arange(L)` would be the pre-order index today; computing it from the structure
+    instead makes `decode_tree` EQUIVARIANT to how the canvas is stored under both PEs (the property
+    `test_model_tree.py` checks), so a collate that reorders, buckets or packs a canvas cannot move
+    a logit. The cost is `O(L²)` booleans and one ancestor walk of the tree's depth, paid only when
+    an arm needs it (`tree_pe = "preorder"` or `anc_bias`).
+
+    * `rank` `(B, L)`: the node's index in a pre-order walk of the canvas's (partial) tree — a hole
+      is one node. `rank(v) = Σ_{w anc-or-self of v} (1 + Σ_{s earlier sibling of w} |subtree(s)|)
+      - 1`. Sibling order is `child`, which the batch clamps at `MAX_CHILD - 1`: siblings beyond
+      index 79 tie and their ranks are then not a permutation (a contract limit, reported).
+    * `rel` `(B, L, L)`: `TREE_N_REL` buckets of key `j` relative to query `i` (see `TREE_N_REL`).
+
+    Integer sums are taken in float32 with autocast disabled, and are then exact: every partial
+    sum is at most `L²` <= 2^20 < 2^24. (Under bf16 autocast they were not — ranks above 256
+    rounded; `test_model_tree.py` pins the 300+-node canvas under autocast.)
+    """
+    b, n = parent_pos.shape
+    if child.shape != (b, n) or canvas_mask.shape != (b, n):
+        raise ValueError(f"parent_pos {tuple(parent_pos.shape)}, child {tuple(child.shape)} and "
+                         f"canvas_mask {tuple(canvas_mask.shape)} must all be (B, L)")
+    real = canvas_mask
+    neg = torch.full_like(parent_pos, -1)
+    par = torch.where(real, parent_pos, neg)
+    # dist[b, i, j] = k iff j is the k-th ancestor of i; column `n` absorbs finished walks.
+    dist = torch.zeros(b, n, n + 1, dtype=torch.int32, device=parent_pos.device)
+    cur, k = par, 0
+    while bool((cur >= 0).any()):
+        k += 1
+        if k > n:
+            raise ValueError("parent_pos contains a cycle: an ancestor walk exceeded the canvas")
+        has = cur >= 0
+        idx = torch.where(has, cur, torch.full_like(cur, n))
+        dist.scatter_(2, idx.unsqueeze(-1), torch.full_like(idx, k, dtype=torch.int32).unsqueeze(-1))
+        cur = torch.where(has, par.gather(1, cur.clamp(min=0)), neg)
+    dist = dist[..., :n]
+    eye = torch.eye(n, dtype=torch.bool, device=parent_pos.device).unsqueeze(0) & real.unsqueeze(-1)
+    pair = real.unsqueeze(-1) & real.unsqueeze(-2)
+    sib = (par.unsqueeze(-1) == par.unsqueeze(-2)) & (par.unsqueeze(-1) >= 0) & pair
+    earlier = sib & (child.unsqueeze(-2) < child.unsqueeze(-1))     # [i, j]: j is an earlier sibling
+    out: dict[str, Tensor] = {}
+    if rank:
+        anc_self = (dist > 0) | eye
+        size = anc_self.sum(dim=1).to(torch.float32)                 # |subtree(j)| on the canvas
+        # Autocast OFF: under the training/eval bf16 autocast (§8.1) `bmm` is a lower-precision op
+        # on CPU and CUDA alike, and bf16's 8-bit mantissa rounds every rank above 256 — a deep
+        # node would read another node's `pos_dec` row with nothing raised.
+        with torch.autocast(device_type=parent_pos.device.type, enabled=False):
+            before = torch.bmm(earlier.to(torch.float32), size.unsqueeze(-1)).squeeze(-1)
+            r = torch.bmm(anc_self.to(torch.float32),
+                          (before + 1.0).unsqueeze(-1)).squeeze(-1) - 1.0
+        out["rank"] = torch.where(real, r.round().to(torch.long), torch.zeros_like(parent_pos))
+    if relations:
+        later = sib & (child.unsqueeze(-2) > child.unsqueeze(-1))
+        up, down = dist.to(torch.long), dist.transpose(1, 2).to(torch.long)
+        rel = torch.zeros(b, n, n, dtype=torch.long, device=parent_pos.device)
+        rel = torch.where((up >= 1) & (up <= 8), 1 + up, rel)
+        rel = torch.where(up > 8, torch.full_like(rel, 10), rel)
+        rel = torch.where((down >= 1) & (down <= 8), 10 + down, rel)
+        rel = torch.where(down > 8, torch.full_like(rel, 19), rel)
+        rel = torch.where(earlier, torch.full_like(rel, 20), rel)
+        rel = torch.where(later, torch.full_like(rel, 21), rel)
+        rel = torch.where(eye, torch.ones_like(rel), rel)
+        out["rel"] = torch.where(pair, rel, torch.zeros_like(rel))
+    return out
+
+
+def _identity_refine(pooled: Tensor, slot_mask: Tensor, adj: Tensor, tmen: Tensor) -> Tensor:
+    """V-C3a's block as it is at init, for R9's solve only (`Scmd._slot_refine`): its `out`
+    projection is zero, so `pooled + Δ` IS `pooled` (Δ is ±0.0 exactly). The solve runs inside
+    `_init_parameters`, before `_build_mgraph` draws the block (D15's rule), and is therefore taken
+    on A0's function — which is this model's function at step 0."""
+    return pooled
 
 
 class Scmd(nn.Module):
@@ -527,18 +1344,28 @@ class Scmd(nn.Module):
 
     def __init__(self, cfg: ScmdConfig) -> None:
         super().__init__()
+        # D25, before anything is allocated or drawn: a tree tier is built from the sidecar's
+        # vocabulary, never from a registered constant.
+        cfg.require_tree_supplied()
         self.cfg = cfg
         self.encoder = SetEncoder(vocab_size=cfg.vocab_size, d=cfg.d, h=cfg.h,
                                   n_layers=cfg.n_enc, lt=cfg.lt, lp=cfg.lp,
                                   final_norm=cfg.enc_final_norm,
                                   sig_split_id=cfg.sig_split_id if cfg.dual_key else None,
-                                  null_channel=cfg.null_channel)
+                                  null_channel=cfg.null_channel,
+                                  target_pointers=cfg.target_pointers,
+                                  n_core=cfg.n_core, k_max=cfg.k_max,
+                                  index_pool=cfg.index_pool, n_roles=cfg.n_roles,
+                                  anchor=cfg.anchor, slot_pack=cfg.slot_pack,
+                                  pool_own=cfg.pool_own, core_shown=cfg.core_shown,
+                                  slot_graph=cfg.slot_graph)
         self.pos_dec = nn.Embedding(cfg.ly, cfg.d)
         self.dec = nn.ModuleList([DecoderLayer(cfg.d, cfg.h, causal=cfg.causal,
                                                dropout=cfg.dropout_dec)
                                   for _ in range(cfg.n_dec)])
         self.nf = nn.LayerNorm(cfg.d)
-        self.ptr = PointerHead(cfg.d, key_dim=2 * cfg.d if cfg.dual_key else cfg.d)
+        self.ptr = PointerHead(cfg.d, key_dim=2 * cfg.d if cfg.dual_key else cfg.d,
+                               gate=cfg.ptr_gate)
         #: S30's two refinement channels, or None — `"set"` builds neither and is bit-for-bit the
         #: pre-S30 model. Both refine `Encoded.pooled` only; `mem` is never touched.
         builder = resolve_encoder(cfg.encoder_kind)
@@ -550,7 +1377,35 @@ class Scmd(nn.Module):
         #: docstring — and set only through `use_flex_cross_attention`, which checks that this torch
         #: can actually provide the kernel before it says yes.
         self.flex_cross_attention: bool = False
+        if cfg.slot_graph != "none":
+            #: V-C3a: True until `_build_mgraph` has run. R9's solve (inside `_init_parameters`)
+            #: encodes BEFORE the block exists, and `_slot_refine` hands it the identity then — the
+            #: block's `out` is zero at init, so the model IS that function at that point.
+            self._mgraph_pending = True
         self._init_parameters()
+        if cfg.tree:
+            # AFTER `_init_parameters` and its R9 solve, deliberately (D15): built earlier, the
+            # tree tables would join the sorted-name draw — `tree_*` sorts last, so the existing
+            # draws would survive, but the calibration batch is drawn from the SAME generator next
+            # and it, and with it `ptr.balance`, would not. Built here, every shared parameter is
+            # the flat model's bit for bit (`test_model_tree.py`'s pairing test).
+            self._build_tree()
+        if cfg.dv:
+            # After the shared init, like the tree tables and for the same reason (D15's rule): the
+            # DV parameters are drawn from `derive(init_seed, "dv")` alone, so a DV model's shared
+            # parameters are its non-DV twin's draw and no extra global RNG is consumed.
+            self._build_dv()
+            if cfg.r9_calibrate:
+                # R9 restated over the declaration count (WP-E3), AFTER the DV module exists (the
+                # solve reads its ALLOCATE head and anchors), off its own derived generator: no
+                # global RNG, and every shared parameter but `ptr_q` / `balance` is the twin's.
+                self.r9_calibration = self._calibrate_dv_pointer()
+        if cfg.slot_graph != "none":
+            # V-C3a (WP-S2), after the shared init AND its R9 solve, as the tree and DV modules are
+            # (D15's rule): the block draws from `derive(init_seed, "mgraph")` alone, so every
+            # shared parameter — `ptr_q` and `balance` included — is the knob-off twin's bit for
+            # bit, and its `out` is zero, so the solve taken on A0's function is this model's too.
+            self._build_mgraph()
 
     # ── construction ─────────────────────────────────────────────────────────────────────────────
     def _init_parameters(self) -> None:
@@ -562,10 +1417,14 @@ class Scmd(nn.Module):
         and "the AR arm was constructed second" is not that flag.
         """
         gen = torch.Generator(device="cpu").manual_seed(int(self.cfg.init_seed))
-        for _, p in sorted(self.named_parameters(), key=lambda kv: kv[0]):
+        std = self.cfg.init_std
+        # R21: the cross-attention's own std, in the SAME stream (one standard-normal draw scaled),
+        # so at `None` this loop is the one it always was, and set, nothing else moves.
+        cross = std if self.cfg.cross_att_init_std is None else self.cfg.cross_att_init_std
+        for name, p in sorted(self.named_parameters(), key=lambda kv: kv[0]):
             if p.dim() >= 2:
                 with torch.no_grad():
-                    p.normal_(0.0, self.cfg.init_std, generator=gen)
+                    p.normal_(0.0, cross if CROSS_ATT_PARAM.match(name) else std, generator=gen)
         if self.sigbag is not None:
             # The global init just wrote noise over the pad row; `padding_idx` keeps its GRADIENT
             # zero but not its value. A non-zero pad row would make every padded atom position a
@@ -573,6 +1432,89 @@ class Scmd(nn.Module):
             with torch.no_grad():
                 self.sigbag.emb.weight[0].zero_()
         self.r9_calibration = self._calibrate_pointer(gen)
+
+    def _build_tree(self) -> None:
+        """The tree tables (D15-D17), built and drawn AFTER the shared init and its R9 solve.
+
+        `skip_init` constructs each table without running torch's default init, which would draw
+        from the GLOBAL generator — every value is then written from `derive(init_seed, "tree")`
+        alone, so building a tree model consumes no global RNG beyond what its flat twin does, and
+        two constructions are bitwise identical. N(0, `init_std`) on every table, the shared rule,
+        in sorted-name order; `tree_anc` is zero, so at init the biased model computes the
+        unbiased one's function.
+        """
+        from scmd.common.rng import derive
+
+        cfg, d = self.cfg, self.cfg.d
+        skip = torch.nn.utils.skip_init
+        self.tree_cons = skip(nn.Embedding, cfg.n_cons, d)
+        if cfg.tree_pe == "struct":
+            self.tree_depth = skip(nn.Embedding, TREE_MAX_DEPTH, d)
+            self.tree_child = skip(nn.Embedding, TREE_MAX_CHILD, d)
+            self.tree_slot = skip(nn.Embedding, cfg.n_slots + 1, d)
+            self.tree_path = nn.Parameter(torch.empty(TREE_PATH_LEN, TREE_PATH_CODES, d))
+        if cfg.anc_bias:
+            self.tree_anc = nn.Parameter(torch.zeros(cfg.n_dec, cfg.h, TREE_N_REL))
+        gen = torch.Generator(device="cpu").manual_seed(derive(int(cfg.init_seed), "tree"))
+        with torch.no_grad():
+            for name, p in sorted(self.named_parameters(), key=lambda kv: kv[0]):
+                if name.startswith("tree_") and name != "tree_anc":
+                    p.normal_(0.0, cfg.init_std, generator=gen)
+
+    def _build_dv(self) -> None:
+        """`scmd.model.dv.DvModule`, built without torch's default init (no global RNG) and drawn
+        N(0, `init_std`) from `derive(init_seed, "dv")` (`bind` and the allocate bias at zero)."""
+        from scmd.common.rng import derive
+        from scmd.model.dv import DvModule
+
+        cfg = self.cfg
+        # torch's default init of the new Linear/Embedding draws from the GLOBAL generator; the fork
+        # restores its state, so building a DV model consumes exactly what its non-DV twin does.
+        with torch.random.fork_rng(devices=[]):
+            self.dv = DvModule(cfg.d, bind=cfg.dv_bind_layer > 0)
+        gen = torch.Generator(device="cpu").manual_seed(derive(int(cfg.init_seed), "dv"))
+        self.dv.init_(gen, cfg.init_std)
+
+    def _build_mgraph(self) -> None:
+        """`scmd.model.slot_graph.SlotMentionBias` as `Scmd.mgraph`, in `cfg.slot_graph`'s mode.
+
+        Its constructor skips torch's default init (no global RNG) and draws Q, K, V N(0,
+        `init_std`) in sorted-name order from the generator handed to it — here
+        `derive(init_seed, "mgraph")` — with `out`, the edge table and `b_T` at zero. So two
+        constructions are bitwise identical, the arm and its graph-blind twin share Q/K/V/out at one
+        seed, and building either consumes exactly the global RNG its knob-off twin does."""
+        from scmd.common.rng import derive
+        from scmd.model.slot_graph import SlotMentionBias
+
+        cfg = self.cfg
+        gen = torch.Generator(device="cpu").manual_seed(derive(int(cfg.init_seed), "mgraph"))
+        self.mgraph = SlotMentionBias(cfg.d, mode=cfg.slot_graph, generator=gen,
+                                      init_std=cfg.init_std)
+        self._mgraph_pending = False
+
+    def _slot_refine(self) -> Any:
+        """What `Scmd.encode` hands the encoder as `slot_refine`: None with the knob off, the block
+        with it on — and, only during construction (R9's solve runs before `_build_mgraph`), the
+        identity, which is the block's exact function at init (its `out` is zero)."""
+        if self.cfg.slot_graph == "none":
+            return None
+        if self._mgraph_pending:
+            return _identity_refine
+        return self.mgraph
+
+    def _calibrate_dv_pointer(self) -> dict[str, float]:
+        """R9 for a DV model (`scmd.model.dv.dv_r9_calibrate`) on a seeded synthetic DV batch
+        (`dv_calibration_batch`, `derive(init_seed, "dv/r9")`), canvas `ceil(Ly / b)` positions
+        as the non-DV solve sizes it."""
+        from scmd.common.rng import derive
+        from scmd.model.dv import dv_calibration_batch, dv_r9_calibrate
+
+        cfg = self.cfg
+        gen = torch.Generator(device="cpu").manual_seed(derive(int(cfg.init_seed), "dv/r9"))
+        batch = dv_calibration_batch(cfg, gen)
+        b = int(batch["premise"].shape[0])
+        ly = max(1, min(cfg.ly, -(-cfg.ly // b)))
+        return dv_r9_calibrate(self, batch, ly=ly, source="synthetic")
 
     def _calibration_batch(self, gen: torch.Generator) -> dict[str, Tensor]:
         """A seeded synthetic batch at the SHIPPED `K`, `Lt` and `Lp`, over `r9_cal_examples`.
@@ -596,7 +1538,8 @@ class Scmd(nn.Module):
         cfg = self.cfg
         b, k = cfg.r9_cal_examples, cfg.k_max
         ly = max(1, min(cfg.ly, -(-cfg.ly // b)))       # ceil-divide: b·ly ≈ Ly positions in total
-        lo, hi = N_SPECIAL, cfg.vocab_size
+        # `v_out`: a core arm's core rows are read like any other token. `vocab_size` without one.
+        lo, hi = N_SPECIAL, cfg.v_out
 
         def ids(*shape: int) -> Tensor:
             return torch.randint(lo, hi, shape, generator=gen, dtype=torch.long)
@@ -610,6 +1553,9 @@ class Scmd(nn.Module):
             "premise_mask": torch.ones(b, k, dtype=torch.bool),
             "y_noisy": torch.full((b, ly), MASK_ID, dtype=torch.long),
         }
+        if cfg.pool_own:
+            # A synthetic slot has no companions, so its own statement is the whole slot.
+            out["premise_own_len"] = lens.to(torch.long)
         if cfg.encoder_kind == "gnn_mp":
             # Seeded Erdős–Rényi at `R9_CAL_EDGE_DENSITY` — R9 must calibrate against a refiner
             # state real batches visit, and an empty graph calibrates a model that never runs. The
@@ -645,7 +1591,46 @@ class Scmd(nn.Module):
             plant.scatter_(2, torch.clamp(at, min=0).unsqueeze(-1), has.unsqueeze(-1))
             out["premise"] = torch.where(plant, torch.full_like(prem, cfg.sig_split_id), prem)
             out["cal_sig_frac"] = has.to(torch.float32).mean()
+        # corpus v5e. Drawn AFTER everything above, so a pre-v5e config consumes exactly the
+        # generator stream it always did and its solve is bit-identical (the defaults golden).
+        if cfg.index_pool:
+            out.update(self._calibration_indices(gen, out["target"], out["premise"]))
+        if cfg.n_roles:
+            out["premise_role"] = torch.randint(ROLE_FIRST_KIND, cfg.n_roles, (b, k),
+                                                generator=gen, dtype=torch.long)
         return out
+
+    def _calibration_indices(self, gen: torch.Generator, target: Tensor,
+                             premise: Tensor) -> dict[str, Tensor]:
+        """The v5e slot format, synthetically, written into `target`/`premise` IN PLACE.
+
+        Each example's `K` slots take `K` distinct handles out of `H` (the per-load injection) and
+        every slot view opens with its own handle token. Elsewhere `_CAL_INDEX_SHARE` of positions
+        carry an index token — half another slot's handle, half a handle no slot carries — and
+        `_CAL_OVERFLOW_SHARE` carry `<c>`. Returns the `slot_handle` the batch needs.
+        """
+        cfg = self.cfg
+        b, k, h = premise.shape[0], premise.shape[1], cfg.index_pool
+        perm = torch.argsort(torch.rand(b, h, generator=gen), dim=1)
+        shown, free = perm[:, :k], perm[:, k:]
+
+        def plant(ids: Tensor) -> Tensor:
+            flat = ids.reshape(b, -1)
+            n = flat.shape[1]
+            u = torch.rand(b, n, generator=gen)
+            anchored = cfg.index_base + shown.gather(
+                1, torch.randint(0, k, (b, n), generator=gen))
+            unanchored = anchored if free.shape[1] == 0 else cfg.index_base + free.gather(
+                1, torch.randint(0, free.shape[1], (b, n), generator=gen))
+            half = _CAL_INDEX_SHARE / 2
+            flat = torch.where(u < half, anchored, torch.where(u < 2 * half, unanchored, flat))
+            over = (u >= 2 * half) & (u < 2 * half + _CAL_OVERFLOW_SHARE)
+            return torch.where(over, torch.full_like(flat, cfg.overflow_id), flat).view_as(ids)
+
+        target.copy_(plant(target))
+        premise.copy_(plant(premise))
+        premise[:, :, 0] = cfg.index_base + shown
+        return {"slot_handle": shown.contiguous()}
 
     def _calibrate_pointer(self, gen: torch.Generator) -> dict[str, float]:
         """Fix 6: solve `(ptr_q` scale, `balance)` against BOTH pre-registered R9 bands at once.
@@ -660,6 +1645,16 @@ class Scmd(nn.Module):
         committed evidence rather than only in the config.
         """
         cfg = self.cfg
+        if cfg.dv:
+            # R9's band is `K/(V+K)` over a static K; under A6 the output is a pointer over each
+            # example's declarations, so the solve is RESTATED over the declaration count and runs
+            # once the DV module exists (`_calibrate_dv_pointer`, WP-E3). This placeholder record
+            # stands only when `r9_calibrate` is off: it says the solve was skipped, not that it held.
+            return {"scale": 1.0, "balance": 0.0, "bracketed": 0.0, "cal_edge_density": 0.0,
+                    "cal_sig_frac": 0.0, "mass_before": float("nan"), "mass_after": float("nan"),
+                    "argmax_rate": float("nan"), "target_mass": float("nan"),
+                    "target_argmax": float("nan"), "cal_k": 0.0, "cal_positions": 0.0,
+                    "exchangeable_mass": float("nan"), "dv_skipped": 1.0}
         batch = self._calibration_batch(gen)
         with torch.no_grad():
             enc = self.encode(batch["target"], batch["premise"],
@@ -667,16 +1662,29 @@ class Scmd(nn.Module):
                               premise_len=batch["premise_len"],
                               premise_mask=batch["premise_mask"],
                               slot_adj=batch.get("slot_adj"),
-                              slot_sig=batch.get("slot_sig"))
+                              slot_sig=batch.get("slot_sig"),
+                              slot_handle=batch.get("slot_handle"),
+                              premise_role=batch.get("premise_role"),
+                              premise_own_len=batch.get("premise_own_len"))
             x = self._decoder_hidden(enc, batch["y_noisy"])
             vocab_logits = F.linear(x, self.encoder.emb.weight)
             ptr_logits = self.ptr.logits(x, enc.pooled, enc.slot_mask)
             k = int(enc.pooled.shape[1])
-            exch = exchangeable_pointer_mass(cfg.vocab_size, k)
+            # `v_out`, not `vocab_size`: a core arm's exchangeable point counts its core rows,
+            # which is what makes R9's band a property of each arm's own output space.
+            exch = exchangeable_pointer_mass(cfg.v_out, k)
             before = float(pointer_mass(apply_output_constraints(vocab_logits, ptr_logits),
-                                        cfg.vocab_size).mean())
+                                        cfg.v_out).mean())
             scale, balance, bracketed = 1.0, 0.0, False
-            if cfg.r9_calibrate:
+            if cfg.r9_calibrate and self.ptr.gate is not None:
+                # RV-07(c): the gate IS the pointer mass, so R9 sets its bias to the exchangeable
+                # point (times the pre-registered ratio) and leaves `ptr_q` and `balance` alone —
+                # `balance` cancels inside the slot softmax and is inert under the gate.
+                m = min(max(cfg.r9_target_ratio * exch, 1e-6), 1.0 - 1e-6)
+                self.ptr.gate.weight.zero_()
+                self.ptr.gate.bias.fill_(math.log(m / (1.0 - m)))
+                bracketed = True
+            elif cfg.r9_calibrate:
                 sol = r9_calibrate(vocab_logits, ptr_logits,
                                    target_mass=cfg.r9_target_ratio * exch,
                                    target_argmax=cfg.r9_target_argmax_ratio * exch)
@@ -684,9 +1692,12 @@ class Scmd(nn.Module):
                 self.ptr.ptr_q.weight.mul_(scale)
                 self.ptr.balance.fill_(balance)
                 ptr_logits = self.ptr.logits(x, enc.pooled, enc.slot_mask)
-            joint = apply_output_constraints(vocab_logits, ptr_logits)
-            after = float(pointer_mass(joint, cfg.vocab_size).mean())
-            argmax = float(pointer_argmax_rate(joint, cfg.vocab_size))
+            if self.ptr.gate is not None:
+                joint = gated_output(vocab_logits, ptr_logits, self.ptr.gate(x))
+            else:
+                joint = apply_output_constraints(vocab_logits, ptr_logits)
+            after = float(pointer_mass(joint, cfg.v_out).mean())
+            argmax = float(pointer_argmax_rate(joint, cfg.v_out))
         rec_density = R9_CAL_EDGE_DENSITY if cfg.encoder_kind == "gnn_mp" else 0.0
         # The dual arm's analogue of `cal_edge_density`: what fraction of the synthetic slots
         # actually carried the split marker, so no committed R9 number rests on it silently.
@@ -723,8 +1734,15 @@ class Scmd(nn.Module):
     # ── the forward path ─────────────────────────────────────────────────────────────────────────
     def encode(self, target: Tensor, premise: Tensor, *, target_mask: Tensor,
                premise_len: Tensor, premise_mask: Tensor, slot_adj: Tensor | None = None,
-               slot_sig: Tensor | None = None) -> Encoded:
+               slot_sig: Tensor | None = None, slot_handle: Tensor | None = None,
+               premise_role: Tensor | None = None, premise_own_len: Tensor | None = None,
+               q_len: int | None = None) -> Encoded:
         """The half that does not change between denoising steps. Call it once per repair loop.
+
+        corpus v5e geometry: `premise_own_len` is each slot's own-statement length, read only by a
+        `pool_own` model (and refused by any other); `q_len` is the proof canvas the decoder will
+        run at, so a length-bucketed batch builds its `BlockMask` once at its own length rather than
+        at `Ly` and again in the decoder.
 
         The `BlockMask` is built HERE, once, and reaches every one of the `n_dec` decoder layers as
         the same object. That is what `tools/measure/arch_bench.py` measured — it builds one per
@@ -736,7 +1754,14 @@ class Scmd(nn.Module):
         set model handed a graph is a mislabeled arm in a comparison. The GAP-M3-001 rule ("no
         defaults to take") is met by construction: `collate` only ships a key when the run wired
         the index, and `build_runner` wires the index exactly when the tier declares the channel.
+
+        corpus v5e: `slot_handle` and `premise_role` are the same kind of channel and are refused
+        the same way, both ways, by `SetEncoder.forward` (presence and shape, never a device value).
         """
+        if self.cfg.dv:
+            raise ValueError("a dv=True model is driven through encode_dv(batch) / decode_dv: its "
+                             "entities are D-ids read through their anchors (R6), and a static-id "
+                             "batch has none")
         if self.refiner is None and slot_adj is not None:
             raise ValueError("this model is encoder_kind='set' and received slot_adj — the batch "
                              "was collated for a graph arm; a set model that silently ignores the "
@@ -750,13 +1775,20 @@ class Scmd(nn.Module):
                              "collated for a signature arm")
         if self.sigbag is not None and slot_sig is None:
             raise ValueError("sig_bag=True requires slot_sig; the bag channel has no default")
-        enc = self.encoder(target, target_mask, premise, premise_len, premise_mask)
+        # The pointer head's input embedding is handed to the encoder so a TARGET pointer
+        # (corpus_v5c, ruling 2) is embedded exactly as a proof pointer is; a model built with
+        # `target_pointers = False` never calls it.
+        enc = self.encoder(target, target_mask, premise, premise_len, premise_mask,
+                           target_ptr_embed=self.ptr.input_embedding,
+                           slot_handle=slot_handle, premise_role=premise_role,
+                           slot_in=self.ptr.ptr_in, premise_own_len=premise_own_len,
+                           slot_refine=self._slot_refine())
         if self.refiner is not None or self.sigbag is not None:
             pooled = enc.pooled
             # The target summary: masked mean over the target's own encoder states — arithmetic on
             # `mem`, zero new parameters. Node 0's seat in the graph, and the bag's row 0 consumer.
             tmask = target_mask.unsqueeze(-1).to(pooled.dtype)
-            tsum = (enc.mem[:, : self.cfg.lt] * tmask).sum(1) / tmask.sum(1).clamp(min=1.0)
+            tsum = (enc.mem[:, : target.shape[1]] * tmask).sum(1) / tmask.sum(1).clamp(min=1.0)
             if self.sigbag is not None:
                 bag = self.sigbag(slot_sig)
                 # Pad slots stay EXACTLY zero: their `slot_sig` rows are all-pad by collate, so
@@ -768,7 +1800,7 @@ class Scmd(nn.Module):
             enc = replace(enc, pooled=pooled)
         if self.flex_cross_attention:
             enc = replace(enc, mem_block_mask=cross_attention_block_mask(
-                enc.mem_mask, q_len=self.cfg.ly))
+                enc.mem_mask, q_len=self.cfg.ly if q_len is None else int(q_len)))
         return enc
 
     def decoder_input(self, enc: Encoded, y_noisy: Tensor) -> Tensor:
@@ -779,16 +1811,54 @@ class Scmd(nn.Module):
         and every alternative fails a property the rest of the module has: a per-slot input table is
         a `K`-indexed parameter, the raw premise text is the wrong length, and a bare `<premise>`
         token loses which premise, so a repair round cannot read its own previous choice.
+
+        corpus v5e: the pointer offset is `V_out` (a core arm's core rows are vocabulary, written
+        and read like any token), and with index tokens a pointer also adds its slot's handle row —
+        `pointer_input`. An index id is never a proof token, so it is kept OUT of the pointer range
+        and reaches `emb` out of range, which raises; the clamp in `split_ptr_in_ids` would
+        otherwise read it as slot `k_max - 1`.
         """
         cfg = self.cfg
         if y_noisy.shape[1] > cfg.ly:
             raise ValueError(f"proof block is {y_noisy.shape[1]} positions but Ly is {cfg.ly}")
-        tok, slot, is_ptr = split_ptr_in_ids(y_noisy, cfg.vocab_size, cfg.k_max)
+        tok, slot, is_ptr = split_ptr_in_ids(y_noisy, cfg.v_out, cfg.k_max)
+        if cfg.index_pool:
+            is_ptr = is_ptr & (y_noisy < cfg.index_base)
+            tok = torch.where(is_ptr, tok, y_noisy)
         pos = torch.arange(y_noisy.shape[1], device=y_noisy.device)
         x = self.encoder.emb(tok) + self.pos_dec(pos)
         if bool(is_ptr.any()):
-            x = x + is_ptr.unsqueeze(-1).to(x.dtype) * self.ptr.input_embedding(enc.pooled, slot)
+            x = x + is_ptr.unsqueeze(-1).to(x.dtype) * self.pointer_input(enc, slot)
+        if cfg.core_shown:
+            x = self.core_input(enc, y_noisy, x)
         return x
+
+    def core_input(self, enc: Encoded, y_noisy: Tensor, x: Tensor) -> Tensor:
+        """`core_shown`: a CORE id the decoder reads adds `ptr_in(pooled[j])` for the slot `j` showing
+        its constant — the content term a pointer to that slot adds — and nothing where no slot shows
+        it. The id itself stays the static row (`emb`). A one-hot match against `enc.slot_core` and a
+        `bmm`, as the encoder's `_anchor_core`: no data-dependent shape, `x` kept bit for bit off the
+        matched positions."""
+        if enc.slot_core is None:
+            raise ValueError("a core_shown model's Encoded carries slot_core; this one has none — "
+                             "it was not produced by this model's encode()")
+        vec = self.ptr.ptr_in(enc.pooled)
+        return self.encoder._anchor_core(x, y_noisy, enc.slot_core, vec)
+
+    def pointer_input(self, enc: Encoded, slot: Tensor) -> Tensor:
+        """What a resolved pointer to `slot` adds to `emb(<premise>)`, `(B, T, d)`.
+
+        `ptr_in(pooled[slot])` (fix 4), plus — with index tokens — `IDX[slot_handle[slot]]`, the
+        slot's own handle row, so the decoder reads a pointer and an index token for the same
+        constant through a shared vector. Both terms are gathers, so slot-permutation-safe.
+        """
+        e = self.ptr.input_embedding(enc.pooled, slot)
+        if self.cfg.index_pool:
+            if enc.slot_handle is None:
+                raise ValueError("a v5e model's Encoded carries slot_handle; this one has none — "
+                                 "it was not produced by this model's encode()")
+            e = e + self.encoder.handle_embedding(enc.slot_handle, slot)
+        return e
 
     def _decoder_hidden(self, enc: Encoded, y_noisy: Tensor,
                         y_perturb: Tensor | None = None) -> Tensor:
@@ -817,22 +1887,200 @@ class Scmd(nn.Module):
     def decode(self, enc: Encoded, y_noisy: Tensor, *,
                y_perturb: Tensor | None = None) -> Tensor:
         """`Encoded` + `(B, Ly)` noisy proof -> `(B, Ly, V + K)` constrained logits."""
+        if self.cfg.dv:
+            raise ValueError("a dv=True model decodes through decode_dv (joint DV columns)")
         x = self._decoder_hidden(enc, y_noisy, y_perturb)
         # Tied: `F.linear` against the embedding table rather than a second `nn.Linear` whose weight
         # is reassigned. Reassignment works and `parameters()` dedups it, but it leaves a
         # `head.weight` in `named_parameters()` that a reader has to know is not really there.
         vocab_logits = F.linear(x, self.encoder.emb.weight)
         ptr_logits = self.ptr.logits(x, enc.pooled, enc.slot_mask)
+        if self.ptr.gate is not None:
+            return gated_output(vocab_logits, ptr_logits, self.ptr.gate(x))
         return apply_output_constraints(vocab_logits, ptr_logits)
+
+    # ── A6's dynamic vocabulary (`ScmdConfig.dv`, `scmd.model.dv`) ──────────────────────────────
+    def _require_dv(self) -> None:
+        if not self.cfg.dv:
+            raise ValueError("encode_dv / decode_dv need a dv=True model")
+
+    def encode_dv(self, batch: Mapping[str, Tensor]) -> Any:
+        """A DV batch (`scmd.model.dv`'s docstring) -> `DvEncoded`. Once per repair loop."""
+        from scmd.model.dv import dv_encode
+
+        self._require_dv()
+        denc = dv_encode(self, batch)
+        if self.flex_cross_attention:
+            enc = replace(denc.enc, mem_block_mask=cross_attention_block_mask(
+                denc.enc.mem_mask, q_len=self.cfg.ly))
+            denc = replace(denc, enc=enc)
+        return denc
+
+    def decode_dv(self, denc: Any, y: Tensor) -> Tensor:
+        """`DvEncoded` + `(B, Ly)` canvas in joint DV columns -> `(B, Ly, n_out)` logits over
+        `dv_layout(denc, Ly)`'s `[V_out | K | Lt | Ly | 4]`."""
+        from scmd.model.dv import dv_decode
+
+        self._require_dv()
+        return dv_decode(self, denc, y)
+
+    def dv_layout(self, denc: Any, ly: int) -> Any:
+        """The joint output columns of a batch encoded as `denc` with a proof canvas of `ly`."""
+        from scmd.model.dv import DvLayout
+
+        self._require_dv()
+        return DvLayout(self.cfg.v_out, int(denc.pooled.shape[1]),
+                        int(denc.target_states.shape[1]), int(ly))
+
+    # ── the tree decoder (`ScmdConfig.tree`) ─────────────────────────────────────────────────────
+    def _check_tree_batch(self, tb: Mapping[str, Tensor]) -> None:
+        """Presence, dtype and shape — never a device value, so no sync and no graph break."""
+        if not self.cfg.tree:
+            raise ValueError("decode_tree on a model built with tree=False: there are no "
+                             "constructor rows to read a canvas with")
+        missing = [k for k in TREE_INPUT_KEYS if k not in tb]
+        if missing:
+            raise ValueError(f"the tree batch is missing {missing}; `collate_tree` ships every "
+                             "key in TREE_BATCH_KEYS and nothing here takes a default (GAP-M3-001)")
+        canvas, real = tb["canvas"], tb["canvas_mask"]
+        if real.dtype != torch.bool:
+            raise TypeError(f"canvas_mask must be bool (True == real position), got {real.dtype}")
+        if canvas.dim() != 2 or real.shape != canvas.shape:
+            raise ValueError(f"canvas {tuple(canvas.shape)} and canvas_mask {tuple(real.shape)} "
+                             "must both be (B, Ln)")
+        b, n = canvas.shape
+        if n > self.cfg.tree_ln:
+            raise ValueError(f"the canvas is {n} positions but the model's cap is "
+                             f"{self.cfg.tree_ln}")
+        for k in ("depth", "child", "parent_cons", "slot", "parent_pos"):
+            if tb[k].shape != canvas.shape:
+                raise ValueError(f"{k} is {tuple(tb[k].shape)}, the canvas is {tuple(canvas.shape)}")
+        if tb["path"].shape != (b, n, TREE_PATH_LEN):
+            raise ValueError(f"path is {tuple(tb['path'].shape)}, expected {(b, n, TREE_PATH_LEN)}")
+
+    def tree_decoder_input(self, enc: Encoded, tb: Mapping[str, Tensor], *,
+                           rank: Tensor | None = None) -> Tensor:
+        """What the decoder reads at each canvas position, `(B, Ln, d)`.
+
+        The INPUT id is read by range (`scmd.data.tree.types`, `canvas`): `[0, V_out)` a token or
+        core row (`<mask>` at a hole, `⟨self⟩`, `<pad>` past the tree — all `encoder.emb`, tied),
+        `[V_out, V_out + k_max)` a resolved pointer (`emb(<premise>) + pointer_input`, exactly the
+        flat path's), `[cons_base, cons_base + n_cons)` a constructor (`tree_cons`, the row its
+        logit is read against). An index id is not a canvas id and reaches `emb` out of range,
+        which raises, as in `decoder_input`.
+
+        Plus the decoder PE (D17): `"struct"` adds depth + child + the parent's constructor row +
+        slot + path code; `"preorder"` adds `pos_dec` at the node's pre-order index, clamped at
+        `ly - 1` (D9) — computed from the structure, never from where the node is stored.
+        `rank` lets `decode_tree` pass the ranks it already computed alongside the relations.
+
+        `core_shown` (R20, 2026-10-25: A4 = A0 + tree): a CORE leaf — an id in `[V_tok, V_out)` —
+        adds `core_input`'s `ptr_in(pooled[j])` for the slot `j` showing its constant, exactly the
+        content term the flat `decoder_input` adds to a core token, and at the same point (after the
+        id's row and the pointer term, before the PE); a constructor, a token, a pointer, a pad or a
+        core leaf no slot shows keeps `x` bit for bit (`Encoder._anchor_core`'s `torch.where`).
+        """
+        cfg = self.cfg
+        self._check_tree_batch(tb)
+        canvas, real = tb["canvas"], tb["canvas_mask"]
+        zero = torch.zeros_like(canvas)
+        is_cons = canvas >= cfg.cons_base
+        leaf = torch.where(is_cons, zero, canvas)
+        tok, slot, is_ptr = split_ptr_in_ids(leaf, cfg.v_out, cfg.k_max)
+        is_ptr = is_ptr & (leaf < cfg.index_base)
+        tok = torch.where(is_ptr, tok, leaf)
+        x = self.encoder.emb(tok)
+        cons = self.tree_cons(torch.where(is_cons, canvas - cfg.cons_base, zero))
+        x = torch.where(is_cons.unsqueeze(-1), cons, x)
+        if bool(is_ptr.any()):
+            x = x + is_ptr.unsqueeze(-1).to(x.dtype) * self.pointer_input(enc, slot)
+        if cfg.core_shown:
+            # `leaf`, not `canvas`: a constructor position reads id 0 there, which is no core id
+            x = self.core_input(enc, leaf, x)
+        if cfg.tree_pe == "struct":
+            # Pad positions read row 0 of every table, whatever the collate left there: they are
+            # hidden as keys and never scored, so only an index error could come from them.
+            def at(key: str) -> Tensor:
+                return torch.where(real, tb[key], zero)
+
+            pc = at("parent_cons")
+            pe = (self.tree_depth(at("depth")) + self.tree_child(at("child"))
+                  + (pc > 0).unsqueeze(-1).to(x.dtype) * self.tree_cons((pc - 1).clamp(min=0))
+                  + self.tree_slot(torch.where(real, tb["slot"] + 1, zero)))
+            code = torch.where(real.unsqueeze(-1), tb["path"], 0).clamp(max=TREE_PATH_CODES)
+            lvl = torch.arange(TREE_PATH_LEN, device=canvas.device) * TREE_PATH_CODES
+            rows = F.embedding(lvl + (code - 1).clamp(min=0),
+                               self.tree_path.reshape(-1, cfg.d))      # (B, Ln, PATH_LEN, d)
+            pe = pe + ((code > 0).unsqueeze(-1).to(x.dtype) * rows).sum(dim=-2)
+            x = x + pe
+        else:
+            if rank is None:
+                rank = tree_structure(tb["parent_pos"], tb["child"], real, rank=True)["rank"]
+            x = x + self.pos_dec(rank.clamp(max=cfg.ly - 1))
+        return x
+
+    def decode_tree(self, enc: Encoded, tb: Mapping[str, Tensor]) -> Tensor:
+        """`Encoded` + a tree batch (`TREE_INPUT_KEYS`) -> `(B, Ln, V_out + K + n_cons)` logits.
+
+        The flat path's decoder stack, run over the node canvas: the SELF-attention hides pad rows
+        through `canvas_mask` (tree mode only — `DecoderLayer.forward` says why the flat path keeps
+        `None`), optionally adds the ancestor-relation bias, and cross-attends to the encoded
+        TARGET and `BASE` exactly as `decode` does. `causal` (the TreeAr control) masks by storage
+        order, which `collate_tree` makes pre-order.
+
+        RAW logits in `[vocab | pointers | constructors]` (`heads.tree_output`): fix 3 and the absent
+        slots' `-inf` as on the flat path, and NO legality mask — that is
+        `scmd.data.tree.canvas.legal_mask`'s, applied by the objective and the sampler (D10).
+        """
+        cfg = self.cfg
+        self._check_tree_batch(tb)
+        st: dict[str, Tensor] = {}
+        if cfg.anc_bias:
+            # Once per call, shared by the PE (ranks) and every layer's bias (relations).
+            st = tree_structure(tb["parent_pos"], tb["child"], tb["canvas_mask"],
+                                rank=cfg.tree_pe == "preorder", relations=True)
+        x = self.tree_decoder_input(enc, tb, rank=st.get("rank"))
+        real = tb["canvas_mask"]
+        rel = st.get("rel")
+        bm = enc.mem_block_mask
+        if bm is not None and int(bm.shape[-2]) != x.shape[1]:
+            # As in `_decoder_hidden`: the BlockMask is keyed by query length, and a canvas is
+            # length-bucketed on its own axis. Rebuild rather than fall through to dense silently.
+            bm = cross_attention_block_mask(enc.mem_mask, q_len=x.shape[1])
+        if (bm is not None and enc.mem.is_cuda and torch.is_grad_enabled()
+                and not torch.compiler.is_compiling()):
+            # A1: an EAGER `flex_attention` under autograd on CUDA is torch's unfused reference —
+            # its backward materialises `B x h x Ln x S` fp32 scores several times per layer, which
+            # is what OOMed the first X-067 smoke at step 32. `compile_model` compiles this method;
+            # reaching here uncompiled means it was not called, or dynamo fell back to eager (e.g.
+            # its recompile limit). Refused by name rather than left to OOM minutes later. Placed
+            # beside the loop so it sits in the same compiled region as the flex calls it guards.
+            # Inference (`no_grad`, the sampler) is not refused: its forward frees per layer.
+            raise RuntimeError(
+                "decode_tree is running EAGER with the flex cross-attention BlockMask under "
+                "autograd on CUDA: torch's unfused flex backward materialises the full score "
+                "matrix per layer. Training needs `compile_model` (perf.compile_model = true), "
+                "and a dynamo fall-back to eager here (recompile limit?) must be fixed, not run.")
+        for i, layer in enumerate(self.dec):
+            bias = (None if rel is None
+                    else F.embedding(rel, self.tree_anc[i].t()).permute(0, 3, 1, 2))
+            x = layer(x, mem=enc.mem, mem_mask=enc.mem_mask, mem_block_mask=bm, self_mask=real,
+                      self_bias=bias)
+        x = self.nf(x)
+        return tree_output(F.linear(x, self.encoder.emb.weight),
+                           self.ptr.logits(x, enc.pooled, enc.slot_mask),
+                           F.linear(x, self.tree_cons.weight))
 
     def forward(self, target: Tensor, premise: Tensor, y_noisy: Tensor, *,
                 target_mask: Tensor, premise_len: Tensor, premise_mask: Tensor,
                 y_perturb: Tensor | None = None, slot_adj: Tensor | None = None,
-                slot_sig: Tensor | None = None) -> Tensor:
+                slot_sig: Tensor | None = None, slot_handle: Tensor | None = None,
+                premise_role: Tensor | None = None) -> Tensor:
         """`encode` then `decode`. The three masks have no defaults — that IS GAP-M3-001's fix."""
         enc = self.encode(target, premise, target_mask=target_mask,
                           premise_len=premise_len, premise_mask=premise_mask,
-                          slot_adj=slot_adj, slot_sig=slot_sig)
+                          slot_adj=slot_adj, slot_sig=slot_sig, slot_handle=slot_handle,
+                          premise_role=premise_role)
         return self.decode(enc, y_noisy, y_perturb=y_perturb)
 
     # ── the properties the stage gates ───────────────────────────────────────────────────────────
@@ -890,6 +2138,9 @@ class Scmd(nn.Module):
             "k_axis_offenders": self.k_axis_offenders(),
             "mem_len": self.cfg.mem_len,
             "out_dim": self.cfg.out_dim,
+            # corpus v5e: the written vocabulary (tokens + core) and the whole input id space.
+            "v_out": self.cfg.v_out,
+            "in_dim": self.cfg.in_dim,
             "causal": self.cfg.causal,
             "r9": dict(self.r9_calibration),
             # Not config, but a report that quotes a step time has to be able to say which kernels
@@ -898,11 +2149,41 @@ class Scmd(nn.Module):
             "flex_cross_attention": bool(self.flex_cross_attention),
             "compiled": bool(getattr(self, "_compiled_mode", "")),
             "compile_mode": str(getattr(self, "_compiled_mode", "")),
+            # Present only on a tree model, so a flat model's summary is the dict it always was.
+            **({"tree": {"n_cons": self.cfg.n_cons, "n_slots": self.cfg.n_slots,
+                         "ln": self.cfg.tree_ln, "tree_pe": self.cfg.tree_pe,
+                         "anc_bias": self.cfg.anc_bias, "cons_base": self.cfg.cons_base}}
+               if self.cfg.tree else {}),
+            **({"dv": {"dynamic_size": self.cfg.dynamic_size,
+                       "dv_bind_layer": self.cfg.dv_bind_layer,
+                       "cross_att_init_std": self.cfg.cross_att_init_std}} if self.cfg.dv else {}),
         }
+
+
+def tree_shapes_of(state: Mapping[str, Any], *, prefix: str = "") -> dict[str, int]:
+    """D25 at a checkpoint load: `n_cons` and `n_slots` read off a tree model's OWN tensors.
+
+    `tree_cons.weight` has `n_cons` rows (every tree model has it, D16); `tree_slot.weight` has
+    `n_slots + 1` (the struct PE only — a `tree_pe = "preorder"` model has no slot table, and its
+    `n_slots` is then absent from the result and must come from the sidecar's vocabulary, which the
+    caller checks it against anyway). `prefix` is the key prefix (`"model/"` in a checkpoint's
+    flattened tensors). Returns `{}` for a flat model.
+    """
+    cons = state.get(prefix + "tree_cons.weight")
+    if cons is None:
+        return {}
+    out = {"n_cons": int(cons.shape[0])}
+    slot = state.get(prefix + "tree_slot.weight")
+    if slot is not None:
+        out["n_slots"] = int(slot.shape[0]) - 1
+    return out
 
 
 def build(tier: str, *, causal: bool = False, **overrides: Any) -> Scmd:
     """`build("pilot")` / `build("pilot", causal=True)` — the two arms, from one name.
+
+    A tree tier needs `n_cons=` and `n_slots=` from the sidecar's `TreeVocab` (D25); without them
+    `Scmd` refuses (`ScmdConfig.require_tree_supplied`).
 
     The AR arm goes through `ScmdConfig.matched_ar()` rather than through a keyword on the
     constructor, so "the arms differ in exactly one field" is expressed by the code that builds them
@@ -926,8 +2207,34 @@ def build(tier: str, *, causal: bool = False, **overrides: Any) -> Scmd:
 COMPILE_MODES: Final[tuple[str, ...]] = ("default", "reduce-overhead")
 
 
+#: dynamo's per-frame (`recompile_limit`) and per-process (`accumulated_recompile_limit`) budgets while a
+#: model is compiled — raised from torch's 8 / 256 (2026-10-28). A compiled frame keeps one entry per
+#: shape variant AND per grad mode (a dynamo global-state guard), and v6 training alone overflowed 8 on the
+#: encoder layer's frame (K buckets x canvas lengths x stride variants); the step-0 held-out eval under
+#: `no_grad` then doubled the decoder frames' entries and tipped the flex cross-attention frame over, which
+#: ran torch's UNFUSED flex reference for the rest of the run: the first two v6 trunks, 21% / 38% slower
+#: and +4 GB (the V6b specialist's FINDING, /data/scmd/scratch/v6/place-top/trunk-watch/FINDING.md). 64
+#: per frame is 8x torch's default and covers {4 K buckets} x {grad, no_grad} with room for the length and
+#: stride variants; whether it suffices on the card is what the pre-flight now measures —
+#: `scmd.train.compile_watch` records any further limit hit as a run event and `read-preflight` fails on
+#: it. Raising a budget changes no value and no state_dict; it only lets dynamo keep compiled entries.
+DYNAMO_RECOMPILE_LIMIT = 64
+DYNAMO_ACCUMULATED_RECOMPILE_LIMIT = 1024
+
+
+def _raise_dynamo_budgets() -> None:
+    """Never lowers a budget a caller already raised further."""
+    import torch._dynamo
+
+    c = torch._dynamo.config
+    c.recompile_limit = max(int(c.recompile_limit), DYNAMO_RECOMPILE_LIMIT)
+    c.accumulated_recompile_limit = max(int(c.accumulated_recompile_limit),
+                                        DYNAMO_ACCUMULATED_RECOMPILE_LIMIT)
+
+
 def compile_model(model: Scmd, *, mode: str = "default") -> Scmd:
-    """O-1: `torch.compile` the two entry points, returning the SAME `Scmd` instance.
+    """O-1: `torch.compile` the entry points (`encode`, `decode`, and `decode_tree` on a tree model),
+    returning the SAME `Scmd` instance.
 
     **`torch.compile(model)` is the obvious call and it would compile nothing that runs.** The
     training path never enters `forward()`: `scmd.model.objective.encode_batch` calls
@@ -979,13 +2286,46 @@ def compile_model(model: Scmd, *, mode: str = "default") -> Scmd:
             f"compile mode {mode!r} is not one of {COMPILE_MODES}. 'max-autotune' is excluded on "
             "purpose: 1.02x, bought with compile-time kernel benchmarking that makes kernel "
             "selection a function of machine timing and therefore a bitwise-resume hazard.")
+    _raise_dynamo_budgets()     # 2026-10-28: see DYNAMO_RECOMPILE_LIMIT
+    if model.cfg.dv:
+        # A6 (WP-E3): a DV model never enters `encode` / `decode` (both refuse it); its training,
+        # in-loop eval and sampling paths are `encode_dv` / `decode_dv` (`DvObjective`,
+        # `DvSampler`), so THOSE are the entry points compiled — the same reason the tree decoder is
+        # compiled below. Measured on CPU (Inductor, default mode, `micro_v6_dv`): both lower, the
+        # data-dependent refusals in `dv_encode` graph-break as `SetEncoder`'s guard does, and the
+        # compiled loss and gradients agree with eager at fp32 (`test_model_dv_compile.py`).
+        model.encode_dv = torch.compile(model.encode_dv, mode=mode)   # type: ignore[method-assign]
+        model.decode_dv = torch.compile(model.decode_dv, mode=mode)   # type: ignore[method-assign]
+        model._compiled_mode = mode                                   # type: ignore[attr-defined]
+        return model
     model.encode = torch.compile(model.encode, mode=mode)       # type: ignore[method-assign]
     model.decode = torch.compile(model.decode, mode=mode)       # type: ignore[method-assign]
+    if model.cfg.tree:
+        # THE TREE DECODER IS THE THIRD ENTRY POINT, and until A1 it was not compiled. The tree
+        # objectives call `encode` and then `decode_tree`, never `decode`, so a tree run recorded
+        # `compile = true` while its whole decoder stack ran eager — and under
+        # `perf.flex_cross_attention` that is worse than slow: an EAGER `flex_attention` call is
+        # torch's unfused reference (`sdpa_dense_backward`), which materialises the full
+        # `B x h x Ln x S` fp32 score matrix several times per layer in backward. The X-067 GPU
+        # smoke (`tt-gpusmoke-tree`, 2026-10-13) died there at step 32 asking for 3.44 GiB with
+        # 19.90 GiB allocated, at 1.4-2.3 s/step against the flat pilot's ~0.7. Compiling the
+        # method reaches the fused FlexAttention kernel the flat `decode` already uses; the
+        # parameters, `state_dict()` keys and the arithmetic are unchanged (fusion moves reduction
+        # order only — `test_model_tree.py`'s compile-equivalence test holds it to [S9]'s bar).
+        # Guarded by `cfg.tree` so a flat model's compiled surface is exactly what it was.
+        model.decode_tree = torch.compile(model.decode_tree,    # type: ignore[method-assign]
+                                          mode=mode)
     #: Read by `summary()`, so a throughput row can name the kernels that produced it.
     model._compiled_mode = mode                                 # type: ignore[attr-defined]
     return model
 
 
-__all__ = ["COMPILE_MODES", "MAIN", "MICRO_DUAL", "PERM", "PILOT", "PILOT_DUAL", "SMALL",
-           "TIERS", "Encoded", "Scmd",
-           "ScmdConfig", "build", "compile_model"]
+__all__ = ["COMPILE_MODES", "DYNAMO_ACCUMULATED_RECOMPILE_LIMIT", "DYNAMO_RECOMPILE_LIMIT", "Encoded", "MAIN", "MICRO_DUAL", "MICRO_TREE", "MICRO_V5E",
+           "MICRO_V6_MGRAPH", "MICRO_V6_MGRAPH_ATTEND", "MICRO_V6_TREE", "PERM",
+           "PILOT_V6_MGRAPH", "PILOT_V6_MGRAPH_ATTEND", "SMALL_V6_MGRAPH", "PILOT", "PILOT_DUAL", "PILOT_TREE", "PILOT_TREE_ANC",
+           "PILOT_TREE_PE", "PILOT_V5E", "PILOT_V6_TREE",
+           "PILOT_V5E_DEEP", "PILOT_V5E_E3D4", "PILOT_V5E_E4D7", "PILOT_V5E_E6D5",
+           "PILOT_V5E_FOUNDATION", "PILOT_V5E_INIT_SHOWN", "PILOT_V5E_LEANCORE",
+           "PILOT_V5E_LEANCORE_SHOWN", "PILOT_V5E_TOP100", "SMALL", "SMALL_V5E", "Scmd",
+           "ScmdConfig", "TIERS", "TREE_INPUT_KEYS", "TREE_LN", "TREE_N_REL", "TREE_PE",
+           "V5E_N_ROLES", "build", "compile_model", "tree_shapes_of", "tree_structure"]

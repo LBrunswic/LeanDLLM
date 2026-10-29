@@ -420,3 +420,161 @@ def test_without_the_map_nothing_is_dropped(tmp_path):
     got, stats = _emit([_block("A.b", f, "Mathlib.A"), _block("A.b", f, "Mathlib.A")], None)
 
     assert len(got) == 2 and stats.n_cross_source_loser == 0
+
+
+# ══ corpus_v5c's two build flags (2026-09-25) ════════════════════════════════════════════════════
+
+
+def _cid(out: Path) -> str:
+    return json.loads((out / "manifest.json").read_text(encoding="utf-8"))["corpus_id"]
+
+
+def test_require_deps_record_drops_exactly_the_rows_whose_base_nobody_computed(seam):
+    """A deps file recording `M.thm00`–`M.thm23` (the last sixteen with an EMPTY dep list, which is
+    a record) and nothing for the other sixteen mathlib theorems or batteries' two — v5b's
+    24,630-row shape. With the flag the unrecorded rows are dropped, counted under their own name,
+    and the corpus is a different corpus. (24 kept, not 8: the temporal split needs >= 20 anchor
+    files to have a cut position at all.)"""
+    deps = seam["tmp"] / "deps_24.jsonl"
+    deps.write_text(json.dumps({"decls": [
+        {"full_name": f"M.thm{i:02d}", "deps": [f"M.help{i:02d}"] if i < 8 else []}
+        for i in range(24)]}) + "\n", encoding="utf-8")
+    base, out = seam["tmp"] / "out_24", seam["tmp"] / "out_require"
+    _run_build(seam["cfg_dir"], "s21seam", seam["records"], deps, base)
+    _run_build(seam["cfg_dir"], "s21seam", seam["records"], deps, out, ("--require-deps-record",))
+    before = json.loads((base / "SUMMARY.json").read_text(encoding="utf-8"))["detail"]
+    detail = json.loads((out / "SUMMARY.json").read_text(encoding="utf-8"))["detail"]
+    assert before["build"]["n_no_deps_record"] == 0          # inert without the flag
+    assert detail["n_examples"] == 24
+    assert detail["build"]["n_no_deps_record"] == before["n_examples"] - 24
+    assert _cid(out) != _cid(base)
+
+
+def test_only_names_builds_the_keep_list_and_folds_it_into_the_id(seam):
+    base = seam["tmp"] / "out_derived"
+    keep_names = [f"M.thm{i:02d}" for i in range(22)] + ["B.thm_b1"]
+    keep = seam["tmp"] / "keep.txt"
+    keep.write_text("\n".join(keep_names) + "\n", encoding="utf-8")
+    out = seam["tmp"] / "out_keep"
+    _run_build(seam["cfg_dir"], "s21seam", seam["records"], seam["deps"], out,
+               ("--only-names", str(keep)))
+    detail = json.loads((out / "SUMMARY.json").read_text(encoding="utf-8"))["detail"]
+    names = (out / "decls.txt").read_text(encoding="utf-8").split()
+    assert sorted(names) == sorted(keep_names)
+    assert detail["build"]["n_not_selected"] > 0
+    assert _cid(out) != _cid(base)
+
+
+def test_both_flags_off_leave_the_id_where_it_was(seam):
+    """Default-off is the re-derivability contract: a build that passes neither flag must produce
+    the id every published corpus was built under."""
+    out = seam["tmp"] / "out_again"
+    _run_build(seam["cfg_dir"], "s21seam", seam["records"], seam["deps"], out)
+    assert _cid(out) == _cid(seam["tmp"] / "out_derived")
+
+
+def test_a_deps_file_stamped_with_a_narrower_boundary_is_refused(seam):
+    """The guard that would have caught canon_v9: its P2M deps were resolved under
+    `(Mathlib., P2M.)` while the build declared four prefixes. Here the host declares mathlib AND
+    batteries, and a file stamped `Mathlib.` alone must not build; the matching stamp must."""
+    rows = [json.loads(ln) for ln in seam["deps"].read_text(encoding="utf-8").splitlines()]
+    narrow = seam["tmp"] / "deps_narrow.jsonl"
+    narrow.write_text("".join(json.dumps({**r, "premise_prefixes": ["Mathlib."]}) + "\n"
+                              for r in rows), encoding="utf-8")
+    with pytest.raises(SystemExit, match="REFUSED"):
+        _run_build(seam["cfg_dir"], "s21seam", seam["records"], narrow, seam["tmp"] / "out_nar")
+    right = seam["tmp"] / "deps_right.jsonl"
+    right.write_text("".join(json.dumps({**r, "premise_prefixes": ["Mathlib.", "Batteries."]})
+                             + "\n" for r in rows), encoding="utf-8")
+    _run_build(seam["cfg_dir"], "s21seam", seam["records"], right, seam["tmp"] / "out_right")
+    assert (seam["tmp"] / "out_right" / "manifest.json").is_file()
+
+
+def test_pointer_rules_v2_is_corpus_identity_and_v1_is_the_published_labels(seam):
+    """The label rule changes labels, so it must move the id — and the default must not."""
+    from scmd.data.build import build_config_of
+    from scmd.data.shard import ShardGeometry
+    g = ShardGeometry(vocab_size=16384)
+    assert build_config_of(g)["labels"] == "dep_indexed_v1"
+    assert build_config_of(g, pointer_rules="v2")["labels"] == "dep_indexed_v2"
+    out = seam["tmp"] / "out_v2"
+    _run_build(seam["cfg_dir"], "s21seam", seam["records"], seam["deps"], out,
+               ("--pointer-rules", "v2"))
+    base = seam["tmp"] / "out_derived"
+    assert _cid(out) != _cid(base)
+    detail = json.loads((out / "SUMMARY.json").read_text(encoding="utf-8"))["detail"]
+    assert detail["n_examples"] == seam["detail"]["n_examples"]     # labels move, rows do not
+
+
+def test_pointer_rules_v3_and_its_references_travel_together_and_are_identity(seam):
+    occ = seam["tmp"] / "occurrences.jsonl"
+    occ.write_text(json.dumps({"mod": "Mathlib.F00", "n": "M.thm00", "refs": []}) + "\n",
+                   encoding="utf-8")
+    with pytest.raises(SystemExit, match="needs --resolved-refs"):
+        _run_build(seam["cfg_dir"], "s21seam", seam["records"], seam["deps"],
+                   seam["tmp"] / "out_v3a", ("--pointer-rules", "v3"))
+    with pytest.raises(SystemExit, match="read only by --pointer-rules v3"):
+        _run_build(seam["cfg_dir"], "s21seam", seam["records"], seam["deps"],
+                   seam["tmp"] / "out_v3b", ("--resolved-refs", str(occ)))
+    out = seam["tmp"] / "out_v3"
+    _run_build(seam["cfg_dir"], "s21seam", seam["records"], seam["deps"], out,
+               ("--pointer-rules", "v3", "--resolved-refs", str(occ)))
+    assert _cid(out) not in (_cid(seam["tmp"] / "out_derived"), _cid(seam["tmp"] / "out_v2"))
+
+
+def test_target_pointers_label_the_statement_and_refuse_a_row_with_no_source(seam):
+    """corpus_v5c ruling 2. `M.thm00` cites `M.help00`; an occurrences line says its STATEMENT
+    names `M.help00` at the `Nat100` span, so the built target must carry a pointer there. A second
+    line for `M.thm01` whose record has no stmt_source is refused, never mislabelled."""
+    import json as _json
+    from scmd.data.premise import _from_source
+    recs = [_json.loads(ln) for ln in seam["records"].read_text(encoding="utf-8").splitlines()]
+    # blank one statement so the no-source refusal has something to fire on
+    for ln in recs:
+        for d in ln["decls"]:
+            if d["full_name"] == "M.thm01":
+                d["stmt_source"] = ""
+    records = seam["tmp"] / "records_v3t.jsonl"
+    records.write_text("".join(_json.dumps(ln) + "\n" for ln in recs), encoding="utf-8")
+    t0 = _from_source("M.thm00", "theorem M.thm00 (hab100 : Nat100) (hcd100 : Nat100) : hab100 = hcd100")
+    s0 = t0.index("Nat100")
+    occ = seam["tmp"] / "occ_v3t.jsonl"
+    occ.write_text("".join(_json.dumps(r) + "\n" for r in [
+        {"mod": "Mathlib.F00", "n": "M.thm00", "refs": [],
+         "target_refs": [[s0, s0 + 6, "M.help00"]], "target_cont": []},
+        {"mod": "Mathlib.F01", "n": "M.thm01", "refs": [], "target_refs": [], "target_cont": []},
+    ]), encoding="utf-8")
+    out = seam["tmp"] / "out_v3t"
+    _run_build(seam["cfg_dir"], "s21seam", records, seam["deps"], out,
+               ("--pointer-rules", "v3", "--resolved-refs", str(occ), "--target-pointers"))
+    man = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
+    assert man["extra"]["labels"] == "dep_indexed_v3t"
+    assert man["extra"]["target_pointers"]["n_pointers"] == 1
+    assert man["extra"]["target_pointers"]["n_refused_no_source"] >= 1
+    from scmd.data.shard import ShardReader
+    r = ShardReader(out, check_geometry=False)
+    i = list(r.decls).index("M.thm00")
+    V = r.manifest.geometry.vocab_size
+    assert [t for t in r.example(i)["target"] if t >= V] == [V + 0]
+    assert "M.thm01" not in r.decls
+
+
+def test_ambient_refuses_an_unstamped_deps_file(seam):
+    amb = seam["tmp"] / "amb.json"
+    amb.write_text(json.dumps({"constants": [{"name": "inferInstance", "reason": "r"}]}),
+                   encoding="utf-8")
+    with pytest.raises(SystemExit, match="REFUSED: .*no deps_stamp"):
+        _run_build(seam["cfg_dir"], "s21seam", seam["records"], seam["deps"],
+                   seam["tmp"] / "out_amb", ("--ambient", str(amb)))
+
+
+def test_ambient_refuses_a_member_that_is_not_one_token(seam):
+    """Article 2 at the build: `Nat.succ_le` is two ms16k tokens (`▁Nat.succ` `_le`), so declaring
+    it ambient would make the model spell a name in pieces — refused before the stamp is read."""
+    amb = seam["tmp"] / "amb2.json"
+    amb.write_text(json.dumps({"constants": [{"name": "inferInstance", "reason": "r"},
+                                             {"name": "Nat.succ_le", "reason": "r"}]}),
+                   encoding="utf-8")
+    with pytest.raises(SystemExit, match="REFUSED: .*1 member.*Article 2.*'Nat.succ_le' encodes to 2"):
+        _run_build(seam["cfg_dir"], "s21seam", seam["records"], seam["deps"],
+                   seam["tmp"] / "out_amb2", ("--ambient", str(amb)))

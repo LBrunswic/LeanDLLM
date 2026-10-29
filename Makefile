@@ -30,8 +30,9 @@ export PYTHONNOUSERSITE = 1
         sync-node1 bootstrap-node1 fleet fleet-check fleet-probe \
         cloud-doctor cloud-profiles cloud-ls cloud-reap cloud-push cloud-push-lean \
         s41-measure report-S41 s42-measure report-S42 \
-        s43-measure report-S43 spec-register spec-check certify-contracts \
-        contracts-dashboard
+        s43-measure report-S43 s43c-measure report-S43c s43d-measure report-S43d \
+        s43e-measure s43e-compliance report-S43e v6-compliance \
+        spec-register spec-check certify-contracts contracts-dashboard
 
 help:  ## show this help
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -62,7 +63,8 @@ report: ## STAGE=S1 MODULE=M1 [MEASUREMENTS=path.json] — run the suite and emi
 	@test -n "$(STAGE)" || (echo "usage: make report STAGE=S1 MODULE=M1 [TIERS=...] [MEASUREMENTS=...]"; exit 2)
 	@test -n "$(MODULE)" || (echo "usage: make report STAGE=S1 MODULE=M1 [TIERS=...] [MEASUREMENTS=...]"; exit 2)
 	$(PY) tools/scoreboard.py emit --stage $(STAGE) --module $(MODULE) --tiers $(TIERS) \
-	  $(if $(MEASUREMENTS),--measurements $(MEASUREMENTS)) $(if $(GAPS),--gaps $(GAPS))
+	  $(if $(MEASUREMENTS),--measurements $(MEASUREMENTS)) $(if $(GAPS),--gaps $(GAPS)) \
+	  $(if $(PYTEST_ARGS),-- $(PYTEST_ARGS))
 
 # `required_measurements` in gates.toml are produced by a MEASUREMENT command, not by the test suite:
 # they take minutes to hours and write outside the repo. Each one gets a target here so the exact
@@ -134,6 +136,90 @@ s43-measure: ## S43's rows from the freeze shard's own measurements (node1). REA
 report-S43: ## S43's report. Run `make s43-measure` FIRST — this only emits
 	$(MAKE) report STAGE=S43 MODULE=M2 TIERS=unit,cpu,measure \
 	  MEASUREMENTS=/data/scmd/data/s43_v1/measurements.json GAPS=reports/gaps/S43.json
+
+s43c-measure: ## S43c's rows: the v5c shard, its lexer audit and its compliance run (node1). READ ITS EXIT CODE.
+	@test -n "$(V5C_SHARD)" || { echo "set V5C_SHARD=/data/scmd/shards/corpus_v5c"; exit 2; }
+	$(PY) -m scmd.report.cli s43c-gate --host node1-v5 --shard $(V5C_SHARD) \
+	  --audit $(V5C_SHARD)/audit.json --compliance $(V5C_SHARD)/compliance.json
+
+report-S43c: ## S43c's report. Run `make s43c-measure` FIRST — this only emits
+	$(MAKE) report STAGE=S43c MODULE=M2 TIERS=unit,cpu,measure \
+	  MEASUREMENTS=/data/scmd/data/s43c_v1/measurements.json GAPS=reports/gaps/S43c.json
+
+s43d-measure: ## S43d's rows: audit a released v5d database; with V5D_VIEW, its view, surface probes and Lean gold oracle too (node1). READ ITS EXIT CODE.
+	@test -n "$(V5D_RELEASE)" || { echo "set V5D_RELEASE=<scmd-bench release dir of corpus_v5d>"; exit 2; }
+	$(PY) tools/corpus/v5d_db_audit.py $(V5D_RELEASE) /data/scmd/data/s43d_v1/db_audit.json
+	@if [ -n "$(V5D_VIEW)" ]; then \
+	  test -n "$(SCMD_BENCH)" -a -n "$(V5D_SPEC)" -a -n "$(V5D_TOKENIZER)" || { echo "set SCMD_BENCH=<the scmd-bench checkout that built V5D_RELEASE> V5D_SPEC=<its corpora/v5d.toml> V5D_TOKENIZER=<the view's tokenizer key>"; exit 2; }; \
+	  $(PY) -m scmd.data.view.probes $(V5D_VIEW) $(V5D_TOKENIZER) $(V5D_VIEW)/surface_probes.json || exit 2; \
+	  $(PY) -m scmd.data.view.cli oracle --view $(V5D_VIEW) --database $(V5D_RELEASE) \
+	    --scmd-bench $(SCMD_BENCH) --spec $(V5D_SPEC) --out $(V5D_VIEW)/oracle.json || exit 2; \
+	  $(PY) -m scmd.report.cli s43d-gate --host node1-v5 --db-audit /data/scmd/data/s43d_v1/db_audit.json \
+	    --view-audit $(V5D_VIEW)/view_audit.json --surface-probes $(V5D_VIEW)/surface_probes.json \
+	    --oracle $(V5D_VIEW)/oracle.json; \
+	else \
+	  $(PY) -m scmd.report.cli s43d-gate --host node1-v5 --db-audit /data/scmd/data/s43d_v1/db_audit.json; \
+	fi
+
+report-S43d: ## S43d's report. Run `make s43d-measure` FIRST — this only emits
+	$(MAKE) report STAGE=S43d MODULE=M2 TIERS=unit,cpu,lean,measure \
+	  MEASUREMENTS=/data/scmd/data/s43d_v1/measurements.json
+
+# ── S43e: corpus v5e — the view of the Phase B database (build 5), and cst2k ─────────────────────
+V5E_VIEW      ?= /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode3
+V5E_VIEW_SPEC ?= config/views/v5e-mathlibonly-b5-cst2k-encode.toml
+V5E_CST2K     ?= /data/scmd/tok/cst2k_v2/measure/measurements.json
+s43e-measure: ## S43e's rows from the view's audit, probes and kernel-mode oracle and cst2k's measure (node1). READ ITS EXIT CODE.
+	$(PY) -m scmd.report.cli s43e-gate --host node1-v5 --view-spec $(V5E_VIEW_SPEC) \
+	  --audit $(V5E_VIEW)/audit.json --probes $(V5E_VIEW)/probes.json --oracle $(V5E_VIEW)/oracle.json \
+	  --cst2k $(V5E_CST2K) --out /data/scmd/data/s43e_v1
+
+# The compliance suite's v5e subject (tests/compliance/): the frozen subset (77ce3837) as the training
+# view serves it and as its Phase B release stores it, the v5 mathlib name table, and scmd-bench-v2's
+# kernel-term report for the same subset and mathlib (db584cd6). `make s43e-compliance` builds the two
+# bundles; report-S43e exports the four paths, so the suite runs on the data the pilot trains on.
+V5E_COMPLIANCE ?= /data/scmd/compliance/v5e-545a1e67
+s43e-compliance: ## S43e's compliance subject: the subset as the v5e view and its release hold it (node1)
+	$(PY) tools/corpus/compliance_bundle.py --view $(V5E_VIEW) --database /data/scmd/scratch/v5e/ml/release-b5 \
+	  --subset tests/fixtures/compliance_subset.json --ambient /data/scmd/compliance/declared_ambient_none.json \
+	  --out $(V5E_COMPLIANCE)/view_bundle.json
+	$(PY) tools/corpus/compliance_bundle.py --database /data/scmd/scratch/v5e/ml/release-b5 \
+	  --subset tests/fixtures/compliance_subset.json --out $(V5E_COMPLIANCE)/database_bundle.json
+
+# The compliance suite's v6 subject: the same frozen subset (77ce3837) as the v6 encode view serves it
+# (corpus_v6_ml_view, cst2k_v6) and as its release stores it, with the ambient constants that
+# release's MANIFEST declares (`boundary.ambient_constants`). The v6 pin has no Lean-dumped name table
+# and no kernel-term report yet, so this builds the two bundles only: tests/compliance reads them with
+# SCMD_COMPLIANCE_NAMES / SCMD_COMPLIANCE_TERMS at the v6 pin (WP-M V01-g01).
+V6_VIEW       ?= /data/scmd/shards/corpus_v6_ml_view
+V6_RELEASE    ?= /data/scmd-bench/releases/v6a-59a84fd0825ec6e1
+V6_COMPLIANCE ?= /data/scmd/compliance/v6a-9ba56a78
+v6-compliance: ## the compliance subject: the subset as the v6 view and its release hold it (node1)
+	mkdir -p $(V6_COMPLIANCE)
+	$(PY) -c "import json, sys; m = json.load(open(sys.argv[1])); \
+	  json.dump(sorted(m['boundary']['ambient_constants']), open(sys.argv[2], 'w'))" \
+	  $(V6_RELEASE)/MANIFEST.json $(V6_COMPLIANCE)/declared_ambient.json
+	$(PY) tools/corpus/compliance_bundle.py --view $(V6_VIEW) --database $(V6_RELEASE) \
+	  --subset tests/fixtures/compliance_subset.json --ambient $(V6_COMPLIANCE)/declared_ambient.json \
+	  --out $(V6_COMPLIANCE)/view_bundle.json
+	$(PY) tools/corpus/compliance_bundle.py --database $(V6_RELEASE) \
+	  --subset tests/fixtures/compliance_subset.json --out $(V6_COMPLIANCE)/database_bundle.json
+
+report-S43e: export SCMD_COMPLIANCE_BUNDLE := $(V5E_COMPLIANCE)/view_bundle.json
+report-S43e: export SCMD_COMPLIANCE_DATABASE_BUNDLE := $(V5E_COMPLIANCE)/database_bundle.json
+report-S43e: export SCMD_COMPLIANCE_NAMES := /data/scmd/lean/env_names_v5_mathlib.tsv
+report-S43e: export SCMD_COMPLIANCE_TERMS := /data/scmd-bench/reports/mathlib-compliance-77ce3837.terms.json
+# Two tests are EXCLUDED from [S43e]'s session, each by name, and the exclusion is recorded in the
+# report's pytest argv:
+#  - test_view_oracle.py's v5d mini-release test is [S43d]'s instrument (the v5d view of scmd-bench's
+#    scmdb/4 mini release, `scmd.lean.v5d_oracle`); [S43e]'s gold oracle is the v5e kernel-mode one
+#    (`scmd/data/view/oracle2.py`, `v5e.gold_oracle_whole_view_frac`). It has no role in this stage.
+#  - test_int_lean_verify.py (the v4.31 REPL verifier's integration tests): its SessionCycler tests ran
+#    for over an hour with the REPL idle in two full sessions on a loaded node1; GAP-M1-018.
+report-S43e: ## S43e's report. Run `make s43e-measure` and `make s43e-compliance` FIRST — this only emits
+	$(MAKE) report STAGE=S43e MODULE=M2 TIERS=unit,cpu,lean,measure \
+	  MEASUREMENTS=/data/scmd/data/s43e_v1/measurements.json GAPS=reports/gaps/S43e.json \
+	  PYTEST_ARGS="-p no:cacheprovider --ignore=tests/integration/test_int_lean_verify.py --deselect tests/unit/test_view_oracle.py::test_the_oracle_on_scmd_bench_s_mini_release"
 
 report-S2: ## the full S2 evidence chain: corpus measurement, then the suite, then the report
 	$(MAKE) corpus

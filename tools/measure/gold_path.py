@@ -117,8 +117,28 @@ def pass_at_k(p: float, k: int) -> float:
 #: The knobs this replay MODELS. Everything else on `SamplerConfig` changes the kernel below in a
 #: way this file does not implement, and a `P(gold | T)` computed under a rule the sampler is not
 #: running is worse than no curve at all — it is exact, plausible, and about a different program.
+#:
+#: DECISIONS FOR THE KNOBS ADDED SINCE (each one the guard in `test_measure_gold_path.py` forced):
+#:   * `early_exit` (X-064) — MODELLED, AS A NO-OP. `SamplerConfig.early_exit` is an exact
+#:     shortcut: the decoded text and the generator state are those of the full loop, which is the
+#:     loop `rollout` replays. At `temperature > 0` it needs `max_take_per_step == 1`, which is
+#:     unmodelled and refused here by name anyway.
+#:   * `compact` (X-064) — MODELLED, AS A NO-OP. It skips the decoder on rows that are done and
+#:     leaves every other row's step (draw shape, generator use, loop length) as it was: the draws
+#:     "are samples of the same per-row process either way" (its docstring), and a per-row
+#:     probability is what this replay computes. Its `temperature > 0` regime is refused through
+#:     `max_take_per_step`, as above.
+#:   * `shared_memory` (X-064) — MODELLED, AS A NO-OP. The same decoder FUNCTION through a
+#:     different kernel schedule (not bitwise, measured before use): the distribution `rollout`
+#:     prices is the same; only floating-point rounding differs, as it would across cards.
+#:   * `ptr_first`, `ptr_temperature`, `ptr_slots_min` (WP-J, X-087 (iv)) — UNMODELLED, REFUSED.
+#:     The first re-orders `take` by the choice's class, the second changes the draw distribution
+#:     on the pointer block (so the temperature grid no longer describes it), the third restricts
+#:     both the draw and the take while a row is short of pointers. Each changes the per-row
+#:     distribution, so a curve under one would be a curve for a sampler nobody runs.
 _MODELLED: Final[frozenset[str]] = frozenset({"steps", "exclude_pad_from_ranking", "temperature",
-                                              "pad_id", "mask_id", "pad_logit_bias"})
+                                              "pad_id", "mask_id", "pad_logit_bias",
+                                              "early_exit", "compact", "shared_memory"})
 
 
 def _supported(cfg) -> None:

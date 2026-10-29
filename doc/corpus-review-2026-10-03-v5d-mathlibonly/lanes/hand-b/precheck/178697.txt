@@ -1,0 +1,15 @@
+# row 178697  Rat.intCast_div_self  [ok / alpha]  module Mathlib.Data.Rat.Lemmas
+CHECK record: {"const": 443600, "err": "", "raw": "", "status": "alpha", "t": "check"}
+RENDER record form=stmt level=1 status=alpha tries=[[0, 'mismatch'], [1, 'alpha']] err=''
+STMT len=50 ↑=3 @=0 ⋯=0 ✝=0 sorry=False «=0 _scmdb=False
+STMT-UNCOVERED identifiers: ['α']
+ALIGN src_lines=6 proof_lines=6 shifted_lines=0 renames={'hn': 'h₀', 'n': 'x₀'}
+  renames not in `renamed` (header parameters): {'n': 'x₀'}
+  whitespace-only lines in proof: 0
+PROOF-UNCOVERED identifiers (0):
+OCC-NAME flagged (3) of 7 const occs:
+   8-28 'by_cases h₀ : x₀ = 0' -> dite  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\n  by_cases h₀ : x₀ = 0\n  · subst h₀\n    si'»
+   68-69 'ℚ' -> Rat  ['TEXT≠NAME', 'prov=term kind=termℚ original=True']  ctx=«'mp\n  · have : (x₀ : ℚ) ≠ 0 := by rwa [← i'»
+   68-69 'ℚ' -> Rat  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'mp\n  · have : (x₀ : ℚ) ≠ 0 := by rwa [← i'»
+OVERLAPPING const occ spans: [((68, 69, 'Rat'), (68, 69, 'Rat'))]
+PREMISES 14; named by a proof occurrence 4; not named in the text: ['Eq.symm', 'Eq.trans', 'Int.cast_zero', 'Int.ediv_zero', 'congr', 'congrArg', 'div_zero', 'eq_self', 'of_eq_true', 'propext']

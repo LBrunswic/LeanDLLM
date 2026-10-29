@@ -1,0 +1,9 @@
+# row 228948  continuous_sInf_dom₂  [refused / no_split]  module Mathlib.Topology.Constructions.SumProd
+CHECK record: {"const": 710768, "err": "", "raw": "", "status": "no_split", "t": "check", "tags": []}
+RENDER record form=sig level=1 status=alpha_norm tries=[[0, 'mismatch'], [1, 'alpha_norm']] err=''
+  render text: {x₀ : Type u_5} {x₁ : Type u_6} {x₂ : Type u_7}
+  {x₃ : x₀ → x₁ → x₂} {x₄ : Set (TopologicalSpace x₀)} {x₅ : Set (TopologicalSpace x₁)}
+  {x₆ : TopologicalSpace x₀} {x₇ : TopologicalSpace x₁} {x₈ : TopologicalSpace x₂} (h₀ : x₆ ∈ x₄)
+  (h₁ : x₇ ∈ x₅) (h₂ : Continuous (Y := x₂) fun (x₉ : x₀ × x₁) ↦ x₃ (Prod.fst x₉) (Prod.snd x₉)) :
+  @Continuous _ x₂ (instTopologicalSpaceProd (t₁ := InfSet.sInf x₄) (t₂ := InfSet.sInf x₅)) _
+    fun (x₁₀ : x₀ × x₁) ↦ x₃ (Prod.fst x₁₀) (Prod.snd x₁₀)

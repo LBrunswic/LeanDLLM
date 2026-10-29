@@ -68,7 +68,7 @@ def nameLp : Nat := 8
 /-- @mirror scmd.common.schemas.K_CHOICES -/
 def kChoices : List Nat := [8, 16, 32, 64]
 /-- @mirror scmd.common.schemas.VOCAB_SIZES -/
-def vocabSizes : List Nat := [16384, 32768]
+def vocabSizes : List Nat := [2560, 16384, 32768]
 /-- @mirror scmd.common.schemas.PAD_ID -/
 def padId : Nat := 0
 /-- @mirror scmd.common.schemas.MASK_ID -/

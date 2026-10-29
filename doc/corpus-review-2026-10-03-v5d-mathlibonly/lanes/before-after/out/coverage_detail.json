@@ -1,0 +1,285 @@
+{
+ "v5d_only_module_absent_from_v5c_records": {
+  "rows": 5918,
+  "modules": 131,
+  "top": [
+   [
+    "Mathlib.Topology.MetricSpace.Pseudo.Defs",
+    210
+   ],
+   [
+    "Mathlib.Analysis.Calculus.FDeriv.Add",
+    158
+   ],
+   [
+    "Mathlib.Analysis.InnerProductSpace.TensorProduct",
+    157
+   ],
+   [
+    "Mathlib.Combinatorics.Matroid.Basic",
+    154
+   ],
+   [
+    "Mathlib.Analysis.Seminorm",
+    154
+   ],
+   [
+    "Mathlib.Algebra.Module.LocalizedModule.Basic",
+    132
+   ],
+   [
+    "Mathlib.MeasureTheory.Function.LpSpace.Basic",
+    130
+   ],
+   [
+    "Mathlib.Analysis.Calculus.ContDiff.Operations",
+    122
+   ],
+   [
+    "Mathlib.Analysis.Normed.Lp.PiLp",
+    118
+   ],
+   [
+    "Mathlib.NumberTheory.Padics.PadicNumbers",
+    112
+   ],
+   [
+    "Mathlib.Analysis.Normed.Lp.ProdLp",
+    112
+   ],
+   [
+    "Mathlib.Algebra.Group.End",
+    109
+   ],
+   [
+    "Mathlib.MeasureTheory.VectorMeasure.Integral",
+    108
+   ],
+   [
+    "Mathlib.SetTheory.Cardinal.Order",
+    107
+   ],
+   [
+    "Mathlib.Analysis.Calculus.ContDiff.FTaylorSeries",
+    105
+   ]
+  ]
+ },
+ "v5d_only_module_in_records_no_v5c_row": {
+  "rows": 152,
+  "modules": 15,
+  "all": [
+   [
+    "Mathlib.CategoryTheory.Bicategory.Product",
+    61
+   ],
+   [
+    "Mathlib.CategoryTheory.Limits.FinallySmall",
+    17
+   ],
+   [
+    "Mathlib.LinearAlgebra.QuadraticForm.QuadraticModuleCat.Monoidal",
+    12
+   ],
+   [
+    "Mathlib.Combinatorics.Quiver.Prefunctor",
+    11
+   ],
+   [
+    "Mathlib.Geometry.RingedSpace.Stalks",
+    10
+   ],
+   [
+    "Mathlib.Algebra.Category.AlgCat.Monoidal",
+    9
+   ],
+   [
+    "Mathlib.RepresentationTheory.Homological.ContCohomology.Basic",
+    7
+   ],
+   [
+    "Mathlib.RingTheory.Extension.ExtendScalars",
+    6
+   ],
+   [
+    "Mathlib.CategoryTheory.Limits.FormalCoproducts.Cech",
+    6
+   ],
+   [
+    "Mathlib.Analysis.Calculus.ParametricIntervalIntegral",
+    4
+   ],
+   [
+    "Mathlib.RingTheory.Derivation.DifferentialRing",
+    3
+   ],
+   [
+    "Mathlib.AlgebraicGeometry.Sites.SheafQuasiCompact",
+    2
+   ],
+   [
+    "Mathlib.Analysis.Normed.Field.Krasner",
+    2
+   ],
+   [
+    "Mathlib.CategoryTheory.IsomorphismClasses",
+    1
+   ],
+   [
+    "Mathlib.CategoryTheory.Localization.LocallySmall",
+    1
+   ]
+  ]
+ },
+ "instance_rows_text_status_(status,matched)": {
+  "not_written|True": 13681,
+  "not_written|False": 3274,
+  "ok|True": 110,
+  "ok|False": 2,
+  "elab_failed|False": 1,
+  "refused|True": 1
+ },
+ "all_text_status": {
+  "ok": 185361,
+  "not_written": 67276,
+  "refused": 1463,
+  "elab_failed": 61
+ },
+ "v5d_only_decl_absent": {
+  "n": 521,
+  "split": {
+   "name_absent_everywhere": 521
+  },
+  "examples_other_module": [],
+  "examples_absent": [
+   [
+    116,
+    "Mathlib.MeasureTheory.Constructions.BorelSpace.Order",
+    "AEMeasurable.max",
+    null
+   ],
+   [
+    118,
+    "Mathlib.MeasureTheory.Constructions.BorelSpace.Order",
+    "AEMeasurable.min",
+    null
+   ],
+   [
+    347,
+    "Mathlib.Algebra.Order.BigOperators.Ring.Finset",
+    "AbsoluteValue.map_prod",
+    null
+   ],
+   [
+    7807,
+    "Mathlib.LinearAlgebra.AffineSpace.Midpoint",
+    "AffineEquiv.midpoint_pointReflection_left",
+    null
+   ],
+   [
+    7808,
+    "Mathlib.LinearAlgebra.AffineSpace.Midpoint",
+    "AffineEquiv.midpoint_pointReflection_right",
+    null
+   ],
+   [
+    9123,
+    "Mathlib.RingTheory.FinitePresentation",
+    "AlgHom.FinitePresentation.of_comp_finiteType",
+    null
+   ],
+   [
+    11295,
+    "Mathlib.AlgebraicGeometry.Morphisms.Descent",
+    "AlgebraicGeometry.HasAffineProperty.descendsAlong_of_affineAnd",
+    null
+   ],
+   [
+    11325,
+    "Mathlib.AlgebraicGeometry.Morphisms.Descent",
+    "AlgebraicGeometry.HasRingHomProperty.descendsAlong",
+    null
+   ],
+   [
+    11519,
+    "Mathlib.AlgebraicGeometry.Morphisms.QuasiFinite",
+    "AlgebraicGeometry.IsFinite.of_locallyQuasiFinite",
+    null
+   ],
+   [
+    11584,
+    "Mathlib.AlgebraicGeometry.Morphisms.QuasiFinite",
+    "AlgebraicGeometry.IsLocallyArtinian.of_locallyQuasiFinite",
+    null
+   ],
+   [
+    11757,
+    "Mathlib.AlgebraicGeometry.Morphisms.FiniteType",
+    "AlgebraicGeometry.LocallyOfFiniteType.jacobsonSpace",
+    null
+   ],
+   [
+    11761,
+    "Mathlib.AlgebraicGeometry.Morphisms.QuasiFinite",
+    "AlgebraicGeometry.LocallyQuasiFinite.of_fiberToSpecResidueField",
+    null
+   ],
+   [
+    11762,
+    "Mathlib.AlgebraicGeometry.Morphisms.QuasiFinite",
+    "AlgebraicGeometry.LocallyQuasiFinite.of_finite_preimage_singleton",
+    null
+   ],
+   [
+    12502,
+    "Mathlib.AlgebraicGeometry.Morphisms.QuasiFinite",
+    "AlgebraicGeometry.Scheme.Hom.QuasiFiniteAt.isClopen_singleton_asFiber",
+    null
+   ],
+   [
+    12686,
+    "Mathlib.AlgebraicGeometry.Morphisms.FlatRank",
+    "AlgebraicGeometry.Scheme.Hom.isIso_iff_finrank_eq",
+    null
+   ]
+  ]
+ },
+ "v5c_only_kernel_kinds": {
+  "found": 4,
+  "wanted": 57,
+  "by_kind": {
+   "thm|prop=True": 4
+  },
+  "examples": {
+   "CategoryTheory.Abelian.instIsStableUnderBaseChangeEpimorphisms": {
+    "kind": "thm",
+    "zone": "target",
+    "module": "Mathlib.CategoryTheory.Abelian.CommSq",
+    "is_instance": true,
+    "is_prop_type": true
+   },
+   "CategoryTheory.Abelian.instIsStableUnderCobaseChangeMonomorphisms": {
+    "kind": "thm",
+    "zone": "target",
+    "module": "Mathlib.CategoryTheory.Abelian.CommSq",
+    "is_instance": true,
+    "is_prop_type": true
+   },
+   "instAssociativeMax": {
+    "kind": "thm",
+    "zone": "target",
+    "module": "Mathlib.Order.MinMax",
+    "is_instance": true,
+    "is_prop_type": true
+   },
+   "instCommutativeMax": {
+    "kind": "thm",
+    "zone": "target",
+    "module": "Mathlib.Order.MinMax",
+    "is_instance": true,
+    "is_prop_type": true
+   }
+  }
+ },
+ "elapsed_s": 22.7
+}

@@ -1,0 +1,329 @@
+{
+ "a_coverage_identity": {
+  "rows_plus_exclusions_eq_target_thm": true,
+  "n_target_thm": 439949,
+  "n_rows": 254161,
+  "n_excl": 185788,
+  "rows_not_target_thm": 0,
+  "excl_not_target_thm": 0,
+  "target_thm_missing": 0
+ },
+ "b_status_consistency": {
+  "ok_rows": 185361,
+  "ok_check_not_accepted": 0,
+  "ok_stmt_field_not_stmt": 0,
+  "ok_stmt_render_missing": 0,
+  "ok_stmt_render_not_accepted": 0,
+  "ok_stmt_render_status": {
+   "alpha": 152865,
+   "exact": 1887,
+   "alpha_norm": 7161,
+   "defeq_inst": 6674,
+   "alpha_univ": 16742,
+   "alpha_aux": 32
+  },
+  "refused_check_accepted": 0
+ },
+ "c_references_rendered": {
+  "n_referenced_constants": 208885,
+  "no_render_record": 0,
+  "only_refused_renders": 159,
+  "only_refused_by_role": {
+   "premise": 138,
+   "definition": 14,
+   "constructor": 2,
+   "instance": 1,
+   "projection": 2,
+   "recursor": 2
+  },
+  "only_refused_statuses": {
+   "too_long": 62,
+   "inaccessible": 41,
+   "elab_error": 34,
+   "mismatch": 22
+  },
+  "rows_referencing_an_untexted_constant": 8228
+ },
+ "d_noncanonical_binders_heuristic": {
+  "ok_rows_with_noncanonical_binder_after": {
+   "split_ifs with": 559,
+   "fun": 1379,
+   "intro": 513,
+   "rintro": 166,
+   "obtain": 245,
+   "by_cases": 1
+  },
+  "tokens": {
+   "split_ifs with": 939,
+   "fun": 2622,
+   "intro": 1648,
+   "rintro": 338,
+   "obtain": 720,
+   "by_cases": 1
+  },
+  "examples": {
+   "split_ifs with": [
+    [
+     106,
+     "AEMeasurable.isLUB",
+     [
+      "h"
+     ]
+    ],
+    [
+     164,
+     "AEMeasurable.tprod'",
+     [
+      "hm"
+     ]
+    ],
+    [
+     1261,
+     "AddChar.sum_eq_ite",
+     [
+      "h"
+     ]
+    ],
+    [
+     1264,
+     "AddChar.sum_mulShift",
+     [
+      "h"
+     ]
+    ],
+    [
+     1282,
+     "AddChar.wInner_cWeight_eq_boole",
+     [
+      "h"
+     ]
+    ],
+    [
+     3523,
+     "AddMonoidAlgebra.leadingCoeff_single",
+     [
+      "hr"
+     ]
+    ]
+   ],
+   "fun": [
+    [
+     159,
+     "AEMeasurable.sum_measure",
+     [
+      "≠"
+     ]
+    ],
+    [
+     318,
+     "AbsoluteValue.denseRange_algebraMap_pi",
+     [
+      "ℕ"
+     ]
+    ],
+    [
+     377,
+     "AbsolutelyContinuousOnInterval.boundedVariationOn",
+     [
+      "ℕ"
+     ]
+    ],
+    [
+     402,
+     "AbsolutelyContinuousOnInterval.tendsto_volume_restrict_totalLengthFilter_disjWithin_nhds_zero",
+     [
+      "ℕ",
+      "×",
+      "ℕ",
+      "ℝ"
+     ]
+    ],
+    [
+     1515,
+     "AddCommGroup.equiv_directSum_zmod_of_finite",
+     [
+      "Fin",
+      "x₇.succ",
+      "ℤ"
+     ]
+    ],
+    [
+     3921,
+     "AddMonoidHom.continuous_of_isBounded_nhds_zero",
+     [
+      "<"
+     ]
+    ]
+   ],
+   "intro": [
+    [
+     516,
+     "Acc.cutExpand",
+     [
+      "fun",
+      "↦",
+      "?_"
+     ]
+    ],
+    [
+     519,
+     "Acc.list_chain'",
+     [
+      "=>",
+      "=>",
+      "rintro"
+     ]
+    ],
+    [
+     522,
+     "Acc.of_fibration",
+     [
+      "=>",
+      "?_",
+      "fun",
+      "↦"
+     ]
+    ],
+    [
+     524,
+     "Acc.prod_gameAdd",
+     [
+      "fun",
+      "=>",
+      "?_"
+     ]
+    ],
+    [
+     525,
+     "Acc.rank_eq",
+     [
+      "fun",
+      "=>",
+      "h₀.inv",
+      ".rank"
+     ]
+    ],
+    [
+     527,
+     "Acc.sym2_gameAdd",
+     [
+      "fun",
+      "=>",
+      "?_"
+     ]
+    ]
+   ],
+   "rintro": [
+    [
+     7698,
+     "AffineBasis.isUnit_toMatrix_iff",
+     [
+      "x₄.toMatrix"
+     ]
+    ],
+    [
+     8221,
+     "AffineMap.restrict.surjective",
+     [
+      "∈"
+     ]
+    ],
+    [
+     9672,
+     "Algebra.FormallyUnramified.iff_exists_tensorProduct",
+     [
+      "Ideal.span"
+     ]
+    ],
+    [
+     9808,
+     "Algebra.Generators.map_toComp_ker",
+     [
+      "algebraMap",
+      "x₆.Ring",
+      "x₅.ofComp",
+      ".toAlgHom"
+     ]
+    ],
+    [
+     12690,
+     "AlgebraicGeometry.Scheme.Hom.isLocallyConstant_finrank",
+     [
+      "∈"
+     ]
+    ],
+    [
+     12694,
+     "AlgebraicGeometry.Scheme.Hom.isOpen_quasiFiniteAt",
+     [
+      "x₂.resLE",
+      ".QuasiFiniteAt"
+     ]
+    ]
+   ],
+   "obtain": [
+    [
+     8304,
+     "AffineSubspace.affineSpan_eq_top_iff_vectorSpan_eq_top_of_nonempty",
+     [
+      "∈",
+      "affineSpan"
+     ]
+    ],
+    [
+     8635,
+     "AkraBazziRecurrence.GrowsPolynomially.add_isLittleO",
+     [
+      "<",
+      "<",
+      "<",
+      "<"
+     ]
+    ],
+    [
+     8654,
+     "AkraBazziRecurrence.GrowsPolynomially.of_isTheta",
+     [
+      "<",
+      "<",
+      "<",
+      "<"
+     ]
+    ],
+    [
+     8656,
+     "AkraBazziRecurrence.GrowsPolynomially.rpow",
+     [
+      "<"
+     ]
+    ],
+    [
+     9483,
+     "Algebra.Extension.cotangentComplex_comp_h1CotangentEquivCotangent",
+     [
+      "x₂.Ring",
+      "∈",
+      "x₂.ker"
+     ]
+    ],
+    [
+     9540,
+     "Algebra.FinitePresentation.mvPolynomial_of_finitePresentation",
+     [
+      "Type",
+      "v"
+     ]
+    ]
+   ],
+   "by_cases": [
+    [
+     232108,
+     "exists_of_linearIndepOn_of_finite_span",
+     [
+      "p"
+     ]
+    ]
+   ]
+  }
+ }
+}

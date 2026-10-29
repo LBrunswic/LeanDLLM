@@ -99,3 +99,19 @@ def test_an_undocumented_column_is_refused_not_written_blank(tmp_path):
     with pytest.raises(ValueError, match="surprise"):
         cdb.write_doc_tables(con, columns=[(r[1], r[2]) for r in con.execute("PRAGMA table_info(rows)")],
                              tables={}, meta={})
+
+
+def test_the_ref_table_is_written_documented_and_keyed_by_decl_ord(tmp_path):
+    """corpus_v5c (Article 12, ruling 4): every resolved reference, keyed by decl_ord, documented
+    in the file; `source` carries the slot for the declaration base's kernel-term surplus."""
+    import sqlite3
+    con = sqlite3.connect(tmp_path / "db.sqlite")
+    n = cdb.write_ref_table(con, [(7, "mul_comm", "proof", 3, 11, 1, "ilean"),
+                                  (7, "Eq.symm", "proof", 12, 16, 0, "ilean"),
+                                  (7, "Nat", "statement", 0, 3, 1, "ilean")])
+    assert n == 3
+    got = con.execute("SELECT const FROM ref WHERE decl_ord = 7 AND first_piece = 1 "
+                      "ORDER BY char_start").fetchall()
+    assert [g[0] for g in got] == ["Nat", "mul_comm"]
+    cols = [r[0] for r in con.execute("SELECT name FROM _ref_columns ORDER BY position")]
+    assert cols == [c for c, _, _ in cdb.REF_COLUMNS]

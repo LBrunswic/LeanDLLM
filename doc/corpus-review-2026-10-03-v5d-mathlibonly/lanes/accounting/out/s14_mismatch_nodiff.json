@@ -1,0 +1,7 @@
+{
+ "sig|nodiff=False|ofnat=False": 1,
+ "sig|nodiff=True|ofnat=False": 1,
+ "stmt|nodiff=False|ofnat=False": 5,
+ "stmt|nodiff=True|ofnat=False": 1,
+ "stmt|nodiff=True|ofnat=True": 41
+}

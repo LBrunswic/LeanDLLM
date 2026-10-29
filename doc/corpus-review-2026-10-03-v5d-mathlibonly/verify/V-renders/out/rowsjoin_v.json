@@ -1,0 +1,847 @@
+{
+ "forms_in_renders": {
+  "sig": 171247,
+  "stmt": 186823
+ },
+ "infer_instance_id": 720343,
+ "infer_instance_render": [
+  [
+   6,
+   "elab_error"
+  ],
+  null
+ ],
+ "collapse_table_sig": {
+  "definition": {
+   "n": 49122,
+   "share_text_with_any": 7032,
+   "share_text_same_category": 6807,
+   "distinct_texts": 44054,
+   "share_text_univ_normalised": 7261
+  },
+  "theorem": {
+   "n": 81240,
+   "share_text_with_any": 1591,
+   "share_text_same_category": 1587,
+   "distinct_texts": 80356,
+   "share_text_univ_normalised": 1610
+  },
+  "structure": {
+   "n": 1662,
+   "share_text_with_any": 713,
+   "share_text_same_category": 642,
+   "distinct_texts": 1174,
+   "share_text_univ_normalised": 799
+  },
+  "other:recursor": {
+   "n": 12268,
+   "share_text_with_any": 6896,
+   "share_text_same_category": 6896,
+   "distinct_texts": 8820,
+   "share_text_univ_normalised": 6896
+  },
+  "other:projection": {
+   "n": 3011,
+   "share_text_with_any": 436,
+   "share_text_same_category": 365,
+   "distinct_texts": 2799,
+   "share_text_univ_normalised": 448
+  },
+  "other:instance": {
+   "n": 15102,
+   "share_text_with_any": 63,
+   "share_text_same_category": 39,
+   "distinct_texts": 15081,
+   "share_text_univ_normalised": 75
+  },
+  "other:constructor": {
+   "n": 2539,
+   "share_text_with_any": 277,
+   "share_text_same_category": 253,
+   "distinct_texts": 2383,
+   "share_text_univ_normalised": 278
+  },
+  "class": {
+   "n": 2082,
+   "share_text_with_any": 1145,
+   "share_text_same_category": 1090,
+   "distinct_texts": 1249,
+   "share_text_univ_normalised": 1248
+  },
+  "other:premise": {
+   "n": 3322,
+   "share_text_with_any": 128,
+   "share_text_same_category": 124,
+   "distinct_texts": 3260,
+   "share_text_univ_normalised": 128
+  },
+  "inductive": {
+   "n": 458,
+   "share_text_with_any": 213,
+   "share_text_same_category": 195,
+   "distinct_texts": 295,
+   "share_text_univ_normalised": 228
+  },
+  "other:axiom": {
+   "n": 1,
+   "share_text_with_any": 0,
+   "share_text_same_category": 0,
+   "distinct_texts": 1,
+   "share_text_univ_normalised": 0
+  },
+  "other:quot": {
+   "n": 3,
+   "share_text_with_any": 0,
+   "share_text_same_category": 0,
+   "distinct_texts": 3,
+   "share_text_univ_normalised": 0
+  }
+ },
+ "TypeU_group": {
+  "n": 152,
+  "cats": {
+   "class": 103,
+   "structure": 11,
+   "inductive": 15,
+   "definition": 23
+  },
+  "examples": [
+   "Add",
+   "AddCancelCommMonoid",
+   "AddCancelMonoid",
+   "AddCommGroup",
+   "AddCommGroupWithOne",
+   "AddCommMagma",
+   "AddCommMonoid",
+   "AddCommSemigroup",
+   "AddGroup",
+   "AddGroupWithOne",
+   "AddLeftCancelMonoid",
+   "AddLeftCancelSemigroup",
+   "AddMonoid",
+   "AddRightCancelMonoid",
+   "AddRightCancelSemigroup",
+   "AddSemigroup",
+   "AddZeroClass",
+   "Append",
+   "Array",
+   "BEq",
+   "Batteries.DList",
+   "BinaryTree",
+   "BooleanAlgebra",
+   "CancelCommMonoid",
+   "CancelMonoid",
+   "CategoryTheory.Codiscrete",
+   "CategoryTheory.FreeBicategory",
+   "CategoryTheory.FreeMonoidalCategory",
+   "CategoryTheory.FreeMonoidalCategory.NormalMonoidalObject",
+   "CategoryTheory.LocallyDiscrete",
+   "CategoryTheory.ShrinkHoms",
+   "CategoryTheory.ULiftHom",
+   "CategoryTheory.WithInitial",
+   "CategoryTheory.WithTerminal",
+   "CommGroup",
+   "CommMagma",
+   "CommMonoid",
+   "CommRing",
+   "CommSemigroup",
+   "CommSemiring"
+  ]
+ },
+ "largest_univ_normalised_groups": [
+  [
+   1077,
+   ": Lean.ParserDescr",
+   [
+    [
+     "definition",
+     1077
+    ]
+   ],
+   [
+    "AbstractMeasure.«termD(_,_)»",
+    "Affine.termAffineSpace",
+    "Algebra.Norm.Transitivity.termMulAuxMatBlock",
+    "AlgebraicGeometry.ProjIsoSpecTopComponent.FromSpec.tacticMem_tac",
+    "AlgebraicGeometry.«termProj|_»",
+    "AlgebraicGeometry.«termΓ(_,_)»",
+    "AlgebraicGeometry.«termΓ(_,_)_1»",
+    "AlgebraicGeometry.«term𝔸(_;_)»",
+    "ArithmeticFunction.Moebius.termμ",
+    "ArithmeticFunction.Omega.termΩ",
+    "ArithmeticFunction.arith_mult",
+    "ArithmeticFunction.arith_mult?"
+   ]
+  ],
+  [
+   537,
+   ": Lean.TrailingParserDescr",
+   [
+    [
+     "definition",
+     537
+    ]
+   ],
+   [
+    "Action.FintypeCat.«term_⧸ₐ_»",
+    "«AddActionHomIdLocal≺»",
+    "«AddActionHomLocal≺»",
+    "AddCommGroup.«term_≡_[PMOD_]»",
+    "AddConstMap.«term_→+c[_,_]_»",
+    "AddConstMap.«term_≃+c[_,_]_»",
+    "AddMonoidAlgebra.«term__[_]»",
+    "AddQuantale.«term_⇨ᵣ_»",
+    "AddQuantale.«term_⇨ₗ_»",
+    "AddSubgroup.torsionByStx",
+    "Affine.«term_∥_»",
+    "Algebra.subalgebra_adjoin"
+   ]
+  ],
+  [
+   387,
+   "(x₀ : Type u_1) : Type u_1",
+   [
+    [
+     "class",
+     224
+    ],
+    [
+     "definition",
+     89
+    ],
+    [
+     "structure",
+     53
+    ],
+    [
+     "inductive",
+     21
+    ]
+   ],
+   [
+    "AbstractSimplicialComplex",
+    "Add",
+    "AddCancelCommMonoid",
+    "AddCancelMonoid",
+    "AddCommGroup",
+    "AddCommGroupWithOne",
+    "AddCommMagma",
+    "AddCommMonoid",
+    "AddCommMonoidWithOne",
+    "AddCommSemigroup",
+    "AddGroup",
+    "AddGroupWithOne"
+   ]
+  ],
+  [
+   336,
+   ": Type",
+   [
+    [
+     "structure",
+     160
+    ],
+    [
+     "inductive",
+     108
+    ],
+    [
+     "definition",
+     67
+    ],
+    [
+     "class",
+     1
+    ]
+   ],
+   [
+    "Alignment",
+    "AugmentedSimplexCategory",
+    "Bool",
+    "BoundingSieve",
+    "BoxIntegral.IntegrationParams",
+    "CalcParams",
+    "CategoryTheory.Limits.WalkingCospan",
+    "CategoryTheory.Limits.WalkingPair",
+    "CategoryTheory.Limits.WalkingParallelPair",
+    "CategoryTheory.Limits.WalkingReflexivePair",
+    "CategoryTheory.Limits.WalkingSpan",
+    "Char"
+   ]
+  ],
+  [
+   117,
+   ": Mathlib.Meta.Positivity.PositivityExt",
+   [
+    [
+     "definition",
+     117
+    ]
+   ],
+   [
+    "Affine.Simplex.evalHeight",
+    "IsAbsoluteValue.Mathlib.Meta.Positivity.evalAbv",
+    "Mathlib.Meta.Positivity.evalAbs",
+    "Mathlib.Meta.Positivity.evalAdd",
+    "Mathlib.Meta.Positivity.evalAddNorm",
+    "Mathlib.Meta.Positivity.evalAlgebraMap",
+    "Mathlib.Meta.Positivity.evalArithmeticFunctionSigma",
+    "Mathlib.Meta.Positivity.evalArithmeticFunctionZeta",
+    "Mathlib.Meta.Positivity.evalAscFactorial",
+    "Mathlib.Meta.Positivity.evalBernstein",
+    "Mathlib.Meta.Positivity.evalBesicovitchSatelliteConfigR",
+    "Mathlib.Meta.Positivity.evalBound"
+   ]
+  ]
+ ],
+ "ctor_disambiguation": {
+  "members": 1858,
+  "ctor_rendered": 1811,
+  "ctor_unique_in_group": 1811,
+  "ctor_sig_not_accepted": 42,
+  "no_ctor": 5
+ },
+ "equation_lemmas": {
+  "defs_with_sig": 49122,
+  "eq_const_exists": 10771,
+  "eq_rendered": 438,
+  "collapsed_defs": 7032,
+  "collapsed_no_eq_const": 5347,
+  "collapsed_eq_rendered": 102,
+  "kind_def_with_sig": 75784
+ },
+ "rows": {
+  "ok_rows": 185361,
+  "V1_refs_concept_any_side": 108027,
+  "V1_refs_concept_any_side_univnorm": 133995,
+  "V2_refs_concept_stmt_side": 83072,
+  "V2_refs_concept_stmt_side_univnorm": 114921,
+  "V1nc_refs_inductive_definition": 62757,
+  "V1nc_refs_inductive_definition_univnorm": 75234,
+  "V3_gold_concept": 52041,
+  "V3_gold_concept_univnorm": 85926,
+  "V3d_gold_definition": 7052,
+  "V3d_gold_definition_univnorm": 8249,
+  "V3a_gold_all_roles": 53128,
+  "V3a_gold_all_roles_univnorm": 86781,
+  "V3c_gold_class_inductive_univnorm": 65212,
+  "V3c_gold_class_inductive": 34435,
+  "ok_rows_citing_refused_slot": 5217,
+  "ok_rows_citing_inferInstance": 4573,
+  "ok_rows_gold_refused_slot": 3495,
+  "ok_rows_gold_inferInstance": 1418,
+  "ok_rows_internal_span": 1366,
+  "ok_rows_internal_own": 898,
+  "ok_rows_span_outside_refs_nonint": 1110
+ },
+ "internal_name_kinds": [
+  [
+   "_proof_N",
+   1992
+  ],
+  [
+   "match_N",
+   15
+  ],
+  [
+   "_simp_N",
+   3
+  ]
+ ],
+ "outside_refs_by_role": {
+  "projection": 57,
+  "definition": 535,
+  "inductive": 591,
+  "class": 19,
+  "premise": 1
+ },
+ "refused_slot_roles": {
+  "definition": 4629,
+  "premise": 592,
+  "constructor": 189,
+  "instance": 3,
+  "projection": 2
+ },
+ "n_refs_without_render_record": 0,
+ "examples": {
+  "V1_refs_concept_any_side": [
+   [
+    159,
+    "AEMeasurable.sum_measure",
+    "And",
+    "Iff",
+    "(x₀ x₁ : Prop) : Prop"
+   ],
+   [
+    201,
+    "AList.lookupFinsupp_eq_zero_iff",
+    "Iff",
+    "Or",
+    "(x₀ x₁ : Prop) : Prop"
+   ],
+   [
+    230,
+    "AList.perm_insert",
+    "AList",
+    "Sigma",
+    "{x₀ : Type u} (x₁ : x₀ → Type v) : Type (max u v)"
+   ],
+   [
+    1183,
+    "AddChar.coe_zero",
+    "AddMonoid",
+    "Monoid",
+    "(x₀ : Type u) : Type u"
+   ],
+   [
+    1193,
+    "AddChar.doubleDualEmb_bijective",
+    "Complex",
+    "Nat",
+    ": Type"
+   ],
+   [
+    1359,
+    "AddCircle.ergodic_add_right",
+    "Lean.Syntax",
+    "Nat",
+    ": Type"
+   ],
+   [
+    1369,
+    "AddCircle.finite_torsion",
+    "AddCommGroup",
+    "AddMonoid",
+    "(x₀ : Type u) : Type u"
+   ],
+   [
+    1562,
+    "AddCommGroup.modEq_iff_zsmul",
+    "Int",
+    "Nat",
+    ": Type"
+   ]
+  ],
+  "V2_refs_concept_stmt_side": [
+   [
+    48,
+    "AEMeasurable.complex_ofReal",
+    "Complex",
+    "Real",
+    ": Type"
+   ],
+   [
+    424,
+    "Absorbs.add",
+    "AddZeroClass",
+    "Set",
+    "(x₀ : Type u) : Type u"
+   ],
+   [
+    1172,
+    "AddChar.coe_ne_zero",
+    "AddGroup",
+    "MonoidWithZero",
+    "(x₀ : Type u) : Type u"
+   ],
+   [
+    1186,
+    "AddChar.compAddMonoidHom_injective_right",
+    "AddMonoid",
+    "Monoid",
+    "(x₀ : Type u) : Type u"
+   ],
+   [
+    1201,
+    "AddChar.eq_zero_iff",
+    "AddMonoid",
+    "Monoid",
+    "(x₀ : Type u) : Type u"
+   ],
+   [
+    1341,
+    "AddCircle.continuous_equivIco_symm",
+    "AddCommGroup",
+    "Set",
+    "(x₀ : Type u) : Type u"
+   ],
+   [
+    1356,
+    "AddCircle.equivIoc_coe_eq",
+    "AddCommGroup",
+    "Set",
+    "(x₀ : Type u) : Type u"
+   ],
+   [
+    1361,
+    "AddCircle.ergodic_nsmul_add",
+    "Nat",
+    "Real",
+    ": Type"
+   ]
+  ],
+  "V1nc_refs_inductive_definition": [
+   [
+    187,
+    "AList.insert_lookupFinsupp",
+    "False",
+    "True",
+    ": Prop"
+   ],
+   [
+    512,
+    "AbstractSimplicialComplex.toPreAbstractSimplicialComplex_injective",
+    "AbstractSimplicialComplex",
+    "PreAbstractSimplicialComplex",
+    "(x₀ : Type u_1) : Type u_1"
+   ],
+   [
+    1294,
+    "AddChar.zmod_inj",
+    "Circle",
+    "Nat",
+    ": Type"
+   ],
+   [
+    1309,
+    "AddCircle.ae_empty_or_univ_of_forall_vadd_ae_eq_self",
+    "Bool",
+    "ENNReal",
+    ": Type"
+   ],
+   [
+    1347,
+    "AddCircle.dense_addSubgroup_iff_ne_zmultiples",
+    "And",
+    "Iff",
+    "(x₀ x₁ : Prop) : Prop"
+   ],
+   [
+    1423,
+    "AddCircle.norm_coe_eq_abs_iff",
+    "And",
+    "Iff",
+    "(x₀ x₁ : Prop) : Prop"
+   ],
+   [
+    2123,
+    "AddConstMapClass.map_add_zsmul",
+    "Int",
+    "Nat",
+    ": Type"
+   ],
+   [
+    3301,
+    "AddMonoidAlgebra.Monic.leadingCoeff_mul_eq_left",
+    "AddLeftStrictMono",
+    "AddRightStrictMono",
+    "(x₀ : Type u_1) [Add x₀] [LT x₀] : Prop"
+   ]
+  ],
+  "V3_gold_concept": [
+   [
+    274,
+    "AbsConvexOpenSets.coe_zero_mem",
+    "AddCommMonoid",
+    "Set",
+    "(x₀ : Type u) : Type u"
+   ],
+   [
+    1255,
+    "AddChar.sub_apply'",
+    "AddCommGroup",
+    "DivisionCommMonoid",
+    "(x₀ : Type u) : Type u"
+   ],
+   [
+    3446,
+    "AddMonoidAlgebra.divOf_zero",
+    "AddCommMonoid",
+    "Semiring",
+    "(x₀ : Type u) : Type u"
+   ],
+   [
+    3740,
+    "AddMonoidAlgebra.supDegree_sub_le",
+    "Ring",
+    "SemilatticeSup",
+    "(x₀ : Type u) : Type u"
+   ],
+   [
+    3749,
+    "AddMonoidAlgebra.sup_support_coeff_mul_le",
+    "AddLeftMono",
+    "AddRightMono",
+    "(x₀ : Type u_1) [Add x₀] [LE x₀] : Prop"
+   ],
+   [
+    5486,
+    "AddSubgroup.pointwise_smul_def",
+    "AddGroup",
+    "Monoid",
+    "(x₀ : Type u) : Type u"
+   ],
+   [
+    5607,
+    "AddSubgroup.toSubgroup_closure",
+    "AddGroup",
+    "Set",
+    "(x₀ : Type u) : Type u"
+   ],
+   [
+    6091,
+    "AddSubmonoid.le_pointwise_smul_iff",
+    "AddMonoid",
+    "Group",
+    "(x₀ : Type u) : Type u"
+   ]
+  ],
+  "V3d_gold_definition": [
+   [
+    8747,
+    "AkraBazziRecurrence.strictAntiOn_smoothingFn",
+    "AkraBazziRecurrence.smoothingFn",
+    "Real.log",
+    "(x₀ : ℝ) : ℝ"
+   ],
+   [
+    9638,
+    "Algebra.FormallySmooth.kerCotangentToTensor_injective_iff",
+    "Function.Injective",
+    "Function.Surjective",
+    "{x₀ : Sort u_1} {x₁ : Sort u_2} (x₂ : x₀ → x₁) : Prop"
+   ],
+   [
+    18741,
+    "Bimod.pentagon_bimod",
+    "CategoryTheory.MonoidalCategory.tensorLeft",
+    "CategoryTheory.MonoidalCategory.tensorRight",
+    "{x₀ : Type u} [CategoryTheory.Category x₀]\n  [CategoryTheory.MonoidalCategory x₀] (x₁ : x₀) : CategoryTheory.Functor x₀ "
+   ],
+   [
+    22074,
+    "Cardinal.ord_le",
+    "Cardinal",
+    "Ordinal",
+    ": Type (u + 1)"
+   ],
+   [
+    31046,
+    "CategoryTheory.Functor.relativelyRepresentable.toPullbackTerminal",
+    "CategoryTheory.Limits.HasBinaryProducts",
+    "CategoryTheory.Limits.HasPullbacks",
+    "(x₀ : Type u) [CategoryTheory.Category x₀] : Prop"
+   ],
+   [
+    33724,
+    "CategoryTheory.IsPushout.of_isColimit_cocone",
+    "CategoryTheory.Limits.WalkingSpan.left",
+    "CategoryTheory.Limits.WalkingSpan.right",
+    ": CategoryTheory.Limits.WalkingSpan"
+   ],
+   [
+    38101,
+    "CategoryTheory.Limits.hasLimits_of_hasColimits_of_isSeparating",
+    "CategoryTheory.Limits.HasColimits",
+    "CategoryTheory.Limits.HasLimits",
+    "(x₀ : Type u) [CategoryTheory.Category x₀] : Prop"
+   ],
+   [
+    40772,
+    "CategoryTheory.Monad.FreeCoequalizer.condition",
+    "CategoryTheory.Monad.FreeCoequalizer.bottomMap",
+    "CategoryTheory.Monad.FreeCoequalizer.topMap",
+    "{x₀ : Type u₁} [CategoryTheory.Category x₀]\n  {x₁ : CategoryTheory.Monad x₀} (x₂ : CategoryTheory.Monad.Algebra x₁) :\n  "
+   ]
+  ],
+  "V3a_gold_all_roles": [
+   [
+    1173,
+    "AddChar.coe_nsmul",
+    "AddMonoid",
+    "CommMonoid",
+    "(x₀ : Type u) : Type u"
+   ],
+   [
+    1260,
+    "AddChar.sum_eq_card_of_eq_one",
+    "AddGroup",
+    "CommRing",
+    "(x₀ : Type u) : Type u"
+   ],
+   [
+    2888,
+    "AddLECancellable.add_tsub_tsub_cancel",
+    "AddCommSemigroup",
+    "Sub",
+    "(x₀ : Type u) : Type u"
+   ],
+   [
+    2934,
+    "AddLECancellable.tsub_lt_tsub_left_of_le",
+    "AddCommSemigroup",
+    "Sub",
+    "(x₀ : Type u) : Type u"
+   ],
+   [
+    3736,
+    "AddMonoidAlgebra.supDegree_neg",
+    "Ring",
+    "SemilatticeSup",
+    "(x₀ : Type u) : Type u"
+   ],
+   [
+    3888,
+    "AddMonoidHom.coe_toMultiplicativeRight",
+    "AddZeroClass",
+    "MulOneClass",
+    "(x₀ : Type u) : Type u"
+   ],
+   [
+    5607,
+    "AddSubgroup.toSubgroup_closure",
+    "AddGroup",
+    "Set",
+    "(x₀ : Type u) : Type u"
+   ],
+   [
+    6904,
+    "AdicCompletion.factor_eval_liftRingHom",
+    "CommRing",
+    "NonAssocSemiring",
+    "(x₀ : Type u) : Type u"
+   ]
+  ],
+  "V3c_gold_class_inductive": [
+   [
+    106,
+    "AEMeasurable.isLUB",
+    "Countable",
+    "Nonempty",
+    "(x₀ : Sort u) : Prop"
+   ],
+   [
+    505,
+    "AbstractMeasure.prodMk_apply",
+    "CommRing",
+    "TopologicalSpace",
+    "(x₀ : Type u) : Type u"
+   ],
+   [
+    536,
+    "AccPt.of_mem_tangentConeAt_ne_zero",
+    "AddCommGroup",
+    "Semiring",
+    "(x₀ : Type u) : Type u"
+   ],
+   [
+    1192,
+    "AddChar.doubleDualEmb_apply",
+    "AddMonoid",
+    "CommMonoid",
+    "(x₀ : Type u) : Type u"
+   ],
+   [
+    1281,
+    "AddChar.val_mem_rootsOfUnity",
+    "CommMonoid",
+    "CommRing",
+    "(x₀ : Type u) : Type u"
+   ],
+   [
+    1374,
+    "AddCircle.homeomorphAddCircle_symm_apply_mk",
+    "Field",
+    "TopologicalSpace",
+    "(x₀ : Type u) : Type u"
+   ],
+   [
+    2886,
+    "AddLECancellable.add_tsub_cancel_left",
+    "AddCommSemigroup",
+    "Sub",
+    "(x₀ : Type u) : Type u"
+   ],
+   [
+    3517,
+    "AddMonoidAlgebra.le_inf_support_pow",
+    "AddMonoid",
+    "SemilatticeInf",
+    "(x₀ : Type u) : Type u"
+   ]
+  ],
+  "outside": [
+   [
+    20279,
+    "Bundle.Pretrivialization.linear",
+    [
+     "Prod"
+    ]
+   ],
+   [
+    26401,
+    "CategoryTheory.ComposableArrows.Precomp.map_succ_succ",
+    [
+     "Fin"
+    ]
+   ],
+   [
+    45289,
+    "CategoryTheory.PreGaloisCategory.evaluation_aut_injective_of_isConnected",
+    [
+     "FunLike"
+    ]
+   ],
+   [
+    58128,
+    "CommHopfAlgCat.id_apply",
+    [
+     "Quiver.Hom",
+     "FunLike"
+    ]
+   ],
+   [
+    65920,
+    "ContinuousLinearMap.restrict_comp",
+    [
+     "Set"
+    ]
+   ],
+   [
+    78984,
+    "Filter.Germ.const_max",
+    [
+     "Filter"
+    ]
+   ],
+   [
+    86456,
+    "Finset.iterated_kk",
+    [
+     "Set"
+    ]
+   ],
+   [
+    92565,
+    "FractionalIdeal.ringEquivOfRingEquiv_apply",
+    [
+     "Subtype"
+    ]
+   ],
+   [
+    98747,
+    "HasStrictFDerivAt.to_localInverse",
+    [
+     "ContinuousLinearMap"
+    ]
+   ],
+   [
+    113030,
+    "IsScalarTower.of_compHom",
+    [
+     "MonoidHom"
+    ]
+   ]
+  ]
+ }
+}

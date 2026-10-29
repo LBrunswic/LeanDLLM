@@ -1,0 +1,4156 @@
+{
+ "seed": 20261003,
+ "classes_seen": {
+  "v5c|backed:E_tactic_word": 35286,
+  "v5c|backed_linestart_field_label": 3888,
+  "v5c|backed:B_local_proof": 11777,
+  "v5c|backed:H_field_label": 533,
+  "v5c|unbacked:A_pattern_rfl": 2369,
+  "v5c|backed:B_local_stmt": 2012,
+  "v5c|backed:C_case_label": 125,
+  "v5c|unbacked:C_case_label": 73,
+  "v5c|backed:A_pattern_rfl": 35,
+  "v5c|unbacked:B_local_proof": 40,
+  "v5c|unbacked:E_tactic_word": 24,
+  "v5c|unbacked:B_local_section": 47,
+  "v5c|backed:B_local_section": 162,
+  "v5c|unbacked:D_notation_token": 176,
+  "v5c|backed:D_notation_token": 139,
+  "v5c|unbacked:E_keyword": 3,
+  "v5c|backed:D_notation_other": 10
+ },
+ "samples": {
+  "v5c|backed:E_tactic_word": [
+   [
+    137050,
+    "Submodule.smul_mem'",
+    "_ _ _ hpx hpy⟩\n      zero_mem' := ⟨_, zero⟩\n      ⟦smul_mem'⟧ := fun r ↦ fun ⟨_, hpx⟩ ↦ ⟨_, smul r _ "
+   ],
+   [
+    150775,
+    "rfl",
+    "⟦rfl⟧"
+   ],
+   [
+    170718,
+    "MeasureTheory.Submartingale.zero_le_of_predictable",
+    "⟦zero_le_of_predictable⟧ hfmgle hf.measurable_add_one n"
+   ],
+   [
+    75711,
+    "rfl",
+    "⟦rfl⟧"
+   ],
+   [
+    108071,
+    "Nat.cast_lt",
+    "⟦cast_lt⟧"
+   ],
+   [
+    176812,
+    "rfl",
+    "⟦rfl⟧"
+   ],
+   [
+    16892,
+    "rfl",
+    "⟦rfl⟧"
+   ],
+   [
+    77476,
+    "CategoryTheory.Functor.initial_of_exists_of_isCofiltered",
+    "⟦initial_of_exists_of_isCofiltered⟧ _\n    (fun c' => ⟨mk (IsCofiltered.minT"
+   ],
+   [
+    154108,
+    "rfl",
+    "⟦rfl⟧"
+   ],
+   [
+    33694,
+    "rfl",
+    "⟦rfl⟧"
+   ],
+   [
+    51531,
+    "HomotopicalAlgebra.Precylinder.i₁",
+    "=\n    { I := fac.Z\n      i₀ := P.i₀ ≫ fac.i\n      ⟦i₁⟧ := P.i₁ ≫ fac.i\n      π := fac.p\n      "
+   ],
+   [
+    23073,
+    "Matrix.empty_eq",
+    "⟦empty_eq⟧ _"
+   ],
+   [
+    65851,
+    "rfl",
+    "⟦rfl⟧"
+   ],
+   [
+    162593,
+    "rfl",
+    "⟦rfl⟧"
+   ],
+   [
+    100845,
+    "rfl",
+    "⟦rfl⟧"
+   ],
+   [
+    144815,
+    "MeasureTheory.lintegral_mono'",
+    "⟦lintegral_mono'⟧ (Measure.restrict_mono' hst (le_refl μ)"
+   ],
+   [
+    201863,
+    "Filter.le_map",
+    "⟦le_map⟧ fun _ => hf.image_mem_nhds"
+   ],
+   [
+    39057,
+    "rfl",
+    "⟦rfl⟧"
+   ],
+   [
+    187665,
+    "Cardinal.le_aleph0_iff_set_countable",
+    "⟦le_aleph0_iff_set_countable⟧"
+   ],
+   [
+    135068,
+    "rfl",
+    "⟦rfl⟧"
+   ],
+   [
+    116136,
+    "rfl",
+    "⟦rfl⟧"
+   ],
+   [
+    129514,
+    "Units.inv_val",
+    "      val_inv := b.toMatrix_mul_toMatrix b₂\n      ⟦inv_val⟧ := b₂.toMatrix_mul_toMatrix b }, rfl⟩"
+   ],
+   [
+    121584,
+    "rfl",
+    "⟦rfl⟧"
+   ],
+   [
+    188081,
+    "Cardinal.mk_punit",
+    "⟦mk_punit⟧"
+   ],
+   [
+    102086,
+    "rfl",
+    "⟦rfl⟧"
+   ],
+   [
+    31024,
+    "rfl",
+    "⟦rfl⟧"
+   ],
+   [
+    134981,
+    "rfl",
+    "⟦rfl⟧"
+   ],
+   [
+    79791,
+    "CategoryTheory.Limits.LimitCone.isLimit",
+    ":= coneOfCoconeUnop (colimit.cocone F.unop)\n      ⟦isLimit⟧ := isLimitConeOfCoconeUnop _ (colimit.i"
+   ],
+   [
+    59369,
+    "rfl",
+    "⟦rfl⟧"
+   ],
+   [
+    181218,
+    "MvPowerSeries.coeff_monomial",
+    "⟦coeff_monomial⟧ _ _ _"
+   ],
+   [
+    207103,
+    "rfl",
+    "⟦rfl⟧"
+   ],
+   [
+    172005,
+    "rfl",
+    "⟦rfl⟧"
+   ],
+   [
+    193368,
+    "rfl",
+    "⟦rfl⟧"
+   ],
+   [
+    138737,
+    "rfl",
+    "⟦rfl⟧"
+   ],
+   [
+    163569,
+    "rfl",
+    "⟦rfl⟧"
+   ],
+   [
+    83330,
+    "rfl",
+    "⟦rfl⟧"
+   ],
+   [
+    89486,
+    "CategoryTheory.ObjectProperty.prop_iSup_iff",
+    "⟦prop_iSup_iff⟧ _ X"
+   ],
+   [
+    138908,
+    "PartialEquiv.copy_eq",
+    "⟦copy_eq⟧ .."
+   ],
+   [
+    25287,
+    "rfl",
+    "⟦rfl⟧"
+   ],
+   [
+    200419,
+    "ContinuousMap.HomotopyWith.ext",
+    "⟦ext⟧ <| Homotopy.congr_fun <| Homotopy.symm_"
+   ],
+   [
+    67917,
+    "rfl",
+    "⟦rfl⟧"
+   ],
+   [
+    41505,
+    "Polynomial.natDegree_eq_of_degree_eq_some",
+    "⟦natDegree_eq_of_degree_eq_some⟧ <| degree_X_add_C x"
+   ],
+   [
+    117213,
+    "Function.iUnion_pnat_ptsOfPeriod",
+    "⟦iUnion_pnat_ptsOfPeriod⟧ f ▸\n    bijOn_iUnion_of_directed (direc"
+   ],
+   [
+    167241,
+    "rfl",
+    "⟦rfl⟧"
+   ],
+   [
+    172357,
+    "groupHomology.mapShortComplexH2_comp",
+    "⟦mapShortComplexH2_comp⟧ (MonoidHom.id G) (MonoidHom.id G) _ _"
+   ],
+   [
+    148728,
+    "MeasureTheory.Measure.ext_of_generateFrom_of_iUnion",
+    "⟦ext_of_generateFrom_of_iUnion⟧ C _ hA hC h.spanning h.set_mem (fun i ="
+   ],
+   [
+    67178,
+    "rfl",
+    "⟦rfl⟧"
+   ],
+   [
+    166737,
+    "rfl",
+    "⟦rfl⟧"
+   ],
+   [
+    150741,
+    "ArithmeticFunction.carmichael_eq_exponent",
+    "⟦carmichael_eq_exponent⟧ <| NeZero.ne n"
+   ],
+   [
+    79503,
+    "CategoryTheory.Limits.PreservesFiniteColimits.preservesFiniteColimits",
+    "⟦preservesFiniteColimits⟧ _ _ _ := inferInstance"
+   ],
+   [
+    98636,
+    "rfl",
+    "⟦rfl⟧"
+   ],
+   [
+    181236,
+    "MvPowerSeries.coeff_monomial",
+    "⟦coeff_monomial⟧ _ _ _"
+   ],
+   [
+    95274,
+    "rfl",
+    "⟦rfl⟧"
+   ],
+   [
+    22913,
+    "rfl",
+    "| ⟨_, _⟩, ⟨_, _⟩, rfl => ⟦rfl⟧"
+   ],
+   [
+    44150,
+    "rfl",
+    "⟦rfl⟧"
+   ],
+   [
+    130089,
+    "IsScalarTower.smul_assoc",
+    "⟦smul_assoc⟧ _g _g' _b := DFunLike.ext _ _ fun _ => "
+   ],
+   [
+    97127,
+    "rfl",
+    "⟦rfl⟧"
+   ],
+   [
+    86107,
+    "rfl",
+    "⟦rfl⟧"
+   ],
+   [
+    28526,
+    "CochainComplex.HomComplex.Cochain.comp_assoc",
+    "⟦comp_assoc⟧ _ _ _ _ _ (by lia)"
+   ],
+   [
+    22001,
+    "rfl",
+    "⟦rfl⟧"
+   ]
+  ],
+  "v5c|backed_linestart_field_label": [
+   [
+    19755,
+    "CategoryTheory.Limits.HasLimitsOfSize.has_limits_of_shape",
+    "⟦has_limits_of_shape⟧ _ _ := { }"
+   ],
+   [
+    79919,
+    "CategoryTheory.Limits.PreservesColimitsOfSize.preservesColimitsOfShape",
+    "⟦preservesColimitsOfShape⟧ {J} := preservesColimitsOfShape_of_equi"
+   ],
+   [
+    163536,
+    "Iff.mpr",
+    "⟦mpr⟧ h := (ssubset_iff_of_subset (Iic_subset"
+   ],
+   [
+    80147,
+    "CategoryTheory.Limits.PreservesLimitsOfSize.preservesLimitsOfShape",
+    "⟦preservesLimitsOfShape⟧ {_} _ := preservesLimitsOfShape_of_righ"
+   ],
+   [
+    68994,
+    "AddGroupSeminorm.add_le'",
+    ", spectralNorm_zero, ZeroMemClass.coe_zero]\n      ⟦add_le'⟧ a b := by\n        simp only [← spectral"
+   ],
+   [
+    80137,
+    "CategoryTheory.Limits.PreservesLimitsOfSize.preservesLimitsOfShape",
+    "⟦preservesLimitsOfShape⟧ {_} _ := preservesLimitsOfShape_op _ _"
+   ],
+   [
+    55305,
+    "NonUnitalStarAlgHom.map_star'",
+    "ul' := fun _ _ ↦ rfl\n      map_zero' := rfl\n      ⟦map_star'⟧ := fun _ ↦ rfl }\n  let φ : C(σₙ R (cfcₙ"
+   ],
+   [
+    202094,
+    "T0Space.t0",
+    "⟦t0⟧ _ _ h := eq_of_dist_eq_zero <| Metric.i"
+   ],
+   [
+    86060,
+    "CategoryTheory.ObjectProperty.IsLocal.of_presieve",
+    "⟦of_presieve⟧ hR H := of_presieve (hle _ hR) H"
+   ],
+   [
+    139094,
+    "Std.Total.total",
+    "⟦total⟧ _ _ := total_of r _ _"
+   ],
+   [
+    191848,
+    "OneHom.map_one'",
+    "* (ι →ᵤ M) :=\n    { toFun := swap ((↑) ∘ F)\n      ⟦map_one'⟧ := by dsimp [UniformFun]; ext; exact ma"
+   ],
+   [
+    31145,
+    "OrderHom.monotone'",
+    "Ideal R L :=\n    { toFun := fun I => ⁅I, I⁆\n      ⟦monotone'⟧ := fun I J h => LieSubmodule.mono_lie h"
+   ],
+   [
+    125894,
+    "MulActionHom.map_smul'",
+    ", exists_eq_right, t]\n        exact x.prop⟩\n      ⟦map_smul'⟧ m x := by simp [subgroup_smul_def, map_"
+   ],
+   [
+    130288,
+    "LinearMap.BilinForm.IsNonneg.nonneg",
+    "⟦nonneg⟧ x := mul_nonneg hc (hB.nonneg x)"
+   ],
+   [
+    74916,
+    "Std.Refl.refl",
+    "⟦refl⟧ f := ⟨f.1, 𝟙 f.1, 𝟙 f.1, inferInstance,"
+   ],
+   [
+    80442,
+    "CategoryTheory.Functor.CoconeTypes.ι",
+    ": K.CoconeTypes :=\n      { pt := R ⟶ s.pt\n        ⟦ι⟧ j k := Sigma.ι (fun _ ↦ R) k ≫ s.ι.app "
+   ],
+   [
+    209281,
+    "Bundle.Trivialization.IsLinear.linear",
+    "⟦linear⟧ _ _ := ⟨fun _ _ => rfl, fun _ _ => rfl⟩"
+   ],
+   [
+    208888,
+    "IsTrans.trans",
+    "⟦trans⟧ _ _ _ h h' := ⟨s.trans h.left h'.left, "
+   ],
+   [
+    203264,
+    "Homeomorph.continuous_invFun",
+    "_toPiNat <| fun i ↦ continuous_distDenseSeq i\n    ⟦continuous_invFun⟧ := continuous_distDenseSeq_inv }\n  let "
+   ],
+   [
+    52576,
+    "CategoryTheory.CommSq.LiftStruct.fac_right",
+    "fac_left := horn.hom_ext' (by simpa using hφ)\n    ⟦fac_right⟧ := by subsingleton }⟩⟩"
+   ],
+   [
+    80134,
+    "CategoryTheory.Limits.PreservesColimitsOfSize.preservesColimitsOfShape",
+    "⟦preservesColimitsOfShape⟧ {_} _ := preservesColimitsOfShape_of_le"
+   ],
+   [
+    85144,
+    "CategoryTheory.MorphismProperty.MapFactorizationData.hp",
+    "oryTheory.Over.homMk hf.p\n      hi := hf.hi\n      ⟦hp⟧ := hf.hp\n    }⟩"
+   ],
+   [
+    97887,
+    "AddLeftReflectLE.le_of_add_le_add_left",
+    "⟦le_of_add_le_add_left⟧ H i := le_of_add_le_add_left <| H i"
+   ],
+   [
+    85543,
+    "CategoryTheory.MorphismProperty.ContainsIdentities.id_mem",
+    "⟦id_mem⟧ X := relative.of_exists\n    (fun Y g ↦ "
+   ],
+   [
+    16660,
+    "AddSubsemigroup.add_mem'",
+    ".elim · fun _ hb ↦ ⟨_, mul _ _ _ _ ha hb⟩))\n      ⟦add_mem'⟧ := (Exists.elim · fun _ ha ↦ (Exists.el"
+   ],
+   [
+    80229,
+    "CategoryTheory.Limits.ReflectsColimitsOfSize.reflectsColimitsOfShape",
+    "⟦reflectsColimitsOfShape⟧ {_} _ := reflectsColimitsOfShape_op _ _"
+   ],
+   [
+    85264,
+    "CategoryTheory.MorphismProperty.IsStableUnderLimitsOfShape.condition",
+    "⟦condition⟧ X₁ X₂ _ _ hc₁ hc₂ f hf φ hφ j :=\n    Mo"
+   ],
+   [
+    78965,
+    "CategoryTheory.Limits.HasFiniteColimits.out",
+    "⟦out⟧ _ _ _ := inferInstance"
+   ],
+   [
+    86481,
+    "CategoryTheory.CommSq.LiftStruct.fac_right",
+    "} sq := ⟨⟨{\n    l := Injective.factorThru f i\n    ⟦fac_right⟧ := hZ.eq_of_tgt _ _ }⟩⟩"
+   ],
+   [
+    110281,
+    "LawfulFunctor.comp_map",
+    "⟦comp_map⟧ f g x := P.map_map f g x |>.symm"
+   ],
+   [
+    85180,
+    "CategoryTheory.MorphismProperty.IsStableUnderComposition.comp_mem",
+    "⟦comp_mem⟧ f g hf hg := W.comp_mem g.unop f.unop h"
+   ],
+   [
+    86029,
+    "CategoryTheory.Iso.hom_inv_id",
+    ":= r.i ≫ (h a).r\n      inv := (h a).i ≫ r.r\n      ⟦hom_inv_id⟧ := by simp [reassoc_of% hri]\n      inv_"
+   ],
+   [
+    209250,
+    "IsLinearMap.map_smul",
+    "only [map_add, localTriv_apply, mfld_simps]\n      ⟦map_smul⟧ := fun _ _ => by simp only [map_smul, l"
+   ],
+   [
+    47225,
+    "CategoryTheory.Functor.map_comp",
+    "d _ := by simp [← cancel_mono (subschemeι _)]\n    ⟦map_comp⟧ _ _ := by simp [← cancel_mono (subschem"
+   ],
+   [
+    36663,
+    "IsOrderedMonoid.mul_le_mul_left",
+    "⟦mul_le_mul_left⟧ a b hab c := mul_le_mul_left (by simpa)"
+   ],
+   [
+    79454,
+    "CategoryTheory.Limits.ColimitCocone.isColimit",
+    "ombineCocones F fun _ => getColimitCocone _\n      ⟦isColimit⟧ := combinedIsColimit _ _ }"
+   ],
+   [
+    113434,
+    "CanLift.prf",
+    "⟦prf⟧ _ hs := subset_range_iff_exists_image_e"
+   ],
+   [
+    46600,
+    "Subsemigroup.mul_mem'",
+    "mem' := h.2.1\n        one_mem' := h.2.2.1\n        ⟦mul_mem'⟧ := h.2.2.2.1\n        star_mem' := h.2.2"
+   ],
+   [
+    53065,
+    "Lattice.BicartSq.inf_eq",
+    "   rw [← sq.sup_eq]\n              rfl\n            ⟦inf_eq⟧ := by\n              rw [← sq.inf_eq]\n  "
+   ],
+   [
+    125893,
+    "MulActionHom.map_smul'",
+    "n x, fun h => hx (Set.mem_preimage.mp h)⟩\n        ⟦map_smul'⟧ := fun ⟨m, hm⟩ ⟨x, hx⟩ =>\n          by\n"
+   ],
+   [
+    99702,
+    "Equiv.invFun",
+    "un := Sum.elim (Fin.castAdd n) (Fin.natAdd m)\n    ⟦invFun⟧ i := @Fin.addCases m n (fun _ => Fin m "
+   ],
+   [
+    47225,
+    "CategoryTheory.Limits.IsLimit.uniq",
+    "by simp [← cancel_mono (subschemeι _), c', ι]\n    ⟦uniq⟧ s m hm := by\n      rw [← cancel_mono (s"
+   ],
+   [
+    76543,
+    "CategoryTheory.Functor.ReflectsIsomorphisms.reflects",
+    "⟦reflects⟧ f t := ⟨CostructuredArrow.homMk (inv (("
+   ],
+   [
+    181173,
+    "AddSubsemigroup.add_mem'",
+    "∃ hp, ∀ a, motive (C a * p) (.C_mul hp _) }\n      ⟦add_mem'⟧ := fun ⟨_, hx⟩ ⟨_, hy⟩ ↦\n        ⟨.add "
+   ],
+   [
+    181954,
+    "OrzechProperty.injective_of_surjective_of_submodule'",
+    "⟦injective_of_surjective_of_submodule'⟧ {M} :=\n    letI := Module.addCommMonoid"
+   ],
+   [
+    31247,
+    "CanonicallyOrderedAdd.le_self_add",
+    "⟦le_self_add⟧ _ _ := le_sup_left"
+   ],
+   [
+    77856,
+    "CategoryTheory.Limits.IsColimit.uniq",
+    "fac s j := h.map_injective (by simp [hφ])\n        ⟦uniq⟧ s m hm := h.map_injective (by\n         "
+   ],
+   [
+    86891,
+    "CategoryTheory.Functor.Full.map_surjective",
+    "⟦map_surjective⟧ f := ⟨natTransLift r f, by cat_disch⟩"
+   ],
+   [
+    86264,
+    "CategoryTheory.Limits.PreservesFiniteProducts.preserves",
+    "⟦preserves⟧ _ := preservesProductsOfShape_of_preser"
+   ],
+   [
+    29762,
+    "CategoryTheory.ShortComplex.LeftHomologyMapData.φH",
+    "les φ.τ₂ (by rw [φ.comm₂₃, hg₁, zero_comp])\n      ⟦φH⟧ := S₂.liftCycles φ.τ₂ (by rw [φ.comm₂₃,"
+   ],
+   [
+    51531,
+    "HomotopicalAlgebra.Cylinder.weakEquivalence_π",
+    "i\n      i₁ := P.i₁ ≫ fac.i\n      π := fac.p\n      ⟦weakEquivalence_π⟧ := weakEquivalence_of_precomp_of_fac fa"
+   ],
+   [
+    80214,
+    "CategoryTheory.Limits.ReflectsColimitsOfSize.reflectsColimitsOfShape",
+    "⟦reflectsColimitsOfShape⟧ {_} _ := reflectsColimitsOfShape_leftOp"
+   ],
+   [
+    80164,
+    "CategoryTheory.Limits.PreservesFiniteLimits.preservesFiniteLimits",
+    "⟦preservesFiniteLimits⟧ J _ _ := preservesLimitsOfShape_of_unop"
+   ],
+   [
+    74527,
+    "CategoryTheory.ShortComplex.Hom.τ₂",
+    "{ τ₁ := L.map (Abelian.factorThruImage S.f)\n      ⟦τ₂⟧ := 𝟙 _\n      τ₃ := 𝟙 _\n      comm₁₂ := "
+   ],
+   [
+    194466,
+    "SubmodulesBasis.smul",
+    "{ inter := hB.inter\n    ⟦smul⟧ := hsmul }"
+   ],
+   [
+    111650,
+    "Std.Refl.refl",
+    "⟦refl⟧ _ := ⟨R₁.rfl, R₂.rfl⟩"
+   ],
+   [
+    209057,
+    "IsUniformEmbedding.injective",
+    "⟦injective⟧ _ _ H := funext fun _ ↦ hf.injective (c"
+   ],
+   [
+    168369,
+    "Equiv.right_inv",
+    "[Kernel.const_apply, Subsingleton.elim x y]\n      ⟦right_inv⟧ μ := by simp }\n  rw [← Equiv.iInf_comp "
+   ],
+   [
+    178969,
+    "CategoryTheory.Functor.map",
+    "Q.under (B' N.1.1) = g • P.under (B' N.1.1) }\n    ⟦map⟧ {N N'} f := ↾fun x ↦ ⟨(QuotientGroup.ma"
+   ],
+   [
+    81090,
+    "CategoryTheory.Limits.MonoFactorisation.m",
+    "ift\n                { I := F'.I\n                  ⟦m⟧ := F'.m\n                  e := inv f ≫ "
+   ]
+  ],
+  "v5c|backed:B_local_proof": [
+   [
+    184133,
+    "Finset.mem_union_right",
+    "it)\n    have hiu : i ∉ u := fun hiu ↦ his (htus ▸ ⟦mem_union_right⟧ _ hiu)\n    obtain ⟨d, rfl⟩ | ⟨d, rfl⟩ :"
+   ],
+   [
+    94047,
+    "SimpleGraph.edgeFinset_inj",
+    "⟨fun hGH ↦ ⟦edgeFinset_inj⟧.1 <|\n    eq_of_subset_of_card_le (edgeF"
+   ],
+   [
+    58403,
+    "Metric.closedBall",
+    "\n  have B :\n    ∀ z ∈ closedBall b ε,\n      g z ∈ ⟦closedBall⟧ b ε → dist (f (g z)) y ≤ c * f'symm.nnn"
+   ],
+   [
+    90937,
+    "IncidenceAlgebra.apply_eq_zero_of_not_le",
+    "m_Ioc_of_ne ‹_›]\n  · exact sum_eq_zero fun x hx ↦ ⟦apply_eq_zero_of_not_le⟧\n      (fun hxb ↦ hab <| (mem_Icc.1 hx)."
+   ],
+   [
+    175375,
+    "Algebra.EssFiniteType.comp",
+    "⟨fun _ ↦ of_comp R S T, fun _ ↦ ⟦comp⟧ R S T⟩"
+   ],
+   [
+    70210,
+    "Filter.atBot",
+    "n p ↦ log (q - 1) + log (1 - p) - log p) (𝓝[<] 1) ⟦atBot⟧ := by\n    have : (fun p ↦ log (q - 1) +"
+   ],
+   [
+    60674,
+    "ValueDistribution.logCounting_mul_top_le",
+    "ards [eventually_ge_atTop 1] using\n    fun _ hr ↦ ⟦logCounting_mul_top_le⟧ hr h₁f₁ h₂f₁ h₁f₂ h₂f₂"
+   ],
+   [
+    191366,
+    "Algebra.elemental.self_mem",
+    "⟨fun h ↦ h (⟦self_mem⟧ R x), fun h ↦ le_of_mem hs h⟩"
+   ],
+   [
+    91479,
+    "Set.subset_iInter",
+    "by\n  refine ⟨fun I X hI hIX ↦ ⟦subset_iInter⟧ fun i ↦ ?_,\n    (iInter_subset _ (Class"
+   ],
+   [
+    197589,
+    "ConnectedComponents.equivOfIsClopen",
+    "_ ↦ not_finite_iff_infinite.mpr ‹_› (.of_equiv _ (⟦equivOfIsClopen⟧ h₁ h₃ h₄).symm)\n    obtain ⟨U, rfl⟩ := "
+   ],
+   [
+    117413,
+    "Polynomial.X",
+    "nv_mul_cancel₀ ha, i.map_one, C_1]\n  have key1 : (⟦X⟧ ^ n - 1 : F[X]).map i = C (i a⁻¹) * ((X"
+   ],
+   [
+    43008,
+    "Polynomial.splits_iff_exists_multiset",
+    "⟨fun h ↦ h.natDegree_eq_card_roots.symm, fun h ↦ ⟦splits_iff_exists_multiset⟧.mpr\n    ⟨f.roots, (C_leadingCoeff_mul_p"
+   ],
+   [
+    31462,
+    "LieModule.genWeightSpaceOf",
+    "LieSubmodule.lie_mem _ hm\n  have hfin : {χ : R | (⟦genWeightSpaceOf⟧ M χ z : Submodule R M) ≠ ⊥}.Finite := b"
+   ],
+   [
+    20544,
+    "GenContFract.of",
+    "t?_nil, Stream'.Seq.get?_nil]\n  rcases eq_or_ne ((⟦of⟧ (fract v)⁻¹).s.get? n) none with h₁ | h"
+   ],
+   [
+    70210,
+    "Real.log",
+    " have tendstoBot : Tendsto (fun p ↦ log (q - 1) + ⟦log⟧ (1 - p) - log p) (𝓝[<] 1) atBot := by\n "
+   ],
+   [
+    59101,
+    "Metric.sphere",
+    "ero.2 (ne_of_mem_sphere hζ hr.ne')\n  · show ∀ ζ ∈ ⟦sphere⟧ z r, ‖(ζ - z)⁻¹ • f ζ‖ ≤ ‖f z‖ / r\n    "
+   ],
+   [
+    27443,
+    "CochainComplex.isZero_of_isStrictlyGE",
+    "ex.eval _ _ i) p.isLimit).hom_ext\n      (fun j ↦ (⟦isZero_of_isStrictlyGE⟧ (p.diag.obj j) n i).eq_of_tgt _ _)"
+   ],
+   [
+    52404,
+    "SSet.degenerate_app_apply",
+    "egenerate_app_apply hy (inv f)\n  · exact fun hx ↦ ⟦degenerate_app_apply⟧ hx f"
+   ],
+   [
+    175220,
+    "IsLocalRing.maximalIdeal",
+    "s.trans hle)).elim\n  obtain ⟨b, hb₁, hb₂⟩ : ∃ b ∈ ⟦maximalIdeal⟧ R ^ n, b ∉ Ideal.span {a} := by\n    by_"
+   ],
+   [
+    205786,
+    "Topology.IsScott.isLowerSet_of_isClosed",
+    "tisymm_iff]\n      refine ⟨fun _ ha ↦ le_sSup ha, (⟦isLowerSet_of_isClosed⟧ hU.isClosed_compl).Iic_subset ?_⟩\n     "
+   ],
+   [
+    153369,
+    "HurwitzKernelBounds.F_nat",
+    "if a = 0 then 1 else 0)) =ᶠ[atTop]\n      fun t ↦ (⟦F_nat⟧ 0 a t - (if a = 0 then 1 else 0)) + F_n"
+   ],
+   [
+    183999,
+    "Lean.Meta.Simp.Config.contextual",
+    "fl⟩ : X ∣ B := by rwa [X_dvd_iff]\n          simp +⟦contextual⟧ [mul_pow, coeff_X_pow_mul', Nat.lt_succ"
+   ],
+   [
+    153459,
+    "ModularForm.E₄",
+    "by\n  obtain ⟨c4, hc4⟩ : ∃ c4, c4 • ⟦E₄⟧ = f.mul f :=\n    (finrank_eq_one_iff_of"
+   ],
+   [
+    102356,
+    "Finset.mem_sym_iff",
+    "fun _m hm ↦\n  mem_sym_iff.2 fun _a ha ↦ h <| ⟦mem_sym_iff⟧.1 hm _ ha"
+   ],
+   [
+    115555,
+    "Finset.mem_disjSum",
+    "a, b, c, rfl, rfl, rfl, hc⟩\n    · refine fun h ↦ (⟦mem_disjSum⟧.1 h).elim ?_ ?_\n      · rintro ⟨c, hc, "
+   ],
+   [
+    142687,
+    "Filter.atTop",
+    " ⟨φ, hφ⟩\n  have : Tendsto (fun n x ↦ φ n x + g x) ⟦atTop⟧ (𝓝 (f + g)) :=\n    tendsto_pi_nhds.2 (f"
+   ],
+   [
+    115162,
+    "Sigma.fst_injective",
+    "n h _ ↦ ⟨fun _ _ ↦ sigma_mk_injective <| h rfl⟩, @⟦fst_injective⟧ _ _⟩"
+   ],
+   [
+    130515,
+    "CliffordAlgebra.even_induction",
+    "by\n  induction x, h using ⟦even_induction⟧ with\n  | algebraMap r => exact AlgHom.c"
+   ],
+   [
+    136800,
+    "Module.End.isSemisimple_iff",
+    "by\n  refine ⟨fun hf ↦ ⟦isSemisimple_iff⟧.mpr fun p hp ↦ ?_, IsSemisimple.isFinit"
+   ],
+   [
+    146798,
+    "Filter.atTop",
+    "cts ν →\n      Tendsto (fun n ↦ ∫ x, v n (f x) ∂ν) ⟦atTop⟧\n      (𝓝 (∫ x, Set.indicator ({1} : Set"
+   ],
+   [
+    85538,
+    "CategoryTheory.MorphismProperty.of_relative_map",
+    "⟨fun hf ↦ ⟦of_relative_map⟧ hf, fun hf ↦ relative_map hf⟩"
+   ],
+   [
+    175427,
+    "Algebra.FormallyEtale.iff_isSeparable",
+    "Ring.equivPi A).restrictScalars K,\n      fun I ↦ (⟦iff_isSeparable⟧ _ _).mp inferInstance⟩\n  · intro ⟨I, _,"
+   ],
+   [
+    108657,
+    "Nat.lt_of_pow_dvd_right",
+    "ht_iff]\n  refine fun h1 h2 ↦ ⟨fun h ↦ ?_, fun h ↦ ⟦lt_of_pow_dvd_right⟧ hn (Prime.one_lt pp) h1⟩\n  rcases p wit"
+   ],
+   [
+    195268,
+    "ValuativeRel.valuation",
+    " hx).mapEquiv (ValueGroupWithZero.orderMonoidIso (⟦valuation⟧ R)),\n        fun _ ↦ by simpa [← (valua"
+   ],
+   [
+    151863,
+    "Nat.setGcd_dvd_of_mem",
+    "fun _x hx ↦ Ideal.mem_span_singleton.mpr (⟦setGcd_dvd_of_mem⟧ hx)"
+   ],
+   [
+    151050,
+    "Nat.le_log_of_pow_le",
+    "p_le_iff, mem_Icc, and_imp]\n    exact fun m _ h ↦ ⟦le_log_of_pow_le⟧ this (le_of_dvd (by grind) (ordProj_dvd"
+   ],
+   [
+    144362,
+    "Real.log",
+    "a] using (integral_comp_exp_Ioi (fun x ↦ x⁻¹ • g (⟦log⟧ x)) (log a)).symm"
+   ],
+   [
+    87537,
+    "CategoryTheory.Presieve.getFunctorPushforwardStructure",
+    "fold FamilyOfElements.functorPushforward\n  rcases ⟦getFunctorPushforwardStructure⟧ (image_mem_functorPushforward G T hf) w"
+   ],
+   [
+    59779,
+    "Metric.ball",
+    "∀ z ∈ sphere (0 : E) 1, AnalyticOnNhd ℂ (gray z) (⟦ball⟧ 0 r) := by\n    refine fun z hz t ht => "
+   ],
+   [
+    49628,
+    "AlgebraicGeometry.HasRingHomProperty.comp_of_isOpenImmersion",
+    "⟨fun H i ↦ appTop P _ (⟦comp_of_isOpenImmersion⟧ P (𝒰.f i) f H), of_source_openCover 𝒰⟩"
+   ],
+   [
+    176320,
+    "FractionalIdeal.den",
+    "dule_eq_bot, eq_bot_iff]\n  intro x hx\n  suffices (⟦den⟧ I : R) • x = 0 from\n    (smul_eq_zero.m"
+   ],
+   [
+    96560,
+    "Turing.ToPartrec.stepRet",
+    "ction k generalizing v with simp only [Cont.then, ⟦stepRet⟧, *]\n  | cons₁ =>\n    rw [← stepNormal_t"
+   ],
+   [
+    78073,
+    "CategoryTheory.IsIso",
+    "⟨fun f (_ : ⟦IsIso⟧ f.hom) => inferInstance⟩"
+   ],
+   [
+    96597,
+    "Turing.TM2.stmts₁_trans",
+    "xists_imp, and_imp]\n  exact fun l ls h₂ ↦ ⟨_, ls, ⟦stmts₁_trans⟧ h₂ h₁⟩"
+   ],
+   [
+    79867,
+    "Preorder.coneOfLowerBound",
+    "⟨(conePt_mem_lowerBounds F c), fun _ k ↦ (h.lift (⟦coneOfLowerBound⟧ F k)).le⟩"
+   ],
+   [
+    58605,
+    "Filter.atTop",
+    "of_not_differentiableAt h))\n  have hdf' : ∀ᶠ x in ⟦atTop⟧, HasDerivAt f (deriv f x) x :=\n    hdf."
+   ],
+   [
+    42494,
+    "FaithfulSMul.eq_of_smul_eq_smul",
+    "(∀ m : M, aeval a p • m = 0) ↔ _\n  exact ⟨fun h ↦ ⟦eq_of_smul_eq_smul⟧ (α := M) <| by simp [h], fun h ↦ by sim"
+   ],
+   [
+    136496,
+    "RootPairing.coroot_eq_polarizationEquiv_apply_root",
+    "ic.rootForm_root_ne_zero]),\n     fun i ↦ by simp [⟦coroot_eq_polarizationEquiv_apply_root⟧]⟩\n  have : s.domRestrict P.coroot = P.P"
+   ],
+   [
+    181113,
+    "MvPolynomial.esymmAlgHom_fin_injective",
+    "by\n  use ⟦esymmAlgHom_fin_injective⟧ R le_rfl\n  rintro ⟨p, hp⟩\n  rw [← AlgHo"
+   ],
+   [
+    154801,
+    "Nat.le_one_iff_eq_zero_or_eq_one",
+    "neltm : 1 < m := by\n    contrapose! hm\n    rcases ⟦le_one_iff_eq_zero_or_eq_one⟧.mp hm with rfl | rfl <;> simp\n  rw [← e"
+   ],
+   [
+    54700,
+    "Metric.nhds_basis_closedBall",
+    "(.and ?_ ?_)\n      · rcases ((nhdsWithin_hasBasis ⟦nhds_basis_closedBall⟧ _).tendsto_iff nhds_basis_closedBall).1"
+   ],
+   [
+    181134,
+    "Finset.mem_filter",
+    " a ha ↦ esymm_mul_psum_summand_to_weight σ R k a (⟦mem_filter⟧.mp ha).left),\n    sum_filter_pairs_eq_s"
+   ],
+   [
+    207738,
+    "Sion.setOfPred_sublevelLeft_subset",
+    "by\n  set J := ⟦setOfPred_sublevelLeft_subset⟧ X Y f b b' y y'\n  -- Write `J` for `set"
+   ],
+   [
+    205752,
+    "Set.Icc",
+    " a\n  · by_cases hC : f C = f a\n    · have : ∀ x ∈ ⟦Icc⟧ a b, f x = f a := fun x hx => le_antisy"
+   ],
+   [
+    183503,
+    "Finset.univ",
+    "     Nat.pos_of_ne_zero <| fun h ↦ notMem_erase i ⟦univ⟧ <| Fin.eq_mk_iff_val_eq.2 h ▸ hi"
+   ],
+   [
+    130519,
+    "CliffordAlgebra.contractLeftAux_contractLeftAux",
+    "ne foldr'_ι_mul _ _ ?_ _ _ _\n  exact fun m x fx ↦ ⟦contractLeftAux_contractLeftAux⟧ Q d m x fx"
+   ],
+   [
+    184174,
+    "PrincipalIdealRing.factors_spec",
+    "by\n  rcases (⟦factors_spec⟧ a ha).2 with ⟨c, hc⟩\n  rw [← hc]\n  exac"
+   ],
+   [
+    146603,
+    "MeasureTheory.exists_measurable_le_lintegral_eq",
+    "by\n  rcases ⟦exists_measurable_le_lintegral_eq⟧ (join m) f with ⟨g, hgm, hgf, hfg_int⟩\n"
+   ],
+   [
+    53570,
+    "Finset.Ico",
+    " ‖p.rightInv i x n‖ := mul_comm _ _\n    _ ≤ ∑ k ∈ ⟦Ico⟧ 1 (n + 1), a ^ k * ‖p.rightInv i x k‖ :"
+   ],
+   [
+    92465,
+    "Set.union_comm",
+    "by\n  ext\n  · simp [union_comm]\n  repeat simpa [⟦union_comm⟧] using ⟨fun ⟨m, n, h⟩ ↦ ⟨n, m, M.E.unio"
+   ]
+  ],
+  "v5c|backed:H_field_label": [
+   [
+    136255,
+    "LinearIndependent",
+    "LinearIndependent R ![P.root i, P.root j] ↔\n      ⟦LinearIndependent⟧ R ![P.root i, P.root (P.chainTopIdx i j"
+   ],
+   [
+    16323,
+    "AddHom.toFun",
+    "m\n  let f : A ⊗[R] A →ₗ[R] A ⊗[R] M := lift\n    { ⟦toFun⟧ x :=\n      { toFun y := x ⊗ₜ (y • m)\n  "
+   ],
+   [
+    16323,
+    "AddHom.toFun",
+    "A →ₗ[R] A ⊗[R] M := lift\n    { toFun x :=\n      { ⟦toFun⟧ y := x ⊗ₜ (y • m)\n        map_add' := b"
+   ],
+   [
+    117486,
+    "MvPolynomial.eval",
+    "by\n    intro x\n    calc\n      eval x F = ∏ i ∈ s, ⟦eval⟧ x (1 - f i ^ (q - 1)) := eval_prod s _ "
+   ],
+   [
+    193801,
+    "LinearMap.semilinearMapClass",
+    "{ ⟦LinearMap.semilinearMapClass⟧ with map_continuous := fun f => f.conti"
+   ],
+   [
+    147649,
+    "Filter.limsup",
+    ".ofNNReal (limsup (fun i ↦ μs i F) atTop) =\n      ⟦limsup⟧ (ENNReal.ofNNReal ∘ fun i ↦ μs i F) atT"
+   ],
+   [
+    178969,
+    "CategoryTheory.Functor.obj",
+    " B\n  let F : OpenNormalSubgroup G ⥤ Type _ :=\n  { ⟦obj⟧ N := { g : G ⧸ N.1.1 // Q.under (B' N.1"
+   ],
+   [
+    51025,
+    "Fin.castSucc",
+    " have hia : (⟨i, by lia⟩ : Fin (n + 2)) ≤\n        ⟦Fin.castSucc⟧ (⟨a, by lia⟩ : Fin (n + 1)) := by\n     "
+   ],
+   [
+    86075,
+    "Equiv.toFun",
+    "small_congr\n    { ⟦toFun⟧ x := ⟨x.1.unop, x.2⟩\n      invFun x := "
+   ],
+   [
+    68289,
+    "LinearIsometryEquiv.norm_map'",
+    "ton W\n    · use { toLinearEquiv := 0,\n            ⟦norm_map'⟧ _ := by simp [Subsingleton.eq_zero (α :"
+   ],
+   [
+    179585,
+    "Algebra.algebraMapSubmonoid",
+    "bmonoid (Localization.Away x) (.powers g) =\n      ⟦algebraMapSubmonoid⟧ (Localization.Away x) (.powers (algebra"
+   ],
+   [
+    194469,
+    "Subgroup.map",
+    "V, hV⟩ := is_nonarchimedean (f ⁻¹' U) h₁\n      ⟨{ ⟦Subgroup.map⟧ f V with isOpen' := emb.isOpenMap _ V.i"
+   ],
+   [
+    175823,
+    "RingHom.ker",
+    "map (algebraMap R A)) '' s ∪ Set.range g) ≤\n      ⟦RingHom.ker⟧ (MvPolynomial.aeval (R := A) (f ∘ MvPol"
+   ],
+   [
+    77027,
+    "Iff.mp",
+    "{ ⟦mp⟧ h := by simp [← h]\n    mpr h := by simp"
+   ],
+   [
+    90641,
+    "Configuration.lineCount",
+    "Count (hf₂ l))\n      _ = ∑ p ∈ univ.map ⟨f, hf₁⟩, ⟦lineCount⟧ L p := by rw [sum_map]; dsimp\n      _ <"
+   ],
+   [
+    196883,
+    "IsDenseInducing.dense",
+    "{ isOpenEmbedding_coe with ⟦dense⟧ := denseRange_coe }"
+   ],
+   [
+    81328,
+    "CategoryTheory.Limits.cokernel.desc",
+    "okernel.π (coprod.desc f g) ≫\n                    ⟦cokernel.desc⟧ (coprod.desc f g) (b ≫ PushoutCocone.in"
+   ],
+   [
+    196883,
+    "OnePoint.isOpenEmbedding_coe",
+    "{ ⟦isOpenEmbedding_coe⟧ with dense := denseRange_coe }"
+   ],
+   [
+    74539,
+    "CategoryTheory.Limits.PreservesColimitsOfShape.preservesColimit",
+    "{ preservesFiniteColimits I := { ⟦preservesColimit⟧ {G} := {\n    preserves {c} hc := by\n   "
+   ],
+   [
+    88147,
+    "CategoryTheory.Presheaf.imageSieve",
+    "s) fun _ _ h => imageSieve f₁ h.choose) ≤\n        ⟦imageSieve⟧ (f₁ ≫ f₂) s := by\n      rintro V i ⟨W, "
+   ],
+   [
+    155949,
+    "MeasureTheory.MeasureSpace.volume",
+    "c (0 : ℤ) b, B a b) ≤ ∑ a ∈ Finset.Icc (0 : ℤ) b, ⟦volume⟧ (B a b) :=\n        measure_biUnion_fins"
+   ],
+   [
+    50951,
+    "AlgebraicGeometry.Spec.map",
+    " _\n  have he₁ : e₁.hom ≫ pullback.fst _ _ =\n      ⟦Spec.map⟧ (CommRingCat.ofHom Algebra.TensorProduc"
+   ],
+   [
+    125623,
+    "Fintype.card",
+    "d α / Fintype.card (stabilizer α (φ ω)) =\n        ⟦Fintype.card⟧ (α ⧸ stabilizer α (φ ω)) := by\n      in"
+   ],
+   [
+    136248,
+    "OrderIso.addRight",
+    "| P.root k - z • P.root i ∈ range P.root} =\n      ⟦OrderIso.addRight⟧ 1 '' {n | P.root j - n • P.root i ∈ ran"
+   ],
+   [
+    155495,
+    "Module.finrank",
+    "p (algebraMap R S) p)).toFinset.attach,\n          ⟦finrank⟧ (R ⧸ p) (S ⧸ (P : Ideal S) ^ e P) := ?_"
+   ],
+   [
+    185073,
+    "AlgHom.commutes'",
+    "lySmooth.lift I ⟨2, e⟩ (f.restrictScalars R) with ⟦commutes'⟧ := ?_ }\n    intro r\n    change\n      (R"
+   ],
+   [
+    30647,
+    "IsNilpotent",
+    "L' := (toEnd R L M).range\n  replace h : ∀ y : L', ⟦IsNilpotent⟧ (y : Module.End R M) := by\n    rintro ⟨"
+   ],
+   [
+    159441,
+    "Filter.HasCountableBasis.countable",
+    "{ atTop_basis with ⟦countable⟧ := to_countable _ }"
+   ],
+   [
+    146147,
+    "MeasureTheory.Measure.dirac",
+    "indicator s 1 i := tsum_subtype s 1\n    _ ≤ ∑' i, ⟦dirac⟧ i s := ENNReal.tsum_le_tsum fun _ => le"
+   ],
+   [
+    185138,
+    "LinearMap.id",
+    "calars P.Ring).comp (mapTen.comp cottoTen)) =\n    ⟦LinearMap.id⟧ := by\n    rw [← comm, ← LinearMap.comp_"
+   ],
+   [
+    207830,
+    "ContinuousMapClass.map_continuous",
+    "{ ‹SpectralMapClass F α β› with ⟦map_continuous⟧ := fun f => (map_spectral f).continuous"
+   ],
+   [
+    116657,
+    "Fintype",
+    "(MulAction.orbitRel (zpowers g) (G ⧸ H))) :\n      ⟦Fintype⟧ (MulAction.orbit (zpowers g) q.out) := "
+   ],
+   [
+    142758,
+    "Filter.Tendsto",
+    "sf, ht_sf⟩ :\n    ∃ t : ℕ → SimpleFunc ι ι, ∀ j x, ⟦Tendsto⟧ (fun n => u (t n j) x) atTop (𝓝 <| u j "
+   ],
+   [
+    178162,
+    "Ideal.IsPrime",
+    "fl, hn⟩\n    replace hp : IsPrime (f i) ∧ ∀ x ∈ t, ⟦IsPrime⟧ (f x) := (t.forall_mem_insert _ _).1 hp"
+   ],
+   [
+    168653,
+    "AddHom.toFun",
+    "h.of_isGaussianProcess fun s ↦ ⟨{f s},\n    { ⟦toFun⟧ x := x ⟨f s, by simp⟩\n      map_add' :="
+   ],
+   [
+    56190,
+    "HasFDerivAt",
+    ") a\n    have A : ∀ q₀ : P × G, q₀.1 ∈ s →\n        ⟦HasFDerivAt⟧ (fun q : P × G => (f ⋆[L, μ] g q.1) q.2"
+   ],
+   [
+    141266,
+    "Metric.ball",
+    " ⋃ x ∈ T, ball (f' (x : E)) (r (f' x)) = ⋃ x : s, ⟦ball⟧ (f' x) (r (f' x)) :=\n    TopologicalSpa"
+   ],
+   [
+    208819,
+    "Pi.topologicalSpace",
+    "₂ := fun i ↦ (u i).toTopologicalSpace) ≤\n         ⟦Pi.topologicalSpace⟧ (t₂ := fun _ ↦ t) :=\n    iInf_mono fun "
+   ],
+   [
+    60947,
+    "Sbtw",
+    "e h' : Sbtw R (s.points i) p (s.points j) ↔\n      ⟦Sbtw⟧ R (s.points (min i j)) p (s.points (max"
+   ],
+   [
+    77028,
+    "Iff.mp",
+    "{ ⟦mp⟧ h := by simp [← h]\n    mpr h := by simp"
+   ],
+   [
+    83781,
+    "CategoryTheory.Limits.HasLimit",
+    "letI : ∀ (X Y : C), ⟦Limits.HasLimit⟧ (Limits.pair X Y) := fun _ _ =>\n    .mk"
+   ],
+   [
+    137698,
+    "LinearMap.ker",
+    " (map (AlgHom.id R A) g)).restrictScalars R =\n    ⟦LinearMap.ker⟧ (LinearMap.lTensor A (AlgHom.toLinearMa"
+   ],
+   [
+    152362,
+    "deriv",
+    "  have H : deriv (LFunctionTrivChar₁ n) s =\n      ⟦deriv⟧ (fun w ↦ (w - 1) * LFunctionTrivChar n "
+   ],
+   [
+    52924,
+    "OrderHom.toFun",
+    "ff] at hx\n    let φ : Fin (k + 1) →o S :=\n      { ⟦toFun⟧ i := ⟨x i, hx i⟩\n        monotone' := ("
+   ],
+   [
+    196932,
+    "IsDenseEmbedding.injective",
+    "logicalSpace α := ⊥\n  { isDenseInducing_pure with ⟦injective⟧ := Ultrafilter.pure_injective }"
+   ],
+   [
+    199560,
+    "eVariationOn",
+    "nge n, δ := by simp\n    _ ≤ ∑ i ∈ Finset.range n, ⟦eVariationOn⟧ f (s ∩ Icc (v i) (v (i + 1))) := by\n   "
+   ],
+   [
+    86760,
+    "CategoryTheory.NatTrans.app",
+    "rdinalLT_arrow hA)\n    exact ⟨Cocone.mk j\n      { ⟦app⟧ a := homOfLE (hj a)\n        naturality "
+   ],
+   [
+    176590,
+    "Nat.card",
+    " (algebraMap R (Localization.AtPrime Q))) =\n      ⟦Nat.card⟧ (R ⧸ Q.under R) := by\n    congr 2\n    r"
+   ],
+   [
+    168028,
+    "Std.Refl.refl",
+    " a b : ∀ i, α i => ∀ i, r i (a i) (b i)) :=\n    { ⟦refl⟧ a i := refl (a i)\n      trans a b c hab"
+   ],
+   [
+    142373,
+    "MeasureTheory.eLpNorm",
+    " approxOn f fmeas s y₀ h₀ n x - y₀) p μ ≤\n        ⟦eLpNorm⟧ (fun x => ‖f x - y₀‖ + ‖f x - y₀‖) p μ "
+   ],
+   [
+    88011,
+    "Subtype",
+    "rrows.Compatible ((Over.map p).op ⋙ P) f) ≃\n      ⟦Subtype⟧ (Arrows.Compatible P (fun i ↦ (Over.map"
+   ],
+   [
+    175488,
+    "Polynomial.aeval",
+    "lgHom R _ S')).comp (AdjoinRoot.mkₐ P.f)) =\n      ⟦aeval⟧ P.x := by ext; simp [e, StandardEtalePa"
+   ],
+   [
+    166157,
+    "Std.Trichotomous.trichotomous",
+    "{ ⟦trichotomous⟧ a b hab hba := by\n      by_contra! h\n  "
+   ],
+   [
+    74539,
+    "CategoryTheory.Limits.PreservesFiniteColimits.preservesFiniteColimits",
+    "{ ⟦preservesFiniteColimits⟧ I := { preservesColimit {G} := {\n    pr"
+   ],
+   [
+    168245,
+    "AddHom.toFun",
+    "imp; ring }, by simp⟩\n    · exact ⟨{t},\n        { ⟦toFun⟧ x := x ⟨t, by simp⟩\n          map_add' "
+   ],
+   [
+    199203,
+    "Equiv.toFun",
+    "prop), hfU.preimage continuous_subtype_val,\n    { ⟦toFun⟧ e := (⟨⟨(H ⟨e, e.2⟩).1, hH _ ▸ e.1.2⟩, "
+   ],
+   [
+    89588,
+    "CategoryTheory.NatTrans.CommShift.shift_comm",
+    "Equivalence.CommShift.mk'' _ _\n    { ⟦shift_comm⟧ n := by\n        ext X\n        simp [Fun"
+   ],
+   [
+    147810,
+    "MeasureTheory.Measure.sum",
+    "by\n  have : μ.prod ν =\n      ⟦Measure.sum⟧ (fun (p : ℕ × ℕ) ↦ (sfiniteSeq μ p.1).p"
+   ],
+   [
+    146996,
+    "ENNReal.ofReal",
+    "Real ((g - f) y)) =ᵐ[μ.restrict s] fun y =>\n      ⟦ENNReal.ofReal⟧ ((AEMeasurable.mk g hg - AEMeasurable.m"
+   ],
+   [
+    84396,
+    "CategoryTheory.NatTrans.app",
+    "(C ⊛⥤ V)).functor (νNatTrans C V)\n    F.functor { ⟦app⟧ _ := φ } default"
+   ]
+  ],
+  "v5c|unbacked:A_pattern_rfl": [
+   [
+    80480,
+    "rfl",
+    "l⟩\n    · intro i j ⟨x, hx⟩ ⟨y, hy⟩ h\n      obtain ⟦rfl⟧ : x = y := by simpa using h\n      exact"
+   ],
+   [
+    126716,
+    "rfl",
+    "w [sup_le_iff]\n    constructor\n    · rintro - ⟨a, ⟦rfl⟧⟩\n      exact ⟨(a, 1), by rw [noncommCop"
+   ],
+   [
+    92638,
+    "rfl",
+    "  exact Nat.le_of_lt_succ hn\n  obtain ⟨v, p₁, p₂, ⟦rfl⟧, rfl⟩ := p.exists_eq_comp_of_le_length "
+   ],
+   [
+    135882,
+    "rfl",
+    "exact fun hN ↦ ⟨Q.lift N hN, rfl⟩\n  · rintro ⟨Q', ⟦rfl⟧⟩ m hm\n    simp [radical, (Submodule.Quo"
+   ],
+   [
+    124446,
+    "rfl",
+    ", fun q ↦ ⟨⟨f q, q, rfl⟩, hf q⟩⟩\n  rintro ⟨-, q₁, ⟦rfl⟧⟩ ⟨-, q₂, rfl⟩ h\n  exact Subtype.ext <| "
+   ],
+   [
+    177459,
+    "rfl",
+    "_prime_of_isIntegral_of_isPrime _ _ hQp'\n  obtain ⟦rfl⟧ : Q' = q := hq.le ⟨hQ', ⟨hQ'p.symm⟩⟩\n  "
+   ],
+   [
+    132556,
+    "rfl",
+    "memJ.mp (supp_f hx)).resolve_left ?_\n      rintro ⟦rfl⟧\n      exact (Finsupp.mem_support_iff.mp"
+   ],
+   [
+    27863,
+    "rfl",
+    ".le.dest hi\n    exact h k _ rfl\n  · rintro h i i' ⟦rfl⟧\n    exact h _ (by dsimp; lia)"
+   ],
+   [
+    196012,
+    "rfl",
+    "S ∈ T0, Set.Nonempty S := by\n    rintro S ⟨S, hS, ⟦rfl⟧⟩\n    exact ⟨F, hS⟩\n  -- Every element o"
+   ],
+   [
+    63132,
+    "rfl",
+    "un w : A.range => ‖y - w‖) := ⟨0, by rintro - ⟨_, ⟦rfl⟧⟩; positivity⟩\n  rw [← A.norm_eq_iInf_ra"
+   ],
+   [
+    42952,
+    "rfl",
+    "≠ 0 := hp.ne_zero\n  have hp1 : p ≠ 1 := by rintro ⟦rfl⟧; rw [natDegree_one] at hp2; cases hp2\n "
+   ],
+   [
+    115146,
+    "rfl",
+    "=> ⟨?_, fun ⟨t, ⟨i, hi⟩, ht⟩ ↦ ?_⟩\n  · rintro ⟨x, ⟦rfl⟧⟩\n    exact mem_iUnion_of_mem (hs.index "
+   ],
+   [
+    146633,
+    "rfl",
+    "1t hg₂\n  rcases this with ⟨_, ⟨g₃, rfl⟩, A, ⟨hg₃, ⟦rfl⟧⟩, h2V⟩; rw [mem_preimage, ← mul_assoc] "
+   ],
+   [
+    196458,
+    "rfl",
+    " apply le_antisymm\n  · rintro x ⟨_, ⟨s, rfl⟩, _, ⟨⟦rfl⟧ : _ = U, rfl⟩, hx : f x ∈ s⟩; exact hx\n"
+   ],
+   [
+    105203,
+    "rfl",
+    "h₂ => by\n        rcases mem_map.1 h₁ with ⟨b₁, _, ⟦rfl⟧⟩\n        rcases mem_map.1 h₂ with ⟨b₂, "
+   ],
+   [
+    91732,
+    "rfl",
+    "iff] at hP\n    use n\n    rintro x ⟨Y, ⟨hY, -, -⟩, ⟦rfl⟧⟩\n    obtain ⟨n₀, heq, hle⟩ := hP Y hY\n "
+   ],
+   [
+    95383,
+    "rfl",
+    " Sym2.eq, Sym2.rel_iff'] at h''\n          obtain ⟨⟦rfl⟧, rfl⟩ | ⟨rfl, rfl⟩ := h''\n          · e"
+   ],
+   [
+    207880,
+    "rfl",
+    "edEmbedding' f ⟨e, he.continuous⟩ he with ⟨g, hg, ⟦rfl⟧⟩\n  exact ⟨g, hg, rfl⟩"
+   ],
+   [
+    100819,
+    "rfl",
+    "⟨by rintro _ _ _ ⟨s, ⟦rfl⟧⟩ t ht; exact ⟨⟨t, Multiset.nodup_of_le "
+   ],
+   [
+    119103,
+    "rfl",
+    "le_of_isSeparable, mem_bot] at hx'\n    obtain ⟨y, ⟦rfl⟧⟩ := hx'\n    exact y.2\n  · rintro _ ⟨y, "
+   ],
+   [
+    115555,
+    "rfl",
+    ", b, c, rfl, rfl, rfl, hc⟩)\n  · rintro (⟨a, b, c, ⟦rfl⟧, rfl, rfl, hc⟩ | ⟨a, b, c, rfl, rfl, rf"
+   ],
+   [
+    26080,
+    "rfl",
+    "⟩ := he\n      obtain ⟨d2, hd2, _, ⟨c2, hc2, rfl⟩, ⟦rfl⟧⟩ := hf\n      by_cases! h12 : c1 ≠ 1 ∨ d"
+   ],
+   [
+    175220,
+    "rfl",
+    "odule.mem_comap] at this\n      obtain ⟨_, ⟨y, hy, ⟦rfl⟧⟩, hy' : x * algebraMap R K y = algebraM"
+   ],
+   [
+    149743,
+    "rfl",
+    "by\n  rcases hs with ⟨a, t, ht, _, ⟦rfl⟧⟩\n  exact ⟨a, t, ht, rfl⟩"
+   ],
+   [
+    156474,
+    "rfl",
+    "    refine ⟨?_, ?_⟩\n    · rintro _ ⟨_, ⟨⟨_, _, _, ⟦rfl⟧⟩, hs⟩, rfl⟩\n      exact hs i\n    · refi"
+   ],
+   [
+    78576,
+    "rfl",
+    " ⟨X₁, b, rfl⟩ := g.mk_surjective\n  obtain ⟨a, ha, ⟦rfl⟧⟩ := CostructuredArrow.homMk_surjective "
+   ],
+   [
+    177377,
+    "rfl",
+    "by\n  apply le_antisymm\n  · intro x hx; obtain ⟨x, ⟦rfl⟧⟩ := Ideal.Quotient.mk_surjective x; exa"
+   ],
+   [
+    177398,
+    "rfl",
+    " := Ideal.toCotangent_surjective _ x\n  obtain ⟨y, ⟦rfl⟧⟩ := I.map_includeRight_eq.le hx\n  obtai"
+   ],
+   [
+    207628,
+    "rfl",
+    "structor; intro U x hx; rcases hb hx with ⟨_, ⟨i, ⟦rfl⟧⟩, hx, hi⟩\n  exact ⟨B.obj i, ⟨⟨hi⟩⟩, ⟨⟨i"
+   ],
+   [
+    201970,
+    "rfl",
+    "  rcases hf.clusterPt_of_mapClusterPt hy with ⟨x, ⟦rfl⟧, hx⟩\n  use x, rfl"
+   ],
+   [
+    149749,
+    "rfl",
+    "by\n  rcases hs₁ with ⟨S₁, hS₁, hS₁', ⟦rfl⟧⟩\n  rcases hs₂ with ⟨S₂, hS₂, hS₂', rfl⟩"
+   ],
+   [
+    61813,
+    "rfl",
+    "fl⟩, z, hz, a₂, b₂, ha₂, hb₂, hab₂, rfl⟩\n  obtain ⟦rfl⟧ | hb₂ := hb₂.eq_or_lt\n  · refine ⟨x, hx"
+   ],
+   [
+    101991,
+    "rfl",
+    "constructor\n  · rintro ⟨has, hat, hst⟩\n    obtain ⟦rfl⟧ :=\n      (hs.min_le hns has).eq_of_not_"
+   ],
+   [
+    61964,
+    "rfl",
+    "a, hab, one_smul, zero_smul, add_zero]\n  · rintro ⟦rfl⟧\n    rw [← zero_add b, hab, one_smul, ze"
+   ],
+   [
+    32374,
+    "rfl",
+    "by\n  rintro - ⟨a, ha, r, ⟦rfl⟧⟩\n  refine ⟨x • a, h ⟨a, ha, rfl⟩, x * r"
+   ],
+   [
+    39355,
+    "rfl",
+    "y_of_ne_of_ne hx.1 (σ.injective.ne _)]\n    rintro ⟦rfl⟧\n    exact has hx.2"
+   ],
+   [
+    19420,
+    "rfl",
+    " [Prod.ext_iff, Prod.ext_iff] at h\n  obtain ⟨rfl, ⟦rfl⟧, rfl⟩ := h\n  exact ⟨U, a, x₁, x₂, rfl, "
+   ],
+   [
+    107481,
+    "rfl",
+    " m from hc.symm ▸ Nat.succ_pos _)\n    obtain ⟨m', ⟦rfl⟧⟩ := exists_cons_of_mem hb\n    refine re"
+   ],
+   [
+    20449,
+    "rfl",
+    "by\n  obtain ⟨z, ⟦rfl⟧⟩ := Ideal.Quotient.mk_surjective z\n  re"
+   ],
+   [
+    27953,
+    "rfl",
+    "ry.quotient C c').map_surjective φ\n    obtain ⟨φ, ⟦rfl⟧⟩ := (e.extendFunctor C).map_surjective "
+   ],
+   [
+    173601,
+    "rfl",
+    "o : Option ι => o.elim a x := by\n    rintro x ⟨y, ⟦rfl⟧⟩\n    exact ⟨some y, rfl⟩\n  have h₂ : ra"
+   ],
+   [
+    87772,
+    "rfl",
+    " exact (h₂ R).1 (h _ ⟨R, rfl⟩)\n  · rintro h _ ⟨R, ⟦rfl⟧⟩\n    exact (h₂ R).2 (h _ ⟨R, rfl⟩)"
+   ],
+   [
+    196121,
+    "rfl",
+    "se false, ?_⟩, ?_⟩\n    · rcases a with ⟨_, y, hy, ⟦rfl⟧⟩\n      exact ⟨y, hy, rfl⟩\n    · ext i\n "
+   ],
+   [
+    59404,
+    "rfl",
+    "rfl⟩\n  rcases linear_isometry_complex li with ⟨a, ⟦rfl⟧ | rfl⟩\n  -- let rot := c • (a : ℂ) • Co"
+   ],
+   [
+    157888,
+    "rfl",
+    "a)\n  refine le_iInf fun b => ?_\n  obtain ⟨h, rfl, ⟦rfl⟧⟩ := ha b\n  exact iInf_le _ _"
+   ],
+   [
+    145286,
+    "rfl",
+    "\n      simp_rw [SimpleFunc.mem_range]; rintro ⟨z, ⟦rfl⟧⟩; exact ⟨(x, z), rfl⟩\n    simp_rw [Simp"
+   ],
+   [
+    106801,
+    "rfl",
+    "]\n  | cons y s ih =>\n    obtain ⟨b, bs, hb1, hb2, ⟦rfl⟧⟩ := rel_cons_left.mp h\n    rw [countP_c"
+   ],
+   [
+    189547,
+    "rfl",
+    "    · exact Or.inr ⟨b, rfl⟩\n  · rintro (ho₂ | ⟨a, ⟦rfl⟧⟩)\n    · exact isPrincipal_mul_of_le_two"
+   ],
+   [
+    207376,
+    "rfl",
+    "su⟩\n    rcases hS hUS with ⟨U, hU, rfl⟩ | ⟨U, hU, ⟦rfl⟧⟩\n    · /- If `K \\ ⋃ Uⱼ ⊆ U`, then every"
+   ],
+   [
+    151125,
+    "rfl",
+    "rw [mem_nonZeroDivisors_iff_ne_zero]\n      rintro ⟦rfl⟧\n      rw [Ideal.zero_eq_bot, Ideal.mul_"
+   ],
+   [
+    108884,
+    "rfl",
+    "ndGreatest_zero, and_iff_left_iff_imp]\n    rintro ⟦rfl⟧\n    exact ⟨fun h ↦ (h rfl).elim, fun n "
+   ],
+   [
+    105053,
+    "rfl",
+    " H).1 _ (mem_cons.2 (Or.inl rfl)) _ h₂ _ h₁ with ⟨⟦rfl⟧, rfl⟩\n      exact Perm.refl _\n  | trans"
+   ],
+   [
+    159464,
+    "rfl",
+    "⟩\n  · rw [le_generate_iff]\n    rintro - ⟨x, -, -, ⟦rfl⟧⟩\n    rcases hs x with ⟨y, ys, hy⟩\n    h"
+   ],
+   [
+    180288,
+    "rfl",
+    "algebraMap _ _ _ = _⟩ := hx\n  obtain ⟨⟨_, a, ha₁, ⟦rfl⟧⟩, ha₂⟩ :=\n    (IsLocalization.eq_iff_ex"
+   ],
+   [
+    152586,
+    "rfl",
+    "e_eq, Set.mem_ofPred_eq] at hs\n    rcases hs with ⟦rfl⟧ | hs\n    · simp only [ne_eq, Set.mem_of"
+   ],
+   [
+    82559,
+    "rfl",
+    "by\n  obtain ⟨⟨i⟩, y, ⟦rfl⟧⟩ := hc.ι_jointly_surjective x\n  exact ⟨"
+   ],
+   [
+    33939,
+    "rfl",
+    "y\n  classical\n  ext d\n  rcases eq_or_ne d d₀ with ⟦rfl⟧ | hd\n  · rw [coeff_monomial, if_pos rfl"
+   ],
+   [
+    146838,
+    "rfl",
+    "1 : IsPiSystem π := by\n    rintro - ⟨-, ⟨s₁, hs₁, ⟦rfl⟧⟩, -, ⟨t₁, ht₁, rfl⟩, rfl⟩ -\n      ⟨-, ⟨"
+   ],
+   [
+    94074,
+    "rfl",
+    "by\n  rintro h\n  obtain ⟨K, _, ⟦rfl⟧⟩ := exists_subset_card_eq hn\n  obtain ⟨"
+   ],
+   [
+    180453,
+    "rfl",
+    "y]\n  · rintro ⟨s, hs⟩\n    obtain ⟨⟨x, _, m₁, hm₁, ⟦rfl⟧⟩, e⟩ := IsLocalization.surj (Algebra.al"
+   ]
+  ],
+  "v5c|backed:B_local_stmt": [
+   [
+    86764,
+    "CategoryTheory.Limits.Cocone.ι",
+    " i).pt\n        ι.app X i := (c i).ι.app X\n        ⟦ι⟧.naturality {X Y} f := by\n          ext "
+   ],
+   [
+    205898,
+    "WithTop.untop",
+    "by\n  have : Nonempty ι := ⟨⟦untop⟧ a.1 a.2⟩\n  simp only [← untopA_eq_untop"
+   ],
+   [
+    177432,
+    "Polynomial.C",
+    "ective_iff_ker_eq_bot (Ideal.Quotient.mk (P.comap ⟦C⟧))).mpr ?_)\n  rw [mk_ker]\n  exact (Submo"
+   ],
+   [
+    177578,
+    "Ideal.span",
+    "ight_le_one_of_isPrincipal_of_mem_minimalPrimes ((⟦span⟧ {x}).map f) (p.map f) ⟨⟨this,\n    map_m"
+   ],
+   [
+    141310,
+    "Set.Ioo",
+    "b = ∅ by grind]⟩\n    have : f '' (Icc a b) \\ f '' ⟦Ioo⟧ a b ⊆ {f a, f b} := by grind\n    apply "
+   ],
+   [
+    87513,
+    "Opposite.op",
+    "  have : PreservesLimit (Discrete.functor fun i ↦ ⟦op⟧ (E.toPreOneHypercover.Y' i)) F := by\n  "
+   ],
+   [
+    146427,
+    "Metric.closedBall",
+    ", μ (closedBall x ((2 : ℝ) ^ n * ε)) ≤ C ^ n * μ (⟦closedBall⟧ x ε) by\n    rcases pow_unbounded_of_one"
+   ],
+   [
+    151679,
+    "Complex.log",
+    "by\n  have hg : DifferentiableAt ℂ (fun z ↦ ⟦log⟧ (1 - z)) 0 := by\n    have : 1 - 0 ∈ sli"
+   ],
+   [
+    171699,
+    "Min.min",
+    " x : s => (x : Set.Iic i × Ω).snd) ⁻¹' {ω | τ ω ≤ ⟦min⟧ i j} := by\n        ext1 ω\n        simp "
+   ],
+   [
+    152098,
+    "MvPolynomial.constantCoeff",
+    "fun v ↦ Finite.ciSup_mono fun j ↦ ?_\n    rw [show ⟦constantCoeff⟧ (p j) = coeff 0 (p j) from rfl]\n    rca"
+   ],
+   [
+    135163,
+    "Algebra.algebraMap",
+    "ualBasis.map p.toPerfPair.symm).toMatrix b i j ∈ (⟦algebraMap⟧ K L).fieldRange := by\n    simp only [Ba"
+   ],
+   [
+    140383,
+    "MeasureTheory.MeasureSpace.volume",
+    "Preserving_arrowProdEquivProdArrow α β γ (fun _ ↦ ⟦volume⟧) (fun _ ↦ volume)"
+   ],
+   [
+    153916,
+    "NumberField.mixedEmbedding.realSpace",
+    "by\n  let A : AffineSubspace ℝ (⟦realSpace⟧ K) :=\n    Submodule.toAffineSubspace (S"
+   ],
+   [
+    117978,
+    "AdjoinRoot.root",
+    "aeval (root p) g⟯ (root p))\n    · have : K⟮aeval (⟦root⟧ p) g⟯⟮root p⟯ = ⊤ := by\n        apply r"
+   ],
+   [
+    151955,
+    "ZetaAsymptotics.term",
+    "rover-community/mathlib4/pull/11185?\n  simp only [⟦term⟧, intervalIntegral.integral_of_le (by li"
+   ],
+   [
+    53757,
+    "Insert.insert",
+    "\n    refine ⟨g', ?_, ?_, ?_⟩\n    · have : x ∈ u ∩ ⟦insert⟧ x s := ⟨xu, by simp⟩\n      simpa [g', x"
+   ],
+   [
+    54672,
+    "BoxIntegral.Box.mk'",
+    "by\n  rw [⟦mk'⟧]; split_ifs with h\n  · exact coe_eq_pi "
+   ],
+   [
+    41151,
+    "Polynomial.X",
+    "pow_one (⟦X⟧ : R[X]) ▸ isRegular_X_pow 1"
+   ],
+   [
+    69236,
+    "Real.log",
+    "by\n  rw [← circleIntegrable_def fun z ↦ ⟦log⟧ ‖p.eval z‖]\n  exact (analyticOnNhd_id.a"
+   ],
+   [
+    145073,
+    "MeasureTheory.Integrable",
+    "by\n  simp [⟦Integrable⟧, h1f, hasFiniteIntegral_prod_iff', h1f."
+   ],
+   [
+    144766,
+    "Set.Ioi",
+    "easurable G ∧ 0 ≤ G\n      ∧ g =ᵐ[volume.restrict (⟦Ioi⟧ 0)] G := by\n    refine AEMeasurable.exi"
+   ],
+   [
+    62698,
+    "Inner.inner",
+    "eq, ← fourier_evalCLM_eq]\n  congr\n  ext\n  have : (⟦inner⟧ ℝ · m).HasTemperateGrowth := ((innerSL "
+   ],
+   [
+    169468,
+    "Finset.restrict",
+    "filter_upwards [h] with ω hω\n  ext t\n  simp only [⟦restrict⟧, incrementsToRestrict, ContinuousLinear"
+   ],
+   [
+    102458,
+    "Finsupp.mapDomain",
+    " v₁ v₂ eq\n  ext a\n  have : mapDomain f v₁ (f a) = ⟦mapDomain⟧ f v₂ (f a) := by rw [eq]\n  rwa [mapDoma"
+   ],
+   [
+    144335,
+    "Set.Ioi",
+    "e : IntegrableAtFilter (F ∘ f) atTop := by exact ⟨⟦Ioi⟧ a, Ioi_mem_atTop _, Fint⟩\n    apply Int"
+   ],
+   [
+    174833,
+    "IsDedekindDomain.HeightOneSpectrum",
+    "Spectrum R | v.maxPowDividing I ≠ 1} ⊆\n      {v : ⟦HeightOneSpectrum⟧ R |\n        ((Associates.mk v.asIdeal)."
+   ],
+   [
+    54700,
+    "BoxIntegral.Box",
+    "d x ⟨hx, hxs⟩).continuousWithinAt]\n  set fI : ℝ → ⟦Box⟧ (Fin n) → E := fun y J =>\n    integral."
+   ],
+   [
+    163636,
+    "Set.mem_Ioo",
+    "ts_between ha.1 with ⟨b, hb₁, hb₂⟩\n    exact ⟨⟨b, ⟦mem_Ioo⟧.mpr ⟨hb₁, hb₂.trans ha.2⟩⟩, hb₂⟩⟩"
+   ],
+   [
+    145039,
+    "Module.finrank",
+    "y)] at this\n    calc\n      δ ^ finrank ℝ F * (c ^ ⟦finrank⟧ ℝ F * φ (c • x))\n      _ ≤ ‖x‖ ^ finran"
+   ],
+   [
+    164823,
+    "Order.coheight",
+    "by\n  rw [⟦coheight⟧, ← krullDim_orderDual, Order.krullDim_e"
+   ],
+   [
+    80069,
+    "CategoryTheory.Limits.colim",
+    "sOfShape_of_evaluation _ _ (fun d =>\n    let i : (⟦colim⟧ : (K ⥤ D ⥤ C) ⥤ _) ⋙ (evaluation D C).o"
+   ],
+   [
+    196164,
+    "Profinite.NobelingProof.π",
+    "intro m hm\n  have hsm := (LinearMap.mulLeft ℤ (e (⟦π⟧ C (· ∈ s)) a)).map_smul\n  dsimp at hsm\n"
+   ],
+   [
+    147141,
+    "MeasureTheory.llr",
+    "oReal_zero, log_zero, exp_zero, ite_true]\n  · rw [⟦llr⟧, exp_log, if_neg h_zero]\n    exact ENNR"
+   ],
+   [
+    85216,
+    "CategoryTheory.IsIso",
+    "by simpa using (inferInstance : ⟦IsIso⟧ (inv f ≫ (f ≫ g)))"
+   ],
+   [
+    171530,
+    "MeasureTheory.hittingBtwn",
+    "_or_gt]\n  have h₂ : ⋃ i > n, {x | τ x = i} ∩ {x | ⟦hittingBtwn⟧ u s i N x ≤ n} = ∅ := by\n    ext x\n    "
+   ],
+   [
+    61209,
+    "Set.Ioo",
+    " hwy⟩, hw⟩\n    obtain ⟨a, ⟨hxa, haw⟩, ha⟩ : ∃ a ∈ ⟦Ioo⟧ x w, deriv f a < (f w - f x) / (w - x) "
+   ],
+   [
+    58591,
+    "Set.Iio",
+    "by\n  have hdf : ∀ x ∈ ⟦Iio⟧ a, DifferentiableAt ℝ f x := fun x hx ="
+   ],
+   [
+    49096,
+    "AlgebraicGeometry.IsAffine",
+    "dsimp at H\n    have : IsAffine _ := hU\n    have : ⟦IsAffine⟧ _ := hV\n    let g : pullback U.ι V.ι ⟶ "
+   ],
+   [
+    69031,
+    "Set.Ioc",
+    " (-t)) := by\n    intro t ht\n    replace ht : -t ∈ ⟦Ioc⟧ a b := by\n      push _ ∈ _ at ht ⊢\n    "
+   ],
+   [
+    180878,
+    "MvPolynomial.monomial",
+    "let d₀ := d.erase i\n  let φ : MvPolynomial n R := ⟦monomial⟧ d₀ (f.coeff d)\n  let ψ : MvPolynomial n"
+   ],
+   [
+    42312,
+    "Polynomial.X",
+    "by\n  rw [← pow_one ⟦X⟧, homogenize_X_pow, pow_one]\n  rwa [Nat."
+   ],
+   [
+    170505,
+    "ProbabilityTheory.Kernel.traj",
+    " · apply ae_of_ae_map (p := fun x ↦ Integrable f (⟦traj⟧ κ b x))\n    · fun_prop\n    · convert! i"
+   ],
+   [
+    199573,
+    "Set.Icc",
+    "by\n  have : (fun y ↦ eVariationOn f (s ∩ ⟦Icc⟧ x y)) =\n      (fun y ↦ eVariationOn (f "
+   ],
+   [
+    177999,
+    "Submodule.subset_span",
+    "ntro ⟨s, hs, t, ht, rfl⟩\n    exact smul_mem_smul (⟦subset_span⟧ hs) (subset_span ht)"
+   ],
+   [
+    168430,
+    "MeasureTheory.pdf",
+    "   (μ.prod ν).withDensity fun z ↦ pdf X ℙ μ z.1 * ⟦pdf⟧ Y ℙ ν z.2 :=\n    prod_eq fun s t hs ht "
+   ],
+   [
+    205754,
+    "Set.Ioo",
+    ", hc, hfc⟩ : ∃ c ∈ Ioo a b, IsExtrOn (extendFrom (⟦Ioo⟧ a b) f) (Icc a b) c :=\n    exists_Ioo_e"
+   ],
+   [
+    140977,
+    "MeasureTheory.condExpL2",
+    "2.symm\n  have hg_eq_restrict : g =ᵐ[μ.restrict s] ⟦condExpL2⟧ ℝ ℝ hm f := ae_restrict_of_ae hg_eq\n  h"
+   ],
+   [
+    46700,
+    "SymAlg.unsym",
+    "⟦unsym⟧.surjective"
+   ],
+   [
+    69614,
+    "RCLike.I",
+    "t, eq_comm]\n  split_ifs with h\n  · simp\n  have : (⟦I⟧ : 𝕜) = 0 := by grind [I_eq_zero_or_im_I"
+   ],
+   [
+    173680,
+    "MvPolynomial.X",
+    "by\n  set x := fun i ↦ Polynomial.aeval (⟦X⟧ i : MvPolynomial ι R) (f i)\n  refine al"
+   ],
+   [
+    58589,
+    "Set.Ioo",
+    "bleAt (Ioo_mem_nhds hx.1 hx.2)\n  have hdg : ∀ x ∈ ⟦Ioo⟧ a b, DifferentiableAt ℝ g x := fun x hx"
+   ],
+   [
+    58849,
+    "MeasureTheory.Measure.rnDeriv",
+    "un y => (f y - f x) / (y - x)) (𝓝[>] x)\n      (𝓝 (⟦rnDeriv⟧ hf.stieltjesFunction.measure volume x)."
+   ],
+   [
+    140402,
+    "MeasureTheory.MeasureSpace.volume",
+    "measurePreserving_piFinsetUnion h (fun _ ↦ ⟦volume⟧)"
+   ],
+   [
+    135163,
+    "Algebra.algebraMap",
+    " simp [bM, bN]\n  have hj (j : w) : bM.repr m j ∈ (⟦algebraMap⟧ K L).range := (hbM _ _ hm) ▸ hp m hm j "
+   ],
+   [
+    59999,
+    "Metric.ball",
+    "t <| ball_mem_nhds _ h_R₁\n  have g_le_div : ∀ z ∈ ⟦ball⟧ c R₁, ‖g z‖ ≤ R₂ / R₁ := fun z hz =>\n  "
+   ],
+   [
+    140598,
+    "Filter.atTop",
+    "    measure_iUnion_null_iff]\n  intro i\n  set W := ⟦atTop⟧.blimsup Y₁ p \\ Z i\n  by_contra contra\n "
+   ],
+   [
+    171800,
+    "Filter.Tendsto",
+    " ∃ c : ℕ → ℝ, StrictAnti c ∧ (∀ n : ℕ, 1 < c n) ∧ ⟦Tendsto⟧ c atTop (𝓝 1) :=\n    exists_seq_strictA"
+   ],
+   [
+    203559,
+    "Metric.thickening",
+    "by\n  intro x x_in_E\n  simp only [⟦thickening⟧, mem_compl_iff, mem_ofPred_eq, not_lt]\n"
+   ],
+   [
+    110414,
+    "PNat.div",
+    "by\n  dsimp [⟦div⟧, modDiv]\n  cases (m : ℕ) % (k : ℕ) with"
+   ],
+   [
+    169257,
+    "MeasureTheory.Measure.infinitePi",
+    "n ω i j ↦ X i j (ω i j)))\n    (infinitePi fun i ↦ ⟦infinitePi⟧ (μ i)) = _\n  rw [← map_map (by fun_prop"
+   ]
+  ],
+  "v5c|backed:C_case_label": [
+   [
+    17602,
+    "IsAlgebraic",
+    "uLift]\n  choose g hg₁ hg₂ using fun x : { x : A | ⟦IsAlgebraic⟧ R x } => x.coe_prop\n  refine lift_mk_le"
+   ],
+   [
+    30891,
+    "LieModule.IsNilpotent",
+    "rInstance\n  refine hwf { N : LieSubmodule R L M | ⟦IsNilpotent⟧ L N } ⟨⊥, ?_⟩ fun N₁ h₁ N₂ h₂ => ?_ <;>"
+   ],
+   [
+    105845,
+    "List.Sublist.cons",
+    "by\n  induction h with\n  | slnil => simp\n  | @⟦cons⟧ l₁ l₂ a s IH =>\n    rcases l₁ with - | "
+   ],
+   [
+    197727,
+    "Fin.snoc",
+    "snoc_zero]\n    use Path.refl x\n    simp [hx]\n  | @⟦snoc⟧ n p y hp₂ =>\n    simp only [forall_fin_"
+   ],
+   [
+    155974,
+    "orderOf",
+    "han]\n  let f : {b : A | orderOf b = n} → {b : A | ⟦orderOf⟧ b = n} := fun b => ⟨a * b, han b.proper"
+   ],
+   [
+    51848,
+    "CategoryTheory.MorphismProperty.multiplicativeClosure.id",
+    "m _ _ he he₁, hm₁,\n        by simp [← h₁]⟩\n    | @⟦id⟧ n =>\n      exact ⟨mk n', e ≫ σ j, 𝟙 _, "
+   ],
+   [
+    51873,
+    "SimplexCategoryGenRel.degeneracies.σ",
+    "nil _\n    rfl\n  | of f hf =>\n    cases hf with | @⟦σ⟧ m k =>\n    use [k.val], m, 1, rfl, rfl,"
+   ],
+   [
+    146490,
+    "MeasureTheory.IsFiniteMeasure",
+    "by\n  suffices { μ : Measure Ω | ⟦IsFiniteMeasure⟧ μ } = (fun μ => μ univ) ⁻¹' (Set.Ico 0 "
+   ],
+   [
+    194068,
+    "Bornology.IsVonNBounded",
+    "UniformConvergenceCLM.continuousSMul σ F { S | ⟦IsVonNBounded⟧ 𝕜₁ S } fun _ hs => hs"
+   ],
+   [
+    54704,
+    "MeasureTheory.SimpleFunc.const",
+    "sing MeasureTheory.SimpleFunc.induction with\n  | @⟦const⟧ y s hs =>\n    simpa [hs] using! BoxInte"
+   ],
+   [
+    55121,
+    "IsCompact",
+    "_ => equals cfc (toFun {k} (ofFun {k} (toFun {t | ⟦IsCompact⟧ t ∧ t ⊆ s} fa.1))) => rfl\n  refine cont"
+   ],
+   [
+    55133,
+    "IsCompact",
+    "_ => equals cfc (toFun {k} (ofFun {k} (toFun {t | ⟦IsCompact⟧ t ∧ t ⊆ s} fa.1))) => rfl\n  refine cont"
+   ],
+   [
+    55153,
+    "IsCompact",
+    "    equals cfcₙ (toFun {k} (ofFun {k} (toFun {t | ⟦IsCompact⟧ t ∧ t ⊆ s} fa.1))) => rfl\n  refine cont"
+   ],
+   [
+    55165,
+    "IsCompact",
+    "    equals cfcₙ (toFun {k} (ofFun {k} (toFun {t | ⟦IsCompact⟧ t ∧ t ⊆ s} fa.1))) => rfl\n  refine cont"
+   ],
+   [
+    160187,
+    "Filter.CountableGenerateSets.basic",
+    "nstructor <;> intro h\n  · induction h with\n    | @⟦basic⟧ s hs => exact ⟨{s}, by simp [hs]⟩\n    |"
+   ],
+   [
+    108824,
+    "Nat.le.step",
+    " five_le_n with\n  | refl => rfl -- 5 ≤ fib 5\n  | @⟦step⟧ n five_le_n IH => -- n + 1 ≤ fib (n + 1"
+   ],
+   [
+    77401,
+    "Finite.of_equiv",
+    "n ι using Finite.induction_empty_option with\n  | @⟦of_equiv⟧ ι₁ ι₂ e IH =>\n    obtain ⟨s, α, β, H⟩ :"
+   ],
+   [
+    82215,
+    "Nat.le_succ_of_le",
+    "tion h using Nat.leRec with\n  | refl => simp\n  | @⟦le_succ_of_le⟧ m h ih =>\n    specialize ih (by lia)\n  "
+   ],
+   [
+    189444,
+    "Ordering.gt",
+    "h : repr a < repr b) => (ne_of_lt h e).elim\n    | ⟦Ordering.gt⟧, (h : repr a > repr b)=> (ne_of_gt h e)"
+   ],
+   [
+    82982,
+    "Quiver.Path.cons",
+    "nly [Functor.map_id] using! hP₁ (𝟙 X₁.obj)\n    | @⟦cons⟧ X₂ X₃ p g hp =>\n      let p' : X₁ ⟶ X₂ "
+   ],
+   [
+    84458,
+    "CategoryTheory.FreeMonoidalCategory.Hom.tensor",
+    "kerRight f X hf => exact whiskerRight _ X hf\n  | @⟦tensor⟧ W X Y Z f g hf hg =>\n      have : homMk"
+   ],
+   [
+    84472,
+    "CategoryTheory.FreeMonoidalCategory.Hom.tensor",
+    "ext; apply congr_arg₂ _ rfl (congr_fun ih _)\n  | @⟦tensor⟧ W X Y Z _ _ ih₁ ih₂ =>\n      funext n\n "
+   ],
+   [
+    184398,
+    "List.Forall₂.cons",
+    "eal.ofList_nil, bot_smul, bot_toAddSubgroup]\n  | @⟦cons⟧ r s _ _ h _ ih =>\n    conv => congr <;>"
+   ],
+   [
+    195272,
+    "Valued.v",
+    "2Space_of_zero_sep\n  intro x x_ne\n  refine ⟨{ k | ⟦v⟧ k < v x }, ?_, fun h => lt_irrefl _ h⟩\n"
+   ],
+   [
+    92637,
+    "Quiver.Path.cons",
+    " exact ⟨a, Path.nil, Path.nil, by simp, rfl⟩\n  | @⟦cons⟧ _ c p' e ih =>\n    rw [length_cons] at "
+   ],
+   [
+    92910,
+    "SimpleGraph.Walk.cons",
+    "l => exact ⟨hHs.some, hHs.some_mem, by simp⟩\n  | @⟦cons⟧ u v w h_adj p ih =>\n    obtain ⟨H₁, hH₁"
+   ],
+   [
+    92933,
+    "SimpleGraph.Walk.cons",
+    "n h ↦ ?_⟩\n  induction p with\n  | nil => simp\n  | @⟦cons⟧ u' v' _ head tail ih =>\n    have hcc :="
+   ],
+   [
+    147706,
+    "MeasureTheory.IsProbabilityMeasure",
+    "by\n  suffices { μ : Measure Ω | ⟦IsProbabilityMeasure⟧ μ } = (fun μ => μ univ) ⁻¹' {1} by\n    "
+   ],
+   [
+    150693,
+    "FirstOrder.Language.BoundedFormula.all",
+    ", ih' v]\n    rw [Ultrafilter.eventually_imp]\n  | @⟦all⟧ k φ ih =>\n    simp only [BoundedFormula"
+   ],
+   [
+    149648,
+    "FirstOrder.Language.Term.func",
+    "r i =>\n    exact ⟨0, Pi.single i 1, by simp⟩\n  | @⟦func⟧ l f ts ih =>\n    cases f with\n    | inl"
+   ],
+   [
+    93812,
+    "Or.inl",
+    "h\n    rw [cycleGraph_adj']\n    cases h with\n    | ⟦inl⟧ h | inr h =>\n      simp [Fin.coe_sub_if"
+   ],
+   [
+    94705,
+    "SimpleGraph.Walk.cons",
+    " p generalizing n m with\n  | nil => simp_all\n  | @⟦cons⟧ v w u h p ihp =>\n    simp only [length_"
+   ],
+   [
+    133714,
+    "Quiver.Path.cons",
+    "l => simp [Quiver.Path.length] at hp_len\n      | @⟦cons⟧ b _ q e =>\n        simp only [Quiver.Pa"
+   ],
+   [
+    95522,
+    "SimpleGraph.Walk.cons",
+    "by\n  match p with\n  | nil => rfl\n  | ⟦cons⟧ (v := w) h .nil => rfl\n  | cons (v := u"
+   ],
+   [
+    95522,
+    "SimpleGraph.Walk.cons",
+    " | nil => rfl\n  | cons (v := w) h .nil => rfl\n  | ⟦cons⟧ (v := u') h₁ (.cons (v := v') h₂ p) =>\n"
+   ],
+   [
+    95528,
+    "SimpleGraph.Walk.cons",
+    "\n  match p, hp with\n  | nil, hp => simp at hp\n  | ⟦cons⟧ (v := w) h .nil, _ => rfl\n  | cons (v :"
+   ],
+   [
+    95528,
+    "SimpleGraph.Walk.cons",
+    "simp at hp\n  | cons (v := w) h .nil, _ => rfl\n  | ⟦cons⟧ (v := u') h₁ (.cons (v := v') h₂ p), _ "
+   ],
+   [
+    204739,
+    "IsTop",
+    " htc, htd⟩\n  refine ⟨t \\ ({ x | IsBot x } ∪ { x | ⟦IsTop⟧ x }), ?_, ?_, ?_, fun x hx => ?_, fun x"
+   ],
+   [
+    95809,
+    "Nat.Primrec.prec",
+    ").trans <| ack_ack_lt_ack_max_add_two a b n⟩\n  | @⟦prec⟧ f g hf hg IHf IHg =>\n    obtain ⟨a, ha⟩"
+   ],
+   [
+    160093,
+    "Filter.CardinalGenerateSets.sInter",
+    "t _ _ ih => exact Exists.imp (by tauto) ih\n    | @⟦sInter⟧ S Sct _ ih =>\n      choose T Tg Tct hT "
+   ],
+   [
+    96452,
+    "Nat.RecursiveIn.succ",
+    "by\n  induction hf with\n  | zero | ⟦succ⟧ | left | right => constructor\n  | oracl"
+   ],
+   [
+    96452,
+    "Nat.RecursiveIn.left",
+    "by\n  induction hf with\n  | zero | succ | ⟦left⟧ | right => constructor\n  | oracle g hg "
+   ],
+   [
+    96453,
+    "Nat.RecursiveIn.zero",
+    "by\n  induction hf with\n  | ⟦zero⟧ | succ | left | right => constructor\n  "
+   ],
+   [
+    150367,
+    "FirstOrder.Language.Term.func",
+    "by\n  induction t with\n  | var => simp\n  | @⟦func⟧ n f ts ih =>\n    cases n\n    · cases f\n"
+   ],
+   [
+    124502,
+    "ConGen.Rel.mul",
+    " ↦ ConGen.Rel.trans (ih fa hc') (ih1 hc' fb)\n  | @⟦mul⟧ w x y z _ _ ih ih1 =>\n    rw [← f.eq_sy"
+   ],
+   [
+    149220,
+    "MeasurableSpace.DynkinSystem.GenerateHas.iUnion",
+    "ompl u hu ihu => exact compl _ (eq ▸ hu) ihu\n  | @⟦iUnion⟧ f hfd hf ihf => exact iUnion f hfd (eq "
+   ],
+   [
+    96454,
+    "Nat.Partrec.succ",
+    "by\n  induction pF with\n  | zero | ⟦succ⟧ | left | right => constructor\n  | pair "
+   ],
+   [
+    107480,
+    "Multiset.Rel.cons",
+    "by\n  induction h with\n  | zero => simp\n  | @⟦cons⟧ x y s t hxy _ ih =>\n    intro a ha\n    "
+   ],
+   [
+    149649,
+    "FirstOrder.Language.BoundedFormula.all",
+    "_inter_eq_sep, imp_iff_not_or, compl_ofPred]\n  | @⟦all⟧ n φ ih =>\n    let e := (Equiv.sumAssoc "
+   ],
+   [
+    96557,
+    "Nat.Primrec'.prec",
+    "nd_eq_bind] using exists_code.comp IHf IHg\n    | @⟦prec⟧ n f g _ _ IHf IHg =>\n      obtain ⟨cf, "
+   ],
+   [
+    96557,
+    "Nat.Partrec'.rfind",
+    " _ IHf IHg => exact exists_code.comp IHf IHg\n  | @⟦rfind⟧ n f _ IHf =>\n    obtain ⟨cf, hf⟩ := IHf"
+   ],
+   [
+    189444,
+    "Ordering.lt",
+    "n e => match cmp a b, cmp_compares a b with\n    | ⟦Ordering.lt⟧, (h : repr a < repr b) => (ne_of_lt h e"
+   ],
+   [
+    149220,
+    "MeasurableSpace.DynkinSystem.GenerateHas.compl",
+    "=> exact basic u hu\n  | empty => exact empty\n  | @⟦compl⟧ u hu ihu => exact compl _ (eq ▸ hu) ihu"
+   ],
+   [
+    144930,
+    "MeasureTheory.SimpleFunc.const",
+    "ory.SimpleFunc.induction generalizing L with\n  | @⟦const⟧ c s hs =>\n    simp only [hs, const_zero"
+   ],
+   [
+    103082,
+    "Finsupp.weight",
+    "ion.const σ n)) with hfg\n  suffices {d : σ →₀ ℕ | ⟦weight⟧ w d ≤ n} ⊆ ↑(fg.image fun uv => uv.fst)"
+   ],
+   [
+    145286,
+    "MeasureTheory.Integrable",
+    "Mk_left\n  let f' : ℕ → β → F := fun n =>\n    {x | ⟦Integrable⟧ (f x) μ}.indicator fun x => (s' n x).se"
+   ],
+   [
+    197450,
+    "Relation.ReflTransGen.tail",
+    " rw [biUnion_singleton]\n      exact H i hi\n    | @⟦tail⟧ j k _ hjk ih =>\n      obtain ⟨p, hpt, h"
+   ],
+   [
+    198568,
+    "Dist.dist",
+    ", ⟨ε, hε, ht⟩, hs⟩ =>\n          ⟨⟨Set.univ, { p | ⟦dist⟧ p.1 p.2 ≤ ε }⟩, ⟨isCompact_univ, ⟨ε, hε"
+   ],
+   [
+    156411,
+    "IsAtom",
+    "by\n    inhabit α\n    refine ⟨{ a | ⟦IsAtom⟧ a ∧ a ≤ b }, ?_, fun a ha => ha.1⟩\n    "
+   ],
+   [
+    104815,
+    "List.SublistForall₂.cons",
+    "=> exact ⟨nil, Forall₂.nil, nil_sublist _⟩\n    | @⟦cons⟧ a b l1 l2 rab _ ih =>\n      obtain ⟨l, "
+   ]
+  ],
+  "v5c|unbacked:C_case_label": [
+   [
+    190394,
+    "Tactic.ComputeAsymptotics.MultiseriesExpansion.Multiseries.cons",
+    "ef) (by simp)\n  cases tl with\n  | nil => simp\n  | ⟦cons⟧ tl_exp tl_coef tl_tl =>\n  obtain ⟨h_all"
+   ],
+   [
+    34167,
+    "MvPolynomial.C",
+    "uction q using MvPolynomial.induction_on with\n  | ⟦C⟧ c =>\n    rw [mul_comm, C_mul', hC, smul"
+   ],
+   [
+    190329,
+    "Stream'.Seq.nil",
+    "]\n  generalize op s = s' at *\n  cases s' with\n  | ⟦nil⟧ =>\n    symm at hT\n    simp at hT\n    si"
+   ],
+   [
+    185985,
+    "Multiset.Rel.cons",
+    "vd_prod hx).trans (isUnit_iff_dvd_one.1 this)\n  | ⟦cons⟧ p f ih =>\n    intro g hf hg hfg\n    let"
+   ],
+   [
+    179773,
+    "Insert.insert",
+    "mpty => exact (Finset.notMem_empty _ hi).elim\n  | ⟦insert⟧ n s hn ih => ?_\n  rw [← Finset.sum_coe_"
+   ],
+   [
+    46550,
+    "Algebra.algebraMap",
+    "ith\n    | mem _ h => exact mem_mem _ _ h hz\n    | ⟦algebraMap⟧ _ => exact algebraMap_left _ _ hz\n    |"
+   ],
+   [
+    46550,
+    "Algebra.algebraMap",
+    "    | star _ _ h => exact star_left _ _ _ _ h\n  | ⟦algebraMap⟧ r =>\n    induction ha using adjoin_indu"
+   ],
+   [
+    46550,
+    "Algebra.algebraMap",
+    "  | mem _ h => exact algebraMap_right _ _ h\n    | ⟦algebraMap⟧ _ => exact algebraMap_both _ _\n    | mu"
+   ],
+   [
+    51848,
+    "CategoryTheory.MorphismProperty.multiplicativeClosure.id",
+    "by\n  induction f with\n  | @⟦id⟧ n => use (mk n), (𝟙 (mk n)), (𝟙 (mk n))"
+   ],
+   [
+    64268,
+    "DirectSum.of",
+    " DirectSum.induction_on with\n  | zero => simp\n  | ⟦of⟧ j x =>\n    simp_rw [DirectSum.coeAddMon"
+   ],
+   [
+    190325,
+    "Stream'.Seq.nil",
+    " at this\n    | cons =>\n      cases t with\n      | ⟦nil⟧ => simp at this\n      | cons => simp_al"
+   ],
+   [
+    190325,
+    "Stream'.Seq.nil",
+    "ration.op_cons_head_eq h]\n    cases t0 with\n    | ⟦nil⟧ =>\n      cases t with\n      | nil => si"
+   ],
+   [
+    92788,
+    "Insert.insert",
+    "m_singleton, card_singleton,\n        le_refl]\n  | ⟦insert⟧ a s hs ih =>\n  rw [card_insert_of_notMe"
+   ],
+   [
+    101239,
+    "Insert.insert",
+    "  sup_empty, forall_true_iff, notMem_empty]\n    | ⟦insert⟧ a r _ ih =>\n      intro h\n      have in"
+   ],
+   [
+    104618,
+    "Cycle.Chain.nil",
+    "by\n  induction s with\n  | ⟦nil⟧ => exact fun _ ↦ Cycle.Chain.nil r\n  | "
+   ],
+   [
+    104620,
+    "Cycle.nil",
+    "by\n  induction s with\n  | ⟦nil⟧ => rfl\n  | cons a l h =>\n    have ha : "
+   ],
+   [
+    107183,
+    "Multiset.Pi.empty",
+    " induction m using Multiset.induction_on with\n  | ⟦empty⟧ =>\n    have : f = Pi.empty β := funext "
+   ],
+   [
+    111792,
+    "Stream'.Seq.nil",
+    "ro _ _ ⟨s, t, u, rfl, rfl⟩\n    cases s with\n    | ⟦nil⟧ =>\n      cases t with\n      | nil =>\n  "
+   ],
+   [
+    111792,
+    "Stream'.Seq.nil",
+    "es s with\n    | nil =>\n      cases t with\n      | ⟦nil⟧ =>\n        cases u with\n        | nil ="
+   ],
+   [
+    176568,
+    "FreeRing.of",
+    "  induction x with\n  | neg_one => use -1; rfl\n  | ⟦of⟧ b => exact ⟨FreeRing.of b, rfl⟩\n  | add"
+   ],
+   [
+    111809,
+    "Stream'.Seq.nil",
+    " rintro s1 s2 ⟨s, t, rfl, rfl⟩\n  cases s with\n  | ⟦nil⟧ =>\n    cases t with\n    | nil => simp\n "
+   ],
+   [
+    111809,
+    "Stream'.Seq.nil",
+    "\n  cases s with\n  | nil =>\n    cases t with\n    | ⟦nil⟧ => simp\n    | cons _ t => simpa using ⟨"
+   ],
+   [
+    111814,
+    "Stream'.Seq.nil",
+    " s1 s2 ⟨s, S, T, rfl, rfl⟩\n    cases s with\n    | ⟦nil⟧ =>\n      cases S with\n      | nil =>\n  "
+   ],
+   [
+    184133,
+    "Insert.insert",
+    "  | empty => exact ⟨∅, ∅, x, y, by simp [hx]⟩\n  | ⟦insert⟧ i s his ih =>\n    rw [prod_insert his, "
+   ],
+   [
+    111814,
+    "Stream'.Seq.nil",
+    "ith\n      | nil =>\n        cases T with\n        | ⟦nil⟧ => simp\n        | cons s T =>\n         "
+   ],
+   [
+    111883,
+    "Stream'.Seq.nil",
+    "tro s1 s2 ⟨s, S, rfl, rfl⟩\n    cases s with\n    | ⟦nil⟧ =>\n      cases S with\n      | nil => si"
+   ],
+   [
+    111883,
+    "Stream'.Seq.nil",
+    "es s with\n    | nil =>\n      cases S with\n      | ⟦nil⟧ => simp\n      | cons x S =>\n        obt"
+   ],
+   [
+    111885,
+    "Stream'.Seq.nil",
+    "ro s1 s2 ⟨s, SS, rfl, rfl⟩\n    cases s with\n    | ⟦nil⟧ =>\n      cases SS with\n      | nil => s"
+   ],
+   [
+    111885,
+    "Stream'.Seq.nil",
+    "s s with\n    | nil =>\n      cases SS with\n      | ⟦nil⟧ => simp\n      | cons S SS =>\n        ob"
+   ],
+   [
+    111885,
+    "Stream'.Seq.cons",
+    ">\n      cases SS with\n      | nil => simp\n      | ⟦cons⟧ S SS =>\n        obtain ⟨⟨x, s⟩, S⟩ := S"
+   ],
+   [
+    111885,
+    "Stream'.Seq.nil",
+    "n ⟨⟨x, s⟩, S⟩ := S\n        cases s with\n        | ⟦nil⟧ => simpa using ⟨_, _, rfl, rfl⟩\n       "
+   ],
+   [
+    177325,
+    "Pi.single",
+    " add f g hf hg => exact Ideal.add_mem _ hf hg\n  | ⟦single⟧ i r =>\n      rw [show Pi.single i r = P"
+   ],
+   [
+    190330,
+    "Stream'.Seq.nil",
+    "\n  generalize opf s = s' at *\n  cases s' with\n  | ⟦nil⟧ =>\n    symm at hF\n    simp only [destru"
+   ],
+   [
+    112081,
+    "Stream'.Seq.cons",
+    ">\n    cases s with\n    | nil => injection e\n    | ⟦cons⟧ b s' =>\n      have h_eq : (cons b s').v"
+   ],
+   [
+    116364,
+    "Stream'.WSeq.nil",
+    "e := congr_arg Seq.destruct ej\n    case nil.nil | ⟦nil⟧.cons | nil.think | think => simp at thi"
+   ],
+   [
+    116364,
+    "Stream'.WSeq.nil",
+    "arg Seq.destruct ej\n    case nil.nil | nil.cons | ⟦nil⟧.think | think => simp at this\n    case "
+   ],
+   [
+    116364,
+    "Stream'.WSeq.nil",
+    " := congr_arg Seq.destruct ej\n    case nil.cons | ⟦nil⟧.think | think => simp at this; simp_all"
+   ],
+   [
+    116369,
+    "Stream'.WSeq.nil",
+    "n\n    · induction S using WSeq.recOn with\n      | ⟦nil⟧ => simp\n      | cons s S => simpa using"
+   ],
+   [
+    116371,
+    "Stream'.WSeq.nil",
+    " h.right]\n  induction s using WSeq.recOn with\n  | ⟦nil⟧ => simp [nil]\n  | cons a s => simpa usi"
+   ],
+   [
+    116428,
+    "Stream'.WSeq.nil",
+    "rfl, rfl⟩\n  induction s using WSeq.recOn with\n  | ⟦nil⟧ =>\n    induction S using WSeq.recOn wit"
+   ],
+   [
+    116428,
+    "Stream'.WSeq.nil",
+    "il =>\n    induction S using WSeq.recOn with\n    | ⟦nil⟧ =>\n      simp only [nil_append, join_ni"
+   ],
+   [
+    116428,
+    "Stream'.WSeq.nil",
+    "]\n      induction T using WSeq.recOn with\n      | ⟦nil⟧ => simp\n      | cons s T =>\n        sim"
+   ],
+   [
+    116431,
+    "Stream'.WSeq.nil",
+    "h\n      induction s using WSeq.recOn with\n      | ⟦nil⟧ =>\n        induction S using WSeq.recOn"
+   ],
+   [
+    116431,
+    "Stream'.WSeq.nil",
+    "      induction S using WSeq.recOn with\n        | ⟦nil⟧ =>\n          simp only [nil_append, joi"
+   ],
+   [
+    190325,
+    "Stream'.Seq.nil",
+    "by\n  unfold unfold\n  cases s with\n  | ⟦nil⟧ =>\n    generalize op nil = t\n    cases "
+   ],
+   [
+    124748,
+    "Monoid.CoprodI.of",
+    "| one =>\n    intro\n    rw [one_smul, one_mul]\n  | ⟦of⟧ _ =>\n    intros\n    rw [of_smul_def, pr"
+   ],
+   [
+    132421,
+    "Insert.insert",
+    "ng Finset.induction_on with\n  | empty => simp\n  | ⟦insert⟧ a s has ih =>\n  intro g hg\n  -- Here\n  "
+   ],
+   [
+    133279,
+    "Insert.insert",
+    "t i j\n    rw [A_eq, this, zero_mul, add_zero]\n  | ⟦insert⟧ i s _hi ih =>\n    intro c hs k hk A_eq\n"
+   ],
+   [
+    137444,
+    "DirectSum.of",
+    " DirectSum.induction_on with\n  | zero => simp\n  | ⟦of⟧ i x =>\n    obtain ⟨-, y, rfl⟩ := x\n    "
+   ],
+   [
+    148207,
+    "MeasurableSet.iUnion",
+    "op t ht) (measure_mono Set.inter_subset_left)\n  | ⟦iUnion⟧ f hfd hfm ihf =>\n    simp only [← restr"
+   ],
+   [
+    148311,
+    "MeasurableSet.empty",
+    "∆ ∅) = 0` which is less than any `ε > 0`.\n      | ⟦empty⟧ => exact ⟨MeasurableSet.empty, fun ε ε_"
+   ],
+   [
+    148311,
+    "MeasurableSet.iUnion",
+    " sequence of measurable sets and `ε > 0`.\n      | ⟦iUnion⟧ f _ hf =>\n        refine ⟨MeasurableSet"
+   ],
+   [
+    149229,
+    "MeasurableSet.empty",
+    " _ _ mu mv => exact MeasurableSet.union mu mv\n  | ⟦empty⟧ => exact MeasurableSpace.measurableSet_"
+   ],
+   [
+    151155,
+    "Insert.insert",
+    "     toSubmodule_bot, Submodule.one_eq_span]\n  | @⟦insert⟧ n S _ _ H =>\n    by_cases hn : n = 0\n  "
+   ],
+   [
+    167397,
+    "Insert.insert",
+    "tion_on generalizing t with\n  | empty => simp\n  | ⟦insert⟧ j s₀ hj ih =>\n    have hjt : j ∉ t := b"
+   ],
+   [
+    169146,
+    "Insert.insert",
+    " simp [show (0 : Ω → E) = fun _ ↦ 0 from rfl]\n  | ⟦insert⟧ i s hi hs =>\n    rw [Finset.sum_insert "
+   ],
+   [
+    169374,
+    "MeasurableSet.empty",
+    "duction with\n    | hC t ht => exact ht ▸ hs\n    | ⟦empty⟧ => exact @MeasurableSet.empty _ m₁\n    "
+   ],
+   [
+    169374,
+    "MeasurableSet.empty",
+    "duction with\n    | hC s hs => exact hs ▸ ht\n    | ⟦empty⟧ => exact @MeasurableSet.empty _ m₂\n    "
+   ],
+   [
+    183666,
+    "PowerSeries.monomial",
+    "ction f using MvPolynomial.induction_on' with\n  | ⟦monomial⟧ d r =>\n    --Note: this `have` should b"
+   ],
+   [
+    175265,
+    "DividedPowerAlgebra.dp",
+    " x y hx hy => exact Submodule.add_mem _ hx hy\n  | ⟦dp⟧ x k m hx =>\n    have hm : m ∈ span R (S"
+   ]
+  ],
+  "v5c|backed:A_pattern_rfl": [
+   [
+    20151,
+    "rfl",
+    "⟩ | ⟨hp'⟩\n  · rcases hq with hq | hq'\n    exacts [⟦rfl⟧, False.elim (Nat.not_prime_zero (CharP."
+   ],
+   [
+    22340,
+    "rfl",
+    "ext ⟦rfl⟧"
+   ],
+   [
+    26188,
+    "rfl",
+    "ext ⟦rfl⟧"
+   ],
+   [
+    30640,
+    "rfl",
+    "rfl⟩ | ⟨y, -, m, hm, rfl⟩)\n    exacts [⟨x, m, hm, ⟦rfl⟧⟩, ⟨y, m, hm, rfl⟩]"
+   ],
+   [
+    30640,
+    "rfl",
+    "hm, rfl⟩)\n    exacts [⟨x, m, hm, rfl⟩, ⟨y, m, hm, ⟦rfl⟧⟩]"
+   ],
+   [
+    46826,
+    "rfl",
+    "ext ⟦rfl⟧ (add_zero 0).symm"
+   ],
+   [
+    46827,
+    "rfl",
+    "ext ⟦rfl⟧ neg_zero.symm"
+   ],
+   [
+    46828,
+    "rfl",
+    "ext ⟦rfl⟧ (sub_zero _).symm"
+   ],
+   [
+    46829,
+    "rfl",
+    "ext ⟦rfl⟧ (smul_zero s).symm"
+   ],
+   [
+    46832,
+    "rfl",
+    "ext (add_zero 0).symm ⟦rfl⟧"
+   ],
+   [
+    46833,
+    "rfl",
+    "ext neg_zero.symm ⟦rfl⟧"
+   ],
+   [
+    46834,
+    "rfl",
+    "ext (sub_zero _).symm ⟦rfl⟧"
+   ],
+   [
+    46835,
+    "rfl",
+    "ext (smul_zero _).symm ⟦rfl⟧"
+   ],
+   [
+    46850,
+    "rfl",
+    "ext ⟦rfl⟧ (by dsimp; rw [smul_zero, add_zero])"
+   ],
+   [
+    46851,
+    "rfl",
+    "ext ⟦rfl⟧ (by dsimp; rw [smul_zero, zero_add])"
+   ],
+   [
+    76226,
+    "rfl",
+    "ext ⟦rfl⟧ h.symm (by simp)"
+   ],
+   [
+    76227,
+    "rfl",
+    "ext h ⟦rfl⟧ (by simp)"
+   ],
+   [
+    90830,
+    "rfl",
+    ", hi, H⟩\n    convert! (c.boundaries.orderIsoOfFin ⟦rfl⟧ ⟨i, hi⟩).2\n    have : c.boundary ⟨i, hi"
+   ],
+   [
+    97396,
+    "rfl",
+    "dd_eq_zero.mp (congr_arg im h)), fun h =>\n    ext ⟦rfl⟧ (neg_eq_iff_add_eq_zero.mpr (add_self_e"
+   ],
+   [
+    104198,
+    "rfl",
+    "ext ⟦rfl⟧"
+   ],
+   [
+    129207,
+    "rfl",
+    "ext ⟦rfl⟧"
+   ],
+   [
+    137400,
+    "rfl",
+    "ext ⟦rfl⟧"
+   ],
+   [
+    137527,
+    "rfl",
+    "ext ⟦rfl⟧"
+   ],
+   [
+    143138,
+    "rfl",
+    "ext ⟦rfl⟧"
+   ],
+   [
+    143140,
+    "rfl",
+    "ext ⟦rfl⟧"
+   ],
+   [
+    143143,
+    "rfl",
+    "ext ⟦rfl⟧"
+   ],
+   [
+    143148,
+    "rfl",
+    "ext ⟦rfl⟧"
+   ],
+   [
+    143152,
+    "rfl",
+    "ext ⟦rfl⟧"
+   ],
+   [
+    143156,
+    "rfl",
+    "ext ⟦rfl⟧"
+   ],
+   [
+    158396,
+    "rfl",
+    "ext ⟦rfl⟧"
+   ],
+   [
+    161802,
+    "rfl",
+    ", b, h⟩ | @⟨a, b₁, b₂, h⟩)\n    exacts [Or.inl ⟨h, ⟦rfl⟧⟩, Or.inr ⟨h, rfl⟩]\n  · revert x y\n    r"
+   ],
+   [
+    161802,
+    "rfl",
+    ", b₂, h⟩)\n    exacts [Or.inl ⟨h, rfl⟩, Or.inr ⟨h, ⟦rfl⟧⟩]\n  · revert x y\n    rintro ⟨a₁, b₁⟩ ⟨a"
+   ],
+   [
+    162129,
+    "rfl",
+    "ext _ _ ⟦rfl⟧"
+   ],
+   [
+    162130,
+    "rfl",
+    "ext _ _ ⟦rfl⟧"
+   ],
+   [
+    166250,
+    "rfl",
+    "ext ⟦rfl⟧"
+   ]
+  ],
+  "v5c|unbacked:B_local_proof": [
+   [
+    20519,
+    "GenContFract.IntFractPair",
+    "ain ⟨ifp_n', stream_nth_eq', ifp_n_fract_ne_zero, ⟦IntFractPair⟧.of_eq_ifp_succ_n⟩ :\n    ∃ ifp_n',\n     "
+   ],
+   [
+    20519,
+    "GenContFract.IntFractPair",
+    "m_nth_eq.symm stream_nth_eq'\n  cases this\n  rw [← ⟦IntFractPair⟧.of_eq_ifp_succ_n]\n  obtain ⟨zero_le_ifp"
+   ],
+   [
+    33286,
+    "Max.max",
+    "lize hy a (Ideal.pow_le_pow_right (by simp : n₁ ≤ ⟦max⟧ n₁ n₂) ha)\n      specialize hz a (Ideal"
+   ],
+   [
+    33286,
+    "Max.max",
+    "lize hz a (Ideal.pow_le_pow_right (by simp : n₂ ≤ ⟦max⟧ n₁ n₂) ha)\n      aesop\n    · use y, hym"
+   ],
+   [
+    33979,
+    "MvPolynomial.C",
+    "l]\n    apply dvd_mul_right\n  · intro h\n    choose ⟦C⟧ hc using h\n    classical\n      let c' :"
+   ],
+   [
+    47435,
+    "AlgebraicGeometry.Scheme.AffineCover.idx",
+    "age, SetLike.mem_coe, forall_const] at h\n  choose ⟦idx⟧ x hmem hx using h\n  refine ⟨?_, ?_, ?_,"
+   ],
+   [
+    47435,
+    "AlgebraicGeometry.Scheme.AffineCover.idx",
+    " := (hV _).fromSpec ≫ 𝒰.f (f _)\n        idx s := ⟨⟦idx⟧ s⟩\n        covers s := by\n          use"
+   ],
+   [
+    59594,
+    "Complex.I",
+    "nth_rw 2 [(by simp : a = a.re • (1 : ℂ) + a.im • (⟦I⟧ : ℂ))]\n    rw [map_add, map_smul, map_s"
+   ],
+   [
+    74675,
+    "CategoryTheory.HasInjectiveDimensionLT.subsingleton",
+    "t_cokernel g } _\n    (Ext.mk₀ f) (zero_add 1) (by ⟦subsingleton⟧)\n  obtain ⟨φ, rfl⟩ := Ext.homEquiv₀.sym"
+   ],
+   [
+    74850,
+    "CategoryTheory.HasProjectiveDimensionLT.subsingleton",
+    "act_kernel g }\n      (Ext.mk₀ f) (zero_add 1) (by ⟦subsingleton⟧)\n  obtain ⟨φ, rfl⟩ := Ext.homEquiv₀.sym"
+   ],
+   [
+    79377,
+    "Subtype.val",
+    "Functor.map_comp, CostructuredArrow.w]\n    choose ⟦val⟧ hval using h\n    refine ⟨⟨val, fun {Y₁ "
+   ],
+   [
+    79377,
+    "Subtype.val",
+    "Arrow.w]\n    choose val hval using h\n    refine ⟨⟨⟦val⟧, fun {Y₁ Y₂} f ↦ ?_⟩, ?_⟩\n    · let X :"
+   ],
+   [
+    80474,
+    "CategoryTheory.StructuredArrow.w",
+    "nUnit.app P)\n  apply (colimitOfRepresentable.{max ⟦w⟧ v₂} P).hom_ext\n  intro x\n  have eq := F"
+   ],
+   [
+    80474,
+    "CategoryTheory.StructuredArrow.w",
+    ":= F.op.lanUnit.naturality (uliftYonedaEquiv.{max ⟦w⟧ v₂}.symm x.unop.2)\n  have eq₁ := congr_"
+   ],
+   [
+    85965,
+    "CategoryTheory.NatTrans.app",
+    "by simp [reassoc_of% h])), fun g ↦ ?_⟩\n    choose ⟦app⟧ h using fun j ↦ (p.prop_diag_obj j f hf"
+   ],
+   [
+    85965,
+    "CategoryTheory.NatTrans.app",
+    "  exact ⟨p.isLimit.lift (Cone.mk _\n      { app := ⟦app⟧\n        naturality _ _ a := (p.prop_dia"
+   ],
+   [
+    85966,
+    "CategoryTheory.NatTrans.app",
+    " j g hg).1 (by simp [h])), fun f ↦ ?_⟩\n    choose ⟦app⟧ h using fun j ↦ (p.prop_diag_obj j g hg"
+   ],
+   [
+    85966,
+    "CategoryTheory.NatTrans.app",
+    "act ⟨p.isColimit.desc (Cocone.mk _\n      { app := ⟦app⟧\n        naturality _ _ a := (p.prop_dia"
+   ],
+   [
+    86537,
+    "CategoryTheory.Mat_.X",
+    "mem_essImage ⟦X⟧ :=\n    ⟨{  ι := X\n        X := fun _ =>"
+   ],
+   [
+    86537,
+    "CategoryTheory.Mat_.X",
+    "mem_essImage X :=\n    ⟨{  ι := ⟦X⟧\n        X := fun _ => PUnit.unit }, ⟨eq"
+   ],
+   [
+    86537,
+    "CategoryTheory.Mat_.X",
+    "   X := fun _ => PUnit.unit }, ⟨eqToIso (by cases ⟦X⟧; congr)⟩⟩"
+   ],
+   [
+    92764,
+    "Insert.insert",
+    " \\ v ∈ 𝒜 :=\n    sup_sdiff_mem_of_mem_compression ‹⟦insert⟧ w ((s ∪ v) \\ u) ∈ 𝒜'› ‹_›\n      (disjoi"
+   ],
+   [
+    92821,
+    "Finset.min'",
+    ", ← same_size]\n    rw [‹erase U x = ∅›, ‹erase V (⟦min'⟧ V hV) = ∅›]\n    exact isCompressed_self"
+   ],
+   [
+    96638,
+    "Eq.symm",
+    "  · cases le_total l₁.length l₂.length <;> [skip; ⟦symm⟧] <;> apply this <;> try assumption\n    "
+   ],
+   [
+    116364,
+    "Stream'.WSeq.nil",
+    "\n      have := congr_arg Seq.destruct ej\n    case ⟦nil⟧.nil | nil.cons | nil.think | think => s"
+   ],
+   [
+    116364,
+    "Stream'.WSeq.nil",
+    "\n      have := congr_arg Seq.destruct ej\n    case ⟦nil⟧.cons | nil.think | think => simp at thi"
+   ],
+   [
+    116364,
+    "Stream'.WSeq.nil",
+    ".think | think => simp at this; simp_all\n    case ⟦nil⟧.nil | cons => simp at this"
+   ],
+   [
+    119312,
+    "RatFunc.X",
+    " ▸ φ_ne_zero h\n  · simpa using congr(aeval (X : K⟮⟦X⟧⟯) $(hf))"
+   ],
+   [
+    129893,
+    "Sum.inl",
+    "e term pairs with and cancels another term\n  case ⟦inl⟧.inr => simpa using Equiv.congr_fun hσ ("
+   ],
+   [
+    129893,
+    "Sum.inr",
+    "impa using Equiv.congr_fun hσ (Sum.inl i')\n  case ⟦inr⟧.inl => simpa using Equiv.congr_fun hσ ("
+   ],
+   [
+    129893,
+    "Sum.inl",
+    "')\n  -- the term does not pair but is zero\n  case ⟦inl⟧.inl =>\n    suffices (a fun i ↦ v (σ (Su"
+   ],
+   [
+    129893,
+    "Sum.inr",
+    "_of_eq _ _ hv fun hij' => hij (hij' ▸ rfl)\n  case ⟦inr⟧.inr =>\n    suffices (b fun i ↦ v (σ (Su"
+   ],
+   [
+    151883,
+    "RatFunc.X",
+    "let x := algebraMap _ K (X : F⟮⟦X⟧⟯)\n  let Fyx := restrictScalars F F⟮y⟯⟮x"
+   ],
+   [
+    170491,
+    "MeasureTheory.cylinder",
+    "System_measurableCylinders (by simp) (fun t ht ↦ ?⟦cylinder⟧) (fun t mt ht ↦ ?compl)\n    (fun f disf"
+   ],
+   [
+    185097,
+    "Algebra.algebraMap",
+    " (aeval x y)).sum := by\n    have ⟨g, hg⟩ : f.map (⟦algebraMap⟧ _ _) ∣ (f.derivative * y).map (algebraM"
+   ],
+   [
+    185097,
+    "Algebra.algebraMap",
+    " f.map (algebraMap _ _) ∣ (f.derivative * y).map (⟦algebraMap⟧ S S') -\n        (m.map fun x ↦ ((m.eras"
+   ],
+   [
+    185097,
+    "Polynomial.C",
+    "') -\n        (m.map fun x ↦ ((m.erase x).map (X - ⟦C⟧ ·)).prod * C (aeval x y)).sum := by\n   "
+   ],
+   [
+    185097,
+    "Polynomial.C",
+    "(m.map fun x ↦ ((m.erase x).map (X - C ·)).prod * ⟦C⟧ (aeval x y)).sum := by\n      rw [Polyno"
+   ],
+   [
+    185097,
+    "Polynomial.aeval",
+    "map fun x ↦ ((m.erase x).map (X - C ·)).prod * C (⟦aeval⟧ x y)).sum := by\n      rw [Polynomial.ma"
+   ],
+   [
+    186235,
+    "Algebra.FormallyUnramified.elem",
+    "mified over `R`.\n  have ⟨f, hf⟩ : ∃ (a : I →₀ S), ⟦elem⟧ R S = a.sum (fun i x ↦ x ⊗ₜ b i) := by\n"
+   ]
+  ],
+  "v5c|unbacked:E_tactic_word": [
+   [
+    21878,
+    "Finset.induction",
+    "by\n  classical ⟦induction⟧ s using Finset.induction <;> simp [*]"
+   ],
+   [
+    21895,
+    "Finset.induction",
+    "by\n  classical ⟦induction⟧ s using Finset.induction <;> simp [*]"
+   ],
+   [
+    21899,
+    "Eq.trans",
+    "by\n  classical\n    ⟦trans⟧ ({x ∈ s | f x = 0} ∪ {x ∈ s | f x ≠ 0})"
+   ],
+   [
+    33979,
+    "MvPolynomial.C",
+    " : (σ →₀ ℕ) → R := fun i => if i ∈ φ.support then ⟦C⟧ i else 0\n      let ψ : MvPolynomial σ R"
+   ],
+   [
+    49284,
+    "Iff.trans",
+    "omorphisms _) (arrowIsoSpecΓOfIsAffine f).symm)\n  ⟦trans⟧ Mono (f.app ⊤).op\n  · exact ⟨fun h ↦ in"
+   ],
+   [
+    55795,
+    "Classical.choose",
+    " such that `‖x n‖ = 1` and `‖f (x n)‖ ≥ 4 ^ n`.\n  ⟦choose⟧ x hx using this\n  simp only [forall_and"
+   ],
+   [
+    88333,
+    "Eq.trans",
+    "iv.injective ?_\n    dsimp [-Functor.comp_obj]\n    ⟦trans⟧ (Φ.obj.toPresheafFiber V v (shrinkYoned"
+   ],
+   [
+    101241,
+    "Finset.induction",
+    "by\n  classical ⟦induction⟧ S using Finset.induction <;> simp [*]"
+   ],
+   [
+    109374,
+    "Lean.Parser.Tactic.DecideConfig.revert",
+    "by\n  by_contra! h\n  ⟦revert⟧ h_two h_three hp\n  decide +revert"
+   ],
+   [
+    116475,
+    "CharP.CharOne.subsingleton",
+    "cases n\n  · rw [Nat.dvd_one] at h\n    subst m\n    ⟦subsingleton⟧ [CharP.CharOne.subsingleton]\n  rw [Nat."
+   ],
+   [
+    119115,
+    "Eq.symm",
+    "egral F (iterateFrobenius E q n a) := hai.pow _\n  ⟦symm⟧\n  refine Polynomial.eq_of_monic_of_dvd_"
+   ],
+   [
+    120488,
+    "Lean.Parser.Tactic.DecideConfig.revert",
+    ".sign = 0 ∨ (o.oangle y z).sign = 0 := by\n        ⟦revert⟧ hs hs'\n        generalize (o.oangle x y"
+   ],
+   [
+    122860,
+    "Set.Subset.trans",
+    "aximalAtlas _ hf.domChart_mem_maximalAtlas hs\n  · ⟦trans⟧ s' ∩ f ⁻¹' hf.codChart.source\n    · app"
+   ],
+   [
+    127419,
+    "Ne.symm",
+    "structor\n  · intro hg; simp [hg]\n  · intro ha\n    ⟦symm⟧\n    apply Finset.eq_of_subset_of_card_l"
+   ],
+   [
+    130404,
+    "Ne.symm",
+    "   ← mul_sub, mul_eq_zero, sub_eq_zero] at h2\n    ⟦symm⟧\n    apply Or.resolve_left h2\n    contra"
+   ],
+   [
+    137186,
+    "Ne.symm",
+    "   Basis.repr_symm_apply, LinearEquiv.coe_mk]\n    ⟦symm⟧\n    simp [Finsupp.single_apply]\n  simp "
+   ],
+   [
+    151063,
+    "LE.le.trans",
+    "by\n  ⟦trans⟧ ∑ ⟨k, p⟩ ∈ Icc 1 N ×ˢ (Ioc 0 ⌊x⌋₊).filt"
+   ],
+   [
+    172537,
+    "Finset.induction",
+    "by\n  classical ⟦induction⟧ s using Finset.induction with\n  | empty"
+   ],
+   [
+    172719,
+    "Finset.induction",
+    "by\n  classical ⟦induction⟧ s using Finset.induction with\n  | empty"
+   ],
+   [
+    172720,
+    "Finset.induction",
+    "by\n  classical ⟦induction⟧ s using Finset.induction with\n  | empty"
+   ],
+   [
+    185294,
+    "Eq.trans",
+    " zeroLocus _), ← zeroLocus_iUnion₂, this]\n        ⟦trans⟧ f.coeff '' (Set.Iio (f.natDegree + 2))\n"
+   ],
+   [
+    187579,
+    "Cardinal.lift",
+    " := (Fintype.ofEquiv_card _).symm\n  classical\n    ⟦lift⟧ s to Finset α using s.toFinite\n    lift"
+   ],
+   [
+    187579,
+    "Cardinal.lift",
+    "sical\n    lift s to Finset α using s.toFinite\n    ⟦lift⟧ t to Finset β using t.toFinite\n    simp"
+   ],
+   [
+    188073,
+    "Cardinal.lift",
+    "by\n  ⟦lift⟧ c to ι → Type v using fun _ => trivial\n"
+   ]
+  ],
+  "v5c|unbacked:B_local_section": [
+   [
+    27318,
+    "HomologicalComplex.Hom.f",
+    "map_surjective {X Y} ⟦f⟧ := ⟨\n    { f n := F.preimage (f.f n)\n  "
+   ],
+   [
+    27318,
+    "HomologicalComplex.Hom.f",
+    "_surjective {X Y} f := ⟨\n    { f n := F.preimage (⟦f⟧.f n)\n      comm' i j _ := by\n        ap"
+   ],
+   [
+    27318,
+    "HomologicalComplex.Hom.f",
+    "tor.map_comp, Functor.map_preimage]\n        exact ⟦f⟧.comm i j }, by cat_disch⟩"
+   ],
+   [
+    28876,
+    "HomologicalComplex.Hom.f",
+    "    congr_fun (congr_arg HomologicalComplex.Hom.f ⟦f⟧.comm₂₃) i"
+   ],
+   [
+    28976,
+    "CategoryTheory.Limits.kernel.ι",
+    "by\n  have := ⟦ι⟧.map_preimage (Λ.π.app _ ≫ kernel.ι (ι.m"
+   ],
+   [
+    28976,
+    "CategoryTheory.Limits.kernel.ι",
+    "y\n  have := ι.map_preimage (Λ.π.app _ ≫ kernel.ι (⟦ι⟧.map ((Λ.chainComplex X).d (n + 1) n)))\n"
+   ],
+   [
+    28977,
+    "CategoryTheory.Limits.kernel.ι",
+    "x.exact_iff_epi_kernel_lift]\n  convert! epi_comp (⟦ι⟧.map (Λ.chainComplexXIso X n).hom) (Λ.π."
+   ],
+   [
+    47238,
+    "AlgebraicGeometry.ExistsHomHomCompEqCompAux.hc",
+    "by\n  classical\n  have := isAffineHom_π_app _ _ ⟦hc⟧\n  let A : ExistsHomHomCompEqCompAux D t"
+   ],
+   [
+    47238,
+    "AlgebraicGeometry.ExistsHomHomCompEqCompAux.c",
+    "A : ExistsHomHomCompEqCompAux D t f :=\n    { c := ⟦c⟧, hc := hc, i := i, a := a, ha := ha, b "
+   ],
+   [
+    47238,
+    "AlgebraicGeometry.ExistsHomHomCompEqCompAux.hc",
+    "sHomHomCompEqCompAux D t f :=\n    { c := c, hc := ⟦hc⟧, i := i, a := a, ha := ha, b := b, hb :"
+   ],
+   [
+    49811,
+    "MvPolynomial.X",
+    "by\n  classical\n  let 𝒰 : ⟦X⟧.OpenCover := X.affineCover\n  let U (i :"
+   ],
+   [
+    49811,
+    "MvPolynomial.X",
+    "by\n  classical\n  let 𝒰 : X.OpenCover := ⟦X⟧.affineCover\n  let U (i : 𝒰.I₀) : X.Open"
+   ],
+   [
+    49811,
+    "MvPolynomial.X",
+    "X.OpenCover := X.affineCover\n  let U (i : 𝒰.I₀) : ⟦X⟧.Opens := (𝒰.f i).opensRange\n  let T : S"
+   ],
+   [
+    49811,
+    "MvPolynomial.X",
+    " ⟶ T := pullback.snd f q\n  let p : pullback f q ⟶ ⟦X⟧ := pullback.fst f q\n  let Z : Set (pull"
+   ],
+   [
+    51582,
+    "HomotopicalAlgebra.PrepathObject.P",
+    "zationData (trivialCofibrations C) (fibrations C) ⟦P⟧.p\n  exact\n   ⟨{ P := d.Z\n      p₀ := d."
+   ],
+   [
+    51582,
+    "HomotopicalAlgebra.PrepathObject.P",
+    " ≫ prod.fst\n      p₁ := d.p ≫ prod.snd\n      ι := ⟦P⟧.ι ≫ d.i }, ⟨by\n        rw [fibration_if"
+   ],
+   [
+    76912,
+    "CategoryTheory.Endofunctor.Algebra.Hom.h",
+    "Limits.IsInitial.hom_ext ⟦h⟧ _ (𝟙 A)"
+   ],
+   [
+    76926,
+    "CategoryTheory.Endofunctor.Coalgebra.Hom.h",
+    "Limits.IsTerminal.hom_ext ⟦h⟧ _ (𝟙 A)"
+   ],
+   [
+    78282,
+    "CategoryTheory.Limits.Sigma.ι",
+    "by\n  let φ (i : ⟦ι⟧) := separatingFamily c (fun (_ : Unit) "
+   ],
+   [
+    78282,
+    "CategoryTheory.Limits.Sigma.ι",
+    "ce\n    (Discrete.equivalence (Equiv.punitProd.{0} ⟦ι⟧).symm) (coproductIsCoproduct φ)"
+   ],
+   [
+    78652,
+    "CategoryTheory.Idempotents.Karoubi.Hom.f",
+    "map_surjective {P Q} ⟦f⟧ :=\n    ⟨{f :=\n        { app := fun j =>"
+   ],
+   [
+    78652,
+    "CategoryTheory.Idempotents.Karoubi.Hom.f",
+    " {P Q} f :=\n    ⟨{f :=\n        { app := fun j => (⟦f⟧.app j).f\n          naturality := fun j "
+   ],
+   [
+    78652,
+    "CategoryTheory.Idempotents.Karoubi.Hom.f",
+    "mp_p_assoc]\n            have h := hom_ext_iff.mp (⟦f⟧.naturality φ)\n            dsimp [karoub"
+   ],
+   [
+    78652,
+    "CategoryTheory.Idempotents.Karoubi.Hom.f",
+    "lity_assoc]\n            exact congrArg _ (p_comp (⟦f⟧.app _)).symm }\n      comm := by\n       "
+   ],
+   [
+    78652,
+    "CategoryTheory.Idempotents.Karoubi.Hom.f",
+    "m }\n      comm := by\n        ext j\n        exact (⟦f⟧.app j).comm }, rfl⟩"
+   ],
+   [
+    80870,
+    "CategoryTheory.Limits.Sigma.ι",
+    "have (i : ⟦ι⟧) : Mono ((Cofan.mk (∐ X) (Sigma.ι X)).i"
+   ],
+   [
+    83716,
+    "CategoryTheory.Reflective.L",
+    "unit.app d') =\n        (adj.unit.app d ▷ d') ≫ (((⟦L⟧ ⋙ R).obj _) ◁ adj.unit.app d') := by\n  "
+   ],
+   [
+    83716,
+    "CategoryTheory.Reflective.L",
+    "action` above.\n    let _ : Reflective R := { L := ⟦L⟧, adj := adj }\n    have : IsIso adj.toMo"
+   ],
+   [
+    83716,
+    "CategoryTheory.Reflective.adj",
+    "ove.\n    let _ : Reflective R := { L := L, adj := ⟦adj⟧ }\n    have : IsIso adj.toMonad.μ := μ_i"
+   ],
+   [
+    83716,
+    "CategoryTheory.Reflective.adj",
+    "litMono_iff_isIso_unit]\n    exact ⟨⟨adjRetraction ⟦adj⟧ _ _, adjRetraction_is_retraction adj _ "
+   ],
+   [
+    83716,
+    "CategoryTheory.Reflective.adj",
+    "djRetraction adj _ _, adjRetraction_is_retraction ⟦adj⟧ _ _⟩⟩\n  tfae_have 1 → 3\n  | h, d, d' =>"
+   ],
+   [
+    83716,
+    "CategoryTheory.Reflective.L",
+    "m d').obj (R.obj c))) =\n          (coyoneda.obj ⟨(⟦L⟧ ⋙ R).obj d⟩).map (adj.unit.app ((ihom d"
+   ],
+   [
+    83716,
+    "CategoryTheory.Reflective.L",
+    "pp (R.obj c)) ∘\n              ((ihom.adjunction ((⟦L⟧ ⋙ R).obj d)).homEquiv _ _).symm := by\n "
+   ],
+   [
+    83716,
+    "CategoryTheory.Reflective.L",
+    "   rw [← Function.comp_assoc, ((ihom.adjunction ((⟦L⟧ ⋙ R).obj d)).homEquiv _ _).eq_comp_symm"
+   ],
+   [
+    154136,
+    "Valued.v",
+    "_forall,\n      exists_prop]\n    obtain ⟨π, hπ⟩ := ⟦v⟧.valuation_exists_uniformizer K\n    use "
+   ],
+   [
+    154136,
+    "Valued.v",
+    "tion_exists_uniformizer K\n    use (WithVal.equiv (⟦v⟧.valuation K)).symm π\n    simp [hπ, ← ex"
+   ],
+   [
+    154136,
+    "Valued.v",
+    "xp_zero, -exp_neg,\n      ← (Valued.v : Valuation (⟦v⟧.adicCompletion K) ℤᵐ⁰).map_eq_zero_iff]"
+   ],
+   [
+    154138,
+    "Valued.v",
+    "by\n    have h : (⟦v⟧.valuation K).IsRankOneDiscrete := Valua"
+   ],
+   [
+    154138,
+    "Valued.v",
+    "e := Valuation.IsRankOneDiscrete.mk' (valuation K ⟦v⟧)\n    exact ⟨h.generator, by rw [h.gener"
+   ],
+   [
+    167179,
+    "Order.succ",
+    "isSuccLimitRecOn_succ_of_not_isMax isMin ⟦succ⟧ isSuccLimit _"
+   ],
+   [
+    174713,
+    "Valued.v",
+    "by\n  have h : Function.Surjective (Valued.v : (⟦v⟧.valuation K).Completion → ℤᵐ⁰) :=\n    V"
+   ],
+   [
+    174713,
+    "Valued.v",
+    ".valuedCompletion_surjective_iff.mpr <| .of_comp (⟦v⟧.valuation_surjective K)\n  exact h.comp "
+   ],
+   [
+    174713,
+    "Valued.v",
+    " h.comp (adicCompletion.toCompletion_surjective K ⟦v⟧)"
+   ],
+   [
+    174716,
+    "Valued.v",
+    "  rw [not_congr <| mem_adicCompletionIntegers R K ⟦v⟧]\n  exact not_le"
+   ],
+   [
+    174725,
+    "Valued.v",
+    "alued.v (↑((algebraMap R K) r) : adicCompletion K ⟦v⟧).toCompletion ≤ 1\n  rw [Valued.valuedCo"
+   ],
+   [
+    174725,
+    "Valued.v",
+    " rw [Valued.valuedCompletion_apply]\n  simpa using ⟦v⟧.valuation_le_one _"
+   ],
+   [
+    174737,
+    "Valued.v",
+    ".Integers.isUnit_iff_valuation_eq_one (integers K ⟦v⟧)]"
+   ]
+  ],
+  "v5c|backed:B_local_section": [
+   [
+    27896,
+    "HomologicalComplex.extend.X",
+    "by\n  subst hi hj\n  simp [XIso, ⟦X⟧, d]"
+   ],
+   [
+    207612,
+    "CategoryTheory.homOfLE",
+    "e i'\n                hom := ObjectProperty.homMk (⟦homOfLE⟧ (b.hom.le.trans (by simp))) }, _], ?_, "
+   ],
+   [
+    155303,
+    "Pell.d",
+    "show az a * az a - ⟦d⟧ a1 * 1 * 1 = 1 by simp [dz_val]"
+   ],
+   [
+    32432,
+    "Module.Relations.Solution.π",
+    "by simp [⟦π⟧]"
+   ],
+   [
+    152877,
+    "LucasLehmer.q",
+    "ns (ω_pow_eq_neg_one p' h))\n    have : Fact (2 < (⟦q⟧ (p' + 2) : ℕ)) := ⟨two_lt_q _⟩\n    appl"
+   ],
+   [
+    183479,
+    "PolynomialLaw.φ",
+    "tain ⟨⟨s, p⟩, ha⟩ := π_surjective t\n  use s.card, ⟦φ⟧ R s, p, ha"
+   ],
+   [
+    47222,
+    "MvPolynomial.X",
+    "al)\n        (arrowIsoΓSpecOfIsAffine _)).mpr h.2 (⟦X⟧ i)\n    have : (rename fun _ ↦ i).comp ("
+   ],
+   [
+    183482,
+    "PolynomialLaw.φ",
+    "balgebra.coe_val, rename_X, h', j]\n    simp only [⟦φ⟧, aeval_X, Equiv.symm_apply_apply]"
+   ],
+   [
+    47962,
+    "WeierstrassCurve.j",
+    "by\n  rw [⟦j⟧, Units.inv_mul_eq_iff_eq_mul, ofJ1728_c"
+   ],
+   [
+    152877,
+    "LucasLehmer.q",
+    "om (X (q (p' + 2))) : Units (X (q (p' + 2))) → X (⟦q⟧ (p' + 2))) <|\n        orderOf_dvd_iff_p"
+   ],
+   [
+    155313,
+    "Pell.d",
+    "have : (1 : ℤ√(⟦d⟧ a1)) ≤ ⟨x, y⟩ :=\n    match x, hp with\n "
+   ],
+   [
+    183482,
+    "PolynomialLaw.φ",
+    "ve eq_h_comp : (φ R s').comp (rename j) = h.comp (⟦φ⟧ R s) := by\n    ext p\n    simp only [φ, "
+   ],
+   [
+    71560,
+    "Real.b_pos",
+    "by\n  rw [← rpow_le_rpow_left_iff hb, rpow_logb (⟦b_pos⟧ hb) (b_ne_one' hb) hy]"
+   ],
+   [
+    195284,
+    "Valued.v",
+    " suffices γ₀ ≠ 0 → (x ∈ closure ((↑) '' { x : K | ⟦v⟧ x < (γ : Γ₀) }) ↔ γ₀ < (γ : Γ₀)) by\n   "
+   ],
+   [
+    195275,
+    "Valued.v",
+    "ass hv.v))ˣ, ∃ M ∈ F,\n          ∀ x ∈ M, (γ₀.1) ≤ ⟦v⟧.restrict x := by\n        rcases Filter."
+   ],
+   [
+    71582,
+    "Real.b_ne_one",
+    "f_of_base_lt_one b_pos b_lt_one, rpow_logb b_pos (⟦b_ne_one⟧ b_lt_one) hx]"
+   ],
+   [
+    155341,
+    "Pell.d",
+    "by\n  have h1 : xz a1 n ∣ ⟦d⟧ a1 * yz a1 n * yz a1 (n - j) + xz a1 j "
+   ],
+   [
+    195260,
+    "Valued.v",
+    "monoid.coe_set_mk,\n    Subsemigroup.coe_set_mk, ← ⟦v⟧.restrict_le_one_iff]\n  exact isOpen_clo"
+   ],
+   [
+    74323,
+    "Polynomial.C",
+    "ial ℕ := (ascPochhammer ℕ k).comp (Polynomial.X + ⟦C⟧ 1)\n    refine ⟨fun i ↦ P.coeff i, fun n"
+   ],
+   [
+    79260,
+    "CategoryTheory.Limits.colim",
+    "oncreteCategory.congr_arg (limit.π (curry.obj F ⋙ ⟦colim⟧) j) h\n    -- and they are equations in "
+   ],
+   [
+    195272,
+    "Valued.v",
+    "et γ' := Units.mk0 ((ValueGroup₀.restrict₀ _) x) (⟦v⟧.restrict.ne_zero_iff.mpr x_ne) with hde"
+   ],
+   [
+    83594,
+    "Bimod.TensorBimod.X",
+    "orLeft _).map (coequalizer.π _ _))).1 ?_\n  dsimp [⟦X⟧]\n  slice_lhs 1 2 => rw [whisker_exchang"
+   ],
+   [
+    155339,
+    "Pell.d",
+    "by\n  have h1 : ⟦d⟧ a1 * yn a1 n * (yn a1 n * xn a1 j) + xn"
+   ],
+   [
+    83597,
+    "Bimod.TensorBimod.X",
+    "rRight _).map (coequalizer.π _ _))).1 ?_\n  dsimp [⟦X⟧]\n  slice_lhs 1 2 => rw [← whisker_excha"
+   ],
+   [
+    183482,
+    "PolynomialLaw.φ",
+    "em h hx⟩) ∘ (s.equivFin).symm\n  have eq_h_comp : (⟦φ⟧ R s').comp (rename j) = h.comp (φ R s) "
+   ],
+   [
+    83599,
+    "Bimod.TensorBimod.X",
+    "rRight _).map (coequalizer.π _ _))).1 ?_\n  dsimp [⟦X⟧]\n  slice_lhs 1 2 => rw [← comp_whiskerR"
+   ],
+   [
+    84365,
+    "CategoryTheory.MonoidalCategory.LawfulDayConvolutionMonoidalCategoryStruct.ι",
+    "by\n  apply DayConvolution.corepresentableBy\n    (⟦ι⟧ C V D |>.obj d₁) (ι C V D |>.obj d₁') |"
+   ],
+   [
+    207612,
+    "CategoryTheory.homOfLE",
+    "le i\n                hom := ObjectProperty.homMk (⟦homOfLE⟧ (a.hom.le.trans (by simp))) },\n        "
+   ],
+   [
+    84366,
+    "CategoryTheory.MonoidalCategory.LawfulDayConvolutionMonoidalCategoryStruct.ι",
+    "by\n  apply corepresentableBy₂'\n    (⟦ι⟧ C V D |>.obj d) (ι C V D |>.obj d') (ι "
+   ],
+   [
+    155326,
+    "Pell.d",
+    "dEq_yn n k\n    have L : xn a1 (n * k) * xn a1 n + ⟦d⟧ a1 * yn a1 (n * k) * yn a1 n ≡\n        "
+   ],
+   [
+    195252,
+    "Valued.v",
+    "group.isClosed_of_isOpen (Valuation.ltAddSubgroup ⟦v⟧.restrict (Units.mk0 r hr))\n    (isOpen_"
+   ],
+   [
+    195285,
+    "Valued.v",
+    "by\n  have hrs : ⟦v⟧ s / v r ≠ 0 := by simp [hr, hs]\n  conve"
+   ],
+   [
+    178794,
+    "Polynomial.C",
+    "ave hy : IsIntegral R y := by\n    refine ⟨X ^ n - ⟦C⟧ x, monic_X_pow_sub_C _ hn, ?_⟩\n    simp"
+   ],
+   [
+    84368,
+    "CategoryTheory.MonoidalCategory.LawfulDayConvolutionMonoidalCategoryStruct.ι",
+    "by\n  apply corepresentableByRight\n    (⟦ι⟧ C V D |>.obj <| 𝟙_ D) (ι C V D |>.obj d"
+   ],
+   [
+    195233,
+    "Valued.v",
+    "by\n  rw [← ⟦v⟧.restrict_lt_iff, ← (Valuation.RankOne.s"
+   ],
+   [
+    84476,
+    "CategoryTheory.Functor.LaxMonoidal.left_unitality",
+    "by\n  rw [Iso.inv_comp_eq, ⟦left_unitality⟧, Category.assoc, Category.assoc, ← F.ma"
+   ],
+   [
+    84477,
+    "CategoryTheory.Functor.LaxMonoidal.right_unitality",
+    "by\n  rw [Iso.inv_comp_eq, ⟦right_unitality⟧, Category.assoc, Category.assoc, ← F.ma"
+   ],
+   [
+    183480,
+    "PolynomialLaw.φ",
+    "r.inr (Algebra.subset_adjoin rfl)\n  use gen.card, ⟦φ⟧ R gen, p, hs.choose, hp, hs.choose_spec"
+   ],
+   [
+    207612,
+    "CategoryTheory.homOfLE",
+    "i i'\n                hom := ObjectProperty.homMk (⟦homOfLE⟧\n                  (le_inf ((a.hom.le).t"
+   ],
+   [
+    195247,
+    "Valued.v",
+    "(toUniformSpace_eq R Γ₀).symm ▸ ⟦v⟧.subgroups_basis.toRingFilterBasis.isTop"
+   ],
+   [
+    180425,
+    "Polynomial.C",
+    "fl⟩, h⟩ := exists_integer_multiple (Submonoid.map ⟦C⟧ M) p\n  rw [Subtype.coe_mk, C_eq_algebra"
+   ],
+   [
+    84492,
+    "CategoryTheory.Functor.OplaxMonoidal.associativity",
+    "by\n  rw [⟦associativity⟧, ← F.map_comp_assoc, Iso.inv_hom_id, Fu"
+   ],
+   [
+    84552,
+    "CategoryTheory.Functor.LaxMonoidal.μ_natural",
+    "ointOplaxMonoidal_η]\n  · simp [homEquiv_counit, ← ⟦μ_natural⟧, leftAdjointOplaxMonoidal_δ]"
+   ],
+   [
+    155306,
+    "Pell.d",
+    "qz a1 n\n  have h : (↑(xn a1 n * xn a1 n) : ℤ) - ↑(⟦d⟧ a1 * yn a1 n * yn a1 n) = 1 := by\n    r"
+   ],
+   [
+    155311,
+    "Pell.d",
+    "= Pell.isPell_norm.1 hp\n        have y0l : (0 : ℤ√⟦d⟧ a1) < ⟨x - x, y - -y⟩ :=\n          sub_"
+   ],
+   [
+    195284,
+    "Valued.v",
+    "γ : Γ₀), rfl⟩, hy₂⟩ := hx _ hγ₀\n    replace hy₂ : ⟦v⟧ y = γ₀ := by\n      simp only [mem_preim"
+   ],
+   [
+    195274,
+    "Valued.v",
+    "simp only [Units.val_mk0, ofPred_subset_ofPred, ← ⟦v⟧.restrict_def, Valuation.restrict_lt_iff"
+   ],
+   [
+    88455,
+    "CategoryTheory.GrothendieckTopology.W",
+    "ly [Functor.comp_map]\n    rw [whiskerRight_comp, (⟦W⟧ _).precomp_iff _ _ (h P₁)]\n    apply Ob"
+   ],
+   [
+    207612,
+    "CategoryTheory.homOfLE",
+    "i' i\n                hom := ObjectProperty.homMk (⟦homOfLE⟧\n                  (le_inf (b.hom.le.tra"
+   ],
+   [
+    195275,
+    "Valued.v",
+    "ly Valuation.inversion_estimate\n        · have : (⟦v⟧.restrict x) ≠ 0 := by\n            intro"
+   ],
+   [
+    183475,
+    "PolynomialLaw.φ",
+    "p' with hu'\n  have u'FG : Subalgebra.FG (R := R) (⟦φ⟧ R s').range := by\n    rw [← Algebra.map"
+   ],
+   [
+    103838,
+    "Int.pred",
+    "by unfold ⟦pred⟧; lia"
+   ],
+   [
+    183471,
+    "PolynomialLaw.φ",
+    "by\n  simp only [⟦φ⟧]\n  rw [← Algebra.adjoin_range_eq_range_"
+   ],
+   [
+    183475,
+    "PolynomialLaw.φ",
+    "al (Fin t.card) R ⊗[R] M, rTensor M (toLinearMap (⟦φ⟧ R t).rangeRestrict) q =\n      rTensor M"
+   ],
+   [
+    196156,
+    "Profinite.Nobeling.ι",
+    " ∘ of_decide_eq_true\n    dsimp +unfoldPartialApp [⟦ι⟧] at h\n    rw [← congr_fun h ⟨C, hC⟩]\n  "
+   ],
+   [
+    196156,
+    "Profinite.Nobeling.ι",
+    "us.isClosedEmbedding\n  · dsimp +unfoldPartialApp [⟦ι⟧]\n    refine continuous_pi ?_\n    intro "
+   ],
+   [
+    175824,
+    "MvPolynomial.C",
+    "   apply AddSubmonoid.mem_sup_left\n        exact ⟨⟦C⟧ r, aeval_C _ _⟩\n      · intro _ _ _ _ h"
+   ],
+   [
+    183475,
+    "PolynomialLaw.φ",
+    " rw [← range_φ R t, eq_comm] at hB\n  have hAB' : (⟦φ⟧ R s).range ≤ (φ R t).range := le_trans "
+   ],
+   [
+    152872,
+    "LucasLehmer.q",
+    " k\n  replace h := congr_arg (fun n : ℤ => (n : X (⟦q⟧ (p' + 2)))) h\n  rw [closed_form] at h\n "
+   ],
+   [
+    152872,
+    "LucasLehmer.q",
+    "[mul_comm, coe_mul] at h\n  rw [mul_comm _ (k : X (⟦q⟧ (p' + 2)))] at h\n  replace h := eq_sub_"
+   ]
+  ],
+  "v5c|unbacked:D_notation_token": [
+   [
+    182743,
+    "Polynomial.X",
+    "(push_cast; ring_nf))\n      h₁ - ih2 + 2 * (X : R[⟦X⟧]) * ih1 + 2 * h₃ - n * h₂\n  | neg_add_o"
+   ],
+   [
+    41513,
+    "Polynomial.X",
+    "pow_one (X : R[⟦X⟧]) ▸ X_pow_add_C_ne_one zero_lt_one r"
+   ],
+   [
+    183175,
+    "Polynomial.X",
+    "| succ n hn =>\n    have : leadingCoeff (X + 1 : S[⟦X⟧]) = 1 := leadingCoeff_X_add_C 1\n    rw "
+   ],
+   [
+    42349,
+    "Polynomial.X",
+    " _ < 1 := by decide\n            _ = degree (X : R[⟦X⟧]) := degree_X.symm\n            _ ≤ degr"
+   ],
+   [
+    183370,
+    "Polynomial.X",
+    "by\n  let p : R[⟦X⟧] := C a * X ^ 2 + C b * X + C c\n  have "
+   ],
+   [
+    42678,
+    "Polynomial.X",
+    "mul_assoc, X_pow_mul, mul_assoc, ← pow_add (X : R[⟦X⟧]), reflect_C_mul,\n        reflect_monom"
+   ],
+   [
+    182956,
+    "Polynomial.X",
+    "_lt <|\n      Nat.cast_lt.2 i.is_lt⟩ : R[X]_n) : R[⟦X⟧])\n  refine congr_arg _ (Basis.apply_eq_"
+   ],
+   [
+    182729,
+    "Polynomial.X",
+    "linear_combination (norm := ring_nf) -h₃ - (X : R[⟦X⟧]) * h₂ + 2 * h₁ + (X : R[X]) * ih1 - ih"
+   ],
+   [
+    183129,
+    "Polynomial.X",
+    "ree < m := by grind\n  have h₀ : algebraMap R[X] S[⟦X⟧] X = X := by simp\n  have : (((taylor (X"
+   ],
+   [
+    182616,
+    "Polynomial.X",
+    "]) * (1 - X) ^ (n - ν - 1)) =\n      (↑(n + 1) : R[⟦X⟧]) * ((n.choose ν : R[X]) * X ^ ν * (1 -"
+   ],
+   [
+    183778,
+    "PowerSeries.X",
+    "Mem hX hS S.finite_toSet\n      lift T to Finset R⟦⟦X⟧⟧ using hT₂\n      exact ⟨T, hT.symm⟩"
+   ],
+   [
+    174024,
+    "Polynomial.X",
+    "_commute ℤ (descPochhammer ℤ ij.1) (X - (ij.2 : ℤ[⟦X⟧])) h\n    rw [descPochhammer_succ_right,"
+   ],
+   [
+    182686,
+    "Polynomial.X",
+    " ring_nf) -h₃ - (X : R[X]) * h₂ + h₁ + 2 * (X : R[⟦X⟧]) * ih1 - ih2\n  | neg_add_one n ih1 ih2"
+   ],
+   [
+    48957,
+    "AlgebraicGeometry.Scheme.Γ",
+    " NatIso.isIso_of_isIso_app α\n  have : c.pt ≅ Spec ⟦Γ⟧(c.pt, ⊤) := hc.conePointUniqueUpToIso ("
+   ],
+   [
+    60628,
+    "Real.log",
+    "by\n  have h₁f : CircleIntegrable (fun x ↦ ⟦log⟧⁺ ‖f x‖) 0 r :=\n    h.meromorphicOn.circ"
+   ],
+   [
+    183129,
+    "Polynomial.X",
+    " := by\n    change X ^ m - p ∣ Algebra.ofId R[X] S[⟦X⟧] _\n    rw [← coe_aeval_eq_eval, ← aeval"
+   ],
+   [
+    60628,
+    "Real.log",
+    "[Pi.abs_apply, Pi.sub_apply]\n    by_cases h : 0 ≤ ⟦log⟧⁺ ‖f θ‖ - log⁺ ‖f θ - a₀‖\n    · simpa [a"
+   ],
+   [
+    60628,
+    "Real.log",
+    ", Pi.sub_apply]\n    by_cases h : 0 ≤ log⁺ ‖f θ‖ - ⟦log⟧⁺ ‖f θ - a₀‖\n    · simpa [abs_of_nonneg "
+   ],
+   [
+    183129,
+    "Polynomial.X",
+    " 0; · simp [isIntegral_zero]\n  let q := minpoly R[⟦X⟧] p\n  let m := (q.support.sup fun i ↦ (q"
+   ],
+   [
+    60628,
+    "Real.log",
+    "h), neg_sub, tsub_le_iff_right,\n        add_comm (⟦log⟧⁺ ‖a₀‖ + log 2), ← add_assoc]\n      conv"
+   ],
+   [
+    182951,
+    "Polynomial.X",
+    "by\n  have : Fact p.Prime := ⟨hp⟩\n  let P : ℚ[⟦X⟧] := ∑ i, C (α i) * X ^ i.1\n  have hP (i"
+   ],
+   [
+    182643,
+    "Polynomial.X",
+    " linear_combination (norm := ring_nf) (2 * (X : R[⟦X⟧])) * ih1 - ih2 + h₁ - h₂"
+   ],
+   [
+    60701,
+    "Real.log",
+    "un_prop\n  have h_int_posLog : Integrable (fun β ↦ ⟦log⟧⁺ ‖f (circleMap 0 R β)‖) μ := by\n    hav"
+   ],
+   [
+    60701,
+    "Real.log",
+    "Map 0 R β)‖) μ := by\n    have : CircleIntegrable (⟦log⟧⁺ ‖f ·‖) 0 R := h.meromorphicOn.circleIn"
+   ],
+   [
+    179470,
+    "PowerSeries.X",
+    "zation.of_le (Submonoid.powers (PowerSeries.X : K⟦⟦X⟧⟧)) _\n    (powers_le_nonZeroDivisors_of_"
+   ],
+   [
+    182686,
+    "Polynomial.X",
+    "nf) -h₃ + h₂ - (X : R[X]) * h₁ - ih2 + 2 * (X : R[⟦X⟧]) * ih1"
+   ],
+   [
+    132947,
+    "LaurentPolynomial.T",
+    " 1\n  let t_inv : R[T;T⁻¹] := T (-1)\n  let p : R[T;⟦T⟧⁻¹] := det (scalar n t - M.map LaurentPo"
+   ],
+   [
+    182729,
+    "Polynomial.X",
+    " ring_nf) -h₃ - (X : R[X]) * h₂ + 2 * h₁ + (X : R[⟦X⟧]) * ih1 - ih2\n  | neg_add_one n ih1 ih2"
+   ],
+   [
+    183203,
+    "Polynomial.X",
+    "succ n hn =>\n    have h : leadingCoeff (X - 1 : R[⟦X⟧]) = 1 := leadingCoeff_X_sub_C 1\n    hav"
+   ],
+   [
+    60701,
+    "Real.log",
+    "add_neg]\n        _ ≤ log⁺ ‖f (circleMap 0 R β)‖ + ⟦log⟧⁺ ‖-circleMap 0 1 α‖ + log 2 :=\n        "
+   ],
+   [
+    60701,
+    "Real.log",
+    "(circleMap 0 R β)) (-circleMap 0 1 α)\n        _ = ⟦log⟧⁺ ‖f (circleMap 0 R β)‖ + log 2 := by\n  "
+   ],
+   [
+    182686,
+    "Polynomial.X",
+    "linear_combination (norm := ring_nf) -h₃ - (X : R[⟦X⟧]) * h₂ + h₁ + 2 * (X : R[X]) * ih1 - ih"
+   ],
+   [
+    170292,
+    "MeasurableSet",
+    "easurableSpace γ› =\n      .generateFrom {s | ∃ n, ⟦MeasurableSet⟧[countableFiltration γ n] s} := by\n    r"
+   ],
+   [
+    183129,
+    "Polynomial.X",
+    "\n  have : (((taylor (X ^ m)) q).map (algebraMap R[⟦X⟧] S[X])).IsRoot (p - X ^ m) := by\n    si"
+   ],
+   [
+    108235,
+    "Polynomial.X",
+    "add_pow_eq_mul_pow_add_pow_div_char (X : (ZMod p)[⟦X⟧]) 1 p _\n  simp only [← ZMod.intCast_eq_"
+   ],
+   [
+    117573,
+    "Polynomial.X",
+    "e 0; simp\n    · use 0, 1; simp\n  let f : (ZMod p)[⟦X⟧] := X ^ 2\n  let g : (ZMod p)[X] := X ^ "
+   ],
+   [
+    183016,
+    "Polynomial.X",
+    "ent.mk I) = (Polynomial.X ^ g.natDegree : (R ⧸ I)[⟦X⟧]) *\n      h.map (Ideal.Quotient.mk I) :"
+   ],
+   [
+    170250,
+    "Measurable",
+    "by\n  change ⟦Measurable⟧[mα.prod (countableFiltration γ n)]\n    "
+   ],
+   [
+    185533,
+    "Polynomial.X",
+    "ntriviality S\n  constructor\n  intro r\n  let p : S[⟦X⟧] := C r * X - 1\n  have : (1 : R[X]) ∈ I"
+   ],
+   [
+    182893,
+    "Polynomial.X",
+    "ff_X_zero, coeff_sub]\n  have heq : (X ^ n - 1 : R[⟦X⟧]).coeff 0 = -(cyclotomic n R).coeff 0 :"
+   ],
+   [
+    151221,
+    "Polynomial.X",
+    "ave H₁ : (aeval (hζ.powerBasis ℚ).gen) (X - 1 : ℤ[⟦X⟧]) = (hζ.subOnePowerBasis ℚ).gen := by s"
+   ],
+   [
+    118354,
+    "Polynomial.X",
+    "ll (C k - X) (-(q / (X - C k)))).map (aeval a : 𝕜[⟦X⟧] →ₐ[𝕜] A)\n  apply mt fun h => (hcomm.is"
+   ],
+   [
+    183129,
+    "Polynomial.X",
+    " _ _) := by\n    change X ^ m - p ∣ Algebra.ofId R[⟦X⟧] S[X] _\n    rw [← coe_aeval_eq_eval, ← "
+   ],
+   [
+    200510,
+    "ContinuousOn.congr",
+    "1⟩)\n      rw [(q e).right_inv hf, ← hpq e]; exact ⟦congr⟧($g_lifts _).symm\n    · rfl"
+   ],
+   [
+    182616,
+    "Polynomial.X",
+    "se (ν + 1) : R[X]) * X ^ (ν + 1) * ((↑(n - ν) : R[⟦X⟧]) * (1 - X) ^ (n - ν - 1)) =\n      (↑(n"
+   ],
+   [
+    132919,
+    "Polynomial.X",
+    "p\n    ring\n  have hdet_NM : (N * M).det = (-1 : R[⟦X⟧]) ^ (Fintype.card m + Fintype.card n) *"
+   ],
+   [
+    118971,
+    "Polynomial.X",
+    "lits h_roots]\n  trans EuclideanDomain.gcd (?_ : E[⟦X⟧]) (?_ : E[X])\n  · dsimp only [γ]\n    co"
+   ],
+   [
+    183017,
+    "Polynomial.X",
+    "ent.mk I) = (Polynomial.X ^ g.natDegree : (R ⧸ I)[⟦X⟧]) *\n      h.map (Ideal.Quotient.mk I) :"
+   ],
+   [
+    118974,
+    "Polynomial.X",
+    "map_zero, not_true_eq_false] at hzero\n  let f : F[⟦X⟧] := X ^ m * expand F n s - expand F n r"
+   ],
+   [
+    182721,
+    "Polynomial.X",
+    ")\n    linear_combination (norm := ring_nf) (X : R[⟦X⟧]) * ih1 - ih2 + h₁ + h₂"
+   ],
+   [
+    170292,
+    "MeasurableSet",
+    "ableFiltration]\n  have hpi : IsPiSystem {s | ∃ n, ⟦MeasurableSet⟧[countableFiltration γ n] s} := by\n    r"
+   ],
+   [
+    132360,
+    "Polynomial.X",
+    "by\n  have h : degree (1 : R[⟦X⟧]) < degree ((X : R[X]) ^ Fintype.card G"
+   ],
+   [
+    175459,
+    "Polynomial.X",
+    "f, b, hfm, hbm, hab, hfab, hf⟩ : ∃ (m : ℕ) (f : R[⟦X⟧])\n      (b : p.ResidueField[X]), f.Moni"
+   ],
+   [
+    132662,
+    "Polynomial.X",
+    "by\n  let g : Matrix n n α → Matrix n n α[⟦X⟧] := fun M =>\n    M.map Polynomial.C + ("
+   ],
+   [
+    132662,
+    "Polynomial.X",
+    "n M =>\n    M.map Polynomial.C + (Polynomial.X : α[⟦X⟧]) • (1 : Matrix n n α[X])\n  let f' : Ma"
+   ],
+   [
+    182721,
+    "Polynomial.X",
+    ")\n    linear_combination (norm := ring_nf) (X : R[⟦X⟧]) * ih1 - ih2 + h₁ + h₂\n  | neg_add_one"
+   ],
+   [
+    182769,
+    "Polynomial.X",
+    "g_nf) 2 * T R m * h₃ - h₂ - h₁ - ih2 + 2 * (X : R[⟦X⟧]) * ih1\n  | neg_add_one k ih1 ih2 =>\n  "
+   ],
+   [
+    185533,
+    "Polynomial.X",
+    "o r\n  let p : S[X] := C r * X - 1\n  have : (1 : R[⟦X⟧]) ∈ Ideal.span {X} ⊔ (Ideal.span {p}).c"
+   ],
+   [
+    183778,
+    "PowerSeries.X",
+    "   lift insert X <| (C (R := R)) '' S to Finset R⟦⟦X⟧⟧ using this with T hT\n      exact ⟨T, h"
+   ],
+   [
+    182995,
+    "Polynomial.X",
+    " the `y` for which `x = y + y⁻¹`.\n      let φ : K[⟦X⟧] := X ^ 2 - C x * X + 1\n      have hφ :"
+   ]
+  ],
+  "v5c|backed:D_notation_token": [
+   [
+    153043,
+    "UpperHalfPlane.atImInfty",
+    "al ^ (k - 1)‖ * ‖g 1 1 ^ (-k)‖) * ‖f (g • x)‖) =O[⟦atImInfty⟧] 1 by\n    simpa [ModularForm.slash_def,"
+   ],
+   [
+    60630,
+    "Filter.atTop",
+    "nst_log_atTop).isTheta\n  have h₁ : (1 : ℝ → ℝ) =o[⟦atTop⟧] fun r ↦ log r - log ‖e‖ :=\n    (hΘ.isL"
+   ],
+   [
+    60632,
+    "Filter.atTop",
+    "by\n  have h₁ : logCounting (single e n) =ᶠ[⟦atTop⟧] (n * log · - n * log ‖e‖) := by\n    fi"
+   ],
+   [
+    60632,
+    "Filter.atTop",
+    "sub_const hr]\n    ring\n  have hb : (n * log ·) =O[⟦atTop⟧] Real.log := isBigO_const_mul_self (n :"
+   ],
+   [
+    63060,
+    "Filter.atTop",
+    ": (f.comp (ContinuousMap.mk _ continuous_neg)) =O[⟦atTop⟧] fun x : ℝ => |x| ^ (-b) := by\n    conv"
+   ],
+   [
+    68945,
+    "Filter.atTop",
+    "(s (ψ n) : ℝ))) ^ ((s (ψ n) : ℝ) / (ψ n : ℝ))) =ᶠ[⟦atTop⟧]\n        fun n : ℕ => μ (x ^ s (ψ n)) ^"
+   ],
+   [
+    142902,
+    "MeasureTheory.MeasureSpace.volume",
+    "e hsG : ∀ g : G, (g +ᵥ s : Set <| AddCircle T) =ᵐ[⟦volume⟧] s := by\n    rintro ⟨y, hy⟩; exact (vad"
+   ],
+   [
+    95854,
+    "Filter.atTop",
+    "hf' =>\n        have hmain : (fun x => (f x)⁻¹) =ᶠ[⟦atTop⟧] fun x => |(f x)⁻¹| := by\n          fil"
+   ],
+   [
+    95829,
+    "Filter.atTop",
+    "       have := R.b_pos i; positivity\n        _ =Θ[⟦atTop⟧] fun (n : ℕ) => (b i) ^ (p a b) * n ^ ("
+   ],
+   [
+    95829,
+    "Filter.atTop",
+    "w [norm_sub_rev]; exact le_norm_self _\n      _ ≤ᶠ[⟦atTop⟧] fun (n : ℕ) => ‖(b i) ^ (p a b) * n ^ "
+   ],
+   [
+    152944,
+    "ModularGroup.T",
+    "l]\n    have neT : g ≠ T ∧ g ≠ -T ∧ g ≠ T⁻¹ ∧ g ≠ -⟦T⟧⁻¹ := by\n      have : T • ρ ≠ ρ := by\n  "
+   ],
+   [
+    71357,
+    "Filter.atTop",
+    "\n  suffices (fun x ↦ rexp (a * x ^ 2 + b * x)) =o[⟦atTop⟧] (fun x ↦ rexp (-x)) by\n    refine this"
+   ],
+   [
+    71623,
+    "Filter.atTop",
+    "op.isBigO\n  · calc (fun x ↦ log (c * x))\n      =ᶠ[⟦atTop⟧] (fun x => log c + log x) := by\n       "
+   ],
+   [
+    190437,
+    "Filter.atTop",
+    "Fun (exps_hd :: exps_tl) (basis_hd :: basis_tl) ~[⟦atTop⟧]\n      exps_hd • Real.log ∘ basis_hd :="
+   ],
+   [
+    95829,
+    "Filter.atTop",
+    " (n : ℕ) => q (r i n) - q (b i * n))\n          =O[⟦atTop⟧] fun n => (deriv q n) * (r i n - b i * "
+   ],
+   [
+    190406,
+    "Filter.atTop",
+    "'.replaceFun f' ∧ ms'.Approximates ∧ ms'.toFun =ᶠ[⟦atTop⟧] f'\n  apply Approximates.coind motive ⟨"
+   ],
+   [
+    72090,
+    "Filter.atTop",
+    ").mono fun _ hx => (log_rpow hx _).symm)\n    _ =o[⟦atTop⟧] fun x => x ^ r := isLittleO_log_id_atT"
+   ],
+   [
+    72294,
+    "Filter.atTop",
+    " x ^ (p - 1) := Real.deriv_rpow_const' p\n    _ =Θ[⟦atTop⟧] fun x ↦ x ^ (p - 1) :=\n      Asymptoti"
+   ],
+   [
+    74282,
+    "Filter.atTop",
+    "h1.le\n  suffices (fun n ↦ (n : R) ^ k : ℕ → R) =O[⟦atTop⟧] fun n : ℕ ↦ (r' ^ k) ^ n from\n    this"
+   ],
+   [
+    168821,
+    "Filter.atTop",
+    "))\n  have hEq : (fun n => (1 - p n) ^ (n - k)) =ᶠ[⟦atTop⟧]\n      (fun n => (1 - p n) ^ n * ((1 - "
+   ],
+   [
+    153369,
+    "Filter.atTop",
+    "un t ↦ F_int 0 a t - (if a = 0 then 1 else 0)) =ᶠ[⟦atTop⟧]\n      fun t ↦ (F_nat 0 a t - (if a = 0"
+   ],
+   [
+    92469,
+    "MonomialOrder.lex",
+    "e _ _ he\n  refine ⟨e (), ?_, ?_⟩\n  · suffices e ≼[⟦lex⟧] single () #S by\n      simpa [MonomialO"
+   ],
+   [
+    190292,
+    "Filter.atTop",
+    "g ∘ g := by\n    replace h : (a • Real.log ∘ f) =o[⟦atTop⟧] (b • Real.log ∘ g) :=\n      (h.const_m"
+   ],
+   [
+    144004,
+    "MeasureTheory.MeasureSpace.volume",
+    "have : Icc (a ∘ j.succAbove) (b ∘ j.succAbove) =ᵐ[⟦volume⟧] (∅ : Set ℝⁿ) := by\n        rw [ae_eq_e"
+   ],
+   [
+    95821,
+    "Filter.atTop",
+    "fun z => z ^ (p - 1) := by ext; simp\n        _ =Θ[⟦atTop⟧] fun z => p * z ^ (p - 1) := IsTheta.co"
+   ],
+   [
+    95822,
+    "Filter.atTop",
+    "\n        (fun z => p * z ^ (p - 1) * (1 + ε z)) ~[⟦atTop⟧] fun z => p * z ^ (p - 1) * 1 :=\n      "
+   ],
+   [
+    153370,
+    "Filter.atTop",
+    "efine ⟨_, lt_min hp hq, ?_⟩\n  have : F_int 1 a =ᶠ[⟦atTop⟧] fun t ↦ F_nat 1 a t + F_nat 1 (1 - a) "
+   ],
+   [
+    152944,
+    "ModularGroup.T",
+    "[SL_neg_smul]\n    have neT : g ≠ T ∧ g ≠ -T ∧ g ≠ ⟦T⟧⁻¹ ∧ g ≠ -T⁻¹ := by\n      have : T • ρ ≠"
+   ],
+   [
+    95823,
+    "Filter.atTop",
+    "fun x => deriv (fun z => z ^ p * (1 - ε z)) x) =Θ[⟦atTop⟧] fun z => p * z ^ (p - 1) :=\n        (i"
+   ],
+   [
+    95823,
+    "Filter.atTop",
+    "ow_p_mul_one_sub_smoothingFn hp).isTheta\n    _ =Θ[⟦atTop⟧] fun z => z ^ (p - 1) := IsTheta.const_"
+   ],
+   [
+    153292,
+    "Filter.atTop",
+    "by\n  have h0 : (fun n : ℕ ↦ (1 : ℂ)) =O[⟦atTop⟧] fun n ↦ ((n ^ 1) : ℝ) := by\n    simp o"
+   ],
+   [
+    95824,
+    "Filter.atTop",
+    "ow_p_mul_one_add_smoothingFn hp).isTheta\n    _ =Θ[⟦atTop⟧] fun z => z ^ (p - 1) := IsTheta.const_"
+   ],
+   [
+    190435,
+    "Filter.atTop",
+    "o)\n  have hlo : ∀ b ∈ basis_tl, (Real.log ∘ b) =o[⟦atTop⟧] (Real.log ∘ basis_hd) :=\n    fun b hb "
+   ],
+   [
+    95826,
+    "Filter.atTop",
+    "deriv (fun z => z ^ p * (1 + ε z)) x‖)\n        =ᶠ[⟦atTop⟧] fun z => z⁻¹ / (log z ^ 2) := by\n     "
+   ],
+   [
+    152940,
+    "ModularGroup.T",
+    "q_eq_norm_sq, denom, coe_S, hnm]\n      · rw [show ⟦T⟧⁻¹ * S = ⟨!![-1, -1; 1, 0], by simp⟩ by "
+   ],
+   [
+    152944,
+    "ModularGroup.T",
+    "textual [-sl_moeb, or_imp, this]\n    rw [mul_smul ⟦T⟧⁻¹, inv_smul_eq_iff, ← eq_inv_smul_iff ("
+   ],
+   [
+    152939,
+    "ModularGroup.T",
+    " this\n    grind\n  have hgeq : g = T ^ g 0 0 * S * ⟦T⟧⁻¹ := by\n    refine Subtype.ext ?_\n    r"
+   ],
+   [
+    152511,
+    "Filter.atTop",
+    ": ℕ) : (fun x : ℝ ↦ n ^ (x : ℂ) * LSeries F x) =ᶠ[⟦atTop⟧] fun _ ↦ 0 := by\n        simp only [h']"
+   ],
+   [
+    152940,
+    "ModularGroup.T",
+    "nom, normSq, ← pow_two, div_pow]\n      · rw [show ⟦T⟧⁻¹ * S * T⁻¹ = ⟨!![-1, 0; 1, -1], by sim"
+   ],
+   [
+    95833,
+    "Filter.atTop",
+    "onst\n        tendsto_natCast_atTop_atTop\n    _ =O[⟦atTop⟧] T := R.smoothingFn_mul_asympBound_isBi"
+   ],
+   [
+    168819,
+    "Filter.atTop",
+    "by\n  have : (fun n => (n * p n) * (1 / n)) =ᶠ[⟦atTop⟧] p := by\n    filter_upwards [eventually"
+   ],
+   [
+    95828,
+    "Filter.atTop",
+    "un (n : ℕ) => ‖q (r i n) - q (b i * n)‖)\n      ≤ᶠ[⟦atTop⟧] fun (n : ℕ) => ‖(b i) ^ (p a b) * n ^ "
+   ],
+   [
+    152944,
+    "ModularGroup.T",
+    "r_T_smul, coe_vadd]\n        norm_num\n      have : ⟦T⟧⁻¹ • ρ ≠ ρ := by rwa [ne_eq, inv_smul_eq"
+   ],
+   [
+    150668,
+    "FirstOrder.Language.Theory.IsFinitelySatisfiable",
+    "FinitelySatisfiable]\n    refine ⟨?_, ?_⟩\n    · rw[⟦Theory.IsFinitelySatisfiable⟧]\n      intro x hx\n      have : ∀ φ ∈ x,"
+   ],
+   [
+    95828,
+    "Filter.atTop",
+    "ttleO (isBigO_refl _ _) (R.dist_r_b i)\n      _ =O[⟦atTop⟧] fun n => n ^ ((p a b) - 1) * (n / log "
+   ],
+   [
+    95828,
+    "Filter.atTop",
+    "ast_atTop h_deriv_q) (isBigO_refl _ _)\n      _ =ᶠ[⟦atTop⟧] fun n => n ^ (p a b) / (log n) ^ 2 := "
+   ],
+   [
+    95846,
+    "Filter.atTop",
+    "npos hf with\n  | inl hf' =>\n    have hmain : f =ᶠ[⟦atTop⟧] fun x => |f x| := by\n      filter_upwa"
+   ],
+   [
+    153364,
+    "Filter.atTop",
+    "* rexp (-π * a ^ 2 * t) / (1 - rexp (-π * t))) =O[⟦atTop⟧] fun t ↦ exp (-p * t) by\n    let ⟨p, hp"
+   ],
+   [
+    95828,
+    "Filter.atTop",
+    "(fun (n : ℕ) => q (r i n) - q (b i * n))\n      ≤ᶠ[⟦atTop⟧] fun (n : ℕ) => (b i) ^ (p a b) * n ^ ("
+   ],
+   [
+    95828,
+    "Filter.atTop",
+    "un (n : ℕ) => q (r i n) - q (b i * n))\n      _ ≤ᶠ[⟦atTop⟧] fun (n : ℕ) => ‖q (r i n) - q (b i * n"
+   ],
+   [
+    95828,
+    "Filter.atTop",
+    "er_upwards with _ using le_norm_self _\n      _ ≤ᶠ[⟦atTop⟧] fun (n : ℕ) => ‖(b i) ^ (p a b) * n ^ "
+   ],
+   [
+    141303,
+    "MeasureTheory.MeasureSpace.volume",
+    "_zero _\n    have B : (f '' b ∪ f '' c : Set ℝ) =ᵐ[⟦volume⟧] f '' c :=\n      union_ae_eq_right_of_a"
+   ],
+   [
+    152636,
+    "Filter.atTop",
+    " have h₂ : (fun t : ℝ ↦ ∑ k ∈ Icc 1 ⌊t⌋₊, f k) =O[⟦atTop⟧] fun t ↦ t ^ (1 : ℝ) := by\n    simp_rw "
+   ],
+   [
+    171799,
+    "Filter.atTop",
+    "i ∈ range ⌊c ^ n⌋₊, X i ω - ⌊c ^ n⌋₊ * 𝔼[X 0]) =o[⟦atTop⟧] fun n =>\n      (⌊c ^ n⌋₊ : ℝ) := by\n  "
+   ],
+   [
+    95829,
+    "Filter.atTop",
+    "'\n        rw [deriv_fun_mul] <;> aesop\n      _ =O[⟦atTop⟧] fun x => x ^ ((p a b) - 1) := by\n     "
+   ],
+   [
+    95829,
+    "Filter.atTop",
+    "z => z ^ (p a b)) x * (1 + ε x))\n            _ =O[⟦atTop⟧] fun x => x ^ ((p a b) - 1) * (1 + ε x)"
+   ],
+   [
+    141303,
+    "MeasureTheory.MeasureSpace.volume",
+    " have A : (f '' a ∪ (f '' b ∪ f '' c) : Set ℝ) =ᵐ[⟦volume⟧] (f '' b ∪ f '' c : Set ℝ) := by\n      "
+   ],
+   [
+    95907,
+    "Filter.atTop",
+    "calc deriv (fun x => 1 + ε x)\n    _ =ᶠ[⟦atTop⟧] fun z => deriv ε z := by\n      filter_"
+   ],
+   [
+    153290,
+    "Filter.atTop",
+    "ave h0 : (fun n : ℕ ↦ (2 * π * I * n / p) ^ k) =O[⟦atTop⟧] fun n ↦ ((n ^ k) : ℝ) := by\n    have h"
+   ],
+   [
+    95854,
+    "Filter.atTop",
+    "hf' =>\n        have hmain : (fun x => (f x)⁻¹) =ᶠ[⟦atTop⟧] fun x => -|(f x)⁻¹| := by\n          fi"
+   ]
+  ],
+  "v5c|unbacked:E_keyword": [
+   [
+    85561,
+    "CategoryTheory.Limits.terminal.from",
+    "lativelyRepresentable (pullback.lift (𝟙 _) (𝟙 _)) ⟦from⟧\n    (respectsIso F).toRespectsRight.pos"
+   ],
+   [
+    96783,
+    "CategoryTheory.Limits.IsTerminal.from",
+    "   IsTerminal.from _ (fiber.{u, u + 1} f x) = 𝟙 _ ⟦from⟧ rfl]\n  simp only [op_comp, Functor.map_"
+   ],
+   [
+    96796,
+    "CategoryTheory.Limits.IsTerminal.from",
+    " ≫\n    IsTerminal.from _ (fiber.{u, u} f x) = 𝟙 _ ⟦from⟧ rfl]\n  simpa [← dsimp% isoFinYonedaComp"
+   ]
+  ],
+  "v5c|backed:D_notation_other": [
+   [
+    120634,
+    "EuclideanGeometry.o",
+    "norm_vsub V] at hp₁ hp₂ hp₃\n  rw [oangle, oangle, ⟦o⟧.oangle_eq_two_zsmul_oangle_sub_of_norm_"
+   ],
+   [
+    120635,
+    "EuclideanGeometry.o",
+    " vsub_sub_vsub_cancel_right p₄ p₂ s.center,\n      ⟦o⟧.two_zsmul_oangle_sub_eq_two_zsmul_oangl"
+   ],
+   [
+    120642,
+    "EuclideanGeometry.o",
+    "p₁) by simp]\n  rw [map_smul, smul_smul, add_comm, ⟦o⟧.tan_oangle_add_right_smul_rotation_pi_d"
+   ],
+   [
+    120644,
+    "EuclideanGeometry.o",
+    "t_eq_norm_vsub' V,\n    vadd_vsub_assoc, add_comm, ⟦o⟧.oangle_add_right_smul_rotation_pi_div_t"
+   ],
+   [
+    120644,
+    "EuclideanGeometry.o",
+    "),\n      norm_add_sq_eq_norm_sq_add_norm_sq_real (⟦o⟧.inner_smul_rotation_pi_div_two_right _ "
+   ],
+   [
+    124127,
+    "AlgebraicGeometry.PresheafedSpace.forget",
+    "preservesPullback_symmetry (⟦forget⟧ C) f g"
+   ],
+   [
+    124162,
+    "AlgebraicGeometry.SheafedSpace.forget",
+    "et C).map (colimit.ι F i) ≫ (preservesColimitIso (⟦forget⟧ C) F).hom ≫\n          (HasColimit.isoOf"
+   ],
+   [
+    124162,
+    "AlgebraicGeometry.SheafedSpace.forget",
+    "or).hom ≫\n            (TopCat.sigmaIsoSigma ((F ⋙ ⟦forget⟧ C).obj ∘ Discrete.mk)).hom) y =\n      ("
+   ],
+   [
+    124162,
+    "AlgebraicGeometry.SheafedSpace.forget",
+    "et C).map (colimit.ι F j) ≫ (preservesColimitIso (⟦forget⟧ C) F).hom ≫\n          (HasColimit.isoOf"
+   ],
+   [
+    124162,
+    "AlgebraicGeometry.SheafedSpace.forget",
+    "or).hom ≫\n            (TopCat.sigmaIsoSigma ((F ⋙ ⟦forget⟧ C).obj ∘ Discrete.mk)).hom) x at eq\n  c"
+   ]
+  ]
+ },
+ "consistency": {
+  "unbacked_cls2_equal": 2956
+ }
+}

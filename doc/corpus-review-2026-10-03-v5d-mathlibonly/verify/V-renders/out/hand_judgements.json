@@ -1,0 +1,182 @@
+{
+ "method": "JUDGED by V-renders from packets built from the release (out/packets.md via scripts/packets.py) and hunt records (out/hunt_records.jsonl, out/heads100.txt). 'Lean-different' = the text cannot elaborate to a term containing the kernel type's subject constant (it is neither spelled nor reachable from any spelled constant's type) or, for M, the bare coercion elaborates as the identity (Lean core elabCoe: tryPostponeIfNoneOrMVar then ensureHasType with an mvar expected type) - an inference, not run in Lean.",
+ "rnd03_lane_class_a_rechecked_15": {
+  "subject_lost_confirmed": [
+   [
+    13799,
+    "AddSubsemigroup.coe_bot"
+   ],
+   [
+    22712,
+    "AffineSubspace.bot_coe"
+   ],
+   [
+    23115,
+    "AffineSubspace.top_coe"
+   ],
+   [
+    49663,
+    "BooleanSubalgebra.coe_top"
+   ],
+   [
+    49836,
+    "BooleanSubalgebra.val_bot"
+   ],
+   [
+    137545,
+    "ClopenUpperSet.coe_bot"
+   ],
+   [
+    145269,
+    "CompleteSublattice.coe_bot"
+   ],
+   [
+    221235,
+    "HomogeneousIdeal.coe_top"
+   ],
+   [
+    395313,
+    "NonUnitalSubsemiring.coe_top"
+   ],
+   [
+    402055,
+    "OpenSubgroup.toSubgroup_top"
+   ],
+   [
+    451233,
+    "Representation.invtSubmodule.coe_top"
+   ],
+   [
+    466278,
+    "Set.Ici.coe_top"
+   ],
+   [
+    476951,
+    "SimpleGraph.Finsubgraph.coe_bot"
+   ],
+   [
+    532330,
+    "Subsemigroup.coe_bot"
+   ],
+   [
+    542161,
+    "TopologicalSpace.Clopens.coe_top"
+   ]
+  ],
+  "also_drawn_class_c_not_subject_loss": [
+   [
+    56915,
+    "CategoryTheory.Abelian.Ext.mk₀_hom",
+    "(↑0) collapses ↑(0:ℕ):ℤ to (0:ℤ): same value, different term; the lane did not count it in the 75"
+   ]
+  ]
+ },
+ "rnd03_hunt_srcnamed_outside_lane_list_37": {
+  "M_coercion_target_dropped_lean_reads_identity": [
+   22919,
+   169554,
+   169609,
+   176774,
+   193455,
+   195683,
+   196117,
+   196787,
+   198369,
+   204406,
+   206171,
+   206463,
+   217667,
+   311982,
+   312235,
+   312617,
+   317679,
+   553945,
+   562611,
+   715930,
+   731326
+  ],
+  "S_subject_lost_lane_shape_with_singleton": [
+   350653
+  ],
+  "D_named_type_synonym_replaced_by_body": [
+   144783,
+   144784,
+   332174,
+   332175,
+   375988
+  ],
+  "B_benign_abbrev_ascription_or_unification": [
+   34995,
+   137038,
+   176913,
+   176918,
+   177238,
+   254486,
+   315571,
+   315572,
+   461176,
+   152435
+  ]
+ },
+ "rnd03_brief_sample_100_heads_omitted": {
+  "population": 1891,
+  "seed": 20261005,
+  "lean_different": [
+   [
+    526850,
+    "Sublattice.setLike_mem_coe",
+    "M shape: x₄ ∈ ↑x₂ ↔ x₄ ∈ x₂"
+   ]
+  ],
+  "same_proposition": 99,
+  "omitted_head_mix": {
+   "contains autoParam": 64,
+   "contains Exists": 13,
+   "contains Subtype": 7,
+   "bundled carriers (TopCat/ModuleCat/CommRingCat/PartOrd/PartOrdEmb/Rep.V)": 13,
+   "contains LE.le": 5,
+   "Set.Elem": 2,
+   "MDifferentiableAt (manifold notation)": 2,
+   "Not": 1,
+   "Sigma": 1,
+   "note": "overlapping: a statement can omit several heads; 100 statements"
+  },
+  "note": "omitted heads are print conventions (`:= by tac`, binder notation ∃, coe-to-sort ↥/↑, ¬/∉, ∀ x ≤ y, manifold notation): the detector measures untagged notation (RND-09), not subject loss"
+ },
+ "rnd14_relabel_lane_10": {
+  "agree": 10,
+  "items": {
+   "5": "same",
+   "10": "same",
+   "11": "same",
+   "25": "same",
+   "26": "same",
+   "28": "same (haveI written as @… _ (precoherent x₃))",
+   "29": "same (scoped 𝓓 notation printed)",
+   "32": "same",
+   "34": "same",
+   "37": "DIFFERENT (subject lost)"
+  }
+ },
+ "rnd14_own_15": {
+  "seed": 4242,
+  "same_proposition": 15,
+  "items": {
+   "400005": "same L0",
+   "157079": "same L0",
+   "37529": "same L0",
+   "642532": "same L0",
+   "382380": "same L0",
+   "375838": "same L0",
+   "346686": "same L0",
+   "252456": "same L0",
+   "189823": "same L0",
+   "467375": "same L0",
+   "449468": "same L0",
+   "33390": "same L1 (hard to read)",
+   "559997": "same L4 (noisy)",
+   "202991": "same L5 (barely readable)",
+   "71848": "same L6 (explicit, local notation F written out)"
+  }
+ }
+}

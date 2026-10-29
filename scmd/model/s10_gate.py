@@ -34,6 +34,9 @@ from typing import Any
 #: an equation holds, and none is about scale. `sample.overfit_loss`'s two deviations from the
 #: shipped config are documented at `overfit_loss` below, because they are choices rather than sizes.
 V, K, LT, LP, LY = 48, 4, 8, 6, 16
+#: A6's `[S10]` under R14 (WP-P4, `s10-gate --dv`): writes here, under these keys, REPORT-ONLY.
+S10_DV_DIR = "s10_dv_v1"
+DV_S10_KEYS = ("noise.dv_tactic_atomic_frac", "noise.dv_couple_atomic_frac")
 
 
 def _batch(b: int = 3, *, seed: int = 0, ly: int = LY, k: int = K, v: int = V) -> dict[str, Any]:
@@ -241,6 +244,125 @@ def repair_locality(*, rounds: int = 4, b: int = 8) -> dict[str, Any]:
             "max_rounds": int(d.get("max_rounds", 0)),
             "n_rounds": int(d["n_rounds"]), "verified_frac": float(d["verified_frac"]),
             "examples": b}
+
+
+# ══ A6: [S10] under R14 (WP-P4) ══════════════════════════════════════════════════════════════════
+def _decls_of(couple_of: Any) -> list[dict[int, list[int]]]:
+    """Per row, `{proof declaration position: [its use positions]}` from a batch's `couple_of`."""
+    out: list[dict[int, list[int]]] = []
+    for row in couple_of.tolist():
+        d: dict[int, list[int]] = {}
+        for u, dp in enumerate(row):
+            if dp >= 0:
+                d.setdefault(int(dp), []).append(u)
+        out.append(d)
+    return out
+
+
+def dv_tactic_atomic(batches: list[dict[str, Any]], *, draws: int = 12,
+                     coupled: bool = True) -> dict[str, Any]:
+    """`[S10]`'s atomicity, restated for A6's draw (R14) over REAL collated DV batches.
+
+    Two figures, each the WORST draw (a violation is a per-draw event; a mean would hide it):
+      * `tactic_worst` — `tactic_atomic_frac` over the ORIGINAL `proof_spans` at `p_tac = 1`: R14
+        merges a tactic unit with every unit holding a coupled use, and a merged unit is a union of
+        spans, so the property §6 quotes must survive the merge;
+      * `couple_worst` — the fraction of proof DECLARATIONS masked together with ALL their uses
+        (D6: no draw leaves a use visible with its declaration masked, `lc`'s DV5), at BOTH
+        granularities (`p_tac` 0 and 1), with the D6 violations counted.
+    `coupled = False` draws with the uncoupled `noise.corrupt` — the negative control that shows
+    `couple_worst` is not 1.0 by construction. A population with no span (no couple) reads `None`,
+    never a vacuous 1.0."""
+    import torch
+
+    from scmd.model.noise import LINEAR, corrupt, corrupt_coupled, tactic_atomic_frac
+    from scmd.model.objective import batch_spans
+
+    def gen(s: int) -> Any:
+        return torch.Generator().manual_seed(s)
+
+    tac: list[float] = []
+    by: dict[str, list[float]] = {"0.0": [], "1.0": []}
+    n_spans = n_couples = n_rows = d6 = 0
+    for bi, b in enumerate(batches):
+        y0, cpl = b["proof"], b["couple_of"]
+        nb, ly = int(y0.shape[0]), int(y0.shape[1])
+        spans = batch_spans(b["spans"])
+        decls = _decls_of(cpl)
+        n_rows += nb
+        row_spans = sum(1 for row in spans for sp in row if sp.start < min(sp.end, ly))
+        row_couples = sum(len(d) for d in decls)
+        n_spans += row_spans
+        n_couples += row_couples
+        for s in range(int(draws)):
+            t = LINEAR.sample_t(nb, generator=gen(1000 * bi + 100 + s))
+            for p_tac in (1.0, 0.0):
+                g = gen(1000 * bi + s)
+                c = (corrupt_coupled(y0, t=t, couple_of=cpl, spans=spans, p_tac=p_tac, generator=g)
+                     if coupled else corrupt(y0, t=t, spans=spans, p_tac=p_tac, generator=g))
+                m = c.masked
+                if p_tac == 1.0 and row_spans:
+                    tac.append(float(tactic_atomic_frac(m, spans)))
+                if not row_couples:
+                    continue
+                atomic = 0
+                for r, d in enumerate(decls):
+                    for dp, uses in d.items():
+                        dm = bool(m[r, dp])
+                        um = [bool(m[r, u]) for u in uses]
+                        atomic += all(x == dm for x in um)
+                        d6 += sum(1 for x in um if dm and not x)
+                by[str(p_tac)].append(atomic / row_couples)
+    both = by["0.0"] + by["1.0"]
+    return {"tactic_worst": min(tac) if tac else None, "tactic_per_draw": tac,
+            "couple_worst": min(both) if both else None,
+            "couple_worst_by_p_tac": {k: (min(v) if v else None) for k, v in by.items()},
+            "d6_violations": d6, "draws": int(draws), "n_batches": len(batches), "n_rows": n_rows,
+            "n_spans": n_spans, "n_couples": n_couples, "coupled": bool(coupled)}
+
+
+def dv_s10_pass(cfg_host: Any, spec: Any, *, n_rows: int, micro: int, draws: int,
+                tokens: Any = None) -> dict[str, Any]:
+    """`dv_tactic_atomic` over a DV view's REAL rows: the first `n_rows` SERVED examples of the run's
+    train universe at epoch 0 (`scmd.train.dv_source.calibration_rows`), collated `micro` at a time by
+    the view's `DvSource` (their `spans` are the view's `proof_spans`, their `couple_of` its R14
+    `couple`). The source is M5's and the view M2's; imported inside the pass, as `dv-invariance`
+    does — `scmd.model`'s own modules never read a view."""
+    from scmd.model.scmd import TIERS
+    from scmd.train.dv_source import DvSource, calibration_rows
+
+    tier = str(spec.model_tier)
+    if not getattr(TIERS.get(tier), "dv", False):
+        raise SystemExit(f"s10-gate --dv: model tier {tier!r} is not a DV tier (A6)")
+    src = DvSource.from_host(cfg_host, spec, device="cpu", tokens=tokens)
+    exs = calibration_rows(src, int(n_rows), epoch=0, scan=max(256, 4 * int(n_rows)))
+    batches = [src.collate(exs[i:i + int(micro)]) for i in range(0, len(exs), int(micro))]
+    return {"tier": tier, "view_id": src.info.get("view_id"), "n_rows": len(exs),
+            "micro": int(micro), "dv_tactic": dv_tactic_atomic(batches, draws=draws)}
+
+
+def s10_dv_measurements(detail: dict[str, Any], gate: dict[str, Any]) -> list[dict[str, Any]]:
+    """`DV_S10_KEYS`, report-only, each naming `[S10]`'s `tactic_atomic_frac` bound."""
+    on = f" [{detail['host']}]" if detail.get("host") else ""
+    t = detail.get("dv_tactic") or {}
+    want = float(gate["tactic_atomic_frac"])
+    where = (f"{t.get('n_rows')} real rows of view {str(detail.get('view_id'))[:16]} in "
+             f"{t.get('n_batches')} batches, worst of {t.get('draws')} draws per batch{on}")
+
+    def row(key: str, val: Any, what: str) -> dict[str, Any]:
+        side = ("no population (an empty one is not a 1.0)" if val is None else
+                f"{'inside' if val >= want else 'OUTSIDE'} [S10]'s `tactic_atomic_frac` = {want:g}")
+        return {"key": key, "measured": val, "target": None, "tol": "report-only",
+                "source": f"[m] A6's [S10] under R14: {what} — {where}; {side}. REPORT-ONLY "
+                          "(WP-P4; the S50 draft)", "verdict": "pass"}
+
+    return [row(DV_S10_KEYS[0], t.get("tactic_worst"),
+                f"every ORIGINAL proof span masked in full or kept at p_tac = 1 through "
+                f"`corrupt_coupled` ({t.get('n_spans')} spans; R14's merged units are unions of them)"),
+            row(DV_S10_KEYS[1], t.get("couple_worst"),
+                f"every proof declaration masked together with all its uses (D6) at p_tac 0 and 1 "
+                f"({t.get('n_couples')} declarations, {t.get('d6_violations')} D6 violations; "
+                f"by p_tac {t.get('couple_worst_by_p_tac')})")]
 
 
 # ══ the rows ═════════════════════════════════════════════════════════════════════════════════════

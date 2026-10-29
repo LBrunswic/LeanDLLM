@@ -1,0 +1,51 @@
+# X-074, THE MATCHED FLAT AR ARM AT v5e GEOMETRY — the pass@32+ successor of R4's matched pair, and
+# the first AR reading since R4's retirement. The X-066 control (`pilot40m-v5e-ctl.toml`, which this
+# file includes) with `run.arm = "ar"`: `build(model_tier, causal=True)`, i.e.
+# `PILOT_V5E.matched_ar()` — the same 2+9 model, 47,488,513 parameters [d], the same view, splits,
+# batch, schedule, seeds and `init_seed_from_run`.
+#
+# THE RULING (maintainer, 2026-10-13): NATURAL AR, option (b) of `doc/tree-train/proposal-arch.md`
+# §1. `ArObjective(scoring="natural")` trains on `with_eos(proof, proof_mask)` and scores the
+# proof's positions and its `<eos>`, and NO `<pad>`; the loss is a mean per scored token. The
+# maintainer chose it knowing it DEPARTS FROM THE MATCHED-TASK RULE — `ArObjective`'s docstring
+# records the ruling and its cost — over (a) mirror (eos at 1, pads at `pad_weight` with the same
+# `pad_norm`; the proposal's recommendation) and (c) status quo (the whole pad tail at weight 1, no
+# eos learned).
+#
+# WHY THE DIFFUSION KNOBS ARE RESTORED HERE. The control inherits `eos_terminator = true` and
+# `pad_weight = 0.1` from `pilot40m-v5e.toml`. They are the DIFFUSION objective's, and
+# `RunSpec.check_objective_knobs` refuses them on the AR arm; natural AR implies the terminator (the
+# objective writes `<eos>` itself), so they go back to their defaults. `pad_norm` is not set
+# anywhere in the chain and stays "base".
+#
+# `matched_pair_diff(ctl, ar40m-v5e)` IS THEREFORE NOT {} — and it is not `{arm, tier}` either,
+# since neither is a MATCHED_FIELDS member. It reads EXACTLY (`tests/unit/test_train_ar_v5e.py`
+# asserts it):
+#     pad_weight      0.1   -> 1.0
+#     eos_terminator  True  -> False
+#     ar_scoring      "all" -> "natural"
+# Those three ARE the ruling's documented cost: the two arms are scored on different position sets
+# (the diffusion arm reads the tail at 0.1, this arm not at all), so their losses — and R9's
+# `ptr_frac_pred` — are per-arm quantities and never compared across arms. What the pair compares is
+# verified pass@k, which reads only the text up to `<eos>` on both. The draw is `v5e-draw --sampler
+# ar` (`ArSampler`, exact early exit at `<eos>`).
+#
+# PLACEMENT AND PRE-FLIGHT. `run.tier = "ar40m-v5e"` is new: a host runs it only if its
+# `gpu.tiers_allowed` names it (`check_host_allows` refuses the launch otherwise). Admitting it for
+# the 400-step pre-flight (`plan/queue/2026-10-13-node1-flat-preflights.toml`) is not a placement of
+# the 100-epoch run, which is the orchestrator's. micro 8 x accum 8 is inherited UNMEASURED on the
+# causal arm (the same parameters and shapes as the 2+9 control, which peaked at 7.40 GB on a 5080
+# [m]; the causal self-attention mask is the only difference), so that full-shape memory/throughput
+# pre-flight precedes the launch.
+
+include = "pilot40m-v5e-ctl.toml"
+
+[run]
+arm = "ar"
+tier = "ar40m-v5e"
+
+[objective]
+ar_scoring = "natural"
+# The control's diffusion knobs, restored to their defaults (see above).
+eos_terminator = false
+pad_weight = 1.0

@@ -1,0 +1,15 @@
+[view]
+name = "v5d-mathlibonly-review-dev"
+database_id = "258bae4d0f4e1d057e86bbacedf579c0f75c05ba05e2ff64134e086686c11316"
+[tokenizer]
+key = "ms16k"
+[geometry]
+lt = 128
+ly = 384
+lp = 80
+k_choices = [8, 16, 32, 64]
+k_max = 64
+[slots]
+depth2 = "anonymous"
+[splits]
+spec = "config/views/splits/v5d.toml"

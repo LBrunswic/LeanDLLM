@@ -1,0 +1,45 @@
+schema = 1
+name = "2026-10-16-node1-x068-tree-ar-s1"
+created_at = "2026-10-16T12:40:00.000Z"
+until = "2026-10-22T00:00:00.000Z"
+host_id = "node1"
+cuda_visible_devices = "0"
+
+note = """
+2026-10-16, orchestrator 79eac270, on the maintainer's "the load of work I want done did not change. Schedule as needed".
+X-068, the tree-AR control (K8): configs/pilot40m-tree-ar.toml (`objective.tree_policy = "preorder"`, `run.arm = "ar"`,
+the only differences from X-067's pilot40m-tree). The register lists it CODE PARTIAL because the causal tree decode
+had run on CPU only, and the workload marks it "READY after smoke". So b1 is that smoke: 400 optimizer steps,
+on_fail = stop. b2 does not start unless b1 exits 0. Started on node1 after [S43h] arm 3's s1 draws
+(~Tue 2026-10-20 14:15Z [d]); the tree arms take the 4090s first (the maintainer, 2026-10-13).
+b2 estimate: X-067's measured 689 ms/step x 252,300 ~ 48 h [d] (a tree step is 1.02-1.04x flat, arch §2);
+expected_minutes (X-043) b1 ~10, b2 ~2,900; timeout_s >= 2x. Seed 2 follows on the first free 4090.
+STOP: `touch /data/scmd/pm/tree-train.STOP` (exit 75; every cut is resumable and loses <= 1 epoch).
+"""
+
+[[job]]
+id = "tt-gpusmoke-treear"
+title = "X-068 GPU smoke: pilot40m-tree-ar (preorder, causal), 400 steps, seed 1"
+needs_gpu = false
+timeout_s = 3600
+on_fail = "stop"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "tools/run_until.py",
+        "--deadline", "2026-10-28T00:00:00Z", "--stop-file", "/data/scmd/pm/tree-train.STOP",
+        "--rss-log", "/data/scmd/pm/tt-gpusmoke-treear.rss.json", "--",
+        "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.train.run",
+        "--config", "configs/pilot40m-tree-ar.toml", "--run-id", "tt-gpusmoke-treear",
+        "--set", "seed=1", "--steps", "400"]
+
+[[job]]
+id = "x068-treear-s1"
+title = "X-068 tree-AR control, seed 1, 100 epochs (resumable)"
+after = ["tt-gpusmoke-treear"]
+needs_gpu = false
+timeout_s = 360000
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "tools/run_until.py",
+        "--deadline", "2026-10-28T00:00:00Z", "--stop-file", "/data/scmd/pm/tree-train.STOP",
+        "--rss-log", "/data/scmd/pm/x068-treear-s1.rss.json", "--",
+        "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.train.run",
+        "--config", "configs/pilot40m-tree-ar.toml", "--run-id", "x068-treear-s1",
+        "--set", "seed=1", "--resume"]
