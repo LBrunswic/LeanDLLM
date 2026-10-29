@@ -486,6 +486,13 @@ def audit_mode_for(family: str, audit_mode: str = "auto") -> str:
 TARGET_STATUSES = frozenset({"chain_misaligned", "no_command", "not_a_theorem", "no_declId",
                              "no_command_state", "not_in_env", "no_context", "canon_error",
                              "aux_proof_not_standalone", "exception", "module_failed"})
+#: X-094 WP-X4 (scmd-bench x094/hammer-v6b / x094/hammer-v5e): the oracle's per-request wall-clock
+#: limit (`scmdb rowcheck --request-limit-s`, or a profile's `request_limit_s`) answers a request it CUT
+#: `time_limit`, after re-running it once alone. UNJUDGED: unverified, never accepted, and never scored
+#: as a rejection (a limit is not a verdict; X-094 pre-registration, the U-3 / hammer rows). Its verdict
+#: row keeps the status, so a scoring rule can count it apart from the other unverified rows. Inert
+#: everywhere else: the status cannot occur without the limit, which no earlier campaign set.
+UNJUDGED_STATUSES = frozenset({"time_limit"})
 
 FORMAT = "scmd-v5e-verdicts/1"
 SEP = "\n"
@@ -617,7 +624,8 @@ def classify(res: Mapping[str, Any], *, timeout_verdict: str = "unverified",
     Under `audit_mode = "oracle"` an ACCEPTED status is credited only with the oracle's `axioms` in
     hand and all of them standard: a result without the key (an oracle without the feature) is
     UNVERIFIED, never accepted, and a nonstandard axiom is `refused_axiom` exactly as the command
-    audit's refusal is."""
+    audit's refusal is. X-094's `time_limit` (`UNJUDGED_STATUSES`) is UNVERIFIED under either
+    `timeout_verdict`: the per-request limit of the hammer oracle is not K10's `timeout`."""
     if timeout_verdict not in TIMEOUT_VERDICTS:
         raise VerifyError(f"timeout_verdict {timeout_verdict!r} must be one of {TIMEOUT_VERDICTS}")
     st = str(res.get("status", ""))
@@ -636,6 +644,8 @@ def classify(res: Mapping[str, Any], *, timeout_verdict: str = "unverified",
     if (st == "module_failed" and detail == MODULE_TIMEOUT_DETAIL
             and timeout_verdict == "rejected"):
         return V_REJECTED, "timeout: the candidate's module worker timed out with it alone"
+    if st in UNJUDGED_STATUSES:
+        return V_UNVERIFIED, f"{st}: {detail[:200]}"
     if st in TARGET_STATUSES:
         return V_UNVERIFIED, f"{st}: {detail[:200]}"
     return V_REJECTED, f"{st}: {detail[:200]}"
@@ -643,6 +653,30 @@ def classify(res: Mapping[str, Any], *, timeout_verdict: str = "unverified",
 
 # ══ the bisect ═══════════════════════════════════════════════════════════════════════════════════
 CheckFn = Callable[[list[dict]], tuple[list[dict], dict]]
+
+
+#: What a rowcheck call's summary is recorded with (`CheckLog.summaries`, the verdict meta's `summaries`).
+SUMMARY_KEYS: tuple[str, ...] = ("n_requests", "n_modules", "status", "modules_failed", "modules_retried",
+                                 "wall_s", "scmd_bench_commit", "spec", "caps_gb")
+#: X-094 WP-X4: the keys the hammer oracle's summary adds (scmd-bench `scmdb/rowcheck.py`, `scmdb/extra.py`):
+#: the extra imports and every artifact's sha256, the profile, the per-request limit, the load, the
+#: unjudged counts and the message capture. Kept WHEN PRESENT, so a hammer verdict file carries its own
+#: U-2/U-3 provenance; absent (every oracle without a profile), the record is the one before.
+SUMMARY_KEYS_OPTIONAL: tuple[str, ...] = ("extra_imports", "profile", "request_limit", "load", "unjudged",
+                                          "capture_messages")
+
+
+def summary_record(summary: Mapping[str, Any]) -> dict[str, Any]:
+    """One call's summary as `CheckLog` records it: `SUMMARY_KEYS` always, `SUMMARY_KEYS_OPTIONAL` present."""
+    rec = {k: summary.get(k) for k in SUMMARY_KEYS}
+    rec.update({k: summary[k] for k in SUMMARY_KEYS_OPTIONAL if k in summary})
+    return rec
+
+
+#: X-094 WP-X4: the oracle row fields kept in the verdict file's `.messages.jsonl` sidecar, when a row
+#: carries them (scmd-bench's `capture_messages`; the cut record of a `time_limit`): every message the
+#: check logged, verbatim (a hammer's "Try this" script among them), apart from the verdict.
+ORACLE_EXTRA_FIELDS: tuple[str, ...] = ("messages", "cut", "rerun_alone", "time_limit_first", "time_limit_s")
 
 
 @dataclass
@@ -684,10 +718,7 @@ def check_bisect(requests: list[dict], check: CheckFn, *, log: CheckLog | None =
         log.bisect_calls += 1
     try:
         res, summary = check(list(requests))
-        log.summaries.append({k: summary.get(k) for k in ("n_requests", "n_modules", "status",
-                                                          "modules_failed", "modules_retried",
-                                                          "wall_s", "scmd_bench_commit", "spec",
-                                                          "caps_gb")})
+        log.summaries.append(summary_record(summary))
     except Exception as e:  # noqa: BLE001 — a dead call is bisected, never scored
         log.raised += 1
         if len(requests) == 1:
@@ -827,10 +858,7 @@ def check_bisect_shared(requests: list[dict], check: CheckFn, *, log: CheckLog |
                     for o in check_bisect(part, check, log=log, _depth=1):
                         by_id[o["id"]] = o
                 continue
-            log.summaries.append({k: summary.get(k) for k in ("n_requests", "n_modules", "status",
-                                                              "modules_failed", "modules_retried",
-                                                              "wall_s", "scmd_bench_commit", "spec",
-                                                              "caps_gb")})
+            log.summaries.append(summary_record(summary))
             if len(res) != len(call):
                 raise VerifyError(f"rowcheck answered {len(res)} of {len(call)} requests")
             failed: dict[str, list[dict]] = defaultdict(list)
@@ -871,6 +899,9 @@ class Checked:
     base: str | None = None
     cites: tuple[str, ...] | None = None
     cites_outside: tuple[str, ...] | None = None
+    #: X-094 WP-X4: the oracle row's `ORACLE_EXTRA_FIELDS` (None: none), written to the `.messages.jsonl`
+    #: sidecar and NEVER into the verdict row, whose bytes stay what they were
+    oracle_extra: Mapping[str, Any] | None = field(default=None, compare=False)
 
     def as_dict(self) -> dict[str, Any]:
         d = {"target": self.target, "const": self.const_id, "module": self.module,
@@ -1111,11 +1142,13 @@ def verify(candidates: Iterable[tuple], *, check: CheckFn, sep: str = SEP,
             vb, whyb, ci = v, why, None
             if base is not None and v == V_ACCEPTED:
                 vb, whyb, ci = citation_verdict(o, sent, base)
+            extra = {k: o[k] for k in ORACLE_EXTRA_FIELDS if k in o} or None
             checked.append(Checked(tgt.key, tgt.const_id, tgt.module, proof_sha(text), vb, whyb,
                                    str(o.get("status")), rewrite=info, base=dg,
                                    cites=None if ci is None else ci.cites,
                                    cites_outside=(None if ci is None
-                                                  else ci.outside[:CITES_OUTSIDE_MAX])))
+                                                  else ci.outside[:CITES_OUTSIDE_MAX]),
+                                   oracle_extra=extra))
     cpu1 = slice_cpu_s()
     ch1 = resource.getrusage(resource.RUSAGE_CHILDREN)
     # A slice that did not exist before the first call had used nothing; one this process cannot
@@ -1304,6 +1337,19 @@ def write_verdicts(path: str | Path, result: VerifyResult, pins: Mapping[str, An
         for c in result.checked:
             fh.write(json.dumps(c.as_dict(), ensure_ascii=False, sort_keys=True) + "\n")
     digest = write_sha256_sidecar(path)
+    # X-094 WP-X4: the oracle's messages (and a cut's record), one line per verdict row that has any,
+    # beside the verdicts and never in them; no such row, no file and no meta key
+    with_extra = [c for c in result.checked if c.oracle_extra]
+    side_meta: dict[str, Any] = {}
+    if with_extra:
+        mpath = Path(str(path) + ".messages.jsonl")
+        with open(mpath, "w", encoding="utf-8") as fh:
+            for c in with_extra:
+                fh.write(json.dumps({"target": c.target, "const": c.const_id, "proof_sha": c.proof_sha,
+                                     "base": c.base, "status": c.status, "verdict": c.verdict,
+                                     **dict(c.oracle_extra)}, ensure_ascii=False, sort_keys=True) + "\n")
+        side_meta = {"messages_sidecar": {"path": mpath.name, "n_rows": len(with_extra),
+                                          "sha256": write_sha256_sidecar(mpath)}}
     based = [c for c in result.checked if c.base is not None]
     cite_meta = ({} if not based else
                  {"citation_check": {"n_based": len(based), "n_bases": len({c.base for c in based}),
@@ -1326,7 +1372,7 @@ def write_verdicts(path: str | Path, result: VerifyResult, pins: Mapping[str, An
             "cpu_s": result.cpu,
             "accepted_statuses": sorted(ACCEPTED), "standard_axioms": list(STANDARD_AXIOMS),
             "forbidden_tokens": sorted(FORBIDDEN_TOKENS), "native_option": NATIVE_OPTION.pattern,
-            **dict(extra or {})}
+            **side_meta, **dict(extra or {})}
     mp = Path(str(path) + ".meta.json")
     mp.write_text(json.dumps(meta, indent=1, sort_keys=True) + "\n", encoding="utf-8")
     write_sha256_sidecar(mp)
@@ -1440,7 +1486,8 @@ __all__ = ["ACCEPTED", "AUDIT_MODES", "AUDIT_TAG", "CheckLog", "Checked", "FAMIL
            "V_MODULE_TOO_HEAVY", "V_REFUSED_AXIOM", "V_REFUSED_TEXT", "V_REJECTED", "V_UNVERIFIED",
            "VerifyError", "VerifyResult", "audit_command", "audit_mode_for", "bound_rowcheck",
            "build_request", "check_bisect", "family_of_module",
-           "MODULE_TIMEOUT_DETAIL", "TIMEOUT_VERDICTS", "check_pins", "classify", "name_literal", "proof_sha", "read_verdicts", "slice_cpu_s", "text_guard",
+           "MODULE_TIMEOUT_DETAIL", "ORACLE_EXTRA_FIELDS", "SUMMARY_KEYS", "SUMMARY_KEYS_OPTIONAL",
+           "TIMEOUT_VERDICTS", "UNJUDGED_STATUSES", "summary_record", "check_pins", "classify", "name_literal", "proof_sha", "read_verdicts", "slice_cpu_s", "text_guard",
            "user_parts", "verify", "write_verdicts",
            "Base", "CITES_OUTSIDE_MAX", "Citations", "SEARCH_TACTIC_KINDS", "SEARCH_TACTIC_TOKENS",
            "V_REFUSED_CITATION", "VerdictMap", "base_digest", "check_sha256_sidecar",
