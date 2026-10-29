@@ -94,12 +94,16 @@ def synthesize(records: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
 
 def anon_gold(gold: str, occs: Sequence[Mapping[str, Any]], eta_of: Mapping[int, str],
               full_of: Mapping[int, str]) -> tuple[str, int, int]:
-    """The gold proof as a model shown ANON's slot names would write it: every ORIGINAL plain-identifier
-    occurrence (`occ` kind `ident`, `Database.proof_refs_of`) of a randomised slot's constant, whose text
-    is a suffix of the constant's name (`Completion.induction_on` for `UniformSpace.Completion.…`;
-    `@` kept), becomes the slot's name. A dot-notation use (`identProj`), a synthetic occurrence or a
-    `_root_.`-spelled one stays as written (the slot's real name is still in BASE, so the citation
-    check admits it). Returns `(text, n_anonymised, n_kept)`."""
+    """The gold proof as a model shown ANON's slot names would write it: every occurrence of a randomised
+    slot's constant that the VIEW'S OWN classifier calls a plain-identifier citation (`okind == "term"`:
+    `scmd.data.view.source.occurrence_kind`, the classifier the citation check and the view's write set
+    use — so a structure-instance field label `mp h₀ := …`, a case label `| succ n =>`, an option and
+    a notation are never renamed), whose text is a dotted suffix of the constant's name (`@` kept),
+    becomes the slot's name. A dot-notation use, an alias, a `_root_.`-spelled one and one inside a
+    universe instantiation `.{…}` (the release records `isSheaf_iff.{w}`'s `w` as a constant occurrence,
+    which SCMD's own decoded gold control also fails on) stay as written
+    (the slot's constant is still in BASE, so the citation check admits it). Each `occs` entry carries
+    `okind` (`make_anon_jobs` computes it). Returns `(text, n_anonymised, n_kept)`."""
     reps: list[tuple[int, int, str]] = []
     kept = 0
     seen: set[tuple[int, int]] = set()
@@ -114,7 +118,9 @@ def anon_gold(gold: str, occs: Sequence[Mapping[str, Any]], eta_of: Mapping[int,
         txt = gold[a:b]
         at = txt.startswith("@")
         comps = (txt[1:] if at else txt).split(".")
-        if o.get("kind") != "ident" or not o.get("original") or full_of[int(c)].split(".")[-len(comps):] != comps:
+        u = gold.rfind(".{", 0, a)
+        in_universes = u >= 0 and "}" not in gold[u:a]      # `foo.{w}`: a level, never a citation
+        if o.get("okind") != "term" or in_universes or full_of[int(c)].split(".")[-len(comps):] != comps:
             kept += 1
             continue
         reps.append((a, b, ("@" if at else "") + eta_of[int(c)]))
@@ -122,6 +128,26 @@ def anon_gold(gold: str, occs: Sequence[Mapping[str, Any]], eta_of: Mapping[int,
     for a, b, r in sorted(reps, reverse=True):
         out = out[:a] + r + out[b:]
     return out, len(reps), kept
+
+
+def classified_occurrences(db: Any, t: Mapping[str, Any], names: Mapping[int, str]) -> list[dict[str, Any]]:
+    """Text row `t`'s proof occurrences of the constants in `names`, each with `okind` =
+    `source.occurrence_kind` over the proof's own case-label spans (`case_label_spans` of its tactic
+    records): the reading `v5e_verify.proof_citations` and `tools/measure/cst2k_release.py` make."""
+    from scmd.data.view.source import case_label_spans, occurrence_kind
+
+    recs = db.proof_records_of(t, ("occ", "tactic")) or []
+    text = t["proof"]
+    alts = case_label_spans(text, [(o["s"], o["e"], str(o.get("kind", ""))) for o in recs if o["t"] == "tactic"])
+    out = []
+    for o in recs:
+        if o["t"] != "occ" or o.get("const") is None or int(o["const"]) not in names:
+            continue
+        s, e = int(o["s"]), int(o["e"])
+        k = occurrence_kind(o, names[int(o["const"])], text[s:e], before=text[max(0, s - 2):s],
+                            after=text[e:e + 4], case_label=any(a <= s and e <= b for a, b in alts))
+        out.append({**o, "okind": k})
+    return out
 
 
 def make_anon_jobs(pop: str, *, prompts_root: Path = PROMPTS, jobs_root: Path = JOBS) -> dict[str, Any]:
@@ -152,7 +178,7 @@ def make_anon_jobs(pop: str, *, prompts_root: Path = PROMPTS, jobs_root: Path = 
         eta_of = {int(b["c"]): b["name"] for b in r["base"] if b["name"] in r["anon_map"]}
         full_of = {int(b["c"]): b.get("full") or r["anon_map"][b["name"]].removeprefix("_root_.")
                    for b in r["base"] if b["name"] in r["anon_map"]}
-        text, n_anon, n_kept = anon_gold(t["proof"], db.proof_refs_of(t) or [], eta_of, full_of)
+        text, n_anon, n_kept = anon_gold(t["proof"], classified_occurrences(db, t, full_of), eta_of, full_of)
         stats["anonymised"] += n_anon
         stats["kept"] += n_kept
         stats["targets_with_anon"] += bool(n_anon)

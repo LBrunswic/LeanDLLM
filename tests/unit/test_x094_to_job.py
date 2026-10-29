@@ -135,12 +135,11 @@ def test_the_gold_path_reply_extracts_back_to_the_gold_in_every_value_form():
 
 def test_anon_gold_renames_plain_identifier_uses_of_slots_and_round_trips():
     gold = ":= by\n  refine Completion.induction_on x₂ ?_\n  exact h₀.trans (@continuous_const _ _)\n  simp [_root_.coe_zero]"
-    occs = [{"const": 1, "s": gold.index("Completion"), "e": gold.index(" x₂"), "kind": "ident", "original": True},
-            {"const": 2, "s": gold.index("trans"), "e": gold.index("trans") + 5, "kind": "Lean.Parser.Term.identProj",
-             "original": True},
-            {"const": 3, "s": gold.index("@cont"), "e": gold.index(" _ _"), "kind": "ident", "original": True},
-            {"const": 4, "s": gold.index("_root_"), "e": gold.index("]"), "kind": "ident", "original": True},
-            {"const": 9, "s": 0, "e": 2, "kind": "ident", "original": True}]
+    occs = [{"const": 1, "s": gold.index("Completion"), "e": gold.index(" x₂"), "okind": "term"},
+            {"const": 2, "s": gold.index("trans"), "e": gold.index("trans") + 5, "okind": "field_notation"},
+            {"const": 3, "s": gold.index("@cont"), "e": gold.index(" _ _"), "okind": "term"},
+            {"const": 4, "s": gold.index("_root_"), "e": gold.index("]"), "okind": "term"},
+            {"const": 9, "s": 0, "e": 2, "okind": "term"}]
     eta = {1: "η₁", 2: "η₂", 3: "η₃", 4: "η₄"}
     full = {1: "UniformSpace.Completion.induction_on", 2: "Eq.trans", 3: "continuous_const", 4: "Foo.coe_zero"}
     text, n, kept = G.anon_gold(gold, occs, eta, full)
@@ -149,3 +148,9 @@ def test_anon_gold_renames_plain_identifier_uses_of_slots_and_round_trips():
     bt = C.back_translate(text, {v: full[k] for k, v in eta.items()})
     assert bt.source == (":= by\n  refine UniformSpace.Completion.induction_on x₂ ?_\n"
                          "  exact h₀.trans (@continuous_const _ _)\n  simp [_root_.coe_zero]")
+    # a structure-instance field label and a case label are never citations (the view's classifier)
+    lab = "where\n  mp h₀ := h₀.1"
+    t2, n2, k2 = G.anon_gold(lab, [{"const": 5, "s": 8, "e": 10, "okind": "label"}], {5: "η₅"}, {5: "Iff.mp"})
+    assert (t2, n2, k2) == (lab, 0, 1)
+    uni = ":= foo.{w} x"
+    assert G.anon_gold(uni, [{"const": 6, "s": 7, "e": 8, "okind": "term"}], {6: "η₆"}, {6: "A.w"})[1:] == (0, 1)
