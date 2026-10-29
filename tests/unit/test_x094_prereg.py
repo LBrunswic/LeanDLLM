@@ -46,14 +46,19 @@ def test_populations_are_the_committed_fixtures_by_sha(pr, fixtures):
 
 
 def test_the_headline_set_counts_rederive_from_the_fixtures(pr, fixtures):
+    """The STATEMENT counts re-derive from the fixtures; the PROMPT counts are the exporter's measurement
+    (amendment 2026-10-29: 341 shared targets render differently at the two pins) and may only exceed them."""
     v6 = fixtures["v6"]
     math = v6["mathlib"]
     ident = {e["key"] for e in math["carry_entries"] if e["stmt_identical"] and e["key"] in set(math["names"])}
     hs = pr["headline_set"]
-    assert hs["unique_open_prompts"] == 1000 + math["n"] - len(ident)
+    assert hs["unique_open_statements"] == 1000 + math["n"] - len(ident)
     assert hs["base_prompts"] == 1000 + math["n"]
     others = sum(p["n"] for s, p in v6.items() if s != "mathlib")
-    assert pr["all_populations_unique_open_prompts"] == hs["unique_open_prompts"] + others
+    assert pr["all_populations_unique_open_statements"] == hs["unique_open_statements"] + others
+    assert hs["unique_open_statements"] <= hs["unique_open_prompts"] <= hs["base_prompts"]
+    assert pr["all_populations_unique_open_prompts"] - hs["unique_open_prompts"] == others
+    assert any(a["what"].startswith("headline/all OPEN prompt counts") for a in pr["amendments"])
 
 
 def _prompts(pr: dict, fixtures: dict, scope: str, cond: str) -> int:
@@ -63,7 +68,7 @@ def _prompts(pr: dict, fixtures: dict, scope: str, cond: str) -> int:
     if scope == "headline set":
         return head
     assert scope == "all populations", scope
-    return head + others
+    return pr["all_populations_unique_open_prompts"] if cond == "OPEN" else head + others
 
 
 def test_every_sampled_arm_supports_its_k_and_its_sample_count(pr, fixtures):

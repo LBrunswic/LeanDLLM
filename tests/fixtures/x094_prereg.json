@@ -106,11 +106,12 @@
    "v5e_test1000",
    "v6b_mathlib"
   ],
-  "unique_open_prompts": 1168,
+  "unique_open_prompts": 1341,
   "base_prompts": 1961,
-  "note": "793 v6b-mathlib targets are statement-identical to v5e targets (691 in the v5e complement); one OPEN prompt each, verified at both pins"
+  "note": "1,168 = unique STATEMENTS (793 v6b-mathlib targets statement-identical to v5e). 1,341 = unique PROMPTS measured by the exporter: only 620 of the 961 shared targets render the same prompt at both pins (imports, scope preamble or render differ between mathlib db584cd6 and 5ed2965); each pin's prompt is what that pin's verifier checks, so they are not merged",
+  "unique_open_statements": 1168
  },
- "all_populations_unique_open_prompts": 4305,
+ "all_populations_unique_open_prompts": 4478,
  "conditions": {
   "OPEN": {
    "citations": "off",
@@ -243,7 +244,7 @@
    "scope": "all populations",
    "card": "RTX 4090",
    "precision": "bf16",
-   "samples": 376120
+   "samples": 383040
   },
   {
    "id": "DSP-cot",
@@ -262,7 +263,7 @@
    "scope": "headline set",
    "card": "RTX 4090",
    "precision": "fp8 (vLLM load-time)",
-   "samples": 31290
+   "samples": 33020
   },
   {
    "id": "Kim-1.7",
@@ -285,7 +286,7 @@
     "temperature": 0.6,
     "top_p": 0.95
    },
-   "samples": 31290
+   "samples": 33020
   },
   {
    "id": "Pyth-4",
@@ -306,7 +307,7 @@
    "scope": "headline set",
    "card": "RTX 4090 or RTX 5080",
    "precision": "bf16 on 4090, fp8 on 5080",
-   "samples": 11680
+   "samples": 13410
   },
   {
    "id": "Goe-8",
@@ -327,7 +328,7 @@
    "scope": "headline set",
    "card": "RTX 4090",
    "precision": "fp8 (vLLM load-time)",
-   "samples": 11680
+   "samples": 13410
   },
   {
    "id": "Hk",
@@ -345,7 +346,7 @@
    ],
    "scope": "all populations",
    "api": true,
-   "samples": 376120,
+   "samples": 383040,
    "alias": "haiku",
    "account": "default"
   },
@@ -364,7 +365,7 @@
    ],
    "scope": "headline set",
    "api": true,
-   "samples": 31290,
+   "samples": 33020,
    "alias": "sonnet",
    "account": "main"
   },
@@ -383,7 +384,7 @@
    ],
    "scope": "headline set",
    "api": true,
-   "samples": 31290,
+   "samples": 33020,
    "alias": "opus",
    "account": "default"
   },
@@ -471,10 +472,11 @@
    ]
   },
   "load_notional_usd_derived": {
-   "G_1k": 810,
-   "G_3k": 1940,
-   "G_10k": 5880,
-   "pilot": "40-130"
+   "G_1k": 852,
+   "G_3k": 2044,
+   "G_10k": 6214,
+   "pilot": "40-130",
+   "note": "re-derived 2026-10-29 for the measured prompt counts (was 810 / 1,940 / 5,880 on 1,168 / 4,305)"
   },
   "hk_scope_rule": "if the pilot projects > 72 h wall for Hk at the measured safe concurrency, Hk's scope drops to the headline set (125,160 calls), decided and recorded before the main run",
   "settled": {
@@ -550,5 +552,37 @@
   "D6": "yes: both modes at defaults, node1 64 GB workers --jobs 1, after the other slices",
   "D7": "yes: new conda env scmd-vllm-bw on third, 0.6B smoke first; fallback to 4090s",
   "D8": "public releases: NavierStokesAndEuler (OpenAI, 2026-09-08..10), flt_e2e (published FLT artifact, 2026-09-03; ATTRIBUTION.md: ImperialCollegeLondon/FLT copied 2026-05-21); dated stratum per file"
+ },
+ "all_populations_unique_open_statements": 4305,
+ "prompt_sets": {
+  "dir": "/data/scmd/data/x094/prompts/sets",
+  "manifest": "SETS.json",
+  "format": "x094-prompts/1",
+  "sha256": {
+   "headline-OPEN": "ee2d2d0a02049d039b8f80f3509bba860f5fae6938dd0d0de657fcf13ef73335",
+   "headline-BASE": "5b19a95011f489c2982a3e93aed011e6a77fd0cb2f3a788cbcdead91c99fed08",
+   "headline-ANON": "f028789be81f6fb12cb25a7fad1ad2b5266b00dd3cd9826886f6eeb854935ef2",
+   "all-OPEN": "c4a9700a4a05f8381a78e0f79ef5bfa6e2898a8f8565cd723f2d8e13bec9a4df",
+   "all-BASE": "7ce64daf1efc141bda19a73b31ed55db3199a55c57ab7dd43867bebd333a997e",
+   "pilot-OPEN": "121a59c57b2860919c8e8e14588fc42ecf848b6328ab10f459c5a4306f98b559",
+   "pilot-BASE": "21c72e96aa3f6c59d1879023ac1c18fc3d72f4e87fd5ea420f42bb8a7c5729e0"
+  },
+  "pins": "/data/scmd/data/x094/prompts/pins/{v5e,v6b}.json (exported from a clean tree at a79012c)"
+ },
+ "strata_added": [
+  "render status of the shown statement: faithful vs non-faithful (elab_error or mismatch) — v5e 157/1,000, v6b mathlib 150/961, p2m 128, std 113, init 90, ns_euler 3; the verifier checks the kernel type, not the shown text, and SCMD reads the same renders"
+ ],
+ "amendments": [
+  {
+   "date": "2026-10-29",
+   "before_any_run": true,
+   "what": "headline/all OPEN prompt counts 1,168/4,305 -> 1,341/4,478 (measured by the exporter); every arm's sample count re-derived; notional load re-derived; a render-status stratum added",
+   "why": "the pre-registered figure counted statements; generation runs over distinct prompts, and 341 of the 961 shared targets render differently at the two pins. No rule changed.",
+   "source": "/data/scmd/data/x094/prompts/sets/SETS.json (headline_check)"
+  }
+ ],
+ "oracle_pins_measured": {
+  "v6b": "~/scmd-bench-lead/v6-wpd @ a2233c6 (the gold path's verdicts; A0's reference verdicts must match it or be re-verified, U-2)",
+  "v5e": "~/scmd-bench-probe @ 9491050"
  }
 }

@@ -118,9 +118,12 @@ are scoped to the pins in §2.1 and to the competitor revisions recorded in each
 **Overlap [m].**
 - v6b mathlib carries 793 of v5e's targets statement-identical; 691 of these are in v5e's floor complement.
 - **Headline set H** = v5e test1000 ∪ v6b mathlib:
-  - 1,168 unique statements under OPEN (the identical 793 share one prompt and are verified at both pins);
+  - 1,168 unique statements under OPEN, but **1,341 unique prompts** [m]. Only 620 of the 961 shared targets render
+    the same prompt at both pins: the imports, the scope preamble or the render differ between mathlib `db584cd6` and
+    `5ed2965`. Each pin's prompt is what its verifier checks, so they are not merged. This is amendment 1 of the
+    pre-registration, made before any run;
   - 1,961 prompts under BASE (the same statement gets a different BASE in each view).
-- All five v6b slices plus v5e come to 4,305 unique statements.
+- All five v6b slices plus v5e come to 4,305 unique statements, which make 4,478 unique OPEN prompts [m].
 - v6b's per-slice floors do not exist yet: `/data/scmd/data/s50_v1` is absent, and the S50 draw launcher emits
   them (`tools/v6_draw_queue.py:128`).
 
@@ -458,13 +461,14 @@ claude -p "<prompt>" --model {haiku|sonnet|opus} --effort medium \
 
 | arm | account (§10 D1) | scope · n | calls | notional $ at G = 1k / **3k** / 10k |
 |---|---|---|---|---|
-| Hk | default | all populations, OPEN + BASE · 40 | 376,120 | 133 / **320** / 979 |
-| Sn | main | headline set H, OPEN + BASE · 10 | 31,290 | 225 / **539** / 1,634 |
-| Op | default | headline set H, OPEN + BASE · 10 | 31,290 | 452 / **1,078** / 3,268 |
+| Hk | default | all populations, OPEN + BASE · 40 | 383,040 | 135 / **326** / 996 |
+| Sn | main | headline set H, OPEN + BASE · 10 | 33,020 | 236 / **567** / 1,722 |
+| Op | default | headline set H, OPEN + BASE · 10 | 33,020 | 473 / **1,133** / 3,444 |
 | Hk ANON | default | headline set H, ANON · 10 | 19,610 | ≈ 8 / **≈ 18** / ≈ 52 |
+| **total** | | | 468,690 | **≈ 852 / ≈ 2,044 / ≈ 6,214** |
 
-- Hk's calls: OPEN (1,168 + 3,137) × 40 = 172,200, plus BASE (1,961 + 3,137) × 40 = 203,920.
-- Sn and Op: OPEN 1,168 × 10 = 11,680, plus BASE 1,961 × 10 = 19,610.
+- Hk's calls: OPEN 4,478 × 40 = 179,120, plus BASE (1,961 + 3,137) × 40 = 203,920.
+- Sn and Op: OPEN 1,341 × 10 = 13,410, plus BASE 1,961 × 10 = 19,610.
 - **Notional dollars** are API list prices on the assumptions below. They size the load against the limits; nobody
   is billed.
   - 3.0 characters per token for Lean text (UNVERIFIED).
@@ -474,7 +478,7 @@ claude -p "<prompt>" --model {haiku|sonnet|opus} --effort medium \
     p90 on v5e and a 5,939 median on v6b mathlib [m].
   - Output G (thinking plus proof) is the dominant unknown.
 - **Wall time** is calls × (API time + ≈ 2.5 s CLI) ÷ concurrency.
-  - Hk: at ~6 s per call and 4 calls in flight on each of two accounts, ≈ 376,120 × 6 / 8 ≈ 78 h.
+  - Hk: at ~6 s per call and 4 calls in flight on each of two accounts, ≈ 383,040 × 6 / 8 ≈ 80 h.
   - Sn and Op: at an assumed 30–60 s per call (UNVERIFIED), ≈ 33–65 h each.
 - **The arms are sized by the subscriptions, not by money.**
 - **Pre-registered scope rule:** if the pilot projects more than 72 h wall for Hk at the measured safe concurrency,
@@ -525,8 +529,13 @@ node1's CPU. Each call is one short-lived CLI process of ~0.2–0.3 GB.
   The same resamples are used throughout.
 - **R-3.** Complementarity: per population, the targets proved by the arm and never by SCMD's reference (over
   all draws), and the reverse. Also the union's coverage.
-- **R-4.** Strata: WP-S1's measurement contract M1 (gold-length bins 1–7 / 8–15 / 16–23 / ≥24 in view ids ×
-  D0/NEAR1 twin status, and the non-gold stratum), and §6's dated stratum per arm.
+- **R-4.** Strata:
+  - WP-S1's measurement contract M1: gold-length bins 1–7 / 8–15 / 16–23 / ≥24 in view ids × D0/NEAR1 twin status,
+    and the non-gold stratum;
+  - §6's dated stratum per arm. WP-X6 dated all 5,098 targets, 0 undated, with mathlib spanning 2022–2026 [m];
+  - the **render status** of the shown statement, faithful vs non-faithful (`elab_error` / `mismatch`): v5e 157 /
+    1,000, v6b mathlib 150 / 961, p2m 128, std 113, init 90, ns_euler 3 [m]. The verifier checks the kernel type,
+    not the shown text, and SCMD reads the same renders.
 - **R-5.** Diagnostics, report-only:
   - extraction rate, truncation rate, mean generated tokens;
   - the toolchain-drift share of failures;
@@ -544,7 +553,8 @@ node1's CPU. Each call is one short-lived CLI process of ~0.2–0.3 GB.
   ns_euler 150 / init 229 / std 102 [m]): what `--dense-names derive` does with text outside the served names is
   UNVERIFIED, and this control is where it shows.
 - **U-2 pin identity.** Competitor verdicts and the SCMD reference verdicts must carry the same oracle checkout,
-  workspace and spec. Otherwise no paired read is made until the SCMD side is re-verified.
+  workspace and spec. Measured by the gold path: v6b `~/scmd-bench-lead/v6-wpd` @ `a2233c6`; v5e
+  `~/scmd-bench-probe` @ `9491050`. Otherwise no paired read is made until the SCMD side is re-verified.
 - **U-3 Hammer environment.** In the Hammer environment, the gold control and the 15-tactic floor must reproduce
   the plain environment's verdicts target for target. Any difference leaves both hammer arms unread until it is
   explained.
@@ -598,18 +608,20 @@ as they are. The one oracle change (X4) is controlled by U-3 and never applies t
 
 | arm | scope | samples | 4090 card-days |
 |---|---|---|---|
-| DSP-nc | all populations, OPEN + BASE, n = 40 | 376,120 | 0.82 |
-| DSP-cot | H, OPEN + BASE, n = 10 | 31,290 | 2.15 |
-| Kim-1.7 | H, OPEN + BASE, n = 10 | 31,290 | ≈ 1.0 |
-| Pyth-4 | H, OPEN, n = 10 | 11,680 | 1.93 |
-| Goe-8 | H, OPEN, n = 10 | 11,680 | 3.29 |
+| DSP-nc | all populations, OPEN + BASE, n = 40 | 383,040 | 0.84 |
+| DSP-cot | H, OPEN + BASE, n = 10 | 33,020 | 2.27 |
+| Kim-1.7 | H, OPEN + BASE, n = 10 | 33,020 | ≈ 1.03 |
+| Pyth-4 | H, OPEN, n = 10 | 13,410 | 2.22 |
+| Goe-8 | H, OPEN, n = 10 | 13,410 | 3.77 |
 | DSP-nc ANON | H, ANON, n = 40 | 78,440 | 0.17 |
-| **total** | | | **≈ 9.4** |
+| **total** | | | **≈ 10.3** |
 
 - Pyth-4 and Goe-8 under BASE add 19,610 samples each (≈ +3.25 and +5.5 card-days). They are admitted only if the
   pilot's mean G ≤ 8K (the rule is pre-registered; §10 D2).
 - Verification: ≈ 0.16 s per drawn candidate at 6 workers (`tools/v6_draw_queue.py:192`, the slowest [S43h]
-  rate). 450k candidates ≈ 20 h node1 CPU plus the bisect tail [d]. Duplicates are verified once.
+  rate). ≈ 550k candidates (a shared prompt's draws are verified at each pin) ≈ 24 h node1 CPU plus the bisect
+  tail [d]. Duplicates are verified once. The gold path measured ~10 min per mathlib run of ≈ 1,000 candidates
+  at `--jobs 2` [m].
 
 **Capacity** (orchestrator, 2026-10-29):
 - **node1's card:** free after ≈ Fri 30 Oct 10:30Z unless X-093's full run is approved. Best used for the pilot,
@@ -666,7 +678,8 @@ reason rather than with a bare value.
     models' own attempts. Whether these conversations may be used for training remains a setting on the
     maintainer's accounts, if he prefers it off.
 - **D2. GPU. Settled.**
-  - Round 1 is as designed: ≈ 9.4 RTX-4090 card-days [d] with the ANON diagnostic, re-priced by the pilot.
+  - Round 1 is as designed: ≈ 10.3 RTX-4090 card-days [d] with the ANON diagnostic, on the measured prompt counts,
+    re-priced by the pilot.
   - Pyth-4 / Goe-8 run BASE only under the pre-registered pilot rule (mean G ≤ 8K). That rule is a cost guard
     fixed before the data, so applying it needs no further choice.
   - Placement is the orchestrator's.
