@@ -41,6 +41,13 @@ GENERATION_FIELDS = ("arm", "prompt_id", "draw", "reply", "tokens_out", "truncat
                      "model_served", "wall_s", "meta")
 
 
+#: The value forms a gold proof (the release's `text/rows.jsonl` `proof`, the suffix `v5e-verify` splices
+#: after the header) takes: `:= …`, equation-compiler alternatives `| … => …`, and a structure instance
+#: `where …`. Measured on v5e test1000 (2026-10-29): 990 / 6 / 4. The exporter refused the other 10
+#: under the `:=`-only rule, which would have dropped them from every comparison.
+GOLD_VALUE = re.compile(r"\s*(?::=|\||where\b)")
+
+
 def prompt_id(rec: dict[str, Any]) -> str:
     """Content address of what the model is SHOWN.
 
@@ -63,8 +70,8 @@ def validate_prompt(rec: dict[str, Any]) -> None:
         raise ValueError("OPEN carries no base; BASE/ANON carry one")
     if (rec["cond"] == "ANON") != bool(rec["anon_map"]):
         raise ValueError("anon_map is present exactly under ANON")
-    if not str(rec["gold_proof"]).lstrip().startswith(":="):
-        raise ValueError("gold_proof is the verifier's `:=` suffix")
+    if not GOLD_VALUE.match(str(rec["gold_proof"])):
+        raise ValueError("gold_proof is the verifier's value suffix (`:=`, `|` alternatives or `where`)")
     if prompt_id(rec) != rec["prompt_id"]:
         raise ValueError("prompt_id is not the content address of the shown fields")
 
@@ -99,7 +106,7 @@ _CLOSE = ")]}⟩⦄"
 
 @dataclass(frozen=True)
 class Extracted:
-    text: str | None       # ":= ..." or None
+    text: str | None       # ":= ...", "| ... => ..." or "where ...", or None
     reason: str            # "ok", "no_block", "no_decl", "no_assign", "empty", "sorry"
     name_match: bool       # the declaration found carries the target's name
 
@@ -137,14 +144,86 @@ def _top_level_assign(src: str, start: int) -> int:
     return -1
 
 
-def extract_proof(reply: str, name: str) -> Extracted:
+#: A declaration's value, in the three forms the verifier splices after its header (`GOLD_VALUE`): `:=`,
+#: equation-compiler alternatives (a `|` opening a line, then a space: `| 0 => …`; an absolute value
+#: `|x|` never has the space), and a structure instance `where`.
+_ALT = re.compile(r"\|[ \t]")
+_WHERE = re.compile(r"where(?![\w'!?])")
+
+
+def _top_level_value(src: str, start: int) -> tuple[int, str]:
+    """`(index, form)` of the declaration's value at bracket depth 0 at or after `start`: the first
+    `:=`, line-opening `| ` alternative or `where`, whichever comes first; `(-1, "")` when none.
+    Comments and string literals are skipped, as `_top_level_assign` skips them."""
+    depth, i, n = 0, start, len(src)
+    while i < n:
+        ch = src[i]
+        if src.startswith("--", i):
+            j = src.find("\n", i)
+            i = n if j < 0 else j
+            continue
+        if src.startswith("/-", i):
+            j = src.find("-/", i + 2)
+            i = n if j < 0 else j + 2
+            continue
+        if ch == '"':
+            j = i + 1
+            while j < n and src[j] != '"':
+                j += 2 if src[j] == "\\" else 1
+            i = j + 1
+            continue
+        if ch in _OPEN:
+            depth += 1
+        elif ch in _CLOSE:
+            depth = max(0, depth - 1)
+        elif depth == 0:
+            if src.startswith(":=", i):
+                return i, ":="
+            line_open = src[src.rfind("\n", 0, i) + 1:i].strip() == ""
+            if ch == "|" and line_open and _ALT.match(src, i):
+                return i, "|"
+            if ch == "w" and (i == 0 or not (src[i - 1].isalnum() or src[i - 1] in "_'.")) and _WHERE.match(src, i):
+                return i, "where"
+        i += 1
+    return -1, ""
+
+
+def _skip_statement(body: str, start: int, statement: str | None) -> int:
+    """The index just past `statement` when `body[start:]` opens with it up to whitespace, else `start`.
+
+    A statement may itself hold a depth-0 `:=` (`have x₁₅ : ℝ → ℝ := …; ∀ …`, a `let`) or a line-opening
+    `| ` (a `match … with` alternative), and the value scan would stop there (the U-1 gold path, 2026-10-29:
+    2 of ns_euler's 267, 3 of init's 1,011 and 3 of std's 1,157 golds). A reply that restates the shown
+    statement verbatim — every gold-path reply, and what the prompt asks for — is read past it; one that
+    altered it falls back to the scan from the name."""
+    if not statement:
+        return start
+    i, n = start, len(body)
+    for ch in statement:
+        if ch.isspace():
+            continue
+        while i < n and body[i].isspace():
+            i += 1
+        if i >= n or body[i] != ch:
+            return start
+        i += 1
+    return i
+
+
+def extract_proof(reply: str, name: str, statement: str | None = None) -> Extracted:
     """A model's reply -> the `:=` suffix to verify. Deterministic, and every failure is named.
 
     The rules are pre-registered in doc §3:
     - Take the last fenced block tagged `lean`, `lean4` or untagged.
     - Inside it, take the declaration named `name`; failing that, the last `theorem` / `lemma` / `example`
       (flagged `name_match=False`).
-    - Take the text from its top-level `:=` to the next top-level command, or the block's end.
+    - Take the text from its top-level value to the next top-level command, or the block's end. The value is
+      `:=` (the doc §3 rule), or — amended 2026-10-29 by the U-1 gold path, where the `:=`-only rule failed the
+      equation-compiler gold proofs (6 of v5e's 1,000; and 4 `where`) — a line-opening `| ` alternative or a
+      `where`, whichever comes first (`_top_level_value`). The suffix is returned as written (`:= …`,
+      `| … => …`, `where …`): the form the verifier splices after its header.
+    - With `statement` (the record's shown statement), a reply that restates it verbatim (up to whitespace)
+      is scanned for its value only AFTER it (`_skip_statement`): a statement can hold its own `:=` or `| `.
     The statement the model wrote is DISCARDED: the verifier checks the proof against the true statement, so
     a model that altered the statement fails there, honestly.
     """
@@ -156,19 +235,25 @@ def extract_proof(reply: str, name: str) -> Extracted:
     if not decls:
         return Extracted(None, "no_decl", False)
     short = name.rsplit(".", 1)[-1]
-    named = [m for m in decls if re.match(rf"\s*(?:{re.escape(name)}|{re.escape(short)})\b", body[m.end():])]
+    # a name ends where an identifier character cannot follow (`\b` fails after a trailing `'`)
+    named = [m for m in decls
+             if re.match(rf"\s*(?:{re.escape(name)}|{re.escape(short)})(?![\w'!?.₀-₉])", body[m.end():])]
     m = (named or decls)[-1]
-    k = _top_level_assign(body, m.end())
+    at = m.end()
+    if named and m is named[-1]:
+        nm = re.match(rf"\s*(?:{re.escape(name)}|{re.escape(short)})(?![\w'!?.₀-₉])", body[at:])
+        at = _skip_statement(body, at + nm.end(), statement)
+    k, form = _top_level_value(body, at)
     if k < 0:
         return Extracted(None, "no_assign", bool(named))
-    rest = body[k + 2:]
+    rest = body[k + 2:] if form == ":=" else body[k:]
     nxt = _TOP.search(rest)
     proof = (rest[:nxt.start()] if nxt else rest).rstrip()
-    if not proof.strip():
+    if not proof.strip() or proof.strip() in ("|", "where"):
         return Extracted(None, "empty", bool(named))
     if re.search(r"\bsorry\b", proof):
         return Extracted(None, "sorry", bool(named))
-    return Extracted(":=" + proof, "ok", bool(named))
+    return Extracted((":=" + proof) if form == ":=" else proof, "ok", bool(named))
 
 
 # ── ANON back-translation (X-022 `tools/offshelf/common.py` back_translate, branch offshelf/design) ──

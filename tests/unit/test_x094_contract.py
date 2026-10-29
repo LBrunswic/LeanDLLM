@@ -79,3 +79,40 @@ def test_back_translate_is_atom_level_and_counts_what_it_withholds():
     bt = C.back_translate("by\n  rw [hslot, hslot.symm]\n  exact hslot2 zz", {"hslot": "Nat.add_zero", "zz": "Nat.zero"})
     assert bt.source == "by\n  rw [Nat.add_zero, Nat.add_zero.symm]\n  exact hslot2 Nat.zero"
     assert bt.n_replaced == 3 and bt.withheld == ()
+
+
+def test_extract_takes_equation_compiler_alternatives_and_where_values():
+    # the U-1 gold path (2026-10-29): 6 of v5e's 1,000 gold proofs are `|` alternatives and 4 are `where`
+    alt = "```lean\ntheorem Foo.bar (x₀ : ℕ) : x₀ + 0 = x₀\n  | 0 => rfl\n  | x₁ + 1 => by\n    have h := 1\n    simp\n```"
+    e = C.extract_proof(alt, "Foo.bar")
+    assert (e.reason, e.name_match) == ("ok", True)
+    assert e.text == "| 0 => rfl\n  | x₁ + 1 => by\n    have h := 1\n    simp"
+    wh = "```lean\ntheorem bar : Iff A B\nwhere\n  mp h₀ := h₀\n  mpr h₀ := h₀\n```"
+    assert C.extract_proof(wh, "Foo.bar").text == "where\n  mp h₀ := h₀\n  mpr h₀ := h₀"
+
+
+def test_an_absolute_value_is_not_an_alternative_and_a_primed_name_matches():
+    reply = ("```lean\ntheorem helper : True := trivial\n\ntheorem bar' (x₀ : ℝ) :\n    |x₀| = |x₀| := by\n"
+             "  rfl\n```")
+    e = C.extract_proof(reply, "Foo.bar'")
+    assert (e.text, e.name_match) == (":= by\n  rfl", True)
+
+
+@pytest.mark.parametrize("gold", [":= rfl", "| 0 => rfl", "where\n  mp := id", "\n  := rfl"])
+def test_validate_accepts_every_value_form_the_verifier_splices(gold):
+    r = dict(_rec(), gold_proof=gold)
+    r["prompt_id"] = C.prompt_id(r)
+    C.validate_prompt(r)
+
+
+def test_a_statement_holding_its_own_assign_or_alternative_is_read_past():
+    # the U-1 gold path (2026-10-29): ns_euler 2, init 3, std 3 golds were cut inside their statements
+    have = ": have x₁ : ℕ → ℕ := fun x₂ ↦ x₂;\n  ∀ x₃, x₁ x₃ = x₃"
+    alt = ": x₀.getD 0 =\n  match x₀ with\n  | Option.some x₄ => x₄\n  | Option.none => 0"
+    for st, proof in ((have, ":= by\n  intro x₃\n  rfl"), (alt, ":= by\n  cases x₀ <;> rfl")):
+        reply = f"```lean\ntheorem Foo.bar {st} {proof}\n```"
+        assert C.extract_proof(reply, "Foo.bar", st).text == proof
+        assert C.extract_proof(reply, "Foo.bar").text != proof          # the statement-blind scan stops early
+    # a reply that altered the statement falls back to the scan from the name
+    r = "```lean\ntheorem Foo.bar : True := trivial\n```"
+    assert C.extract_proof(r, "Foo.bar", have).text == ":= trivial"
