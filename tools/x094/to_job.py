@@ -183,11 +183,14 @@ def job_manifest(arm: str, pop: str, cond: str, draws: Sequence[Mapping[str, Any
             "written_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
 
 
-def load_prompts(root: Path, pops: Sequence[str] | None, conds: Sequence[str] | None) -> list[dict]:
+def load_prompts(root: Path, pops: Sequence[str] | None, conds: Sequence[str] | None,
+                 variant: str | None = None) -> list[dict]:
+    """Every `<pop>/<cond>.jsonl` (or, with `variant`, `<pop>/<cond>-<variant>.jsonl`: amendment 2's
+    `OPEN-nofile`, the pre-amendment OPEN prompts the pilot ran on)."""
     out = []
     for f in sorted(root.glob("*/*.jsonl")):
-        pop, cond = f.parent.name, f.stem
-        if pop in ("sets", "pins") or cond not in C.CONDITIONS:
+        pop, (cond, _, var) = f.parent.name, f.stem.partition("-")
+        if pop in ("sets", "pins") or cond not in C.CONDITIONS or (var or None) != variant:
             continue
         if (pops and pop not in pops) or (conds and cond not in conds):
             continue
@@ -204,8 +207,10 @@ def _sha256(p: Path) -> str:
 
 
 def run(prompts_root: Path, gen_files: Sequence[Path], out_root: Path, *, arm: str | None = None,
-        pops: Sequence[str] | None = None, conds: Sequence[str] | None = None) -> dict[str, Any]:
-    prompts = index_prompts(load_prompts(prompts_root, pops, conds))
+        pops: Sequence[str] | None = None, conds: Sequence[str] | None = None,
+        variant: str | None = None) -> dict[str, Any]:
+    prompts = index_prompts(load_prompts(prompts_root, pops, conds, variant))
+    sfx = f"-{variant}" if variant else ""
     pins = load_pins(prompts_root)
 
     def gens() -> Iterable[dict]:
@@ -214,14 +219,14 @@ def run(prompts_root: Path, gen_files: Sequence[Path], out_root: Path, *, arm: s
 
     draws, extracts, n = plan_jobs(prompts, gens(), pins=pins, arm=arm)
     inputs = {"prompts": str(prompts_root), "generations": {str(f): _sha256(f) for f in gen_files},
-              "prompt_files": {f"{p}/{c}": _sha256(prompts_root / p / f"{c}.jsonl")
-                               for (_a, p, c) in draws}}
+              "prompt_files": {f"{p}/{c}{sfx}": _sha256(prompts_root / p / f"{c}{sfx}.jsonl")
+                               for (_a, p, c) in draws}, "variant": variant}
     written = {}
     for (a, pop, cond), ds in sorted(draws.items()):
         pin = pins[prompts[ds[0]["prompt_id"]][0]["pin"]]
         man = job_manifest(a, pop, cond, ds, extracts[(a, pop, cond)], pin=pin, inputs=inputs)
-        write_job(out_root / a / pop / cond, ds, extracts[(a, pop, cond)], manifest=man)
-        written[f"{a}/{pop}/{cond}"] = {k: man[k] for k in ("n_targets", "n_candidates", "decode_errors",
+        write_job(out_root / a / pop / f"{cond}{sfx}", ds, extracts[(a, pop, cond)], manifest=man)
+        written[f"{a}/{pop}/{cond}{sfx}"] = {k: man[k] for k in ("n_targets", "n_candidates", "decode_errors",
                                                              "extraction")}
     return {"counts": dict(n), "jobs": written}
 
@@ -234,9 +239,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--out", default=str(JOBS_ROOT))
     ap.add_argument("--pops", default="")
     ap.add_argument("--conds", default="")
+    ap.add_argument("--variant", default=None,
+                    help="read <pop>/<cond>-<variant>.jsonl (amendment 2: `nofile`, the pre-amendment OPEN "
+                         "prompts) and write <out>/<arm>/<pop>/<cond>-<variant>/")
     a = ap.parse_args(argv)
     res = run(Path(a.prompts), [Path(g) for g in a.gen], Path(a.out), arm=a.arm,
-              pops=[x for x in a.pops.split(",") if x] or None, conds=[x for x in a.conds.split(",") if x] or None)
+              pops=[x for x in a.pops.split(",") if x] or None, conds=[x for x in a.conds.split(",") if x] or None,
+              variant=a.variant)
     print(json.dumps(res, indent=1))
     return 0
 

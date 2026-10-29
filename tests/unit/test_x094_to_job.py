@@ -154,3 +154,25 @@ def test_anon_gold_renames_plain_identifier_uses_of_slots_and_round_trips():
     assert (t2, n2, k2) == (lab, 0, 1)
     uni = ":= foo.{w} x"
     assert G.anon_gold(uni, [{"const": 6, "s": 7, "e": 8, "okind": "term"}], {6: "η₆"}, {6: "A.w"})[1:] == (0, 1)
+
+
+def test_the_nofile_variant_is_read_from_its_own_file_and_written_to_its_own_job(tmp_path):
+    # amendment 2: the pilot's pre-amendment OPEN prompts stay scorable as `OPEN-nofile`
+    root = tmp_path / "prompts"
+    with_prefix = E.make_record(pop="v5e_test1000", pin="v5e", cond="OPEN", target="Foo.bar", c=7, module="M",
+                                family="mathlib", imports=["M"], preamble="", name="bar", statement=": True",
+                                base=[], gold_proof=":= trivial", strata={}, file_prefix="theorem e : True := trivial")
+    nofile = dict(with_prefix, file_prefix="", file_prefix_truncated=False)
+    nofile["prompt_id"] = C.prompt_id(nofile)
+    E.write_jsonl(root / "v5e_test1000" / "OPEN.jsonl", [with_prefix])
+    E.write_jsonl(root / "v5e_test1000" / "OPEN-nofile.jsonl", [nofile])
+    (root / "pins").mkdir()
+    (root / "pins" / "v5e.json").write_text(json.dumps(PINS["v5e"]))
+    assert [r["prompt_id"] for r in TJ.load_prompts(root, None, None)] == [with_prefix["prompt_id"]]
+    assert [r["prompt_id"] for r in TJ.load_prompts(root, None, None, "nofile")] == [nofile["prompt_id"]]
+    gf = tmp_path / "g.jsonl"
+    gf.write_text(json.dumps(_gen(nofile, "```lean\ntheorem bar : True := trivial\n```")) + "\n")
+    res = TJ.run(root, [gf], tmp_path / "jobs", variant="nofile")
+    assert list(res["jobs"]) == ["m/v5e_test1000/OPEN-nofile"]
+    with pytest.raises(TJ.JobError):                 # a nofile generation is not an amended-OPEN one
+        TJ.run(root, [gf], tmp_path / "jobs2")

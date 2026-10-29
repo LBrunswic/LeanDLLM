@@ -116,3 +116,52 @@ def test_a_statement_holding_its_own_assign_or_alternative_is_read_past():
     # a reply that altered the statement falls back to the scan from the name
     r = "```lean\ntheorem Foo.bar : True := trivial\n```"
     assert C.extract_proof(r, "Foo.bar", have).text == ":= trivial"
+
+
+# ── amendment 2: OPEN shows the file's earlier source ─────────────────────────────────────────────
+
+PREFIX = "namespace Foo\nopen Nat\n\ntheorem helper (n : ℕ) : n = n := rfl\n"
+
+
+def _open_with(prefix, truncated=False, preamble="namespace Foo\nopen Nat\nset_option maxHeartbeats 0\nuniverse u_1"):
+    r = dict(_rec(), file_prefix=prefix, file_prefix_truncated=truncated, preamble=preamble)
+    r["prompt_id"] = C.prompt_id(r)
+    return r
+
+
+def test_an_open_prefix_is_rendered_verbatim_and_the_preamble_only_where_the_prefix_cannot_carry_it():
+    r = _open_with(PREFIX)
+    C.validate_prompt(r)
+    src = C.render_lean_file(r)
+    assert src.startswith("import Mathlib.Data.Nat.Basic\n\n" + C.PREFIX_HEAD + "\n" + PREFIX.rstrip())
+    # namespace/open are carried by the prefix and not repeated; the declaration's own wrapper and the
+    # checker's universe line are not, so they are code
+    assert src.count("namespace Foo") == 1 and src.count("open Nat") == 1
+    assert "\nset_option maxHeartbeats 0\nuniverse u_1\n\ntheorem Foo.bar" in src
+    assert C.PREFIX_OMITTED not in src and C.PREFIX_SCOPE not in src
+    assert src.endswith(f"theorem Foo.bar {r['statement']} := by\n  sorry\n")
+
+
+def test_a_truncated_prefix_says_so_and_gives_the_scope_as_comments():
+    r = _open_with("theorem helper (n : ℕ) : n = n := rfl\nuniverse u_1\n", truncated=True)
+    src = C.render_lean_file(r)
+    head = "\n".join([C.PREFIX_HEAD, C.PREFIX_OMITTED, "theorem helper"])
+    assert head in src
+    assert "\n".join([C.PREFIX_SCOPE, "-- namespace Foo", "-- open Nat", "-- set_option maxHeartbeats 0",
+                      "-- universe u_1"]) in src
+    # the visible prefix declares u_1, so no second `universe` command; nothing else becomes code
+    assert "\nuniverse u_1\n\ntheorem Foo.bar" not in src and "\nset_option maxHeartbeats 0" not in src
+    assert src.endswith(":= by\n  sorry\n")
+
+
+def test_prefix_ids_and_the_validation_rules():
+    plain = _rec()
+    assert "file_prefix" not in plain and C.prompt_id(plain) == C.prompt_id(dict(plain, file_prefix="",
+                                                                               file_prefix_truncated=False))
+    assert C.prompt_id(_open_with(PREFIX)) != C.prompt_id(_open_with(PREFIX, truncated=True))
+    for bad in (dict(cond="BASE", base=[{"name": "a", "render": "b"}], file_prefix=PREFIX),
+                dict(file_prefix="", file_prefix_truncated=True), dict(file_prefix=7)):
+        r = dict(_rec(), **bad)
+        r["prompt_id"] = C.prompt_id(r)
+        with pytest.raises(ValueError):
+            C.validate_prompt(r)
