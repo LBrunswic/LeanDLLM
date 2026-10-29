@@ -14,7 +14,11 @@ draws run all 512 steps. WP-M measured the killed runs' rates (0.557 / 0.349 s p
 --out is write-once); the re-runs write the original paths, which the Stage B scorer reads and which the companion verify
 queue (2026-10-28-node1-stageb-verify, guarded on manifest.json) picks up. SAME argv and frozen cwd; only timeout_s,
 expected_minutes and its source change. Order: kcap16 (~3 h) first, then kcap8 (~4.7 h) — WP-M: if the card is tight, kcap8
-may be dropped as a disclosed deviation. Placed on node1 (the card that drew every other Stage B job: paired comparisons
+may be dropped as a disclosed deviation.
+AMENDED 2026-10-29 ~09:30Z (Leo ruled the cheap subset for kfill128, which also timed out at 13,197 s; 3.03 s/cand
+measured): a third job draws vb2/kfill128 on R477s160 (sorted(random.Random(20261029).sample(R477,160)), file sha256
+6895eab9…, scorer sha16 1d05050520b98458) at n=64 into its OWN dir R477s160 — a DISCLOSED DEVIATION — and a fourth verifies it
+(the companion verify queue cannot be amended while running; its v-sb-vb2-kfill128-r477 is SUPERSEDED and will never fire). Placed on node1 (the card that drew every other Stage B job: paired comparisons
 never cross cards) after the Stage B draws queue is terminal, by /data/scmd/pm/orch-stageb-vb2-rerun-chain.sh.
 """
 
@@ -39,3 +43,26 @@ expected_minutes_source = "measured on node1 4090 2026-10-28 from the killed run
 on_fail = "continue"
 cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
 argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/R477.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "64", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "512", "--early-exit", "--compact", "--shared-memory", "--k-cap", "8", "--out", "/data/scmd/data/stageb_v1/draws/vb2/kcap8/R477/seed1"]
+
+[[job]]
+id = "sb-vb2-kfill128-r477s160"
+title = "Stage B screen: vb2/kfill128 on a seeded 160-target subset of R477 (n=64) — DISCLOSED DEVIATION (Leo 2026-10-29)"
+needs_gpu = true
+timeout_s = 62100
+expected_minutes = 517
+expected_minutes_source = "measured on node1 4090 2026-10-29 from the timed-out sb-vb2-kfill128-r477 partial: 4,352 candidates in 13,197 s = 3.03 s/candidate; x 10,240 (160 x 64)"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets_deviation/R477s160.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "64", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "512", "--early-exit", "--compact", "--shared-memory", "--k-fill", "128", "--out", "/data/scmd/data/stageb_v1/draws/vb2/kfill128/R477s160/seed1"]
+
+[[job]]
+id = "v-sb-vb2-kfill128-r477s160"
+title = "verify vb2/kfill128 R477s160 (disclosed deviation)"
+needs_gpu = false
+timeout_s = 7200
+expected_minutes = 30
+expected_minutes_source = "the original v-sb-vb2-kfill128-r477 90 min x 160/477 (WP-M)"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+guard = "file_exists:/data/scmd/data/stageb_v1/draws/vb2/kfill128/R477s160/seed1/manifest.json"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-verify", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--database-id", "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a", "--scmd-bench", "/home/maxbrain/scmd-bench-probe", "--spec", "/home/maxbrain/scmd-bench-probe/corpora/v5e-mathlibonly.toml", "--python", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "--cap-gb", "8", "--heavy-cap-gb", "16", "--slice-cap-gb", "24", "--jobs", "6", "--draws", "/data/scmd/data/stageb_v1/draws/vb2/kfill128/R477s160/seed1", "--out", "/data/scmd/data/stageb_v1/verdicts/vb2/kfill128/R477s160/seed1.jsonl"]
