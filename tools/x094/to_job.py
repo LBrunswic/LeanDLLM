@@ -70,7 +70,7 @@ def base_digest(c: int, slot_consts: Iterable[int], core: Iterable[int | None]) 
 def draw_record(rec: Mapping[str, Any], gen: Mapping[str, Any], *, core: Sequence[int | None],
                 load: Sequence[int]) -> tuple[dict[str, Any], dict[str, Any]]:
     """`(draw record, extract record)` for one generation of one prompt record."""
-    ex = C.extract_proof(gen.get("reply") or "", rec["name"])
+    ex = C.extract_proof(gen.get("reply") or "", rec["name"], rec.get("statement"))
     text, n_rep, withheld = ex.text, 0, ()
     if text is not None and rec["cond"] == "ANON":
         bt = C.back_translate(text, rec["anon_map"])

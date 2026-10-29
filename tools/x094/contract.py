@@ -188,7 +188,29 @@ def _top_level_value(src: str, start: int) -> tuple[int, str]:
     return -1, ""
 
 
-def extract_proof(reply: str, name: str) -> Extracted:
+def _skip_statement(body: str, start: int, statement: str | None) -> int:
+    """The index just past `statement` when `body[start:]` opens with it up to whitespace, else `start`.
+
+    A statement may itself hold a depth-0 `:=` (`have x₁₅ : ℝ → ℝ := …; ∀ …`, a `let`) or a line-opening
+    `| ` (a `match … with` alternative), and the value scan would stop there (the U-1 gold path, 2026-10-29:
+    2 of ns_euler's 267, 3 of init's 1,011 and 3 of std's 1,157 golds). A reply that restates the shown
+    statement verbatim — every gold-path reply, and what the prompt asks for — is read past it; one that
+    altered it falls back to the scan from the name."""
+    if not statement:
+        return start
+    i, n = start, len(body)
+    for ch in statement:
+        if ch.isspace():
+            continue
+        while i < n and body[i].isspace():
+            i += 1
+        if i >= n or body[i] != ch:
+            return start
+        i += 1
+    return i
+
+
+def extract_proof(reply: str, name: str, statement: str | None = None) -> Extracted:
     """A model's reply -> the `:=` suffix to verify. Deterministic, and every failure is named.
 
     The rules are pre-registered in doc §3:
@@ -200,6 +222,8 @@ def extract_proof(reply: str, name: str) -> Extracted:
       equation-compiler gold proofs (6 of v5e's 1,000; and 4 `where`) — a line-opening `| ` alternative or a
       `where`, whichever comes first (`_top_level_value`). The suffix is returned as written (`:= …`,
       `| … => …`, `where …`): the form the verifier splices after its header.
+    - With `statement` (the record's shown statement), a reply that restates it verbatim (up to whitespace)
+      is scanned for its value only AFTER it (`_skip_statement`): a statement can hold its own `:=` or `| `.
     The statement the model wrote is DISCARDED: the verifier checks the proof against the true statement, so
     a model that altered the statement fails there, honestly.
     """
@@ -215,7 +239,11 @@ def extract_proof(reply: str, name: str) -> Extracted:
     named = [m for m in decls
              if re.match(rf"\s*(?:{re.escape(name)}|{re.escape(short)})(?![\w'!?.₀-₉])", body[m.end():])]
     m = (named or decls)[-1]
-    k, form = _top_level_value(body, m.end())
+    at = m.end()
+    if named and m is named[-1]:
+        nm = re.match(rf"\s*(?:{re.escape(name)}|{re.escape(short)})(?![\w'!?.₀-₉])", body[at:])
+        at = _skip_statement(body, at + nm.end(), statement)
+    k, form = _top_level_value(body, at)
     if k < 0:
         return Extracted(None, "no_assign", bool(named))
     rest = body[k + 2:] if form == ":=" else body[k:]

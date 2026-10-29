@@ -103,3 +103,16 @@ def test_validate_accepts_every_value_form_the_verifier_splices(gold):
     r = dict(_rec(), gold_proof=gold)
     r["prompt_id"] = C.prompt_id(r)
     C.validate_prompt(r)
+
+
+def test_a_statement_holding_its_own_assign_or_alternative_is_read_past():
+    # the U-1 gold path (2026-10-29): ns_euler 2, init 3, std 3 golds were cut inside their statements
+    have = ": have x₁ : ℕ → ℕ := fun x₂ ↦ x₂;\n  ∀ x₃, x₁ x₃ = x₃"
+    alt = ": x₀.getD 0 =\n  match x₀ with\n  | Option.some x₄ => x₄\n  | Option.none => 0"
+    for st, proof in ((have, ":= by\n  intro x₃\n  rfl"), (alt, ":= by\n  cases x₀ <;> rfl")):
+        reply = f"```lean\ntheorem Foo.bar {st} {proof}\n```"
+        assert C.extract_proof(reply, "Foo.bar", st).text == proof
+        assert C.extract_proof(reply, "Foo.bar").text != proof          # the statement-blind scan stops early
+    # a reply that altered the statement falls back to the scan from the name
+    r = "```lean\ntheorem Foo.bar : True := trivial\n```"
+    assert C.extract_proof(r, "Foo.bar", have).text == ":= trivial"
