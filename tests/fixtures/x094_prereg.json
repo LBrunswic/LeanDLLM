@@ -1,0 +1,466 @@
+{
+ "id": [
+  "X-094",
+  "X-095"
+ ],
+ "doc": "doc/competitor-benchmark-2026-10-29.md",
+ "created": "2026-10-29",
+ "status": "draft-unsigned",
+ "kind": "descriptive benchmark — no gate, no decision rule (doc §0.5, decision D5)",
+ "populations": {
+  "v5e_test1000": {
+   "fixture": "tests/fixtures/eval_populations_v5e.json",
+   "key": "test1000",
+   "n": 1000,
+   "names_sha256": "6d09b412fe4ad3ac2a2317cc31de2eb6dc1abf0f33c8d30e84d4c7b10b5c4fc5",
+   "pin": {
+    "lean": "v4.33.1",
+    "mathlib": "db584cd6",
+    "workspace": "/data/scmd/lean/library-v4.33.1/flt",
+    "oracle": "~/scmd-bench-probe@9491050",
+    "spec": "corpora/v5e-mathlibonly.toml"
+   },
+   "floor": "/data/scmd/data/s43f_v1/floor/floor.json",
+   "complement_n": 881,
+   "headline": "floor complement (881)"
+  },
+  "v6b_mathlib": {
+   "fixture": "tests/fixtures/eval_populations_v6.json",
+   "key": "mathlib",
+   "n": 961,
+   "names_sha256": "46a1009360f2f2abc972e9fd51424000430e7368bb52f8a12362c4e82f006bc3",
+   "pin": {
+    "lean": "v4.34.0",
+    "mathlib": "5ed2965",
+    "flt_e2e": "8ab54f3",
+    "ns_euler": "6dfaa42",
+    "workspace": "/data/scmd/lean/library-v4.34.0/v6",
+    "oracle": "~/scmd-bench-lead/v6-wpd"
+   },
+   "headline": "decision slice"
+  },
+  "v6b_p2m": {
+   "fixture": "tests/fixtures/eval_populations_v6.json",
+   "key": "p2m",
+   "n": 702,
+   "names_sha256": "a39b5ed632419bd777a749a113517441cb0d9afa098ea1e90b68708cff3fdfc5",
+   "pin": {
+    "lean": "v4.34.0",
+    "mathlib": "5ed2965",
+    "flt_e2e": "8ab54f3",
+    "ns_euler": "6dfaa42",
+    "workspace": "/data/scmd/lean/library-v4.34.0/v6",
+    "oracle": "~/scmd-bench-lead/v6-wpd"
+   },
+   "headline": "reported, never pooled",
+   "verify_note": "P2M workers need 64 GB (scmd/lean/v5e_verify.py FAMILY_NEED_GB)"
+  },
+  "v6b_ns_euler": {
+   "fixture": "tests/fixtures/eval_populations_v6.json",
+   "key": "ns_euler",
+   "n": 267,
+   "names_sha256": "32f465c908c762050582e9e229831226406c30f66e3bd0cc7459fd44dd8234a4",
+   "pin": {
+    "lean": "v4.34.0",
+    "mathlib": "5ed2965",
+    "flt_e2e": "8ab54f3",
+    "ns_euler": "6dfaa42",
+    "workspace": "/data/scmd/lean/library-v4.34.0/v6",
+    "oracle": "~/scmd-bench-lead/v6-wpd"
+   },
+   "headline": "reported, never pooled"
+  },
+  "v6b_init": {
+   "fixture": "tests/fixtures/eval_populations_v6.json",
+   "key": "init",
+   "n": 1011,
+   "names_sha256": "8d19a8e3b7c4ac69a0dbe1d08b9009954b90d186af74d97b67a34201c93fc456",
+   "pin": {
+    "lean": "v4.34.0",
+    "mathlib": "5ed2965",
+    "flt_e2e": "8ab54f3",
+    "ns_euler": "6dfaa42",
+    "workspace": "/data/scmd/lean/library-v4.34.0/v6",
+    "oracle": "~/scmd-bench-lead/v6-wpd"
+   },
+   "headline": "reported, never pooled"
+  },
+  "v6b_std": {
+   "fixture": "tests/fixtures/eval_populations_v6.json",
+   "key": "std",
+   "n": 1157,
+   "names_sha256": "be441ee9c741ddebf9d52a1b6c1dfa67d59f5d45f166fb20d4a94ee2b2ababfe",
+   "pin": {
+    "lean": "v4.34.0",
+    "mathlib": "5ed2965",
+    "flt_e2e": "8ab54f3",
+    "ns_euler": "6dfaa42",
+    "workspace": "/data/scmd/lean/library-v4.34.0/v6",
+    "oracle": "~/scmd-bench-lead/v6-wpd"
+   },
+   "headline": "reported, never pooled"
+  }
+ },
+ "headline_set": {
+  "members": [
+   "v5e_test1000",
+   "v6b_mathlib"
+  ],
+  "unique_open_prompts": 1168,
+  "base_prompts": 1961,
+  "note": "793 v6b-mathlib targets are statement-identical to v5e targets (691 in the v5e complement); one OPEN prompt each, verified at both pins"
+ },
+ "all_populations_unique_open_prompts": 4305,
+ "conditions": {
+  "OPEN": {
+   "citations": "off",
+   "input": "module imports + namespace/open at the declaration + canonical statement render (release text/renders.jsonl stmt)"
+  },
+  "BASE": {
+   "citations": "on",
+   "input": "OPEN input + the exact BASE SCMD was shown, real names, one `name : statement` line each",
+   "base_source": {
+    "v5e": "assemble2.plan(row, seed=20261004, epoch=0).slots (scmd/eval/v5e_draw.py:48-49)",
+    "v6b": "A0's draw-time BASE"
+   }
+  },
+  "ANON": {
+   "citations": "on",
+   "optional": true,
+   "decision": "D4",
+   "input": "BASE with SCMD's randomised slot names, back-translated (X-022 common.py:129-169)"
+  }
+ },
+ "scmd_reference": {
+  "v5e": {
+   "per_target": "/data/scmd/data/s43f_v1/score/per_target.jsonl",
+   "headline_columns": [
+    "none.seed1.e100",
+    "none.seed2.e100"
+   ],
+   "reported_columns": [
+    "lean_core.seed1.e100",
+    "lean_core.seed2.e100",
+    "top100.seed1.e100",
+    "top100.seed2.e100"
+   ],
+   "second_row": "/data/scmd/scratch/v6/bridge-ref/none-l1seq-s1-e100.per_target.jsonl",
+   "draws": 160,
+   "rule": "citations off as committed; re-verified citations on for BASE rows"
+  },
+  "v6b": {
+   "run": "pilot40m-v6-none-s1",
+   "reads": [
+    "1x: epoch 30 (-cd1x branch)",
+    "3x: epoch 90"
+   ],
+   "draws": {
+    "mathlib": 160,
+    "other_slices_3x": 64
+   },
+   "rule": "citations on as drawn under [S50]; re-verified citations off for OPEN rows",
+   "status": "pending (training since 2026-10-28)"
+  }
+ },
+ "estimator": {
+  "passk": "scmd/eval/passk.py (Codex unbiased)",
+  "draws_min_rule": "n >= k+1",
+  "ci": "target bootstrap 95%; module-cluster bootstrap for init/std/ns_euler (scmd/eval/contract.py)",
+  "paired": "same resamples as SCMD"
+ },
+ "budget_rule": {
+  "B1_matched_k": "every paired comparison at a k both sides support; cross-arm headline k=8; cheap tier also k=32",
+  "B2_draws": {
+   "cheap": 40,
+   "expensive": 10,
+   "deterministic": 1
+  },
+  "B3_cost": "recorded (GPU-h with card class, CPU-h, $), never matched; pass@k-vs-cost curves",
+  "B4_caps": "pilot at author-recommended max_tokens; if >10% pilot samples truncated, raise to model context limit before main run; truncation reported",
+  "B5_sampling": "authors' settings where published, else T=1.0 top_p=0.95 (recorded); Claude 5.5: output_config.effort='medium', no sampling params, no fallbacks"
+ },
+ "arms": [
+  {
+   "id": "floor",
+   "row": "X-094",
+   "kind": "tactic battery",
+   "n": 1,
+   "conditions": [
+    "OPEN"
+   ],
+   "scope": "all populations",
+   "status": "exists (v5e); v6b floors from the S50 launcher"
+  },
+  {
+   "id": "H-OPEN",
+   "row": "X-094",
+   "kind": "LeanHammer",
+   "n": 1,
+   "conditions": [
+    "OPEN"
+   ],
+   "text": "by hammer",
+   "selector": "self-hosted lean-premise-server or SInE (decision D3); cloud excluded",
+   "budgets": {
+    "primary": "as shipped (wallclockTimeout 5)",
+    "secondary": "paper: 300 s wall, 10 s per Zipperposition call, headline set only"
+   },
+   "pins": {
+    "v6b": "LeanHammer v4.34.0 (93734d6)",
+    "v5e": "LeanHammer v4.33.0 (4ea7423) under Lean v4.33.1 (UNVERIFIED)"
+   },
+   "scope": "headline set; init/std/ns_euler at defaults; p2m per D6"
+  },
+  {
+   "id": "H-BASE",
+   "row": "X-094",
+   "kind": "LeanHammer",
+   "n": 1,
+   "conditions": [
+    "BASE"
+   ],
+   "text": "by hammer [b1, ..., bK] {aesopPremises := 0, duperPremisesShort := 0, duperPremisesLong := 0, grindPremises := 0, smtPremises := 0}",
+   "budgets": {
+    "primary": "as shipped",
+    "secondary": "paper, headline set only"
+   },
+   "scope": "same as H-OPEN"
+  },
+  {
+   "id": "DSP-nc",
+   "row": "X-094",
+   "model": "deepseek-ai/DeepSeek-Prover-V2-7B",
+   "mode": "whole proof, non-CoT",
+   "tier": "cheap",
+   "n": 40,
+   "k_headline": [
+    8,
+    32
+   ],
+   "conditions": [
+    "OPEN",
+    "BASE"
+   ],
+   "scope": "all populations",
+   "card": "RTX 4090",
+   "precision": "bf16",
+   "samples": 376120
+  },
+  {
+   "id": "DSP-cot",
+   "row": "X-094",
+   "model": "deepseek-ai/DeepSeek-Prover-V2-7B",
+   "mode": "whole proof, CoT",
+   "tier": "expensive",
+   "n": 10,
+   "k_headline": [
+    8
+   ],
+   "conditions": [
+    "OPEN",
+    "BASE"
+   ],
+   "scope": "headline set",
+   "card": "RTX 4090",
+   "precision": "fp8 (vLLM load-time)",
+   "samples": 31290
+  },
+  {
+   "id": "Kim-1.7",
+   "row": "X-094",
+   "model": "AI-MO/Kimina-Prover-RL-1.7B",
+   "mode": "whole proof, CoT",
+   "tier": "expensive",
+   "n": 10,
+   "k_headline": [
+    8
+   ],
+   "conditions": [
+    "OPEN",
+    "BASE"
+   ],
+   "scope": "headline set",
+   "card": "RTX 4090 or RTX 5080",
+   "precision": "bf16",
+   "sampling": {
+    "temperature": 0.6,
+    "top_p": 0.95
+   },
+   "samples": 31290
+  },
+  {
+   "id": "Pyth-4",
+   "row": "X-094",
+   "model": "Pythagoras-LM/Pythagoras-Prover-4B",
+   "mode": "whole proof, CoT",
+   "tier": "expensive",
+   "n": 10,
+   "k_headline": [
+    8
+   ],
+   "conditions": [
+    "OPEN"
+   ],
+   "conditional_conditions": {
+    "BASE": "admitted only if pilot mean generated tokens <= 8192"
+   },
+   "scope": "headline set",
+   "card": "RTX 4090 or RTX 5080",
+   "precision": "bf16 on 4090, fp8 on 5080",
+   "samples": 11680
+  },
+  {
+   "id": "Goe-8",
+   "row": "X-094",
+   "model": "Goedel-LM/Goedel-Prover-V2-8B",
+   "mode": "whole proof, CoT, self-correction off",
+   "tier": "expensive",
+   "n": 10,
+   "k_headline": [
+    8
+   ],
+   "conditions": [
+    "OPEN"
+   ],
+   "conditional_conditions": {
+    "BASE": "admitted only if pilot mean generated tokens <= 8192"
+   },
+   "scope": "headline set",
+   "card": "RTX 4090",
+   "precision": "fp8 (vLLM load-time)",
+   "samples": 11680
+  },
+  {
+   "id": "Hk",
+   "row": "X-095",
+   "model": "claude-haiku-5-5",
+   "tier": "cheap",
+   "n": 40,
+   "k_headline": [
+    8,
+    32
+   ],
+   "conditions": [
+    "OPEN",
+    "BASE"
+   ],
+   "scope": "all populations",
+   "api": true,
+   "samples": 376120
+  },
+  {
+   "id": "Sn",
+   "row": "X-095",
+   "model": "claude-sonnet-5-5",
+   "tier": "expensive",
+   "n": 10,
+   "k_headline": [
+    8
+   ],
+   "conditions": [
+    "OPEN",
+    "BASE"
+   ],
+   "scope": "headline set",
+   "api": true,
+   "samples": 31290
+  },
+  {
+   "id": "Op",
+   "row": "X-095",
+   "model": "claude-opus-5-5",
+   "tier": "expensive",
+   "n": 10,
+   "k_headline": [
+    8
+   ],
+   "conditions": [
+    "OPEN",
+    "BASE"
+   ],
+   "scope": "headline set",
+   "api": true,
+   "samples": 31290
+  }
+ ],
+ "api_block": {
+  "row": "X-095",
+  "requires_maintainer_approval": true,
+  "approved": false,
+  "approval_needed": [
+   "data egress: mathlib/Init/Std",
+   "data egress: p2m/ns_euler",
+   "spend cap",
+   "API key"
+  ],
+  "settings": {
+   "effort": "medium",
+   "thinking": "adaptive (always on)",
+   "fallbacks": "none",
+   "max_tokens": 32000,
+   "transport": "Message Batches"
+  },
+  "cost_usd_derived": {
+   "G_1k": 810,
+   "G_3k": 1940,
+   "G_10k": 5880,
+   "pilot_max": 130
+  }
+ },
+ "pilot": {
+  "prompts": 50,
+  "from": {
+   "v5e_complement": 25,
+   "v6b_mathlib": 25
+  },
+  "n": 4,
+  "conditions": [
+   "OPEN",
+   "BASE"
+  ],
+  "measures": [
+   "mean generated tokens",
+   "s/sample",
+   "extraction rate",
+   "truncation rate",
+   "verify rate"
+  ],
+  "controls": [
+   "U-1",
+   "U-3"
+  ]
+ },
+ "reads": [
+  "R-1 pass@1/8 (+32 cheap tier) per arm x population x condition with CIs",
+  "R-2 paired difference vs SCMD at equal k, identical targets, identical rule",
+  "R-3 complementarity (arm-only and SCMD-only targets, union coverage)",
+  "R-4 strata: WP-S1 M1 (gold length x D0/NEAR1, non-gold) and the dated contamination stratum",
+  "R-5 diagnostics: extraction, truncation, tokens, toolchain-drift share, refused_citation share, API refusals, verbatim-gold rate, hammer Try-this outcome"
+ ],
+ "unreadable": {
+  "U-1": "gold path through the competitor pipeline verifies on < 0.99 of gold-verified targets -> that (population, condition) unread",
+  "U-2": "competitor and SCMD verdicts not under the same oracle/workspace/spec -> no paired read until re-verified",
+  "U-3": "in the Hammer environment, gold control or 15-tactic floor differs from the plain environment on any target -> hammer arms unread",
+  "U-4": "manifest's model revision, precision, sampling/effort, max_tokens or template differs from this file -> arm unread",
+  "U-5": "more than 1% of targets below the registered n -> arm unread at that k",
+  "U-6": "BASE presented differs from SCMD's (dump_identity) -> BASE rows unread",
+  "U-7": "more than 5% API requests fail other than refusal/max_tokens -> resubmit before reading; refusals are failures"
+ },
+ "not_claimed": [
+  "matched-compute or matched-cost superiority",
+  "C1/C2/C3 statements from mathlib numbers without the leakage caveat",
+  "open-weight numbers as capability at their own toolchains",
+  "post-cutoff status for p2m/ns_euler without upstream dating",
+  "best achievable configuration of any model"
+ ],
+ "decisions_open": [
+  "D1 API approval, egress scope, spend cap, key",
+  "D2 GPU card-days and BASE for Pyth-4/Goe-8",
+  "D3 LeanHammer build owner and premise selector",
+  "D4 ANON diagnostic",
+  "D5 decision use (default none)",
+  "D6 P2M for hammer",
+  "D7 vLLM env on third's 5080s",
+  "D8 ns_euler provenance"
+ ]
+}
