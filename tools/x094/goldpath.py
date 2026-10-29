@@ -286,6 +286,19 @@ def read(pop: str, cond: str, *, jobs_root: Path = JOBS, prompts_root: Path = PR
             "pins": meta.get("pins"), "wall_s": meta.get("wall_s")}
 
 
+def summary(jobs_root: Path = JOBS) -> dict[str, Any]:
+    """U-1 per (population, condition): every `<pop>/<cond>.goldpath.json` `read` wrote."""
+    out: dict[str, Any] = {"threshold": THRESHOLD, "rows": {}}
+    for f in sorted((jobs_root / ARM).glob("*/*.goldpath.json")):
+        r = json.loads(f.read_text("utf-8"))
+        out["rows"][f"{r['pop']}/{r['cond']}"] = {
+            k: r.get(k) for k in ("n_targets", "n_reference_verified", "n_accepted_of_reference", "acceptance",
+                                  "pass", "n_pipeline_accepted", "failure_classes", "citations", "verdict_counts")}
+        out["rows"][f"{r['pop']}/{r['cond']}"]["reference"] = r["reference"]["kind"]
+    out["all_pass"] = bool(out["rows"]) and all(v["pass"] for v in out["rows"].values())
+    return out
+
+
 def make_jobs(pop: str, conds: Sequence[str], *, prompts_root: Path = PROMPTS, jobs_root: Path = JOBS,
               gen_dir: Path | None = None) -> dict[str, Any]:
     out = {}
@@ -304,14 +317,21 @@ def make_jobs(pop: str, conds: Sequence[str], *, prompts_root: Path = PROMPTS, j
 
 def main(argv: Sequence[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=("jobs", "cmds", "read"))
-    ap.add_argument("--pop", required=True)
-    ap.add_argument("--cond", action="append", required=True)
+    ap.add_argument("cmd", choices=("jobs", "cmds", "read", "summary"))
+    ap.add_argument("--pop", default="")
+    ap.add_argument("--cond", action="append", default=[])
     ap.add_argument("--prompts", default=str(PROMPTS))
     ap.add_argument("--jobs-root", default=str(JOBS))
     ap.add_argument("--jobs", type=int, default=2)
     ap.add_argument("--reference", default=None, help="override REFERENCES[pop]'s path")
     a = ap.parse_args(argv)
+    if a.cmd == "summary":
+        res = summary(Path(a.jobs_root))
+        (Path(a.jobs_root) / ARM / "U1.json").write_text(json.dumps(res, indent=1, sort_keys=True) + "\n", "utf-8")
+        print(json.dumps(res, indent=1))
+        return 0
+    if not a.pop or not a.cond:
+        raise SystemExit("--pop and --cond are required")
     pin = "v5e" if a.pop.startswith("v5e") else "v6b"
     if a.cmd == "jobs":
         res = make_jobs(a.pop, [c for c in a.cond if c != "ANON"], prompts_root=Path(a.prompts),
