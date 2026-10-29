@@ -125,6 +125,29 @@ def pass_row(nc: Mapping[str, Sequence[int]], keys: Sequence[str], k: int, *,
     return row
 
 
+def solved_any_row(nc: Mapping[str, Sequence[int]], keys: Sequence[str], *,
+                   module_of: Mapping[str, str] | None = None, resamples: int = RESAMPLES,
+                   seed: int = BOOT_SEED, ci: float = CI) -> dict[str, Any] | str:
+    """The share of targets with c > 0 ("ever solved", any n), with the target (and module-cluster)
+    bootstrap. The ONLY read for a deterministic arm (floor, hammer: n = 1), doc §4.6 B2: "budget = wall
+    time", never pass@k; beside pass@k for every other arm."""
+    from scmd.eval.contract import cluster_gain
+    from scmd.eval.v5e_score import bootstrap_means, ci_of
+
+    if not keys:
+        return "n/a: no targets"
+    v = [1.0 if int(nc.get(t, (0, 0))[1]) > 0 else 0.0 for t in keys]
+    st = bootstrap_means(v, resamples=resamples, seed=seed)
+    lo, hi = ci_of(st, ci)
+    row: dict[str, Any] = {"n_targets": len(keys), "solved_any": round(sum(v) / len(v), 6),
+                           "ci95": [round(lo, 6), round(hi, 6)],
+                           "draws_per_target": dict(sorted(Counter(int(nc.get(t, (0, 0))[0]) for t in keys).items()))}
+    if module_of is not None:
+        cg = cluster_gain(dict(zip(keys, v)), module_of, keys, resamples=resamples, seed=seed, ci=ci)
+        row["cluster"] = {"n_clusters": cg.get("n_clusters"), "ci95": cg.get("ci95")}
+    return row
+
+
 def paired_row(arm: Mapping[str, Sequence[int]], ref: Mapping[str, Sequence[int]], keys: Sequence[str],
                k: int, *, module_of: Mapping[str, str] | None = None, resamples: int = RESAMPLES,
                seed: int = BOOT_SEED, ci: float = CI) -> dict[str, Any] | str:
@@ -240,6 +263,8 @@ def read_ref(spec: str) -> tuple[str, dict[str, list[int]]]:
     path, _, col = rest.rpartition(":")
     if not label or not path or not col:
         raise ScoreError(f"--ref {spec!r}: LABEL=path:column")
+    if not Path(path).is_file():
+        raise ScoreError(f"--ref {spec!r}: no file {path}")
     out: dict[str, list[int]] = {}
     for o in C.read_jsonl(path):
         if col in o:
@@ -288,8 +313,10 @@ def score(job: Path, verdict_files: Sequence[Path], *, label: str | None = None,
                            "draws_per_target": dict(sorted(Counter(n for n, _c in nc.values()).items())),
                            "verdict_counts": dict(sorted(counts.items()))}
     res["pass"] = {"all": {str(k): pass_row(nc, keys, k, **kw) for k in ks}}
+    res["solved_any"] = {"all": solved_any_row(nc, keys, **kw)}
     if comp is not None:
         res["pass"]["complement"] = {str(k): pass_row(nc, comp, k, **kw) for k in ks}
+        res["solved_any"]["complement"] = solved_any_row(nc, comp, **kw)
     res["strata"] = {str(k): strata_rows(nc, strata, comp if comp is not None else keys, k, **kw) for k in ks}
     if dates is not None:
         dd = {o["target"]: o.get("date") for o in C.read_jsonl(dates) if o.get("pop") == pop}
@@ -332,7 +359,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         for ln in lines:
             fh.write(json.dumps(ln, ensure_ascii=False, sort_keys=True) + "\n")
     (out / "score.json").write_text(json.dumps(res, indent=1, sort_keys=True) + "\n", "utf-8")
-    print(json.dumps({k: res[k] for k in ("label", "pop", "cond", "n_targets", "verdict_counts", "pass")},
+    print(json.dumps({k: res[k] for k in ("label", "pop", "cond", "n_targets", "verdict_counts", "pass",
+                                          "solved_any")},
                      indent=1))
     return 0
 

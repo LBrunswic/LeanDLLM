@@ -142,3 +142,10 @@ def _ref(tmp_path: Path) -> Path:
 def test_read_ref_refuses_a_missing_column(tmp_path):
     with pytest.raises(S.ScoreError):
         S.read_ref(f"x={_ref(tmp_path)}:nope")
+
+
+def test_a_deterministic_arm_reads_solved_any_never_pass_at_k():
+    nc = {"a": [1, 1], "b": [1, 0], "c": [1, 0], "d": [1, 1]}
+    assert isinstance(S.pass_row(nc, list(nc), 1), str)
+    row = S.solved_any_row(nc, list(nc), resamples=300, module_of={"a": "M", "b": "M", "c": "N", "d": "N"})
+    assert row["solved_any"] == 0.5 and row["draws_per_target"] == {1: 4} and row["cluster"]["n_clusters"] == 2
