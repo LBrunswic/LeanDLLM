@@ -116,7 +116,12 @@ tiers_allowed = ["micro", "pilot40m", "pilot40m-v3", "pilot40m-screen",
                  "pilot40m-v5e-none",
                  # 2026-10-16, orchestrator 79eac270 on the maintainer's "schedule as needed" (the workload
                  # of doc/tree-train/workload-2026-10-12.md unchanged): X-075's 3+4 rung, seed 2
-                 "pilot40m-v5e-e3d4"]
+                 "pilot40m-v5e-e3d4",
+                 # 2026-10-28, orchestrator b4b5d23f (the maintainer left gen-1's placement to it): v6 gen-1's
+                 # A0 (X-081), seed 1, on the v6b encode view. Its 400-step pre-flight runs first (X-074's
+                 # rule; plan/queue/2026-10-28-ws5080t-gpu0-v6-preflight.toml) and the trunk queue is
+                 # emitted from its measured ms/step. A v6 step's peak VRAM is unmeasured on any card.
+                 "pilot40m-v6-none"]
 
 # The lease excludes concurrent GPU work, and on this box that matters twice over: thirteen login
 # sessions AND a second card in the same chassis. `GpuLease.for_host` refuses outright when no path

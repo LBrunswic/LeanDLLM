@@ -88,8 +88,9 @@ PREFLIGHT_SETS = (f"eval.every_steps={PREFLIGHT_EVAL_AT}",)
 PREFLIGHT_MINUTES = 60.0
 PREFLIGHT_SOURCE = (
     "DESIGN CEILING, not a measured v6 rate: no v6 step has been timed on a card (this job is that "
-    "measurement). 400 steps at <= 6 s/step (8x the v5e pilot's 721 ms/step p50, s43f-none-s1, "
-    "ada-24g) = 40 min + process start (the K-bucket pass over the encode view, minutes per WP-L) "
+    "measurement). 400 steps at <= 6 s/step (8x the v5e pilot's 721 ms/step p50, s43f-top100-s2, "
+    "node1 ada-24g; 807 on a 5080, s43f-none-s1 ws-rtx5080-top) = 40 min + process start (the "
+    "K-bucket pass over the encode view, minutes per WP-L) "
     "+ compile + one in-loop held-out read; a pre-flight that needs longer is itself the finding")
 #: Minutes a training process spends before its first step (the K-bucket pass over the view, the
 #: in-loop eval's CPU build, compile), added to each training job's declared duration.
