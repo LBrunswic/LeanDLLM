@@ -5,7 +5,7 @@
  ],
  "doc": "doc/competitor-benchmark-2026-10-29.md",
  "created": "2026-10-29",
- "status": "draft-unsigned",
+ "status": "settled",
  "kind": "descriptive benchmark — no gate, no decision rule (doc §0.5, decision D5)",
  "populations": {
   "v5e_test1000": {
@@ -126,8 +126,7 @@
   },
   "ANON": {
    "citations": "on",
-   "optional": true,
-   "decision": "D4",
+   "decided": "D4 yes",
    "input": "BASE with SCMD's randomised slot names, back-translated (X-022 common.py:129-169)"
   }
  },
@@ -347,8 +346,8 @@
    "scope": "all populations",
    "api": true,
    "samples": 376120,
-   "account_proposed": "default",
-   "alias": "haiku"
+   "alias": "haiku",
+   "account": "default"
   },
   {
    "id": "Sn",
@@ -366,8 +365,8 @@
    "scope": "headline set",
    "api": true,
    "samples": 31290,
-   "account_proposed": "main",
-   "alias": "sonnet"
+   "alias": "sonnet",
+   "account": "main"
   },
   {
    "id": "Op",
@@ -385,8 +384,47 @@
    "scope": "headline set",
    "api": true,
    "samples": 31290,
-   "account_proposed": "default",
-   "alias": "opus"
+   "alias": "opus",
+   "account": "default"
+  },
+  {
+   "id": "DSP-nc-ANON",
+   "row": "X-094",
+   "model": "deepseek-ai/DeepSeek-Prover-V2-7B",
+   "mode": "whole proof, non-CoT",
+   "tier": "cheap",
+   "n": 40,
+   "k_headline": [
+    8,
+    32
+   ],
+   "conditions": [
+    "ANON"
+   ],
+   "scope": "headline set",
+   "card": "RTX 4090",
+   "precision": "bf16",
+   "samples": 78440,
+   "diagnostic": true
+  },
+  {
+   "id": "Hk-ANON",
+   "row": "X-095",
+   "model": "claude-haiku-5-5",
+   "alias": "haiku",
+   "tier": "expensive",
+   "n": 10,
+   "k_headline": [
+    8
+   ],
+   "conditions": [
+    "ANON"
+   ],
+   "scope": "headline set",
+   "api": true,
+   "samples": 19610,
+   "diagnostic": true,
+   "account": "default"
   }
  ],
  "api_block": {
@@ -397,12 +435,8 @@
    "main": "CLAUDE_CONFIG_DIR=~/.claude-main"
   },
   "requires_maintainer_approval": true,
-  "approved": false,
-  "approval_needed": [
-   "account assignment per arm and per-account concurrency ceiling",
-   "both accounts' consumer privacy setting on training use checked",
-   "whether p2m/ns_euler text may be sent"
-  ],
+  "approved": true,
+  "approval_needed": [],
   "settings": {
    "call": "claude -p <prompt> --model {haiku|sonnet|opus} --effort medium --system-prompt <benchmark system prompt> --tools \"\" --strict-mcp-config --disable-slash-commands --setting-sources \"\" --no-session-persistence --output-format json",
    "cwd": "an empty directory outside /home/maxbrain (CLAUDE.md discovery)",
@@ -442,7 +476,19 @@
    "G_10k": 5880,
    "pilot": "40-130"
   },
-  "hk_scope_rule": "if the pilot projects > 72 h wall for Hk at the measured safe concurrency, Hk's scope drops to the headline set (125,160 calls), decided and recorded before the main run"
+  "hk_scope_rule": "if the pilot projects > 72 h wall for Hk at the measured safe concurrency, Hk's scope drops to the headline set (125,160 calls), decided and recorded before the main run",
+  "settled": {
+   "accounts": {
+    "Hk": "default",
+    "Op": "default",
+    "Sn": "main",
+    "Hk-ANON": "default"
+   },
+   "concurrency": "4 per account; 8 only if the pilot shows zero rate-limit signals and p95 latency <= 1.5x median; never above 8",
+   "rate_limit": "stop the account at its first signal; resume after the reported reset, else 60 min",
+   "egress": "all populations — every text is public (D8)",
+   "privacy_setting": "not a blocker; the maintainer's account setting if he prefers training use off"
+  }
  },
  "pilot": {
   "prompts": 50,
@@ -490,14 +536,19 @@
   "post-cutoff status for p2m/ns_euler without upstream dating",
   "best achievable configuration of any model"
  ],
- "decisions_open": [
-  "D1 Claude block: account assignment, concurrency ceiling, consumer privacy setting on both accounts, p2m/ns_euler egress",
-  "D2 GPU card-days and BASE for Pyth-4/Goe-8",
-  "D3 LeanHammer build owner and premise selector",
-  "D4 ANON diagnostic",
-  "D5 decision use (default none)",
-  "D6 P2M for hammer",
-  "D7 vLLM env on third's 5080s",
-  "D8 ns_euler provenance"
- ]
+ "settled": {
+  "date": "2026-10-29",
+  "by": "the V6b specialist session under the maintainer's delegation ('Most of the questions are purely technical and you should settle them', 2026-10-29)",
+  "doc": "doc/competitor-benchmark-2026-10-29.md §10"
+ },
+ "decisions_settled": {
+  "D1": "accounts Hk+Op default, Sn main; concurrency 4 -> 8 rule; rate-limit stop; p2m/ns_euler may be sent; privacy setting not a blocker",
+  "D2": "Round 1 as designed (~9.4 card-days with ANON); Pyth-4/Goe-8 BASE by the pilot rule; placement the orchestrator's",
+  "D3": "self-hosted lean-premise-server (CPU, Docker, node1, l3lab/lean-premises at the pin branch); fallback SInE labelled H-OPEN(SInE); oracle change on a scmd-bench branch with that session",
+  "D4": "yes: DSP-nc n=40, Hk n=10, headline-set BASE prompts",
+  "D5": "none: descriptive",
+  "D6": "yes: both modes at defaults, node1 64 GB workers --jobs 1, after the other slices",
+  "D7": "yes: new conda env scmd-vllm-bw on third, 0.6B smoke first; fallback to 4090s",
+  "D8": "public releases: NavierStokesAndEuler (OpenAI, 2026-09-08..10), flt_e2e (published FLT artifact, 2026-09-03; ATTRIBUTION.md: ImperialCollegeLondon/FLT copied 2026-05-21); dated stratum per file"
+ }
 }

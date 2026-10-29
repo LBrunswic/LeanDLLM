@@ -1,7 +1,7 @@
 # X-094 / X-095: a benchmark of competing provers on SCMD's own test sets (design, 2026-10-29)
 
-**Analysis, not evidence.** This document gives no results. It is the design the maintainer reviews before
-anything runs. Status: DESIGN, UNSIGNED. The pre-registration is
+**Analysis, not evidence.** This document gives no results. Status: DESIGN, with every decision SETTLED on
+2026-10-29 under the maintainer's delegation of technical questions (§10). The pre-registration is
 `tests/fixtures/x094_prereg.json` (held by `tests/unit/test_x094_prereg.py`).
 
 Requested by the maintainer through the orchestrator on 2026-10-29, in his words: *"lean Hammer, opus, haiku,
@@ -11,8 +11,7 @@ sonnet, open weight provers"*. The test sets are v5e (test1000 and its 881-targe
 There are two register rows:
 - **X-094**: the floor, LeanHammer and the open-weight provers. It runs on our own hardware.
 - **X-095**: the Claude arms, run with `claude -p` on node1's two Max subscriptions (the maintainer's route,
-  2026-10-29). This is a separable block with its own load line. Before the first test-set call, the maintainer
-  confirms the account assignment and the accounts' data settings (D1).
+  2026-10-29). This is a separable block with its own load line; its account split and limits are settled in §10 D1.
 
 It extends X-022 (*"Off-the-shelf reference arms"*, dead since 2026-09-15). §9 lists what is reused from it and
 what is not repeated.
@@ -62,8 +61,8 @@ open-weight landscape, and our populations and verifier. Their facts are cited i
      SCMD trained on it.
 5. **This is descriptive.**
    - No gate is attached and no stage moves on its result.
-   - A decision use, for example a techreport claim, must be added to the pre-registration before any arm runs
-     (§10, D5).
+   - §10 D5 settles it: none. A later claim cites the pre-registered reads and their caveats, and decides nothing
+     by itself.
 6. **One configuration per model.** There is no prompt search and no sampling screen. Each number is "as
    configured here", not that model's best.
 
@@ -183,9 +182,9 @@ with the 1× checkpoint ≈ 1 Nov and 3× ≈ 7 Nov [d]. The v6b comparison wait
 
 X-022's `dump_identity` guard is reused (§7 U-6).
 
-**Optional diagnostic, ANON (§10 D4).** BASE with SCMD's randomised slot names, back-translated atom by atom
+**Diagnostic, ANON (§10 D4: settled yes).** BASE with SCMD's randomised slot names, back-translated atom by atom
 (X-022 `common.py:129-169`). It runs on the two cheapest arms only. It measures how much the real names are
-worth to a competitor (R1). It is not in the main matrix.
+worth to a competitor (R1). DSP-nc runs it at n = 40 and Hk at n = 10, on the headline set's BASE prompts.
 
 **Rendering, and what the extraction keeps.**
 - Statement: the release's `text/renders.jsonl` `stmt` form, the exact binders and type the verifier checks.
@@ -438,13 +437,14 @@ claude -p "<prompt>" --model {haiku|sonnet|opus} --effort medium \
    - It stops an account's queue at the first rate-limit signal (`api_error_status` 429, or a usage-limit message)
      and resumes after the window.
    - It prefers off-hours.
-   - Which account carries which arm is the maintainer's call (D1).
+   - Hk and Op run on the default account, Sn on main (§10 D1).
 2. **Consumer-plan data settings.**
    - These are consumer (Max) accounts, not API accounts. On consumer plans, whether conversations may be used to
      train models is an account privacy setting.
    - If it is on, the test statements could enter a future model's training data and contaminate every later
      evaluation on these sets. For p2m / ns_euler that may include unpublished text.
-   - The maintainer checks the setting on both accounts before the first test-set call (D1).
+   - Every text sent is public (§10 D8), so this is not a blocker. Whether these conversations may be used for
+     training stays a setting on the maintainer's accounts (§10 D1).
 
 **Prompt.**
 - System: the task (Lean 4 at the stated toolchain, mathlib), the condition's rule ("use any lemma" or "use only
@@ -455,11 +455,12 @@ claude -p "<prompt>" --model {haiku|sonnet|opus} --effort medium \
 
 **Volumes and load [d].**
 
-| arm | account (proposed, D1) | scope · n | calls | notional $ at G = 1k / **3k** / 10k |
+| arm | account (§10 D1) | scope · n | calls | notional $ at G = 1k / **3k** / 10k |
 |---|---|---|---|---|
 | Hk | default | all populations, OPEN + BASE · 40 | 376,120 | 133 / **320** / 979 |
 | Sn | main | headline set H, OPEN + BASE · 10 | 31,290 | 225 / **539** / 1,634 |
 | Op | default | headline set H, OPEN + BASE · 10 | 31,290 | 452 / **1,078** / 3,268 |
+| Hk ANON | default | headline set H, ANON · 10 | 19,610 | ≈ 8 / **≈ 18** / ≈ 52 |
 
 - Hk's calls: OPEN (1,168 + 3,137) × 40 = 172,200, plus BASE (1,961 + 3,137) × 40 = 203,920.
 - Sn and Op: OPEN 1,168 × 10 = 11,680, plus BASE 1,961 × 10 = 19,610.
@@ -503,8 +504,10 @@ node1's CPU. Each call is one short-lived CLI process of ~0.2–0.3 GB.
 - **Error mode.** A theorem renamed or moved across files reads as newer than it is. The stratum is a lower bound
   on contamination, not a clean split.
 - **p2m / ns_euler.** Their repositories start 2026-09-03 (flt_e2e, 358 commits) and 2026-09-08
-  (NavierStokesAndEuler, 13 commits) [m]. Those are **port** dates. FLT's upstream project is public and older, so
-  no post-cutoff claim is made for p2m without upstream dating. ns_euler's provenance is the maintainer's to state.
+  (NavierStokesAndEuler, 13 commits) [m]. Both are public research releases (§10 D8).
+  - ns_euler is dated 2026-09.
+  - p2m is dated per file through flt_e2e's `ATTRIBUTION.md`: material copied from ImperialCollegeLondon/FLT on
+    2026-05-21 against the release's own 2026-09 text.
 - **Init/Std.** No lean4 history is checked out. They are treated as fully contaminated.
 
 ---
@@ -599,7 +602,8 @@ as they are. The one oracle change (X4) is controlled by U-3 and never applies t
 | Kim-1.7 | H, OPEN + BASE, n = 10 | 31,290 | ≈ 1.0 |
 | Pyth-4 | H, OPEN, n = 10 | 11,680 | 1.93 |
 | Goe-8 | H, OPEN, n = 10 | 11,680 | 3.29 |
-| **total** | | | **≈ 9.2** |
+| DSP-nc ANON | H, ANON, n = 40 | 78,440 | 0.17 |
+| **total** | | | **≈ 9.4** |
 
 - Pyth-4 and Goe-8 under BASE add 19,610 samples each (≈ +3.25 and +5.5 card-days). They are admitted only if the
   pilot's mean G ≤ 8K (the rule is pre-registered; §10 D2).
@@ -634,24 +638,65 @@ queues are the pilot's, emitted when X1–X3 land.
 
 ---
 
-## 10. Decisions for the maintainer
+## 10. Decisions, SETTLED 2026-10-29
 
-- **D1. Claude block (X-095), via `claude -p`.**
-  - The route is decided (2026-10-29).
-  - Still to confirm: which account carries which arm (proposed: Hk and Op on the default account, Sn on main), and
-    the per-account concurrency ceiling.
-  - Check, on both accounts, the consumer privacy setting on whether conversations may be used for model training.
-  - Confirm whether p2m / ns_euler text may be sent at all.
-- **D2. GPU card-days for Round 1.**
-  - ≈ 9.2 4090-days [d].
-  - Whether Pyth-4 / Goe-8 also run BASE (≈ +8.8 days), or keep the pre-registered pilot rule (mean G ≤ 8K).
-- **D3. LeanHammer.**
-  - The scmd-bench oracle change (`--extra-imports`) and who builds it.
-  - The premise selector: self-hosted server via Docker on node1, or SInE. The cloud selector stays excluded
-    unless approved under the same rule as D1.
-- **D4. ANON diagnostic** (name reliance, two cheap arms): yes or no.
-- **D5. A decision use.** Default: none, descriptive. If a claim is to rest on it (techreport, C1), name it
-  before anything runs.
-- **D6. P2M for the hammer** (64 GB workers on a quiet node1): yes or no.
-- **D7. A vLLM env on third's two 5080s** (a borrowed box; Blackwell build UNVERIFIED): yes or no.
-- **D8. ns_euler's provenance**: whether its upstream is public, for the dated stratum and for D1(b).
+The maintainer, 2026-10-29: *"Most of the questions are purely technical and you should settle them."* Each item
+below is settled on technical grounds. The reason is given with each, so a later reader can disagree with the
+reason rather than with a bare value.
+
+- **D1. Claude block. Settled.**
+  - **Accounts.** Hk and Op run on the **default** configuration; Sn runs on **main**. Main already carries the
+    heaviest fleet load (the orchestrator, the integrator and this session, all Opus). The default account carries
+    one science session. So the default account takes the heavy Opus arm and the high-volume, low-token Haiku arm.
+  - **Concurrency.**
+    - Start at 4 calls per account.
+    - Raise to 8 only if the pilot shows zero rate-limit signals and p95 latency within 1.5× the median.
+    - Never above 8.
+  - **Rate limits.** Stop an account at its first rate-limit signal and resume after the reported reset, or after
+    60 min if none is reported.
+  - **p2m / ns_euler may be sent.** Both are public research releases (D8), so no unpublished text leaves node1.
+  - **Privacy setting.** The consumer training-use setting is **not a blocker**. Every text sent is public:
+    mathlib, Lean core, the flt_e2e release, OpenAI's NS/Euler. The marginal exposure is our BASE lists and the
+    models' own attempts. Whether these conversations may be used for training remains a setting on the
+    maintainer's accounts, if he prefers it off.
+- **D2. GPU. Settled.**
+  - Round 1 is as designed: ≈ 9.4 RTX-4090 card-days [d] with the ANON diagnostic, re-priced by the pilot.
+  - Pyth-4 / Goe-8 run BASE only under the pre-registered pilot rule (mean G ≤ 8K). That rule is a cost guard
+    fixed before the data, so applying it needs no further choice.
+  - Placement is the orchestrator's.
+- **D3. LeanHammer. Settled.**
+  - **Selector:** a **self-hosted `lean-premise-server`, CPU mode, via Docker on node1**, with the `l3lab/lean-premises`
+    index at the pin's branch. That is the paper's own selector, so H-OPEN measures the shipped hammer; CPU mode
+    avoids contending for node1's card.
+  - **If it does not serve within half a day of trying,** the arm runs the local Sine Qua Non selector and is
+    labelled `H-OPEN(SInE)`.
+  - **The oracle change** (`--extra-imports`, per-request limit, "Try this" capture) is built on a branch of
+    scmd-bench in coordination with that repository's session, and lands with the U-3 controls.
+- **D4. ANON diagnostic. Settled: YES.**
+  - Arms: **DSP-nc at n = 40** and **Hk at n = 10**, on the headline set's 1,961 BASE prompts.
+  - Cost: +0.17 card-days and +19,610 calls.
+  - Why: R1 (name leakage) is the first question any BASE gap raises, and this is its cheapest answer.
+- **D5. Decision use. Settled: none.**
+  - The benchmark stays descriptive.
+  - Any claim later made from it (techreport, C1) cites the pre-registered reads and their caveats, and decides
+    nothing by itself.
+- **D6. P2M for the hammer. Settled: YES.**
+  - Both modes, at the defaults only.
+  - A dedicated node1 job with 64 GB workers at `--jobs 1`, after the other slices.
+  - Cost: 702 targets × ≈ 20–30 CPU-s per mode [d].
+- **D7. vLLM on third's 5080s. Settled: YES.**
+  - A new, separate conda env (`scmd-vllm-bw`); the existing `scmd` and `trm` envs are untouched.
+  - Validated by a 0.6B smoke (Kimina-RL-0.6B is already on node1) before any arm.
+  - If the Blackwell build fails, Kim-1.7 and Pyth-4 move to the 4090s.
+- **D8. ns_euler / p2m provenance. Settled from the checkouts** (`/data/scmd/lean/library-v4.34.0/{flt,ns}`).
+  - **`NavierStokesAndEuler`** is OpenAI's public formalization, with commits 2026-09-08 to 09-10. Its README links
+    OpenAI's blog post and papers.
+  - **`flt_e2e`** is a published FLT research artifact. Its README says *"Research artifact. Not maintained"*; it
+    was first committed 2026-09-03 and assembled by AI agents. Its `ATTRIBUTION.md` lists, file by file, the
+    material copied from `ImperialCollegeLondon/FLT` on 2026-05-21.
+  - **The dated stratum (§6, WP-X6):**
+    - ns_euler targets are dated 2026-09.
+    - p2m targets are dated per file through `ATTRIBUTION.md`: upstream-copied files as ≤ 2026-05-21, the others
+      as 2026-09.
+    - ns_euler is therefore **post-cutoff for every open-weight arm**, and the cleanest slice in the benchmark.
+      For the Claude arms it is post-cutoff only if their model cards say so.

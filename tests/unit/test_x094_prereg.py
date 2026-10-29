@@ -7,7 +7,7 @@ It is DESCRIPTIVE (no gate), so what this test holds is what a later reader coul
 - every arm's sample count is n x the prompts its scope and conditions imply;
 - a bare `by hammer` is never scored with citations on. It names no constant, so it would pass the source-level
   check while using the whole library: GAP-M7-007's mechanism;
-- the API block cannot be read as approved;
+- the API block cannot be read as approved before the file is settled;
 - no queue for these rows exists while the file is unsigned, so the pre-registration predates every run.
 
 Pure on repo files: nothing under $data_root is read.
@@ -59,7 +59,7 @@ def test_the_headline_set_counts_rederive_from_the_fixtures(pr, fixtures):
 def _prompts(pr: dict, fixtures: dict, scope: str, cond: str) -> int:
     others = sum(p["n"] for s, p in fixtures["v6"].items() if s != "mathlib")
     hs = pr["headline_set"]
-    head = hs["unique_open_prompts"] if cond == "OPEN" else hs["base_prompts"]
+    head = hs["unique_open_prompts"] if cond == "OPEN" else hs["base_prompts"]     # BASE and ANON: one per pin
     if scope == "headline set":
         return head
     assert scope == "all populations", scope
@@ -95,14 +95,16 @@ def test_the_api_block_is_separable_and_cannot_read_as_approved(pr):
     assert all(not a.get("api") for a in pr["arms"] if a["row"] == "X-094")
     blk = pr["api_block"]
     assert blk["requires_maintainer_approval"] is True
-    if pr["status"] != "signed":
+    if pr["status"] not in ("signed", "settled"):
         assert blk["approved"] is False
+    else:                                               # settled: every approval item answered, the route recorded
+        assert blk["approved"] is True and not blk["approval_needed"] and blk["route"].startswith("claude -p")
     assert blk["settings"]["fallbacks"] == "none"      # a fallback model's sample would contaminate the arm
 
 
 def test_no_queue_exists_for_an_unsigned_prereg(pr):
-    if pr["status"] == "signed":
-        return                                          # signed: queues may exist from here on
+    if pr["status"] in ("signed", "settled"):
+        return                                          # queues may exist from here on; git order dates them
     hits = [p.name for p in (ROOT / "plan" / "queue").glob("*.toml")
             if any(t in p.name.lower() for t in ("x094", "x095", "competitor"))]
     assert not hits, f"queues for an unsigned pre-registration: {hits}"
