@@ -1,4 +1,4 @@
-# SCMD fleet — the week ahead · 2026-10-28 (22:00Z)
+# SCMD fleet — the week ahead · 2026-10-29 (00:40Z)
 
 > *Analysis deck. Nothing here moves a `config/gates.toml` threshold, edits an `[m]` figure, or
 > emits a report. Every figure names the artifact it was reduced from.*
@@ -21,15 +21,17 @@ proposed. **Grey** = unfilled, reason on hover.
 
 **What the chart says.**
 
-- **All 6 fleet cards work** (21:33Z: A0 step 17,707, A1 20,803; Stage B 74/88 draws, 37/51 verifies, 0 failures). **Gen-1 is TRAINING on top** since 15:00Z: A0 (X-081) on GPU0 and A1 (X-080, the bridge check)
+- **All 6 fleet cards work** (00:37Z 29 Oct: A0 step 27,109, A1 33,019, 0 compile events). **Gen-1 is TRAINING on top** since 15:00Z: A0 (X-081) on GPU0 and A1 (X-080, the bridge check)
   on GPU1. Both pre-flights passed — A0 1,174 ms/step and 9.66 GB, A1 872 ms/step and 9.35 GB on the 16.3 GB card
   (read-preflight). Resumed 18:26Z on the compile fix: **1× checkpoints (the first [S50] read) ~Sat 31 Oct 05:30Z (A1) and
   ~Sat 31 Oct 23:30Z (A0); epoch 90 ~Thu 5 Nov 13Z (A1) and ~Sat 7 Nov 13Z (A0)** [d: 866 / 1,140 ms/step measured after the
   resume, plus reads; V6b specialist]. (An earlier version said "Fri 31 Oct" — 31 Oct is a Saturday.)
 - **Pointer-channel watch** (the V6b specialist's ask, GAP-RUNS-016's lesson): at A0's step 10,000 (~18:30Z) the bucketed
   pred/gold pointer ratio is checked; below ~0.1 I stop and tell you before the trunk runs on.
-- **third** trains X-072 s1 (GPU0, ~Thu 29 14:00Z) and X-074 s1 (GPU1, ~Thu 29 19:00Z); **ws-rtx4090** X-074 s2 (~Thu 29 03:00Z).
-- **node1 runs Stage B**: 69/88 draw jobs and 31/51 verifies, 0 failures; at the last 9 h's pace ~Thu 29 03:00Z [measured pace].
+- **ws-rtx4090 frees ~03:20Z today** (X-074 s2 ends), **third GPU1 ~20:30Z** (X-074 s1) and **third GPU0 ~Fri 30 02:30Z** (X-072 s1;
+  it slowed to 0.94 s/step) [measured rates]. None has a queue after it — §2.
+- **node1 runs Stage B**: 74/88 draw jobs, 37/51 verifies. **vb2 kcap8 and kcap16 both TIMED OUT** (10,152 s each, declared 56 min);
+  kcap32 is running and may do the same (~02:28Z). WP-M asked whether to stop it.
 
 ---
 
@@ -38,6 +40,7 @@ proposed. **Grey** = unfilled, reason on hover.
 | # | decision | fills | cost | why it is yours |
 |---|---|---|---|---|
 | 1 | **The [S50]/[S50b] signature** (draft `doc/v6-gates-draft-2026-10-19.toml` on gen1): Holm family, decision_stratum all vs 8+, min_abs_gain 0.02, the bridge at 1×, tree gold control per slice. Not needed to LAUNCH (R22) — needed before the first read at epoch 30, ~2.3 days into the runs | needed by ~Sat 31 Oct 05Z (A1's 1×), A0's ~Sat 31 Oct 23:30Z | — | Your signature. |
+| 2 | **What ws-rtx4090, third ×2 take from today/Fri**: the X-071/X-072/X-074 epoch-100 draws (a 4090 only — ws-rtx4090, then node1 after Stage B), more gen-1 arms (A8/A1b/A5/A4 — the V6b specialist's next placements; A4 needs expandable_segments on a 5080), or Stage B overflow | ws-rtx4090 ~03:20Z, third ~20:30Z / Fri 02:30Z | — | Priority between campaigns. |
 | 3 | **node1's memory**: a Memtest86+ pass is still owed (non-ECC, POST memory errors, one SIGSEGV on 25 Oct) | — | an overnight with node1 dark | Hardware, and when. |
 
 **Recommendation:** 1 — sign before Friday so the epoch-30 read is not held.
