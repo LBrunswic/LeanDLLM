@@ -184,3 +184,19 @@ def test_pilot_rule_is_one_rng_over_sorted_keys_v5e_first():
     rng = random.Random(20261029)
     assert a == rng.sample(sorted(a_keys), 25) and b == rng.sample(sorted(b_keys), 25)
     assert (a, b) == E.pilot_targets(a_keys, reversed(b_keys))
+
+
+def test_a_captured_slot_name_is_shown_and_back_translated_root_qualified():
+    # `map_add` inside `namespace AddMonoidHom` resolves to `AddMonoidHom.map_add`: SCMD's decoder writes
+    # `_root_.map_add`, so BASE shows it so and ANON maps the handle back to it (the first ANON gold pass
+    # lost 8 of 997 v5e golds to plain names)
+    from scmd.data.view.decode2 import bare_resolver
+    ok = bare_resolver({"AddMonoidHom.map_add", "map_add"}.__contains__, ["AddMonoidHom"])
+    full = "map_add"
+    spelled = full if ok(full) else "_root_." + full
+    base = [{"real": spelled, "full": full, "render": "…", "c": 5, "tier": "gold", "handle": 9}]
+    b = E.make_record(cond="BASE", base=base, **_common())
+    a = E.make_record(cond="ANON", base=base, **_common())
+    assert b["base"][0]["name"] == "_root_.map_add" and b["base"][0]["full"] == "map_add"
+    assert a["anon_map"] == {"η₉": "_root_.map_add"}
+    assert C.back_translate(":= η₉ x", a["anon_map"]).source == ":= _root_.map_add x"

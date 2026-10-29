@@ -24,11 +24,16 @@ record that fails it REFUSES the whole export, never a skipped row):
 - `imports` are the module's own header imports (`module_imports`), never `import Mathlib`.
 - `base` (BASE/ANON) is the plan SCMD's draw uses: `V5eAssembler.assemble(row, seed=LOAD_SEED,
   epoch=LOAD_EPOCH).slot_consts` on the arm's own config (`v5e-draw`'s `--gold` path,
-  `scmd/eval/v5e_cli.py` 750-790), in slot order. Each entry is `{name, render, c, tier, handle}`;
+  `scmd/eval/v5e_cli.py` 750-790), in slot order. Each entry is `{name, full, render, c, tier, handle}`;
+  `name` is the constant's name AS SCMD'S DECODER WRITES IT in the target's scope (`decode2.decode_proof`:
+  `_root_.N` unless the bare full name `N` resolves to itself there — `bare_resolver` over
+  `oracle2.row_namespaces`; measured 2026-10-29: 471 of v5e's 59,440 slots, in 302 of 1,000 targets,
+  are captured by a namespace the target has active, e.g. `map_add` inside `namespace AddMonoidHom`);
   `render` is the constant's `stmt` render (else `sig`, `Database.render`'s rule) on one line. Under
   ANON `name` is the slot's index-token handle `η<π(c)>` (`assemble2` step 6, `index.draw_injection`:
   the per-load random name SCMD reads the slot by), the real name where the slot is a core row
-  (handle −1, a NAMED token), and `anon_map` maps it back.
+  (handle −1, a NAMED token), and `anon_map` maps it back to the decoder's spelling — the ANON gold path's
+  first pass (plain full names) lost 8 of 997 v5e golds to exactly that capture.
 - `gold_proof` is the release's gold proof text (`text/rows.jsonl` `proof`, canonical binder names):
   the verifier's suffix.
 - `strata` are WP-S1's M1 keys (gold-length bucket, D0/NEAR1 twin status) from the campaign strata
@@ -404,6 +409,9 @@ def build_pin(pin: str, out_root: Path, *, pops: Sequence[str] | None = None,
     vman = src.shard.manifest["view"]
     layer = _layer(p["read_release"], vman["database_id"])
     db = layer.db
+    from scmd.data.view.decode2 import bare_resolver
+    from scmd.data.view.oracle2 import row_namespaces
+    names = layer.by_display()
     core = D.core_list(src)
     doc = P.load_fixture(str(REPO / p["fixture"]))
     splits = src.splits_doc or json.loads((src.shard.dir / "splits.json").read_text("utf-8"))
@@ -488,6 +496,10 @@ def build_pin(pin: str, out_root: Path, *, pops: Sequence[str] | None = None,
             stats[pop][f"protected={'protected' in d['regions']}"] += 1
             a = plans[c]
             base = []
+            # a slot's name as SCMD's decoder writes it in THIS declaration's scope
+            # (`decode2.decode_proof`: `_root_.N` unless the bare `N` resolves to itself, `bare_resolver`
+            # over `oracle2.row_namespaces`), so a premise named in a proof means the slot's constant
+            bare = bare_resolver(names.__contains__, row_namespaces(layer, t))
             for sc, tier, h in zip(a.slot_consts, a.tiers, a.slot_handle):
                 rr = render_of(int(sc))
                 if rr is None:
@@ -496,7 +508,10 @@ def build_pin(pin: str, out_root: Path, *, pops: Sequence[str] | None = None,
                 else:
                     stats[pop][f"slot_render_{rr.get('form')}_{rr.get('status')}"] += 1
                     txt = one_line(rr["text"])
-                base.append({"real": layer.name(int(sc)), "render": txt, "c": int(sc), "tier": str(tier),
+                full = layer.name(int(sc))
+                spelled = full if bare(full) else "_root_." + full
+                stats[pop]["slot_root_qualified"] += spelled != full
+                base.append({"real": spelled, "full": full, "render": txt, "c": int(sc), "tier": str(tier),
                              "handle": int(h)})
             s = strata[pop].get(k) or {}
             stv = {"bucket": s.get("bucket"), "gold_len": s.get("gold_len"),

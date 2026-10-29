@@ -150,7 +150,8 @@ def make_anon_jobs(pop: str, *, prompts_root: Path = PROMPTS, jobs_root: Path = 
         if t["proof"] != r["gold_proof"]:
             raise ValueError(f"{r['target']}: the release's proof is not the record's gold")
         eta_of = {int(b["c"]): b["name"] for b in r["base"] if b["name"] in r["anon_map"]}
-        full_of = {int(b["c"]): r["anon_map"][b["name"]] for b in r["base"] if b["name"] in r["anon_map"]}
+        full_of = {int(b["c"]): b.get("full") or r["anon_map"][b["name"]].removeprefix("_root_.")
+                   for b in r["base"] if b["name"] in r["anon_map"]}
         text, n_anon, n_kept = anon_gold(t["proof"], db.proof_refs_of(t) or [], eta_of, full_of)
         stats["anonymised"] += n_anon
         stats["kept"] += n_kept
