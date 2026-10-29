@@ -182,6 +182,16 @@ _CLAUDE_CONTRACT = (
     "complete proof: the statement exactly as given, then `:=` and the proof. Do not use `sorry` or `admit`. "
     "Only that block is read.")
 RULE_OPEN = "You may use any lemma from the library the file imports, and any tactic."
+#: Amendment 2 (2026-10-29): an OPEN prompt now carries the module's own source before the theorem (`file_prefix`),
+#: so the task text says so. `claude-x095-open/1` stays the template of the pre-amendment (`nofile`) prompts the
+#: pilot ran; `build` picks /2 exactly when the record carries a prefix, so a template id names what was shown.
+_CLAUDE_TASK_FILE = (
+    "You are an expert in Lean 4 and mathlib. The user message is a Lean 4 source file: its imports, the "
+    "earlier part of the module verbatim (everything before the theorem, front-truncated when long; its "
+    "declarations are in scope and may be cited by name), and a theorem whose proof is `sorry`. The file is "
+    "checked with Lean 4 (toolchain v4.33 or v4.34) and the mathlib release matching it, or Lean core alone when "
+    "the file imports no Mathlib. Prove the theorem.\n\n")
+
 RULE_BASE = ("Use only the premises listed in the file's `-- Premises` comment, plus tactics. Do not cite any "
              "other lemma or theorem from the library by name.")
 
@@ -192,6 +202,12 @@ CLAUDE_OPEN = Template(
              "output contract; user = the rendered Lean file, identical to the open-weight arms' content",),
     notes=("pin-independent on purpose: one prompt_id serves both pins (contract.prompt_id), so the system "
            "prompt names both toolchains rather than the pin's",),
+)
+CLAUDE_OPEN_FILE = Template(
+    id="claude-x095-open/2", route="claude",
+    system=_CLAUDE_TASK_FILE + RULE_OPEN + _CLAUDE_CONTRACT, user="{lean}", lean_form="as_is",
+    sources=("doc §5.4 'Prompt' with amendment 2: the OPEN render carries the module's source before the theorem",),
+    notes=("chosen by build() exactly when the record's file_prefix is non-empty",),
 )
 CLAUDE_BASE = Template(
     id="claude-x095-base/1", route="claude",
@@ -204,7 +220,7 @@ CLAUDE_BASE = Template(
 )
 
 TEMPLATES: dict[str, Template] = {t.id: t for t in (DSP_NONCOT, DSP_COT, KIMINA, PYTHAGORAS, GOEDEL,
-                                                     CLAUDE_OPEN, CLAUDE_BASE)}
+                                                     CLAUDE_OPEN, CLAUDE_OPEN_FILE, CLAUDE_BASE)}
 
 #: arm id (tests/fixtures/x094_prereg.json) -> template id; Claude arms resolve by condition
 ARM_TEMPLATES: dict[str, str | dict[str, str]] = {
@@ -248,5 +264,7 @@ def build(arm: str, rec: dict[str, Any]) -> Built:
     """The arm's prompt for one PROMPT record. The record is validated first: a malformed record is refused."""
     C.validate_prompt(rec)
     t = template_for(arm, rec["cond"])
+    if t is CLAUDE_OPEN and rec.get("file_prefix"):
+        t = CLAUDE_OPEN_FILE                      # amendment 2: the task text names what the render shows
     user = t.user.format(lean=lean_text(rec, t.lean_form), **t.fixed)
     return Built(t.id, t.sha, t.route, t.system, user, dict(t.chat_kwargs))
