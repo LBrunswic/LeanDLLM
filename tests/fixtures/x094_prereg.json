@@ -367,7 +367,7 @@
    "api": true,
    "samples": 33020,
    "alias": "sonnet",
-   "account": "main"
+   "account": "default"
   },
   {
    "id": "Op",
@@ -483,13 +483,14 @@
    "accounts": {
     "Hk": "default",
     "Op": "default",
-    "Sn": "main",
+    "Sn": "default",
     "Hk-ANON": "default"
    },
-   "concurrency": "4 per account; 8 only if the pilot shows zero rate-limit signals and p95 latency <= 1.5x median; never above 8",
+   "concurrency": "4 in flight on the default account, shared by every Claude arm; 8 only if the pilot shows zero rate-limit signals and p95 latency <= 1.5x median; never above 8",
    "rate_limit": "stop the account at its first signal; resume after the reported reset, else 60 min",
    "egress": "all populations — every text is public (D8)",
-   "privacy_setting": "not a blocker; the maintainer's account setting if he prefers training use off"
+   "privacy_setting": "not a blocker; the maintainer's account setting if he prefers training use off",
+   "account_ruling": "the maintainer, 2026-10-29: 'For the claude evaluation, use the chopinsatie account' — the default configuration (CLAUDE_CONFIG_DIR unset); ~/.claude-main is not used from here on"
   }
  },
  "pilot": {
@@ -544,7 +545,7 @@
   "doc": "doc/competitor-benchmark-2026-10-29.md §10"
  },
  "decisions_settled": {
-  "D1": "accounts Hk+Op default, Sn main; concurrency 4 -> 8 rule; rate-limit stop; p2m/ns_euler may be sent; privacy setting not a blocker",
+  "D1": "all Claude arms on the default account (the maintainer, 2026-10-29); concurrency 4 -> 8 rule on that one account; rate-limit stop; p2m/ns_euler may be sent; privacy setting not a blocker",
   "D2": "Round 1 as designed (~9.4 card-days with ANON); Pyth-4/Goe-8 BASE by the pilot rule; placement the orchestrator's",
   "D3": "self-hosted lean-premise-server (CPU, Docker, node1, l3lab/lean-premises at the pin branch); fallback SInE labelled H-OPEN(SInE); oracle change on a scmd-bench branch with that session",
   "D4": "yes: DSP-nc n=40, Hk n=10, headline-set BASE prompts",
@@ -579,6 +580,13 @@
    "what": "headline/all OPEN prompt counts 1,168/4,305 -> 1,341/4,478 (measured by the exporter); every arm's sample count re-derived; notional load re-derived; a render-status stratum added",
    "why": "the pre-registered figure counted statements; generation runs over distinct prompts, and 341 of the 961 shared targets render differently at the two pins. No rule changed.",
    "source": "/data/scmd/data/x094/prompts/sets/SETS.json (headline_check)"
+  },
+  {
+   "date": "2026-10-29",
+   "before_any_run": true,
+   "what": "every Claude arm on the default account (Sn moved from main); the concurrency cap is now shared by all Claude arms",
+   "why": "the maintainer's instruction (2026-10-29). The Sn pilot had already run on main (400 samples, 21:45-22:06Z): same model, same settings, account does not change outputs, kept as pilot data and labelled",
+   "source": "/data/scmd/data/x094/gen/Sn/pilot-{OPEN,BASE}/ manifests (account main)"
   }
  ],
  "oracle_pins_measured": {

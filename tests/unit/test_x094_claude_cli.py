@@ -162,10 +162,12 @@ def test_the_call_is_the_preregistered_one_in_a_clean_env_and_cwd(fake, tmp_path
     assert man["account"] == "default" and man["alias"] == "haiku" and man["n"] == 4 and man["phase"] == "pilot"
 
 
-def test_sonnet_runs_on_the_main_account(fake, tmp_path):
+def test_sonnet_runs_on_the_default_account_like_every_claude_arm(fake, tmp_path):
+    """The maintainer, 2026-10-29: the evaluation uses the default (chopinsatie) account. The default account is
+    CLAUDE_CONFIG_DIR ABSENT from the child's env, never set to ~/.claude."""
     assert _run(tmp_path, _prompts(tmp_path, [_rec(0)]), "Sn", "--max-prompts", "1") == 0
     cs = [c for c in calls(fake) if c["argv"] != ["--version"]]
-    assert len(cs) == 10 and all(c["env"]["CLAUDE_CONFIG_DIR"] == "/home/maxbrain/.claude-main" for c in cs)
+    assert len(cs) == 10 and all("CLAUDE_CONFIG_DIR" not in c["env"] for c in cs)
     assert {r["model_served"] for r in _gen(tmp_path, "Sn")} == {"claude-sonnet-5-5"}
     assert not (tmp_path / "gen" / "Sn" / "s" / "DONE.json").exists()          # --max-prompts: no DONE
 
@@ -280,7 +282,7 @@ def test_long_prompts_go_on_stdin_and_reset_times_parse():
 
 
 def test_every_claude_arm_resolves_to_its_settled_account_and_model():
-    want = {"Hk": ("haiku", "default"), "Sn": ("sonnet", "main"), "Op": ("opus", "default"),
+    want = {"Hk": ("haiku", "default"), "Sn": ("sonnet", "default"), "Op": ("opus", "default"),
             "Hk-ANON": ("haiku", "default")}
     for arm, (alias, acct) in want.items():
         s = D.arm_spec(PREREG, arm)
