@@ -1,0 +1,41 @@
+schema = 2
+name = "2026-10-29-node1-stageb-vb2-rerun"
+created_at = "2026-10-29T01:00:00.000Z"
+until = "2026-11-03T12:00:00.000Z"
+host_id = "node1"
+cuda_visible_devices = "0"
+
+note = """
+A RENAMED RE-RUN of two jobs from 2026-10-28-node1-stageb-draws (orchestrator b4b5d23f, 2026-10-29, at WP-M's request).
+sb-vb2-kcap8-r477 and sb-vb2-kcap16-r477 both TIMED OUT at timeout_s = 10,152 (killed 20:50Z / 23:39Z on 28 Oct): the
+56.4-min budget came from l1seq draws at the natural slot load, but capping BASE to 8/16 slots removes gold premises, so many
+draws run all 512 steps. WP-M measured the killed runs' rates (0.557 / 0.349 s per candidate). V-B2 is DESCRIPTIVE ONLY
+(the K-cost curve; no Stage B decision reads it). The partial outputs were moved aside to seed1.timeout-20261028 (v5e-draw
+--out is write-once); the re-runs write the original paths, which the Stage B scorer reads and which the companion verify
+queue (2026-10-28-node1-stageb-verify, guarded on manifest.json) picks up. SAME argv and frozen cwd; only timeout_s,
+expected_minutes and its source change. Order: kcap16 (~3 h) first, then kcap8 (~4.7 h) — WP-M: if the card is tight, kcap8
+may be dropped as a disclosed deviation. Placed on node1 (the card that drew every other Stage B job: paired comparisons
+never cross cards) after the Stage B draws queue is terminal, by /data/scmd/pm/orch-stageb-vb2-rerun-chain.sh.
+"""
+
+[[job]]
+id = "sb-vb2-kcap16-r477"
+title = "Stage B screen: vb2/kcap16 on R477 (n=64), s43f-none-s1 e100"
+needs_gpu = true
+timeout_s = 21400
+expected_minutes = 178
+expected_minutes_source = "measured on node1 4090 2026-10-28 from the killed run's partial draws.jsonl: kcap8 18,240 cand / kcap16 29,056 cand in 10,152 s; x30,528 candidates"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/R477.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "64", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "512", "--early-exit", "--compact", "--shared-memory", "--k-cap", "16", "--out", "/data/scmd/data/stageb_v1/draws/vb2/kcap16/R477/seed1"]
+
+[[job]]
+id = "sb-vb2-kcap8-r477"
+title = "Stage B screen: vb2/kcap8 on R477 (n=64), s43f-none-s1 e100"
+needs_gpu = true
+timeout_s = 34000
+expected_minutes = 283
+expected_minutes_source = "measured on node1 4090 2026-10-28 from the killed run's partial draws.jsonl: kcap8 18,240 cand / kcap16 29,056 cand in 10,152 s; x30,528 candidates"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-sb-7972732"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--targets-file", "/data/scmd/data/stageb_v1/targets/R477.txt", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--record-ids", "--n", "64", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "512", "--early-exit", "--compact", "--shared-memory", "--k-cap", "8", "--out", "/data/scmd/data/stageb_v1/draws/vb2/kcap8/R477/seed1"]
