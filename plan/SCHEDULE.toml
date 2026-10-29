@@ -21,7 +21,7 @@
 generated_at = "2026-10-29T00:40:00Z"
 horizon_start = "2026-10-29T00:00:00Z"
 horizon_end   = "2026-11-08T12:00:00Z"
-now           = "2026-10-29T00:40:00Z"
+now           = "2026-10-29T12:40:00Z"
 
 [[campaign]]
 key = "treetrain"
@@ -106,7 +106,7 @@ what = "2026-10-27-third-gpu1-x074-s1-r2 (2c2dc6e; r1 refused at the host tier g
 state = "running"
 start = "2026-10-27T12:07:00Z"
 end   = "2026-10-29T20:30:00Z"
-basis = "measured: 0.80 s/step (21:33Z-00:37Z) x 89,339 left"
+basis = "measured: 0.80 s/step (08:55Z-12:37Z) x 35,548 left"
 
 [[block]]
 lane = "node1:0"
@@ -116,19 +116,41 @@ exp = "X-090"
 what = "2026-10-28-node1-stageb-draws (88 jobs) + -verify (51), launched 01:41Z by orch-stageb-chain.sh when K8 X-068 s1 was terminal; 69/88 draw jobs ok, 31/51 verifies ok at 09:45Z 28 Oct"
 state = "running"
 start = "2026-10-27T01:41:00Z"
-end   = "2026-10-29T03:00:00Z"
-basis = "measured pace: 14 jobs in 9.1 h (00:37Z-09:45Z) x 19 left ~ 17 h; earlier: 6 jobs in 9.7 h; was: 42 remaining screen jobs x the measured ~26-70 min per screen job"
+end   = "2026-10-29T16:00:00Z"
+basis = "derived: 3 screen jobs left at 12:37Z (gb1b/c1_128 running), ~1-1.5 h each"
+
+[[block]]
+lane = "node1:0"
+campaign = "treetrain"
+job = "X-093 GPU smoke (tree GRPO commit policy on frozen X-067): parity, prescreen, 2+1 GRPO steps, smoke eval"
+exp = "X-093"
+what = "queue 2026-10-29-node1-x093-gpu-smoke from the frozen checkout 41fd127 (rl/x093-tree-grpo), started by orch-node1-after-stageb-chain.sh; on_fail = stop after parity"
+state = "committed"
+start = "2026-10-29T16:00:00Z"
+end   = "2026-10-29T17:30:00Z"
+basis = "design estimate: ~1-1.5 h of card (the X-093 session)"
+
+[[block]]
+lane = "node1:0"
+campaign = "stageb"
+job = "Stage B vb2 re-run: kcap16, kcap8, then kfill128 on the 160-target subset (Leo's ruling) + its verify"
+exp = "X-090"
+what = "2026-10-29-node1-stageb-vb2-rerun (5df9d25 + cb60b57), same chain, after X-093's smoke"
+state = "committed"
+start = "2026-10-29T17:30:00Z"
+end   = "2026-10-30T10:30:00Z"
+basis = "measured rates from the timed-out partials: 178 + 283 + 517 min (WP-M)"
 
 [[block]]
 lane = "ws-rtx4090:0"
 campaign = "treetrain"
-job = "X-074 flat AR s2 (train)"
+job = "flatvar e100 draws: X-074 s2 -> s1 -> X-071 s1, s2 -> X-072 s2, s1 (n=160, report-only)"
 exp = "X-074"
-what = "2026-10-24-ws4090-x074-s2 (6c5e448), launched 02:04Z by orch-ws-x074-chain.sh when the K7/K8 tail was terminal"
+what = "2026-10-29-ws4090-flatvar-draws (88e0016, frozen 6c5e448), launched 03:21Z; WP-M's prereg 87c4f40b; verify on node1 by orch-flatvar-driver.sh"
 state = "running"
-start = "2026-10-27T02:04:00Z"
-end   = "2026-10-29T03:20:00Z"
-basis = "measured: 0.69 s/step x 13,881 steps left at 00:37Z"
+start = "2026-10-29T03:21:00Z"
+end   = "2026-11-03T12:00:00Z"
+basis = "measured: X-074 s2 draws 0.56 s/cand (08:55Z-12:37Z); flat jobs 0.428 s/cand (X-066's K7 draws on this card) — ~4.9 card-days total"
 
 
 [[gap]]
@@ -138,13 +160,13 @@ why = "the maintainer's workstation (idle); not given sustained GPU work (it pow
 
 [[gap]]
 lane = "node1:0"
-start = "2026-10-29T03:00:00Z"
-why = "after Stage B: gen-1 A0 (X-081) once WP-O links the v6b view and the MC rulings are made — the integrator's and your call"
+start = "2026-10-30T10:30:00Z"
+why = "after the vb2 re-run: X-093's full run (~2 card-days, needs your OK after the smoke) or gen-1 arms"
 
 [[gap]]
 lane = "ws-rtx4090:0"
-start = "2026-10-29T03:20:00Z"
-why = "after X-074 s2: Stage B overflow or gen-1 arms — no queue yet"
+start = "2026-11-03T12:00:00Z"
+why = "after the flatvar draws: no queue yet"
 
 [[block]]
 lane = "ws-rtx5080-top:0"
@@ -176,12 +198,12 @@ exp = "X-072"
 what = "2026-10-27-third-gpu0-x072-s1-r2 (4d96716), launched 10:12Z; unstable host, resumable"
 state = "running"
 start = "2026-10-27T10:12:00Z"
-end   = "2026-10-30T02:30:00Z"
-basis = "measured: 0.94 s/step (21:33Z-00:37Z) x 99,213 left"
+end   = "2026-10-30T00:00:00Z"
+basis = "measured: 0.856 s/step (08:55Z-12:37Z) x 47,937 left"
 
 [[gap]]
 lane = "ws-rtx5080-third:0"
-start = "2026-10-30T02:30:00Z"
+start = "2026-10-30T00:00:00Z"
 why = "after X-072 s1: no queue yet"
 
 [[gap]]

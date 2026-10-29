@@ -1,4 +1,4 @@
-# SCMD fleet — the week ahead · 2026-10-29 (00:40Z)
+# SCMD fleet — the week ahead · 2026-10-29 (12:40Z)
 
 > *Analysis deck. Nothing here moves a `config/gates.toml` threshold, edits an `[m]` figure, or
 > emits a report. Every figure names the artifact it was reduced from.*
@@ -28,10 +28,14 @@ proposed. **Grey** = unfilled, reason on hover.
   resume, plus reads; V6b specialist]. (An earlier version said "Fri 31 Oct" — 31 Oct is a Saturday.)
 - **Pointer-channel watch** (the V6b specialist's ask, GAP-RUNS-016's lesson): at A0's step 10,000 (~18:30Z) the bucketed
   pred/gold pointer ratio is checked; below ~0.1 I stop and tell you before the trunk runs on.
-- **ws-rtx4090 frees ~03:20Z today** (X-074 s2 ends), **third GPU1 ~20:30Z** (X-074 s1) and **third GPU0 ~Fri 30 02:30Z** (X-072 s1;
-  it slowed to 0.94 s/step) [measured rates]. None has a queue after it — §2.
-- **node1 runs Stage B**: 74/88 draw jobs, 37/51 verifies. **vb2 kcap8 and kcap16 both TIMED OUT** (10,152 s each, declared 56 min);
-  kcap32 is running and may do the same (~02:28Z). WP-M asked whether to stop it.
+- **ws-rtx4090 draws the flat variants' epoch-100 sets** since 03:21Z (your ruling): X-074 s2 → s1 → X-071 s1, s2 → X-072 s2, s1,
+  n = 160 at X-066's K7 protocol, reads pre-registered by WP-M (report-only). ~4.9 card-days → ~Tue 3 Nov [measured rates]; each
+  job is rsynced to node1 and verified there by `orch-flatvar-driver.sh`.
+- **third frees tonight**: GPU1 ~20:30Z (X-074 s1 ends), GPU0 ~Fri 30 00:00Z (X-072 s1) [measured] — both checkpoints are then
+  copied to ws-rtx4090 for their draws. Nothing is queued on third after them — §2.
+- **node1 runs Stage B**: 82/88 ok, 3 timed out (vb2 kcap8 / kcap16 / kfill128 — budgets too short; re-queued on measured rates,
+  kfill128 as a 160-target subset by your ruling, a disclosed deviation). After the last 3 screen jobs (~16:00Z): **X-093's GPU
+  smoke** (~1.5 h; tree GRPO commit policy on frozen X-067), then the vb2 re-run (~16 h) — one chain.
 
 ---
 
@@ -40,7 +44,8 @@ proposed. **Grey** = unfilled, reason on hover.
 | # | decision | fills | cost | why it is yours |
 |---|---|---|---|---|
 | 1 | **The [S50]/[S50b] signature** (draft `doc/v6-gates-draft-2026-10-19.toml` on gen1): Holm family, decision_stratum all vs 8+, min_abs_gain 0.02, the bridge at 1×, tree gold control per slice. Not needed to LAUNCH (R22) — needed before the first read at epoch 30, ~2.3 days into the runs | needed by ~Sat 31 Oct 05Z (A1's 1×), A0's ~Sat 31 Oct 23:30Z | — | Your signature. |
-| 2 | **What ws-rtx4090, third ×2 take from today/Fri**: the X-071/X-072/X-074 epoch-100 draws (a 4090 only — ws-rtx4090, then node1 after Stage B), more gen-1 arms (A8/A1b/A5/A4 — the V6b specialist's next placements; A4 needs expandable_segments on a 5080), or Stage B overflow | ws-rtx4090 ~03:20Z, third ~20:30Z / Fri 02:30Z | — | Priority between campaigns. |
+| 2 | **What third's two cards take from tonight** (GPU1 ~20:30Z, GPU0 ~Fri 00:00Z): the next gen-1 placements (A8 / A1b / A5 / A4 — the V6b specialist; A4 needs expandable_segments on a 5080), or hold | third ×2 | ~2–10 card-days per arm | Priority between campaigns. |
+| 2b | **X-093's full run** (~2 card-days on node1), once its smoke is read (go/no-go from its session) | node1 from ~Fri 30 10:30Z | 2 card-days | A new training spend. |
 | 3 | **node1's memory**: a Memtest86+ pass is still owed (non-ECC, POST memory errors, one SIGSEGV on 25 Oct) | — | an overnight with node1 dark | Hardware, and when. |
 
 **Recommendation:** 1 — sign before Friday so the epoch-30 read is not held.
@@ -48,6 +53,11 @@ proposed. **Grey** = unfilled, reason on hover.
 ---
 
 ## 3 · What changed since the 28 Oct 00:40Z deck
+
+- **Flatvar draws launched on ws-rtx4090** (03:21Z): three finished checkpoints copied from top (sha256 equal on every hop).
+  My driver hung in its launch ssh until 08:56Z — the draws ran, but copy / rsync / verify waited; fixed and re-armed.
+- **Stage B**: vb2 kcap8, kcap16 and kfill128 timed out (budget 56 min vs. measured 3–25 h at capped / filled slots); re-run
+  queue `5df9d25`/`cb60b57`. **X-093's GPU smoke** slotted after Stage B on node1 (frozen checkout `41fd127`).
 
 - **Gen-1 trunks restarted on the fixed code (your OK).** The step-0 held-out eval exhausted torch.compile's recompile limit, so
   both trunks ran the decoder's flex cross-attention UNFUSED from step 1 (A0 1,418 vs 1,174 ms/step, A1 1,204 vs 872; VRAM
