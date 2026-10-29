@@ -423,8 +423,9 @@ claude -p "<prompt>" --model {haiku|sonnet|opus} --effort medium \
 - **Settings:**
   - Sampling parameters are not exposed, and the 5.5 models reject them anyway.
   - Adaptive thinking is on. Effort is `medium` on all three models.
-  - The output cap is the CLI's own. `CLAUDE_CODE_MAX_OUTPUT_TOKENS=32000` is set; that this knob exists on 2.1.302
-    is UNVERIFIED, and the pilot checks it is honoured (B4).
+  - The output cap is the CLI's own: `modelUsage` reports `maxOutputTokens` 128,000 for these models [m],
+    whatever `CLAUDE_CODE_MAX_OUTPUT_TOKENS` says (the driver sets it to 32000; it is not honoured as far as the
+    smoke shows). B4's truncation rate is reported against that 128K cap.
   - `stop_reason = refusal`, or a non-empty `safety_stops`, is a failed sample and is counted.
 
 **Two caveats the route adds.**
@@ -574,8 +575,8 @@ node1's CPU. Each call is one short-lived CLI process of ~0.2–0.3 GB.
 | **X2** job writer + scorer | generations → `draws.jsonl` + manifest (`slot_consts`, `core` under BASE); scorer: per-target `[n, c]`, pass@k, paired and module-cluster bootstrap, strata, R-5 diagnostics | `v5e_score.join`, `passk`, `contract.py`; X-022 `to_candidates.py`, `score.py` | 1 day | V6b specialist |
 | **X3** vLLM sampler | per-model templates (§5.3), resumable per-target shards, token and truncation accounting, manifest (U-4), **always wrapped in `tools/run_until.py`** (it kills the process group: `start_new_session` + `killpg`, `run_until.py:115-156`) | X-022 `sample_vllm.py`; env `scmd-hf` | 1–1.5 days | V6b specialist |
 | **X4** LeanHammer | workspace copies at both pins with `require Hammer @ v4.34.0 / v4.33.0`; scmd-bench oracle `--extra-imports`, per-request limit, "Try this" capture; self-hosted premise server or SInE; U-3 controls; `FORBIDDEN_TOKENS += hammer, duper, smt, auto` for SCMD's own verification (no new constant-tactic floor) | — | 3–5 days | scmd-bench session + V6b specialist |
-| **X5** `claude -p` driver (X-095) | `tools/bench/claude_cli.py`: one CLI process per sample with §5.4's flags, from an empty cwd outside `/home/maxbrain`; per-account concurrency cap; stop at the first rate-limit signal and resume after the window; records `modelUsage`, usage, `stop_reason`, `safety_stops`, `api_error_status`; resumable by `pop/cond/target/draw`; always under `tools/run_until.py` | the probe in §5.4 | 0.5–1 day | V6b specialist; runs only after D1 |
-| **X6** dating | `tools/bench/date_targets.py` (§6) | — | 0.5 day + 1–3 CPU-h | V6b specialist |
+| **X5** `claude -p` driver (X-095) | `tools/x094/claude_cli.py`: one CLI process per sample with §5.4's flags, from an empty cwd outside `/home/maxbrain`; per-account concurrency cap; stop at the first rate-limit signal and resume after the window; records `modelUsage`, usage, `stop_reason`, `safety_stops`, `api_error_status`; resumable by `pop/cond/target/draw`; always under `tools/run_until.py` | the probe in §5.4 | 0.5–1 day | V6b specialist; runs only after D1 |
+| **X6** dating | `tools/x094/date_targets.py` (§6) | — | 0.5 day + 1–3 CPU-h | V6b specialist |
 
 **Inert-first does not apply.** Nothing here touches training or a gated path: the verifier and scorer are reused
 as they are. The one oracle change (X4) is controlled by U-3 and never applies to SCMD's verdicts.
@@ -622,8 +623,13 @@ as they are. The one oracle change (X4) is controlled by U-3 and never applies t
 
 **Queue shape**, applying every X-022 lesson (that campaign lost 50 of 55 jobs to one timeout):
 - **One queue per (host, arm)**, and **no `after` across arms.** X-022 chained training behind a zero-shot draw.
-- **Every generation job wrapped in `tools/run_until.py`.** X-022's supervisor timeout killed only the direct
-  child, and the surviving vLLM engine held 22 GB, so the next three jobs failed in 5 s.
+- **Every generation job wrapped in `tools/run_until.py`, and every job stops ITSELF before the supervisor's
+  timeout.** X-022's supervisor timeout killed only the direct child, and the surviving vLLM engine held 22 GB, so
+  the next three jobs failed in 5 s. The supervisor still does this:
+  - `subprocess.run(timeout=)` (`scmd/pm/supervisor.py:147-155`) SIGKILLs `run_until`;
+  - a SIGKILL cannot be caught, so `run_until`'s child, in its own session, survives.
+  `make_queues.py` therefore sets each job's own `--max-wall-s` at 2.0× its expected time, and `timeout_s` above
+  that bound plus the in-flight work.
 - **Schema 2, `expected_minutes` from the pilot's measured s/sample × samples, `timeout_s` = 2.5×** (X-043's
   floor is 2×). X-022 priced C1 at 4 GPU-h against ~46 measured.
 - **Resumable generation**: per-target shards, so a re-run skips finished targets.
