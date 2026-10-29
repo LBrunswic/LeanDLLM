@@ -19,9 +19,10 @@ CITED = re.compile(r"\bdoc/[A-Za-z0-9_./-]*[A-Za-z0-9_-]\.(?:md|toml|tex|pdf|htm
 
 #: Cited, absent from this lineage, committed on another one (WP-M B06, 2026-10-23). Not B06's to
 #: carry over: neither file is in its allowed set, and each branch's document is that branch's record.
+#: `doc/v5e-d7-arms-2026-10-13.md` left this list on 2026-10-29: it reached `main` from
+#: pm/v5e-d7-analysis (33b37cb), and the v6/gen1 merge into `main` brought it into this lineage.
 KNOWN_ABSENT = {
     "doc/canvas-ladder-2026-09-10.md": "committed at be84cbc on p15/canvas-ladder (scmd/eval/inloop.py)",
-    "doc/v5e-d7-arms-2026-10-13.md": "committed at 33b37cb on pm/v5e-d7-analysis (configs, scmd/model)",
 }
 
 
