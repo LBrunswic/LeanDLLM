@@ -1,0 +1,81 @@
+"""X-094: the shared contract — the one render, the one extractor, the ANON back-translation.
+
+The extractor's failure modes are each named and tested, because an extractor that silently returns the
+wrong span reads exactly like a model that failed (X-022's lesson). The `:=`-inside-a-binder case is the
+bug the regex X-022 copied from scmd-bench had.
+"""
+from __future__ import annotations
+
+import importlib.util
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+_spec = importlib.util.spec_from_file_location("x094_contract", ROOT / "tools" / "x094" / "contract.py")
+C = importlib.util.module_from_spec(_spec)
+sys.modules["x094_contract"] = C          # dataclasses resolve postponed annotations through sys.modules
+_spec.loader.exec_module(C)
+
+
+def _rec(cond="OPEN", base=(), anon_map=None):
+    r = {"pop": "v5e_test1000", "pin": "v5e", "cond": cond, "target": "Foo.bar", "c": 7, "module": "Mathlib.X",
+         "family": "mathlib", "imports": ["Mathlib.Data.Nat.Basic"], "preamble": "namespace Foo\nopen Nat",
+         "name": "Foo.bar", "statement": "(x₀ : ℕ) : x₀ + 0 = x₀", "base": list(base),
+         "anon_map": dict(anon_map or {}), "gold_proof": ":= Nat.add_zero x₀", "strata": {}}
+    r["prompt_id"] = C.prompt_id(r)
+    return r
+
+
+def test_render_shows_context_premises_and_the_canonical_statement():
+    r = _rec("BASE", base=[{"name": "Nat.add_zero", "render": "(n : ℕ) : n + 0 = n", "kind": "gold"}])
+    C.validate_prompt(r)
+    src = C.render_lean_file(r)
+    assert src.startswith("import Mathlib.Data.Nat.Basic\n\nnamespace Foo\nopen Nat\n")
+    assert "-- Nat.add_zero (n : ℕ) : n + 0 = n" in src
+    assert "theorem Foo.bar (x₀ : ℕ) : x₀ + 0 = x₀ := by\n  sorry" in src
+    assert "Premises" not in C.render_lean_file(_rec())
+
+
+def test_prompt_id_is_a_content_address_shared_across_pins_and_targets():
+    a, b = _rec(), dict(_rec(), pin="v6b", pop="v6b_mathlib", target="other")
+    assert C.prompt_id(a) == C.prompt_id(b)
+    assert C.prompt_id(a) != C.prompt_id(dict(a, statement="(x₀ : ℕ) : 0 + x₀ = x₀"))
+
+
+@pytest.mark.parametrize("bad", [dict(cond="OPEN", base=[{"name": "a", "render": "b"}]),
+                                 dict(cond="BASE", base=[]), dict(gold_proof="by simp")])
+def test_validate_refuses_malformed_records(bad):
+    r = dict(_rec(), **bad)
+    r["prompt_id"] = C.prompt_id(r)
+    with pytest.raises(ValueError):
+        C.validate_prompt(r)
+
+
+def test_extract_takes_the_named_declaration_from_the_last_block():
+    reply = ("Plan...\n```lean\ntheorem other : True := trivial\n```\nFinal:\n```lean4\n"
+             "theorem helper : 1 = 1 := rfl\n\ntheorem Foo.bar (x₀ : ℕ) : x₀ + 0 = x₀ := by\n  simp\n```\n")
+    e = C.extract_proof(reply, "Foo.bar")
+    assert (e.reason, e.text, e.name_match) == ("ok", ":= by\n  simp", True)
+
+
+def test_extract_skips_an_assign_inside_a_binder_and_stops_at_the_next_command():
+    reply = "```lean\ntheorem bar (f : ℕ → ℕ := id) : f 0 = f 0 := rfl\n\nexample : True := trivial\n```"
+    e = C.extract_proof(reply, "Foo.bar")
+    assert e.text == ":= rfl" and e.name_match
+
+
+@pytest.mark.parametrize("reply,reason", [("no code at all", "no_block"),
+                                          ("```lean\n-- nothing\n```", "no_decl"),
+                                          ("```lean\ntheorem Foo.bar : True\n```", "no_assign"),
+                                          ("```lean\ntheorem Foo.bar : True := by\n  sorry\n```", "sorry")])
+def test_every_extraction_failure_is_named(reply, reason):
+    e = C.extract_proof(reply, "Foo.bar")
+    assert e.text is None and e.reason == reason
+
+
+def test_back_translate_is_atom_level_and_counts_what_it_withholds():
+    bt = C.back_translate("by\n  rw [hslot, hslot.symm]\n  exact hslot2 zz", {"hslot": "Nat.add_zero", "zz": "Nat.zero"})
+    assert bt.source == "by\n  rw [Nat.add_zero, Nat.add_zero.symm]\n  exact hslot2 Nat.zero"
+    assert bt.n_replaced == 3 and bt.withheld == ()
