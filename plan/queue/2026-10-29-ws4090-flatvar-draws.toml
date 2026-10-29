@@ -1,0 +1,82 @@
+schema = 1
+name = "2026-10-29-ws4090-flatvar-draws"
+created_at = "2026-10-29T01:15:00.000Z"
+until = "2026-11-08T00:00:00.000Z"
+host_id = "jiaming-US-Desktop-Infinite-RS"
+cuda_visible_devices = "0"
+
+note = """
+2026-10-29, orchestrator b4b5d23f, on the maintainer's ruling (00:45Z): ws-rtx4090 takes the tree-train flat arms' epoch-100
+draws. Spec from the science session (WP-M), reads PRE-REGISTERED before any of these draws existed:
+/data/scmd/scratch/v6/science/flatvar-read/PREREG.md sha256 87c4f40b66efe7be9b9ca4961274b331be428da3c577bb21ee4405db7b0fbb39
+(written 2026-10-29 00:41Z). Every read is REPORT-ONLY (none of these arms has a signed decision rule; K7/K8 are decided).
+X-066's K7 draw protocol, so each pair is like-for-like: frozen checkout 6c5e448 (X-066's draw code be2d59f + 4fc246e's
+init-seed record fix), test1000, n = 160, temperature 0.7, batch 32, step 252,300 (EMA). X-074 uses `--sampler ar` alone
+(ArSampler refuses every ConfidenceSampler knob and --steps); X-071/X-072 use X-066's confidence/l1 flags. Output is a NEW
+campaign dir flatvar_v1 (tt-score would refuse these tiers), rsynced to node1 /data/scmd/data/flatvar_v1/draws/.
+Order (WP-M): X-074 first (the flat-AR cell of the 2x2, after K8), then X-071 (block-AR), then X-072. Each job is guarded
+on its epoch-100 checkpoint being present on this card; the orchestrator copies the top/third checkpoints (final .pt +
+meta + .done, metrics.jsonl with its start records, run_id), sha256-checked. Expected minutes: 160,000 x 0.428 s/cand
+measured for X-066 s2's K7 draws on this card ~ 1,140 min; X-074's ArSampler is UNMEASURED (X-068's causal tree decode
+ran at 0.20 s/cand here), given the flat figure. Timeouts 3x. Total ~4.7 card-days.
+"""
+
+[[job]]
+id = "flatvar-x074-ar-s2-e100"
+title = "X-074 flat AR, seed 2: epoch-100 draws, test1000 x 160"
+needs_gpu = true
+timeout_s = 205000
+on_fail = "continue"
+guard = "file_exists:/home/jiaming/scmd/runs/x074-ar-s2/ckpt/step_00252300.done"
+cwd = "/home/jiaming/LeanDLLM-tt-6c5e448"
+argv = ["/home/jiaming/anaconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/ar40m-v5e.toml", "--set", "seed=2", "--run", "x074-ar-s2", "--population", "tests/fixtures/eval_populations_v5e.json", "--release", "/home/jiaming/scmd/scratch/v5e/ml/release-b5", "--step", "252300", "--temperature", "0.7", "--n", "160", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "ar", "--out", "/home/jiaming/scmd/data/flatvar_v1/draws/x074_ar/seed2/epoch100"]
+
+[[job]]
+id = "flatvar-x074-ar-s1-e100"
+title = "X-074 flat AR, seed 1: epoch-100 draws, test1000 x 160"
+needs_gpu = true
+timeout_s = 205000
+on_fail = "continue"
+guard = "file_exists:/home/jiaming/scmd/runs/x074-ar-s1/ckpt/step_00252300.done"
+cwd = "/home/jiaming/LeanDLLM-tt-6c5e448"
+argv = ["/home/jiaming/anaconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/ar40m-v5e.toml", "--set", "seed=1", "--run", "x074-ar-s1", "--population", "tests/fixtures/eval_populations_v5e.json", "--release", "/home/jiaming/scmd/scratch/v5e/ml/release-b5", "--step", "252300", "--temperature", "0.7", "--n", "160", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "ar", "--out", "/home/jiaming/scmd/data/flatvar_v1/draws/x074_ar/seed1/epoch100"]
+
+[[job]]
+id = "flatvar-x071-blockar-s1-e100"
+title = "X-071 flat block-AR, seed 1: epoch-100 draws, test1000 x 160"
+needs_gpu = true
+timeout_s = 205000
+on_fail = "continue"
+guard = "file_exists:/home/jiaming/scmd/runs/x071-blockar-s1/ckpt/step_00252300.done"
+cwd = "/home/jiaming/LeanDLLM-tt-6c5e448"
+argv = ["/home/jiaming/anaconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-blockar.toml", "--set", "seed=1", "--run", "x071-blockar-s1", "--population", "tests/fixtures/eval_populations_v5e.json", "--release", "/home/jiaming/scmd/scratch/v5e/ml/release-b5", "--step", "252300", "--temperature", "0.7", "--n", "160", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "512", "--early-exit", "--compact", "--shared-memory", "--out", "/home/jiaming/scmd/data/flatvar_v1/draws/x071_blockar/seed1/epoch100"]
+
+[[job]]
+id = "flatvar-x071-blockar-s2-e100"
+title = "X-071 flat block-AR, seed 2: epoch-100 draws, test1000 x 160"
+needs_gpu = true
+timeout_s = 205000
+on_fail = "continue"
+guard = "file_exists:/home/jiaming/scmd/runs/x071-blockar-s2/ckpt/step_00252300.done"
+cwd = "/home/jiaming/LeanDLLM-tt-6c5e448"
+argv = ["/home/jiaming/anaconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-blockar.toml", "--set", "seed=2", "--run", "x071-blockar-s2", "--population", "tests/fixtures/eval_populations_v5e.json", "--release", "/home/jiaming/scmd/scratch/v5e/ml/release-b5", "--step", "252300", "--temperature", "0.7", "--n", "160", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "512", "--early-exit", "--compact", "--shared-memory", "--out", "/home/jiaming/scmd/data/flatvar_v1/draws/x071_blockar/seed2/epoch100"]
+
+[[job]]
+id = "flatvar-x072-tac-s2-e100"
+title = "X-072 flat tactic-span, seed 2: epoch-100 draws, test1000 x 160"
+needs_gpu = true
+timeout_s = 205000
+on_fail = "continue"
+guard = "file_exists:/home/jiaming/scmd/runs/x072-tac-s2/ckpt/step_00252300.done"
+cwd = "/home/jiaming/LeanDLLM-tt-6c5e448"
+argv = ["/home/jiaming/anaconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-tac.toml", "--set", "seed=2", "--run", "x072-tac-s2", "--population", "tests/fixtures/eval_populations_v5e.json", "--release", "/home/jiaming/scmd/scratch/v5e/ml/release-b5", "--step", "252300", "--temperature", "0.7", "--n", "160", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "512", "--early-exit", "--compact", "--shared-memory", "--out", "/home/jiaming/scmd/data/flatvar_v1/draws/x072_tac/seed2/epoch100"]
+
+[[job]]
+id = "flatvar-x072-tac-s1-e100"
+title = "X-072 flat tactic-span, seed 1: epoch-100 draws, test1000 x 160"
+needs_gpu = true
+timeout_s = 205000
+on_fail = "continue"
+guard = "file_exists:/home/jiaming/scmd/runs/x072-tac-s1/ckpt/step_00252300.done"
+cwd = "/home/jiaming/LeanDLLM-tt-6c5e448"
+argv = ["/home/jiaming/anaconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-tac.toml", "--set", "seed=1", "--run", "x072-tac-s1", "--population", "tests/fixtures/eval_populations_v5e.json", "--release", "/home/jiaming/scmd/scratch/v5e/ml/release-b5", "--step", "252300", "--temperature", "0.7", "--n", "160", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "512", "--early-exit", "--compact", "--shared-memory", "--out", "/home/jiaming/scmd/data/flatvar_v1/draws/x072_tac/seed1/epoch100"]
