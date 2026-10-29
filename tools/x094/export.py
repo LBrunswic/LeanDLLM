@@ -608,6 +608,15 @@ def overlap_report(v5: Sequence[Mapping[str, Any]], v6: Sequence[Mapping[str, An
             "differing_fields": dict(diff.most_common())}
 
 
+def _first_draws(path: str | Path) -> Iterable[dict]:
+    """The draw-0 records of a (possibly large, tree-carrying) draws.jsonl: a line is parsed only when it
+    names draw 0 (sorted keys: `"draw": 0,` precedes `slot_consts`)."""
+    with open(path, encoding="utf-8") as fh:
+        for line in fh:
+            if '"draw": 0,' in line or '"draw":0,' in line:
+                yield json.loads(line)
+
+
 def identity_check(out_root: Path, refs: Mapping[str, str], *, sample: int = 0) -> dict[str, Any]:
     """U-6 (X-022 `dump_identity`): for every target of `refs[pop]`'s draw job (a `draws.jsonl` whose
     records carry `slot_consts`, drawn by SCMD at the eval load), the exported BASE's const list must be
@@ -617,7 +626,7 @@ def identity_check(out_root: Path, refs: Mapping[str, str], *, sample: int = 0) 
         base = {r["target"]: [int(b["c"]) for b in r["base"]] for r in C.read_jsonl(out_root / pop / "BASE.jsonl")}
         rec: dict[str, list[int]] = {}
         load = set()
-        for d in C.read_jsonl(path):
+        for d in _first_draws(path):
             if "slot_consts" in d:
                 rec.setdefault(d["target"], [int(x) for x in d["slot_consts"]])
                 load.add(tuple(d.get("load") or ()))
