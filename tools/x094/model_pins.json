@@ -1,0 +1,91 @@
+{
+ "AI-MO/Kimina-Prover-RL-1.7B": {
+  "architectures": [
+   "Qwen3ForCausalLM"
+  ],
+  "canonical_id": "project-numina/Kimina-Prover-RL-1.7B",
+  "chat_template_sha": "a55ee1b1660128b7",
+  "download_s": 38.0,
+  "files": 10,
+  "last_modified": "2025-08-14 07:52:26+00:00",
+  "license": "apache-2.0",
+  "local_dir": "/data/scmd/data/x094/hub/AI-MO/Kimina-Prover-RL-1.7B@1dfd2228afcc35b16eb008a81dfc2b2707750f78",
+  "max_position_embeddings": 40960,
+  "resolved_at": "2026-10-29T19:17:59Z",
+  "revision": "1dfd2228afcc35b16eb008a81dfc2b2707750f78",
+  "size_bytes": 4079401861,
+  "tokenizer_json_sha16": "aeb13307a71acd8f",
+  "torch_dtype": "bfloat16",
+  "weight_files": [
+   "model.safetensors"
+  ]
+ },
+ "Goedel-LM/Goedel-Prover-V2-8B": {
+  "architectures": [
+   "Qwen3ForCausalLM"
+  ],
+  "canonical_id": "Goedel-LM/Goedel-Prover-V2-8B",
+  "chat_template_sha": "a55ee1b1660128b7",
+  "download_s": 135.2,
+  "files": 14,
+  "last_modified": "2025-08-09 14:38:52+00:00",
+  "license": "apache-2.0",
+  "local_dir": "/data/scmd/data/x094/hub/Goedel-LM/Goedel-Prover-V2-8B@dfd02e6271a58375dfbf3ece0175277cf6b6a89a",
+  "max_position_embeddings": 40960,
+  "resolved_at": "2026-10-29T19:21:38Z",
+  "revision": "dfd02e6271a58375dfbf3ece0175277cf6b6a89a",
+  "size_bytes": 16397444892,
+  "tokenizer_json_sha16": "aeb13307a71acd8f",
+  "torch_dtype": "bfloat16",
+  "weight_files": [
+   "model-00001-of-00004.safetensors",
+   "model-00002-of-00004.safetensors",
+   "model-00003-of-00004.safetensors",
+   "model-00004-of-00004.safetensors"
+  ]
+ },
+ "Pythagoras-LM/Pythagoras-Prover-4B": {
+  "architectures": [
+   "Qwen3ForCausalLM"
+  ],
+  "canonical_id": "Pythagoras-LM/Pythagoras-Prover-4B",
+  "chat_template_sha": "a55ee1b1660128b7",
+  "download_s": 84.4,
+  "files": 13,
+  "last_modified": "2026-07-23 16:47:27+00:00",
+  "license": "apache-2.0",
+  "local_dir": "/data/scmd/data/x094/hub/Pythagoras-LM/Pythagoras-Prover-4B@aa05cf9a86cd1bc5af16935ab8f2190f4a1e62b8",
+  "max_position_embeddings": 40960,
+  "resolved_at": "2026-10-29T19:19:24Z",
+  "revision": "aa05cf9a86cd1bc5af16935ab8f2190f4a1e62b8",
+  "size_bytes": 8838825030,
+  "tokenizer_json_sha16": "aeb13307a71acd8f",
+  "torch_dtype": null,
+  "weight_files": [
+   "model-00001-of-00002.safetensors",
+   "model-00002-of-00002.safetensors"
+  ]
+ },
+ "deepseek-ai/DeepSeek-Prover-V2-7B": {
+  "architectures": [
+   "LlamaForCausalLM"
+  ],
+  "canonical_id": "deepseek-ai/DeepSeek-Prover-V2-7B",
+  "chat_template_sha": "22e97ba043dacf9d",
+  "download_s": 136.7,
+  "files": 8,
+  "last_modified": "2025-04-30 14:50:36+00:00",
+  "license": null,
+  "local_dir": "/data/scmd/data/x094/hub/deepseek-ai/DeepSeek-Prover-V2-7B@a8d9e14432b2e8dd9df2a4d4e70f1ba9bc8d9b7b",
+  "max_position_embeddings": 65536,
+  "resolved_at": "2026-10-29T19:17:21Z",
+  "revision": "a8d9e14432b2e8dd9df2a4d4e70f1ba9bc8d9b7b",
+  "size_bytes": 13825412231,
+  "tokenizer_json_sha16": "091b9dadb9845f0e",
+  "torch_dtype": "bfloat16",
+  "weight_files": [
+   "model-00001-of-000002.safetensors",
+   "model-00002-of-000002.safetensors"
+  ]
+ }
+}
