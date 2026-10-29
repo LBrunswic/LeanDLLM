@@ -258,6 +258,86 @@ def scope_preamble(src: str, decl_start: int, declid_start: int) -> list[str]:
     return out
 
 
+#: Amendment 2: the OPEN prefix keeps the LAST this-many characters of the file's earlier source.
+PREFIX_LIMIT = 24000
+
+
+def header_end(src: str) -> int:
+    """The offset just past the module's header — `module` / `prelude` and every import line — in `src`
+    (comments blanked: `blank_doc`), where the file's own declarations begin."""
+    end = pos = 0
+    for line in src.splitlines(keepends=True):
+        st = line.strip()
+        if not st:
+            pos += len(line)
+            continue
+        if st in ("module", "prelude") or _IMPORT.match(st):
+            pos += len(line)
+            end = pos
+            continue
+        break
+    return end
+
+
+def file_prefix(src: str, start: int, stop: int, *, limit: int = PREFIX_LIMIT) -> tuple[str, bool]:
+    """Amendment 2's OPEN prefix: the VERBATIM source `src[start:stop]` — from just after the import block
+    (`header_end`) to the declaration's command start (its decl record's `s`: before its own `… in`
+    wrappers, docstring and attributes, so neither its docstring nor its proof is shown) — with blank lines
+    trimmed at both ends, front-truncated at a line boundary to the last `limit` characters. Returns
+    `(prefix, truncated)`."""
+    lines = src[start:stop].split("\n")
+    while lines and not lines[0].strip():
+        lines.pop(0)
+    text = "\n".join(lines).rstrip()
+    if len(text) <= limit:
+        return text, False
+    k = len(text) - limit
+    if text[k - 1] != "\n":
+        j = text.find("\n", k)
+        k = len(text) if j < 0 else j + 1
+    return text[k:], True
+
+
+def _nows(s: str) -> str:
+    return re.sub(r"\s+", "", s or "")
+
+
+_SINGLE_IDENT = re.compile(r"^@?[^\s()\[\]{}⟨⟩,:]+$")
+
+
+def leak_check(rec: Mapping[str, Any], *, source_value: str | None = None, full_name: str | None = None,
+               min_chars: int = 20) -> dict[str, Any]:
+    """Amendment 2's leakage check on one OPEN record's RENDER (`contract.render_lean_file`) minus its final
+    theorem lines (the head the model reads before the statement):
+    - `decl_in_render`: the declaration itself — `theorem`/`lemma` followed by its written or full name;
+    - `name_assign`: its written or full name directly followed by `:=`;
+    - `gold_in_render`: its gold proof body, whitespace-free. `gold_trivial` marks a body too short to mean
+      anything (`< min_chars`: `rfl`, `by simp`) or a SINGLE identifier — a proof that cites one earlier lemma
+      of the file (`toOpenₗ_top_bijective`), which is the context the prefix exists to show, not a leak;
+    - `source_value_in_render`: the same for the source's own value text (original binder names).
+    A leak is `decl_in_render`, `name_assign`, or a NON-trivial gold or source value in the render."""
+    src = C.render_lean_file(dict(rec))
+    head = src[: src.rfind("theorem ")]
+    hn = _nows(head)
+    gold = re.sub(r"^\s*:=", "", str(rec["gold_proof"])).strip()
+    body = _nows(gold)
+    trivial = len(body) < min_chars or bool(_SINGLE_IDENT.match(gold))
+    out = {"gold_in_render": bool(body) and body in hn, "gold_trivial": trivial,
+           "source_value_in_render": False, "decl_in_render": False, "name_assign": False}
+    if source_value:
+        sv = re.sub(r"^\s*:=", "", source_value).strip()
+        out["source_value_in_render"] = (len(_nows(sv)) >= min_chars and not _SINGLE_IDENT.match(sv)
+                                         and _nows(sv) in hn)
+    for nm in {rec["name"], full_name or rec["name"]}:
+        if re.search(rf"(?<![\w.'!?]){re.escape(nm)}\s*:=", head):
+            out["name_assign"] = True
+        if re.search(rf"(?m)\b(?:theorem|lemma)\s+{re.escape(nm)}(?![\w.'!?₀-₉])", head):
+            out["decl_in_render"] = True
+    out["leak"] = (out["decl_in_render"] or out["name_assign"] or out["source_value_in_render"]
+                   or (out["gold_in_render"] and not trivial))
+    return out
+
+
 def written_name(src: str, declid: Sequence[int]) -> str:
     """What the verifier writes after `theorem`: the declId's text, universe parameters cut
     (`RowCheck.lean` `checkOne`: `(… extract declId).splitOn ".{" |>.head!`)."""
@@ -290,8 +370,10 @@ def gold_bucket(n: int | None) -> str | None:
 
 def make_record(*, pop: str, pin: str, cond: str, target: str, c: int, module: str, family: str,
                 imports: Sequence[str], preamble: str, name: str, statement: str,
-                base: Sequence[Mapping[str, Any]], gold_proof: str, strata: Mapping[str, Any]) -> dict:
-    """One PROMPT record, content-addressed and validated (a malformed one raises)."""
+                base: Sequence[Mapping[str, Any]], gold_proof: str, strata: Mapping[str, Any],
+                file_prefix: str = "", file_prefix_truncated: bool = False) -> dict:
+    """One PROMPT record, content-addressed and validated (a malformed one raises). `file_prefix` is kept under
+    OPEN only (amendment 2); BASE and ANON always carry "" / False."""
     base = [dict(b) for b in base] if cond != "OPEN" else []
     anon_map: dict[str, str] = {}
     if cond == "ANON":
@@ -310,7 +392,9 @@ def make_record(*, pop: str, pin: str, cond: str, target: str, c: int, module: s
     rec = {"pop": pop, "pin": pin, "cond": cond, "target": target, "c": int(c), "module": module,
            "family": family, "imports": list(imports), "preamble": preamble, "name": name,
            "statement": statement, "base": base, "anon_map": anon_map, "gold_proof": gold_proof,
-           "strata": dict(strata)}
+           "strata": dict(strata),
+           "file_prefix": file_prefix if cond == "OPEN" else "",
+           "file_prefix_truncated": bool(file_prefix_truncated) if cond == "OPEN" and file_prefix else False}
     rec["prompt_id"] = C.prompt_id(rec)
     C.validate_prompt(rec)
     return rec
@@ -463,11 +547,14 @@ def build_pin(pin: str, out_root: Path, *, pops: Sequence[str] | None = None,
         for ce in doc["populations"]["mathlib"].get("carry_entries") or ():
             carry[ce["key"]] = bool(ce.get("stmt_identical"))
     stats: dict[str, Counter] = defaultdict(Counter)
+    leaks: dict[str, list] = defaultdict(list)
+    lens: dict[str, list[int]] = defaultdict(list)
+    rlens: dict[str, list[int]] = defaultdict(list)
     blanked: dict[str, str] = {}
     out_counts: dict[str, dict[str, int]] = {}
     for pop, rows in targets.items():
         comp = _complement(p["floor"], [k for k, _r, _c in rows]) if pop == "v5e_test1000" else {}
-        recs: dict[str, list[dict]] = {"OPEN": [], "BASE": [], "ANON": []}
+        recs: dict[str, list[dict]] = {"OPEN": [], "OPEN-nofile": [], "BASE": [], "ANON": []}
         # module order (each module's records are read once), written back in population order
         order = {k: i for i, (k, _r, _c) in enumerate(rows)}
         for k, r, c in sorted(rows, key=lambda x: (trows[x[2]]["module"] if x[2] in trows else "", order[x[0]])):
@@ -525,10 +612,32 @@ def build_pin(pin: str, out_root: Path, *, pops: Sequence[str] | None = None,
             common = dict(pop=pop, pin=pin, target=k, c=c, module=module, family=family_of_module(module),
                           imports=module_imports(bsrc), preamble="\n".join(pre), name=name,
                           statement=st["text"], gold_proof=t["proof"], strata=stv)
+            # amendment 2: OPEN shows the file's own earlier source (the raw text, never the blanked one)
+            fp, trunc = file_prefix(m["src"], header_end(bsrc), int(d["s"]))
             conds = ["OPEN", "BASE"] + (["ANON"] if pop in HEADLINE else [])
             for cond in conds:
                 if cond == "ANON" and all(b["handle"] < 0 for b in base):
                     stats[pop]["anon_no_handle"] += 1
+                if cond == "OPEN":
+                    nofile = make_record(cond=cond, base=base, **common)
+                    recs["OPEN-nofile"].append(nofile)
+                    r = make_record(cond=cond, base=base, file_prefix=fp, file_prefix_truncated=trunc, **common)
+                    v = d["regions"].get("value")
+                    lk = leak_check(r, source_value=m["src"][int(v[0]):int(d["e"])] if v else None,
+                                    full_name=layer.name(c))
+                    for kk, vv in lk.items():
+                        if kk != "gold_trivial" and vv:
+                            key = f"leak_{kk}" + ("_trivial" if kk == "gold_in_render" and lk["gold_trivial"] else "")
+                            stats[pop][key] += 1
+                    if lk["leak"]:
+                        leaks[pop].append([k, {kk: vv for kk, vv in lk.items() if vv}])
+                    stats[pop]["prefix_truncated"] += trunc
+                    stats[pop]["prefix_empty"] += not fp
+                    stats[pop]["prefix_has_fence"] += "```" in fp
+                    lens[pop].append(len(fp))
+                    rlens[pop].append(len(C.render_lean_file(r)))
+                    recs[cond].append(r)
+                    continue
                 recs[cond].append(make_record(cond=cond, base=base, **common))
         out_counts[pop] = {}
         for cond, rs in recs.items():
@@ -549,10 +658,20 @@ def build_pin(pin: str, out_root: Path, *, pops: Sequence[str] | None = None,
            "populations": {pop: {"key": PINS[pin]["pops"][pop], "n": len(targets[pop]),
                                  "written": out_counts.get(pop, {})} for pop in pops},
            "stats": {k: dict(sorted(v.items())) for k, v in stats.items()},
+           "open_prefix": {pop: {"prefix_chars": _dist(lens[pop]), "open_render_chars": _dist(rlens[pop]),
+                                 "truncated": stats[pop]["prefix_truncated"], "n": len(lens[pop]),
+                                 "limit": PREFIX_LIMIT, "leak_hits": leaks[pop]} for pop in lens},
            "limit": limit, "wall_s": round(time.time() - t0, 1), **git_identity()}
     (out_root / "pins").mkdir(parents=True, exist_ok=True)
     (out_root / "pins" / f"{pin}.json").write_text(json.dumps(man, indent=1, sort_keys=True) + "\n", "utf-8")
     return man
+
+
+def _dist(xs: Sequence[int]) -> dict[str, Any]:
+    if not xs:
+        return {}
+    v = sorted(xs)
+    return {"median": v[len(v) // 2], "p90": v[min(len(v) - 1, int(0.9 * len(v)))], "max": v[-1], "min": v[0]}
 
 
 def build_sets(out_root: Path, prereg: Mapping[str, Any]) -> dict[str, Any]:
@@ -564,6 +683,15 @@ def build_sets(out_root: Path, prereg: Mapping[str, Any]) -> dict[str, Any]:
 
     allpops = [pp for pin in PINS.values() for pp in pin["pops"]]
     res: dict[str, Any] = {"format": FORMAT, "sets": {}}
+    # amendment 2: the pre-amendment OPEN sets (no file prefix) are KEPT as `*-OPEN-nofile.jsonl`, byte for
+    # byte as the running pilot read them; recorded here, never rewritten
+    for setname in ("headline", "all", "pilot"):
+        f = out_root / "sets" / f"{setname}-OPEN-nofile.jsonl"
+        if f.is_file():
+            res["sets"][f"{setname}-OPEN-nofile"] = {
+                "unique_prompts": sum(1 for ln in f.read_text("utf-8").splitlines() if ln.strip()),
+                "sha256": hashlib.sha256(f.read_bytes()).hexdigest(),
+                "note": "pre-amendment-2 OPEN (imports + scope preamble, no file prefix), preserved byte-identical"}
     for cond in ("OPEN", "BASE", "ANON"):
         for setname, members in (("headline", HEADLINE), ("all", allpops)):
             recs = [r for pop in members for r in read(pop, cond)]

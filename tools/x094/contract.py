@@ -35,6 +35,17 @@ POPULATIONS = ("v5e_test1000", "v6b_mathlib", "v6b_p2m", "v6b_ns_euler", "v6b_in
 #: `anon_map` maps it back to the real name; under BASE `anon_map` is empty.
 PROMPT_FIELDS = ("pop", "pin", "cond", "target", "c", "module", "family", "prompt_id", "imports", "preamble",
                  "name", "statement", "base", "anon_map", "gold_proof", "strata")
+#: Amendment 2 (2026-10-29, found by the pilot): under OPEN the record also carries `file_prefix`, the module's
+#: own source between its import block and the declaration (the declarations EARLIER IN THE SAME FILE, which
+#: the verifier has in scope: 752 of v5e's 1,000 gold proofs cite one), front-truncated at a line boundary to
+#: the last 24,000 characters, and `file_prefix_truncated`. Both are "" / False under BASE and ANON. They are
+#: OPTIONAL fields with those defaults — a record written before the amendment reads as a prefix-less one,
+#: with the same `prompt_id` — and the exporter always writes them.
+OPTIONAL_PROMPT_FIELDS = {"file_prefix": "", "file_prefix_truncated": False}
+#: The render's comment lines around a prefix (amendment 2).
+PREFIX_HEAD = "-- Earlier in this file (verbatim source before the theorem):"
+PREFIX_OMITTED = "-- … (earlier part of this file omitted)"
+PREFIX_SCOPE = "-- Scope in force at the theorem (namespace, `open`s, options, universes):"
 #: GENERATION record fields. `reply` is the model's whole text output; `truncated` means the output hit the
 #: cap; `model_served` is what actually answered (vLLM: the HF revision sha; Claude: `modelUsage`'s key).
 GENERATION_FIELDS = ("arm", "prompt_id", "draw", "reply", "tokens_out", "truncated", "stop_reason",
@@ -56,6 +67,10 @@ def prompt_id(rec: dict[str, Any]) -> str:
     """
     shown = {k: rec[k] for k in ("cond", "imports", "preamble", "name", "statement")}
     shown["base"] = [[b["name"], b["render"]] for b in rec.get("base", [])]
+    if rec.get("file_prefix"):
+        # amendment 2: only a NON-EMPTY prefix enters the address, so every prompt-less-prefix id is unchanged
+        shown["file_prefix"] = rec["file_prefix"]
+        shown["file_prefix_truncated"] = bool(rec.get("file_prefix_truncated"))
     return hashlib.sha256(json.dumps(shown, ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:20]
 
 
@@ -70,6 +85,13 @@ def validate_prompt(rec: dict[str, Any]) -> None:
         raise ValueError("OPEN carries no base; BASE/ANON carry one")
     if (rec["cond"] == "ANON") != bool(rec["anon_map"]):
         raise ValueError("anon_map is present exactly under ANON")
+    fp = rec.get("file_prefix", "")
+    if not isinstance(fp, str) or not isinstance(rec.get("file_prefix_truncated", False), bool):
+        raise ValueError("file_prefix is a str and file_prefix_truncated a bool")
+    if fp and rec["cond"] != "OPEN":
+        raise ValueError("a file_prefix is shown under OPEN only; BASE/ANON carry none")
+    if rec.get("file_prefix_truncated") and not fp:
+        raise ValueError("file_prefix_truncated without a file_prefix")
     if not GOLD_VALUE.match(str(rec["gold_proof"])):
         raise ValueError("gold_proof is the verifier's value suffix (`:=`, `|` alternatives or `where`)")
     if prompt_id(rec) != rec["prompt_id"]:
@@ -78,20 +100,56 @@ def validate_prompt(rec: dict[str, Any]) -> None:
 
 def render_lean_file(rec: dict[str, Any]) -> str:
     """The Lean source every arm is shown: imports, the context in force at the declaration, the premise list
-    (BASE/ANON) as comments, and the statement to prove ending in `sorry`.
+    (BASE/ANON) as comments, and the statement to prove ending in `sorry`. Under OPEN with a `file_prefix`
+    (amendment 2) the context is the file's own earlier source (`_prefix_block`), and the preamble is code only
+    when there is no prefix. The last two lines are always `theorem <name> <statement> := by` / `  sorry`.
 
     The statement is the release's canonical render: the binders and type the verifier checks
     (`RowCheck.lean:13-24`). A proof naming mathlib's original hypothesis names therefore fails, for every
     arm alike (doc §0.4).
     """
     out: list[str] = [f"import {m}" for m in rec["imports"]]
-    if rec["preamble"].strip():
+    fp = str(rec.get("file_prefix") or "")
+    if fp:
+        out += ["", *_prefix_block(fp, bool(rec.get("file_prefix_truncated")), rec["preamble"])]
+    elif rec["preamble"].strip():
         out += ["", rec["preamble"].rstrip()]
     if rec["base"]:
         out += ["", "-- Premises. Use only these lemmas from the library (tactics are allowed):"]
         out += [f"-- {b['name']} {b['render']}" for b in rec["base"]]
     out += ["", f"theorem {rec['name']} {rec['statement']} := by", "  sorry", ""]
     return "\n".join(out)
+
+
+_UNIVERSE = re.compile(r"(?m)^[ \t]*universe[ \t]+([^\n]*)$")
+
+
+def _prefix_block(prefix: str, truncated: bool, preamble: str) -> list[str]:
+    """Amendment 2's render of an OPEN prefix: the head comment, `PREFIX_OMITTED` when front-truncated, the
+    verbatim prefix, then — truncated only — the scope in force at the theorem as a comment block (the
+    preamble's lines). The preamble is NOT repeated as code where the prefix carries it; what the prefix
+    cannot carry is emitted as code: the `universe` line's names the visible prefix does not declare (the
+    checker writes `universe <lparams>` itself, `RowCheck.lean` checkText; a `Type*` level `u_1` is declared
+    nowhere in the source), and — untruncated only — the preamble's `open` / `set_option` lines that are not
+    a line of the prefix (the declaration's own `… in` wrappers, which sit inside its command, after the cut)."""
+    pre = [ln for ln in preamble.splitlines() if ln.strip()]
+    body = prefix.strip("\n").rstrip()
+    out = [PREFIX_HEAD] + ([PREFIX_OMITTED] if truncated else []) + [body]
+    if truncated and pre:
+        out += ["", PREFIX_SCOPE] + [f"-- {ln}" for ln in pre]
+    lines = {" ".join(ln.split()) for ln in body.splitlines()}
+    code = []
+    if not truncated:
+        code += [ln for ln in pre if ln.split(" ", 1)[0] in ("open", "set_option") and " ".join(ln.split()) not in lines]
+    declared = {u for m in _UNIVERSE.finditer(body) for u in m.group(1).split("--")[0].split()}
+    for ln in pre:
+        if ln.startswith("universe "):
+            need = [u for u in ln.split()[1:] if u not in declared]
+            if need:
+                code.append("universe " + " ".join(need))
+    if code:
+        out += [""] + code
+    return out
 
 
 # ── extraction ────────────────────────────────────────────────────────────────────────────────────

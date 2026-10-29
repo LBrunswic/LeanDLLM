@@ -200,3 +200,48 @@ def test_a_captured_slot_name_is_shown_and_back_translated_root_qualified():
     assert b["base"][0]["name"] == "_root_.map_add" and b["base"][0]["full"] == "map_add"
     assert a["anon_map"] == {"η₉": "_root_.map_add"}
     assert C.back_translate(":= η₉ x", a["anon_map"]).source == ":= _root_.map_add x"
+
+
+# ── amendment 2: the OPEN file prefix ─────────────────────────────────────────────────────────────
+
+def test_header_end_and_the_prefix_cut_before_the_targets_own_wrappers_docstring_and_attributes():
+    b = E.blank_doc(SRC)
+    he = E.header_end(b)
+    assert SRC[:he].rstrip().endswith("import all Mathlib.Order.Basic")
+    s = SRC.index("set_option backward")            # the release's decl start for `target`
+    fp, trunc = E.file_prefix(SRC, he, s)
+    assert not trunc and fp.startswith("/-! # doc -/") and fp.endswith("set_option linter.unusedVariables false")
+    assert "/-- doc -/" not in fp and "@[simp]" not in fp and "theorem target" not in fp
+    assert "theorem early : True := trivial" in fp     # the earlier declarations ARE shown
+
+
+def test_front_truncation_keeps_the_last_limit_characters_from_a_line_boundary():
+    src = "".join(f"line {i:04d}\n" for i in range(100))        # 10 chars a line
+    fp, trunc = E.file_prefix(src, 0, len(src), limit=95)
+    assert trunc and fp.startswith("line ") and len(fp) <= 95 and fp.endswith("line 0099")
+    assert fp.split("\n")[0] == "line 0091"
+    assert E.file_prefix(src, 0, len(src), limit=10_000) == (src.rstrip(), False)
+
+
+def test_only_open_records_carry_the_prefix():
+    o = E.make_record(cond="OPEN", base=BASE, file_prefix="theorem early : True := trivial",
+                      file_prefix_truncated=False, **_common())
+    b = E.make_record(cond="BASE", base=BASE, file_prefix="theorem early : True := trivial", **_common())
+    n = E.make_record(cond="OPEN", base=BASE, **_common())
+    assert o["file_prefix"] and b["file_prefix"] == "" and n["file_prefix"] == ""
+    assert o["prompt_id"] != n["prompt_id"] and C.PREFIX_HEAD in C.render_lean_file(o)
+
+
+def test_the_leak_check_names_a_shown_declaration_and_tolerates_a_cited_earlier_lemma():
+    def rec(prefix, gold):
+        return E.make_record(cond="OPEN", base=[], file_prefix=prefix, **_common(gold_proof=gold))
+    clean = E.leak_check(rec("theorem early : True := trivial\n", ":= early"))
+    assert clean["gold_in_render"] and clean["gold_trivial"] and not clean["leak"]
+    shown = E.leak_check(rec("theorem target : True := by\n  exact early_and_more_stuff_here\n",
+                             ":= by\n  exact early_and_more_stuff_here"))
+    assert shown["decl_in_render"] and shown["gold_in_render"] and not shown["gold_trivial"] and shown["leak"]
+    assign = E.leak_check(rec("instance : Foo where\n  target := 1\n", ":= trivial"))
+    assert assign["name_assign"] and assign["leak"]
+    src_val = E.leak_check(rec("lemma other : True := by\n  simp [a, b, c, d, e, f, g]\n", ":= trivial"),
+                           source_value=":= by\n  simp [a, b, c, d, e, f, g]")
+    assert src_val["source_value_in_render"] and src_val["leak"]
