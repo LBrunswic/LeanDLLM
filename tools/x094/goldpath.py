@@ -1,0 +1,228 @@
+"""X-094 U-1: the gold path through the competitor pipeline. NOT A GATED MEASUREMENT.
+
+    python tools/x094/goldpath.py jobs  --pop v5e_test1000 --cond OPEN [--cond BASE]   # synthesize + to_job
+    python tools/x094/goldpath.py cmds  --pop v5e_test1000 --cond OPEN                 # the v5e-verify argv
+    python tools/x094/goldpath.py read  --pop v5e_test1000 --cond OPEN                 # acceptance vs SCMD's control
+
+Doc §7 U-1: for every (population, condition) the gold proof sent through render -> fenced block ->
+extraction -> job writer -> `v5e-verify` (with the condition's rule) must verify on >= 0.99 of the targets
+whose gold verifies in SCMD's own gold control; otherwise that (population, condition) is unread for
+every arm. The synthetic reply (`gold_reply`) is what a model that recalled the gold proof would write:
+one fenced `lean` block `theorem <name> <statement> <gold proof>`. Each (population, condition) is run
+on ITS OWN prompts (`to_job.run(pops=[pop])`), so a prompt shared across pins carries each pin's own gold.
+
+SCMD's own gold control (`REFERENCES`): v5e — `[S43f]`'s `controls/none/gold` (`v5e-draw --gold`, the view's
+decoded gold, verified at the same pins); v6b — the release's own row check (`text/rows.jsonl` `check`,
+the `elab` stage's `rowCheck` on the gold, the code `rowcheck` re-runs), because no v6b gold control at
+the population's scale exists yet (`/data/scmd/data/s50_v1` absent, 2026-10-29).
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from collections import Counter
+from pathlib import Path
+from typing import Any, Mapping, Sequence
+
+REPO = Path(__file__).resolve().parents[2]
+if str(REPO) not in sys.path:
+    sys.path.insert(0, str(REPO))
+
+import importlib.util as _ilu  # noqa: E402
+
+
+def _load(name: str, file: str) -> Any:
+    m = sys.modules.get(name)
+    if m is None:
+        spec = _ilu.spec_from_file_location(name, REPO / "tools" / "x094" / file)
+        m = _ilu.module_from_spec(spec)
+        sys.modules[name] = m
+        spec.loader.exec_module(m)
+    return m
+
+
+C = _load("x094_contract", "contract.py")
+TJ = _load("x094_to_job", "to_job.py")
+
+ARM = "gold"
+PROMPTS = Path("/data/scmd/data/x094/prompts")
+JOBS = Path("/data/scmd/data/x094/jobs")
+BENCH_PYTHON = "/home/maxbrain/miniconda3/envs/scmd/bin/python"
+#: The verifier pins per pin (`floor.json` / `gold.verdicts` metas; `tools/v6_draw_queue.py`'s oracle) and
+#: the launcher's packing defaults (WP-S3/S4, `v6_draw_queue.Plan.verify_*`).
+ORACLE: dict[str, list[str]] = {
+    "v5e": ["--release", "/data/scmd/scratch/v5e/ml/release-b5",
+            "--scmd-bench", "/home/maxbrain/scmd-bench-probe",
+            "--spec", "/home/maxbrain/scmd-bench-probe/corpora/v5e-mathlibonly.toml"],
+    "v6b": ["--release", "/data/scmd-bench/releases-v6b/v6a-2a5b22d52b99f0da",
+            "--scmd-bench", "/home/maxbrain/scmd-bench-lead/v6-wpd",
+            "--spec", "/home/maxbrain/scmd-bench-lead/v6-wpd/corpora/v6a.toml"],
+}
+PACKING = ["--packing", "heavy", "--bisect", "shared", "--bisect-arity", "16"]
+REFERENCES: dict[str, dict[str, str]] = {
+    "v5e_test1000": {"kind": "verdicts", "path": "/data/scmd/data/s43f_v1/controls/none/gold.verdicts.jsonl"},
+    "v6b_mathlib": {"kind": "release_check", "path": "/data/scmd-bench/releases-v6b/v6a-2a5b22d52b99f0da"},
+    "v6b_p2m": {"kind": "release_check", "path": "/data/scmd-bench/releases-v6b/v6a-2a5b22d52b99f0da"},
+    "v6b_ns_euler": {"kind": "release_check", "path": "/data/scmd-bench/releases-v6b/v6a-2a5b22d52b99f0da"},
+    "v6b_init": {"kind": "release_check", "path": "/data/scmd-bench/releases-v6b/v6a-2a5b22d52b99f0da"},
+    "v6b_std": {"kind": "release_check", "path": "/data/scmd-bench/releases-v6b/v6a-2a5b22d52b99f0da"},
+}
+THRESHOLD = 0.99
+
+
+def gold_reply(rec: Mapping[str, Any]) -> str:
+    """The reply a model recalling the gold proof writes: one fenced `lean` block holding the theorem."""
+    gold = str(rec["gold_proof"])
+    sep = " " if gold.lstrip().startswith(":=") else "\n"
+    return f"Here is the proof.\n\n```lean\ntheorem {rec['name']} {rec['statement']}{sep}{gold}\n```\n"
+
+
+def synthesize(records: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """One GENERATION record per distinct prompt_id of `records` (draw 0, arm `gold`)."""
+    out, seen = [], set()
+    for r in records:
+        if r["prompt_id"] in seen:
+            continue
+        seen.add(r["prompt_id"])
+        out.append({"arm": ARM, "prompt_id": r["prompt_id"], "draw": 0, "reply": gold_reply(r),
+                    "tokens_out": None, "truncated": False, "stop_reason": "synthetic",
+                    "model_served": "gold", "wall_s": 0.0,
+                    "meta": {"rule": "goldpath.gold_reply: ```lean theorem <name> <statement> <gold>```"}})
+    return out
+
+
+def verify_argv(pin: str, job: Path, cond: str, *, jobs: int = 2, python: str = sys.executable) -> list[str]:
+    """`v5e-verify` on one job at the pin's oracle, the condition's citation rule, mathlib-family caps
+    (`FAMILY_CAPS`; a P2M job is refused here: it needs 64 GB workers on a quiet node1)."""
+    from scmd.lean.v5e_verify import FAMILY_CAPS
+    pop = job.parent.name
+    fam = pop.split("_", 1)[1] if pop.startswith("v6b_") else "mathlib"
+    c, h, s = FAMILY_CAPS[fam]
+    return [python, "-m", "scmd.eval.cli", "v5e-verify", *ORACLE[pin], "--python", BENCH_PYTHON,
+            "--cap-gb", str(c), "--heavy-cap-gb", str(h), "--slice-cap-gb", str(s), "--jobs", str(jobs),
+            *PACKING, "--citations", "off" if cond == "OPEN" else "on", "--draws", str(job),
+            "--out", str(job) + ".verdicts.jsonl"]
+
+
+def reference_verified(pop: str, targets: Mapping[str, int], *, path: str | None = None) -> dict[str, bool]:
+    """target -> did SCMD's own gold control verify it (`REFERENCES[pop]`)."""
+    ref = REFERENCES[pop]
+    p = path or ref["path"]
+    if ref["kind"] == "verdicts":
+        out: dict[str, bool] = {}
+        for v in C.read_jsonl(p):
+            t = v.get("target")
+            if t in targets:
+                out[t] = out.get(t, False) or v.get("verdict") == "accepted"
+        return out
+    want = {int(c): k for k, c in targets.items()}
+    out = {}
+    import re
+    pat = re.compile(r'"c":(\d+)[,}]')
+    with open(Path(p) / "text" / "rows.jsonl", encoding="utf-8") as fh:
+        for line in fh:
+            m = pat.search(line, 0, 400)
+            if m is None or int(m.group(1)) not in want:
+                continue
+            o = json.loads(line)
+            out[want[int(o["c"])]] = o.get("status") == "ok" and o.get("check") in ("exact", "alpha")
+    return out
+
+
+def failure_class(v: Mapping[str, Any] | None, ex: Mapping[str, Any] | None, rec: Mapping[str, Any]) -> str:
+    """A named class for one non-accepted gold-path target (doc §7 U-1's diagnosis)."""
+    if ex is not None and ex.get("reason") != "ok":
+        return f"extract:{ex['reason']}"
+    if v is None:
+        return "no_verdict"
+    verdict, reason = v.get("verdict"), str(v.get("reason") or v.get("detail") or "")
+    if verdict == "refused_citation":
+        return "refused_citation"
+    if verdict == "rejected":
+        renamed = bool(rec["strata"].get("renamed"))
+        if "unknown identifier" in reason or "unknown constant" in reason:
+            return "rejected:unknown_identifier" + (":renamed_row" if renamed else "")
+        return "rejected:" + (reason.split(":")[0][:40] if reason else "?")
+    return str(verdict)
+
+
+def read(pop: str, cond: str, *, jobs_root: Path = JOBS, prompts_root: Path = PROMPTS,
+         reference: str | None = None) -> dict[str, Any]:
+    job = jobs_root / ARM / pop / cond
+    recs = {r["target"]: r for r in C.read_jsonl(prompts_root / pop / f"{cond}.jsonl")}
+    ex = {e["target"]: e for e in C.read_jsonl(job / "extract.jsonl")}
+    vfile = Path(str(job) + ".verdicts.jsonl")
+    verd: dict[str, dict] = {}
+    for v in C.read_jsonl(vfile):
+        verd[v["target"]] = v
+    ref = reference_verified(pop, {k: r["c"] for k, r in recs.items()}, path=reference)
+    acc = {k: (verd.get(k) or {}).get("verdict") == "accepted" for k in recs}
+    gold_ok = [k for k in recs if ref.get(k)]
+    passed = [k for k in gold_ok if acc[k]]
+    classes = Counter(failure_class(verd.get(k), ex.get(k), recs[k]) for k in gold_ok if not acc[k])
+    examples: dict[str, list] = {}
+    for k in gold_ok:
+        if acc[k]:
+            continue
+        cl = failure_class(verd.get(k), ex.get(k), recs[k])
+        if len(examples.setdefault(cl, [])) < 4:
+            v = verd.get(k) or {}
+            examples[cl].append({"target": k, "reason": str(v.get("reason") or "")[:240]})
+    frac = len(passed) / len(gold_ok) if gold_ok else None
+    meta = json.loads(Path(str(vfile) + ".meta.json").read_text("utf-8")) if Path(str(vfile) + ".meta.json").is_file() else {}
+    return {"pop": pop, "cond": cond, "n_targets": len(recs), "reference": REFERENCES[pop],
+            "n_reference_verified": len(gold_ok), "n_pipeline_accepted": sum(acc.values()),
+            "n_accepted_of_reference": len(passed), "acceptance": frac, "threshold": THRESHOLD,
+            "pass": frac is not None and frac >= THRESHOLD,
+            "accepted_not_in_reference": sorted(k for k in recs if acc[k] and not ref.get(k)),
+            "failure_classes": dict(classes.most_common()), "examples": examples,
+            "verdict_counts": meta.get("counts"), "citations": meta.get("citations"),
+            "pins": meta.get("pins"), "wall_s": meta.get("wall_s")}
+
+
+def make_jobs(pop: str, conds: Sequence[str], *, prompts_root: Path = PROMPTS, jobs_root: Path = JOBS,
+              gen_dir: Path | None = None) -> dict[str, Any]:
+    out = {}
+    for cond in conds:
+        recs = list(C.read_jsonl(prompts_root / pop / f"{cond}.jsonl"))
+        gens = synthesize(recs)
+        gd = gen_dir or (jobs_root / ARM / "_generations")
+        gd.mkdir(parents=True, exist_ok=True)
+        gf = gd / f"{pop}-{cond}.jsonl"
+        with open(gf, "w", encoding="utf-8") as fh:
+            for g in gens:
+                fh.write(json.dumps(g, ensure_ascii=False, sort_keys=True) + "\n")
+        out[cond] = TJ.run(prompts_root, [gf], jobs_root, arm=ARM, pops=[pop], conds=[cond])
+    return out
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("cmd", choices=("jobs", "cmds", "read"))
+    ap.add_argument("--pop", required=True)
+    ap.add_argument("--cond", action="append", required=True)
+    ap.add_argument("--prompts", default=str(PROMPTS))
+    ap.add_argument("--jobs-root", default=str(JOBS))
+    ap.add_argument("--jobs", type=int, default=2)
+    ap.add_argument("--reference", default=None, help="override REFERENCES[pop]'s path")
+    a = ap.parse_args(argv)
+    pin = "v5e" if a.pop.startswith("v5e") else "v6b"
+    if a.cmd == "jobs":
+        print(json.dumps(make_jobs(a.pop, a.cond, prompts_root=Path(a.prompts), jobs_root=Path(a.jobs_root)),
+                         indent=1))
+    elif a.cmd == "cmds":
+        for cond in a.cond:
+            print(" ".join(verify_argv(pin, Path(a.jobs_root) / ARM / a.pop / cond, cond, jobs=a.jobs)))
+    else:
+        res = [read(a.pop, cond, jobs_root=Path(a.jobs_root), prompts_root=Path(a.prompts),
+                    reference=a.reference) for cond in a.cond]
+        for r in res:
+            out = Path(a.jobs_root) / ARM / a.pop / f"{r['cond']}.goldpath.json"
+            out.write_text(json.dumps(r, indent=1, sort_keys=True) + "\n", "utf-8")
+        print(json.dumps(res, indent=1))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
