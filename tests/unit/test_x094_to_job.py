@@ -131,3 +131,21 @@ def test_the_gold_path_reply_extracts_back_to_the_gold_in_every_value_form():
         assert (e.reason, e.text, e.name_match) == ("ok", gold, True)
     gens = G.synthesize([_rec(), _rec(pop="v6b_mathlib", pin="v6b", c=9)])
     assert len(gens) == 1 and gens[0]["arm"] == "gold" and gens[0]["draw"] == 0
+
+
+def test_anon_gold_renames_plain_identifier_uses_of_slots_and_round_trips():
+    gold = ":= by\n  refine Completion.induction_on x₂ ?_\n  exact h₀.trans (@continuous_const _ _)\n  simp [_root_.coe_zero]"
+    occs = [{"const": 1, "s": gold.index("Completion"), "e": gold.index(" x₂"), "kind": "ident", "original": True},
+            {"const": 2, "s": gold.index("trans"), "e": gold.index("trans") + 5, "kind": "Lean.Parser.Term.identProj",
+             "original": True},
+            {"const": 3, "s": gold.index("@cont"), "e": gold.index(" _ _"), "kind": "ident", "original": True},
+            {"const": 4, "s": gold.index("_root_"), "e": gold.index("]"), "kind": "ident", "original": True},
+            {"const": 9, "s": 0, "e": 2, "kind": "ident", "original": True}]
+    eta = {1: "η₁", 2: "η₂", 3: "η₃", 4: "η₄"}
+    full = {1: "UniformSpace.Completion.induction_on", 2: "Eq.trans", 3: "continuous_const", 4: "Foo.coe_zero"}
+    text, n, kept = G.anon_gold(gold, occs, eta, full)
+    assert (n, kept) == (2, 2)
+    assert text == ":= by\n  refine η₁ x₂ ?_\n  exact h₀.trans (@η₃ _ _)\n  simp [_root_.coe_zero]"
+    bt = C.back_translate(text, {v: full[k] for k, v in eta.items()})
+    assert bt.source == (":= by\n  refine UniformSpace.Completion.induction_on x₂ ?_\n"
+                         "  exact h₀.trans (@continuous_const _ _)\n  simp [_root_.coe_zero]")

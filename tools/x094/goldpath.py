@@ -92,6 +92,84 @@ def synthesize(records: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
     return out
 
 
+def anon_gold(gold: str, occs: Sequence[Mapping[str, Any]], eta_of: Mapping[int, str],
+              full_of: Mapping[int, str]) -> tuple[str, int, int]:
+    """The gold proof as a model shown ANON's slot names would write it: every ORIGINAL plain-identifier
+    occurrence (`occ` kind `ident`, `Database.proof_refs_of`) of a randomised slot's constant, whose text
+    is a suffix of the constant's name (`Completion.induction_on` for `UniformSpace.Completion.…`;
+    `@` kept), becomes the slot's name. A dot-notation use (`identProj`), a synthetic occurrence or a
+    `_root_.`-spelled one stays as written (the slot's real name is still in BASE, so the citation
+    check admits it). Returns `(text, n_anonymised, n_kept)`."""
+    reps: list[tuple[int, int, str]] = []
+    kept = 0
+    seen: set[tuple[int, int]] = set()
+    for o in occs:
+        c = o.get("const")
+        if c is None or int(c) not in eta_of:
+            continue
+        a, b = int(o["s"]), int(o["e"])
+        if (a, b) in seen:
+            continue
+        seen.add((a, b))
+        txt = gold[a:b]
+        at = txt.startswith("@")
+        comps = (txt[1:] if at else txt).split(".")
+        if o.get("kind") != "ident" or not o.get("original") or full_of[int(c)].split(".")[-len(comps):] != comps:
+            kept += 1
+            continue
+        reps.append((a, b, ("@" if at else "") + eta_of[int(c)]))
+    out = gold
+    for a, b, r in sorted(reps, reverse=True):
+        out = out[:a] + r + out[b:]
+    return out, len(reps), kept
+
+
+def make_anon_jobs(pop: str, *, prompts_root: Path = PROMPTS, jobs_root: Path = JOBS) -> dict[str, Any]:
+    """U-1 for ANON: the gold, anonymised by `anon_gold` from the release's own occurrence records, through
+    the ANON pipeline (`to_job`: extraction, then `contract.back_translate`)."""
+    import re as _re
+
+    from scmd.data.vendor.scmdb_reader import Database
+
+    recs = list(C.read_jsonl(prompts_root / pop / "ANON.jsonl"))
+    pin = json.loads((prompts_root / "pins" / f"{recs[0]['pin']}.json").read_text("utf-8"))
+    rel = Path(pin["read_release"])
+    want = {int(r["c"]) for r in recs}
+    rows: dict[int, dict] = {}
+    pat = _re.compile(r'"c":(\d+)[,}]')
+    with open(rel / "text" / "rows.jsonl", encoding="utf-8") as fh:
+        for line in fh:
+            m = pat.search(line, 0, 400)
+            if m is not None and int(m.group(1)) in want:
+                o = json.loads(line)
+                rows.setdefault(int(o["c"]), o)
+    db = Database(rel)
+    gens, stats = [], Counter()
+    for r in sorted(recs, key=lambda x: (rows[int(x["c"])]["module"], x["target"])):
+        t = rows[int(r["c"])]
+        if t["proof"] != r["gold_proof"]:
+            raise ValueError(f"{r['target']}: the release's proof is not the record's gold")
+        eta_of = {int(b["c"]): b["name"] for b in r["base"] if b["name"] in r["anon_map"]}
+        full_of = {int(b["c"]): r["anon_map"][b["name"]] for b in r["base"] if b["name"] in r["anon_map"]}
+        text, n_anon, n_kept = anon_gold(t["proof"], db.proof_refs_of(t) or [], eta_of, full_of)
+        stats["anonymised"] += n_anon
+        stats["kept"] += n_kept
+        stats["targets_with_anon"] += bool(n_anon)
+        g = synthesize([{**r, "gold_proof": text}])[0]
+        g["meta"] = {"rule": "goldpath.anon_gold over Database.proof_refs_of, then gold_reply",
+                     "n_anonymised": n_anon, "n_kept": n_kept}
+        gens.append(g)
+    gd = jobs_root / ARM / "_generations"
+    gd.mkdir(parents=True, exist_ok=True)
+    gf = gd / f"{pop}-ANON.jsonl"
+    with open(gf, "w", encoding="utf-8") as fh:
+        for g in gens:
+            fh.write(json.dumps(g, ensure_ascii=False, sort_keys=True) + "\n")
+    res = TJ.run(prompts_root, [gf], jobs_root, arm=ARM, pops=[pop], conds=["ANON"])
+    res["anon_gold"] = dict(stats)
+    return res
+
+
 def verify_argv(pin: str, job: Path, cond: str, *, jobs: int = 2, python: str = sys.executable) -> list[str]:
     """`v5e-verify` on one job at the pin's oracle, the condition's citation rule, mathlib-family caps
     (`FAMILY_CAPS`; a P2M job is refused here: it needs 64 GB workers on a quiet node1)."""
@@ -209,8 +287,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     a = ap.parse_args(argv)
     pin = "v5e" if a.pop.startswith("v5e") else "v6b"
     if a.cmd == "jobs":
-        print(json.dumps(make_jobs(a.pop, a.cond, prompts_root=Path(a.prompts), jobs_root=Path(a.jobs_root)),
-                         indent=1))
+        res = make_jobs(a.pop, [c for c in a.cond if c != "ANON"], prompts_root=Path(a.prompts),
+                        jobs_root=Path(a.jobs_root))
+        if "ANON" in a.cond:
+            res["ANON"] = make_anon_jobs(a.pop, prompts_root=Path(a.prompts), jobs_root=Path(a.jobs_root))
+        print(json.dumps(res, indent=1))
     elif a.cmd == "cmds":
         for cond in a.cond:
             print(" ".join(verify_argv(pin, Path(a.jobs_root) / ARM / a.pop / cond, cond, jobs=a.jobs)))
