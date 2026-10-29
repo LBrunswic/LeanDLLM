@@ -614,6 +614,8 @@ def build_pin(pin: str, out_root: Path, *, pops: Sequence[str] | None = None,
                           statement=st["text"], gold_proof=t["proof"], strata=stv)
             # amendment 2: OPEN shows the file's own earlier source (the raw text, never the blanked one)
             fp, trunc = file_prefix(m["src"], header_end(bsrc), int(d["s"]))
+            if not int(d["s"]) <= int(did[0]):          # the cut precedes the declaration's own name
+                raise ExportError(f"{pop}/{k}: decl start {d['s']} after its declId {did[0]}")
             conds = ["OPEN", "BASE"] + (["ANON"] if pop in HEADLINE else [])
             for cond in conds:
                 if cond == "ANON" and all(b["handle"] < 0 for b in base):
@@ -631,6 +633,12 @@ def build_pin(pin: str, out_root: Path, *, pops: Sequence[str] | None = None,
                             stats[pop][key] += 1
                     if lk["leak"]:
                         leaks[pop].append([k, {kk: vv for kk, vv in lk.items() if vv}])
+                    # the in-file context as a stratum (R-4): never in the prompt_id
+                    r["strata"]["prefix"] = {
+                        "chars": len(fp), "truncated": trunc,
+                        "same_name_decl": lk["decl_in_render"], "name_assign": lk["name_assign"],
+                        "same_proof_text": lk["source_value_in_render"] or (lk["gold_in_render"] and not lk["gold_trivial"]),
+                        "flagged": lk["leak"]}
                     stats[pop]["prefix_truncated"] += trunc
                     stats[pop]["prefix_empty"] += not fp
                     stats[pop]["prefix_has_fence"] += "```" in fp
@@ -751,6 +759,31 @@ def overlap_report(v5: Sequence[Mapping[str, Any]], v6: Sequence[Mapping[str, An
             "differing_fields": dict(diff.most_common())}
 
 
+def leakcheck(out_root: Path) -> dict[str, Any]:
+    """`leak_check` over every exported OPEN record's render (no release needed), per population, with the
+    flagged targets. REPORT-ONLY. The target's OWN command cannot be shown: the prefix is `src[header_end :
+    s]` and the command occupies `[s, e)`. So a flagged `decl_in_render` is a NAMESAKE declared earlier in
+    another namespace (`GrpCat.isZero_iff_subsingleton` before `CommGrpCat.…`), a `name_assign` a
+    same-named structure field (`inv_mem := …`), and a non-trivial gold in the render an earlier sibling's
+    identical proof — in-file context the verifier also has, recorded per record as `strata.prefix`."""
+    out: dict[str, Any] = {}
+    for f in sorted(out_root.glob("*/OPEN.jsonl")):
+        pop = f.parent.name
+        cnt: Counter = Counter()
+        hits = []
+        for r in C.read_jsonl(f):
+            lk = leak_check(r)
+            cnt["n"] += 1
+            cnt["truncated"] += bool(r.get("file_prefix_truncated"))
+            for k, v in lk.items():
+                if v and k not in ("gold_trivial",):
+                    cnt[k + ("_trivial" if k == "gold_in_render" and lk["gold_trivial"] else "")] += 1
+            if lk["leak"]:
+                hits.append([r["target"], [k for k, v in lk.items() if v and k != "leak"]])
+        out[pop] = {**dict(sorted(cnt.items())), "hits": hits}
+    return out
+
+
 def _first_draws(path: str | Path) -> Iterable[dict]:
     """The draw-0 records of a (possibly large, tree-carrying) draws.jsonl: a line is parsed only when it
     names draw 0 (sorted keys: `"draw": 0,` precedes `slot_consts`)."""
@@ -794,6 +827,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     s = sub.add_parser("sets")
     s.add_argument("--out", default=str(OUT_ROOT))
     s.add_argument("--prereg", default=str(REPO / "tests" / "fixtures" / "x094_prereg.json"))
+    lc = sub.add_parser("leakcheck", help="amendment 2: leak_check over the exported OPEN records' renders")
+    lc.add_argument("--out", default=str(OUT_ROOT))
     i = sub.add_parser("identity")
     i.add_argument("--out", default=str(OUT_ROOT))
     i.add_argument("--ref", action="append", default=[], help="POP=draws.jsonl (records with slot_consts)")
@@ -803,6 +838,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         man = build_pin(a.pin, Path(a.out), pops=[x for x in a.pops.split(",") if x] or None,
                         limit=a.limit or None)
         print(json.dumps({k: man[k] for k in ("pin", "populations", "stats", "wall_s")}, indent=1))
+    elif a.cmd == "leakcheck":
+        res = leakcheck(Path(a.out))
+        Path(a.out, "leakcheck.json").write_text(json.dumps(res, indent=1, ensure_ascii=False) + "\n", "utf-8")
+        print(json.dumps({p: {k: v for k, v in r.items() if k != "hits"} for p, r in res.items()}, indent=1))
+        return 0
     elif a.cmd == "sets":
         res = build_sets(Path(a.out), json.loads(Path(a.prereg).read_text("utf-8")))
         print(json.dumps(res, indent=1))
