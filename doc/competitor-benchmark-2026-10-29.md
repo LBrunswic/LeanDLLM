@@ -10,8 +10,9 @@ sonnet, open weight provers"*. The test sets are v5e (test1000 and its 881-targe
 
 There are two register rows:
 - **X-094**: the floor, LeanHammer and the open-weight provers. It runs on our own hardware.
-- **X-095**: the Claude API arms. This is a separable block with its own cost line, and it needs the
-  maintainer's approval to send test-set text to an external API.
+- **X-095**: the Claude arms, run with `claude -p` on node1's two Max subscriptions (the maintainer's route,
+  2026-10-29). This is a separable block with its own load line. Before the first test-set call, the maintainer
+  confirms the account assignment and the accounts' data settings (D1).
 
 It extends X-022 (*"Off-the-shelf reference arms"*, dead since 2026-09-15). §9 lists what is reused from it and
 what is not repeated.
@@ -84,7 +85,7 @@ And how does that compare with SCMD's reference checkpoints on the same targets 
   that must search the library? This is how [S43f] already scores v5e.
 - **BASE** (statement plus the exact premise list SCMD was shown, citation check on): with the same information,
   does a 47M model trained on *selection and arrangement over a presented set* (C1) compete with provers that
-  are 40–170× larger, or with frontier API models? This is C1 stated as a benchmark.
+  are 40–170× larger, or with frontier Claude models? This is C1 stated as a benchmark.
 
 **Mechanism behind the expected sign.**
 - Under OPEN, the competitors' scale and mathlib exposure should dominate on mathlib. SCMD's BASE is its one
@@ -233,7 +234,8 @@ worth to a competitor (R1). It is not in the main matrix.
      - Deterministic arms (floor, hammer) are n = 1. Their single score is their pass@any, read as "budget =
        wall time", never as pass@k.
    - **B3 cost recorded, not matched.**
-     - Every arm records GPU-hours with card class, CPU-hours (verify and hammer), and dollars (API).
+     - Every arm records GPU-hours with card class, CPU-hours (verify and hammer), and for the Claude arms the notional dollars and
+       wall-hours they draw on the subscriptions.
      - Each population gets a pass@k-vs-cost curve.
      - The compute ratio between a 47M diffusion model and a 4–8B chain-of-thought prover is 10³–10⁴. A
        matched-compute read would give SCMD thousands of draws per target, so none is claimed.
@@ -245,7 +247,7 @@ worth to a competitor (R1). It is not in the main matrix.
    - **B5 sampling.**
      - Authors' published settings where they exist: Kimina T 0.6 / top-p 0.95. Otherwise T 1.0 / top-p 0.95,
        recorded (UNVERIFIED as the authors' own).
-     - Claude 5.5 models reject sampling parameters, so `output_config.effort = "medium"` is set explicitly on
+     - The Claude 5.5 models take no sampling parameters, so `--effort medium` is set explicitly on
        all three.
 
 ---
@@ -347,7 +349,7 @@ worth to a competitor (R1). It is not in the main matrix.
   generation. BFS's headline also uses a closed Gemini planner.
 - OProver-8B: Lean-in-the-loop with a retrieval store. It is the only premise-conditioned comparator in the field,
   and a natural later arm for BASE.
-- Leanstral 1.5: a 119B agent. Its free API is an external API, the same category as X-095.
+- Leanstral 1.5: a 119B agent. Its free API is a third-party external API, not covered by X-095's route.
 - Leanabell-V2: weights UNVERIFIED.
 
 **Card class and precision [d].**
@@ -382,77 +384,112 @@ worth to a competitor (R1). It is not in the main matrix.
 
 **Toolchain drift is not repaired** (fairness: one verifier for all). It is tagged (§4.5) and reported per arm.
 
-### 5.4 Claude API arms (X-095, separable, NOT APPROVED)
+### 5.4 Claude arms via `claude -p` on node1's two Max subscriptions (X-095, separable)
 
-**Approval.** The maintainer has **not** approved sending test-set text to an external API. Nothing here runs
-until he approves:
-- (a) the data egress, separately for the public slices (mathlib, Init/Std) and for p2m / ns_euler. Those are ports
-  first committed in September 2026, and whether their upstream is public is UNVERIFIED;
-- (b) a spend cap.
+**Route.** The maintainer, 2026-10-29: *"For claude you can use `claude -p` leveraging the subscription. There is
+another configuration you can leverage as well (both on node1)."* Measured on node1 that day [m]:
+- **Two logged-in configurations**, both `subscriptionType: max`, `authMethod: claude.ai`, on Claude Code 2.1.302
+  (`~/.local/bin/claude`):
+  - **default**: `CLAUDE_CONFIG_DIR` unset, which reads `~/.claude` and `~/.claude.json`;
+  - **main**: `CLAUDE_CONFIG_DIR=~/.claude-main`.
+- So there is no API key, no SDK, no Batch API and no per-token bill. **The constraint is the subscriptions' usage
+  limits.**
 
-The cloud premise selector of §5.2 falls under the same rule.
+**The call: one sample per process.** A probe made 3 calls [m] on a toy `Nat` statement that is not test data:
 
-**Models** (claude-api reference, cached 2026-10-06):
+```
+cd <an empty directory outside /home/maxbrain>    # CLAUDE.md discovery walks up from cwd; /home/maxbrain/CLAUDE.md exists
+env -u CLAUDE_CONFIG_DIR                          # the default account; or CLAUDE_CONFIG_DIR=$HOME/.claude-main
+claude -p "<prompt>" --model {haiku|sonnet|opus} --effort medium \
+  --system-prompt "<the benchmark's system prompt>" --tools "" --strict-mcp-config \
+  --disable-slash-commands --setting-sources "" --no-session-persistence --output-format json
+```
 
-| arm | model id | $/MTok in / out | Batch API |
-|---|---|---|---|
-| **Hk** | `claude-haiku-5-5` | 0.10 / 0.50 (prompt ≤ 100K) | −50% |
-| **Sn** | `claude-sonnet-5-5` | 2.00 / 10.00 | −50% |
-| **Op** | `claude-opus-5-5` | 4.00 / 20.00 | −50% |
+- **`--system-prompt` replaces Claude Code's own.** With tools off and no settings, the probe's whole input was 606
+  to 631 tokens (cache creation 604 / 626 / 629, plus 2 uncached) [m]. No CLAUDE.md, memory or tool schema reaches
+  the model.
+- **`--model` is always explicit.** The default configuration's `settings.json` pins `claude-haiku-4-5-20251001`.
+  - Aliases resolved [m]: `haiku` → `claude-haiku-5-5`, `opus` → `claude-opus-5-5`. `sonnet` →
+    `claude-sonnet-5-5` is confirmed by the pilot.
+  - The JSON's `modelUsage` key records the model that served each sample, and U-4 checks it. A sample served by
+    any other model is refused, not counted.
+  - No `--fallback-model`: a fallback's sample would contaminate the arm.
+- **Recorded per sample:**
+  - `result` (the reply), `stop_reason`, `is_error`, `api_error_status`, `safety_stops`;
+  - `usage`: input, cache and output tokens;
+  - `duration_ms` and `duration_api_ms`;
+  - `total_cost_usd`: notional, priced at API rates. It measures load; it is not a bill.
+- **Latency [m]:** 3.8–4.8 s wall per toy call, of which 1.4–1.8 s is API time. The rest, ≈ 2.5 s, is CLI
+  start-up. On real targets API time dominates.
+- **Settings:**
+  - Sampling parameters are not exposed, and the 5.5 models reject them anyway.
+  - Adaptive thinking is on. Effort is `medium` on all three models.
+  - The output cap is the CLI's own. `CLAUDE_CODE_MAX_OUTPUT_TOKENS=32000` is set; that this knob exists on 2.1.302
+    is UNVERIFIED, and the pilot checks it is honoured (B4).
+  - `stop_reason = refusal`, or a non-empty `safety_stops`, is a failed sample and is counted.
 
-**Settings:**
-- Adaptive thinking is always on: `budget_tokens` and `disabled` are 400s on Opus 5.5; thinking tokens are billed
-  as output.
-- `output_config.effort = "medium"` is set explicitly. It is the Opus and Haiku default; Sonnet's default is
-  `high`, so the setting matters there.
-- Sampling parameters are rejected, so diversity is the model's default stochasticity.
-- One request returns one sample: there is no `n`. So n samples are n requests.
-- **No `fallbacks`**: a sample served by another model would contaminate the arm. They are also rejected on
-  Batches.
-- `stop_reason = refusal` is a failed sample, counted and reported.
-- `max_tokens` 32,000 (B4 applies).
-- Message Batches: ≤ 100,000 requests per batch, most finished within 1 h, 24 h maximum.
-- Prompt caching is not counted on: batch cache hits are best-effort.
+**Two caveats the route adds.**
+1. **The fleet shares these subscriptions.**
+   - `~/.claude-main` carries this session, the orchestrator and the integrator. The default configuration carries
+     the science session.
+   - Benchmark load draws on the same 5-hour and weekly limits that have stopped fleet agents before. WP-L's agent
+     was cut by a weekly limit on 2026-10-23.
+   - So the driver caps concurrency per account. It starts at 4 and is raised only on the pilot's evidence.
+   - It stops an account's queue at the first rate-limit signal (`api_error_status` 429, or a usage-limit message)
+     and resumes after the window.
+   - It prefers off-hours.
+   - Which account carries which arm is the maintainer's call (D1).
+2. **Consumer-plan data settings.**
+   - These are consumer (Max) accounts, not API accounts. On consumer plans, whether conversations may be used to
+     train models is an account privacy setting.
+   - If it is on, the test statements could enter a future model's training data and contaminate every later
+     evaluation on these sets. For p2m / ns_euler that may include unpublished text.
+   - The maintainer checks the setting on both accounts before the first test-set call (D1).
 
-**Prompt:**
+**Prompt.**
 - System: the task (Lean 4 at the stated toolchain, mathlib), the condition's rule ("use any lemma" or "use only
-  the listed premises, plus tactics"), and the output contract: one fenced `lean` block holding the theorem with
-  its complete proof, no `sorry`.
+  the listed premises, plus tactics"), and the output contract: one fenced `lean` block holding the theorem with its
+  complete proof, no `sorry`.
 - User: the context, the statement and, under BASE, the premise list. All of this is identical to the open-weight
   arms' content.
 
-**Volumes and cost [d].** The formulas, with assumed means:
-- Characters to tokens at 3.0 characters per token for Lean text. UNVERIFIED; Haiku 5.5's tokenizer counts ~1.3×
-  more.
-- **OPEN input ≈ 850 tokens**: ~600 system + context and statement. The statement is a 226 / 507 median / p90
-  characters [m].
-- **BASE input ≈ 3,050 tokens**: plus the BASE block at a mean of ≈ 6,500 characters, against a 5,195 median /
-  11,746 p90 on v5e and a 5,939 median on v6b mathlib [m].
-- **Output G is the unknown** that dominates. Assume 3,000 tokens (thinking plus proof) and read the 1k / 10k
-  columns for the range.
+**Volumes and load [d].**
 
-| arm | scope · n | samples | $ at G = 1k | **$ at G = 3k** | $ at G = 10k |
-|---|---|---|---|---|---|
-| Hk | all populations, OPEN + BASE · 40 | 376,120 | 133 | **320** | 979 |
-| Sn | headline set H, OPEN + BASE · 10 | 31,290 | 225 | **539** | 1,634 |
-| Op | headline set H, OPEN + BASE · 10 | 31,290 | 452 | **1,078** | 3,268 |
-| **total** | | 438,700 | **~810** | **~1,940** | **~5,880** |
+| arm | account (proposed, D1) | scope · n | calls | notional $ at G = 1k / **3k** / 10k |
+|---|---|---|---|---|
+| Hk | default | all populations, OPEN + BASE · 40 | 376,120 | 133 / **320** / 979 |
+| Sn | main | headline set H, OPEN + BASE · 10 | 31,290 | 225 / **539** / 1,634 |
+| Op | default | headline set H, OPEN + BASE · 10 | 31,290 | 452 / **1,078** / 3,268 |
 
-- Hk's sample count: OPEN (1,168 + 3,137) × 40 = 172,200, plus BASE (1,961 + 3,137) × 40 = 203,920.
+- Hk's calls: OPEN (1,168 + 3,137) × 40 = 172,200, plus BASE (1,961 + 3,137) × 40 = 203,920.
 - Sn and Op: OPEN 1,168 × 10 = 11,680, plus BASE 1,961 × 10 = 19,610.
-- **Pilot**: 50 prompts × 4 draws × 2 conditions × 3 models = 1,200 requests, ≈ $40 at G = 3k, at most ≈ $130 at
-  G = 10k (standard prices, no batch). It measures G and refusals before any main batch is priced.
+- **Notional dollars** are API list prices on the assumptions below. They size the load against the limits; nobody
+  is billed.
+  - 3.0 characters per token for Lean text (UNVERIFIED).
+  - OPEN input ≈ 850 tokens: the measured ~600-token system prompt plus context and statement. Statements are 226 /
+    507 characters median / p90 [m].
+  - BASE input ≈ 3,050 tokens: adds a BASE block of ≈ 6,500 characters on average, against a 5,195 median / 11,746
+    p90 on v5e and a 5,939 median on v6b mathlib [m].
+  - Output G (thinking plus proof) is the dominant unknown.
+- **Wall time** is calls × (API time + ≈ 2.5 s CLI) ÷ concurrency.
+  - Hk: at ~6 s per call and 4 calls in flight on each of two accounts, ≈ 376,120 × 6 / 8 ≈ 78 h.
+  - Sn and Op: at an assumed 30–60 s per call (UNVERIFIED), ≈ 33–65 h each.
+- **The arms are sized by the subscriptions, not by money.**
+- **Pre-registered scope rule:** if the pilot projects more than 72 h wall for Hk at the measured safe concurrency,
+  Hk's scope drops to the headline set (125,160 calls). The decision is made and recorded before the main run.
+- **Pilot:** 50 prompts × 4 draws × 2 conditions × 3 models = 1,200 calls. That is ≈ 1 h at concurrency 8 and
+  ≈ $40–130 notional. It measures G, latency, the safe concurrency, the rate-limit behaviour, the output cap and
+  `sonnet`'s alias.
 
 **Leakage.**
 - Mathlib, Lean core and their GitHub history are in public training data. Each model's training-data cutoff is
-  pre-registered from its model card at approval time (UNVERIFIED here).
+  pre-registered from its model card before the main run (UNVERIFIED here).
 - The dated stratum (§6) is the read.
 - A verbatim-gold rate (accepted proofs whose normalised text equals the gold proof) is reported as a memorisation
   indicator.
 
-**Infrastructure.**
-- No `anthropic` SDK in any conda env; `ANTHROPIC_API_KEY` is not set on node1 [m].
-- A new env and a key are part of WP-X5.
+**Infrastructure.** Claude Code 2.1.302 is already on node1; nothing to install. The driver is WP-X5, run on
+node1's CPU. Each call is one short-lived CLI process of ~0.2–0.3 GB.
 
 ---
 
@@ -490,7 +527,7 @@ The cloud premise selector of §5.2 falls under the same rule.
   - extraction rate, truncation rate, mean generated tokens;
   - the toolchain-drift share of failures;
   - closed-but-`refused_citation` share (BASE);
-  - API refusal rate;
+  - Claude refusal rate;
   - verbatim-gold rate;
   - hammer's "Try this" outcome.
 
@@ -512,7 +549,8 @@ The cloud premise selector of §5.2 falls under the same rule.
 - **U-5 draw count.** More than 1% of targets below the registered n leaves that arm unread at that k.
 - **U-6 BASE identity.** Under BASE, the presented list must equal SCMD's (the `dump_identity` check). If not,
   the BASE rows are unread.
-- **U-7 API errors.** If more than 5% of an arm's requests fail other than by refusal or `max_tokens`, the failed
+- **U-7 Claude call errors.** Rate-limit stops are resumed and not counted. If more than 5% of an arm's calls
+  fail other than by refusal or the output cap, the failed
   items are resubmitted before reading. Refusals are failures and are counted.
 
 ### Not claimed
@@ -533,7 +571,7 @@ The cloud premise selector of §5.2 falls under the same rule.
 | **X2** job writer + scorer | generations → `draws.jsonl` + manifest (`slot_consts`, `core` under BASE); scorer: per-target `[n, c]`, pass@k, paired and module-cluster bootstrap, strata, R-5 diagnostics | `v5e_score.join`, `passk`, `contract.py`; X-022 `to_candidates.py`, `score.py` | 1 day | V6b specialist |
 | **X3** vLLM sampler | per-model templates (§5.3), resumable per-target shards, token and truncation accounting, manifest (U-4), **always wrapped in `tools/run_until.py`** (it kills the process group: `start_new_session` + `killpg`, `run_until.py:115-156`) | X-022 `sample_vllm.py`; env `scmd-hf` | 1–1.5 days | V6b specialist |
 | **X4** LeanHammer | workspace copies at both pins with `require Hammer @ v4.34.0 / v4.33.0`; scmd-bench oracle `--extra-imports`, per-request limit, "Try this" capture; self-hosted premise server or SInE; U-3 controls; `FORBIDDEN_TOKENS += hammer, duper, smt, auto` for SCMD's own verification (no new constant-tactic floor) | — | 3–5 days | scmd-bench session + V6b specialist |
-| **X5** API client (X-095) | `tools/bench/claude_batch.py`: Batch API, three model ids, effort medium, no fallbacks, usage and stop_reason logged, `custom_id = pop/cond/target/draw`, resumable; new env with the `anthropic` SDK; key | — | 1 day | after approval only |
+| **X5** `claude -p` driver (X-095) | `tools/bench/claude_cli.py`: one CLI process per sample with §5.4's flags, from an empty cwd outside `/home/maxbrain`; per-account concurrency cap; stop at the first rate-limit signal and resume after the window; records `modelUsage`, usage, `stop_reason`, `safety_stops`, `api_error_status`; resumable by `pop/cond/target/draw`; always under `tools/run_until.py` | the probe in §5.4 | 0.5–1 day | V6b specialist; runs only after D1 |
 | **X6** dating | `tools/bench/date_targets.py` (§6) | — | 0.5 day + 1–3 CPU-h | V6b specialist |
 
 **Inert-first does not apply.** Nothing here touches training or a gated path: the verifier and scorer are reused
@@ -575,6 +613,8 @@ as they are. The one oracle change (X4) is controlled by U-3 and never applies t
 - **third's 2 × 5080:** free, for Kim-1.7 / Pyth-4 once a vLLM env exists (D7).
 - **top's 2 × 5080:** A0/A1 until ≈ 5–7 Nov.
 - **CPU:** verification and LeanHammer on node1, or GCP `lean8`.
+- **Claude arms:** node1's CPU runs the `claude -p` driver (light). The binding limits are the two Max
+  subscriptions' 5-hour and weekly windows, shared with the fleet's sessions (§5.4).
 
 **Queue shape**, applying every X-022 lesson (that campaign lost 50 of 55 jobs to one timeout):
 - **One queue per (host, arm)**, and **no `after` across arms.** X-022 chained training behind a zero-shot draw.
@@ -596,10 +636,12 @@ queues are the pilot's, emitted when X1–X3 land.
 
 ## 10. Decisions for the maintainer
 
-- **D1. API block (X-095).**
-  - Approve sending test-set text to the Anthropic API: (a) mathlib / Init / Std; (b) p2m / ns_euler.
-  - Set a spend cap: estimate ≈ $1.9k at G = 3k, range ≈ $0.8k–5.9k; pilot ≤ $130.
-  - Provide a key.
+- **D1. Claude block (X-095), via `claude -p`.**
+  - The route is decided (2026-10-29).
+  - Still to confirm: which account carries which arm (proposed: Hk and Op on the default account, Sn on main), and
+    the per-account concurrency ceiling.
+  - Check, on both accounts, the consumer privacy setting on whether conversations may be used for model training.
+  - Confirm whether p2m / ns_euler text may be sent at all.
 - **D2. GPU card-days for Round 1.**
   - ≈ 9.2 4090-days [d].
   - Whether Pyth-4 / Goe-8 also run BASE (≈ +8.8 days), or keep the pre-registered pilot rule (mean G ≤ 8K).

@@ -346,7 +346,9 @@
    ],
    "scope": "all populations",
    "api": true,
-   "samples": 376120
+   "samples": 376120,
+   "account_proposed": "default",
+   "alias": "haiku"
   },
   {
    "id": "Sn",
@@ -363,7 +365,9 @@
    ],
    "scope": "headline set",
    "api": true,
-   "samples": 31290
+   "samples": 31290,
+   "account_proposed": "main",
+   "alias": "sonnet"
   },
   {
    "id": "Op",
@@ -380,32 +384,65 @@
    ],
    "scope": "headline set",
    "api": true,
-   "samples": 31290
+   "samples": 31290,
+   "account_proposed": "default",
+   "alias": "opus"
   }
  ],
  "api_block": {
   "row": "X-095",
+  "route": "claude -p (Claude Code 2.1.302) on node1's two Max subscriptions — the maintainer, 2026-10-29",
+  "accounts": {
+   "default": "CLAUDE_CONFIG_DIR unset (~/.claude + ~/.claude.json)",
+   "main": "CLAUDE_CONFIG_DIR=~/.claude-main"
+  },
   "requires_maintainer_approval": true,
   "approved": false,
   "approval_needed": [
-   "data egress: mathlib/Init/Std",
-   "data egress: p2m/ns_euler",
-   "spend cap",
-   "API key"
+   "account assignment per arm and per-account concurrency ceiling",
+   "both accounts' consumer privacy setting on training use checked",
+   "whether p2m/ns_euler text may be sent"
   ],
   "settings": {
+   "call": "claude -p <prompt> --model {haiku|sonnet|opus} --effort medium --system-prompt <benchmark system prompt> --tools \"\" --strict-mcp-config --disable-slash-commands --setting-sources \"\" --no-session-persistence --output-format json",
+   "cwd": "an empty directory outside /home/maxbrain (CLAUDE.md discovery)",
+   "model": "always explicit; served model checked from modelUsage (U-4)",
    "effort": "medium",
    "thinking": "adaptive (always on)",
    "fallbacks": "none",
-   "max_tokens": 32000,
-   "transport": "Message Batches"
+   "max_output_tokens": "CLAUDE_CODE_MAX_OUTPUT_TOKENS=32000 (honouring checked in the pilot)",
+   "concurrency": "start 4 per account; raise only on pilot evidence; stop an account at its first rate-limit signal"
   },
-  "cost_usd_derived": {
+  "probe_2026_10_29": {
+   "calls": 3,
+   "statement": "toy `Nat` add_comm, not test data",
+   "input_tokens": [
+    631,
+    628,
+    606
+   ],
+   "models_served": {
+    "haiku": "claude-haiku-5-5",
+    "opus": "claude-opus-5-5"
+   },
+   "wall_s": [
+    4.1,
+    3.8,
+    4.8
+   ],
+   "api_s": [
+    1.8,
+    1.4,
+    1.8
+   ]
+  },
+  "load_notional_usd_derived": {
    "G_1k": 810,
    "G_3k": 1940,
    "G_10k": 5880,
-   "pilot_max": 130
-  }
+   "pilot": "40-130"
+  },
+  "hk_scope_rule": "if the pilot projects > 72 h wall for Hk at the measured safe concurrency, Hk's scope drops to the headline set (125,160 calls), decided and recorded before the main run"
  },
  "pilot": {
   "prompts": 50,
@@ -454,7 +491,7 @@
   "best achievable configuration of any model"
  ],
  "decisions_open": [
-  "D1 API approval, egress scope, spend cap, key",
+  "D1 Claude block: account assignment, concurrency ceiling, consumer privacy setting on both accounts, p2m/ns_euler egress",
   "D2 GPU card-days and BASE for Pyth-4/Goe-8",
   "D3 LeanHammer build owner and premise selector",
   "D4 ANON diagnostic",
