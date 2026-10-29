@@ -7,6 +7,11 @@ re-run the seventeenth edition's `Verify` commands** — its 42 open findings st
 are not re-verified here; the P16 lineage touched none of their subjects. It audits the corpus_v5 work
 only: the four gate blocks, the FLT build, the P2M extraction and its provenance.
 
+> **2026-10-29 — not re-audited since this edition.** The standing below still agrees with the
+> findings table (`scmd.pm.registers.findings()`: 133 · 88 closed · 45 open). No edition has audited
+> the corpus_v5c–v5e and v6 work (S43c–S50), which reached `main` with the `v6/gen1` merge of that
+> date; the next `stage-audit` pass owes it.
+
 **Standing: 133 findings · 88 closed · 45 open · 0 in flight** (as published; WR-126, WR-127, WR-129 and
 WR-130 closed by the working thread on 2026-09-20; WR-131 and WR-132 were filed by it from the first
 full corpus_v5 build, 2026-09-20 13:20Z — see their sections). Nothing is filed BLOCKER. **Four

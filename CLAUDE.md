@@ -10,6 +10,14 @@ carries the rescue.
 
 ## What this project is
 
+**Current state — 2026-10-29. Start with `README.md` (orientation, repo map, rules) and `RESULTS.md`
+(what has been measured, with sources).** The paragraphs below are kept in the order they were
+written and are history from the first `Current state` onward. In one breath: R4 was retired on
+2026-08-11 and verified pass@32 is the standard; the corpus is now a certified database built by
+scmd-bench and trained through a view (v5e, then v6a/v6b); the v6 generation-1 arms A0/A1 train
+since 2026-10-28; and `main` integrates `v6/gen1` since 2026-10-29. Live placement is in
+`doc/orchestrator-deck.md`; the experiment register is `plan/EXPERIMENTS.md`.
+
 **SCMD** (Set-Conditioned Masked Diffusion) is a proposed from-scratch, Lean-in/Lean-out masked
 diffusion prover. Input: a `TARGET` Lean statement plus `BASE`, a list of premise statements carrying a
 **sufficiency guarantee** (a proof of `TARGET` exists using only `BASE` + a frozen ambient theory `A`).

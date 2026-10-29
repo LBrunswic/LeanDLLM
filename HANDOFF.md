@@ -1,5 +1,9 @@
 # HANDOFF — starting work on SCMD
 
+> **2026-10-29: read `README.md` and `RESULTS.md` first.** This file is the August hand-over, kept
+> for its hardware, setup and data-location detail; its branch table (§2) predates `main`
+> integrating `v6/gen1` on that date.
+
 Written 2026-08-09 for a second maintainer joining the project. It is an orientation document, not
 an authority: where it disagrees with `config/gates.toml`, `reports/SCOREBOARD.md` or a
 `reports/*.json`, **those win** and this file is stale. `plan/plan.md` carries the full authority

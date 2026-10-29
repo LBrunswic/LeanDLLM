@@ -513,7 +513,9 @@ span_text_exact_frac = 1.0        # zero tolerance: the REPL is its own oracle h
 # |   |       |                        |                     |          | metric then the winner;   |
 # |   |       |                        |                     |          | retention kept 1-16 and   |
 # |   |       |                        |                     |          | 85-100, so 70 is absent   |
-# | 35| S38   | [S38] + [S38.thresholds]| (absent) -> full   | RETRO-   | THE ATTRIBUTION CAMPAIGN, |
+#  (35b: committed as row 35 on 2026-09-12 at 98c3530, a day after [S40]'s row 35 at a57b88e;
+#   relabelled 35b on 2026-10-29 so each row number is unique. Nothing else in either row moved.)
+# |35b| S38   | [S38] + [S38.thresholds]| (absent) -> full   | RETRO-   | THE ATTRIBUTION CAMPAIGN, |
 # |   |       | — the §9 ablations     | (4 validity bounds, | SPECTIVE | and the row says so: the  |
 # |   |       | against a trained      | 0 result bounds)    | — the    | campaigns ran 2026-09-08  |
 # |   |       | model, and the |BASE|  |                     | runs are | to 09-10 and the stanza   |
