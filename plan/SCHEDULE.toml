@@ -18,10 +18,10 @@
 # Times are UTC ISO-8601. `basis` is mandatory: measured / sibling / design estimate / derived.
 
 [meta]
-generated_at = "2026-10-30T00:40:00Z"
+generated_at = "2026-10-30T12:40:00Z"
 horizon_start = "2026-10-30T00:00:00Z"
-horizon_end   = "2026-11-08T12:00:00Z"
-now           = "2026-10-30T00:40:00Z"
+horizon_end   = "2026-11-09T00:00:00Z"
+now           = "2026-10-30T12:40:00Z"
 
 [[campaign]]
 key = "treetrain"
@@ -138,8 +138,8 @@ exp = "X-090"
 what = "2026-10-29-node1-stageb-vb2-rerun (5df9d25 + cb60b57), same chain, after X-093's smoke"
 state = "committed"
 start = "2026-10-29T16:43:00Z"
-end   = "2026-10-30T09:15:00Z"
-basis = "measured: kcap16 ok 19:40Z, kcap8 ok 00:26Z; kfill128 subset 517 min from 00:26Z"
+end   = "2026-10-30T08:14:00Z"
+basis = "measured: kcap16 ok 19:40Z, kcap8 ok 00:26Z, kfill128 subset + its verify ok by 08:14Z"
 
 [[block]]
 lane = "ws-rtx4090:0"
@@ -150,7 +150,7 @@ what = "2026-10-29-ws4090-flatvar-draws (88e0016, frozen 6c5e448), launched 03:2
 state = "running"
 start = "2026-10-29T03:21:00Z"
 end   = "2026-11-03T12:00:00Z"
-basis = "measured: X-074 s2 draws 0.56 s/cand (08:55Z-12:37Z); flat jobs 0.428 s/cand (X-066's K7 draws on this card) — ~4.9 card-days total"
+basis = "X-074 s2 done + verified (rc 0, 02:15Z); s1 at 91,357/160,000 (12:37Z); measured: X-074 s2 draws 0.56 s/cand (08:55Z-12:37Z); flat jobs 0.428 s/cand (X-066's K7 draws on this card) — ~4.9 card-days total"
 
 
 [[gap]]
@@ -158,21 +158,10 @@ lane = "hyperlolipop:0"
 start = "2026-10-27T00:00:00Z"
 why = "the maintainer's workstation (idle); not given sustained GPU work (it powers off under load)"
 
-[[block]]
-lane = "node1:0"
-campaign = "stageb"
-job = "X-094 competitor-benchmark GPU pilots (open-weight provers; 50 prompts x 4 draws per condition)"
-exp = "X-094"
-what = "orch-x094-gpu-pilot-chain.sh reads /data/scmd/pm/x094-gpu-pilot-queues.txt at fire time: the V6b specialist's amendment-2 re-cut if it lands, else BASE-only fallbacks (DSP-nc, Kim-1_7, DSP-cot)"
-state = "committed"
-start = "2026-10-30T09:15:00Z"
-end   = "2026-10-30T14:45:00Z"
-basis = "design ceilings: 23 + 47 + 73 + 77 + 110 min (the pilot measures the real rates)"
-
 [[gap]]
 lane = "node1:0"
-start = "2026-10-30T14:45:00Z"
-why = "after the X-094 pilots: X-094 main round (~9.4 4090-days across cards) and/or X-093's full run (~2 card-days, needs a decision: its session is gone and its smoke-eval failed on a flag)"
+start = "2026-11-01T17:30:00Z"
+why = "after the X-094 pilots: X-094 main round (~9.4 4090-days) and the held Hammer groups 3-4 (~105 h CPU, need a quiet node1)"
 
 [[gap]]
 lane = "ws-rtx4090:0"
@@ -187,8 +176,8 @@ exp = "X-081"
 what = "queue 414b12e (pilot40m-v6-none-s1), launched 15:00Z from 9c06fc4, stopped at step 8,282 and RESUMED 18:26Z on f143314 (the step-0-eval compile fix, the maintainer's OK); 1x checkpoint ~Sat 31 Oct 23:30Z"
 state = "running"
 start = "2026-10-28T15:00:00Z"
-end   = "2026-11-07T13:00:00Z"
-basis = "measured after the resume: 1,140 ms/step + reads (V6b specialist); was pre-flight 1,174.4 ms/step (read-preflight, steps 201-400) x the three legs' steps"
+end   = "2026-11-07T23:30:00Z"
+basis = "measured 23:56Z-12:37Z: 1.168 s/step; 1x ckpt ~Sun 1 Nov 00:45Z; was 1,140 ms/step + reads (V6b specialist); was pre-flight 1,174.4 ms/step (read-preflight, steps 201-400) x the three legs' steps"
 
 [[block]]
 lane = "ws-rtx5080-top:1"
@@ -198,8 +187,8 @@ exp = "X-080"
 what = "queue 414b12e (pilot40m-v6-a1-s1), launched 15:00Z from 9c06fc4, stopped at step 8,282 and RESUMED 18:26Z on f143314 (the step-0-eval compile fix, the maintainer's OK); 1x checkpoint ~Sat 31 Oct 05:30Z"
 state = "running"
 start = "2026-10-28T15:00:00Z"
-end   = "2026-11-05T13:00:00Z"
-basis = "measured after the resume: 866 ms/step + reads (V6b specialist); was pre-flight 872.3 ms/step (read-preflight, steps 201-400) x the three legs' steps"
+end   = "2026-11-05T14:45:00Z"
+basis = "measured 23:56Z-12:37Z: 0.898 s/step; 1x ckpt ~Sat 31 Oct 06:40Z; was 866 ms/step + reads (V6b specialist); was pre-flight 872.3 ms/step (read-preflight, steps 201-400) x the three legs' steps"
 
 [[block]]
 lane = "ws-rtx5080-third:0"
@@ -212,12 +201,58 @@ start = "2026-10-27T10:12:00Z"
 end   = "2026-10-30T01:00:00Z"
 basis = "measured: step 249,144 at 23:57Z, 0.856 s/step"
 
+
+
+[[block]]
+lane = "ws-rtx5080-third:0"
+campaign = "v6gen1"
+job = "A8 (pilot40m-v6-curriculum, s1): trunk -> 1x -> trunk-rest to epoch 90"
+exp = "X-084"
+what = "place-third ef84d3f from frozen 9b217ce, launched 01:15Z; phase 1 advanced at 16,000 (trigger), clean; phase 2 window 49,692-124,230"
+state = "running"
+start = "2026-10-30T01:15:00Z"
+end   = "2026-11-07T10:00:00Z"
+basis = "measured: ~0.95 s/step incl. its 1,000-step in-loop reads"
+
+[[block]]
+lane = "ws-rtx5080-third:1"
+campaign = "v6gen1"
+job = "A4 (pilot40m-v6-tree, s1): trunk -> 1x -> trunk-rest to epoch 90"
+exp = "X-082"
+what = "place-third ef84d3f from frozen 9b217ce, launched 01:15Z; 0 compile events"
+state = "running"
+start = "2026-10-30T01:15:00Z"
+end   = "2026-11-08T18:00:00Z"
+basis = "measured: ~1.10 s/step"
+
 [[gap]]
 lane = "ws-rtx5080-third:0"
-start = "2026-10-30T01:00:00Z"
-why = "after X-072 s1: as GPU1"
+start = "2026-11-07T10:00:00Z"
+why = "after A8: no queue yet"
 
 [[gap]]
 lane = "ws-rtx5080-third:1"
-start = "2026-10-29T20:30:00Z"
-why = "DARK since X-074 s1 completed (~20:30Z): next gen-1 arms (A8/A1b/A5/A4 — V6b specialist's placements) or X-094's small provers (vLLM env on the 5080s, not built) — the maintainer's call"
+start = "2026-11-08T18:00:00Z"
+why = "after A4: no queue yet"
+
+[[block]]
+lane = "node1:0"
+campaign = "treetrain"
+job = "X-093 run1: parity, prescreen draw (64k), train (200 GRPO steps), eval draw (140,960), pool eval; CPU scoring beside (A3 WP-S4 verifier)"
+exp = "X-093"
+what = "2026-10-30-node1-x093-run1-{gpu,cpu} (a170f45; frozen 2e6cf09; prereg signed); smoke r3 read ok (agree 164/164, cross-check 54/54)"
+state = "running"
+start = "2026-10-30T09:49:00Z"
+end   = "2026-11-01T12:00:00Z"
+basis = "owner's estimates [d]: prescreen ~5-10 h, train ~12 h, eval ~22-37 h"
+
+[[block]]
+lane = "node1:0"
+campaign = "stageb"
+job = "X-094 GPU pilots r2 (5 open-weight provers; card-detection fix 96b8792)"
+exp = "X-094"
+what = "orch-x094-gpu-pilot-r2-chain.sh after run1's GPU supervisor; per-arm card check first"
+state = "committed"
+start = "2026-11-01T12:00:00Z"
+end   = "2026-11-01T17:30:00Z"
+basis = "design ceilings 23+47+73+77+110 min"
