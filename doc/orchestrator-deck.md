@@ -1,4 +1,4 @@
-# SCMD fleet — the week ahead · 2026-10-29 (12:40Z)
+# SCMD fleet — the week ahead · 2026-10-30 (00:40Z)
 
 > *Analysis deck. Nothing here moves a `config/gates.toml` threshold, edits an `[m]` figure, or
 > emits a report. Every figure names the artifact it was reduced from.*
@@ -31,8 +31,10 @@ proposed. **Grey** = unfilled, reason on hover.
 - **ws-rtx4090 draws the flat variants' epoch-100 sets** since 03:21Z (your ruling): X-074 s2 → s1 → X-071 s1, s2 → X-072 s2, s1,
   n = 160 at X-066's K7 protocol, reads pre-registered by WP-M (report-only). ~4.9 card-days → ~Tue 3 Nov [measured rates]; each
   job is rsynced to node1 and verified there by `orch-flatvar-driver.sh`.
-- **third frees tonight**: GPU1 ~20:30Z (X-074 s1 ends), GPU0 ~Fri 30 00:00Z (X-072 s1) [measured] — both checkpoints are then
-  copied to ws-rtx4090 for their draws. Nothing is queued on third after them — §2.
+- **third GPU1 is DARK since ~20:30Z** (X-074 s1 completed; its checkpoint is on ws-rtx4090, drawing since 23:35Z); **GPU0 frees
+  ~01:00Z** (X-072 s1). Nothing is queued on third — §2 row 2.
+- **X-094 (competitor benchmark)**: Claude pilots done on the default account (two jobs exit 2 on 1–4 errored calls of 200);
+  open-weight GPU pilots fire on node1 ~09:15Z after the vb2 re-run (amendment-2 re-cut, or BASE-only fallback).
 - **node1 runs Stage B**: 82/88 ok, 3 timed out (vb2 kcap8 / kcap16 / kfill128 — budgets too short; re-queued on measured rates,
   kfill128 as a 160-target subset by your ruling, a disclosed deviation). After the last 3 screen jobs (~16:00Z): **X-093's GPU
   smoke** (~1.5 h; tree GRPO commit policy on frozen X-067), then the vb2 re-run (~16 h) — one chain.
@@ -53,6 +55,15 @@ proposed. **Grey** = unfilled, reason on hover.
 ---
 
 ## 3 · What changed since the 28 Oct 00:40Z deck
+
+- **X-093's GPU smoke ran** (16:29–16:43Z): parity, prescreen, train, resume ok; **smoke-eval failed** on a missing
+  `--policy-ckpt`/`--untrained-ok` flag. Its design session is gone — the re-run and the full run are your call.
+- **X-094/X-095 designed, settled and piloted** (V6b specialist, `bench/x094-competitors`): Claude arms on the default
+  (chopinsatie) account only (your instruction); amendment 2 adds in-file context to OPEN prompts after the pilot showed
+  competitors proving blind (75% of v5e gold proofs cite an earlier in-file constant).
+- **Stage B vb2 re-run**: kcap16 ok 19:40Z, kcap8 ok 00:26Z; the kfill128 subset runs now.
+- **A supervisor hazard** (V6b specialist): a job that hits `timeout_s` while wrapped in `run_until` orphans its trainer on the
+  GPU. Nothing current is exposed; every queue I place keeps its own deadline below `timeout_s`.
 
 - **Flatvar draws launched on ws-rtx4090** (03:21Z): three finished checkpoints copied from top (sha256 equal on every hop).
   My driver hung in its launch ssh until 08:56Z — the draws ran, but copy / rsync / verify waited; fixed and re-armed.

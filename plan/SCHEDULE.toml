@@ -18,10 +18,10 @@
 # Times are UTC ISO-8601. `basis` is mandatory: measured / sibling / design estimate / derived.
 
 [meta]
-generated_at = "2026-10-29T00:40:00Z"
-horizon_start = "2026-10-29T00:00:00Z"
+generated_at = "2026-10-30T00:40:00Z"
+horizon_start = "2026-10-30T00:00:00Z"
 horizon_end   = "2026-11-08T12:00:00Z"
-now           = "2026-10-29T12:40:00Z"
+now           = "2026-10-30T00:40:00Z"
 
 [[campaign]]
 key = "treetrain"
@@ -127,8 +127,8 @@ exp = "X-093"
 what = "queue 2026-10-29-node1-x093-gpu-smoke from the frozen checkout 41fd127 (rl/x093-tree-grpo), started by orch-node1-after-stageb-chain.sh; on_fail = stop after parity"
 state = "committed"
 start = "2026-10-29T16:00:00Z"
-end   = "2026-10-29T17:30:00Z"
-basis = "design estimate: ~1-1.5 h of card (the X-093 session)"
+end   = "2026-10-29T16:43:00Z"
+basis = "measured: ran 16:29-16:43Z; 4/5 ok, smoke-eval failed on a missing --policy-ckpt/--untrained-ok flag"
 
 [[block]]
 lane = "node1:0"
@@ -137,9 +137,9 @@ job = "Stage B vb2 re-run: kcap16, kcap8, then kfill128 on the 160-target subset
 exp = "X-090"
 what = "2026-10-29-node1-stageb-vb2-rerun (5df9d25 + cb60b57), same chain, after X-093's smoke"
 state = "committed"
-start = "2026-10-29T17:30:00Z"
-end   = "2026-10-30T10:30:00Z"
-basis = "measured rates from the timed-out partials: 178 + 283 + 517 min (WP-M)"
+start = "2026-10-29T16:43:00Z"
+end   = "2026-10-30T09:15:00Z"
+basis = "measured: kcap16 ok 19:40Z, kcap8 ok 00:26Z; kfill128 subset 517 min from 00:26Z"
 
 [[block]]
 lane = "ws-rtx4090:0"
@@ -158,10 +158,21 @@ lane = "hyperlolipop:0"
 start = "2026-10-27T00:00:00Z"
 why = "the maintainer's workstation (idle); not given sustained GPU work (it powers off under load)"
 
+[[block]]
+lane = "node1:0"
+campaign = "stageb"
+job = "X-094 competitor-benchmark GPU pilots (open-weight provers; 50 prompts x 4 draws per condition)"
+exp = "X-094"
+what = "orch-x094-gpu-pilot-chain.sh reads /data/scmd/pm/x094-gpu-pilot-queues.txt at fire time: the V6b specialist's amendment-2 re-cut if it lands, else BASE-only fallbacks (DSP-nc, Kim-1_7, DSP-cot)"
+state = "committed"
+start = "2026-10-30T09:15:00Z"
+end   = "2026-10-30T14:45:00Z"
+basis = "design ceilings: 23 + 47 + 73 + 77 + 110 min (the pilot measures the real rates)"
+
 [[gap]]
 lane = "node1:0"
-start = "2026-10-30T10:30:00Z"
-why = "after the vb2 re-run: X-093's full run (~2 card-days, needs your OK after the smoke) or gen-1 arms"
+start = "2026-10-30T14:45:00Z"
+why = "after the X-094 pilots: X-094 main round (~9.4 4090-days across cards) and/or X-093's full run (~2 card-days, needs a decision: its session is gone and its smoke-eval failed on a flag)"
 
 [[gap]]
 lane = "ws-rtx4090:0"
@@ -198,15 +209,15 @@ exp = "X-072"
 what = "2026-10-27-third-gpu0-x072-s1-r2 (4d96716), launched 10:12Z; unstable host, resumable"
 state = "running"
 start = "2026-10-27T10:12:00Z"
-end   = "2026-10-30T00:00:00Z"
-basis = "measured: 0.856 s/step (08:55Z-12:37Z) x 47,937 left"
+end   = "2026-10-30T01:00:00Z"
+basis = "measured: step 249,144 at 23:57Z, 0.856 s/step"
 
 [[gap]]
 lane = "ws-rtx5080-third:0"
-start = "2026-10-30T00:00:00Z"
-why = "after X-072 s1: no queue yet"
+start = "2026-10-30T01:00:00Z"
+why = "after X-072 s1: as GPU1"
 
 [[gap]]
 lane = "ws-rtx5080-third:1"
 start = "2026-10-29T20:30:00Z"
-why = "after X-074 s1: no queue yet"
+why = "DARK since X-074 s1 completed (~20:30Z): next gen-1 arms (A8/A1b/A5/A4 — V6b specialist's placements) or X-094's small provers (vLLM env on the 5080s, not built) — the maintainer's call"
