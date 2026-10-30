@@ -188,6 +188,44 @@ def test_a_card_the_prereg_does_not_name_is_refused(tmp_path, arm, gpu):
         _run(tmp_path, prompts, arm=arm, gpu=gpu)
 
 
+def _fake_smi(tmp: Path, body: str) -> str:
+    p = tmp / "nvidia-smi"
+    p.write_text("#!/bin/sh\n" + body + "\n")
+    p.chmod(0o755)
+    return str(p)
+
+
+def test_without_pynvml_the_card_is_read_from_nvidia_smi_at_the_visible_index(tmp_path, monkeypatch):
+    """2026-10-30: scmd-hf has no pynvml, so every GPU pilot read 'unknown' and refused its card in 12 s."""
+    monkeypatch.setitem(sys.modules, "pynvml", None)              # `import pynvml` raises, as in scmd-hf
+    monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "1")
+    smi = _fake_smi(tmp_path, 'echo "$@" > "$(dirname "$0")/argv"; echo "NVIDIA GeForce RTX 5080"')
+    assert S.gpu_name(smi=smi) == "NVIDIA GeForce RTX 5080"
+    assert (tmp_path / "argv").read_text().split() == ["--query-gpu=name", "--format=csv,noheader", "-i", "1"]
+
+
+def test_an_unreadable_card_is_refused_with_its_reasons_before_any_precision_rule(tmp_path, monkeypatch):
+    monkeypatch.setitem(sys.modules, "pynvml", None)
+    name = S.gpu_name(smi=_fake_smi(tmp_path, 'echo "No devices were found" >&2; exit 6'))
+    assert name.startswith("unknown (pynvml: ") and "rc 6: No devices were found" in name
+    prompts = _write(tmp_path / "p.jsonl", [_rec(0)])
+    for arm in ("Pyth-4", "DSP-nc"):                          # Pyth-4's precision depends on the card
+        with pytest.raises(SystemExit, match=r"registered for .*No devices were found"):
+            _run(tmp_path, prompts, arm=arm, gpu=name)
+
+
+def test_the_card_subcommand_says_what_sample_would_decide(tmp_path, capsys):
+    a = S.parser().parse_args(["card", "--gpu-name", "NVIDIA GeForce RTX 5080"])
+    assert S.run_card(a, prereg=PREREG) == 1                     # DSP-nc / Goe-8 / DSP-cot are 4090-only
+    rows = {r["arm"]: r for r in map(json.loads, capsys.readouterr().out.splitlines())}
+    assert set(rows) == {x["id"] for x in PREREG["arms"] if x.get("precision")}
+    assert rows["Pyth-4"]["ok"] and rows["Pyth-4"]["quantization"] == "fp8" and not rows["DSP-nc"]["ok"]
+    a = S.parser().parse_args(["card", "--gpu-name", "NVIDIA GeForce RTX 4090", "--arm", "Goe-8"])
+    assert S.run_card(a, prereg=PREREG) == 0
+    with pytest.raises(SystemExit, match="no open-weight arm"):
+        S.run_card(S.parser().parse_args(["card", "--arm", "Hk"]), prereg=PREREG)
+
+
 def test_conditions_are_the_prereg_s_and_a_conditional_one_must_be_admitted(tmp_path):
     base = _write(tmp_path / "b.jsonl", [_rec(0, "BASE")])
     with pytest.raises(SystemExit, match="--admit"):

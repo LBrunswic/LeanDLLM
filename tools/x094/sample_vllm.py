@@ -5,6 +5,8 @@ Subcommands:
              the weights to /data/scmd/data/x094/hub/<repo>@<sha>/
     render   print the exact model input for the first prompts (CPU, real tokenizer, no engine)
     sample   draw an arm's samples for a prompt set into resumable GENERATION shards
+    card     what `sample` would decide on this host's visible card, in this env (no engine, no CUDA): run it
+             on the host before placing a queue
 
 ALWAYS UNDER `tools/run_until.py`. It starts the sampler in its own session and kills the PROCESS GROUP on
 its deadline or STOP file: X-022's supervisor timeout killed only the direct child and the surviving vLLM
@@ -69,6 +71,7 @@ import importlib.util
 import json
 import os
 import shutil
+import subprocess
 import sys
 import time
 from dataclasses import dataclass
@@ -409,18 +412,22 @@ def run_sample(a: argparse.Namespace, *, engine_factory: Callable[..., Any] | No
         _maybe_done(a, out, sel, n, log)
         return 0
 
-    tok = (tokenizer_factory or hf_tokenizer)(plan["local"])
-    chat_sha = sha16_text(getattr(tok, "chat_template", None))
-    # dtype/quantization can depend on the card (Pyth-4), so the card is read first — from NVML, which does
-    # not initialise CUDA in this process before vLLM starts its engine
+    # dtype/quantization can depend on the card (Pyth-4), so the card is read first, before the tokenizer and
+    # without initialising CUDA in this process before vLLM starts its engine; admission is judged before
+    # precision, so an unrecognised card is refused for that, with gpu_name's reasons
     gpu = a.gpu_name or gpu_name()
-    card = card_class(gpu)
-    dtype, quant = resolve_precision(arm["precision"], card)
-    if not card_allowed(arm, card):
+    cp = card_plan(arm, gpu)
+    card = cp["card_class"]
+    if not cp["allowed"]:
         if not a.allow_card:
             raise SystemExit(f"{a.arm} is registered for {arm.get('card')!r}; this card is {gpu!r} "
                              "(--allow-card to override, recorded)")
         log(f"WARNING: {a.arm} on {gpu!r}, not the registered {arm.get('card')!r} (--allow-card, recorded)")
+    if "precision_error" in cp:
+        raise SystemExit(f"{cp['precision_error']} (gpu {gpu!r})")
+    dtype, quant = cp["dtype"], cp["quantization"]
+    tok = (tokenizer_factory or hf_tokenizer)(plan["local"])
+    chat_sha = sha16_text(getattr(tok, "chat_template", None))
     engine = (engine_factory or VllmEngine)(
         plan["local"], dtype=dtype, quantization=quant, kv_cache_dtype=kv, max_model_len=max_model_len,
         gpu_mem=gpu_mem, temperature=g["temperature"], top_p=g["top_p"])
@@ -530,19 +537,66 @@ def _gen_record(arm: str, pid: str, draw: int, reply: str, tokens_out: int, trun
     return rec
 
 
-def gpu_name() -> str:
-    """The first visible card's name from NVML (no CUDA context in this process). 'unknown' on failure,
-    which `card_allowed` then refuses unless --allow-card."""
+def gpu_name(*, smi: str = "nvidia-smi") -> str:
+    """The first visible card's name, with no CUDA context in this process (vLLM starts its engine after).
+
+    NVML through `pynvml` when it is installed, else `nvidia-smi --query-gpu=name` (the driver's own CLI, present
+    wherever a card is). `scmd-hf` has NO `pynvml`: the 2026-10-30 GPU pilots read 'unknown' and all five arms
+    refused their card within 12 s. When every route fails the name is 'unknown (<route: why>; ...)', so the
+    refusal `card_allowed` then makes says why instead of hiding it."""
+    vis = os.environ.get("CUDA_VISIBLE_DEVICES", "0").split(",")[0].strip() or "0"
+    why = []
     try:
         import pynvml
 
         pynvml.nvmlInit()
-        vis = os.environ.get("CUDA_VISIBLE_DEVICES", "0").split(",")[0].strip()
-        idx = int(vis) if vis.isdigit() else 0
-        name = pynvml.nvmlDeviceGetName(pynvml.nvmlDeviceGetHandleByIndex(idx))
+        h = (pynvml.nvmlDeviceGetHandleByIndex(int(vis)) if vis.isdigit()
+             else pynvml.nvmlDeviceGetHandleByUUID(vis))
+        name = pynvml.nvmlDeviceGetName(h)
         return name.decode() if isinstance(name, bytes) else str(name)
-    except Exception:                                           # noqa: BLE001 — recorded, not hidden
-        return "unknown"
+    except Exception as e:                                      # noqa: BLE001 — the reason is returned
+        why.append(f"pynvml: {type(e).__name__}: {e}")
+    try:
+        p = subprocess.run([smi, "--query-gpu=name", "--format=csv,noheader", "-i", vis],
+                           capture_output=True, text=True, timeout=60)
+        name = p.stdout.strip().splitlines()[0].strip() if p.returncode == 0 and p.stdout.strip() else ""
+        if name:
+            return name
+        why.append(f"{smi}: rc {p.returncode}: {(p.stderr or p.stdout).strip()[:200]}")
+    except Exception as e:                                      # noqa: BLE001 — the reason is returned
+        why.append(f"{smi}: {type(e).__name__}: {e}")
+    return "unknown (" + "; ".join(why) + ")"
+
+
+def card_plan(arm: dict[str, Any], gpu: str) -> dict[str, Any]:
+    """What `sample` would decide on this card, before it loads anything: the class, whether the prereg admits
+    the arm on it, and the precision. Admission is judged FIRST, so an unrecognised card is refused for being
+    unrecognised (with gpu_name's reasons) rather than by whichever precision rule happens to read it."""
+    card = card_class(gpu)
+    out = {"gpu": gpu, "card_class": card, "registered": arm.get("card", ""), "allowed": card_allowed(arm, card)}
+    try:
+        out["dtype"], out["quantization"] = resolve_precision(arm["precision"], card)
+    except SystemExit as e:
+        out["precision_error"] = str(e)
+    return out
+
+
+def run_card(a: argparse.Namespace, *, prereg: dict[str, Any] | None = None) -> int:
+    """`card`: print, per open-weight arm, what `sample` would decide on THIS host's visible card, in THIS env.
+    Starts no engine and no CUDA context, so it runs beside a training job. Exit 1 if any named arm would be
+    refused (without --allow-card) or has no precision on this card."""
+    prereg = prereg if prereg is not None else load_prereg()
+    arms = [x for x in prereg["arms"] if x.get("precision") and (not a.arm or x["id"] in a.arm)]
+    if a.arm and len(arms) != len(set(a.arm)):
+        raise SystemExit(f"--arm {sorted(set(a.arm) - {x['id'] for x in arms})}: no open-weight arm of that id")
+    gpu = a.gpu_name or gpu_name()
+    bad = 0
+    for arm in arms:
+        cp = card_plan(arm, gpu)
+        ok = cp["allowed"] and "precision_error" not in cp
+        bad += not ok
+        print(json.dumps({"arm": arm["id"], "ok": ok, **cp}, ensure_ascii=False))
+    return 1 if bad else 0
 
 
 # ══ render (CPU) ═══════════════════════════════════════════════════════════════════════════════════
@@ -664,6 +718,9 @@ def parser() -> argparse.ArgumentParser:
                         "below the job's timeout_s")
     for p in (s, sub.choices["render"]):
         p.add_argument("--hub-root", default=str(HUB_ROOT))
+    c = sub.add_parser("card", help="what `sample` would decide on this host's visible card (no engine, no CUDA)")
+    c.add_argument("--arm", action="append", default=[], help="default: every open-weight arm in the prereg")
+    c.add_argument("--gpu-name", default="", help="for tests only: the card name instead of the detected one")
     return ap
 
 
@@ -673,6 +730,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_fetch(a)
     if a.cmd == "render":
         return run_render(a)
+    if a.cmd == "card":
+        return run_card(a)
     return run_sample(a)
 
 
