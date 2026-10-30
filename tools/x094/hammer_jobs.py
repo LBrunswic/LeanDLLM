@@ -170,15 +170,48 @@ def gold_generation(label: str, rec: Mapping[str, Any]) -> dict[str, Any]:
             "meta": {"pin": rec["pin"], "rule": "goldpath.gold_reply"}}
 
 
-def load_records(prompts: Path, set_name: str, conds: Sequence[str], pins: Sequence[str]) -> list[dict]:
-    """The prompt records of a set (`sets/<set>-<cond>.jsonl`) or of one population (`<pop>/<cond>.jsonl`)."""
-    out = []
+def load_records(prompts: Path, set_name: str, conds: Sequence[str], pins: Sequence[str],
+                 files: list[str] | None = None) -> list[dict]:
+    """The prompt records of a set or of one population, ONE PER OCCURRENCE (pin, population, target).
+
+    A set file (`sets/<set>-<cond>.jsonl`) holds each UNIQUE prompt once, under its first occurrence's pin, with
+    every occurrence listed (headline OPEN: 1,677 records for 1,961 targets; 284 statements are identical at
+    v5e and v6b). Each pin's hammer arm needs its own record of every target it checks, so a set is read
+    through its occurrences into the populations' own files (`<pop>/<cond>.jsonl`), each record's prompt_id
+    checked against the set's. A population key reads `<pop>/<cond>.jsonl`. `files` receives every path read."""
+    out: list[dict] = []
     for cond in conds:
-        f = (prompts / "sets" / f"{set_name}-{cond}.jsonl" if (prompts / "sets" / f"{set_name}-{cond}.jsonl").exists()
-             else prompts / set_name / f"{cond}.jsonl")
-        if not f.exists():
-            raise HammerError(f"no prompt file for set {set_name!r} under {cond}: {f}")
-        out += [r for r in C.read_jsonl(f) if r["pin"] in pins]
+        sf = prompts / "sets" / f"{set_name}-{cond}.jsonl"
+        if sf.exists():
+            want: dict[tuple[str, str], str] = {}
+            for r in C.read_jsonl(sf):
+                for pop, pin, target in r.get("occurrences") or [[r["pop"], r["pin"], r["target"]]]:
+                    if pin in pins:
+                        if want.setdefault((pop, target), r["prompt_id"]) != r["prompt_id"]:
+                            raise HammerError(f"{sf}: {pop} {target} occurs under two prompts")
+            if files is not None:
+                files.append(str(sf))
+            for pop in sorted({p for p, _ in want}):
+                pf = prompts / pop / f"{cond}.jsonl"
+                if files is not None:
+                    files.append(str(pf))
+                for r in C.read_jsonl(pf):
+                    pid = want.pop((pop, r["target"]), None)
+                    if pid is None:
+                        continue
+                    if r["prompt_id"] != pid:
+                        raise HammerError(f"{pf}: {r['target']} has prompt {r['prompt_id']}, the set says {pid}")
+                    out.append(r)
+            if want:
+                raise HammerError(f"{sf}: {len(want)} occurrences have no record in their population's file, "
+                                  f"e.g. {sorted(want)[:3]}")
+        else:
+            f = prompts / set_name / f"{cond}.jsonl"
+            if not f.exists():
+                raise HammerError(f"no prompt file for set {set_name!r} under {cond}: {sf} or {f}")
+            if files is not None:
+                files.append(str(f))
+            out += [r for r in C.read_jsonl(f) if r["pin"] in pins]
     bad = sorted({r["pop"] for r in out if r["pop"] in REFUSED_POPS})
     if bad:
         raise HammerError(f"refused populations {bad}: " + "; ".join(REFUSED_POPS[p] for p in bad))
@@ -225,7 +258,11 @@ def _setup_imports(root: Path, module: str) -> set[str]:
 
 
 def _const_facts(release: Path, ids: set[int]) -> dict[int, dict]:
-    """`module` and `range` of the release constants `ids` (`constants.jsonl` line i holds constant i)."""
+    """`module`, `range`, `name` and `is_reserved` of the release constants `ids` (`constants.jsonl` line i
+    holds constant i), and for each RESERVED one (an equation lemma or `eq_def`: realized on demand, recorded
+    in the module that first asked for it, with no range) and each one with NO RANGE (an auxiliary:
+    `_proof_N`, `_auto_N`, `match_N`) its `parent`, the constant named by its name's prefix (`names.jsonl`:
+    `[parent, kind, part]`, id = line + 1), or None."""
     out: dict[int, dict] = {}
     with open(release / "constants.jsonl", "rb") as fh:
         for i, line in enumerate(fh):
@@ -233,11 +270,38 @@ def _const_facts(release: Path, ids: set[int]) -> dict[int, dict]:
                 o = json.loads(line)
                 if o["id"] != i:
                     raise HammerError(f"{release}: line {i} holds constant {o['id']}")
-                out[i] = {"module": o["module"], "range": o.get("range")}
+                out[i] = {"module": o["module"], "range": o.get("range"), "name": o.get("name"),
+                          "is_reserved": bool(o.get("is_reserved"))}
     missing = ids - set(out)
     if missing:
         raise HammerError(f"{release}: no constants {sorted(missing)[:5]}")
+    reserved = {c: f["name"] for c, f in out.items() if f["is_reserved"] or not f["range"]}
+    if reserved:
+        lines = {n - 1: c for c, n in reserved.items()}
+        pname: dict[int, int] = {}
+        with open(release / "names.jsonl", "rb") as fh:
+            for i, line in enumerate(fh):
+                if i in lines:
+                    pname[lines[i]] = int(json.loads(line)[0])
+        by_name: dict[int, int] = {}
+        want = set(pname.values())
+        nm = re.compile(rb'"name":\s*([0-9]+)\s*[,}]')
+        with open(release / "constants.jsonl", "rb") as fh:
+            for i, line in enumerate(fh):
+                m = nm.search(line)
+                if m and int(m.group(1)) in want:
+                    by_name[int(m.group(1))] = i
+        parents = {c: by_name.get(pn) for c, pn in pname.items()}
+        more = {x for x in parents.values() if x is not None} - set(out)
+        if more:
+            out.update(_const_facts(release, more))
+        for c in reserved:
+            out[c]["parent"] = parents.get(c)
     return out
+
+
+#: `Scope.why`'s answers for a name that exists where the target is checked
+IN_ENV = frozenset({"closure", "extra", "core", "above", "aux_above", "reserved"})
 
 
 class Scope:
@@ -278,12 +342,24 @@ class Scope:
         return self.closures[module]
 
     def why(self, rec: Mapping[str, Any], b: Mapping[str, Any]) -> str:
-        """`closure` / `extra` / `core` / `above` (in the environment), `below` / `outside` (not)."""
+        """`closure` / `extra` / `core` / `above` / `aux_above` / `reserved` (in the environment), `below` /
+        `outside` / `reserved_out` (not). A reserved name (an equation lemma) is realized on demand wherever
+        its definition is visible, and a rangeless auxiliary of the target's own module exists once its
+        parent does: each is in the environment exactly when its `parent` is."""
         f = self.facts[int(b["c"])]
+        if f.get("is_reserved"):
+            par = f.get("parent")
+            if par is None:
+                return "reserved_out"
+            return "reserved" if self.why(rec, {"c": par}) in IN_ENV else "reserved_out"
         m = f["module"]
         if m == rec["module"]:
+            if not f["range"]:
+                # an auxiliary of the module's own (`_proof_N`, `_auto_N`, `match_N`): there when its parent is
+                par = f.get("parent")
+                return "aux_above" if par is not None and self.why(rec, {"c": par}) in IN_ENV else "below"
             t = self.facts[int(rec["c"])]["range"]
-            return "above" if f["range"] and t and tuple(f["range"][:2]) < tuple(t[:2]) else "below"
+            return "above" if t and tuple(f["range"][:2]) < tuple(t[:2]) else "below"
         if m in self.closure(rec["module"]):
             return "closure"
         if m.split(".", 1)[0] in CORE_ROOTS:
@@ -298,7 +374,7 @@ class Scope:
         for b in rec["base"]:
             w = self.why(rec, b)
             why[w] += 1
-            (kept if w in ("closure", "extra", "core", "above") else dropped).append(b)
+            (kept if w in IN_ENV else dropped).append(b)
         return [b["name"] for b in kept], {
             "rule": "env", "n_base": len(rec["base"]), "n_given": len(kept), "why": dict(sorted(why.items())),
             "dropped": [b["name"] for b in dropped],
@@ -364,7 +440,8 @@ def build(*, set_name: str, pins: Sequence[str], budget: str, arms: Sequence[str
     plan: list[dict] = []
     for arm in arms:
         cond = ARMS[arm]
-        recs = load_records(prompts, set_name, [cond], pins)
+        files: list[str] = []
+        recs = load_records(prompts, set_name, [cond], pins, files)
         label = arm_label(arm, budget)
         gens, golds, seen = [], [], set()
         scoped = arm == "H-BASE" and base_scope == "env"
@@ -387,10 +464,7 @@ def build(*, set_name: str, pins: Sequence[str], budget: str, arms: Sequence[str
             gens.append(generation(label, r, candidate(arm, r, budget, names),
                                    rule=f"hammer_jobs.candidate {arm} {budget} base_scope={base_scope if arm == 'H-BASE' else '-'}"))
             golds.append(gold_generation(label + ".gold", r))
-        files = sorted({str(prompts / "sets" / f"{set_name}-{cond}.jsonl")
-                        if (prompts / "sets" / f"{set_name}-{cond}.jsonl").exists()
-                        else str(prompts / set_name / f"{cond}.jsonl")})
-        inputs = {"prompt_files": {f: _sha(Path(f)) for f in files}, "set": set_name, "budget": budget,
+        inputs = {"prompt_files": {f: _sha(Path(f)) for f in sorted(set(files))}, "set": set_name, "budget": budget,
                   "hammer": {"arm": arm, "budget_wall_s": BUDGETS[budget]["wall_s"],
                              "template": candidate(arm, {"pin": "v6b", "base": [{"name": "b1"}], "target": "-"},
                                                    budget).replace("b1", "b1, …, bK"),

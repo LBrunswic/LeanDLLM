@@ -56,6 +56,18 @@ def _rec(cond, pin, pop, target="Foo.bar", c=7, statement="(x₀ : ℕ) : x₀ +
                          statement=statement, base=BASE, gold_proof=":= Nat.add_zero x₀", strata={})
 
 
+def _write_sets(pr, cond, recs, sets, pops=False):
+    """Set files as export writes them (`unique_by_prompt`: one record per prompt, `occurrences` listed) and,
+    with `pops`, each population's own file (one record per target)."""
+    uniq = E.unique_by_prompt(recs).values()
+    for name in sets:
+        (pr / "sets" / f"{name}-{cond}.jsonl").write_text("".join(json.dumps(r) + "\n" for r in uniq))
+    if pops:
+        for pop in sorted({r["pop"] for r in recs}):
+            (pr / pop).mkdir(exist_ok=True)
+            (pr / pop / f"{cond}.jsonl").write_text("".join(json.dumps(r) + "\n" for r in recs if r["pop"] == pop))
+
+
 @pytest.fixture
 def root(tmp_path, monkeypatch):
     """A prompt root with a `pilot` set (one target per pin, OPEN and BASE) and stand-in checkout profiles."""
@@ -67,8 +79,11 @@ def root(tmp_path, monkeypatch):
     for cond in ("OPEN", "BASE"):
         recs = [_rec(cond, "v5e", "v5e_test1000"), _rec(cond, "v6b", "v6b_mathlib", target="Foo.baz", c=8,
                                                         statement="(x₀ : ℕ) (x₁ : ℕ := 0) : x₀ + x₁ = x₁ + x₀")]
-        (pr / "sets" / f"pilot-{cond}.jsonl").write_text("".join(json.dumps(r) + "\n" for r in recs))
-        (pr / "sets" / f"headline-{cond}.jsonl").write_text("".join(json.dumps(r) + "\n" for r in recs))
+        _write_sets(pr, cond, recs, ["pilot"])
+        # the headline set also holds one statement identical at both pins: ONE OPEN prompt, two occurrences
+        shared = [_rec(cond, pin, pop, target="Foo.same", c=9, statement="(x₀ : ℕ) : 0 + x₀ = x₀")
+                  for pin, pop in (("v5e", "v5e_test1000"), ("v6b", "v6b_mathlib"))]
+        _write_sets(pr, cond, recs + shared, ["headline"], pops=True)
     ck = tmp_path / "ck"
     pins = {}
     for pin, p in HJ.PINS.items():
@@ -144,9 +159,10 @@ def test_build_writes_jobs_gold_controls_profiles_and_commands(root):
 
 
 # ══ H-BASE's scope ═════════════════════════════════════════════════════════════════════════════
-def _scope(tmp_path, pin, records, modules):
-    """A Scope over a synthetic frozen workspace (Mathlib.X imports Mathlib.Y) and release (`modules`:
-    constant id -> (module, range))."""
+def _scope(tmp_path, pin, records, modules, names=(), more=None):
+    """A Scope over a synthetic frozen workspace (Mathlib.X imports Mathlib.Y and Mathlib.W) and release
+    (`modules`: constant id -> (module, range); `more`: id -> extra fields such as `name` / `is_reserved`;
+    `names`: the `names.jsonl` rows, id = line + 1)."""
     ws = tmp_path / "ws"
     (ws / ".lake" / "build" / "ir" / "Mathlib").mkdir(parents=True, exist_ok=True)
     (ws / "lake-manifest.json").write_text(json.dumps({"packages": []}))
@@ -156,8 +172,10 @@ def _scope(tmp_path, pin, records, modules):
     rel.mkdir(exist_ok=True)
     n = max(modules) + 1
     (rel / "constants.jsonl").write_text("".join(
-        json.dumps({"id": i, "module": modules.get(i, ("Mathlib.Unused", None))[0],
-                    "range": modules.get(i, ("", None))[1]}) + "\n" for i in range(n)))
+        json.dumps({"id": i, "is_reserved": False, "module": modules.get(i, ("Mathlib.Unused", [0, 0, 0, 0]))[0],
+                    "name": 1000 + i, "range": modules.get(i, ("", [0, 0, 0, 0]))[1], **(more or {}).get(i, {})})
+        + "\n" for i in range(n)))
+    (rel / "names.jsonl").write_text("".join(json.dumps(x) + "\n" for x in names))
     return HJ.Scope(pin, records, workspace=str(ws), release=str(rel), extra_closure={"Hammer", "Duper.Core"})
 
 
@@ -178,6 +196,29 @@ def test_the_env_scope_keeps_exactly_the_names_in_the_target_s_environment(tmp_p
     assert info["n_base"] == 7 and info["n_given"] == 4
     assert HJ.candidate("H-BASE", rec, "primary", names).startswith(
         ":= by hammer [y_lemma, core_lemma, duper_lemma, above_lemma] {aesopPremises := 0")
+
+
+def test_equation_lemmas_and_auxiliaries_are_judged_by_their_parent(tmp_path):
+    """A reserved name (`eq_def`, `eq_N`: realized on demand, recorded rangeless in whichever module first
+    asked) is in the environment when its definition is; so is a rangeless auxiliary (`_proof_N`, `_auto_N`)
+    of the target's own module, whose parent is the declaration it was made for. The target's OWN auxiliary
+    is not there before the target."""
+    names = [[0, "s", "Y"], [1, "s", "eq_def"], [0, "s", "Far"], [3, "s", "eq_1"], [0, "s", "Above"],
+             [5, "s", "_proof_1"], [0, "s", "Target"], [7, "s", "_auto_1"]]
+    base = [{"name": n, "c": c, "tier": t} for n, c, t in
+            [("Y.eq_def", 21, "gold"), ("Far.eq_1", 23, "distractor"), ("Above._proof_1", 24, "context"),
+             ("Target._auto_1", 25, "context")]]
+    rec = {**_rec("BASE", "v6b", "v6b_mathlib", c=7), "base": base}
+    sc = _scope(tmp_path, "v6b", [rec],
+                {7: ("Mathlib.X", [40, 0, 44, 8]), 14: ("Mathlib.X", [12, 0, 15, 3]), 20: ("Mathlib.Y", [3, 0, 3, 9]),
+                 21: ("Mathlib.X", None), 22: ("Mathlib.Far", [1, 0, 1, 1]), 23: ("Mathlib.X", None),
+                 24: ("Mathlib.X", None), 25: ("Mathlib.X", None)},
+                names=names, more={20: {"name": 1}, 21: {"name": 2, "is_reserved": True}, 22: {"name": 3},
+                                   23: {"name": 4, "is_reserved": True}, 14: {"name": 5}, 24: {"name": 6},
+                                   7: {"name": 7}, 25: {"name": 8}})
+    assert [sc.why(rec, b) for b in base] == ["reserved", "reserved_out", "aux_above", "below"]
+    names_given, info = sc.given(rec)
+    assert names_given == ["Y.eq_def", "Above._proof_1"] and info["gold_dropped"] == []
 
 
 def test_build_under_env_lists_the_scoped_names_and_records_what_it_dropped(root, tmp_path):
@@ -212,6 +253,32 @@ def test_the_paper_budget_raises_the_limit_and_keeps_to_the_headline_set(root):
     assert json.loads(Path(j["profile"]).read_text())["request_limit_s"] == 360
     with pytest.raises(HJ.HammerError, match="headline set only"):
         HJ.build(set_name="v6b_ns_euler", pins=["v6b"], budget="paper", arms=["H-OPEN"], prompts=pr, out=out)
+
+
+def test_a_prompt_shared_by_both_pins_is_checked_at_each_pin_with_that_pin_s_text(root):
+    """headline OPEN holds 284 statements identical at v5e and v6b as ONE prompt record (under v5e) with two
+    occurrences: each pin's arm reads its own record of the target, through the population's file."""
+    pr, out = root
+    (shared,) = [r for r in (json.loads(x) for x in (pr / "sets" / "headline-OPEN.jsonl").read_text().splitlines())
+                 if len(r["occurrences"]) == 2]
+    assert shared["pin"] == "v5e" and {o[1] for o in shared["occurrences"]} == {"v5e", "v6b"}
+    files: list = []
+    recs = HJ.load_records(pr, "headline", ["OPEN"], ["v5e", "v6b"], files)
+    assert sorted((r["pin"], r["target"]) for r in recs) == [("v5e", "Foo.bar"), ("v5e", "Foo.same"),
+                                                             ("v6b", "Foo.baz"), ("v6b", "Foo.same")]
+    assert sorted(files) == sorted(str(pr / x) for x in ("sets/headline-OPEN.jsonl", "v5e_test1000/OPEN.jsonl",
+                                                         "v6b_mathlib/OPEN.jsonl"))
+    doc = HJ.build(set_name="headline", pins=["v5e", "v6b"], budget="paper", arms=["H-OPEN"], prompts=pr, out=out)
+    by_pin = {j["pin"]: j for j in doc["jobs"]}
+    for pin, other in (("v5e", "Foo.bar"), ("v6b", "Foo.baz")):
+        draws = {d["target"]: d for d in (json.loads(x) for x in Path(by_pin[pin]["job"], "draws.jsonl").read_text()
+                                          .splitlines())}
+        assert sorted(draws) == sorted([other, "Foo.same"]) and by_pin[pin]["n_targets"] == 2
+        want = HJ.PAPER[HJ.PINS[pin]["tag"]]
+        assert all(d["text"] == f":= by hammer {{{want}}}" for d in draws.values())
+    with pytest.raises(HJ.HammerError, match="no record in their population"):
+        (pr / "v6b_mathlib" / "OPEN.jsonl").write_text("")
+        HJ.load_records(pr, "headline", ["OPEN"], ["v6b"])
 
 
 def test_core_slices_are_refused(root):
