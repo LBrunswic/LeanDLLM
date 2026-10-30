@@ -209,7 +209,12 @@
     "v6b": "LeanHammer v4.34.0 (93734d6)",
     "v5e": "LeanHammer v4.33.0 (4ea7423) under Lean v4.33.1 (UNVERIFIED)"
    },
-   "scope": "headline set; init/std/ns_euler at defaults; p2m per D6"
+   "scope": "headline set (v5e test1000, v6b mathlib) at both budgets; v6b ns_euler and p2m at the defaults; NOT init/std (Hammer's imports pull in Lean core, so a core module would import itself — refused by the oracle)",
+   "oracle": {
+    "v6b": "~/scmd-bench-x094/v6b, branch x094/hammer-v6b (reviewed and APPROVED by scmd-bench 2026-10-29; R1 at 066da01)",
+    "v5e": "~/scmd-bench-x094/v5e, branch x094/hammer-v5e (reviewed and APPROVED)"
+   },
+   "selector_status": "self-hosted lean-premise-server serves on 127.0.0.1:8771 (v4.34.0) / 8772 (v4.33.0), index l3lab/lean-premises bbd51414 / e79b5207"
   },
   {
    "id": "H-BASE",
@@ -219,12 +224,21 @@
    "conditions": [
     "BASE"
    ],
-   "text": "by hammer [b1, ..., bK] {aesopPremises := 0, duperPremisesShort := 0, duperPremisesLong := 0, grindPremises := 0, smtPremises := 0}",
+   "text": {
+    "v6b": "by hammer [b1, ..., bK] {aesopPremises := 0, duperPremisesShort := 0, duperPremisesLong := 0, grindPremises := 0, smtPremises := 0}",
+    "v5e": "by hammer [b1, ..., bK] {aesopPremises := 0, duperPremises := 0, grindPremises := 0, smtPremises := 0}"
+   },
    "budgets": {
     "primary": "as shipped",
     "secondary": "paper, headline set only"
    },
-   "scope": "same as H-OPEN"
+   "scope": "headline set (v5e test1000, v6b mathlib) at both budgets; v6b ns_euler and p2m at the defaults; NOT init/std (Hammer's imports pull in Lean core, so a core module would import itself — refused by the oracle)",
+   "base_scope": "env: only BASE names that exist where rowcheck checks the target (module import closure + Hammer's imports + core + the module's earlier declarations + generated helpers whose parent is in scope); 0 gold slots dropped; each target's dropped names recorded in <job>.base_scope.jsonl; the citation rule still admits every BASE slot",
+   "oracle": {
+    "v6b": "~/scmd-bench-x094/v6b, branch x094/hammer-v6b (reviewed and APPROVED by scmd-bench 2026-10-29; R1 at 066da01)",
+    "v5e": "~/scmd-bench-x094/v5e, branch x094/hammer-v5e (reviewed and APPROVED)"
+   },
+   "selector_status": "self-hosted lean-premise-server serves on 127.0.0.1:8771 (v4.34.0) / 8772 (v4.33.0), index l3lab/lean-premises bbd51414 / e79b5207"
   },
   {
    "id": "DSP-nc",
@@ -547,10 +561,10 @@
  "decisions_settled": {
   "D1": "all Claude arms on the default account (the maintainer, 2026-10-29); concurrency 4 -> 8 rule on that one account; rate-limit stop; p2m/ns_euler may be sent; privacy setting not a blocker",
   "D2": "Round 1 as designed (~9.4 card-days with ANON); Pyth-4/Goe-8 BASE by the pilot rule; placement the orchestrator's",
-  "D3": "self-hosted lean-premise-server (CPU, Docker, node1, l3lab/lean-premises at the pin branch); fallback SInE labelled H-OPEN(SInE); oracle change on a scmd-bench branch with that session",
+  "D3": "self-hosted lean-premise-server (CPU, Docker, node1, l3lab/lean-premises at the pin branch); fallback SInE labelled H-OPEN(SInE); oracle change on a scmd-bench branch with that session; U-3 ruled (amendment 3); H-BASE base_scope env (amendment 3)",
   "D4": "yes: DSP-nc n=40, Hk n=10, headline-set BASE prompts",
   "D5": "none: descriptive",
-  "D6": "yes: both modes at defaults, node1 64 GB workers --jobs 1, after the other slices",
+  "D6": "yes: both modes at defaults on p2m (64 GB family caps, --jobs 1), and on ns_euler; init/std impossible (amendment 3)",
   "D7": "yes: new conda env scmd-vllm-bw on third, 0.6B smoke first; fallback to 4090s",
   "D8": "public releases: NavierStokesAndEuler (OpenAI, 2026-09-08..10), flt_e2e (published FLT artifact, 2026-09-03; ATTRIBUTION.md: ImperialCollegeLondon/FLT copied 2026-05-21); dated stratum per file"
  },
@@ -587,6 +601,13 @@
    "what": "every Claude arm on the default account (Sn moved from main); the concurrency cap is now shared by all Claude arms",
    "why": "the maintainer's instruction (2026-10-29). The Sn pilot had already run on main (400 samples, 21:45-22:06Z): same model, same settings, account does not change outputs, kept as pilot data and labelled",
    "source": "/data/scmd/data/x094/gen/Sn/pilot-{OPEN,BASE}/ manifests (account main)"
+  },
+  {
+   "date": "2026-10-30",
+   "before_any_run": true,
+   "what": "LeanHammer arms: (1) H-BASE's option keys per Hammer tag (v4.34.0 duperPremisesShort/Long; v4.33.0 duperPremises — the pre-registered text did not parse at v4.33.0); (2) H-BASE passes only the BASE names that exist in the target's environment (base_scope env; 0 gold slots dropped); (3) U-3 ruled: the 4 `by aesop` floor flips per pin (Hammer imports Aesop into modules whose closure lacks it) are explained; hammer arms are read with those targets flagged, a sensitivity read without them, and a floor computed in the Hammer environment beside the plain one; (4) hammer arms exclude init/std",
+   "why": "(1) measured by elaboration at both tags; (2) Hammer v4.33.0 throws `Unknown constant` on any user premise absent from the environment before any backend runs (pilot v5e 0/25 with all names, 7/25 with env scope); no arm, SCMD included, can cite a name absent from the environment; (3) an environment-superset effect, not a verdict defect (scmd-bench's review concurs); (4) a core module cannot import Hammer, which imports core",
+   "source": "/data/scmd/data/x094/wp-x4/ (U-3, smoke, option keys); /data/scmd/scratch/x094/hammer-pilot/rates.json"
   }
  ],
  "oracle_pins_measured": {

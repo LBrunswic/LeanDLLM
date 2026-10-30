@@ -291,11 +291,22 @@ worth to a competitor (R1). DSP-nc runs it at n = 40 and Hk at n = 10, on the he
 | mode | candidate text | rule | what it asks |
 |---|---|---|---|
 | **H-OPEN** | `by hammer`, with its own premise selection over the library | citations **off** | the off-the-shelf hammer |
-| **H-BASE** | `by hammer [b₁, …, b_K] {aesopPremises := 0, duperPremisesShort := 0, duperPremisesLong := 0, grindPremises := 0, smtPremises := 0}` | citations **on** | the analogue of the paper's 43.0% ground-truth-premise setting, *with our distractors present* |
+| **H-BASE** | `by hammer [b₁, …, b_K] {aesopPremises := 0, duperPremisesShort := 0, duperPremisesLong := 0, grindPremises := 0, smtPremises := 0}` at v4.34.0; `{aesopPremises := 0, duperPremises := 0, grindPremises := 0, smtPremises := 0}` at v4.33.0 (amendment 3) | citations **on** | the analogue of the paper's 43.0% ground-truth-premise setting, *with our distractors present* |
 
 - A premise count of 0 skips the selector (`if maxSuggestions == 0 then pure #[]`, `Hammer/Tactic.lean` at v4.34.0).
-- The README's `duperPremises` key may not parse; the documented keys are `duperPremisesShort` / `Long`
-  (UNVERIFIED which works).
+- **Option keys differ per tag, measured by elaboration.** v4.34.0 parses `duperPremisesShort` / `Long` and
+  refuses `duperPremises`; v4.33.0 is the reverse. The pre-registered text did not parse at v4.33.0, so amendment 3
+  fixes it per pin.
+- **H-BASE's premise list has environment scope** (amendment 3). It passes only the BASE names that exist where
+  rowcheck checks the target: the module's import closure, Hammer's imports, core, the module's earlier
+  declarations, and generated helpers whose parent is in scope.
+  - About 30% of BASE slots are distractors outside the target's imports: 460 of 1,601 on the v5e pilot.
+  - Hammer v4.33.0 throws `Unknown constant` on such a name before any backend runs: the pilot scored 0/25 with all
+    names and 7/25 with environment scope [m].
+  - No arm, SCMD included, can cite a name absent from the environment.
+  - 0 gold slots are dropped. Each target's dropped names are recorded.
+- **The hammer arms do not run on init / std.** Hammer's imports pull in Lean core, so a core module would import
+  itself; the oracle refuses it. This is an exclusion, disclosed, not a choice.
 - **H-OPEN must not be scored with citations on.** A bare `by hammer` names no constant, so it would pass the
   source-level check trivially while using the whole library: GAP-M7-007's mechanism.
 - The captured "Try this" script is verified as a second, deterministic candidate. For H-BASE it shows whether
@@ -323,7 +334,18 @@ worth to a competitor (R1). DSP-nc runs it at n = 40 and Hk at n = 10, on the he
 - Defaults: ≈ 10–30 CPU-s per target per mode. The headline set is 1,961 target-pins per mode, so both modes come
   to ≈ 11–33 CPU-h, ≈ 1.5–4 h wall at 8 workers.
 - Paper budget: ≈ 1,961 × 0.65 unsolved × 300 s ≈ 106 CPU-h per mode, up to ×4 with parallel backends.
-- Other slices: init / std / ns_euler at the defaults only. P2M is optional (64 GB workers on a quiet node1; D6).
+- Other slices: ns_euler and p2m at the defaults only (p2m on 64 GB workers at `--jobs 1`, D6); init / std are
+  impossible (above).
+- **Measured on the 50-target pilot [m]**, every gold control 25/25 and 0 `time_limit` cuts:
+  - H-OPEN: 8/25 (v5e) and 8/25 (v6b), at a p50 of 6.6 s per target (v6b `request_ms`).
+  - H-BASE (environment scope): 7/25 and 9/25.
+  - Try-this re-checks show some H-BASE successes rest on lemmas outside BASE, for example `Exists.intro`. That is
+    the R-5 diagnostic.
+  - The emitted queues total ≈ 114 CPU-h at the measured rates, dominated by p2m and the paper budget.
+- **U-3 ruled** (amendment 3). In the Hammer environment, 4 floor verdicts flip per pin, all `by aesop` in modules
+  that never import Aesop: Hammer brings Aesop with it. The hammer arms are read with those targets flagged, with a
+  sensitivity read that excludes them, and with a floor computed in the Hammer environment beside the plain one.
+  The gold control matched target for target on both pins. scmd-bench's review concurs.
 - Host: node1's CPU, or GCP `lean8` VMs. A Lean verdict is host-independent, and the account has ~550 h of CPU
   credit and no GPU quota (CLAUDE.md, *Rented compute*). P2M stays on node1.
 

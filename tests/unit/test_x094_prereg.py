@@ -91,7 +91,12 @@ def test_conditions_carry_their_rule_and_a_bare_hammer_is_never_scored_with_cita
     assert all(v["citations"] in ("on", "off") for v in c.values())
     hammer = {a["id"]: a for a in pr["arms"] if a.get("kind") == "LeanHammer"}
     assert hammer["H-OPEN"]["text"] == "by hammer" and hammer["H-OPEN"]["conditions"] == ["OPEN"]
-    assert hammer["H-BASE"]["conditions"] == ["BASE"] and "hammer [" in hammer["H-BASE"]["text"]
+    assert hammer["H-BASE"]["conditions"] == ["BASE"]
+    # amendment 3: the option keys differ per Hammer tag; both texts pass a premise list with every count 0
+    texts = hammer["H-BASE"]["text"]
+    assert set(texts) == {"v5e", "v6b"} and all(t.startswith("by hammer [") for t in texts.values())
+    assert "duperPremisesShort" in texts["v6b"] and "duperPremises :=" in texts["v5e"]
+    assert hammer["H-BASE"]["base_scope"].startswith("env")
 
 
 def test_the_api_block_is_separable_and_cannot_read_as_approved(pr):
