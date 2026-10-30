@@ -1,0 +1,51 @@
+schema = 2
+name = "2026-10-30-ws5080third-gpu1-v6-a4-train"
+created_at = "2026-10-30T01:15:00.000Z"
+until = "2026-11-20T00:00:00.000Z"
+host_id = "ws-rtx5080-third-gpu1"
+cuda_visible_devices = "1"
+
+note = """
+v6 generation 1 (S50, PROVISIONAL): A4 (tree) seed 1 training on ws-rtx5080-third GPU1 — trunk to the 1x branch source, the 1x cooldown branch (the [S50] read, epoch 30), the trunk to the 3x read (epoch 90, [S50b]). Emitted ON ws-rtx5080-third from the frozen checkout /home/jiaming/LeanDLLM-v6-place-third (detached at 9b217ce, the commit whose 400-step pre-flight measured the rate below; read-preflight verdict ok, vram_peak_gb 9.729, reserved peak 9.869 GB = 0.594 of the card, peak PSS 8.60 GB, 0 compile events; the arm has no in-loop read). A4 kept over A1b on that reserve. Launch the supervisor with SCMD_HOST=ws-rtx5080-third-gpu1 CUDA_VISIBLE_DEVICES=1.
+
+Emitted by `tools/v6_arm_queue.py emit` (configs resolved from the checkout /home/jiaming/LeanDLLM-v6-place-third); every step number is scmd.train.loop.epoch_schedule's over the resolved data.n_examples and micro_batch x accum_steps (R19). Do not hand-edit a number: re-emit.
+cwd = /home/jiaming/LeanDLLM-v6-place-third for every job
+STOP: touch /home/jiaming/scmd/pm/v6-train.STOP. run_until stops a running job at 2026-11-20T00:00:00.000Z (exit 75): a training job's same argv continues it (--resume / --branch-from resume their own checkpoint); a pre-flight has no --resume, so a cut one is re-run only after `tools/rollback_run.py --run <id> --to-step 0` (its VRAM high-water mark is per process).
+needs_gpu = false on every job: the trainer takes its own GpuLease.
+pilot40m-v6-tree-s1: epoch_schedule(529986, 64) = spe 8,282, E1 30, E3 90, c1 2; branch source 231,896, 1x 248,460, 3x 745,380, epoch 16 = 132,512
+"""
+
+[[job]]
+id = "pilot40m-v6-tree-s1-trunk"
+title = "v6 pilot40m-v6-tree seed 1: trunk to the 1x branch source, step 231,896 (epoch 28 of 90; resumable)"
+needs_gpu = false
+timeout_s = 639675
+expected_minutes = 4264.5
+expected_minutes_source = "1098.2 ms/step [pilot40m-v6-tree-s1-preflight median steps 201-400 [m] ws-rtx5080-third-gpu1 (NVIDIA GeForce RTX 5080)] x 231,896 steps (0 -> 231,896) + 0 in-loop reads x 0 s + 20 min start-up"
+on_fail = "continue"
+cwd = "/home/jiaming/LeanDLLM-v6-place-third"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/jiaming/miniconda3/envs/scmd/bin/python", "tools/run_until.py", "--deadline", "2026-11-20T00:00:00.000Z", "--stop-file", "/home/jiaming/scmd/pm/v6-train.STOP", "--rss-log", "/home/jiaming/scmd/pm/pilot40m-v6-tree-s1-trunk.rss.json", "--", "/home/jiaming/miniconda3/envs/scmd/bin/python", "-m", "scmd.train.run", "--config", "configs/pilot40m-v6-tree.toml", "--run-id", "pilot40m-v6-tree-s1", "--set", "seed=1", "--resume", "--stop-at-step", "231896"]
+
+[[job]]
+id = "pilot40m-v6-tree-s1-cd1x"
+title = "v6 pilot40m-v6-tree seed 1: the 1x read — cooldown branch 231,896 -> 248,460 (epoch 30; resumable, same argv)"
+after = ["pilot40m-v6-tree-s1-trunk"]
+needs_gpu = false
+timeout_s = 48480
+expected_minutes = 323.2
+expected_minutes_source = "1098.2 ms/step [pilot40m-v6-tree-s1-preflight median steps 201-400 [m] ws-rtx5080-third-gpu1 (NVIDIA GeForce RTX 5080)] x 16,564 steps (231,896 -> 248,460) + 0 in-loop reads x 0 s + 20 min start-up"
+on_fail = "continue"
+cwd = "/home/jiaming/LeanDLLM-v6-place-third"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/jiaming/miniconda3/envs/scmd/bin/python", "tools/run_until.py", "--deadline", "2026-11-20T00:00:00.000Z", "--stop-file", "/home/jiaming/scmd/pm/v6-train.STOP", "--rss-log", "/home/jiaming/scmd/pm/pilot40m-v6-tree-s1-cd1x.rss.json", "--", "/home/jiaming/miniconda3/envs/scmd/bin/python", "-m", "scmd.train.run", "--config", "configs/pilot40m-v6-tree.toml", "--run-id", "pilot40m-v6-tree-s1-cd1x", "--set", "seed=1", "--set", "run.epochs=30", "--set", "optim.schedule_total_steps=248460", "--branch-from", "/home/jiaming/scmd/runs/pilot40m-v6-tree-s1/ckpt/step_00231896", "--stop-at-step", "248460"]
+
+[[job]]
+id = "pilot40m-v6-tree-s1-trunk-rest"
+title = "v6 pilot40m-v6-tree seed 1: the trunk resumed to the 3x read, step 745,380 (epoch 90; resumable)"
+after = ["pilot40m-v6-tree-s1-cd1x"]
+needs_gpu = false
+timeout_s = 1412775
+expected_minutes = 9418.5
+expected_minutes_source = "1098.2 ms/step [pilot40m-v6-tree-s1-preflight median steps 201-400 [m] ws-rtx5080-third-gpu1 (NVIDIA GeForce RTX 5080)] x 513,484 steps (231,896 -> 745,380) + 0 in-loop reads x 0 s + 20 min start-up"
+on_fail = "continue"
+cwd = "/home/jiaming/LeanDLLM-v6-place-third"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/jiaming/miniconda3/envs/scmd/bin/python", "tools/run_until.py", "--deadline", "2026-11-20T00:00:00.000Z", "--stop-file", "/home/jiaming/scmd/pm/v6-train.STOP", "--rss-log", "/home/jiaming/scmd/pm/pilot40m-v6-tree-s1-trunk-rest.rss.json", "--", "/home/jiaming/miniconda3/envs/scmd/bin/python", "-m", "scmd.train.run", "--config", "configs/pilot40m-v6-tree.toml", "--run-id", "pilot40m-v6-tree-s1", "--set", "seed=1", "--resume", "--stop-at-step", "745380"]
