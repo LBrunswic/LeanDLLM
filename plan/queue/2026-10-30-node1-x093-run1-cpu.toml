@@ -1,0 +1,112 @@
+schema = 2
+name = "2026-10-30-node1-x093-run1-cpu"
+created_at = "2026-10-30T03:00:00.000Z"
+until = "2026-11-08T12:00:00.000Z"
+host_id = "node1"
+
+note = """
+X-093 run1 (spec doc/x093-tree-grpo-2026-10-28.md §7.4, §7.6), from the CLEAN frozen checkout /home/maxbrain/LeanDLLM-x093-2e6cf09 at 2e6cf09:
+the SIGNED pre-registration with amendments A1-A3 (confidence_init 10; the verifier on WP-S4's driver,
+f6232be heavy + shared/16, print 6 / verify 12 workers on CPUs 0-11,16-31). Env scmd-t211 (torch
+2.11.0+cu128, tt_v1's build: `read` refuses an eval under another). Outputs /data/scmd/scratch/x093/run1. STOP: touch /data/scmd/pm/x093.STOP.
+Every argv is tools/run_until.py --max-wall-s M with timeout_s = M + 900 s, so the wrapper stops
+its child before the supervisor's timeout can orphan it. A stopped job exits 75 and is resumable:
+re-place it unchanged (prescreen skips drawn/scored chunks, train needs --resume and has it, eval skips
+complete chunks). Science session (owner since 2026-10-30).
+
+THE CPU (no card). c0 agree (A3's path vs tt_v1 on 192 of tt_v1's own draws; exits 1 on any
+disagreement, which stops this queue and so pool.json is never written) -> c1 prescreen SCORE, guarded
+on the last prescreen chunk's manifest (no Lean beside the prescreen's tree draw) -> c2 eval SCORE of the
+first half of the chunks, guarded on chunk 27's manifest: it RUNS BESIDE THE CARD'S EVAL DRAW (Lean
+verification next to a tree draw; drop c2 to keep them apart, and c3 then scores everything) -> c3 eval
+SCORE of the rest, guarded on the drawing pass's joined raw manifest -> c4 the pool eval's SCORE -> c5 /
+c6 the reads. `eval --score-only` never builds the model or draws (bad3505), so a guard that fires early
+cannot touch a chunk the card is drawing.
+"""
+
+[[job]]
+id = "x093-run1-agree"
+title = "X-093 run1 c0: amendment A3's reward path reproduces tt_v1 on 192 of tt_v1's own tree draws"
+needs_gpu = false
+timeout_s = 3300
+expected_minutes = 10.0
+expected_minutes_source = "x093-smoke-prescreen reward: 137 s per 1,024 records (63 modules); 192 records across 24 targets"
+on_fail = "stop"
+cwd = "/home/maxbrain/LeanDLLM-x093-2e6cf09"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "tools/run_until.py", "--deadline", "2026-11-30T00:00:00Z", "--stop-file", "/data/scmd/pm/x093.STOP", "--rss-log", "/data/scmd/pm/x093-run1-agree.rss.json", "--grace-s", "120", "--max-wall-s", "2400", "--", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "tools/x093_grpo.py", "agree", "--agree-targets", "24", "--agree-per-target", "8", "--out", "/data/scmd/scratch/x093/a3check"]
+
+[[job]]
+id = "x093-run1-prescreen-score"
+title = "X-093 run1 c1: prescreen SCORE (print + verify all 16 chunks) -> pool.json"
+needs_gpu = false
+timeout_s = 35220
+expected_minutes = 143.0
+expected_minutes_source = "x093-smoke-prescreen reward 137.4 s per 1,024 records (node1, verify jobs 6, old driver) x 62.5"
+on_fail = "stop"
+cwd = "/home/maxbrain/LeanDLLM-x093-2e6cf09"
+after = ["x093-run1-agree"]
+guard = "file_exists:/data/scmd/scratch/x093/run1/prescreen/chunk_0015/raw/manifest.json"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "tools/run_until.py", "--deadline", "2026-11-30T00:00:00Z", "--stop-file", "/data/scmd/pm/x093.STOP", "--rss-log", "/data/scmd/pm/x093-run1-prescreen-score.rss.json", "--grace-s", "120", "--max-wall-s", "34320", "--", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "tools/x093_grpo.py", "prescreen", "--score-only", "--out", "/data/scmd/scratch/x093/run1"]
+
+[[job]]
+id = "x093-run1-eval-score-early"
+title = "X-093 run1 c2: eval SCORE of the chunks already drawn, beside the card's draw (re-runnable)"
+needs_gpu = false
+timeout_s = 69300
+expected_minutes = 285.0
+expected_minutes_source = "tt_v1 tree/seed1 verify 77,255 s / 160,000 candidates (6c5e448, jobs 6) x 140,960 / 2.69 (the race's speed-up) + print 137 s per 1,024 (x093-smoke-prescreen), halved: this job scores the first half"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-x093-2e6cf09"
+after = ["x093-run1-prescreen-score"]
+guard = "file_exists:/data/scmd/scratch/x093/run1/eval/chunks/chunk_0027/raw/manifest.json"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "tools/run_until.py", "--deadline", "2026-11-30T00:00:00Z", "--stop-file", "/data/scmd/pm/x093.STOP", "--rss-log", "/data/scmd/pm/x093-run1-eval-score-early.rss.json", "--grace-s", "120", "--max-wall-s", "68400", "--", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "tools/x093_grpo.py", "eval", "--score-only", "--policy-ckpt", "/data/scmd/scratch/x093/run1/train/ckpt/step_00200.pt", "--out", "/data/scmd/scratch/x093/run1"]
+
+[[job]]
+id = "x093-run1-eval-score"
+title = "X-093 run1 c3: eval SCORE of every remaining chunk, then the joined job read loads"
+needs_gpu = false
+timeout_s = 69300
+expected_minutes = 285.0
+expected_minutes_source = "as c2: the second half"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-x093-2e6cf09"
+after = ["x093-run1-prescreen-score"]
+guard = "file_exists:/data/scmd/scratch/x093/run1/eval/raw/draws/x093/seed1/epoch100/manifest.json"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "tools/run_until.py", "--deadline", "2026-11-30T00:00:00Z", "--stop-file", "/data/scmd/pm/x093.STOP", "--rss-log", "/data/scmd/pm/x093-run1-eval-score.rss.json", "--grace-s", "120", "--max-wall-s", "68400", "--", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "tools/x093_grpo.py", "eval", "--score-only", "--policy-ckpt", "/data/scmd/scratch/x093/run1/train/ckpt/step_00200.pt", "--out", "/data/scmd/scratch/x093/run1"]
+
+[[job]]
+id = "x093-run1-eval-pool-score"
+title = "X-093 run1 c4: the overfit control's SCORE"
+needs_gpu = false
+timeout_s = 8100
+expected_minutes = 30.0
+expected_minutes_source = "x093-smoke-prescreen reward 137.4 s per 1,024 records x ~13,000"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-x093-2e6cf09"
+after = ["x093-run1-prescreen-score"]
+guard = "file_exists:/data/scmd/scratch/x093/run1/eval_pool/raw/draws/x093/seed1/epoch100/manifest.json"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "tools/run_until.py", "--deadline", "2026-11-30T00:00:00Z", "--stop-file", "/data/scmd/pm/x093.STOP", "--rss-log", "/data/scmd/pm/x093-run1-eval-pool-score.rss.json", "--grace-s", "120", "--max-wall-s", "7200", "--", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "tools/x093_grpo.py", "eval", "--targets", "pool", "--score-only", "--policy-ckpt", "/data/scmd/scratch/x093/run1/train/ckpt/step_00200.pt", "--out", "/data/scmd/scratch/x093/run1"]
+
+[[job]]
+id = "x093-run1-read"
+title = "X-093 run1 c5: the PRE-REGISTERED read (spec §4) -> read.json"
+needs_gpu = false
+timeout_s = 2700
+expected_minutes = 5.0
+expected_minutes_source = "a 10,000-resample paired target bootstrap over 881 targets (stdlib; minutes)"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-x093-2e6cf09"
+after = ["x093-run1-eval-score"]
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "tools/run_until.py", "--deadline", "2026-11-30T00:00:00Z", "--stop-file", "/data/scmd/pm/x093.STOP", "--rss-log", "/data/scmd/pm/x093-run1-read.rss.json", "--grace-s", "120", "--max-wall-s", "1800", "--", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "tools/x093_grpo.py", "read", "--out", "/data/scmd/scratch/x093/run1"]
+
+[[job]]
+id = "x093-run1-read-pool"
+title = "X-093 run1 c6: the pool read (pass@1 before vs after) -> read_pool.json"
+needs_gpu = false
+timeout_s = 2700
+expected_minutes = 5.0
+expected_minutes_source = "as c5, over the pool"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-x093-2e6cf09"
+after = ["x093-run1-eval-pool-score"]
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "tools/run_until.py", "--deadline", "2026-11-30T00:00:00Z", "--stop-file", "/data/scmd/pm/x093.STOP", "--rss-log", "/data/scmd/pm/x093-run1-read-pool.rss.json", "--grace-s", "120", "--max-wall-s", "1800", "--", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "tools/x093_grpo.py", "read", "--targets", "pool", "--out", "/data/scmd/scratch/x093/run1"]
