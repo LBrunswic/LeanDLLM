@@ -37,6 +37,7 @@ SHAS = {
     "pythagoras/1": "f2bff0a2ed562708",
     "goedel-v2/1": "ea9dd7cb7c591027",
     "claude-x095-open/1": "65ae4c980bddf420",
+    "claude-x095-open/2": "3ffe0c2a849cca62",
     "claude-x095-base/1": "04a9110ad4b72d94",
 }
 
@@ -136,3 +137,16 @@ def test_every_unverified_fact_is_written_down():
     assert T.DSP_NONCOT.unverified and T.PYTHAGORAS.unverified
     for t in T.TEMPLATES.values():
         assert t.sources, t.id
+
+
+def test_a_claude_open_prompt_with_file_context_gets_the_task_text_that_names_it():
+    """Amendment 2: /2 exactly when the record carries a file prefix; the pilot's nofile prompts keep /1."""
+    plain = _rec()
+    with_file = dict(_rec(), file_prefix="theorem helper : 1 = 1 := rfl\n")
+    with_file["prompt_id"] = C.prompt_id(with_file)
+    for arm in ("Hk", "Sn", "Op"):
+        assert T.build(arm, plain).template_id == "claude-x095-open/1"
+        b = T.build(arm, with_file)
+        assert b.template_id == "claude-x095-open/2" and "earlier part of the module" in b.system
+        assert "theorem helper" in b.user
+    assert T.build("Hk", _rec("BASE")).template_id == "claude-x095-base/1"

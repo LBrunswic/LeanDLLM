@@ -401,7 +401,7 @@ another configuration you can leverage as well (both on node1)."* Measured on no
 
 ```
 cd <an empty directory outside /home/maxbrain>    # CLAUDE.md discovery walks up from cwd; /home/maxbrain/CLAUDE.md exists
-env -u CLAUDE_CONFIG_DIR                          # the default account; or CLAUDE_CONFIG_DIR=$HOME/.claude-main
+env -u CLAUDE_CONFIG_DIR                          # the default account, the only one the evaluation uses
 claude -p "<prompt>" --model {haiku|sonnet|opus} --effort medium \
   --system-prompt "<the benchmark's system prompt>" --tools "" --strict-mcp-config \
   --disable-slash-commands --setting-sources "" --no-session-persistence --output-format json
@@ -441,7 +441,8 @@ claude -p "<prompt>" --model {haiku|sonnet|opus} --effort medium \
    - It stops an account's queue at the first rate-limit signal (`api_error_status` 429, or a usage-limit message)
      and resumes after the window.
    - It prefers off-hours.
-   - Hk and Op run on the default account, Sn on main (§10 D1).
+   - Every Claude arm runs on the default account, which the maintainer named for the evaluation on 2026-10-29
+     (§10 D1). `~/.claude-main` is not used.
 2. **Consumer-plan data settings.**
    - These are consumer (Max) accounts, not API accounts. On consumer plans, whether conversations may be used to
      train models is an account privacy setting.
@@ -462,7 +463,7 @@ claude -p "<prompt>" --model {haiku|sonnet|opus} --effort medium \
 | arm | account (§10 D1) | scope · n | calls | notional $ at G = 1k / **3k** / 10k |
 |---|---|---|---|---|
 | Hk | default | all populations, OPEN + BASE · 40 | 383,040 | 135 / **326** / 996 |
-| Sn | main | headline set H, OPEN + BASE · 10 | 33,020 | 236 / **567** / 1,722 |
+| Sn | default | headline set H, OPEN + BASE · 10 | 33,020 | 236 / **567** / 1,722 |
 | Op | default | headline set H, OPEN + BASE · 10 | 33,020 | 473 / **1,133** / 3,444 |
 | Hk ANON | default | headline set H, ANON · 10 | 19,610 | ≈ 8 / **≈ 18** / ≈ 52 |
 | **total** | | | 468,690 | **≈ 852 / ≈ 2,044 / ≈ 6,214** |
@@ -663,11 +664,11 @@ below is settled on technical grounds. The reason is given with each, so a later
 reason rather than with a bare value.
 
 - **D1. Claude block. Settled.**
-  - **Accounts.** Hk and Op run on the **default** configuration; Sn runs on **main**. Main already carries the
-    heaviest fleet load (the orchestrator, the integrator and this session, all Opus). The default account carries
-    one science session. So the default account takes the heavy Opus arm and the high-volume, low-token Haiku arm.
+  - **Accounts.** Every Claude arm runs on the **default** configuration (`CLAUDE_CONFIG_DIR` unset). The
+    maintainer named that account for the evaluation on 2026-10-29. Sn's pilot had already run on main (400
+    samples); they are kept as pilot data, since the account does not change the model's outputs.
   - **Concurrency.**
-    - Start at 4 calls per account.
+    - Start at 4 calls in flight on the one account, shared by all Claude arms.
     - Raise to 8 only if the pilot shows zero rate-limit signals and p95 latency within 1.5× the median.
     - Never above 8.
   - **Rate limits.** Stop an account at its first rate-limit signal and resume after the reported reset, or after
