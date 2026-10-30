@@ -493,8 +493,14 @@ def run(a: argparse.Namespace, *, prereg: dict[str, Any] | None = None, n_overri
 
     env = child_env(account)
     version = claude_version(a.claude_bin, env, cwd)
-    templates = {c: {"id": T.template_for(a.arm, c).id, "sha": T.template_for(a.arm, c).sha}
-                 for c in sorted({r["cond"] for r in sel})}
+    # the templates build() actually picks, per record: a condition's default is not enough, because amendment 2's
+    # OPEN record with a file prefix gets claude-x095-open/2 (the 2026-10-30 re-pilot's manifest said open/1 while
+    # every record it wrote said open/2)
+    used: dict[str, dict[str, str]] = {}
+    for r in sel:
+        b = T.build(a.arm, r)
+        used.setdefault(r["cond"], {})[b.template_id] = b.template_sha
+    templates = {c: [{"id": i, "sha": s} for i, s in sorted(v.items())] for c, v in sorted(used.items())}
     flags = argv_for("claude", alias, "<system>", "<user>")[0][3:]
     manifest = {"arm": a.arm, "model": expected, "alias": alias, "account": account, "effort": EFFORT, "n": n,
                 "phase": phase, "templates": templates, "set": a.set_name, "prompts": str(Path(a.prompts).resolve()),

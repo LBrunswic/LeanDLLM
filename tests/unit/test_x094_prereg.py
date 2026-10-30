@@ -120,6 +120,28 @@ def test_no_queue_exists_for_an_unsigned_prereg(pr):
     assert not hits, f"queues for an unsigned pre-registration: {hits}"
 
 
+def test_the_hk_scope_rule_s_count_rederives_from_the_headline_set(pr):
+    """The rule's fallback count was written on statements (125,160) and survived amendment 1's move to prompts; it is
+    held to the headline set's own counts now, so the next count change moves it or turns this red."""
+    hs = pr["headline_set"]
+    hk = next(a for a in pr["arms"] if a["id"] == "Hk")
+    want = hk["n"] * (hs["unique_open_prompts"] + hs["base_prompts"])
+    assert f"{want:,}" in pr["api_block"]["hk_scope_rule"]
+    dec = pr["api_block"].get("hk_scope_decision")
+    if dec and dec["fired"]:
+        assert f"{want:,} calls" in dec["scope"] and f"{want:,} calls" in hk["scope_after_rule"]
+        assert dec["projection_h_as_designed"] > 72 and dec["before_any_main_round_call"]
+
+
+def test_amendment_2_keeps_the_file_context_out_of_base(pr):
+    c = pr["conditions"]
+    assert "file's own source before the declaration" in c["OPEN"]["input"]
+    assert "WITHOUT the file's earlier source" in c["BASE"]["input"]
+    a2 = [a for a in pr["amendments"] if a.get("number") == 2]
+    assert len(a2) == 1 and a2[0]["before_main_round"] and a2[0]["before_any_run"] is False
+    assert any("in-file-context stratum" in r for r in pr["reads"] if r.startswith("R-4 "))
+
+
 def test_the_refusals_and_the_budget_rule_are_all_there(pr):
     assert sorted(pr["unreadable"]) == [f"U-{i}" for i in range(1, 8)]
     assert {"B1_matched_k", "B2_draws", "B3_cost", "B4_caps", "B5_sampling"} <= set(pr["budget_rule"])

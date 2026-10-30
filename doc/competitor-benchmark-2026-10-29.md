@@ -118,12 +118,14 @@ are scoped to the pins in §2.1 and to the competitor revisions recorded in each
 **Overlap [m].**
 - v6b mathlib carries 793 of v5e's targets statement-identical; 691 of these are in v5e's floor complement.
 - **Headline set H** = v5e test1000 ∪ v6b mathlib:
-  - 1,168 unique statements under OPEN, but **1,341 unique prompts** [m]. Only 620 of the 961 shared targets render
-    the same prompt at both pins: the imports, the scope preamble or the render differ between mathlib `db584cd6` and
-    `5ed2965`. Each pin's prompt is what its verifier checks, so they are not merged. This is amendment 1 of the
-    pre-registration, made before any run;
+  - 1,168 unique statements under OPEN, but **1,677 unique prompts** [m]. Only 284 of the 961 shared targets render
+    the same prompt at both pins: the imports, the scope preamble, the render or the file's earlier source (§3,
+    amendment 2) differ between mathlib `db584cd6` and `5ed2965`. Each pin's prompt is what its verifier checks, so
+    they are not merged. Amendment 1, made before any run, counted 1,341 prompts (620 shared targets the same) on
+    the prompt without the file's earlier source;
   - 1,961 prompts under BASE (the same statement gets a different BASE in each view).
-- All five v6b slices plus v5e come to 4,305 unique statements, which make 4,478 unique OPEN prompts [m].
+- All five v6b slices plus v5e come to 4,305 unique statements, which make **4,814** unique OPEN prompts [m]
+  (4,478 before amendment 2).
 - v6b's per-slice floors do not exist yet: `/data/scmd/data/s50_v1` is absent, and the S50 draw launcher emits
   them (`tools/v6_draw_queue.py:128`).
 
@@ -168,8 +170,38 @@ with the 1× checkpoint ≈ 1 Nov and 3× ≈ 7 Nov [d]. The v6b comparison wait
 
 | condition | competitor sees | accept rule | SCMD row it is read against |
 |---|---|---|---|
-| **OPEN** | the target's Lean context (module imports, namespace and `open`s at the declaration) and the statement, exactly as the verifier renders it | closed ∧ text guard ∧ axioms ⊆ {propext, Classical.choice, Quot.sound}; **citations off** | v5e: [S43f] as committed. v6b: A0's draws re-verified with citations off |
-| **BASE** | the same, plus the BASE SCMD was shown, as one `name : statement` line per premise in **real names**, with the instruction to use only these and tactics | the same, plus **citations on**: named constants ⊆ target ∪ BASE slots ∪ arm core ∪ release `ambient.jsonl`; search tactics refused (`v5e_verify.py:173-191, 287-398`) | v5e: [S43f] re-verified with citations on. v6b: A0 under [S50] as drawn |
+| **OPEN** | the target's Lean context (module imports, namespace and `open`s at the declaration), **the file's own source before the declaration, verbatim** (amendment 2; front-truncated to 24,000 characters), and the statement, exactly as the verifier renders it | closed ∧ text guard ∧ axioms ⊆ {propext, Classical.choice, Quot.sound}; **citations off** | v5e: [S43f] as committed. v6b: A0's draws re-verified with citations off |
+| **BASE** | the Lean context and the statement as under OPEN, **without** the file's earlier source, plus the BASE SCMD was shown, as one `name : statement` line per premise in **real names**, with the instruction to use only these and tactics | the same, plus **citations on**: named constants ⊆ target ∪ BASE slots ∪ arm core ∪ release `ambient.jsonl`; search tactics refused (`v5e_verify.py:173-191, 287-398`) | v5e: [S43f] re-verified with citations on. v6b: A0 under [S50] as drawn |
+
+**Amendment 2 (2026-10-29, code `30aa607` + `43cc622`, merged `14d0682`; recorded here 2026-10-30): OPEN shows the
+file's earlier source.**
+- **Why.** The first Claude pilot showed OPEN's prompt was missing context the verifier has. Sonnet's first reply
+  said the file "doesn't import the definition of `DirichletCharacter.annihilator`, so I guessed". The verifier
+  elaborates the target in its file prefix, so every earlier declaration of the same file is in scope and citable
+  under OPEN. 752 of v5e's 1,000 gold proofs cite one, and 712 of the 881-target complement do [m]. A prompt
+  without them asks the competitor to prove the target blind to lemmas the gold proof uses.
+- **What.** OPEN records carry `file_prefix`, which is `src[header_end : s]`, the source between the imports and the
+  declaration's own command, so the target and its gold proof are never shown. The record also carries
+  `file_prefix_truncated`. A prefix over 24,000 characters keeps its last 24,000, says so, and gives the scope in
+  force as comments. Truncation affects 137 of v5e's 1,000 prompts, 126 of v6b mathlib's 961, 303 / 722 / 68 / 63
+  of p2m / std / init / ns_euler [m]. `prompt_id` covers the prefix, so the OPEN counts in §2.1 moved. Every BASE and
+  ANON `prompt_id` is unchanged: the BASE pilot's 50 ids equal the current set's.
+- **Not under BASE.** BASE's citation rule refuses an earlier in-file declaration that is not a BASE slot. Showing
+  the prefix there would invite a citation the rule then refuses.
+- **The in-file-context stratum.** `export.py leakcheck` re-reads every OPEN render (`prompts/leakcheck.json`). No
+  target's own declaration is shown; this is asserted per record. It does flag context the verifier also has:
+  - a namesake declared earlier in another namespace;
+  - a same-named structure field;
+  - an earlier sibling whose proof text is identical.
+  The flagged counts are v5e 26 / 1,000, v6b mathlib 25 / 961, std 23, init 7, p2m 4 and ns_euler 1 [m]. Each OPEN
+  record carries `strata.prefix`, which is not in the `prompt_id`. **R-4 reads every OPEN pass@k with and without
+  the flagged targets.**
+- **What it changes for SCMD's comparison.** Nothing in SCMD's row. SCMD never saw the prefix: under OPEN it is
+  read with its BASE and the open rule. The OPEN comparison therefore pits SCMD-with-BASE against
+  prover-with-the-file-and-library. That is closer to the setting `hu2024minictx` evaluates provers in (conditioning
+  on the file's preceding context), and it is in the competitor's favour.
+- **The variant without the prefix** (`OPEN-nofile`, the first pilot's prompt) is pilot data only, never a main-round
+  condition. The pilot ran both, and its paired read is a diagnostic of what the file context is worth.
 
 **What each comparison means.**
 - **OPEN asks**: SCMD-with-premises against prover-with-library. It is the competitors' natural task and the
@@ -193,7 +225,9 @@ worth to a competitor (R1). DSP-nc runs it at n = 40 and Hk at n = 10, on the he
 - Statement: the release's `text/renders.jsonl` `stmt` form, the exact binders and type the verifier checks.
 - Context: the module's own imports and the `namespace` / `open` lines in force at the declaration. These come
   from `text/src/<module>.lean` cut at the declaration's start, which is required because the file holds the
-  gold proof and later declarations (`text/modules/<module>.jsonl` gives the byte regions).
+  gold proof and later declarations (`text/modules/<module>.jsonl` gives the byte regions). Under OPEN, the source
+  before the cut is shown verbatim as well (amendment 2, above). The `namespace` / `open` lines are then carried by
+  that source and not repeated, and only a truncated prefix gets them as comments.
 - Init/Std targets get their core imports, never `import Mathlib`.
 - Extraction (all model arms; X-022 rule `common.py:200-211`): take the last fenced `lean`/`lean4` block, find the
   declaration with the target's name, and take the text from its top-level `:=` to the end of that declaration.
@@ -480,20 +514,42 @@ claude -p "<prompt>" --model {haiku|sonnet|opus} --effort medium \
 - User: the context, the statement and, under BASE, the premise list. All of this is identical to the open-weight
   arms' content.
 
-**Volumes and load [d].**
+**Volumes and load, re-priced from the pilot (amendment 2, 2026-10-30) [d] on [m] rates.**
 
-| arm | account (§10 D1) | scope · n | calls | notional $ at G = 1k / **3k** / 10k |
-|---|---|---|---|---|
-| Hk | default | all populations, OPEN + BASE · 40 | 383,040 | 135 / **326** / 996 |
-| Sn | default | headline set H, OPEN + BASE · 10 | 33,020 | 236 / **567** / 1,722 |
-| Op | default | headline set H, OPEN + BASE · 10 | 33,020 | 473 / **1,133** / 3,444 |
-| Hk ANON | default | headline set H, ANON · 10 | 19,610 | ≈ 8 / **≈ 18** / ≈ 52 |
-| **total** | | | 468,690 | **≈ 852 / ≈ 2,044 / ≈ 6,214** |
+Call counts are amendment 2's (§2.1). The per-call rates are the Claude pilot's, measured on node1's default account
+at 4 calls in flight. OPEN comes from the re-pilot `pilot-OPENfile` (the main round's prompt), BASE from
+`pilot-BASE`, and ANON uses BASE's rate. Notional $ is the CLI's own `total_cost_usd` (its price table; nobody is
+billed).
 
-- Hk's calls: OPEN 4,478 × 40 = 179,120, plus BASE (1,961 + 3,137) × 40 = 203,920.
-- Sn and Op: OPEN 1,341 × 10 = 13,410, plus BASE 1,961 × 10 = 19,610.
-- **Notional dollars** are API list prices on the assumptions below. They size the load against the limits; nobody
-  is billed.
+| arm | account (§10 D1) | scope · n | calls | mean $/call OPEN · BASE [m] | mean s/call OPEN · BASE [m] | notional $ | wall at 4 in flight |
+|---|---|---|---|---|---|---|---|
+| Hk, as designed | default | all populations, OPEN + BASE · 40 | 396,480 | 0.0037 · 0.0029 | 24.3 · 20.6 | ≈ 1,300 | **≈ 618 h** |
+| **Hk, scope rule applied** | default | headline set H, OPEN + BASE · 40 | **145,520** | same | same | ≈ 475 | **≈ 226 h** |
+| Sn | default | headline set H, OPEN + BASE · 10 | 36,380 | 0.0202 · 0.0207 | 9.9 · 9.3 | ≈ 746 | ≈ 24 h |
+| Op | default | headline set H, OPEN + BASE · 10 | 36,380 | 0.0419 · 0.0457 | 13.4 · 14.8 | ≈ 1,599 | ≈ 36 h |
+| Hk ANON | default | headline set H, ANON · 10 | 19,610 | · 0.0029 | · 20.6 | ≈ 57 | ≈ 28 h |
+| **total, scope rule applied** | | | **237,890** | | | **≈ 2,877** | **≈ 314 h ≈ 13 days** |
+
+- **Hk's calls as designed:** OPEN 4,814 × 40 = 192,560, plus BASE (1,961 + 3,137) × 40 = 203,920.
+- **Hk's calls at headline scope:** OPEN 1,677 × 40 = 67,080, plus BASE 1,961 × 40 = 78,440.
+- **Sn and Op:** OPEN 1,677 × 10 = 16,770, plus BASE 1,961 × 10 = 19,610.
+- **What the pilot measured:**
+  - **Input:** the mean is ≈ 6,500 tokens under OPEN with the file context (≈ 1,100 without it) and ≈ 5,800–6,100
+    under BASE.
+  - **Output G (thinking plus proof), mean:**
+    - Hk: 6,540 OPEN / 5,028 BASE, p90 12,876 / 10,546.
+    - Sn: 1,235 / 1,165.
+    - Op: 1,357 / 1,523.
+  - **Failures:** 1,760 pilot calls made 1,756 replies and 4 recorded failures, none of them in the re-pilot.
+    - One Hk BASE call exceeded the 32,000-token output cap (1 of 200, below the 10% raise-the-cap rule).
+    - One Op `OPEN-nofile` prompt drew two safeguard flags, after 54,515 and 92,916 thinking tokens, and then a
+      900 s timeout.
+  - **Rate limits:** zero rate-limit signals.
+- **The design's projection is superseded.** It was ≈ $852 / 2,044 / 6,214 at G = 1k / 3k / 10k, assuming OPEN
+  input ≈ 850 tokens, and Hk ≈ 80 h at 8 in flight on two accounts. The measured Hk call is ~4× slower than its
+  assumed 6 s, and the arms now share one account at 4.
+- **Notional dollars**, as first designed, were API list prices on the assumptions below. They are kept as the
+  design's record and sized the load against the limits; nobody is billed.
   - 3.0 characters per token for Lean text (UNVERIFIED).
   - OPEN input ≈ 850 tokens: the measured ~600-token system prompt plus context and statement. Statements are 226 /
     507 characters median / p90 [m].
@@ -505,7 +561,20 @@ claude -p "<prompt>" --model {haiku|sonnet|opus} --effort medium \
   - Sn and Op: at an assumed 30–60 s per call (UNVERIFIED), ≈ 33–65 h each.
 - **The arms are sized by the subscriptions, not by money.**
 - **Pre-registered scope rule:** if the pilot projects more than 72 h wall for Hk at the measured safe concurrency,
-  Hk's scope drops to the headline set (125,160 calls). The decision is made and recorded before the main run.
+  Hk's scope drops to the headline set. The decision is made and recorded before the main run.
+  - **Count corrected by amendment 2.** The headline-set count was 125,160 as first written, i.e. 40 × (1,168 +
+    1,961) on statements. Amendment 1 should have made it 132,080 and did not. On amendment 2's prompts it is
+    40 × (1,677 + 1,961) = **145,520**.
+  - **FIRED, recorded 2026-10-30 before any main-round call.** The safe concurrency is 4 under §10 D1's settled
+    rule. That rule moves to 8 only with zero rate-limit signals **and** p95 latency ≤ 1.5 × median. The first limb
+    holds, but p95 / median is 3.45–6.85 across the pilot's arms × conditions, so the cap stays 4. At 4 in flight,
+    Hk as designed projects ≈ 618 h > 72 h, so **Hk runs the headline set: 145,520 calls, ≈ 226 h.**
+  - **Note on the latency limb.** It reads output-length variance (a reasoning model's call time is set by its
+    thinking length), not congestion, so it can rarely pass for these arms. It is kept as written. It only makes
+    the run slower; no read depends on it.
+  - **The rule has no second step.** Hk at the headline set still projects ≈ 226 h, and the four Claude arms total
+    ≈ 314 h ≈ 13 days on one account. The subscription's 5-hour and weekly windows, not this projection, may set the
+    real wall time (§10 D1's stop-and-resume rule handles them). Scheduling is the orchestrator's.
 - **Pilot:** 50 prompts × 4 draws × 2 conditions × 3 models = 1,200 calls. That is ≈ 1 h at concurrency 8 and
   ≈ $40–130 notional. It measures G, latency, the safe concurrency, the rate-limit behaviour, the output cap and
   `sonnet`'s alias.
@@ -627,17 +696,20 @@ as they are. The one oracle change (X4) is controlled by U-3 and never applies t
 3. **Main round**: queues emitted from the pilot's measured rates.
 4. **Reads**: the v6b reads wait for A0's 1× and 3× draws.
 
-**Round 1 volume** [d], from §5.3 rates (to be replaced by the pilot's):
+**Round 1 volume** [d], from §5.3 rates (to be replaced by the pilot's). Samples are re-derived for amendment 2's
+prompt counts. The card-days hold §5.3's per-sample rate fixed, which understates OPEN: its prompt is now ≈ 6,500
+tokens against ≈ 1,100 (the Claude pilot's measured input). The GPU pilot (`pilot-b69cc58`, both OPEN variants)
+re-prices it:
 
 | arm | scope | samples | 4090 card-days |
 |---|---|---|---|
-| DSP-nc | all populations, OPEN + BASE, n = 40 | 383,040 | 0.84 |
-| DSP-cot | H, OPEN + BASE, n = 10 | 33,020 | 2.27 |
-| Kim-1.7 | H, OPEN + BASE, n = 10 | 33,020 | ≈ 1.03 |
-| Pyth-4 | H, OPEN, n = 10 | 13,410 | 2.22 |
-| Goe-8 | H, OPEN, n = 10 | 13,410 | 3.77 |
+| DSP-nc | all populations, OPEN + BASE, n = 40 | 396,480 (383,040 before amendment 2) | ≈ 0.87 |
+| DSP-cot | H, OPEN + BASE, n = 10 | 36,380 (33,020) | ≈ 2.50 |
+| Kim-1.7 | H, OPEN + BASE, n = 10 | 36,380 (33,020) | ≈ 1.13 |
+| Pyth-4 | H, OPEN, n = 10 | 16,770 (13,410) | ≈ 2.78 |
+| Goe-8 | H, OPEN, n = 10 | 16,770 (13,410) | ≈ 4.71 |
 | DSP-nc ANON | H, ANON, n = 40 | 78,440 | 0.17 |
-| **total** | | | **≈ 10.3** |
+| **total** | | | **≈ 12.2** (≈ 10.3 before amendment 2) |
 
 - Pyth-4 and Goe-8 under BASE add 19,610 samples each (≈ +3.25 and +5.5 card-days). They are admitted only if the
   pilot's mean G ≤ 8K (the rule is pre-registered; §10 D2).
@@ -702,7 +774,7 @@ reason rather than with a bare value.
     maintainer's accounts, if he prefers it off.
 - **D2. GPU. Settled.**
   - Round 1 is as designed: ≈ 10.3 RTX-4090 card-days [d] with the ANON diagnostic, on the measured prompt counts,
-    re-priced by the pilot.
+    re-priced by the pilot. Amendment 2's counts make it ≈ 12.2 at the same per-sample rates (§9).
   - Pyth-4 / Goe-8 run BASE only under the pre-registered pilot rule (mean G ≤ 8K). That rule is a cost guard
     fixed before the data, so applying it needs no further choice.
   - Placement is the orchestrator's.

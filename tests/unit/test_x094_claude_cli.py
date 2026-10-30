@@ -162,6 +162,20 @@ def test_the_call_is_the_preregistered_one_in_a_clean_env_and_cwd(fake, tmp_path
     assert man["account"] == "default" and man["alias"] == "haiku" and man["n"] == 4 and man["phase"] == "pilot"
 
 
+def test_the_manifest_names_the_template_each_record_was_built_with(fake, tmp_path):
+    """Amendment 2: an OPEN record with a file prefix is built with claude-x095-open/2. The manifest is read as the
+    run's provenance, so it lists what build() picked per record, not the condition's default."""
+    plain, base = _rec(0), _rec(1, "BASE")
+    filed = dict(_rec(2), file_prefix="theorem helper (n : ℕ) : n = n := rfl\n", file_prefix_truncated=False)
+    filed["prompt_id"] = C.prompt_id(filed)
+    assert _run(tmp_path, _prompts(tmp_path, [plain, base, filed]), "Hk", "--pilot", "--concurrency", "2") == 0
+    man = json.loads((tmp_path / "gen" / "Hk" / "s" / "manifest.json").read_text())
+    assert [t["id"] for t in man["templates"]["OPEN"]] == ["claude-x095-open/1", "claude-x095-open/2"]
+    assert [t["id"] for t in man["templates"]["BASE"]] == ["claude-x095-base/1"]
+    built = {(r["meta"]["template_id"], r["meta"]["template_sha"]) for r in _gen(tmp_path)}
+    assert built == {(t["id"], t["sha"]) for ts in man["templates"].values() for t in ts}
+
+
 def test_sonnet_runs_on_the_default_account_like_every_claude_arm(fake, tmp_path):
     """The maintainer, 2026-10-29: the evaluation uses the default (chopinsatie) account. The default account is
     CLAUDE_CONFIG_DIR ABSENT from the child's env, never set to ~/.claude."""

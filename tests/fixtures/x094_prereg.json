@@ -106,20 +106,20 @@
    "v5e_test1000",
    "v6b_mathlib"
   ],
-  "unique_open_prompts": 1341,
+  "unique_open_prompts": 1677,
   "base_prompts": 1961,
-  "note": "1,168 = unique STATEMENTS (793 v6b-mathlib targets statement-identical to v5e). 1,341 = unique PROMPTS measured by the exporter: only 620 of the 961 shared targets render the same prompt at both pins (imports, scope preamble or render differ between mathlib db584cd6 and 5ed2965); each pin's prompt is what that pin's verifier checks, so they are not merged",
+  "note": "1,168 = unique STATEMENTS (793 v6b-mathlib targets statement-identical to v5e). 1,677 = unique OPEN PROMPTS measured by the exporter with the file's earlier source (amendment 2): only 284 of the 961 shared targets render the same prompt at both pins (imports, scope preamble, render or the earlier in-file source differ between mathlib db584cd6 and 5ed2965); each pin's prompt is what that pin's verifier checks, so they are not merged. Amendment 1's 1,341 (620 the same) was the prompt without the file's earlier source",
   "unique_open_statements": 1168
  },
- "all_populations_unique_open_prompts": 4478,
+ "all_populations_unique_open_prompts": 4814,
  "conditions": {
   "OPEN": {
    "citations": "off",
-   "input": "module imports + namespace/open at the declaration + canonical statement render (release text/renders.jsonl stmt)"
+   "input": "module imports + the file's own source before the declaration, verbatim (`file_prefix` = src[header_end : s], front-truncated to its last 24,000 characters, the scope in force given as comments when truncated; amendment 2) + canonical statement render (release text/renders.jsonl stmt)"
   },
   "BASE": {
    "citations": "on",
-   "input": "OPEN input + the exact BASE SCMD was shown, real names, one `name : statement` line each",
+   "input": "module imports + namespace/open at the declaration + canonical statement render, WITHOUT the file's earlier source (amendment 2: BASE's citation rule refuses an in-file declaration that is not a slot) + the exact BASE SCMD was shown, real names, one `name : statement` line each",
    "base_source": {
     "v5e": "assemble2.plan(row, seed=20261004, epoch=0).slots (scmd/eval/v5e_draw.py:48-49)",
     "v6b": "A0's draw-time BASE"
@@ -258,7 +258,7 @@
    "scope": "all populations",
    "card": "RTX 4090",
    "precision": "bf16",
-   "samples": 383040
+   "samples": 396480
   },
   {
    "id": "DSP-cot",
@@ -277,7 +277,7 @@
    "scope": "headline set",
    "card": "RTX 4090",
    "precision": "fp8 (vLLM load-time)",
-   "samples": 33020
+   "samples": 36380
   },
   {
    "id": "Kim-1.7",
@@ -300,7 +300,7 @@
     "temperature": 0.6,
     "top_p": 0.95
    },
-   "samples": 33020
+   "samples": 36380
   },
   {
    "id": "Pyth-4",
@@ -321,7 +321,7 @@
    "scope": "headline set",
    "card": "RTX 4090 or RTX 5080",
    "precision": "bf16 on 4090, fp8 on 5080",
-   "samples": 13410
+   "samples": 16770
   },
   {
    "id": "Goe-8",
@@ -342,7 +342,7 @@
    "scope": "headline set",
    "card": "RTX 4090",
    "precision": "fp8 (vLLM load-time)",
-   "samples": 13410
+   "samples": 16770
   },
   {
    "id": "Hk",
@@ -360,9 +360,10 @@
    ],
    "scope": "all populations",
    "api": true,
-   "samples": 383040,
+   "samples": 396480,
    "alias": "haiku",
-   "account": "default"
+   "account": "default",
+   "scope_after_rule": "headline set (hk_scope_decision, 2026-10-30): 145,520 calls"
   },
   {
    "id": "Sn",
@@ -379,7 +380,7 @@
    ],
    "scope": "headline set",
    "api": true,
-   "samples": 33020,
+   "samples": 36380,
    "alias": "sonnet",
    "account": "default"
   },
@@ -398,7 +399,7 @@
    ],
    "scope": "headline set",
    "api": true,
-   "samples": 33020,
+   "samples": 36380,
    "alias": "opus",
    "account": "default"
   },
@@ -490,9 +491,9 @@
    "G_3k": 2044,
    "G_10k": 6214,
    "pilot": "40-130",
-   "note": "re-derived 2026-10-29 for the measured prompt counts (was 810 / 1,940 / 5,880 on 1,168 / 4,305)"
+   "note": "re-derived 2026-10-29 for the measured prompt counts (was 810 / 1,940 / 5,880 on 1,168 / 4,305); SUPERSEDED by amendment 2's pilot-rate projection (load_from_pilot): the design assumed OPEN input ~850 tokens and Hk ~6 s/call"
   },
-  "hk_scope_rule": "if the pilot projects > 72 h wall for Hk at the measured safe concurrency, Hk's scope drops to the headline set (125,160 calls), decided and recorded before the main run",
+  "hk_scope_rule": "if the pilot projects > 72 h wall for Hk at the measured safe concurrency, Hk's scope drops to the headline set — 145,520 calls (40 x (1,677 + 1,961), amendment 2; written as 125,160 on statements, which amendment 1 should have made 132,080), decided and recorded before the main run",
   "settled": {
    "accounts": {
     "Hk": "default",
@@ -505,6 +506,97 @@
    "egress": "all populations — every text is public (D8)",
    "privacy_setting": "not a blocker; the maintainer's account setting if he prefers training use off",
    "account_ruling": "the maintainer, 2026-10-29: 'For the claude evaluation, use the chopinsatie account' — the default configuration (CLAUDE_CONFIG_DIR unset); ~/.claude-main is not used from here on"
+  },
+  "load_from_pilot": {
+   "source": "/data/scmd/scratch/x094/pilot-verify/price.json (price.py over /data/scmd/data/x094/gen/*/pilot-{OPENfile,BASE})",
+   "rates_m": {
+    "Hk": {
+     "OPEN": {
+      "n": 164,
+      "usd": 0.0037,
+      "wall": 24.3394,
+      "tin": 6683.9451,
+      "tout": 6540.311,
+      "p95_over_med": 3.4473
+     },
+     "BASE": {
+      "n": 199,
+      "usd": 0.0029,
+      "wall": 20.6222,
+      "tin": 6121.7688,
+      "tout": 5027.799,
+      "p95_over_med": 6.8493
+     }
+    },
+    "Sn": {
+     "OPEN": {
+      "n": 200,
+      "usd": 0.0202,
+      "wall": 9.9035,
+      "tin": 6532.58,
+      "tout": 1234.63,
+      "p95_over_med": 4.1261
+     },
+     "BASE": {
+      "n": 200,
+      "usd": 0.0207,
+      "wall": 9.2813,
+      "tin": 5788.58,
+      "tout": 1165.08,
+      "p95_over_med": 3.9653
+     }
+    },
+    "Op": {
+     "OPEN": {
+      "n": 196,
+      "usd": 0.0419,
+      "wall": 13.3557,
+      "tin": 6490.4286,
+      "tout": 1356.8469,
+      "p95_over_med": 3.4457
+     },
+     "BASE": {
+      "n": 200,
+      "usd": 0.0457,
+      "wall": 14.8211,
+      "tin": 5787.58,
+      "tout": 1523.01,
+      "p95_over_med": 4.4275
+     }
+    }
+   },
+   "calls": {
+    "Hk_as_designed": 396480,
+    "Hk_headline": 145520,
+    "Sn": 36380,
+    "Op": 36380,
+    "Hk-ANON": 19610
+   },
+   "notional_usd": {
+    "Hk_as_designed": 1301,
+    "Hk_headline": 475,
+    "Sn": 746,
+    "Op": 1599,
+    "Hk-ANON": 57
+   },
+   "wall_h_at_4": {
+    "Hk_as_designed": 618,
+    "Hk_headline": 226,
+    "Sn": 24,
+    "Op": 36,
+    "Hk-ANON": 28
+   },
+   "pilot_failures": "1,760 calls -> 1,756 replies; 4 failures, none in the re-pilot: Hk BASE 1 over the 32,000-token output cap; Op OPEN-nofile one prompt: 2 safeguard flags (54,515 / 92,916 thinking tokens) + 1 900 s timeout; 0 rate-limit signals"
+  },
+  "hk_scope_decision": {
+   "date": "2026-10-30",
+   "before_any_main_round_call": true,
+   "fired": true,
+   "safe_concurrency": 4,
+   "why_4": "settled rule: 8 only with zero rate-limit signals AND p95 latency <= 1.5x median; zero signals, but p95/median 3.45-6.85 across the pilot's arm x condition cells, so 4",
+   "projection_h_as_designed": 618,
+   "scope": "headline set H, OPEN + BASE, n = 40: 145,520 calls, ~226 h at 4 in flight",
+   "note": "the latency limb reads output-length variance, not congestion; kept as written (it only lengthens the run). The rule has no second step: the four Claude arms total ~314 h on one account at 4"
   }
  },
  "pilot": {
@@ -528,13 +620,17 @@
   "controls": [
    "U-1",
    "U-3"
-  ]
+  ],
+  "open_variants": {
+   "OPEN-nofile": "the first pilot's OPEN prompt (2026-10-29 21:45-22:30Z), pilot data only, never a main-round condition",
+   "OPENfile": "amendment 2's OPEN prompt (re-pilot 2026-10-30 00:52Z, every Claude arm on the default account; GPU arms in pilot-b69cc58)"
+  }
  },
  "reads": [
   "R-1 pass@1/8 (+32 cheap tier) per arm x population x condition with CIs",
   "R-2 paired difference vs SCMD at equal k, identical targets, identical rule",
   "R-3 complementarity (arm-only and SCMD-only targets, union coverage)",
-  "R-4 strata: WP-S1 M1 (gold length x D0/NEAR1, non-gold) and the dated contamination stratum",
+  "R-4 strata: WP-S1 M1 (gold length x D0/NEAR1, non-gold) and the dated contamination stratum; and the in-file-context stratum (amendment 2): every OPEN pass@k with and without the targets `strata.prefix.flagged` marks (an earlier namesake declaration, a same-named field, or an earlier sibling with identical proof text — prompts/leakcheck.json)",
   "R-5 diagnostics: extraction, truncation, tokens, toolchain-drift share, refused_citation share, API refusals, verbatim-gold rate, hammer Try-this outcome"
  ],
  "unreadable": {
@@ -574,18 +670,25 @@
   "manifest": "SETS.json",
   "format": "x094-prompts/1",
   "sha256": {
-   "headline-OPEN": "ee2d2d0a02049d039b8f80f3509bba860f5fae6938dd0d0de657fcf13ef73335",
-   "headline-BASE": "5b19a95011f489c2982a3e93aed011e6a77fd0cb2f3a788cbcdead91c99fed08",
-   "headline-ANON": "f028789be81f6fb12cb25a7fad1ad2b5266b00dd3cd9826886f6eeb854935ef2",
-   "all-OPEN": "c4a9700a4a05f8381a78e0f79ef5bfa6e2898a8f8565cd723f2d8e13bec9a4df",
-   "all-BASE": "7ce64daf1efc141bda19a73b31ed55db3199a55c57ab7dd43867bebd333a997e",
-   "pilot-OPEN": "121a59c57b2860919c8e8e14588fc42ecf848b6328ab10f459c5a4306f98b559",
-   "pilot-BASE": "21c72e96aa3f6c59d1879023ac1c18fc3d72f4e87fd5ea420f42bb8a7c5729e0"
+   "headline-OPEN": "62af29d8668f928a41ce02fc24a09002ba1d16ebd850d9abbf354be3af42bad7",
+   "headline-BASE": "eb76fdf1f6973ab52397ff111296bd0b3f65d7c8398e7d6827ce1e50d8109614",
+   "headline-ANON": "927dfd6a034e52134b0d31d2025a208e59656144cc32a95e61ca1fdf1615bac4",
+   "all-OPEN": "33d6656ec9d8ea58082f14eaa09bdb591eabb586ff72b230127797828ca618f5",
+   "all-BASE": "23de3be5791acf37244e9902ace3f4d1d840fc7d7fc2cf6cf64b22625a51368e",
+   "pilot-OPEN": "b55386dfa7fe922404d166cbcfa972d40ec4d39db709e9eec317b8e7c9d7e793",
+   "pilot-BASE": "0fd3e0ff173b6d9c1013b499dfb5882a09a671a81c55add9d63685e5d9729c41"
   },
-  "pins": "/data/scmd/data/x094/prompts/pins/{v5e,v6b}.json (exported from a clean tree at a79012c)"
+  "pins": "/data/scmd/data/x094/prompts/pins/{v5e,v6b}.json (exported from a clean tree at a79012c)",
+  "sha256_nofile": {
+   "headline-OPEN": "ee2d2d0a02049d039b8f80f3509bba860f5fae6938dd0d0de657fcf13ef73335",
+   "all-OPEN": "c4a9700a4a05f8381a78e0f79ef5bfa6e2898a8f8565cd723f2d8e13bec9a4df",
+   "pilot-OPEN": "121a59c57b2860919c8e8e14588fc42ecf848b6328ab10f459c5a4306f98b559"
+  },
+  "sha256_note": "re-pinned by amendment 2 to the sets the main round reads (exported 2026-10-29 22:02Z). OPEN changed in content (the prefix is in the prompt_id); BASE and ANON changed only in bytes (every record now carries file_prefix '' / file_prefix_truncated false, outside the prompt_id): the BASE pilot's 50 prompt_ids equal the current pilot-BASE's. The pre-amendment OPEN sets are kept as *-nofile (pilot data only); the superseded pins: {\"all-BASE\": \"7ce64daf1efc141bda19a73b31ed55db3199a55c57ab7dd43867bebd333a997e\", \"all-OPEN\": \"c4a9700a4a05f8381a78e0f79ef5bfa6e2898a8f8565cd723f2d8e13bec9a4df\", \"headline-ANON\": \"f028789be81f6fb12cb25a7fad1ad2b5266b00dd3cd9826886f6eeb854935ef2\", \"headline-BASE\": \"5b19a95011f489c2982a3e93aed011e6a77fd0cb2f3a788cbcdead91c99fed08\", \"headline-OPEN\": \"ee2d2d0a02049d039b8f80f3509bba860f5fae6938dd0d0de657fcf13ef73335\", \"pilot-BASE\": \"21c72e96aa3f6c59d1879023ac1c18fc3d72f4e87fd5ea420f42bb8a7c5729e0\", \"pilot-OPEN\": \"121a59c57b2860919c8e8e14588fc42ecf848b6328ab10f459c5a4306f98b559\"}"
  },
  "strata_added": [
-  "render status of the shown statement: faithful vs non-faithful (elab_error or mismatch) — v5e 157/1,000, v6b mathlib 150/961, p2m 128, std 113, init 90, ns_euler 3; the verifier checks the kernel type, not the shown text, and SCMD reads the same renders"
+  "render status of the shown statement: faithful vs non-faithful (elab_error or mismatch) — v5e 157/1,000, v6b mathlib 150/961, p2m 128, std 113, init 90, ns_euler 3; the verifier checks the kernel type, not the shown text, and SCMD reads the same renders",
+  "in-file context (amendment 2), OPEN only, `strata.prefix` = {chars, truncated, same_name_decl, name_assign, same_proof_text, flagged}, not in the prompt_id. Flagged: v5e 26/1,000, v6b mathlib 25/961, std 23/1,157, init 7/1,011, p2m 4/702, ns_euler 1/267. Truncated at 24,000 chars: v5e 137, v6b mathlib 126, p2m 303, std 722, init 68, ns_euler 63. No target's own declaration is shown (asserted per record)"
  ],
  "amendments": [
   {
@@ -608,6 +711,16 @@
    "what": "LeanHammer arms: (1) H-BASE's option keys per Hammer tag (v4.34.0 duperPremisesShort/Long; v4.33.0 duperPremises — the pre-registered text did not parse at v4.33.0); (2) H-BASE passes only the BASE names that exist in the target's environment (base_scope env; 0 gold slots dropped); (3) U-3 ruled: the 4 `by aesop` floor flips per pin (Hammer imports Aesop into modules whose closure lacks it) are explained; hammer arms are read with those targets flagged, a sensitivity read without them, and a floor computed in the Hammer environment beside the plain one; (4) hammer arms exclude init/std",
    "why": "(1) measured by elaboration at both tags; (2) Hammer v4.33.0 throws `Unknown constant` on any user premise absent from the environment before any backend runs (pilot v5e 0/25 with all names, 7/25 with env scope); no arm, SCMD included, can cite a name absent from the environment; (3) an environment-superset effect, not a verdict defect (scmd-bench's review concurs); (4) a core module cannot import Hammer, which imports core",
    "source": "/data/scmd/data/x094/wp-x4/ (U-3, smoke, option keys); /data/scmd/scratch/x094/hammer-pilot/rates.json"
+  },
+  {
+   "number": 2,
+   "date": "2026-10-29",
+   "recorded": "2026-10-30",
+   "before_any_run": false,
+   "before_main_round": true,
+   "what": "OPEN shows the file's own earlier source (file_prefix = src[header_end : s], front-truncated to its last 24,000 characters; the scope in force as comments when truncated); BASE and ANON do not. Headline/all OPEN prompt counts 1,341/4,478 -> 1,677/4,814; every model arm's sample count re-derived (Hk/DSP-nc 396,480; Sn/Op/DSP-cot/Kim-1.7 36,380; Pyth-4/Goe-8 16,770); the prompt-set pins re-pinned (BASE/ANON in bytes only, every prompt_id unchanged); an in-file-context stratum (strata.prefix) and R-4 reads every OPEN pass@k with and without its flagged targets; the Claude OPEN template claude-x095-open/2 for a record with a prefix; the X-095 load re-priced from the pilot's measured rates, and the Hk scope rule's count corrected and applied",
+   "why": "found by the first Claude pilot (Sonnet: the file 'doesn't import the definition of DirichletCharacter.annihilator, so I guessed'): the verifier elaborates the target in its file prefix, so every earlier in-file declaration is citable under OPEN, and 752 of v5e's 1,000 gold proofs (712 of the 881 complement) cite one; OPEN without them asked for proofs blind to lemmas the gold uses. Not under BASE: its citation rule refuses an in-file declaration that is not a slot. SCMD's row is unchanged (it never saw the prefix). RECORDED LATE: the code landed 2026-10-29 (30aa607, 43cc622; merged 14d0682) with no prereg/doc counterpart, and amendment 3 was recorded before it. Runs before this record: the Claude and GPU pilots (both OPEN variants; pilot data, no headline) and the hammer H-OPEN rows from 2026-10-30 01:09Z, which read no prompt text; no main-round model call has been made",
+   "source": "/data/scmd/data/x094/prompts/sets/SETS.json (headline_check), prompts/leakcheck.json; /data/scmd/scratch/x094/pilot-verify/price.json"
   }
  ],
  "oracle_pins_measured": {
