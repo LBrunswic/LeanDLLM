@@ -149,3 +149,21 @@ def test_captured_messages_go_to_the_sidecar_never_into_the_verdict_row(tmp_path
     meta = json.loads((tmp_path / "m.jsonl.meta.json").read_text())
     assert meta["messages_sidecar"]["n_rows"] == 3
     assert VV.check_sha256_sidecar(tmp_path / "m.jsonl.messages.jsonl") is not None
+
+
+def test_request_ms_rides_in_the_sidecar_only_beside_captured_messages(tmp_path):
+    """An oracle that times every request (`request_ms`, scmd-bench's v6 lineage) adds it to a sidecar row
+    that exists for its messages, and never makes a sidecar appear on its own."""
+    class Timed(FakeCheck):
+        def __call__(self, reqs):
+            out, summ = super().__call__(reqs)
+            return [{**o, "request_ms": 1234} for o in out], summ
+
+    cands = [(T1, ":= ok"), (T2, ":= nope")]
+    VV.write_verdicts(tmp_path / "t.jsonl", VV.verify(cands, check=Timed()), {})
+    VV.write_verdicts(tmp_path / "p.jsonl", VV.verify(cands, check=FakeCheck()), {})
+    assert not (tmp_path / "t.jsonl.messages.jsonl").exists()
+    assert (tmp_path / "t.jsonl").read_bytes() == (tmp_path / "p.jsonl").read_bytes()
+    VV.write_verdicts(tmp_path / "m.jsonl", VV.verify(cands, check=Timed(messages=True)), {})
+    side = [json.loads(x) for x in (tmp_path / "m.jsonl.messages.jsonl").read_text().splitlines()]
+    assert [s["request_ms"] for s in side] == [1234, 1234]

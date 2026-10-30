@@ -675,7 +675,9 @@ def summary_record(summary: Mapping[str, Any]) -> dict[str, Any]:
 
 #: X-094 WP-X4: the oracle row fields kept in the verdict file's `.messages.jsonl` sidecar, when a row
 #: carries them (scmd-bench's `capture_messages`; the cut record of a `time_limit`): every message the
-#: check logged, verbatim (a hammer's "Try this" script among them), apart from the verdict.
+#: check logged, verbatim (a hammer's "Try this" script among them), apart from the verdict. A sidecar row
+#: also keeps the oracle's `request_ms` when it has one (scmd-bench v6 lineage), never on its own: an oracle
+#: that times every request does not make a sidecar appear.
 ORACLE_EXTRA_FIELDS: tuple[str, ...] = ("messages", "cut", "rerun_alone", "time_limit_first", "time_limit_s")
 
 
@@ -1143,6 +1145,8 @@ def verify(candidates: Iterable[tuple], *, check: CheckFn, sep: str = SEP,
             if base is not None and v == V_ACCEPTED:
                 vb, whyb, ci = citation_verdict(o, sent, base)
             extra = {k: o[k] for k in ORACLE_EXTRA_FIELDS if k in o} or None
+            if extra is not None and "request_ms" in o:
+                extra["request_ms"] = o["request_ms"]   # the request's own wall time, when the oracle gives it
             checked.append(Checked(tgt.key, tgt.const_id, tgt.module, proof_sha(text), vb, whyb,
                                    str(o.get("status")), rewrite=info, base=dg,
                                    cites=None if ci is None else ci.cites,
