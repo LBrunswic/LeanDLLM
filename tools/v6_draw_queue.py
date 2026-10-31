@@ -436,15 +436,41 @@ def _group_label(rel: str) -> str:
     return rel.split("/", 1)[0].split("+", 1)[0]
 
 
+def card_unit(th: Mapping[str, Any]) -> str:
+    """The stanza's `draw_card_unit` ("group" when absent; v5e_score.CARD_UNITS), refused when unknown."""
+    unit = str(th.get("draw_card_unit") or "group")
+    if unit not in ("group", "arm"):
+        raise _die(f"draw_card_unit {unit!r} is not 'group' or 'arm' (v5e_score.CARD_UNITS)")
+    return unit
+
+
+def _out_label(out: str, camp: str) -> str:
+    """The arm label a queued job's `--out` draws for: under `draws/` or `trees/`, or an aux
+    companion's `aux/<name>/draws/`; '' for anything else (controls, floors, strata, scores)."""
+    rel = out[len(camp) + 1:] if out.startswith(camp + "/") else ""
+    for pre in ("draws/", "trees/"):
+        if rel.startswith(pre):
+            return _group_label(rel[len(pre):])
+    parts = rel.split("/")
+    if len(parts) > 3 and parts[0] == "aux" and parts[2] == "draws":
+        return _group_label("/".join(parts[3:]))
+    return ""
+
+
 def check_one_card(plan: Plan, out_dir: Path) -> None:
     """Two things a (checkpoint epoch, seed) group must be, checked against the campaign's existing
     manifests and the queue files already in `out_dir`:
-      * ONE card's (GAP-M7-008) — at each read the group spans every arm of the campaign (all eight);
+      * ONE card's (GAP-M7-008) — under `draw_card_unit = "group"` (absent: every stanza before
+        2026-10-31) the group spans every arm of the campaign; under `"arm"` (the maintainer,
+        2026-10-31, read under the 2026-09-23 ruling, doc/fleet.md) only THIS arm's draws at the
+        group — headline, ablations, aux companions — must be one card's, since GAP-M7-008 measured
+        one model at one seed; other arms may sit on other cards, and v5e-score states the host term;
       * ONE run's per arm label: the scorer's per-target column is `<label>.seed<s>.e<epoch>`, so the
         trunk's own epoch-E1 checkpoint drawn beside the 1x branch's (both `e29`) is a collision the
         scorer refuses (WP-P1, 2026-10-25) — refused here, before a card-day is spent on it."""
     group = f"/seed{plan.seed}/epoch{plan.epoch}/"
     camp = str(plan.campaign)
+    per_arm = card_unit(plan.th) == "arm"
     roots = [p for p in (plan.campaign / "draws", plan.campaign / "trees") if p.is_dir()]
     roots += sorted(p for p in (plan.campaign / "aux").glob("*/draws")) if (plan.campaign / "aux").is_dir() else []
 
@@ -464,10 +490,11 @@ def check_one_card(plan: Plan, out_dir: Path) -> None:
             except (OSError, json.JSONDecodeError):
                 continue
             ident = man.get("draw_identity")
-            if ident and str(ident) != plan.identity:
+            if ident and str(ident) != plan.identity and (not per_arm or _group_label(rel) == plan.label):
                 raise _die(f"GAP-M7-008: {m.parent} (seed {plan.seed}, epoch {plan.epoch}) was drawn on "
-                           f"{ident}; this queue draws the same group on {plan.identity}. A (checkpoint "
-                           "epoch, seed) group's draws are one card's: emit for that card")
+                           f"{ident}; this queue draws the same {'arm at the same ' if per_arm else ''}group on "
+                           f"{plan.identity}. A (checkpoint epoch, seed) group's draws "
+                           f"{'of one arm ' if per_arm else ''}are one card's: emit for that card")
             run = str((man.get("checkpoint") or {}).get("run") or "")
             if _group_label(rel) == plan.label and run and run != plan.run_id:
                 raise collide(str(m.parent), run)
@@ -476,10 +503,11 @@ def check_one_card(plan: Plan, out_dir: Path) -> None:
     for q in _queued(out_dir):
         if not (q.out.startswith(camp + "/") and group in q.out and "/controls/" not in q.out):
             continue
-        if q.host != plan.host_id or q.cvd != mine:
+        if (q.host != plan.host_id or q.cvd != mine) and (not per_arm or _out_label(q.out, camp) == plan.label):
             raise _die(f"GAP-M7-008: {q.out} (seed {plan.seed}, epoch {plan.epoch}) is already queued in "
                        f"{out_dir} for host_id {q.host!r} / CUDA_VISIBLE_DEVICES {q.cvd!r}; this queue is for "
-                       f"{plan.host_id!r} / {mine!r}. A (checkpoint epoch, seed) group is one card's")
+                       f"{plan.host_id!r} / {mine!r}. A (checkpoint epoch, seed) group"
+                       + ("'s arm is one card's" if per_arm else " is one card's"))
         for pre in prefixes:
             if q.out.startswith(pre) and _group_label(q.out[len(pre):]) == plan.label and \
                     q.run and q.run != plan.run_id:
@@ -1052,8 +1080,12 @@ def _summary(p: Plan, gpu: list[dict], cpu: list[dict]) -> str:
         f"1x {s.read_1x:,} (branch from {s.branch_source:,}), 3x {s.read_3x:,}, epoch 16 = {s.stop16:,}.",
         f"Scored as [{p.stage}] from {p.gates_arg}; draws under --stage {p.draw_stage}. Campaign {p.campaign}.",
         f"ONE CARD (GAP-M7-008): every draw of this file is {p.identity} (host_id {p.host_id}, "
-        f"CUDA_VISIBLE_DEVICES {p.card.cuda_visible_devices or '(unmasked)'}, {p.card.perf_class}); every "
-        f"arm's (epoch {p.epoch}, seed {p.seed}) group must be drawn on this card.",
+        f"CUDA_VISIBLE_DEVICES {p.card.cuda_visible_devices or '(unmasked)'}, {p.card.perf_class}); "
+        + (f"arm {p.label}'s (epoch {p.epoch}, seed {p.seed}) draws are this card's; other arms may be "
+           f"drawn on other cards and v5e-score states each cross-card pair's host term "
+           f"(draw_card_unit = 'arm', the maintainer 2026-10-31 under the 2026-09-23 ruling)."
+           if card_unit(p.th) == "arm" else
+           f"every arm's (epoch {p.epoch}, seed {p.seed}) group must be drawn on this card."),
         f"Host RAM {p.ram_gb:g} GB (> {MIN_HOST_RAM_GB:g} GB, WP-M V10-g01).",
         "Slices: " + ", ".join(f"{sl} x {n}" for sl, n in p.slices) + f"; l1seq --steps = Ly {p.ly}.",
         f"{len(gpu)} GPU job(s), {sum(j['expected_minutes'] for j in gpu) / 60:.1f} card-h expected; "

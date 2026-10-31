@@ -188,6 +188,22 @@
 #       complement) is THE MAINTAINER'S ONE-LINE CHANGE AT SIGNING; it moves only the paired-gain and
 #       single-run rows (tests/unit/test_v6_gates_draft.py), and under it a missing strata sidecar leaves
 #       every arm UNREAD. NOT switched here.
+#
+# THE MAINTAINER'S RULING OF 2026-10-31 (via the orchestrator): "Relax the rule to allow drawing across
+# all available remotes" — NO THRESHOLD VALUE MOVED:
+#   (16) `draw_hosts` is every PROVISIONED GPU machine of config/fleet.toml, by hostname: node1,
+#       jiaming-US-Desktop-Infinite-RS (ws-rtx4090), ws-rtx5080-top, ladmin-System-Product-Name
+#       (ws-rtx5080-third). Not ws-rtx5080-bottom (`provisioned = false`) and not hyperlolipop (role dev;
+#       it powers off under a sustained GPU load). It was ["node1"], a placeholder.
+#   (17) `draw_card_unit = "arm"`: what must be ONE card's is an (arm, checkpoint, seed) — GAP-M7-008's
+#       measured unit, one model at one seed (doc/fleet.md, the 2026-09-23 ruling, which this applies to
+#       the v6 reads). Two arms at one seed may be drawn on two cards and compared; v5e-score's
+#       `eval.s50_host_term` (report-only) states each arm-vs-a0 pair's card relation and the host term
+#       its delta carries: `host_terms` names the one MEASURED term (two 4090s, ada-24g, pass@32
+#       +0.00388, CI95 [-0.00828, +0.01603], doc/xhost-control.md); a 4090-vs-5080 pair reads
+#       UNMEASURED. Absent, the key is "group" — [S43f]/[S43h] keep their one-card-per-group rule.
+#       The DRAW-time host check still reads the SIGNED --draw-stage (S43f until this is signed): its
+#       draw_hosts carry node1, ws-rtx4090 and ws-rtx5080-top, not ws-rtx5080-third.
 schema_version = 1
 
 [S50]
@@ -196,7 +212,7 @@ title = "DRAFT (unsigned, provisional id) — the v6 generation-1 1x reads (the 
 required_tiers = ["unit", "cpu", "lean", "measure"]
 required_measurements = [
   # validity: can each arm be read at all (every row the v5e scorer emits, under this stage's prefix)
-  "eval.s50_runs_complete", "eval.s50_draw_host", "eval.s50_population_sha",
+  "eval.s50_runs_complete", "eval.s50_draw_host", "eval.s50_host_term", "eval.s50_population_sha",
   "eval.s50_draws_min", "eval.s50_unverified_frac", "eval.s50_verdict_conflicts",
   "eval.s50_r9_in_band.a0", "eval.s50_r9_in_band.a1", "eval.s50_r9_in_band.a2", "eval.s50_r9_in_band.a4",
   "eval.s50_r9_in_band.a5", "eval.s50_r9_in_band.a6", "eval.s50_r9_in_band.a8",
@@ -298,7 +314,7 @@ below `pointer_emission_ratio_epoch16_min` of the gold pointer share.
 
 AN ARM IS UNREAD, and its verdict is `undecided`, if any of the following holds:
 - its run is missing, or short of its last epoch;
-- a (checkpoint epoch, seed) group's draws span more than one card, or any draw ran outside `draw_hosts`;
+- one arm's draws at a (checkpoint epoch, seed) span more than one card (`draw_card_unit = "arm"`), or any draw ran outside `draw_hosts`;
 - the population's sha is not the slice's entry in `populations_sha`;
 - a scored target has fewer than `draws_min` valid draws (`draws_min_pass128` for pass@128);
 - unverified candidates exceed `unverified_frac_max`, or more than `verdict_conflicts_max` verdicts conflict;
@@ -391,7 +407,9 @@ sampler_early_exit = true
 sampler_temperature = 0.7
 sampler_steps = 512                                        # R22 / WP-M V10-02 option A: the l1seq budget = Ly (512 on pilot_v6); v5e-draw REFUSES an l1seq draw below Ly, the scorer's sampler row reads this pin
 draw_batch = 32
-draw_hosts = ["node1"]                                     # PLACEHOLDER until the draw cards are allocated
+draw_hosts = ["node1", "jiaming-US-Desktop-Infinite-RS", "ws-rtx5080-top", "ladmin-System-Product-Name"]   # header (16): every provisioned GPU machine (the maintainer, 2026-10-31)
+draw_card_unit = "arm"                                     # header (17): one card per (arm, checkpoint, seed); cross-card pairs carry a stated host term
+host_terms = { "ada-24g" = "pass@32 +0.00388, CI95 [-0.00828, +0.01603], p 0.53 (node1 vs ws-rtx4090, 600 targets x 64 draws; doc/xhost-control.md, 2026-08-25)" }
 # ── validity bounds COPIED from [S43h] (not the deck's; to be confirmed at signing)
 unverified_frac_max = 0.01
 verdict_conflicts_max = 0
@@ -436,7 +454,7 @@ title = "DRAFT (unsigned, provisional id) — the v6 generation-1 3x reads (each
 required_tiers = ["unit", "cpu", "lean", "measure"]
 required_measurements = [
   # validity: can each arm be read at all (every row the v5e scorer emits, under this stage's prefix)
-  "eval.s50b_runs_complete", "eval.s50b_draw_host", "eval.s50b_population_sha",
+  "eval.s50b_runs_complete", "eval.s50b_draw_host", "eval.s50b_host_term", "eval.s50b_population_sha",
   "eval.s50b_draws_min", "eval.s50b_unverified_frac", "eval.s50b_verdict_conflicts",
   "eval.s50b_r9_in_band.a0", "eval.s50b_r9_in_band.a1", "eval.s50b_r9_in_band.a2", "eval.s50b_r9_in_band.a4",
   "eval.s50b_r9_in_band.a5", "eval.s50b_r9_in_band.a6", "eval.s50b_r9_in_band.a8",
@@ -538,7 +556,7 @@ below `pointer_emission_ratio_epoch16_min` of the gold pointer share.
 
 AN ARM IS UNREAD, and its verdict is `undecided`, if any of the following holds:
 - its run is missing, or short of its last epoch;
-- a (checkpoint epoch, seed) group's draws span more than one card, or any draw ran outside `draw_hosts`;
+- one arm's draws at a (checkpoint epoch, seed) span more than one card (`draw_card_unit = "arm"`), or any draw ran outside `draw_hosts`;
 - the population's sha is not the slice's entry in `populations_sha`;
 - a scored target has fewer than `draws_min` valid draws (`draws_min_pass128` for pass@128);
 - unverified candidates exceed `unverified_frac_max`, or more than `verdict_conflicts_max` verdicts conflict;
@@ -631,7 +649,9 @@ sampler_early_exit = true
 sampler_temperature = 0.7
 sampler_steps = 512                                        # R22 / WP-M V10-02 option A: the l1seq budget = Ly (512 on pilot_v6); v5e-draw REFUSES an l1seq draw below Ly, the scorer's sampler row reads this pin
 draw_batch = 32
-draw_hosts = ["node1"]                                     # PLACEHOLDER until the draw cards are allocated
+draw_hosts = ["node1", "jiaming-US-Desktop-Infinite-RS", "ws-rtx5080-top", "ladmin-System-Product-Name"]   # header (16): every provisioned GPU machine (the maintainer, 2026-10-31)
+draw_card_unit = "arm"                                     # header (17): one card per (arm, checkpoint, seed); cross-card pairs carry a stated host term
+host_terms = { "ada-24g" = "pass@32 +0.00388, CI95 [-0.00828, +0.01603], p 0.53 (node1 vs ws-rtx4090, 600 targets x 64 draws; doc/xhost-control.md, 2026-08-25)" }
 # ── validity bounds COPIED from [S43h] (not the deck's; to be confirmed at signing)
 unverified_frac_max = 0.01
 verdict_conflicts_max = 0

@@ -364,3 +364,57 @@ def test_the_not_measured_line_names_the_stages_row(capsys):
     assert "NOT MEASURED: eval.s43f_pass128" in capsys.readouterr().out          # [S43f]: unchanged
     for k in ("eval.s43f_x", "train.s43f_y", "eval.ambient_floor_v5e_mathlib"):
         assert S.stage_key(k, "S50") == stage_keys([{"key": k}], "S50")[0]["key"]
+
+
+# ══ the 2026-10-31 relaxation: one card per (arm, checkpoint, seed), the host term stated ═════════
+RTX4090_B = "jiaming-US-Desktop-Infinite-RS|cuda|NVIDIA GeForce RTX 4090"
+RTX5080 = "ws-rtx5080-top|cuda|NVIDIA GeForce RTX 5080"
+ARM_GATE = {**GATE, "test1000_population_sha": SHA, "draw_card_unit": "arm",
+            "host_terms": {"ada-24g": "pass@32 +0.00388 (the measured term)"}}
+
+
+def _spread():
+    """none on node1, lean_core on the borrowed 4090, top100 on a 5080 — every arm on its own card."""
+    card = {"none": NODE1, "lean_core": RTX4090_B, "top100": RTX5080}
+    return [_job(a, s, {t: 2 for t in COMP}, ident=card[a]) for s in SEEDS for a in ARMS]
+
+
+def test_arms_on_different_cards_are_valid_under_the_arm_unit_and_the_host_term_is_stated():
+    rows = _rows(_detail(_spread()), ARM_GATE)
+    assert rows["eval.s43f_draw_host"]["verdict"] == "pass", rows["eval.s43f_draw_host"]["measured"]
+    term = rows["eval.s43f_host_term"]
+    assert term["tol"] == "report-only" and term["verdict"] == "pass"
+    pairs = term["measured"]["pairs"]
+    assert term["measured"]["cross_card_pairs"] == 2 * len(SEEDS)
+    for s in SEEDS:
+        same_class = pairs[f"lean_core vs none @ epoch100.seed{s}"]
+        assert same_class.startswith("two cards, one class ada-24g") and same_class.endswith("(the measured term)")
+        cross = pairs[f"top100 vs none @ epoch100.seed{s}"]
+        assert cross.startswith("two classes blackwell-16g / ada-24g") and cross.endswith("UNMEASURED")
+
+
+def test_the_same_campaign_is_a_split_under_the_group_unit_and_its_rows_are_unchanged():
+    """`draw_card_unit` absent ([S43f]/[S43h]) is the old rule, and no host-term row appears."""
+    rows = _rows(_detail(_spread()))
+    assert rows["eval.s43f_draw_host"]["verdict"] == "fail" and "eval.s43f_host_term" not in rows
+    assert _rows(_detail(_spread()), {**ARM_GATE, "draw_card_unit": "group"})["eval.s43f_draw_host"]["verdict"] == "fail"
+
+
+def test_one_arm_split_over_two_cards_is_refused_under_the_arm_unit():
+    """GAP-M7-008's case: an ablation is read against its arm's own draws, so it is that arm's card."""
+    jobs = _spread()
+    per = {t: ["rejected"] * 64 for t in NAMES}
+    man = {"checkpoint": {"step": None, "epochs_completed": 100, "run_epochs": 100}}
+    jobs.append(S.Job("none", SEEDS[0], 100, 100, RTX4090_B, SHA, per, ablation="deps_removed", manifest=man))
+    row = _rows(_detail(jobs), ARM_GATE)["eval.s43f_draw_host"]
+    assert row["verdict"] == "fail"
+    assert row["measured"]["split"] == {f"none.epoch100.seed{SEEDS[0]}": sorted([NODE1, RTX4090_B])}
+
+
+def test_an_unknown_card_unit_is_refused_and_a_card_is_classed_by_its_name():
+    with pytest.raises(S.ScoreError, match="draw_card_unit"):
+        _rows(_detail(_spread()), {**ARM_GATE, "draw_card_unit": "card"})
+    assert S.card_class(NODE1) == S.card_class(RTX4090_B) == "ada-24g"
+    assert S.card_class(RTX5080) == "blackwell-16g"
+    assert S.card_class("hyperlolipop|cuda|NVIDIA GeForce RTX 4090 Laptop GPU") == "ada-laptop-16g"
+    assert S.card_class("h|cuda|Tesla T4").startswith("unclassified")

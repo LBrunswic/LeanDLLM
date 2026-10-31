@@ -11,6 +11,7 @@ an unbuilt view, an unknown stage).
 from __future__ import annotations
 
 import json
+import re
 import sys
 import tomllib
 from pathlib import Path
@@ -399,23 +400,60 @@ def test_a_host_with_16_gb_or_less_is_refused(tmp_path, monkeypatch):
         _run(tmp_path)
 
 
-def test_a_group_already_drawn_on_another_card_is_refused(tmp_path):
-    camp = tmp_path / "camp"
-    d = camp / "draws" / "a1" / "seed1" / f"epoch{S.e3}" / "mathlib"
+def _draft_with_unit(tmp_path: Path, unit: str) -> Path:
+    """The draft with its `draw_card_unit` set to `unit` ("group": the pre-2026-10-31 rule)."""
+    text = DRAFT.read_text("utf-8")
+    text, n = re.subn(r'(?m)^draw_card_unit = "arm"', f'draw_card_unit = "{unit}"', text)
+    assert n == 2
+    p = tmp_path / f"draft-{unit}.toml"
+    p.write_text(text, "utf-8")
+    return p
+
+
+def _drawn_elsewhere(tmp_path: Path, arm: str) -> None:
+    d = tmp_path / "camp" / "draws" / arm / "seed1" / f"epoch{S.e3}" / "mathlib"
     d.mkdir(parents=True)
     (d / "manifest.json").write_text(json.dumps(
         {"draw_identity": "jiaming-US-Desktop-Infinite-RS|cuda|NVIDIA GeForce RTX 4090"}), "utf-8")
-    with pytest.raises(SystemExit, match="GAP-M7-008"):
+
+
+def test_the_draft_s_unit_is_one_card_per_arm_and_another_arm_on_another_card_is_allowed(tmp_path):
+    """The maintainer, 2026-10-31 ("drawing across all available remotes"), under the 2026-09-23
+    ruling: GAP-M7-008's unit is one model at one seed, so a1 drawn on ws-rtx4090 does not refuse a0
+    on node1; the note says the host term is stated by v5e-score."""
+    _drawn_elsewhere(tmp_path, "a1")
+    gpu, _cpu, _out = _run(tmp_path)
+    assert "other arms may be drawn on other cards" in gpu["note"]
+
+
+def test_the_same_arm_already_drawn_on_another_card_is_refused(tmp_path):
+    _drawn_elsewhere(tmp_path, "a0")
+    with pytest.raises(SystemExit, match="GAP-M7-008.*of one arm"):
         _run(tmp_path)
 
 
-def test_a_group_already_queued_for_another_card_is_refused(tmp_path):
+def test_under_the_group_unit_another_arm_on_another_card_is_refused(tmp_path):
+    """`draw_card_unit = "group"` (absent: every stanza before 2026-10-31) keeps the old rule."""
+    _drawn_elsewhere(tmp_path, "a1")
+    with pytest.raises(SystemExit, match="GAP-M7-008"):
+        _run(tmp_path, "--gates", str(_draft_with_unit(tmp_path, "group")))
+
+
+def test_a_group_already_queued_for_another_card_is_refused_by_unit(tmp_path):
     _g, _c, out = _run(tmp_path)
     for p in out.glob("*.toml"):
         p.write_text(p.read_text("utf-8").replace('host_id = "node1"', 'host_id = "ws-rtx5080-top"'), "utf-8")
     cfg = _cfg(tmp_path, "a1", "pilot40m-v6-a1.toml")
+    # one card per ARM: a0 queued for top does not hold a1 to it
+    _run(tmp_path, config=cfg, run="v6-a1-s1", out=out)
+    # ... but under the group unit it does
+    out2 = tmp_path / "q2"
+    _g, _c, out2 = _run(tmp_path / "g", "--gates", str(_draft_with_unit(tmp_path, "group")), out=out2)
+    for p in out2.glob("*.toml"):
+        p.write_text(p.read_text("utf-8").replace('host_id = "node1"', 'host_id = "ws-rtx5080-top"'), "utf-8")
     with pytest.raises(SystemExit, match="GAP-M7-008"):
-        _run(tmp_path, config=cfg, run="v6-a1-s1", out=out)
+        _run(tmp_path / "g", "--gates", str(_draft_with_unit(tmp_path, "group")),
+             config=_cfg(tmp_path / "g", "a1", "pilot40m-v6-a1.toml"), run="v6-a1-s1", out=out2)
 
 
 def test_the_3x_default_stage_is_s50b_and_an_absent_stanza_is_refused(tmp_path):

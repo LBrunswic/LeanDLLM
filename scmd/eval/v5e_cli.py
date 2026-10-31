@@ -260,8 +260,9 @@ def _device(args: argparse.Namespace) -> str:
     stage = getattr(args, "stage", DEFAULT_STAGE)
     hosts = [str(h) for h in (_gate(stage=stage).get("draw_hosts") or (DRAW_HOST,))]
     if dev.startswith("cuda") and socket.gethostname() not in hosts:
-        raise SystemExit(f"--device {dev} on {socket.gethostname()}: [S43f]'s draws run on {hosts} "
-                         "only, one card per (checkpoint epoch, seed) group (GAP-M7-008)")
+        raise SystemExit(f"--device {dev} on {socket.gethostname()}: [{stage}]'s draws run on {hosts} "
+                         "only (draw_hosts). What must be ONE card's (GAP-M7-008) is the stanza's "
+                         "draw_card_unit, which v5e-score's draw_host row checks")
     return dev
 
 
