@@ -18,10 +18,10 @@
 # Times are UTC ISO-8601. `basis` is mandatory: measured / sibling / design estimate / derived.
 
 [meta]
-generated_at = "2026-10-31T00:40:00Z"
+generated_at = "2026-10-31T12:40:00Z"
 horizon_start = "2026-10-31T00:00:00Z"
 horizon_end   = "2026-11-11T00:00:00Z"
-now           = "2026-10-31T00:40:00Z"
+now           = "2026-10-31T12:40:00Z"
 
 [[campaign]]
 key = "treetrain"
@@ -160,8 +160,8 @@ why = "the maintainer's workstation (idle); not given sustained GPU work (it pow
 
 [[gap]]
 lane = "node1:0"
-start = "2026-10-31T21:00:00Z"
-why = "after the X-094 pilots: X-094 main round (~9.4 4090-days) and the held Hammer groups 3-4 (~105 h CPU, need a quiet node1)"
+start = "2026-10-31T15:30:00Z"
+why = "after the X-094 pilots: gen-1 A1/A0 1x read draws (asked the V6b specialist), the X-094 main round, or the held Hammer groups 3-4;: X-094 main round (~9.4 4090-days) and the held Hammer groups 3-4 (~105 h CPU, need a quiet node1)"
 
 [[gap]]
 lane = "ws-rtx4090:0"
@@ -243,8 +243,8 @@ exp = "X-093"
 what = "2026-10-30-node1-x093-run1-{gpu,cpu} (a170f45; frozen 2e6cf09; prereg signed); smoke r3 read ok (agree 164/164, cross-check 54/54)"
 state = "running"
 start = "2026-10-30T09:49:00Z"
-end   = "2026-10-31T15:30:00Z"
-basis = "measured: prescreen 3.4 h, train 4.2 h; eval draw ~20 h from 18:28Z (owner, +-3 h), then pool draw ~1 h"
+end   = "2026-10-31T09:45:00Z"
+basis = "measured: all 5 GPU and 7 CPU jobs ok (prescreen 3.4 h, train 4.2 h, eval + pool draws by ~09:45Z)"
 
 [[block]]
 lane = "node1:0"
@@ -253,6 +253,6 @@ job = "X-094 GPU pilots r2 (5 open-weight provers; card-detection fix 96b8792)"
 exp = "X-094"
 what = "orch-x094-gpu-pilot-r2-chain.sh after run1's GPU supervisor; per-arm card check first"
 state = "committed"
-start = "2026-10-31T15:30:00Z"
-end   = "2026-10-31T21:00:00Z"
-basis = "design ceilings 23+47+73+77+110 min"
+start = "2026-10-31T09:45:00Z"
+end   = "2026-10-31T15:30:00Z"
+basis = "measured: DSP-nc ok 10:28Z, Kim-1_7 ok 11:23Z; DSP-cot, Pyth-4, Goe-8 at design ceilings 73+77+110 min"

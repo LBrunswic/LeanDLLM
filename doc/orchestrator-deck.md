@@ -1,4 +1,4 @@
-# SCMD fleet — the week ahead · 2026-10-31 (00:45Z)
+# SCMD fleet — the week ahead · 2026-10-31 (12:40Z)
 
 > *Analysis deck. Nothing here moves a `config/gates.toml` threshold, edits an `[m]` figure, or
 > emits a report. Every figure names the artifact it was reduced from.*
@@ -39,6 +39,16 @@ proposed. **Grey** = unfilled, reason on hover.
 ---
 
 ## 3 · What changed since the 30 Oct 12:45Z deck
+
+- **X-093 run1 COMPLETE** (~09:45Z): all 5 GPU and 7 CPU jobs ok; its pre-registered read is the owner's (V6 tree).
+- **A1's 1× checkpoint exists** (cd1x ok 06:18Z); its trunk-rest is training. The [S50] read's draws are being specified by the V6b
+  specialist — **your [S50]/[S50b] signature is what the READ waits on**.
+- **X-074 read** (WP-M, report-only): flat AR beats flat diffusion by +0.053 pass@32 [+0.034, +0.074]; with K7/K8 the 2×2 says
+  generation ORDER dominates representation. `~/Dropbox/LeanDLLM-literature/scmd-x074-read-2026-10-31.md`.
+- **X-094 GPU pilots r2 running on node1**: DSP-nc and Kim-1.7 ok; DSP-cot, Pyth-4, Goe-8 next (~15:30Z).
+- **third GPU0 has a cooling fault** (78–79 °C at fan 50%, ~41 h of SW thermal slowdown; GPU1 60 °C): A8 ~15% slower per token,
+  results unaffected (step-indexed). The fix is physical — the host owner's.
+
 
 - **A8's phase 2 (+FLT/NS/Euler) advanced at step 53,000 by trigger** (15:12Z 30 Oct): 0 compile events, allocated 10.34 GB;
   ms/step +31% (1,028 → 1,347, the full mixture's longer rows), which moves A8's end to ~Tue 10 Nov [d]. A4 runs faster than its
