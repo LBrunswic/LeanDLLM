@@ -325,7 +325,16 @@ def _arg_path(p: str | Path, cwd: str) -> str:
     try:
         return str(q.relative_to(cwd))
     except ValueError:
-        return str(q)
+        pass
+    # a REMOTE --cwd (another machine's frozen checkout, absent here): `_local` found the file in THIS
+    # checkout, so the job reads it at the same place in its own (2026-10-31: ws-rtx4090's queues carried
+    # node1's /home/maxbrain/... config paths, which do not exist there)
+    if not Path(cwd).exists():
+        try:
+            return str(q.relative_to(REPO))
+        except ValueError:
+            pass
+    return str(q)
 
 
 def _local(p: str | Path, cwd: str) -> Path:

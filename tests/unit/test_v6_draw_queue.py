@@ -456,6 +456,18 @@ def test_a_group_already_queued_for_another_card_is_refused_by_unit(tmp_path):
              config=_cfg(tmp_path / "g", "a1", "pilot40m-v6-a1.toml"), run="v6-a1-s1", out=out2)
 
 
+def test_a_remote_checkout_gets_paths_relative_to_it_never_this_machine_s(tmp_path):
+    """--cwd naming another machine's frozen checkout (absent here): the config, population and
+    gates come from THIS checkout for validation, and the argv names them relative to the job's cwd."""
+    remote = "/nonexistent/remote/LeanDLLM-frozen"
+    gpu, _cpu, _out = _run(tmp_path, "--cwd", remote,
+                           config=REPO / "configs" / "pilot40m-v6-none.toml", endpoint="1x", run="v6-a0-s1")
+    argvs = [a for j in gpu["job"] for a in j["argv"]]
+    assert all(j["cwd"] == remote for j in gpu["job"])
+    assert not [a for a in argvs if a.startswith(str(REPO))], "a local path leaked into a remote job"
+    assert "configs/pilot40m-v6-none.toml" in argvs and "tests/fixtures/eval_populations_v6.json" in argvs
+
+
 def test_the_3x_default_stage_is_s50b_and_an_absent_stanza_is_refused(tmp_path):
     with pytest.raises(SystemExit, match=r"\[S50b\.thresholds\]"):
         DQ.main(["--config", str(_cfg(tmp_path, "a0", "pilot40m-v6-none.toml")), "--run", "r",
