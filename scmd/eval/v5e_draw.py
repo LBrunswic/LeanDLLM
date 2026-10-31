@@ -350,6 +350,11 @@ def draw_target(model: Any, src: Any, key: str, row: int, cfg: DrawConfig, *, sa
                 d = src.decode(ids, a, tok=tok, name_parts=name_parts, bare=bare)
                 rec["text"] = d.text
                 rec["proof_sha"] = proof_sha(d.text)
+            except OSError:
+                # a missing or unreadable release file is a broken HOST, not an undecodable draw: as a
+                # recorded failure it would read as the model failing (2026-10-31, a release copied
+                # without text/modules/ returned every gold control as `decode_error`, exit 0)
+                raise
             except Exception as e:  # noqa: BLE001 — an undecodable draw is a failure, recorded
                 rec["decode_error"] = f"{type(e).__name__}: {str(e)[:200]}"
             recs.append(rec)
@@ -521,6 +526,8 @@ def draw_target_dv(model: Any, src: Any, key: str, row: int, cfg: DrawConfig, *,
                             bare=bare)
                 rec["text"] = d.text
                 rec["proof_sha"] = proof_sha(d.text)
+            except OSError:
+                raise                   # a broken host, never a recorded draw failure (draw_target's note)
             except Exception as e:  # noqa: BLE001 — an undecodable draw is a failure, recorded
                 rec["decode_error"] = f"{type(e).__name__}: {str(e)[:200]}"
             recs.append(rec)

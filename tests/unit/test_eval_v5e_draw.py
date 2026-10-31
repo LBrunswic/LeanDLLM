@@ -104,6 +104,19 @@ def test_an_undecodable_draw_is_recorded_as_a_failure_not_dropped(box, monkeypat
     assert len(recs) == 6 and all(r["text"] is None and "index id" in r["decode_error"] for r in recs)
 
 
+def test_a_missing_release_file_is_a_broken_host_not_a_failed_draw(box, monkeypatch):
+    """2026-10-31: a release copied without text/modules/ returned every gold control as
+    `decode_error`, exit 0. An OSError is the host's, so it stops the job instead of being counted."""
+    src, model, _ema = box
+    key, row = _held(src)[0]
+
+    def missing(*a, **k):
+        raise FileNotFoundError("/release/text/modules/Mathlib.X.jsonl")
+    monkeypatch.setattr(src, "decode", missing)
+    with pytest.raises(FileNotFoundError, match="text/modules"):
+        _draw(src, model, key, row)
+
+
 def test_run_draws_writes_once_under_ema_and_records_the_card(box, tmp_path):
     src, model, ema = box
     targets = _held(src)[:2]

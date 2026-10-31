@@ -160,8 +160,8 @@ def print_jobs(jobs: Sequence[TreeJob], *, render: RenderFn, target_of: TargetFn
             t1 = time.time()
             try:
                 tree = render(r, j.manifest)
-            except DrawError:
-                raise
+            except (DrawError, OSError):
+                raise                   # OSError: a broken host, never a render failure (v5e_draw.draw_target)
             except _RenderFailed as e:
                 r["decode_error"] = f"{RENDER_ERROR}{e}"
                 n_render_err += 1
