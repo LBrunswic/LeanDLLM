@@ -1,4 +1,4 @@
-# SCMD fleet — the week ahead · 2026-10-30 (12:45Z)
+# SCMD fleet — the week ahead · 2026-10-31 (00:45Z)
 
 > *Analysis deck. Nothing here moves a `config/gates.toml` threshold, edits an `[m]` figure, or
 > emits a report. Every figure names the artifact it was reduced from.*
@@ -20,9 +20,9 @@ proposed. **Grey** = unfilled, reason on hover.
 - **All 6 fleet cards work.** Four gen-1 arms train: A0 and A1 on top, **A8 and A4 on third** (since 01:15Z, from the fixed
   code; 0 compile events). **A1's 1× checkpoint — the first [S50] read — is ~Sat 31 Oct 06:40Z; A0's ~Sun 1 Nov 00:45Z**
   [measured 23:56Z–12:37Z rates]. (Earlier I gave A0 first at Sat 01:00Z — wrong; A1 is first.)
-- **node1 runs X-093's full run** since 09:49Z (smoke r3 read clean; ~2 card-days [owner's estimate]), then the **X-094 GPU
-  pilots r2** (card-detection fixed; ~5.5 h). Node1's CPU scores X-093 beside it.
-- **ws-rtx4090 draws the flat variants** (X-074 s2 drawn and verified; s1 at 91k/160k) to ~Tue 3 Nov.
+- **node1 runs X-093's full run**: prescreen 3.4 h and training 4.2 h done (far under budget); the test-eval draw runs to
+  ~14:30Z ±3 h [owner], the pool draw ~1 h, then the **X-094 GPU pilots r2** (~5.5 h). X-093's read.json ~19:30Z.
+- **ws-rtx4090 draws the flat variants**: X-074 s1 and s2 drawn and verified; X-071 s1 drawing since 19:45Z; to ~Tue 3 Nov.
 
 ---
 
@@ -38,7 +38,13 @@ proposed. **Grey** = unfilled, reason on hover.
 
 ---
 
-## 3 · What changed since the 30 Oct 00:40Z deck
+## 3 · What changed since the 30 Oct 12:45Z deck
+
+- **A8's phase 2 (+FLT/NS/Euler) advanced at step 53,000 by trigger** (15:12Z 30 Oct): 0 compile events, allocated 10.34 GB;
+  ms/step +31% (1,028 → 1,347, the full mixture's longer rows), which moves A8's end to ~Tue 10 Nov [d]. A4 runs faster than its
+  pre-flight (0.90 s/step) → ~Sat 7 Nov.
+- **X-093** trained 200 steps in 4.2 h; its eval draw runs since 18:28Z. Training reward rose after step ~90 (in-sample, not the read).
+
 
 - **Gen-1 A8 (curriculum) and A4 (tree) on third** (V6b specialist's placement `9b217ce`/`ef84d3f`; pre-flights ok:
   821 / 1,098 ms/step, 9.3 / 9.7 GB). **A8's phase 1 → +Mathlib advanced at step 16,000 by its trigger**: +2.9% ms/step,
