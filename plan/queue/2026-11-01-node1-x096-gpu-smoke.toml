@@ -1,0 +1,132 @@
+schema = 2
+name = "2026-11-01-node1-x096-gpu-smoke"
+created_at = "2026-11-01T14:00:00.000Z"
+until = "2026-11-08T12:00:00.000Z"
+host_id = "node1"
+cuda_visible_devices = "0"
+
+note = """
+X-096 gate R5 (doc/x096-tree-ft-2026-11-01.md §7): the node1 GPU smoke, from the CLEAN frozen checkout
+/home/maxbrain/LeanDLLM-x096-e68290f (rl/x096-tree-ft at e68290f; create it before placing this queue — the generator does not).
+Env scmd-t211 (torch 2.11.0+cu128, tt_v1's build). Outputs /data/scmd/scratch/x096/gpu-smoke. STOP: touch /data/scmd/pm/x096.STOP.
+Measures: R1 replay parity on the card (parity.json: max |dlog q|, hole / draw mismatches, determinism,
+seam parity), and from the 3 FT steps s/step, peak VRAM (train/log.jsonl `peak_vram_gb`) and the
+replay's share of a step (`wall_s.replay` / the step's wall); the dev read pair (0 vs 3) and an eval
+smoke through the whole reward path. Every value off the pre-registration is --smoke, which `read`
+refuses: nothing here is a reported figure.
+WORKERS: the reward path runs print 2 / verify 4 workers (--print-jobs 2 --verify-jobs 4) on CPUs
+0-11,16-31 (not 12-15, the native-crash record): node1's verify budget is shared with the other
+campaigns' scorers. The floor battery is NOT run here (the pool is --no-floor).
+Every argv is tools/run_until.py --max-wall-s M with timeout_s = M + 900 s (X-093's mk_run1.job),
+so the wrapper stops its child before the supervisor's timeout can orphan it with the card.
+Science session's coding agent, 2026-11-01. NOT PLACED.
+"""
+
+[[job]]
+id = "x096-smoke-universe"
+title = "X-096 R5 a: universe.json on the X-067 view (held-out - test1000; prescreen / dev samples)"
+needs_gpu = false
+timeout_s = 1500
+expected_minutes = 1.0
+expected_minutes_source = "this session's CPU run of `universe` on node1 (2026-11-01): 3.0 s wall, 17,256 / 16,256 rows"
+on_fail = "stop"
+cwd = "/home/maxbrain/LeanDLLM-x096-e68290f"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "tools/run_until.py", "--deadline", "2026-11-30T00:00:00Z", "--stop-file", "/data/scmd/pm/x096.STOP", "--rss-log", "/data/scmd/pm/x096-smoke-universe.rss.json", "--grace-s", "120", "--max-wall-s", "600", "--", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "tools/x096_ft.py", "universe", "--out", "/data/scmd/scratch/x096/gpu-smoke"]
+
+[[job]]
+id = "x096-smoke-parity"
+title = "X-096 R5 b: gate R1 on the card — 8 held-out rows x 16, determinism, seam parity, every step replayed"
+needs_gpu = true
+timeout_s = 4500
+expected_minutes = 15.0
+expected_minutes_source = "3 draws x 128 candidates x 0.4 s (spec §5) = 2.6 min + the replay of every step (unmeasured on the card: [d], the CPU tiny path is not transferable)"
+on_fail = "stop"
+cwd = "/home/maxbrain/LeanDLLM-x096-e68290f"
+after = ["x096-smoke-universe"]
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "tools/run_until.py", "--deadline", "2026-11-30T00:00:00Z", "--stop-file", "/data/scmd/pm/x096.STOP", "--rss-log", "/data/scmd/pm/x096-smoke-parity.rss.json", "--grace-s", "120", "--max-wall-s", "3600", "--", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "tools/x096_ft.py", "parity", "--device", "cuda", "--parity-targets", "8", "--n", "16", "--batch", "16", "--draw-seed", "1", "--out", "/data/scmd/scratch/x096/gpu-smoke"]
+
+[[job]]
+id = "x096-smoke-prescreen-draw"
+title = "X-096 R5 c1: mini prescreen DRAW, 32 held-out rows x 16 sequential, base weights"
+needs_gpu = true
+timeout_s = 2100
+expected_minutes = 5.0
+expected_minutes_source = "512 candidates x 0.4 s (spec §5) = 3.4 min"
+on_fail = "stop"
+cwd = "/home/maxbrain/LeanDLLM-x096-e68290f"
+after = ["x096-smoke-parity"]
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "tools/run_until.py", "--deadline", "2026-11-30T00:00:00Z", "--stop-file", "/data/scmd/pm/x096.STOP", "--rss-log", "/data/scmd/pm/x096-smoke-prescreen-draw.rss.json", "--grace-s", "120", "--max-wall-s", "1200", "--", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "tools/x096_ft.py", "prescreen", "--draw-only", "--smoke", "--limit", "32", "--chunk", "16", "--device", "cuda", "--out", "/data/scmd/scratch/x096/gpu-smoke"]
+
+[[job]]
+id = "x096-smoke-prescreen-score"
+title = "X-096 R5 c2: mini prescreen SCORE (print + verify 512, the A3 reward path)"
+needs_gpu = false
+timeout_s = 2340
+expected_minutes = 6.0
+expected_minutes_source = "x093-smoke-prescreen reward 137.4 s per 1,024 records (node1, verify jobs 6) x 0.5, test-like trees x 2"
+on_fail = "stop"
+cwd = "/home/maxbrain/LeanDLLM-x096-e68290f"
+after = ["x096-smoke-prescreen-draw"]
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "tools/run_until.py", "--deadline", "2026-11-30T00:00:00Z", "--stop-file", "/data/scmd/pm/x096.STOP", "--rss-log", "/data/scmd/pm/x096-smoke-prescreen-score.rss.json", "--grace-s", "120", "--max-wall-s", "1440", "--", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "tools/x096_ft.py", "prescreen", "--score-only", "--smoke", "--limit", "32", "--chunk", "16", "--verify-jobs", "4", "--print-jobs", "2", "--out", "/data/scmd/scratch/x096/gpu-smoke"]
+
+[[job]]
+id = "x096-smoke-pool"
+title = "X-096 R5 c3: pool.json from the mini prescreen (no floor in the smoke; >= 4 prompts)"
+needs_gpu = false
+timeout_s = 1500
+expected_minutes = 1.0
+expected_minutes_source = "a JSON pass over 32 counts (seconds)"
+on_fail = "stop"
+cwd = "/home/maxbrain/LeanDLLM-x096-e68290f"
+after = ["x096-smoke-prescreen-score"]
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "tools/run_until.py", "--deadline", "2026-11-30T00:00:00Z", "--stop-file", "/data/scmd/pm/x096.STOP", "--rss-log", "/data/scmd/pm/x096-smoke-pool.rss.json", "--grace-s", "120", "--max-wall-s", "600", "--", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "tools/x096_ft.py", "pool", "--smoke", "--no-floor", "--min-pool", "4", "--out", "/data/scmd/scratch/x096/gpu-smoke"]
+
+[[job]]
+id = "x096-smoke-train"
+title = "X-096 R5 d: 3 FT steps on 4 prompts x 16 (on-policy, reward in the loop) — s/step, peak VRAM, replay share"
+needs_gpu = true
+timeout_s = 3780
+expected_minutes = 12.0
+expected_minutes_source = "per step: 64 draws x 0.4 s = 0.4 min + reward ~0.8 min (x093-smoke-train ~45 s per 64) + replay [d] ~1-2 min (spec §5) -> ~3 min x 3 + world load"
+on_fail = "stop"
+cwd = "/home/maxbrain/LeanDLLM-x096-e68290f"
+after = ["x096-smoke-pool"]
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "tools/run_until.py", "--deadline", "2026-11-30T00:00:00Z", "--stop-file", "/data/scmd/pm/x096.STOP", "--rss-log", "/data/scmd/pm/x096-smoke-train.rss.json", "--grace-s", "120", "--max-wall-s", "2880", "--", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "tools/x096_ft.py", "train", "--smoke", "--targets-per-step", "4", "--steps", "3", "--until-step", "3", "--no-dev-guard", "--device", "cuda", "--verify-jobs", "4", "--print-jobs", "2", "--out", "/data/scmd/scratch/x096/gpu-smoke"]
+
+[[job]]
+id = "x096-smoke-dev0"
+title = "X-096 R5 e0: dev read at step 0 (base weights), 8 dev rows x 16 — the pairing reference"
+needs_gpu = true
+timeout_s = 2100
+expected_minutes = 5.0
+expected_minutes_source = "128 draws x 0.4 s = 0.9 min + reward ~1.5 min (x093-smoke-train's rate)"
+on_fail = "stop"
+cwd = "/home/maxbrain/LeanDLLM-x096-e68290f"
+after = ["x096-smoke-train"]
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "tools/run_until.py", "--deadline", "2026-11-30T00:00:00Z", "--stop-file", "/data/scmd/pm/x096.STOP", "--rss-log", "/data/scmd/pm/x096-smoke-dev0.rss.json", "--grace-s", "120", "--max-wall-s", "1200", "--", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "tools/x096_ft.py", "dev", "--smoke", "--dev-step", "0", "--limit", "8", "--n", "16", "--batch", "16", "--no-floor", "--device", "cuda", "--verify-jobs", "4", "--print-jobs", "2", "--out", "/data/scmd/scratch/x096/gpu-smoke"]
+
+[[job]]
+id = "x096-smoke-dev3"
+title = "X-096 R5 e3: dev read at step 3 (the step-3 checkpoint), 8 dev rows x 16, paired vs step 0"
+needs_gpu = true
+timeout_s = 2100
+expected_minutes = 5.0
+expected_minutes_source = "as e0"
+on_fail = "stop"
+cwd = "/home/maxbrain/LeanDLLM-x096-e68290f"
+after = ["x096-smoke-dev0"]
+guard = "file_exists:/data/scmd/scratch/x096/gpu-smoke/train/ckpt/step_00003.pt"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "tools/run_until.py", "--deadline", "2026-11-30T00:00:00Z", "--stop-file", "/data/scmd/pm/x096.STOP", "--rss-log", "/data/scmd/pm/x096-smoke-dev3.rss.json", "--grace-s", "120", "--max-wall-s", "1200", "--", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "tools/x096_ft.py", "dev", "--smoke", "--dev-step", "3", "--limit", "8", "--n", "16", "--batch", "16", "--no-floor", "--device", "cuda", "--verify-jobs", "4", "--print-jobs", "2", "--out", "/data/scmd/scratch/x096/gpu-smoke"]
+
+[[job]]
+id = "x096-smoke-eval"
+title = "X-096 R5 f: eval --smoke, 8 complement targets x 16, step-3 checkpoint, sequential, chunks of 4"
+needs_gpu = true
+timeout_s = 3300
+expected_minutes = 10.0
+expected_minutes_source = "x093-smoke-eval-r3's expectation for the same shape (8 x 16, chunks of 4, A3's reward path)"
+on_fail = "stop"
+cwd = "/home/maxbrain/LeanDLLM-x096-e68290f"
+after = ["x096-smoke-dev3"]
+guard = "file_exists:/data/scmd/scratch/x096/gpu-smoke/train/ckpt/step_00003.pt"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "tools/run_until.py", "--deadline", "2026-11-30T00:00:00Z", "--stop-file", "/data/scmd/pm/x096.STOP", "--rss-log", "/data/scmd/pm/x096-smoke-eval.rss.json", "--grace-s", "120", "--max-wall-s", "2400", "--", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "tools/x096_ft.py", "eval", "--smoke", "--limit", "8", "--n", "16", "--eval-chunk", "4", "--ckpt", "/data/scmd/scratch/x096/gpu-smoke/train/ckpt/step_00003.pt", "--device", "cuda", "--verify-jobs", "4", "--print-jobs", "2", "--out", "/data/scmd/scratch/x096/gpu-smoke"]
