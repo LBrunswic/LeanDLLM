@@ -760,6 +760,17 @@ def device_identity(device: str) -> dict[str, Any]:
                       "cuda": torch.version.cuda})
     else:
         ident.update({"card": "cpu", "card_index": None, "cuda": None})
+    # WHICH host config the draw ran under (`SCMD_HOST`): a rented card's hostname is a container id,
+    # so its config name and role are what admitted it (`v5e_cli.role_admission`), and its admission
+    # record rides with the draw (the maintainer, 2026-11-01). Absent on draws written before then.
+    from scmd.common.paths import load_host_config
+
+    cfg = load_host_config()
+    ident.update({"host_config": cfg.name, "host_role": cfg.role})
+    if cfg.role == "rented-gpu":
+        from scmd.eval import admission
+
+        ident["admission"] = admission.load(cfg.data_root)
     return ident
 
 

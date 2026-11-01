@@ -204,6 +204,21 @@
 #       UNMEASURED. Absent, the key is "group" — [S43f]/[S43h] keep their one-card-per-group rule.
 #       The DRAW-time host check still reads the SIGNED --draw-stage (S43f until this is signed): its
 #       draw_hosts carry node1, ws-rtx4090 and ws-rtx5080-top, not ws-rtx5080-third.
+#
+# THE MAINTAINER'S RULING OF 2026-11-01 ("Go", via the orchestrator): gen-1 draws on RENTED RTX 4090s —
+# NO THRESHOLD VALUE MOVED; it supersedes (17)'s unit:
+#   (18) `draw_hosts` gains `role:rented-gpu`: a card whose host config (`SCMD_HOST`, `[host].ephemeral`,
+#       never in config/fleet.toml) has that role is admitted with a passing admission record from the
+#       same boot and card (scmd.eval.admission: idle, a 15-s bf16 8192^3 GEMM >=
+#       `draw_admission_tflops_min` = 120 TFLOPS; a Vast 4090 measured 154.3, node1 161). The signed
+#       [S43f], the draw stage until this is signed, carries the same entry and bar.
+#       `draw_card_unit = "job"`: ONE DRAW JOB is one card's — A0's headline and its deps_removed
+#       control may sit on two cards. GAP-M7-008's unit is one model at one seed, and a job IS that;
+#       what this gives up is the card-internal pairing of an ablation and of arm-vs-a0. The maintainer
+#       accepted that host term as a known small error: `eval.s50_host_term` states every cross-card
+#       pair (ablations against their own arm included), with the measured ada-24g term
+#       (+0.00388, CI95 [-0.00828, +0.01603]) and the torch builds where they differ (a rented image
+#       may carry another torch than node1's; GAP-M7-008 names the build as part of the mechanism).
 schema_version = 1
 
 [S50]
@@ -314,7 +329,7 @@ below `pointer_emission_ratio_epoch16_min` of the gold pointer share.
 
 AN ARM IS UNREAD, and its verdict is `undecided`, if any of the following holds:
 - its run is missing, or short of its last epoch;
-- one arm's draws at a (checkpoint epoch, seed) span more than one card (`draw_card_unit = "arm"`), or any draw ran outside `draw_hosts`;
+- any draw ran on a host `draw_hosts` does not admit (a listed hostname, or `role:rented-gpu` with a passing admission record); one card per draw job holds by construction (`draw_card_unit = "job"`);
 - the population's sha is not the slice's entry in `populations_sha`;
 - a scored target has fewer than `draws_min` valid draws (`draws_min_pass128` for pass@128);
 - unverified candidates exceed `unverified_frac_max`, or more than `verdict_conflicts_max` verdicts conflict;
@@ -407,8 +422,9 @@ sampler_early_exit = true
 sampler_temperature = 0.7
 sampler_steps = 512                                        # R22 / WP-M V10-02 option A: the l1seq budget = Ly (512 on pilot_v6); v5e-draw REFUSES an l1seq draw below Ly, the scorer's sampler row reads this pin
 draw_batch = 32
-draw_hosts = ["node1", "jiaming-US-Desktop-Infinite-RS", "ws-rtx5080-top", "ladmin-System-Product-Name"]   # header (16): every provisioned GPU machine (the maintainer, 2026-10-31)
-draw_card_unit = "arm"                                     # header (17): one card per (arm, checkpoint, seed); cross-card pairs carry a stated host term
+draw_hosts = ["node1", "jiaming-US-Desktop-Infinite-RS", "ws-rtx5080-top", "ladmin-System-Product-Name", "role:rented-gpu"]   # header (16), (18): every provisioned GPU machine, and rented cards by role (the maintainer, 2026-10-31 / 2026-11-01)
+draw_admission_tflops_min = 120.0                          # header (18): a rented card's admission bar (idle + 15-s bf16 8192^3 GEMM)
+draw_card_unit = "job"                                     # header (18): one card per draw JOB; every cross-card pair carries a stated host term
 host_terms = { "ada-24g" = "pass@32 +0.00388, CI95 [-0.00828, +0.01603], p 0.53 (node1 vs ws-rtx4090, 600 targets x 64 draws; doc/xhost-control.md, 2026-08-25)" }
 # ── validity bounds COPIED from [S43h] (not the deck's; to be confirmed at signing)
 unverified_frac_max = 0.01
@@ -556,7 +572,7 @@ below `pointer_emission_ratio_epoch16_min` of the gold pointer share.
 
 AN ARM IS UNREAD, and its verdict is `undecided`, if any of the following holds:
 - its run is missing, or short of its last epoch;
-- one arm's draws at a (checkpoint epoch, seed) span more than one card (`draw_card_unit = "arm"`), or any draw ran outside `draw_hosts`;
+- any draw ran on a host `draw_hosts` does not admit (a listed hostname, or `role:rented-gpu` with a passing admission record); one card per draw job holds by construction (`draw_card_unit = "job"`);
 - the population's sha is not the slice's entry in `populations_sha`;
 - a scored target has fewer than `draws_min` valid draws (`draws_min_pass128` for pass@128);
 - unverified candidates exceed `unverified_frac_max`, or more than `verdict_conflicts_max` verdicts conflict;
@@ -649,8 +665,9 @@ sampler_early_exit = true
 sampler_temperature = 0.7
 sampler_steps = 512                                        # R22 / WP-M V10-02 option A: the l1seq budget = Ly (512 on pilot_v6); v5e-draw REFUSES an l1seq draw below Ly, the scorer's sampler row reads this pin
 draw_batch = 32
-draw_hosts = ["node1", "jiaming-US-Desktop-Infinite-RS", "ws-rtx5080-top", "ladmin-System-Product-Name"]   # header (16): every provisioned GPU machine (the maintainer, 2026-10-31)
-draw_card_unit = "arm"                                     # header (17): one card per (arm, checkpoint, seed); cross-card pairs carry a stated host term
+draw_hosts = ["node1", "jiaming-US-Desktop-Infinite-RS", "ws-rtx5080-top", "ladmin-System-Product-Name", "role:rented-gpu"]   # header (16), (18): every provisioned GPU machine, and rented cards by role (the maintainer, 2026-10-31 / 2026-11-01)
+draw_admission_tflops_min = 120.0                          # header (18): a rented card's admission bar (idle + 15-s bf16 8192^3 GEMM)
+draw_card_unit = "job"                                     # header (18): one card per draw JOB; every cross-card pair carries a stated host term
 host_terms = { "ada-24g" = "pass@32 +0.00388, CI95 [-0.00828, +0.01603], p 0.53 (node1 vs ws-rtx4090, 600 targets x 64 draws; doc/xhost-control.md, 2026-08-25)" }
 # ── validity bounds COPIED from [S43h] (not the deck's; to be confirmed at signing)
 unverified_frac_max = 0.01

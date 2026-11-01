@@ -5605,7 +5605,15 @@ sampler_temperature = 0.7
 # AMENDED the same day, before any draw (the maintainer: "Amend: allow other cards"): draws may run on
 # any of these hosts, ONE CARD PER (checkpoint epoch, seed) GROUP — a seed's three arms at one epoch
 # on one card, so every arm-vs-none pairing the decision rule makes is card-internal (GAP-M7-008).
-draw_hosts = ["node1", "jiaming-US-Desktop-Infinite-RS", "ws-rtx5080-top"]
+# AMENDED 2026-11-01, after every [S43f] draw (the maintainer, "Go": gen-1 draws on rented RTX 4090s,
+# which run v5e-draw under this stanza until [S50] is signed): `role:rented-gpu` admits a card by its
+# host config's ROLE, because a rented container's hostname is a random id nobody can list. v5e-draw
+# admits it only with a passing admission record from the same boot and card (scmd.eval.admission:
+# idle, 15-s bf16 8192^3 GEMM >= draw_admission_tflops_min). No [S43f] result changes: none of its
+# draws ran on such a host, its card unit stays the (epoch, seed) group, and v5e-score judges a listed
+# hostname exactly as before.
+draw_hosts = ["node1", "jiaming-US-Desktop-Infinite-RS", "ws-rtx5080-top", "role:rented-gpu"]
+draw_admission_tflops_min = 120.0                          # the maintainer's bar, 2026-11-01 (a Vast 4090 measured 154.3, node1 161)
 unverified_frac_max = 0.01
 verdict_conflicts_max = 0
 # ── the stop clause (a review trigger, not a science bound)

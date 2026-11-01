@@ -304,6 +304,9 @@ class Plan:
     #: WP-S4 (ii): `v5e-verify --bisect-arity`, 16 by default with `shared` (E3: 1.83x; shared at arity 2
     #: pays two failing calls per level and ran 0.93x); 2 adds no flag
     verify_bisect_arity: int = 16
+    #: one queue file per GPU job (`--split-jobs`): under `draw_card_unit = "job"` each can go to its
+    #: own rented card (the maintainer, 2026-11-01)
+    split_jobs: bool = False
 
     @property
     def identity(self) -> str:
@@ -448,9 +451,31 @@ def _group_label(rel: str) -> str:
 def card_unit(th: Mapping[str, Any]) -> str:
     """The stanza's `draw_card_unit` ("group" when absent; v5e_score.CARD_UNITS), refused when unknown."""
     unit = str(th.get("draw_card_unit") or "group")
-    if unit not in ("group", "arm"):
-        raise _die(f"draw_card_unit {unit!r} is not 'group' or 'arm' (v5e_score.CARD_UNITS)")
+    if unit not in ("group", "arm", "job"):
+        raise _die(f"draw_card_unit {unit!r} is not 'group', 'arm' or 'job' (v5e_score.CARD_UNITS)")
     return unit
+
+
+def check_job_outs(plan: Plan, gpu: Sequence[Mapping[str, Any]], out_dir: Path) -> None:
+    """`draw_card_unit = "job"`: a GPU job's `--out` already queued in `out_dir` for ANOTHER card is
+    refused — the same job on two cards is GAP-M7-008's case, a new sample and not a replication."""
+    if card_unit(plan.th) != "job":
+        return
+    outs = {j["argv"][j["argv"].index("--out") + 1] for j in gpu if "--out" in j["argv"]}
+    for o in sorted(outs):
+        m = Path(o) / "manifest.json"
+        if m.is_file():
+            try:
+                ident = json.loads(m.read_text("utf-8")).get("draw_identity")
+            except (OSError, json.JSONDecodeError):
+                ident = None
+            raise _die(f"GAP-M7-008: {o} is already drawn (on {ident}); a draw job is written once, and "
+                       "re-drawing it on another card is a new sample, not a replication")
+    mine = plan.card.cuda_visible_devices
+    for q in _queued(out_dir):
+        if q.out in outs and (q.host != plan.host_id or q.cvd != mine):
+            raise _die(f"GAP-M7-008: {q.out} is already queued in {out_dir} for host_id {q.host!r}; a draw "
+                       f"job is one card's, and this queue would draw it on {plan.host_id!r}")
 
 
 def _out_label(out: str, camp: str) -> str:
@@ -479,7 +504,12 @@ def check_one_card(plan: Plan, out_dir: Path) -> None:
         scorer refuses (WP-P1, 2026-10-25) — refused here, before a card-day is spent on it."""
     group = f"/seed{plan.seed}/epoch{plan.epoch}/"
     camp = str(plan.campaign)
-    per_arm = card_unit(plan.th) == "arm"
+    unit = card_unit(plan.th)
+    per_arm = unit == "arm"
+    # "job" (the maintainer, 2026-11-01): no card check here — one draw job is one card's, checked
+    # against the BUILT jobs' `--out`s in `check_job_outs`; the one-run-per-(arm, epoch, seed) check
+    # below still binds, whatever the unit
+    per_job = unit == "job"
     roots = [p for p in (plan.campaign / "draws", plan.campaign / "trees") if p.is_dir()]
     roots += sorted(p for p in (plan.campaign / "aux").glob("*/draws")) if (plan.campaign / "aux").is_dir() else []
 
@@ -499,7 +529,8 @@ def check_one_card(plan: Plan, out_dir: Path) -> None:
             except (OSError, json.JSONDecodeError):
                 continue
             ident = man.get("draw_identity")
-            if ident and str(ident) != plan.identity and (not per_arm or _group_label(rel) == plan.label):
+            if ident and str(ident) != plan.identity and not per_job and \
+                    (not per_arm or _group_label(rel) == plan.label):
                 raise _die(f"GAP-M7-008: {m.parent} (seed {plan.seed}, epoch {plan.epoch}) was drawn on "
                            f"{ident}; this queue draws the same {'arm at the same ' if per_arm else ''}group on "
                            f"{plan.identity}. A (checkpoint epoch, seed) group's draws "
@@ -512,7 +543,8 @@ def check_one_card(plan: Plan, out_dir: Path) -> None:
     for q in _queued(out_dir):
         if not (q.out.startswith(camp + "/") and group in q.out and "/controls/" not in q.out):
             continue
-        if (q.host != plan.host_id or q.cvd != mine) and (not per_arm or _out_label(q.out, camp) == plan.label):
+        if (q.host != plan.host_id or q.cvd != mine) and not per_job and \
+                (not per_arm or _out_label(q.out, camp) == plan.label):
             raise _die(f"GAP-M7-008: {q.out} (seed {plan.seed}, epoch {plan.epoch}) is already queued in "
                        f"{out_dir} for host_id {q.host!r} / CUDA_VISIBLE_DEVICES {q.cvd!r}; this queue is for "
                        f"{plan.host_id!r} / {mine!r}. A (checkpoint epoch, seed) group"
@@ -531,6 +563,36 @@ def _absent(marker: Path, out: Path, out_dir: Path) -> bool:
     return not any(q.out == str(out) for q in _queued(out_dir))
 
 
+#: The `machine.hostname` of a rented card: never a real hostname (a rented container's is a random
+#: id), and exactly the `draw_hosts` entry that admits the role — so every draw_hosts check below admits
+#: a rented card iff the stanza names `role:rented-gpu` (the maintainer, 2026-11-01).
+RENTED_HOSTNAME = "role:rented-gpu"
+
+
+def _rented_card(host: str, exc: Exception) -> tuple[Any, Any]:
+    """A card the fleet does not list: admitted only if its host config is `role = "rented-gpu"`
+    (ephemeral; `scmd.common.paths.HostConfig.is_gpu_host`). Its class comes from the config's
+    card name, the same mapping v5e-score states a host term by (`v5e_score.card_class`)."""
+    from types import SimpleNamespace
+
+    from scmd.eval.v5e_score import card_class
+
+    try:
+        hcfg = load_host_config(host)
+    except Exception:  # noqa: BLE001 — the fleet's refusal is the one worth showing
+        raise _die(f"--host {host}: {exc}") from exc
+    if hcfg.role != "rented-gpu":
+        raise _die(f"--host {host}: {exc}")
+    cls = card_class(f"{host}|cuda|{hcfg.gpu.name}")
+    if cls not in CARD_FACTOR:
+        raise _die(f"--host {host}: rented card {hcfg.gpu.name!r} is class {cls!r}, which has no measured "
+                   f"draw rate (known: {sorted(CARD_FACTOR)})")
+    card = SimpleNamespace(host_id=host, perf_class=cls, cuda_visible_devices="", gpu_name=hcfg.gpu.name)
+    machine = SimpleNamespace(name=host, hostname=RENTED_HOSTNAME, repo_dir="", remote_python="",
+                              lean=False)
+    return card, machine
+
+
 def resolve(a: argparse.Namespace) -> Plan:
     from scmd.bench.fleet import FleetError, load_fleet
     from scmd.common.schemas import V6_SLICES
@@ -543,7 +605,7 @@ def resolve(a: argparse.Namespace) -> Plan:
         card = fleet.card(a.host)
         machine = fleet.machine_of(a.host)
     except FleetError as exc:
-        raise _die(f"--host {a.host}: {exc}") from exc
+        card, machine = _rented_card(a.host, exc)
     try:
         hcfg = load_host_config(a.host)
     except Exception as exc:  # HostConfigMissing and friends: a named refusal either way
@@ -556,6 +618,9 @@ def resolve(a: argparse.Namespace) -> Plan:
     if factor is None:
         raise _die(f"--host {a.host}: card class {card.perf_class!r} has no measured draw rate "
                    f"(known: {sorted(CARD_FACTOR)}); its expected_minutes would be a design estimate (X-043)")
+    if machine.hostname == RENTED_HOSTNAME and not (a.cwd and a.python):
+        raise _die(f"--host {a.host} is a rented card (no fleet entry): name the checkout the jobs run "
+                   "from on that box (--cwd) and its interpreter (--python)")
     here = socket.gethostname() == machine.hostname
     cwd = str(Path(a.cwd).resolve()) if a.cwd else (str(REPO) if here else machine.repo_dir)
     python = a.python or machine.remote_python
@@ -758,7 +823,7 @@ def resolve(a: argparse.Namespace) -> Plan:
                 verify_jobs=int(a.verify_jobs), draws_only=bool(a.draws_only), card_factor=factor,
                 ptr_temperature=float(a.ptr_temperature), ptr_slots_min=int(a.ptr_slots_min), notes=notes,
                 verify_packing=str(a.verify_packing), verify_bisect=str(a.verify_bisect),
-                verify_bisect_arity=int(a.verify_bisect_arity))
+                verify_bisect_arity=int(a.verify_bisect_arity), split_jobs=bool(a.split_jobs))
 
 
 # ══ jobs ═════════════════════════════════════════════════════════════════════════════════════════
@@ -778,7 +843,9 @@ def _job(p: Plan, jid: str, title: str, argv: list[str], *, gpu: bool, rate: str
     mins = max(0.1, r.minutes(units, f))
     src = f"{r.source}; {units:g} {r.unit}(s) x {r.seconds:g} s" + (f" {why}" if f != 1.0 else "") + \
         (f" + {r.load_s:g} s load" if r.load_s else "")
-    env = ("/usr/bin/env", "PYTHONNOUSERSITE=1", *(GPU_ENV if gpu else ()))
+    env = ("/usr/bin/env", "PYTHONNOUSERSITE=1", *(GPU_ENV if gpu else ()),
+           # a rented card's hostname resolves no config: the job names its host config itself
+           *((f"SCMD_HOST={p.host_id}",) if p.machine.hostname == RENTED_HOSTNAME else ()))
     j = {"id": jid, "title": title, "needs_gpu": gpu, "on_fail": "continue", "cwd": p.cwd,
          "expected_minutes": mins, "expected_minutes_source": src,
          "timeout_s": int(max(MIN_TIMEOUT_S, math.ceil(TIMEOUT_MARGIN * mins * 60))),
@@ -1094,7 +1161,10 @@ def _summary(p: Plan, gpu: list[dict], cpu: list[dict]) -> str:
            f"drawn on other cards and v5e-score states each cross-card pair's host term "
            f"(draw_card_unit = 'arm', the maintainer 2026-10-31 under the 2026-09-23 ruling)."
            if card_unit(p.th) == "arm" else
-           f"every arm's (epoch {p.epoch}, seed {p.seed}) group must be drawn on this card."),
+           (f"ONE JOB per card (draw_card_unit = 'job', the maintainer 2026-11-01): each job may run on its "
+            f"own card; v5e-score states every cross-card pair's host term."
+            if card_unit(p.th) == "job" else
+            f"every arm's (epoch {p.epoch}, seed {p.seed}) group must be drawn on this card.")),
         f"Host RAM {p.ram_gb:g} GB (> {MIN_HOST_RAM_GB:g} GB, WP-M V10-g01).",
         "Slices: " + ", ".join(f"{sl} x {n}" for sl, n in p.slices) + f"; l1seq --steps = Ly {p.ly}.",
         f"{len(gpu)} GPU job(s), {sum(j['expected_minutes'] for j in gpu) / 60:.1f} card-h expected; "
@@ -1113,7 +1183,15 @@ def _summary(p: Plan, gpu: list[dict], cpu: list[dict]) -> str:
 def write(p: Plan, gpu: list[dict], cpu: list[dict], *, out_dir: Path, date: str, created: str,
           until: str) -> list[Path]:
     stem = f"{date}-{p.host_id}-v6-{p.label}-s{p.seed}-{p.endpoint}"
-    names = [(f"{stem}-draws", gpu, p.card.cuda_visible_devices)]
+    if p.split_jobs:
+        if card_unit(p.th) != "job":
+            raise _die("--split-jobs puts each GPU job on its own card, which only draw_card_unit = 'job' "
+                       f"allows (the stanza says {card_unit(p.th)!r})")
+        if any(j.get("after") for j in gpu):
+            raise _die("--split-jobs: a GPU job depends on another (`after`), so they cannot be split")
+        names = [(f"{stem}-draws-{j['id']}", [j], p.card.cuda_visible_devices) for j in gpu]
+    else:
+        names = [(f"{stem}-draws", gpu, p.card.cuda_visible_devices)]
     if not p.draws_only:
         names.append((f"{stem}-verify", cpu, None))
     paths = [out_dir / f"{n}.toml" for n, _j, _c in names]
@@ -1188,6 +1266,9 @@ def build_parser() -> argparse.ArgumentParser:
                     help="WP-S4 (ii): the verify jobs' `v5e-verify --bisect-arity` (16 by default since E3; 2 "
                          "adds no flag, and shared at 2 alone is slower than sequential)")
     ap.add_argument("--draws-only", action="store_true")
+    ap.add_argument("--split-jobs", action="store_true",
+                    help="one draws queue file per GPU job (draw_card_unit = 'job': each may run on its own "
+                         "card, e.g. a rented 4090)")
     ap.add_argument("--python", default="", help="the interpreter jobs run under (default: fleet remote_python)")
     ap.add_argument("--bench-python", default="", help="scmd-bench's interpreter (default: fleet remote_python)")
     ap.add_argument("--cwd", default="", help="the checkout jobs run from (default: this one, on its own machine)")
@@ -1209,6 +1290,7 @@ def main(argv: Sequence[str] | None = None) -> list[Path]:
     out_dir = Path(a.out_dir)
     check_one_card(plan, out_dir)
     gpu, cpu = build_jobs(plan)
+    check_job_outs(plan, gpu, out_dir)
     paths = write(plan, gpu, cpu, out_dir=out_dir, date=date, created=created, until=until)
     for p in paths:
         print(p)

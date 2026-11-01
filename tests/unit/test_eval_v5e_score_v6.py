@@ -418,3 +418,63 @@ def test_an_unknown_card_unit_is_refused_and_a_card_is_classed_by_its_name():
     assert S.card_class(RTX5080) == "blackwell-16g"
     assert S.card_class("hyperlolipop|cuda|NVIDIA GeForce RTX 4090 Laptop GPU") == "ada-laptop-16g"
     assert S.card_class("h|cuda|Tesla T4").startswith("unclassified")
+
+
+# ══ the 2026-11-01 ruling: rented RTX 4090s admitted by role, one card per draw JOB ═══════════════
+RENTED_A, RENTED_B = "ab9b497d08eb", "c0ffee12ab34"
+
+
+def _rented_ident(host, *, tflops=154.3, rec_host=None, torch_v="2.11.0+cu128"):
+    card = "NVIDIA GeForce RTX 4090"
+    return {"host": host, "device": "cuda", "card": card, "torch": torch_v, "host_config": "vast-4090",
+            "host_role": "rented-gpu",
+            "admission": {"format": "admission/1", "idle": True, "gemm_tflops": tflops, "card": card,
+                          "host": rec_host or host, "boot_id": "b"}}
+
+
+def _job_on(arm, ident, *, ablation=None, seed=None):
+    per = {t: ["accepted"] * 2 + ["rejected"] * 62 for t in COMP} | {t: ["rejected"] * 64 for t in FLOOR}
+    man = {"checkpoint": {"step": None, "epochs_completed": 100, "run_epochs": 100}}
+    ident_s = NODE1
+    if ident is not None:
+        man["identity"] = ident
+        ident_s = f"{ident['host']}|cuda|{ident['card']}"
+    return S.Job(arm, seed or SEEDS[0], 100, 100, ident_s, SHA, per, ablation=ablation, manifest=man)
+
+
+JOB_GATE = {**ARM_GATE, "draw_card_unit": "job", "draw_admission_tflops_min": 120.0,
+            "draw_hosts": [*GATE["draw_hosts"], "role:rented-gpu"]}
+
+
+def _rented_campaign(**over):
+    jobs = []
+    for s in SEEDS:
+        jobs.append(_job_on("none", {"host": "node1", "device": "cuda:0", "card": "NVIDIA GeForce RTX 4090",
+                                     "torch": "2.10.0+cu128"}, seed=s))
+        jobs.append(_job_on("lean_core", over.get("lean_core", _rented_ident(RENTED_A)), seed=s))
+        jobs.append(_job_on("top100", _rented_ident(RENTED_B), seed=s))
+    jobs.append(_job_on("none", _rented_ident(RENTED_B), ablation="deps_removed"))
+    return jobs
+
+
+def test_rented_cards_admitted_by_role_and_one_card_per_job_read_valid_with_every_pair_stated():
+    rows = _rows(_detail(_rented_campaign()), JOB_GATE)
+    assert rows["eval.s43f_draw_host"]["verdict"] == "pass", rows["eval.s43f_draw_host"]["measured"]
+    pairs = rows["eval.s43f_host_term"]["measured"]["pairs"]
+    s0 = SEEDS[0]
+    rented = pairs[f"lean_core vs none @ epoch100.seed{s0}"]
+    assert rented.startswith("two cards, one class ada-24g") and "torch 2.11.0+cu128 / 2.10.0+cu128" in rented
+    assert rented.endswith("(the measured term)")
+    # under "job" an ablation is its own side, read against its arm — on another card here
+    abl = pairs[f"none+deps_removed vs none @ epoch100.seed{s0}"]
+    assert abl.startswith("two cards, one class ada-24g")
+
+
+def test_a_rented_draw_without_a_passing_admission_record_is_outside():
+    for bad in (_rented_ident(RENTED_A, tflops=100.0),                 # below the bar
+                _rented_ident(RENTED_A, rec_host="someone-else")):     # a record from another container
+        row = _rows(_detail(_rented_campaign(lean_core=bad)), JOB_GATE)["eval.s43f_draw_host"]
+        assert row["verdict"] == "fail" and row["measured"]["outside"], bad
+    # and a stanza that names no role admits no rented card at all
+    no_role = {**JOB_GATE, "draw_hosts": [h for h in GATE["draw_hosts"] if not h.startswith("role:")]}
+    assert _rows(_detail(_rented_campaign()), no_role)["eval.s43f_draw_host"]["verdict"] == "fail"

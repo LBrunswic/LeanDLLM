@@ -1263,8 +1263,10 @@ def load_tree_control(path: str | Path) -> dict[str, Any] | None:
 #: before 2026-10-31, [S43f]/[S43h] byte for byte): a (checkpoint, seed) across every arm. "arm" (the
 #: maintainer, 2026-10-31, under the 2026-09-23 ruling, doc/fleet.md): an (arm, checkpoint, seed) —
 #: GAP-M7-008's measured unit, one model at one seed — and two arms on two cards are compared with
-#: their host term stated (`host_term_row`).
-CARD_UNITS = frozenset({"group", "arm"})
+#: their host term stated (`host_term_row`). "job" (the maintainer, 2026-11-01, rented RTX 4090s): ONE
+#: draw job is one card's — A0's headline and its deps_removed control may sit on two cards — and every
+#: cross-card pair, an ablation against its own arm included, carries its stated host term.
+CARD_UNITS = frozenset({"group", "arm", "job"})
 #: A card name -> the fleet's `perf_class` (config/fleet.toml). The scorer stays pure (no fleet read):
 #: the identity a draw records ends in the card's own name (`v5e_draw.device_identity`).
 CARD_CLASSES = (("Laptop", "ada-laptop-16g"), ("RTX 4090", "ada-24g"), ("RTX 5080", "blackwell-16g"))
@@ -1279,6 +1281,23 @@ def card_class(identity: str) -> str:
     return f"unclassified ({card})"
 
 
+def draw_admitted(j: Job, hosts: Sequence[str], gate: Mapping[str, Any]) -> bool:
+    """Was job `j` drawn on a host `draw_hosts` admits: listed by hostname, or (the maintainer,
+    2026-11-01) a `role:<role>` entry matching the role its manifest recorded, with that manifest's
+    admission record passing the stanza's `draw_admission_tflops_min` for the card and container it
+    names. A draw written before roles were recorded has no role and is judged by hostname alone."""
+    if j.identity.split("|")[0] in hosts:
+        return True
+    ident = (j.manifest or {}).get("identity") or {}
+    role = ident.get("host_role")
+    if not role or f"role:{role}" not in hosts or gate.get("draw_admission_tflops_min") is None:
+        return False
+    from scmd.eval import admission
+
+    return not admission.check(ident.get("admission"), min_tflops=float(gate["draw_admission_tflops_min"]),
+                               card=ident.get("card"), host=ident.get("host"))
+
+
 def host_term_row(jobs: Sequence[Job], control: str, gate: Mapping[str, Any]) -> dict[str, Any]:
     """REPORT-ONLY: for each arm read against the control at one (checkpoint, seed), the card relation
     of the pair and the host term its delta carries. Same card: none. Two cards of one class: the
@@ -1286,31 +1305,38 @@ def host_term_row(jobs: Sequence[Job], control: str, gate: Mapping[str, Any]) ->
     Two classes: UNMEASURED — nothing in this project has measured a 4090 against a 5080 on a draw.
     The row decides nothing; a reader of a cross-card delta reads it with this row."""
     terms = {str(k): str(v) for k, v in (gate.get("host_terms") or {}).items()}
-    cards: dict[tuple[str, int], dict[str, set[str]]] = {}
+    per_job = str(gate.get("draw_card_unit") or "group") == "job"
+    # under "job" an ablation (`a0+deps_removed`) is its own side, read against its arm; otherwise it
+    # is its arm's card by construction and only arm-vs-control pairs exist
+    cards: dict[tuple[str, int], dict[str, set[tuple[str, str]]]] = {}
     for j in jobs:
-        cards.setdefault((j.checkpoint_key, j.seed), {}).setdefault(j.label.split("+", 1)[0], set()).add(j.identity)
+        side = j.label if per_job else j.label.split("+", 1)[0]
+        torch_v = str(((j.manifest or {}).get("identity") or {}).get("torch") or "?")
+        cards.setdefault((j.checkpoint_key, j.seed), {}).setdefault(side, set()).add((j.identity, torch_v))
     pairs: dict[str, str] = {}
     n_cross = 0
     for (c, s), by in sorted(cards.items(), key=str):
-        ctl = sorted(by.get(control) or ())
-        for arm, ids in sorted(by.items()):
-            if arm == control:
+        at = f"{'step' if c.startswith('s') else 'epoch'}{c[1:]}.seed{s}"
+        want = [(arm, control) for arm in sorted(by) if "+" not in arm and arm != control]
+        want += [(side, side.split("+", 1)[0]) for side in sorted(by) if "+" in side]
+        for side, ref in want:
+            key = f"{side} vs {ref} @ {at}"
+            mine, theirs = sorted(by.get(side) or ()), sorted(by.get(ref) or ())
+            if len(theirs) != 1 or len(mine) != 1:
+                pairs[key] = f"not one card per side ({mine} / {theirs}): see eval.s43f_draw_host"
                 continue
-            key = f"{arm} vs {control} @ {'step' if c.startswith('s') else 'epoch'}{c[1:]}.seed{s}"
-            mine = sorted(ids)
-            if len(ctl) != 1 or len(mine) != 1:
-                pairs[key] = f"not one card per side ({mine} / {ctl}): see eval.s43f_draw_host"
-                continue
-            a, b = mine[0], ctl[0]
+            (a, ta), (b, tb) = mine[0], theirs[0]
             if a == b:
-                pairs[key] = "same card"
+                pairs[key] = "same card" + ("" if ta == tb else f", torch {ta} / {tb}")
                 continue
             n_cross += 1
             ca, cb = card_class(a), card_class(b)
+            tv = "" if ta == tb else f", torch {ta} / {tb}"
             if ca == cb:
-                pairs[key] = f"two cards, one class {ca} ({a} / {b}): host term {terms.get(ca, 'UNMEASURED')}"
+                pairs[key] = (f"two cards, one class {ca} ({a} / {b}{tv}): host term "
+                              f"{terms.get(ca, 'UNMEASURED')}")
             else:
-                pairs[key] = f"two classes {ca} / {cb} ({a} / {b}): host term UNMEASURED"
+                pairs[key] = f"two classes {ca} / {cb} ({a} / {b}{tv}): host term UNMEASURED"
     return _row("eval.s43f_host_term", {"cross_card_pairs": n_cross, "pairs": pairs}, None, "report-only",
                 "[m] the card of each arm and of the control it is read against, per (checkpoint, seed). "
                 "A cross-card delta carries the host term named here (doc/xhost-control.md; doc/fleet.md, "
@@ -1590,7 +1616,24 @@ def s43f_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any], *,
     unit = str(gate.get("draw_card_unit") or "group")
     if unit not in CARD_UNITS:
         raise ScoreError(f"draw_card_unit {unit!r} is not one of {sorted(CARD_UNITS)}")
-    if hosts and unit == "arm":
+    if hosts and unit == "job":
+        # AMENDED 2026-11-01 (the maintainer, "Go": gen-1 draws on rented RTX 4090s). ONE DRAW JOB is
+        # one card's — a job is one process on one card, so the unit holds by construction and this
+        # row checks admission only (`draw_admitted`: listed hostname, or an admitted role with a
+        # passing admission record). Every cross-card pair, an ablation against its own arm included,
+        # is stated in eval.s43f_host_term; the maintainer accepted that term as a known small error.
+        outside = sorted({j.identity for j in jobs if not draw_admitted(j, hosts, gate)})
+        n_cards = len({j.identity for j in jobs})
+        ok = bool(jobs) and not outside
+        valid["draw_host"] = ok
+        rows.append(_row("eval.s43f_draw_host", n_cards if ok else {"outside": outside},
+                         "every job admitted", "one card per job (draw_card_unit = 'job')",
+                         f"[m] {len(jobs)} draw jobs on {n_cards} distinct host|device|card, each admitted by "
+                         f"{hosts} (a hostname, or a role with a passing admission record). GAP-M7-008: one "
+                         f"model at one seed differs across cards; the cross-card pairs are stated in "
+                         f"eval.s43f_host_term.", ok))
+        rows.append(host_term_row(jobs, control, gate))
+    elif hosts and unit == "arm":
         # AMENDED 2026-10-31 (the maintainer: "Relax the rule to allow drawing across all available
         # remotes"), read under the 2026-09-23 ruling (doc/fleet.md): GAP-M7-008 measured ONE model at
         # ONE seed failing to reproduce across cards, so the unit that must be one card's is an (arm,
@@ -1602,7 +1645,7 @@ def s43f_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any], *,
             groups3.setdefault((j.label.split("+", 1)[0], j.checkpoint_key, j.seed), set()).add(j.identity)
         split = {f"{a}.{'step' if c.startswith('s') else 'epoch'}{c[1:]}.seed{s}": sorted(v)
                  for (a, c, s), v in sorted(groups3.items(), key=str) if len(v) > 1}
-        outside = sorted({j.identity for j in jobs if j.identity.split("|")[0] not in hosts})
+        outside = sorted({j.identity for j in jobs if not draw_admitted(j, hosts, gate)})
         worst = max((len(v) for v in groups3.values()), default=0)
         ok = bool(jobs) and not split and not outside
         valid["draw_host"] = ok
@@ -1626,7 +1669,7 @@ def s43f_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any], *,
             groups.setdefault((j.checkpoint_key, j.seed), set()).add(j.identity)
         split = {f"{'step' if c.startswith('s') else 'epoch'}{c[1:]}.seed{s}": sorted(v)
                  for (c, s), v in sorted(groups.items(), key=str) if len(v) > 1}
-        outside = sorted({j.identity for j in jobs if j.identity.split("|")[0] not in hosts})
+        outside = sorted({j.identity for j in jobs if not draw_admitted(j, hosts, gate)})
         worst = max((len(v) for v in groups.values()), default=0)
         ok = bool(jobs) and not split and not outside
         valid["draw_host"] = ok

@@ -258,12 +258,42 @@ def _device(args: argparse.Namespace) -> str:
     # A caller that names no stage (a programmatic Namespace) gets the DEFAULT stage's stanza, which
     # is still read and enforced; this is a default, not a skipped check.
     stage = getattr(args, "stage", DEFAULT_STAGE)
-    hosts = [str(h) for h in (_gate(stage=stage).get("draw_hosts") or (DRAW_HOST,))]
+    gate = _gate(stage=stage)
+    hosts = [str(h) for h in (gate.get("draw_hosts") or (DRAW_HOST,))]
     if dev.startswith("cuda") and socket.gethostname() not in hosts:
-        raise SystemExit(f"--device {dev} on {socket.gethostname()}: [{stage}]'s draws run on {hosts} "
-                         "only (draw_hosts). What must be ONE card's (GAP-M7-008) is the stanza's "
-                         "draw_card_unit, which v5e-score's draw_host row checks")
+        why = role_admission(gate, hosts, dev)
+        if why:
+            raise SystemExit(f"--device {dev} on {socket.gethostname()}: [{stage}]'s draws run on {hosts} "
+                             f"only (draw_hosts): {why}. What must be ONE card's (GAP-M7-008) is the "
+                             "stanza's draw_card_unit, which v5e-score's draw_host row checks")
     return dev
+
+
+def role_admission(gate: Mapping[str, Any], hosts: Sequence[str], dev: str) -> str:
+    """'' iff THIS host is admitted to draw by ROLE: `draw_hosts` names `role:<role>` (the maintainer,
+    2026-11-01: rented RTX 4090s, whose hostnames are container ids), this host's config (`SCMD_HOST`)
+    has that role, and its admission record (`scmd.eval.admission`) passes on this boot and card
+    against the stanza's pre-registered `draw_admission_tflops_min`. Otherwise the reason it is not."""
+    roles = sorted(h[len("role:"):] for h in hosts if h.startswith("role:"))
+    if not roles:
+        return "this hostname is not listed and the stanza admits no role"
+    from scmd.common.paths import load_host_config
+    from scmd.eval import admission
+
+    cfg = load_host_config()
+    if cfg.role not in roles:
+        return f"host config {cfg.name!r} has role {cfg.role!r}, not one of the admitted roles {roles}"
+    if gate.get("draw_admission_tflops_min") is None:
+        return (f"the stanza admits role(s) {roles} but pre-registers no draw_admission_tflops_min, so "
+                "no admission record can be judged")
+    import torch
+
+    d = torch.device(dev)
+    idx = d.index if d.index is not None else torch.cuda.current_device()
+    problems = admission.check(admission.load(cfg.data_root),
+                               min_tflops=float(gate["draw_admission_tflops_min"]),
+                               card=torch.cuda.get_device_name(idx), boot=admission.boot_id())
+    return "; ".join(problems)
 
 
 def _checkpoint(cfg: Any, args: argparse.Namespace, spec: Any, device: str,
