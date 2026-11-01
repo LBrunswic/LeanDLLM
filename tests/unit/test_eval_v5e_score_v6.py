@@ -478,3 +478,27 @@ def test_a_rented_draw_without_a_passing_admission_record_is_outside():
     # and a stanza that names no role admits no rented card at all
     no_role = {**JOB_GATE, "draw_hosts": [h for h in GATE["draw_hosts"] if not h.startswith("role:")]}
     assert _rows(_detail(_rented_campaign()), no_role)["eval.s43f_draw_host"]["verdict"] == "fail"
+
+
+def test_a_same_build_pair_reads_its_build_term_and_a_cross_build_pair_the_class_term():
+    """2026-11-01: two 4090s at torch 2.11.0+cu128 drew identically (1,280 of 1,280), so the term is
+    keyed by class AND build when both sides share it; node1's torch 2.10 pair keeps the class term."""
+    gate = {**JOB_GATE, "host_terms": {"ada-24g": "pass@32 +0.00388 (class)",
+                                       "ada-24g|2.11.0+cu128": "ZERO measured (build)"}}
+    pairs = _rows(_detail(_rented_campaign()), gate)["eval.s43f_host_term"]["measured"]["pairs"]
+    s0 = SEEDS[0]
+    assert pairs[f"top100 vs none @ epoch100.seed{s0}"].endswith("(class)")            # 2.11 vs node1's 2.10
+    assert pairs[f"none+deps_removed vs none @ epoch100.seed{s0}"].endswith("(class)")  # likewise
+    jobs = _rented_campaign()
+    same = [j for j in jobs if j.label in ("lean_core", "top100") and j.seed == s0]
+    rows = _rows(_detail(jobs), gate)
+    # lean_core and top100 are both rentals at 2.11, but each is read against none (node1, 2.10)
+    assert all(not v.endswith("(build)") for v in rows["eval.s43f_host_term"]["measured"]["pairs"].values())
+    # put the control on a 2.11 rental too, and every rented pair reads the measured build term
+    for j in jobs:
+        if j.label == "none" and j.ablation is None:
+            j.manifest["identity"] = _rented_ident("deadbeef0001")
+            j.identity = f"deadbeef0001|cuda|NVIDIA GeForce RTX 4090"
+    pairs = _rows(_detail(jobs), gate)["eval.s43f_host_term"]["measured"]["pairs"]
+    assert pairs[f"lean_core vs none @ epoch100.seed{s0}"].endswith("ZERO measured (build)")
+    assert same

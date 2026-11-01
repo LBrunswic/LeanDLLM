@@ -1333,8 +1333,12 @@ def host_term_row(jobs: Sequence[Job], control: str, gate: Mapping[str, Any]) ->
             ca, cb = card_class(a), card_class(b)
             tv = "" if ta == tb else f", torch {ta} / {tb}"
             if ca == cb:
+                # a term measured for this class AT this torch build (`host_terms["<class>|<torch>"]`)
+                # wins when both sides share the build: the 2026-11-01 cross-host check found two 4090s
+                # at one build drawing identically, so the build, not the card, carries the term
+                term = terms.get(f"{ca}|{ta}") if ta == tb else None
                 pairs[key] = (f"two cards, one class {ca} ({a} / {b}{tv}): host term "
-                              f"{terms.get(ca, 'UNMEASURED')}")
+                              f"{term or terms.get(ca, 'UNMEASURED')}")
             else:
                 pairs[key] = f"two classes {ca} / {cb} ({a} / {b}{tv}): host term UNMEASURED"
     return _row("eval.s43f_host_term", {"cross_card_pairs": n_cross, "pairs": pairs}, None, "report-only",

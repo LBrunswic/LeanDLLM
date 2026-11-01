@@ -219,6 +219,11 @@
 #       pair (ablations against their own arm included), with the measured ada-24g term
 #       (+0.00388, CI95 [-0.00828, +0.01603]) and the torch builds where they differ (a rented image
 #       may carry another torch than node1's; GAP-M7-008 names the build as part of the mechanism).
+#       2026-11-01, measured: a rented 4090 at torch 2.11.0+cu128 reproduced ws-rtx4090's draws at the
+#       same build RECORD FOR RECORD (1,280 of 1,280, x066 flat_ctl seed 2, 8 targets). `host_terms`
+#       now keys a term by class AND build ("ada-24g|2.11.0+cu128"), which the row states for a
+#       same-build pair; a pair across builds (node1's `scmd` env is torch 2.10.0) still reads the
+#       class term, with both builds named.
 schema_version = 1
 
 [S50]
@@ -425,7 +430,7 @@ draw_batch = 32
 draw_hosts = ["node1", "jiaming-US-Desktop-Infinite-RS", "ws-rtx5080-top", "ladmin-System-Product-Name", "role:rented-gpu"]   # header (16), (18): every provisioned GPU machine, and rented cards by role (the maintainer, 2026-10-31 / 2026-11-01)
 draw_admission_tflops_min = 120.0                          # header (18): a rented card's admission bar (idle + 15-s bf16 8192^3 GEMM)
 draw_card_unit = "job"                                     # header (18): one card per draw JOB; every cross-card pair carries a stated host term
-host_terms = { "ada-24g" = "pass@32 +0.00388, CI95 [-0.00828, +0.01603], p 0.53 (node1 vs ws-rtx4090, 600 targets x 64 draws; doc/xhost-control.md, 2026-08-25)" }
+host_terms = { "ada-24g" = "pass@32 +0.00388, CI95 [-0.00828, +0.01603], p 0.53 (node1 vs ws-rtx4090, 600 targets x 64 draws; doc/xhost-control.md, 2026-08-25)", "ada-24g|2.11.0+cu128" = "ZERO measured: a rented 4090 reproduced ws-rtx4090's draws record for record at torch 2.11.0+cu128 / CUDA 12.8 (x066 flat_ctl seed 2, 8 targets x 160 = 1,280 of 1,280 identical; /data/scmd/scratch/v6/science/xhost/x066-ctl-s2-limit8/cross_host_check.json, 2026-11-01)" }
 # ── validity bounds COPIED from [S43h] (not the deck's; to be confirmed at signing)
 unverified_frac_max = 0.01
 verdict_conflicts_max = 0
@@ -668,7 +673,7 @@ draw_batch = 32
 draw_hosts = ["node1", "jiaming-US-Desktop-Infinite-RS", "ws-rtx5080-top", "ladmin-System-Product-Name", "role:rented-gpu"]   # header (16), (18): every provisioned GPU machine, and rented cards by role (the maintainer, 2026-10-31 / 2026-11-01)
 draw_admission_tflops_min = 120.0                          # header (18): a rented card's admission bar (idle + 15-s bf16 8192^3 GEMM)
 draw_card_unit = "job"                                     # header (18): one card per draw JOB; every cross-card pair carries a stated host term
-host_terms = { "ada-24g" = "pass@32 +0.00388, CI95 [-0.00828, +0.01603], p 0.53 (node1 vs ws-rtx4090, 600 targets x 64 draws; doc/xhost-control.md, 2026-08-25)" }
+host_terms = { "ada-24g" = "pass@32 +0.00388, CI95 [-0.00828, +0.01603], p 0.53 (node1 vs ws-rtx4090, 600 targets x 64 draws; doc/xhost-control.md, 2026-08-25)", "ada-24g|2.11.0+cu128" = "ZERO measured: a rented 4090 reproduced ws-rtx4090's draws record for record at torch 2.11.0+cu128 / CUDA 12.8 (x066 flat_ctl seed 2, 8 targets x 160 = 1,280 of 1,280 identical; /data/scmd/scratch/v6/science/xhost/x066-ctl-s2-limit8/cross_host_check.json, 2026-11-01)" }
 # ── validity bounds COPIED from [S43h] (not the deck's; to be confirmed at signing)
 unverified_frac_max = 0.01
 verdict_conflicts_max = 0
