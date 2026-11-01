@@ -520,6 +520,21 @@ def _no_role_draft(tmp_path: Path) -> Path:
     return p
 
 
+def test_batch_overrides_every_draw_job_and_is_recorded_as_a_performance_knob(tmp_path):
+    """The maintainer, 2026-11-01: a bigger draw batch is fine. `batch` is in the scorer's
+    SAMPLER_PERF_KNOBS, so arms may differ in it; the note says the draws (not their distribution) move."""
+    from scmd.eval.v5e_score import SAMPLER_PERF_KNOBS
+
+    assert "batch" in SAMPLER_PERF_KNOBS
+    gpu, _cpu, _out = _run(tmp_path, "--batch", "160", endpoint="1x")
+    draws = [j for j in gpu["job"] if "v5e-draw" in j["argv"]]
+    assert draws and all(_flag(j["argv"], "--batch") == "160" for j in draws)
+    assert "BATCH 160" in gpu["note"] and "performance knob" in gpu["note"]
+    gpu32, _c, _o = _run(tmp_path / "default", endpoint="1x")
+    assert all(_flag(j["argv"], "--batch") == "32" for j in gpu32["job"] if "v5e-draw" in j["argv"])
+    assert "BATCH" not in gpu32["note"]
+
+
 def test_a_remote_checkout_gets_paths_relative_to_it_never_this_machine_s(tmp_path):
     """--cwd naming another machine's frozen checkout (absent here): the config, population and
     gates come from THIS checkout for validation, and the argv names them relative to the job's cwd."""

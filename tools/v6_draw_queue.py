@@ -307,6 +307,12 @@ class Plan:
     #: one queue file per GPU job (`--split-jobs`): under `draw_card_unit = "job"` each can go to its
     #: own rented card (the maintainer, 2026-11-01)
     split_jobs: bool = False
+    #: `--batch`: the draws' batch when it overrides the stanza's `draw_batch` (0 = the stanza's). A
+    #: PERFORMANCE knob (`v5e_score.SAMPLER_PERF_KNOBS`): the distribution a draw samples does not depend
+    #: on it, the draws themselves do (the generator is consumed per batch shape), so a re-draw at
+    #: another batch is another draw, never a reproduction. The maintainer, 2026-11-01: "the general
+    #: precision of our experiment is not at the byte for byte scale".
+    batch: int = 0
 
     @property
     def identity(self) -> str:
@@ -823,7 +829,8 @@ def resolve(a: argparse.Namespace) -> Plan:
                 verify_jobs=int(a.verify_jobs), draws_only=bool(a.draws_only), card_factor=factor,
                 ptr_temperature=float(a.ptr_temperature), ptr_slots_min=int(a.ptr_slots_min), notes=notes,
                 verify_packing=str(a.verify_packing), verify_bisect=str(a.verify_bisect),
-                verify_bisect_arity=int(a.verify_bisect_arity), split_jobs=bool(a.split_jobs))
+                verify_bisect_arity=int(a.verify_bisect_arity), split_jobs=bool(a.split_jobs),
+                batch=int(a.batch or 0))
 
 
 # ══ jobs ═════════════════════════════════════════════════════════════════════════════════════════
@@ -931,7 +938,7 @@ def build_jobs(p: Plan) -> tuple[list[dict], list[dict]]:
     gpu: list[dict] = []
     cpu: list[dict] = []
     ep = p.endpoint
-    batch = str(int(p.th.get("draw_batch", 32)))
+    batch = str(int(p.batch or p.th.get("draw_batch", 32)))
     tag = f"{p.label}-s{p.seed}-{ep}"
 
     if p.ptr16:
@@ -1172,6 +1179,10 @@ def _summary(p: Plan, gpu: list[dict], cpu: list[dict]) -> str:
         "Timeouts are 3x each job's expected minutes from a measured rate (X-043); on_fail = continue "
         "everywhere (one failed job must not stop the read).",
     ]
+    if p.batch and int(p.batch) != int(p.th.get("draw_batch", 32)):
+        lines.append(f"BATCH {int(p.batch)} (--batch; the stanza's draw_batch is {int(p.th.get('draw_batch', 32))}): a "
+                     "performance knob the scorer does not read (SAMPLER_PERF_KNOBS). The draws differ from a "
+                     "re-draw at another batch, their distribution does not (the maintainer, 2026-11-01).")
     if p.x087:
         lines.append(f"X-087 on the control arm: deps_removed + pointer knobs (--ptr-temperature "
                      f"{p.ptr_temperature:g}, --ptr-slots-min {p.ptr_slots_min}: WP-J's example values, NOT "
@@ -1266,6 +1277,9 @@ def build_parser() -> argparse.ArgumentParser:
                     help="WP-S4 (ii): the verify jobs' `v5e-verify --bisect-arity` (16 by default since E3; 2 "
                          "adds no flag, and shared at 2 alone is slower than sequential)")
     ap.add_argument("--draws-only", action="store_true")
+    ap.add_argument("--batch", type=int, default=0,
+                    help="the draws' --batch, overriding the stanza's draw_batch (a performance knob, recorded "
+                         "in the note; 0 = the stanza's)")
     ap.add_argument("--split-jobs", action="store_true",
                     help="one draws queue file per GPU job (draw_card_unit = 'job': each may run on its own "
                          "card, e.g. a rented 4090)")
