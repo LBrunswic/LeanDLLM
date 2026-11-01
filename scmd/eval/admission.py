@@ -12,7 +12,9 @@ trusted. It decides where a draw may RUN; it is never a throughput figure ([m] s
 
     SCMD_HOST=vast-4090 python -m scmd.eval.admission [--min-tflops 120] [--device-index 0]
 
-writes `<data_root>/pm/admission.json` and exits 0 iff the card passes (3 otherwise).
+writes `<data_root>/pm/admission.json` and exits 0 iff the card passes (3 otherwise). It also creates
+the host's empty metric store when there is none: `scmd.pm.supervisor` refuses to run a queue without
+one, and a fresh rental has none (2026-11-01: every job of the first rented queues ended at once on it).
 """
 from __future__ import annotations
 
@@ -107,6 +109,18 @@ def check(rec: Mapping[str, Any] | None, *, min_tflops: float, card: str | None 
     return out
 
 
+def ensure_store(cfg: Any) -> bool:
+    """Create `cfg.metrics_db` (empty) when absent; True iff it was created. The supervisor only ever
+    opens it read-only and refuses when it is missing; the store makes its own schema."""
+    if Path(cfg.metrics_db).exists():
+        return False
+    from scmd.train.metrics import MetricStore
+
+    Path(cfg.metrics_db).parent.mkdir(parents=True, exist_ok=True)
+    MetricStore(cfg.metrics_db, runs_root=cfg.runs_root).close()
+    return True
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--min-tflops", type=float, default=MIN_TFLOPS_RULING)
@@ -124,8 +138,9 @@ def main(argv: list[str] | None = None) -> int:
     tmp = p.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(rec, indent=1, sort_keys=True) + "\n", encoding="utf-8")
     tmp.replace(p)
+    created = ensure_store(cfg)
     print(json.dumps({"admission": str(p), "gemm_tflops": rec["gemm_tflops"], "idle": rec["idle"],
-                      "card": rec["card"], "problems": problems}))
+                      "card": rec["card"], "problems": problems, "metric_store_created": created}))
     return 0 if not problems else 3
 
 

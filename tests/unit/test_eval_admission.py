@@ -68,3 +68,22 @@ def test_a_listed_hostname_is_admitted_as_before_and_an_unlisted_one_is_named(mo
     monkeypatch.setattr(socket, "gethostname", lambda: "hyperlolipop")
     with pytest.raises(SystemExit, match="role 'dev', not one of the admitted roles"):
         C._device(_args())
+
+
+def test_admission_creates_the_metric_store_a_fresh_rental_lacks_and_never_touches_one_that_exists(
+        monkeypatch, tmp_path):
+    """2026-11-01: on a fresh Vast box `scmd.pm.supervisor` refused every queue, "no metric store at
+    /data/scmd/metrics.sqlite3"; admission runs first on every rental, so it makes the empty store."""
+    import dataclasses
+
+    from scmd.common import paths
+    from scmd.pm.jobs import connect_readonly
+
+    cfg = dataclasses.replace(paths.load_host_config("vast-4090"), data_root=tmp_path)
+    monkeypatch.setattr(paths, "load_host_config", lambda name=None: cfg)
+    monkeypatch.setattr(A, "measure", lambda index=0, seconds=A.SECONDS: _rec(boot_id=A.boot_id()))
+    assert A.main([]) == 0
+    assert (tmp_path / "pm" / "admission.json").is_file() and cfg.metrics_db.is_file()
+    connect_readonly(cfg.metrics_db).close()                      # what the supervisor opens
+    before = cfg.metrics_db.stat().st_mtime_ns
+    assert A.ensure_store(cfg) is False and cfg.metrics_db.stat().st_mtime_ns == before
