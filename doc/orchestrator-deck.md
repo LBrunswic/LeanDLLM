@@ -1,4 +1,4 @@
-# SCMD fleet — the week ahead · 2026-11-01 (00:45Z)
+# SCMD fleet — the week ahead · 2026-11-01 (12:40Z)
 
 > *Analysis deck. Nothing here moves a `config/gates.toml` threshold, edits an `[m]` figure, or
 > emits a report. Every figure names the artifact it was reduced from.*
@@ -17,12 +17,18 @@ proposed. **Grey** = unfilled, reason on hover.
 
 **What the chart says.**
 
-- **All 6 fleet cards work.** Four gen-1 arms train: A0 and A1 on top, **A8 and A4 on third** (since 01:15Z, from the fixed
-  code; 0 compile events). **A1's 1× checkpoint — the first [S50] read — is ~Sat 31 Oct 06:40Z; A0's ~Sun 1 Nov 00:45Z**
-  [measured 23:56Z–12:37Z rates]. (Earlier I gave A0 first at Sat 01:00Z — wrong; A1 is first.)
-- **node1 runs X-093's full run**: prescreen 3.4 h and training 4.2 h done (far under budget); the test-eval draw runs to
-  ~14:30Z ±3 h [owner], the pool draw ~1 h, then the **X-094 GPU pilots r2** (~5.5 h). X-093's read.json ~19:30Z.
-- **ws-rtx4090 draws the flat variants**: X-074 s1 and s2 drawn and verified; X-071 s1 drawing since 19:45Z; to ~Tue 3 Nov.
+- **All 6 fleet cards work** (scan 12:37Z; no reboot anywhere since third's on Sat 31 Oct). Four gen-1 arms train: A0 and A1
+  on top, A8 and A4 on third.
+  - **A1** reaches epoch 90 around Thu 5 Nov 14:30Z and **A0** around Sat 7 Nov 23:15Z.
+  - **A4** and **A8** run slower since third's reboot (1.12 and 1.17 s/step, measured 00:38Z–12:37Z). Their 1× checkpoints land
+    around **Mon 2 Nov 18:00Z** and **19:35Z**, and epoch 90 around **Mon 9 Nov** [d].
+- **node1's 1× read draws run 1.34× slower than estimated.** A1's headline draw is at 92,160 of 153,760 after 21 h. It finishes
+  around Mon 02:40Z; c1 follows around Mon 11:20Z; then A0's six draws finish around **Fri 6 Nov 15:00Z** [d, the V6b
+  specialist's estimate × 1.34].
+- **ws-rtx4090** has X-072 s2 drawing (87,033 of 160,000), then X-072 s1, which brings the flat variants to around **Wed 4 Nov
+  22:00Z** [4,048 cand/h measured]. A4/A8's 1× draws follow, to around Sat 7 Nov 07:00Z.
+- **Outlined: X-096** (your new full fine-tuning arm) is pencilled onto node1 after A0's draws, Fri 6 Nov to around Sun 8 Nov,
+  pending your signature.
 
 ---
 
@@ -30,59 +36,39 @@ proposed. **Grey** = unfilled, reason on hover.
 
 | # | decision | fills | cost | why it is yours |
 |---|---|---|---|---|
-| 1 | **The [S50]/[S50b] signature** (draft `doc/v6-gates-draft-2026-10-19.toml` on gen1): Holm family, decision_stratum all vs 8+, min_abs_gain 0.02, bridge at 1×, tree gold control per slice | **needed by ~Sat 31 Oct 06:30Z** (A1's 1× read) | — | Your signature. |
-| 2 | **X-094's Hammer groups 3–4** (paper budget ~61 h + P2M ~44 h of node1 CPU; wall-clock budget, so they need a quiet node1) | node1 CPU after X-093 (~Sun 1 Nov) | ~4.5 CPU-days | Priority vs the X-094 main round. |
-| 3 | **node1's memory**: Memtest86+ still owed | — | an overnight with node1 dark | Hardware, and when. |
+| 1 | **Sign X-096's spec §4.** Base X-067 s1. GRPO on the denoiser's weights under the exact `sequential` law. Prompts are held-out rows. Read is X-093's, 881 × 160. H1 = pass@1 ≥ +0.05 with pass@160 down ≤ 0.02; H2 = sharpening with narrowing. Coverage guard on dev pass@32. Spec `b0def57`; Dropbox `scmd-x096-tree-ft-spec-2026-11-01.md`. | node1, Fri 6 → Sun 8 Nov | ~47 card-h [owner, d] + node1 CPU verify | Your hypothesis and your signature. |
+| 2 | **Where X-096's ~1 h node1 smoke goes.** Its code lands Mon–Tue, after the A1→A0 hand-off (~Mon 11:20Z). Option (a): wait for Fri. Option (b): pause A0's draw queue for 1 h mid-week; resumable by job, not within one. | node1, ~1 h | 1 h of A0 drawing | Trades read latency for X-096 latency. |
+| 3 | **node1 after X-096**: the A0/A1 3× read (epoch 90), X-094's main round, or Hammer groups 3–4 | node1 from ~Sun 8 Nov | days each | Priority between campaigns. |
+| 4 | **The [S50]/[S50b] signature** (draft `doc/v6-gates-draft-2026-10-19.toml` on gen1) | the A1/A0 1× READ (its draws end ~Mon/Fri) | — | Your signature. |
+| 5 | **Expert-iteration arm** (designed in the X-096 spec, not built) | — | not costed | Whether to build it. |
+| 6 | **third GPU0 cooling** and **node1's Memtest86+** | — | physical work / a dark night | Hardware. |
 
-**Recommendation:** 1 — the first gen-1 read lands Saturday morning.
+**Recommendation:** 1 and 4 first. For 2, (b), because one hour against a ~100 h A0 sequence costs little and keeps X-096's
+start on Friday.
 
 ---
 
-## 3 · What changed since the 30 Oct 12:45Z deck
+## 3 · What changed since the 1 Nov 00:45Z deck
 
-- **third REBOOTED Sat 31 Oct ~13:25Z** (no shutdown record) and killed A8 and A4; both cards sat dark ~11 h until found at
-  00:37Z. Both had an intact checkpoint at step 115,948 (13:03/13:11Z); the NUL-tailed metrics files are quarantined and the
-  live ones truncated at the last complete line; both trunks resumed 00:38Z. Their 1x checkpoints move ~12 h later.
-- **A1's 1x read draws run on node1** since 15:38Z (verify beside on the CPU); **A0's 1x checkpoint exists** (cd1x ok 00:31Z), so
-  its draws follow A1's. **A4/A8's 1x draws move to ws-rtx4090** after the flatvar draws (your draw-host relaxation, `feec713`/
-  `48e1dfb` on gen1). **X-094's five GPU pilots r2 all finished ok** (15:38Z).
-- **X-093 READ** (owner, report-only): pass@1 +0.009 [+0.006, +0.013] against a predicted >= +0.05 — not met; coverage traded
-  (pass@32 -0.022). In main's register (`461f82b`).
-- **ws-rtx4090's disk**: per your instruction, its ~/scmd/runs is being copied to node1 where node1 lacks a file, and each run
-  dir deleted on ws-rtx4090 only after node1 is verified to hold every file (X-071/X-072 kept while the flatvar draws read them).
+- **X-096 SPECIFIED** in main's register (`ea25670`). You asked for a full fine-tuning arm; the V6 tree session designed it
+  (spec and prereg `b0def57` on `rl/x096-tree-ft`, unpushed; prereg unsigned). No code yet.
+- **ETAs re-derived from measured rates:**
 
+  | item | was | now |
+  |---|---|---|
+  | node1's A0 1× draws | ~Wed 4 Nov | ~Fri 6 Nov — draws run 1.34× slower than estimated |
+  | ws-rtx4090 flatvar | ~Tue 3 Nov | ~Wed 4 Nov — X-072 s1 still follows s2 |
+  | A4 epoch 90 | Sat 7 Nov | Mon 9 Nov — slower since the reboot |
+  | A8 epoch 90 | Tue 10–11 Nov | Mon 9 Nov — faster than its phase-2 estimate |
 
-- **X-093 run1 COMPLETE** (~09:45Z): all 5 GPU and 7 CPU jobs ok; its pre-registered read is the owner's (V6 tree).
-- **A1's 1× checkpoint exists** (cd1x ok 06:18Z); its trunk-rest is training. The [S50] read's draws are being specified by the V6b
-  specialist — **your [S50]/[S50b] signature is what the READ waits on**.
-- **X-074 read** (WP-M, report-only): flat AR beats flat diffusion by +0.053 pass@32 [+0.034, +0.074]; with K7/K8 the 2×2 says
-  generation ORDER dominates representation. `~/Dropbox/LeanDLLM-literature/scmd-x074-read-2026-10-31.md`.
-- **X-094 GPU pilots r2 running on node1**: DSP-nc and Kim-1.7 ok; DSP-cot, Pyth-4, Goe-8 next (~15:30Z).
-- **third GPU0 has a cooling fault** (78–79 °C at fan 50%, ~41 h of SW thermal slowdown; GPU1 60 °C): A8 ~15% slower per token,
-  results unaffected (step-indexed). The fix is physical — the host owner's.
-
-
-- **A8's phase 2 (+FLT/NS/Euler) advanced at step 53,000 by trigger** (15:12Z 30 Oct): 0 compile events, allocated 10.34 GB;
-  ms/step +31% (1,028 → 1,347, the full mixture's longer rows), which moves A8's end to ~Tue 10 Nov [d]. A4 runs faster than its
-  pre-flight (0.90 s/step) → ~Sat 7 Nov.
-- **X-093** trained 200 steps in 4.2 h; its eval draw runs since 18:28Z. Training reward rose after step ~90 (in-sample, not the read).
-
-
-- **Gen-1 A8 (curriculum) and A4 (tree) on third** (V6b specialist's placement `9b217ce`/`ef84d3f`; pre-flights ok:
-  821 / 1,098 ms/step, 9.3 / 9.7 GB). **A8's phase 1 → +Mathlib advanced at step 16,000 by its trigger**: +2.9% ms/step,
-  +0.4 GB, 0 compile events.
-- **X-093 has a new owner** (the science session, "V6 tree") and **your three rulings are recorded** (`2e6cf09`: prereg signed;
-  A2 confidence_init by delegation; A3 reward on the faster WP-S4 verifier, more CPU). Smoke r3: agree 164/164, tt_v1
-  cross-check 54/54 → **run1 launched 09:49Z** (queues on main `a170f45`).
-- **X-094**: the first GPU pilots all refused the card at 08:16Z (the scmd-hf env had no pynvml → card 'unknown'); fixed
-  (`96b8792`, nvidia-smi fallback + a 2-s `card` check that reads all six arms ok on node1); r2 queued behind X-093 run1.
-  Claude pilots done on the default account (OPEN-with-file re-pilot too). Hammer groups 1–2 done by 04:56Z.
-- **Stage B vb2 re-run complete** (kcap16, kcap8, the kfill128 160-target subset + its verify — all ok).
-- node1's GPU was idle 08:17Z–09:49Z (the failed X-094 pilots, until X-093's GO).
+- **ws-rtx4090 offload done** (08:12Z): 69 run dirs copied to node1, verified, and deleted there; 19 GB → 812 GB free.
+- No job died; the auto-relaunch watcher has fired nothing since it was armed (00:45Z).
 
 ---
 
 ## 4 · What is not claimed
 
-- **No gen-1, X-093, X-094, flatvar or Stage B result is read here.**
-- **Every time after now is derived**, with its basis in the schedule.
+- **No gen-1, X-093, X-094, flatvar or Stage B result is read here.** The pass@k slope table I sent you (tree diffusion +0.031
+  per doubling of k) is my post-hoc reduction of verified verdicts, not any campaign's read.
+- **X-096's cost and every time after now are derived**, with their basis in the schedule. The 1.34× draw slowdown is
+  measured on A1's headline draw only; whether it is node1's CPU verify contention is not established.

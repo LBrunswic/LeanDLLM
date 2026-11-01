@@ -18,10 +18,10 @@
 # Times are UTC ISO-8601. `basis` is mandatory: measured / sibling / design estimate / derived.
 
 [meta]
-generated_at = "2026-11-01T00:45:00Z"
+generated_at = "2026-11-01T12:40:00Z"
 horizon_start = "2026-11-01T00:00:00Z"
 horizon_end   = "2026-11-11T12:00:00Z"
-now           = "2026-11-01T00:45:00Z"
+now           = "2026-11-01T12:40:00Z"
 
 [[campaign]]
 key = "treetrain"
@@ -34,39 +34,34 @@ name = "Stage B (WP-M, science audit) — training-free probe draws on v5e check
 question = "How reliable are the v5e results under schedule, termination, pointer, distractor and slot-count probes?"
 
 [[campaign]]
-key = "trm"
-name = "TRM Lipschitz benchmark (another project; the maintainer gave it third's two 5080s, 2026-10-25)"
-question = "Contraction regularizers on TRM's recursive operator, Sudoku-Extreme — the TRM session's design"
-
-[[campaign]]
 key = "v6gen1"
-name = "v6 gen-1 (S50) — A0 (X-081) and A1 (X-080, the bridge check), on the v6b view"
+name = "v6 gen-1 (S50) — A0 (X-081), A1 (X-080, bridge), A4 tree (X-082), A8 curriculum (X-084), on the v6b view"
 question = "Do the gen-1 arms move pass@32 on v6b, and does A1 bridge to v5e within 0.02?"
 
 [[lane]]
 id = "node1:0"
 label = "node1 · RTX 4090"
-note = "Stage B (since 01:41Z) → gen-1?"
+note = "gen-1 1x read draws: A1 (since 31 Oct 15:38Z) → A0 → X-096?"
 [[lane]]
 id = "ws-rtx4090:0"
 label = "ws-rtx4090 · RTX 4090"
-note = "X-074 s2 (since 02:04Z)"
+note = "flatvar draws: X-072 s2 → s1 → A4/A8 1x draws"
 [[lane]]
 id = "ws-rtx5080-top:0"
 label = "top · 5080 GPU0"
-note = "X-071 s1 → X-071 s2 → X-072 s1"
+note = "gen-1 A0 (pilot40m-v6-none s1), since 28 Oct"
 [[lane]]
 id = "ws-rtx5080-top:1"
 label = "top · 5080 GPU1"
-note = "X-075 4+7 s1 → 3+4 s1, 4+7 s2 (from third) → X-072 s2"
+note = "gen-1 A1 (bridge check), since 28 Oct"
 [[lane]]
 id = "ws-rtx5080-third:0"
 label = "third · 5080 GPU0"
-note = "TRM → X-072 s1 (from 2026-10-27); unstable host — resumable work only"
+note = "gen-1 A8 (curriculum); unstable host, cooling fault"
 [[lane]]
 id = "ws-rtx5080-third:1"
 label = "third · 5080 GPU1"
-note = "TRM benchmark → X-074 s1 (from 2026-10-27)"
+note = "gen-1 A4 (tree); unstable host"
 [[lane]]
 id = "hyperlolipop:0"
 label = "hyperlolipop · laptop 4090"
@@ -149,8 +144,8 @@ exp = "X-074"
 what = "2026-10-29-ws4090-flatvar-draws (88e0016, frozen 6c5e448), launched 03:21Z; WP-M's prereg 87c4f40b; verify on node1 by orch-flatvar-driver.sh"
 state = "running"
 start = "2026-10-29T03:21:00Z"
-end   = "2026-11-03T12:00:00Z"
-basis = "X-074 s2 done + verified (rc 0, 02:15Z); s1 at 91,357/160,000 (12:37Z); measured: X-074 s2 draws 0.56 s/cand (08:55Z-12:37Z); flat jobs 0.428 s/cand (X-066's K7 draws on this card) — ~4.9 card-days total"
+end   = "2026-11-04T22:00:00Z"
+basis = "12:37Z 1 Nov: X-074 s1/s2 + X-071 s1/s2 drawn and verified; X-072 s2 at 87,033/160,000 (started 15:05Z 31 Oct, 4,048 cand/h measured) -> ~Mon 06:40Z, then X-072 s1 at the same rate ~39.5 h -> ~Wed 4 Nov 22:00Z [d]. Was: X-074 s2 + verified (rc 0, 02:15Z); s1 at 91,357/160,000 (12:37Z); measured: X-074 s2 draws 0.56 s/cand (08:55Z-12:37Z); flat jobs 0.428 s/cand (X-066's K7 draws on this card) — ~4.9 card-days total"
 
 
 [[gap]]
@@ -160,12 +155,12 @@ why = "the maintainer's workstation (idle); not given sustained GPU work (it pow
 
 [[gap]]
 lane = "node1:0"
-start = "2026-11-04T12:00:00Z"
-why = "after A0's 1x draws: A0/A1's 3x read (epoch 90, ~5-8 Nov), X-094's main round, the held Hammer groups 3-4 — all want node1"
+start = "2026-11-08T14:00:00Z"
+why = "after X-096 (if signed): A0/A1's 3x read (A1 epoch 90 ~Thu 5 Nov, A0 ~Sat 7 Nov), X-094's main round, the held Hammer groups 3-4 — all want node1"
 
 [[gap]]
 lane = "ws-rtx4090:0"
-start = "2026-11-05T22:00:00Z"
+start = "2026-11-07T07:00:00Z"
 why = "after A4/A8 1x draws: X-094 main round (needs its 41 GB of weights; the disk is being cleared) or the 3x read"
 
 [[block]]
@@ -177,7 +172,7 @@ what = "queue 414b12e (pilot40m-v6-none-s1), launched 15:00Z from 9c06fc4, stopp
 state = "running"
 start = "2026-10-28T15:00:00Z"
 end   = "2026-11-07T23:30:00Z"
-basis = "measured 23:56Z-12:37Z: 1.168 s/step; 1x ckpt ~Sun 1 Nov 00:45Z; was 1,140 ms/step + reads (V6b specialist); was pre-flight 1,174.4 ms/step (read-preflight, steps 201-400) x the three legs' steps"
+basis = "re-checked 12:37Z 1 Nov: step 269,147, on rate (epoch 90 ~Sat 7 Nov 23:15Z); measured 23:56Z-12:37Z: 1.168 s/step; 1x ckpt ~Sun 1 Nov 00:45Z; was 1,140 ms/step + reads (V6b specialist); was pre-flight 1,174.4 ms/step (read-preflight, steps 201-400) x the three legs' steps"
 
 [[block]]
 lane = "ws-rtx5080-top:1"
@@ -188,7 +183,7 @@ what = "queue 414b12e (pilot40m-v6-a1-s1), launched 15:00Z from 9c06fc4, stopped
 state = "running"
 start = "2026-10-28T15:00:00Z"
 end   = "2026-11-05T14:45:00Z"
-basis = "measured 23:56Z-12:37Z: 0.898 s/step; 1x ckpt ~Sat 31 Oct 06:40Z; was 866 ms/step + reads (V6b specialist); was pre-flight 872.3 ms/step (read-preflight, steps 201-400) x the three legs' steps"
+basis = "re-checked 12:37Z 1 Nov: step 353,117, on rate (epoch 90 ~Thu 5 Nov 14:30Z); measured 23:56Z-12:37Z: 0.898 s/step; 1x ckpt ~Sat 31 Oct 06:40Z; was 866 ms/step + reads (V6b specialist); was pre-flight 872.3 ms/step (read-preflight, steps 201-400) x the three legs' steps"
 
 [[block]]
 lane = "ws-rtx5080-third:0"
@@ -211,8 +206,8 @@ exp = "X-084"
 what = "place-third ef84d3f from frozen 9b217ce, launched 01:15Z; phase 1 advanced at 16,000 (trigger), clean; phase 2 window 49,692-124,230"
 state = "running"
 start = "2026-10-30T01:15:00Z"
-end   = "2026-11-11T05:00:00Z"
-basis = "third REBOOTED Sat 31 Oct ~13:25Z; resumed from step 115,948 at 00:38Z 1 Nov (~12 h lost); measured: ~1.35 s/step since its phase-2 advance at 53,000 (full mixture), incl. in-loop reads"
+end   = "2026-11-09T12:40:00Z"
+basis = "measured 00:38Z-12:37Z 1 Nov: 115,948 -> 152,929 = 1.166 s/step; 1x ckpt (248,460) ~Mon 2 Nov 19:35Z; epoch 90 (745,380) ~Mon 9 Nov 12:40Z [d]. Earlier: third REBOOTED Sat 31 Oct ~13:25Z; resumed from step 115,948 at 00:38Z 1 Nov (~12 h lost); measured: ~1.35 s/step since its phase-2 advance at 53,000 (full mixture), incl. in-loop reads"
 
 [[block]]
 lane = "ws-rtx5080-third:1"
@@ -222,17 +217,17 @@ exp = "X-082"
 what = "place-third ef84d3f from frozen 9b217ce, launched 01:15Z; 0 compile events"
 state = "running"
 start = "2026-10-30T01:15:00Z"
-end   = "2026-11-07T15:00:00Z"
-basis = "third REBOOTED Sat 31 Oct ~13:25Z; resumed from step 115,948 at 00:38Z 1 Nov; measured: 0.898 s/step (01:15Z 30 Oct - 00:37Z 31 Oct)"
+end   = "2026-11-09T03:00:00Z"
+basis = "measured 00:38Z-12:37Z 1 Nov: 115,948 -> 154,358 = 1.123 s/step (slower than before the reboot); 1x ckpt ~Mon 2 Nov 18:00Z; epoch 90 ~Mon 9 Nov 03:00Z [d]. Earlier: third REBOOTED Sat 31 Oct ~13:25Z; measured 0.898 s/step (01:15Z 30 Oct - 00:37Z 31 Oct)"
 
 [[gap]]
 lane = "ws-rtx5080-third:0"
-start = "2026-11-11T05:00:00Z"
+start = "2026-11-09T12:40:00Z"
 why = "after A8: no queue yet"
 
 [[gap]]
 lane = "ws-rtx5080-third:1"
-start = "2026-11-07T15:00:00Z"
+start = "2026-11-09T03:00:00Z"
 why = "after A4: no queue yet"
 
 [[block]]
@@ -255,8 +250,8 @@ exp = "X-080 / X-081"
 what = "orch-v6-1x-read-chain.sh (queues v6/read-1x ca8ba08; cwd frozen read-f9b7eae); verify on node1's CPU beside; --draw-stage S43f; the [S50] READ waits on the signature"
 state = "running"
 start = "2026-10-31T15:38:00Z"
-end   = "2026-11-04T12:00:00Z"
-basis = "the V6b specialist's estimates: a1 32.7 + a0 74.6 card-h"
+end   = "2026-11-06T15:00:00Z"
+basis = "measured 12:37Z 1 Nov: A1 headline 92,160/153,760 in 21.0 h = 4,394 cand/h, 1.34x the estimate's 0.6112 s/cand -> headline ~Mon 02:40Z, c1 ~Mon 11:20Z; A0 74.6 est card-h x 1.34 -> ~Fri 6 Nov 15:00Z [d]. Was: the V6b specialist's estimates a1 32.7 + a0 74.6 card-h"
 
 [[block]]
 lane = "ws-rtx4090:0"
@@ -265,6 +260,17 @@ job = "gen-1 1x read draws: A4 then A8 (draws only; verify/score on node1)"
 exp = "X-082 / X-084"
 what = "orch-v6-1x-ws4090-chain.sh after the flatvar draws; queues be02268; cwd frozen 48e1dfb; box proven by a byte-identical mathlib gold control"
 state = "committed"
-start = "2026-11-03T12:00:00Z"
-end   = "2026-11-05T22:00:00Z"
+start = "2026-11-04T22:00:00Z"
+end   = "2026-11-07T07:00:00Z"
 basis = "the V6b specialist's estimates: a4 24.4 + a8 32.7 card-h; starts when A4's 1x checkpoint exists (~Mon 2 Nov evening after the reboot)"
+
+[[block]]
+lane = "node1:0"
+campaign = "treetrain"
+job = "X-096 full fine-tuning of X-067's tree denoiser (GRPO on its weights): prescreen, dev reads, 200 steps, eval"
+exp = "X-096"
+what = "spec + prereg b0def57 (rl/x096-tree-ft, unpushed), prereg UNSIGNED; R5 node1 smoke (~1 h) first, when its queue exists; full run only after the maintainer signs spec section 4"
+state = "proposed"
+start = "2026-11-06T15:00:00Z"
+end   = "2026-11-08T14:00:00Z"
+basis = "the owner's estimate [d]: ~47 card-h (prescreen ~6, dev reads ~5, training ~20 +/-50%, eval ~15.5 as X-093 measured); node1 only (Lean reward in the loop; the read needs the baseline's card)"
