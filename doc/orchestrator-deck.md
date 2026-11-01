@@ -1,4 +1,4 @@
-# SCMD fleet — the week ahead · 2026-10-31 (12:40Z)
+# SCMD fleet — the week ahead · 2026-11-01 (00:45Z)
 
 > *Analysis deck. Nothing here moves a `config/gates.toml` threshold, edits an `[m]` figure, or
 > emits a report. Every figure names the artifact it was reduced from.*
@@ -39,6 +39,18 @@ proposed. **Grey** = unfilled, reason on hover.
 ---
 
 ## 3 · What changed since the 30 Oct 12:45Z deck
+
+- **third REBOOTED Sat 31 Oct ~13:25Z** (no shutdown record) and killed A8 and A4; both cards sat dark ~11 h until found at
+  00:37Z. Both had an intact checkpoint at step 115,948 (13:03/13:11Z); the NUL-tailed metrics files are quarantined and the
+  live ones truncated at the last complete line; both trunks resumed 00:38Z. Their 1x checkpoints move ~12 h later.
+- **A1's 1x read draws run on node1** since 15:38Z (verify beside on the CPU); **A0's 1x checkpoint exists** (cd1x ok 00:31Z), so
+  its draws follow A1's. **A4/A8's 1x draws move to ws-rtx4090** after the flatvar draws (your draw-host relaxation, `feec713`/
+  `48e1dfb` on gen1). **X-094's five GPU pilots r2 all finished ok** (15:38Z).
+- **X-093 READ** (owner, report-only): pass@1 +0.009 [+0.006, +0.013] against a predicted >= +0.05 — not met; coverage traded
+  (pass@32 -0.022). In main's register (`461f82b`).
+- **ws-rtx4090's disk**: per your instruction, its ~/scmd/runs is being copied to node1 where node1 lacks a file, and each run
+  dir deleted on ws-rtx4090 only after node1 is verified to hold every file (X-071/X-072 kept while the flatvar draws read them).
+
 
 - **X-093 run1 COMPLETE** (~09:45Z): all 5 GPU and 7 CPU jobs ok; its pre-registered read is the owner's (V6 tree).
 - **A1's 1× checkpoint exists** (cd1x ok 06:18Z); its trunk-rest is training. The [S50] read's draws are being specified by the V6b

@@ -18,10 +18,10 @@
 # Times are UTC ISO-8601. `basis` is mandatory: measured / sibling / design estimate / derived.
 
 [meta]
-generated_at = "2026-10-31T12:40:00Z"
-horizon_start = "2026-10-31T00:00:00Z"
-horizon_end   = "2026-11-11T00:00:00Z"
-now           = "2026-10-31T12:40:00Z"
+generated_at = "2026-11-01T00:45:00Z"
+horizon_start = "2026-11-01T00:00:00Z"
+horizon_end   = "2026-11-11T12:00:00Z"
+now           = "2026-11-01T00:45:00Z"
 
 [[campaign]]
 key = "treetrain"
@@ -160,13 +160,13 @@ why = "the maintainer's workstation (idle); not given sustained GPU work (it pow
 
 [[gap]]
 lane = "node1:0"
-start = "2026-10-31T15:30:00Z"
-why = "after the X-094 pilots: gen-1 A1/A0 1x read draws (asked the V6b specialist), the X-094 main round, or the held Hammer groups 3-4;: X-094 main round (~9.4 4090-days) and the held Hammer groups 3-4 (~105 h CPU, need a quiet node1)"
+start = "2026-11-04T12:00:00Z"
+why = "after A0's 1x draws: A0/A1's 3x read (epoch 90, ~5-8 Nov), X-094's main round, the held Hammer groups 3-4 — all want node1"
 
 [[gap]]
 lane = "ws-rtx4090:0"
-start = "2026-11-03T12:00:00Z"
-why = "after the flatvar draws: no queue yet"
+start = "2026-11-05T22:00:00Z"
+why = "after A4/A8 1x draws: X-094 main round (needs its 41 GB of weights; the disk is being cleared) or the 3x read"
 
 [[block]]
 lane = "ws-rtx5080-top:0"
@@ -211,8 +211,8 @@ exp = "X-084"
 what = "place-third ef84d3f from frozen 9b217ce, launched 01:15Z; phase 1 advanced at 16,000 (trigger), clean; phase 2 window 49,692-124,230"
 state = "running"
 start = "2026-10-30T01:15:00Z"
-end   = "2026-11-10T17:00:00Z"
-basis = "measured: ~1.35 s/step since its phase-2 advance at 53,000 (full mixture), incl. in-loop reads"
+end   = "2026-11-11T05:00:00Z"
+basis = "third REBOOTED Sat 31 Oct ~13:25Z; resumed from step 115,948 at 00:38Z 1 Nov (~12 h lost); measured: ~1.35 s/step since its phase-2 advance at 53,000 (full mixture), incl. in-loop reads"
 
 [[block]]
 lane = "ws-rtx5080-third:1"
@@ -222,17 +222,17 @@ exp = "X-082"
 what = "place-third ef84d3f from frozen 9b217ce, launched 01:15Z; 0 compile events"
 state = "running"
 start = "2026-10-30T01:15:00Z"
-end   = "2026-11-07T03:00:00Z"
-basis = "measured: 0.898 s/step (01:15Z 30 Oct - 00:37Z 31 Oct)"
+end   = "2026-11-07T15:00:00Z"
+basis = "third REBOOTED Sat 31 Oct ~13:25Z; resumed from step 115,948 at 00:38Z 1 Nov; measured: 0.898 s/step (01:15Z 30 Oct - 00:37Z 31 Oct)"
 
 [[gap]]
 lane = "ws-rtx5080-third:0"
-start = "2026-11-10T17:00:00Z"
+start = "2026-11-11T05:00:00Z"
 why = "after A8: no queue yet"
 
 [[gap]]
 lane = "ws-rtx5080-third:1"
-start = "2026-11-07T03:00:00Z"
+start = "2026-11-07T15:00:00Z"
 why = "after A4: no queue yet"
 
 [[block]]
@@ -246,13 +246,25 @@ start = "2026-10-30T09:49:00Z"
 end   = "2026-10-31T09:45:00Z"
 basis = "measured: all 5 GPU and 7 CPU jobs ok (prescreen 3.4 h, train 4.2 h, eval + pool draws by ~09:45Z)"
 
+
 [[block]]
 lane = "node1:0"
-campaign = "stageb"
-job = "X-094 GPU pilots r2 (5 open-weight provers; card-detection fix 96b8792)"
-exp = "X-094"
-what = "orch-x094-gpu-pilot-r2-chain.sh after run1's GPU supervisor; per-arm card check first"
+campaign = "v6gen1"
+job = "gen-1 1x read draws: A1 (since 15:38Z) then A0 (its 1x checkpoint exists since 00:31Z)"
+exp = "X-080 / X-081"
+what = "orch-v6-1x-read-chain.sh (queues v6/read-1x ca8ba08; cwd frozen read-f9b7eae); verify on node1's CPU beside; --draw-stage S43f; the [S50] READ waits on the signature"
+state = "running"
+start = "2026-10-31T15:38:00Z"
+end   = "2026-11-04T12:00:00Z"
+basis = "the V6b specialist's estimates: a1 32.7 + a0 74.6 card-h"
+
+[[block]]
+lane = "ws-rtx4090:0"
+campaign = "v6gen1"
+job = "gen-1 1x read draws: A4 then A8 (draws only; verify/score on node1)"
+exp = "X-082 / X-084"
+what = "orch-v6-1x-ws4090-chain.sh after the flatvar draws; queues be02268; cwd frozen 48e1dfb; box proven by a byte-identical mathlib gold control"
 state = "committed"
-start = "2026-10-31T09:45:00Z"
-end   = "2026-10-31T15:30:00Z"
-basis = "measured: DSP-nc ok 10:28Z, Kim-1_7 ok 11:23Z; DSP-cot, Pyth-4, Goe-8 at design ceilings 73+77+110 min"
+start = "2026-11-03T12:00:00Z"
+end   = "2026-11-05T22:00:00Z"
+basis = "the V6b specialist's estimates: a4 24.4 + a8 32.7 card-h; starts when A4's 1x checkpoint exists (~Mon 2 Nov evening after the reboot)"
