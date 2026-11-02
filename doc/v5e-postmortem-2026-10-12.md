@@ -688,9 +688,9 @@ against its validity inputs, an exit code against a reader.
 | # | ruling | status |
 |---|---|---|
 | 6 | **Yes for v5e, not for v6.** `l1seq` (sequential + early exit) is the default sampler for every **v5e** campaign pre-registered from now on, pinned in its stanza before any draw. **v6 campaigns do not inherit it.** `[S43h]` keeps its signed headline sampler and reads `l1seq` beside it. | recorded here; the orchestrator is told |
-| 1 (code half) | approved | **done** on branch `pm/v5e-postmortem-actions` (off `v5e/s43h-arm3`). `v5e-score` refuses without `--population` and `--r9`. `--unofficial` allows a development read, but only into an explicit `--out` that is not `<campaign>/score`. |
+| 1 (code half) | approved | **done**: `pm/v5e-postmortem-actions` @ `0763a70` (off `v5e/s43h-arm3`; unit tier 4,992 passed, 0 failed). `v5e-score` refuses without `--population` and `--r9`. `--unofficial` allows a development read, but only into an explicit `--out` that is not `<campaign>/score`. |
 | 2 | approved | **done**: `doc/s43f-report-2026-10-10.md` carries a Corrections section (the headline, the seeds, the two row counts) |
-| 4 | approved | in progress: X-043's declared-duration guard, branch `pm/x043-queue-duration`. The draw pre-flight is not built yet. |
+| 4 | approved | **built, awaiting merge.** X-043, queue schema 2: every job declares `expected_minutes` and its source, and the effective `timeout_s` must be ≥ 2× it (`pm/x043-queue-duration` @ `ce84319`, code `5e112fa`). The draw pre-flight runs one full-shape batch at the pinned batch size on the target card before `draws.jsonl` exists, and turns an OOM into a refusal (`pm/v5e-postmortem-actions` @ `0763a70`). Built against today's queues, the 2× rule would refuse every live training queue. [S43h] arm 3's 5-day timeout against a 3.9–4.2-day estimate (≈1.2×) is exactly X-043's case. Tree-train's `--deadline` budgets cannot be expressed as a duration; that is the maintainer's question, recorded in the X-043 row. |
 | 5 | **check** | **checked, and the claim holds.** Details below. No code change: the ruling asked for a check, not a fix. |
 
 **Action 5 in detail.** Measured with `tools/measure/v5e_postmortem/init_identity.py`, comparing each

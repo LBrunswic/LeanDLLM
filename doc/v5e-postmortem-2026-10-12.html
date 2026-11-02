@@ -1,4 +1,4 @@
-<!doctype html><html lang="en" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>v5e post-mortem — [S43f], 12 Oct 2026</title><style>
+<!doctype html><html lang="en" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>v5e post-mortem — [S43f] — 2026-10-12</title><style>
 *{box-sizing:border-box}
 html,body{margin:0;padding:0;background:#0d1117;color:#e6edf3;
  font:15px/1.55 system-ui,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif}
@@ -1291,7 +1291,7 @@ nav.toc{columns:3;font-size:13px;margin:8px 0 0} nav.toc a{color:#9ecbff;text-de
 <tr>
 <td>1 (code half)</td>
 <td>approved</td>
-<td><strong>done</strong> on branch <code>pm/v5e-postmortem-actions</code> (off <code>v5e/s43h-arm3</code>). <code>v5e-score</code> refuses without <code>--population</code> and <code>--r9</code>. <code>--unofficial</code> allows a development read, but only into an explicit <code>--out</code> that is not <code>&lt;campaign&gt;/score</code>.</td>
+<td><strong>done</strong>: <code>pm/v5e-postmortem-actions</code> @ <code>0763a70</code> (off <code>v5e/s43h-arm3</code>; unit tier 4,992 passed, 0 failed). <code>v5e-score</code> refuses without <code>--population</code> and <code>--r9</code>. <code>--unofficial</code> allows a development read, but only into an explicit <code>--out</code> that is not <code>&lt;campaign&gt;/score</code>.</td>
 </tr>
 <tr>
 <td>2</td>
@@ -1301,7 +1301,7 @@ nav.toc{columns:3;font-size:13px;margin:8px 0 0} nav.toc a{color:#9ecbff;text-de
 <tr>
 <td>4</td>
 <td>approved</td>
-<td>in progress: X-043's declared-duration guard, branch <code>pm/x043-queue-duration</code>. The draw pre-flight is not built yet.</td>
+<td><strong>built, awaiting merge.</strong> X-043, queue schema 2: every job declares <code>expected_minutes</code> and its source, and the effective <code>timeout_s</code> must be ≥ 2× it (<code>pm/x043-queue-duration</code> @ <code>ce84319</code>, code <code>5e112fa</code>). The draw pre-flight runs one full-shape batch at the pinned batch size on the target card before <code>draws.jsonl</code> exists, and turns an OOM into a refusal (<code>pm/v5e-postmortem-actions</code> @ <code>0763a70</code>). Built against today's queues, the 2× rule would refuse every live training queue. [S43h] arm 3's 5-day timeout against a 3.9–4.2-day estimate (≈1.2×) is exactly X-043's case. Tree-train's <code>--deadline</code> budgets cannot be expressed as a duration; that is the maintainer's question, recorded in the X-043 row.</td>
 </tr>
 <tr>
 <td>5</td>
