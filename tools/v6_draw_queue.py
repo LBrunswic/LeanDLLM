@@ -783,6 +783,11 @@ def resolve(a: argparse.Namespace) -> Plan:
                  + f"; refreshed floors (floor/<slice>/refresh/) for {refresh_slices or 'none (on disk or queued)'}"
                  + f"; M2 companion {a.m2_companion!r}"
                  + ("" if kind == "l1seq" else f" (none: a {kind} arm has no ConfidenceSampler companion)"))
+    if kind == "l1seq" and _speed_flags(th):
+        notes.append(f"perf/draw-speed (Leo's ruling 2026-11-02): the stanza pins "
+                     f"{' '.join(_speed_flags(th))} on the l1seq jobs — a capped draw's aborted rows "
+                     "are counted failures (decode_error aborted_at_step_P, never verified), and M4 "
+                     "reports them as `aborted`; durations are the fp32 uncapped rate as an UPPER BOUND")
     ptr_out = campaign / "ptr" / f"{label}.seed{int(a.seed)}.json"
     ptr16 = once(a.ptr16, ptr_out, ptr_out)
     bridge = None
@@ -850,6 +855,10 @@ def _job(p: Plan, jid: str, title: str, argv: list[str], *, gpu: bool, rate: str
     mins = max(0.1, r.minutes(units, f))
     src = f"{r.source}; {units:g} {r.unit}(s) x {r.seconds:g} s" + (f" {why}" if f != 1.0 else "") + \
         (f" + {r.load_s:g} s load" if r.load_s else "")
+    if "--precision" in argv or "--abort-after-step" in argv:
+        # X-043: no bf16 / capped rate is measured yet, so the fp32 uncapped rate stands as a stated
+        # UPPER BOUND (both knobs only shorten a draw); replace it once node1's throughput rows exist
+        src += " — UPPER BOUND: the fp32 uncapped l1seq rate; this job draws bf16 and/or capped"
     env = ("/usr/bin/env", "PYTHONNOUSERSITE=1", *(GPU_ENV if gpu else ()),
            # a rented card's hostname resolves no config: the job names its host config itself
            *((f"SCMD_HOST={p.host_id}",) if p.machine.hostname == RENTED_HOSTNAME else ()))
@@ -905,7 +914,26 @@ def _sampler_flags(p: Plan, variant: str) -> list[str]:
              "--max-take-per-step", str(int(th["sampler_max_take_per_step"])), "--steps", str(p.ly), *t]
     if bool(th.get("sampler_early_exit")):
         flags.append("--early-exit")
-    return [*flags, *PERF_FLAGS]
+    return [*flags, *_speed_flags(th), *PERF_FLAGS]
+
+
+def _speed_flags(th: dict[str, Any]) -> list[str]:
+    """perf/draw-speed's two protocol pins, read from the STANZA (Leo's ruling 2026-11-02: bf16 and
+    the step-256 cap are the default for new reads, [S50b] on): `draw_precision` -> `--precision`,
+    `sampler_abort_after_step` -> `--abort-after-step`. A stanza declaring neither ([S50]) emits
+    exactly the argv it always did. The l1seq family only (headline, deps_removed, the pointer-knob
+    jobs): the parallel / C1 companions, tree, AR and DV arms are drawn as before."""
+    out: list[str] = []
+    cap = int(th.get("sampler_abort_after_step") or 0)
+    if cap:
+        if not bool(th.get("sampler_early_exit")):
+            raise _die("the stanza pins sampler_abort_after_step without sampler_early_exit: the cap "
+                       "exits through early exit (SamplerConfig.abort_after_step)")
+        out += ["--abort-after-step", str(cap)]
+    prec = str(th.get("draw_precision") or "fp32")
+    if prec != "fp32":
+        out += ["--precision", prec]
+    return out
 
 
 class DrawSpec(NamedTuple):

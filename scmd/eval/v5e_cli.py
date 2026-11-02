@@ -433,7 +433,8 @@ SAMPLERS = ("confidence", "tree", "ar", "dv")
 _FLAT_KNOBS = (("syntax", "off"), ("max_take_per_step", 0), ("seq_prefix_frac", 0.0),
                ("seq_prefix_order", "confidence"), ("schedule_domain", "block"), ("compact", False),
                ("shared_memory", False), ("early_exit", False), ("ptr_first", False),
-               ("ptr_temperature", None), ("ptr_slots_min", 0))
+               ("ptr_temperature", None), ("ptr_slots_min", 0), ("abort_after_step", 0),
+               ("precision", "fp32"))
 #: `--steps`'s default: `ConfidenceSampler`'s denoising budget. An AR draw takes one decoder pass
 #: per position (up to its exact early exit), so a non-default `--steps` under `--sampler ar` is
 #: refused, and the draw records `steps = 0`.
@@ -457,7 +458,8 @@ def confidence_knobs(args: argparse.Namespace) -> dict[str, Any]:
                               ("shared_memory", bool(getattr(args, "shared_memory", False))),
                               ("ptr_first", bool(getattr(args, "ptr_first", False))),
                               ("ptr_temperature", None if pt is None else float(pt)),
-                              ("ptr_slots_min", int(getattr(args, "ptr_slots_min", 0) or 0)))
+                              ("ptr_slots_min", int(getattr(args, "ptr_slots_min", 0) or 0)),
+                              ("abort_after_step", int(getattr(args, "abort_after_step", 0) or 0)))
             if v != getattr(SamplerConfig, k)}
 
 
@@ -505,9 +507,14 @@ def confidence_sampler_entry(dcfg: Any, knobs: Mapping[str, Any]) -> dict[str, A
     and the bridge's like-for-like rule refuses to pair it with one drawn without."""
     from scmd.model.sample import PTR_SLOTS_TOPK
 
+    # perf/draw-speed: `precision` (a `DrawConfig` field, not a sampler one) is recorded HERE too when
+    # it is not fp32, because the scorer's `sampler_signature` reads this block and nothing else — a
+    # bf16 job must never be paired with an fp32 one. `abort_after_step` arrives through `knobs`.
+    prec = getattr(dcfg, "precision", "fp32")
     return {"class": "ConfidenceSampler", "steps": dcfg.steps, "temperature": dcfg.temperature,
             **({"syntax": dcfg.syntax} if dcfg.syntax != "off" else {}), **dict(knobs),
-            **({"ptr_slots_topk": PTR_SLOTS_TOPK} if "ptr_slots_min" in knobs else {})}
+            **({"ptr_slots_topk": PTR_SLOTS_TOPK} if "ptr_slots_min" in knobs else {}),
+            **({"precision": prec} if prec != "fp32" else {})}
 
 
 def check_sampler_args(args: argparse.Namespace) -> bool:
@@ -588,6 +595,23 @@ def check_stageb_args(args: argparse.Namespace) -> None:
         if controls:
             raise SystemExit("--record-ids with --gold/--gold-corrupt: the text controls sample "
                              "nothing, so there is no canvas to record")
+
+
+def check_speed_args(args: argparse.Namespace) -> None:
+    """perf/draw-speed's two protocol flags, refused up front where they cannot mean what they say.
+    `--precision bf16` and `--abort-after-step` change the SAMPLE (each is in the manifest's
+    `sampler` block, so the scorer pairs such a job only with its own kind); both are defined for
+    the flat `ConfidenceSampler` model draw alone — the other samplers refuse them through
+    `_FLAT_KNOBS` (`check_sampler_args`), the text controls sample nothing, and a bf16 draw is a
+    CUDA draw (`v5e_draw.precision_context`)."""
+    prec = str(getattr(args, "precision", "fp32"))
+    cap = int(getattr(args, "abort_after_step", 0) or 0)
+    if (prec != "fp32" or cap) and (getattr(args, "gold", False)
+                                    or int(getattr(args, "gold_corrupt", 0) or 0)):
+        raise SystemExit("--precision / --abort-after-step with --gold/--gold-corrupt: the text "
+                         "controls decode the view's gold and sample nothing; refused")
+    if cap and not getattr(args, "early_exit", False):
+        raise SystemExit("--abort-after-step needs --early-exit (the cap exits through it)")
 
 
 def tree_sampler(args: argparse.Namespace, src: Any, model: Any, vocab: Any,
@@ -729,6 +753,7 @@ def cmd_v5e_draw(args: argparse.Namespace) -> int:
     if args.threads:
         torch.set_num_threads(int(args.threads))
     check_stageb_args(args)
+    check_speed_args(args)
     is_tree = check_sampler_args(args)
     is_ar = str(args.sampler) == "ar"
     is_dv = str(args.sampler) == "dv"
@@ -749,6 +774,8 @@ def cmd_v5e_draw(args: argparse.Namespace) -> int:
                          "deleted slots) and on a tree job (the tree path's control is its own, "
                          "scmd/data/tree/assemble.py)")
     device = _device(args)
+    if str(getattr(args, "precision", "fp32")) != "fp32" and not str(device).startswith("cuda"):
+        raise SystemExit(f"--precision {args.precision} is a CUDA draw; the device is {device!r}")
     cfg, spec, src = _source(args)
     keys, pinfo = _keys(args, src)
     targets = D.rows_for(src.shard, src.splits_doc or json.loads(
@@ -768,7 +795,8 @@ def cmd_v5e_draw(args: argparse.Namespace) -> int:
                         draw_seed=int(args.draw_seed), load_seed=int(args.load_seed),
                         load_epoch=int(args.load_epoch), syntax=str(args.syntax),
                         oom_halve=bool(getattr(args, "oom_halve", False)),
-                        record_ids=bool(getattr(args, "record_ids", False)))
+                        record_ids=bool(getattr(args, "record_ids", False)),
+                        precision=str(getattr(args, "precision", "fp32")))
     # `run_tier` and `init_seed` say WHICH RUN drew the job — `arm` is the VIEW's D7 core arm, `none`
     # for every code-tree arm alike — so the code-tree scorer can assign it (`tt_score`). Additive:
     # `v5e-score` reads neither. `init_seed` is the --config's (a control loads no weights; a model
@@ -1749,7 +1777,9 @@ def contract_inputs(args: argparse.Namespace, camp: Path, pkey: str, pop: Mappin
                                      verdict=lambda r: verdict_of(verdicts, r),
                                      targets=strata["targets"], kind=kind, canvas=job_canvas(j.manifest),
                                      vocab_size=vocab, core=list(j.manifest.get("core") or []),
-                                     gold_texts=gold[view], keep=pop["names"])
+                                     gold_texts=gold[view], keep=pop["names"],
+                                     capped=bool((j.manifest.get("sampler") or {}).get(
+                                         "abort_after_step")))
     cdir = camp.joinpath(*COMPANION_DIR)
     det["companion_jobs"] = []
     if (cdir / "draws").is_dir():
@@ -2170,6 +2200,16 @@ def register(sub: Any) -> None:
     p.add_argument("--ptr-slots-min", type=int, default=0,
                    help="WP-J: SamplerConfig.ptr_slots_min — a forced minimum of distinct pointer "
                         "ids per proof, capped per row at its reachable slots (see SamplerConfig)")
+    p.add_argument("--abort-after-step", type=int, default=0,
+                   help="perf/draw-speed: SamplerConfig.abort_after_step — a row not done by this "
+                        "step is ABORTED (a counted failure, never decoded: `aborted`, decode_error "
+                        "'aborted_at_step_P'); exact censoring of the uncapped draw (kept rows and "
+                        "the generator bitwise). Needs --early-exit. 0 = off. Leo's ruling "
+                        "2026-11-02: 256 for new reads")
+    p.add_argument("--precision", choices=("fp32", "bf16"), default="fp32",
+                   help="perf/draw-speed: 'bf16' runs the sampler under CUDA bf16 autocast (~4x on "
+                        "the decoder) — a different sample, recorded in the manifest's sampler block "
+                        "so it is never paired with an fp32 arm. ConfidenceSampler model draws only")
     p.add_argument("--ablation", default="", choices=("", "deps_removed"),
                    help="X-087 (i), R1's control: draw with every gold slot deleted from BASE and "
                         "replaced by a matched distractor (assemble2.ABLATIONS); scored as the arm "

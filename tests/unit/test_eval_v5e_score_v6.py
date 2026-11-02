@@ -234,7 +234,9 @@ def test_the_sampler_entry_defaults_are_the_draw_paths_own():
 
     fields = DrawConfig.__dataclass_fields__
     assert S.SAMPLER_ENTRY_DEFAULTS == {"syntax": fields["syntax"].default,
-                                        "max_take_per_step": SamplerConfig.max_take_per_step}
+                                        "max_take_per_step": SamplerConfig.max_take_per_step,
+                                        "precision": fields["precision"].default,
+                                        "abort_after_step": SamplerConfig.abort_after_step}
     assert "syntax" not in DrawConfig(n=1, steps=1, temperature=0.7, batch=1, draw_seed=0,
                                       load_seed=0, load_epoch=0).as_dict()
 

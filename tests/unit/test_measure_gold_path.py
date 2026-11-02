@@ -128,11 +128,15 @@ def test_a_new_sampler_knob_cannot_be_added_without_someone_deciding_about_this_
     # `ptr_first` / `ptr_temperature` / `ptr_slots_min` (WP-J, X-087 (iv), 2026-10-20): DECIDED —
     # left unmodelled. Each changes the take or the draw on the pointer block, so a curve under one
     # is REFUSED by `_supported`.
+    # `abort_after_step` (perf/draw-speed, 2026-11-02): DECIDED — left unmodelled. The cap censors
+    # rows not done by step P, which turns `P(gold | T)` into `P(gold done by P | T)`; a curve under a
+    # non-zero cap is REFUSED by `_supported` (it also needs `early_exit`'s `max_take_per_step == 1`
+    # regime at `temperature > 0`, refused there already).
     expected = {"steps", "exclude_pad_from_ranking", "temperature", "pad_id", "mask_id",
                 "pad_draw_policy", "top_p", "top_k", "pad_logit_bias", "schedule_domain",
                 "max_take_per_step", "conf_threshold", "guidance_scale", "seq_prefix_frac",
                 "seq_prefix_order", "eos_mode", "eos_id", "early_exit", "compact", "shared_memory",
-                "ptr_first", "ptr_temperature", "ptr_slots_min"}
+                "ptr_first", "ptr_temperature", "ptr_slots_min", "abort_after_step"}
     assert known == expected, (
         f"SamplerConfig's fields changed: {sorted(known ^ expected)}. Decide what "
         "`tools/measure/gold_path.py` does about it — implement the knob in `rollout` and add it to "

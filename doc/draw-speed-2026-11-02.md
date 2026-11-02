@@ -1,0 +1,171 @@
+# Faster draws — perf/draw-speed (2026-11-02)
+
+> The record behind branch `perf/draw-speed` (cut from `v6/xhost-arm-card` @ 7d78979). Leo asked why the
+> v6 draws use the GPU poorly and to implement the fixes. Nothing here moves a `config/gates.toml`
+> threshold or edits an `[m]` figure. Two SAMPLER pins are added to the unsigned `[S50b]` draft stanza by
+> Leo's ruling.
+
+## 1 · Why the cards were busy and the draws slow
+
+`nvidia-smi` read 93–100% on every drawing card. That number only says a kernel was running. Two
+things made most of that work useless.
+
+**Runaway rows.** The l1seq draw commits one position per step. A batch of 32 runs until its last row
+is done (`--compact` drops finished rows from the decoder, but every step still pays its fixed
+costs). The per-record fields of node1's A1 [S50] 1x read (153,760 candidates, torch 2.10,
+`/data/scmd/scratch/v6/science/xhost/a1-torch210-assembled/draws.jsonl`), joined to its verdicts
+(`a1-1x-torch210/verdicts/a1/seed1/epoch30/mathlib.jsonl`), give [m]:
+
+| proof length | candidates | decoder row-steps | accepted draws |
+|---|---|---|---|
+| < 32 tokens | 62.1% | 5.8% | 28,116 |
+| ≥ 256 tokens | 25.5% | **88.0%** | 11 (one target, also solved by a short draw) |
+
+- 38.7% of A1's batches ran all 512 steps, and those batches carried 87% of all batch-steps.
+- The pattern holds on the other reads checked:
+  - A0's partial 1x (28,316 records): 95% of row-steps in rows past 256 steps.
+  - X-066's flat control at epoch 100 (v5e family): 84%. Capping it at 128 or 256 loses 1 of
+    327 solved targets.
+- Gold proofs (v5e fit) are 14 / 80 / 353 tokens at p50 / p90 / p99.
+
+**FP32.** `scmd.eval.smoke.load_eval_model` builds the draw model in strict fp32 eager: no autocast, no
+TF32, no compile. Training runs bf16 + compile. About two thirds of a step's FLOPs are
+cross-attention over the packed memory (~9k keys for the mean K≈62 target, ~19k at K=128) [d].
+
+## 2 · What was measured before building (hyperlolipop, ≤ 5 s GPU bursts — Leo's rule)
+
+Pilot_v6 geometry (d 512, 9 decoder layers, Ly 512, C 3,188), random weights. Timing does not
+depend on the values. **Ratios only:** a laptop part carries no throughput claim. Script:
+`/tmp/drawbench/drawbench.py` on node1.
+
+| `SharedMemDecoder.decode` | fp32 | TF32 | bf16 autocast |
+|---|---|---|---|
+| B=32, ~9k keys | 391.5 ms | 361.4 ms | **95.2 ms (4.1×)** |
+| B=32, ~19k keys | 755.5 ms | — | **163.0 ms (4.6×)** |
+| B=8 / B=1, ~9k keys | 101.4 / 16.8 ms | — | 23.6 / 7.1 ms |
+
+| per call on the full (B·Ly, C) canvas | ms |
+|---|---|
+| `torch.multinomial(p, 1)` | 3.20 |
+| the exponential race `argmax(p / Exp(1))` | 2.01 |
+| an early-exit burn call (`multinomial` on a dummy) | 3.18 |
+| the burn as a Philox offset jump | 0.01 |
+| the sampler's post-decode logic per step (with the l1 grammar) | 13.8 |
+
+A cost model of A1's trajectories (its 21.75M row-steps, 1.09M batch-steps and 1.37M burn calls,
+weighted by the per-operation costs above) gives these speed-ups [d]:
+- exact fixes alone: 1.02×;
+- cap at 256: 1.8×; cap at 128: 3.0×;
+- bf16: 3.2×;
+- bf16 + exact fixes + cap 256: **6.0×**.
+
+## 3 · What changed
+
+### 3a · Exact fixes: on by default, bit for bit what they replace
+
+- **`_categorical` is the exponential race.** ATen's `multinomial(p, 1)` runs
+  `q = empty_like(p).exponential_(1, gen); div_out(q, p, q); argmax(q)`, after two `.item()`
+  validity checks. Spelled out, the same kernels give the same ids and the same generator state.
+  The check is kept:
+  - immediate where a caller needs it (`settle`, AR, DV): one sync instead of two;
+  - deferred on the ConfidenceSampler path: OR-ed on the device and raised at the end of the
+    trajectory with `multinomial`'s message.
+- **`_burn_draws`** replaces the three early-exit replay loops (flat, AR, DV).
+  - CUDA: one Philox offset jump. The step per call is measured on a clone of the generator, once per
+    (device, shape, dtype). It depends on the card's SM count, so it is never hard-coded.
+  - CPU: the same `exponential_` calls `multinomial` made.
+- **Host syncs.** The step's counters accumulate on the device and are read once at the end. The
+  three control-flow reads (anything masked, all done, any done) are one `.tolist()`. Two guards
+  that were the identity when false are gone.
+- **`settle` is skipped when every row takes at most one position (l1seq, before its final step).**
+  A row's one take was drawn from logits masked against this very canvas by the same rule
+  `legal_at` checks, so it is legal. `settle` would neither re-draw nor touch the generator.
+  `test_model_sample_race.py::test_one_take_is_always_legal_against_the_mask_it_was_drawn_from`
+  checks the lemma on every (canvas, position, id) of real trajectories.
+
+### 3b · `--precision bf16` (opt-in protocol knob)
+
+- `DrawConfig.precision` (`v5e_draw.precision_context`) runs `sampler.sample` under CUDA bf16
+  autocast. That covers the encoder, the shared-memory K/V projection and every decoder step. The
+  sampler's arithmetic stays fp32: ConfidenceSampler upcasts the logits.
+- **It is a different sample.** It is recorded in the manifest's `sampler` block, so
+  `sampler_signature` never pairs it with an fp32 job.
+- Refused with `--sampler ar/tree/dv`, with the text controls, and off CUDA.
+
+### 3c · `--abort-after-step P` (opt-in protocol knob, exact censoring)
+
+- **The rule.** `SamplerConfig.abort_after_step`: a row not DONE (in early exit's sense) by step P is
+  aborted, and the batch ends there through early exit's own exit and replay.
+- **Why it is exact censoring.** In early exit's regime every row with anything masked commits
+  exactly one position per step, `settle` never re-draws, and every step's draw has the full shape.
+  So up to P the trajectory is the uncapped one, and the full loop would have made exactly
+  `min(max_row_masked, steps − P)` more draws. Kept rows and the generator are therefore bitwise
+  the uncapped job's. Aborted rows are the uncapped job's rows whose done step exceeds P.
+- Requires `--early-exit`. Refused at T > 0 with an `eos_mode`.
+- **How an aborted row is recorded.** `aborted: true`, `text: null`,
+  `decode_error: "aborted_at_step_P"`. It is never verified, `join` scores it as a failure, and the
+  manifest counts it in `n_aborted`, not in `decode_errors`.
+- **`done_step`** (the step each row became done) is recorded on non-default jobs with `--record-ids`.
+  That makes a read re-cappable at any P' later. Uncapped fp32 records keep their exact bytes.
+
+### 3d · Scorer, contract, emitter, `[S50b]`
+
+- **Scorer.**
+  - `STANZA_SAMPLER_KEYS` gains `draw_precision` and `sampler_abort_after_step`;
+    `SAMPLER_ENTRY_DEFAULTS` gains their defaults.
+  - Only declared pins are checked, so `[S50]` (which declares neither) reads every existing job as
+    before: `l1seq/steps=512/T=0.7`, `confidence/steps=32/T=0.7`.
+  - Pinned by `test_eval_v5e_draw_precision_abort.py`, at the V6b specialist's request.
+- **Contract (M4).** An aborted draw is its own category, `aborted`, reported on capped jobs.
+  - It is counted inside `nonterm`.
+  - It is never counted in `canvas_fill` or `decode_error`, so `[S50b]`'s M4 does not silently
+    change meaning.
+- **Emitter.** `tools/v6_draw_queue.py` reads both pins from the stanza (`_speed_flags`) for the l1seq
+  family only. Durations use the fp32 rate as a stated UPPER BOUND until measured rates exist.
+- **`[S50b]`** pins `draw_precision = "bf16"` and `sampler_abort_after_step = 256`, with the ruling,
+  the precondition and the M4 note recorded beside them. `[S50]` is unchanged.
+
+## 4 · Evidence
+
+- **CPU (node1, torch 2.10), unchanged and green:**
+  - goldens: `test_flat_inert`, `test_model_sample_ptr_knobs` (l1seq with the grammar; generator
+    state pinned);
+  - every early-exit generator-state test (flat, AR, DV);
+  - `test_stageb_inert` (sha-pinned `draws.jsonl` and manifests);
+  - `test_stageb_record_ids`, `test_eval_v5e_draw*`.
+- **New, CPU:**
+  - `test_model_sample_race.py`: race == multinomial; burn == replays; counters; NaN refusal; the
+    settle lemma.
+  - `test_model_sample_abort.py`: censoring, generator state, done steps.
+  - `test_eval_v5e_draw_precision_abort.py`: CLI, signatures, `[S50]` / `[S50b]` pins, the aborted
+    record end to end, contract, emitter.
+- **CUDA (hyperlolipop, torch 2.10, `test_model_sample_cuda_rng.py`, gpu tier, one node per burst):**
+  - the race == multinomial at the l1seq shape;
+  - the offset jump == k replays for k ≤ 465 and B ∈ {32, 16, 1};
+  - each sampler's early exit and the cap with a CUDA generator;
+  - a bf16 draw with every draw flag;
+  - `--oom-halve` under bf16.
+- **Owed, and scheduled with the orchestrator:**
+  - **Byte identity on the production build.** On a torch-2.11 rental, with the exact fixes,
+    l1seq, A1 1x, 8 targets × 160: `a1_identity_compare.py` against the V6b specialist's t211
+    reference must read 1,280/1,280. If it does not, the fixes default off.
+  - **Throughput rows on node1** (OLD / NEW fp32 / bf16 / cap / both), feeding the X-043 `RATES`.
+  - **The bf16 control.** A1 1x, mathlib × 160, bf16, uncapped, `--record-ids`, torch 2.11, node1,
+    against the A1 [S50] headline at the same build. Precision term: paired pass@k with CI, pad,
+    `<eos>` and M4 counters. Cap effect: read exactly from `done_step ≤ 256`. It runs before any
+    `[S50b]` draw.
+
+## 5 · What is not claimed
+
+- **No speed-up on node1 is measured yet.** The ratios above are a laptop part's.
+- **The AR and DV paths are proven bit-identical at unit level only.** Neither arm has a real draw to
+  byte-compare against; the tree sampler is untouched.
+- **bf16's effect on pass@k is unknown until the control reads.** `config/gates.toml` records that
+  bf16 vs fp32 argmax agreement was not exact on an earlier pilot (`bf16_argmax_agree` 0.995469,
+  GAP-M3-003).
+- **The cap makes gold proofs longer than 256 tokens undrawable** (~1–3% of the v5e fit).
+- **The cap cannot be applied exactly to already-drawn arms.** Records before this branch keep only
+  the batch's `steps_taken`, not each row's done step. At P = 128, 15.6% of A1's rows are ambiguous,
+  including 439 accepted draws. That is why the ruling adopts both knobs at a read boundary, `[S50b]`.
+- **Open, Leo's call:** `[S50b]`'s bridge reference is fp32 uncapped. Re-draw it under the new pins
+  (the V6b specialist's recommendation) or rule `--no-bridge`.

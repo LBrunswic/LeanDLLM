@@ -224,6 +224,17 @@
 #       now keys a term by class AND build ("ada-24g|2.11.0+cu128"), which the row states for a
 #       same-build pair; a pair across builds (node1's `scmd` env is torch 2.10.0) still reads the
 #       class term, with both builds named.
+# THE MAINTAINER'S RULING OF 2026-11-02 (perf/draw-speed, in session with Leo): faster draws for the reads
+# that are not yet drawn — NO THRESHOLD VALUE MOVED, two SAMPLER pins added to [S50b] only:
+#   (19) `draw_precision = "bf16"` and `sampler_abort_after_step = 256` in [S50b] (v5e_score.
+#       STANZA_SAMPLER_KEYS). [S50], in flight, declares neither and reads exactly as before (an
+#       undeclared pin is not checked; an entry without the keys has its old signature). The cap is
+#       exact censoring of the uncapped draw (kept rows and the generator bitwise, SamplerConfig.
+#       abort_after_step); bf16 is a different sample, read first by a control — A1 1x, mathlib x 160,
+#       bf16, uncapped, torch 2.11, node1, against the A1 [S50] headline at the same build — before any
+#       [S50b] draw. M4 reports the cap's aborted draws as `aborted` (inside `nonterm`, outside
+#       `canvas_fill` and `decode_error`). Open, Leo's call: [S50b]'s bridge reference is fp32 uncapped —
+#       re-draw it under these pins, or rule `--no-bridge`.
 schema_version = 1
 
 [S50]
@@ -669,6 +680,21 @@ sampler_max_take_per_step = 1
 sampler_early_exit = true
 sampler_temperature = 0.7
 sampler_steps = 512                                        # R22 / WP-M V10-02 option A: the l1seq budget = Ly (512 on pilot_v6); v5e-draw REFUSES an l1seq draw below Ly, the scorer's sampler row reads this pin
+# ── perf/draw-speed (Leo's ruling 2026-11-02: the 3x read and every later one; [S50] is unchanged): the l1seq
+# family is drawn in bf16 and CAPPED at step 256. Both are SAMPLER pins (v5e_score.STANZA_SAMPLER_KEYS), so the
+# scorer refuses an fp32 or uncapped headline job here. PRECONDITION, recorded rather than enforced: the bf16
+# control (A1 1x, mathlib x 160, bf16, uncapped, torch 2.11, node1) is drawn and read against the A1 [S50]
+# headline (fp32, torch 2.11, node1) BEFORE any [S50b] draw. The cap is EXACT CENSORING of the uncapped draw
+# (SamplerConfig.abort_after_step: kept rows and the generator bitwise): a row not done by step 256 is a counted
+# FAILURE (decode_error "aborted_at_step_256", never verified). M4 READS IT AS ITS OWN CATEGORY: `aborted` is
+# reported per cell (contract._m4_cell, capped jobs only), counted inside `nonterm`, never in `canvas_fill` or
+# `decode_error` — so [S50b]'s nonterm / canvas_fill are NOT comparable with [S50]'s without that split. Measured
+# motivation (A1 [S50] 1x, node1): rows past 256 steps were 25.5% of candidates and 88% of the decoder's
+# row-steps, and solved 0 of 319 solved targets; bf16 decodes 4.1-4.6x faster (hyperlolipop, pilot_v6 geometry).
+# Gold proofs past 256 tokens (~1-3% of the v5e fit, p99 353) cannot be drawn under the cap. OPEN (Leo's call):
+# the bridge row compares against an fp32 uncapped l1seq reference — re-draw it under these pins, or --no-bridge.
+draw_precision = "bf16"
+sampler_abort_after_step = 256
 draw_batch = 32
 draw_hosts = ["node1", "jiaming-US-Desktop-Infinite-RS", "ws-rtx5080-top", "ladmin-System-Product-Name", "role:rented-gpu"]   # header (16), (18): every provisioned GPU machine, and rented cards by role (the maintainer, 2026-10-31 / 2026-11-01)
 draw_admission_tflops_min = 120.0                          # header (18): a rented card's admission bar (idle + 15-s bf16 8192^3 GEMM)
