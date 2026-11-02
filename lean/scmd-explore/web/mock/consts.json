@@ -1,0 +1,1676 @@
+[
+{
+"c": 2,
+"name": "ADEInequality.A'",
+"module": "Mathlib.NumberTheory.ADEInequality",
+"kind": "def",
+"role": "definition",
+"row": null,
+"view": null
+},
+{
+"c": 3,
+"name": "ADEInequality.A'._proof_1",
+"module": "Mathlib.NumberTheory.ADEInequality",
+"kind": "thm",
+"role": "theorem",
+"row": null,
+"view": null
+},
+{
+"c": 4,
+"name": "ADEInequality.A'.eq_1",
+"module": "Mathlib.NumberTheory.ADEInequality",
+"kind": "thm",
+"role": "theorem",
+"row": null,
+"view": null
+},
+{
+"c": 5,
+"name": "ADEInequality.Admissible",
+"module": "Mathlib.NumberTheory.ADEInequality",
+"kind": "def",
+"role": "definition",
+"row": null,
+"view": null
+},
+{
+"c": 6,
+"name": "ADEInequality.Admissible.eq_1",
+"module": "Mathlib.NumberTheory.ADEInequality",
+"kind": "thm",
+"role": "theorem",
+"row": null,
+"view": null
+},
+{
+"c": 7,
+"name": "ADEInequality.Admissible.one_lt_sumInv",
+"module": "Mathlib.NumberTheory.ADEInequality",
+"kind": "thm",
+"role": "theorem",
+"row": 0,
+"view": 0
+},
+{
+"c": 8,
+"name": "ADEInequality.D'",
+"module": "Mathlib.NumberTheory.ADEInequality",
+"kind": "def",
+"role": "definition",
+"row": null,
+"view": null
+},
+{
+"c": 9,
+"name": "ADEInequality.D'._proof_1",
+"module": "Mathlib.NumberTheory.ADEInequality",
+"kind": "thm",
+"role": "theorem",
+"row": null,
+"view": null
+},
+{
+"c": 10,
+"name": "ADEInequality.D'.eq_1",
+"module": "Mathlib.NumberTheory.ADEInequality",
+"kind": "thm",
+"role": "theorem",
+"row": null,
+"view": null
+},
+{
+"c": 11,
+"name": "ADEInequality.E'",
+"module": "Mathlib.NumberTheory.ADEInequality",
+"kind": "def",
+"role": "definition",
+"row": null,
+"view": null
+},
+{
+"c": 12,
+"name": "ADEInequality.E'._proof_1",
+"module": "Mathlib.NumberTheory.ADEInequality",
+"kind": "thm",
+"role": "theorem",
+"row": null,
+"view": null
+},
+{
+"c": 13,
+"name": "ADEInequality.E'.eq_1",
+"module": "Mathlib.NumberTheory.ADEInequality",
+"kind": "thm",
+"role": "theorem",
+"row": null,
+"view": null
+},
+{
+"c": 14,
+"name": "ADEInequality.E6",
+"module": "Mathlib.NumberTheory.ADEInequality",
+"kind": "def",
+"role": "definition",
+"row": null,
+"view": null
+},
+{
+"c": 15,
+"name": "ADEInequality.E6.eq_1",
+"module": "Mathlib.NumberTheory.ADEInequality",
+"kind": "thm",
+"role": "theorem",
+"row": null,
+"view": null
+},
+{
+"c": 16,
+"name": "ADEInequality.E7",
+"module": "Mathlib.NumberTheory.ADEInequality",
+"kind": "def",
+"role": "definition",
+"row": null,
+"view": null
+},
+{
+"c": 17,
+"name": "ADEInequality.E7._proof_1",
+"module": "Mathlib.NumberTheory.ADEInequality",
+"kind": "thm",
+"role": "theorem",
+"row": null,
+"view": null
+},
+{
+"c": 18,
+"name": "ADEInequality.E7.eq_1",
+"module": "Mathlib.NumberTheory.ADEInequality",
+"kind": "thm",
+"role": "theorem",
+"row": null,
+"view": null
+},
+{
+"c": 19,
+"name": "ADEInequality.E8",
+"module": "Mathlib.NumberTheory.ADEInequality",
+"kind": "def",
+"role": "definition",
+"row": null,
+"view": null
+},
+{
+"c": 20,
+"name": "ADEInequality.E8._proof_1",
+"module": "Mathlib.NumberTheory.ADEInequality",
+"kind": "thm",
+"role": "theorem",
+"row": null,
+"view": null
+},
+{
+"c": 21,
+"name": "ADEInequality.E8.eq_1",
+"module": "Mathlib.NumberTheory.ADEInequality",
+"kind": "thm",
+"role": "theorem",
+"row": null,
+"view": null
+},
+{
+"c": 22,
+"name": "ADEInequality.admissible_A'",
+"module": "Mathlib.NumberTheory.ADEInequality",
+"kind": "thm",
+"role": "theorem",
+"row": 1,
+"view": 1
+},
+{
+"c": 23,
+"name": "ADEInequality.admissible_D'",
+"module": "Mathlib.NumberTheory.ADEInequality",
+"kind": "thm",
+"role": "theorem",
+"row": 2,
+"view": 2
+},
+{
+"c": 24,
+"name": "ADEInequality.admissible_E'3",
+"module": "Mathlib.NumberTheory.ADEInequality",
+"kind": "thm",
+"role": "theorem",
+"row": 3,
+"view": 3
+},
+{
+"c": 25,
+"name": "ADEInequality.admissible_E'4",
+"module": "Mathlib.NumberTheory.ADEInequality",
+"kind": "thm",
+"role": "theorem",
+"row": 4,
+"view": 4
+},
+{
+"c": 26,
+"name": "ADEInequality.admissible_E'5",
+"module": "Mathlib.NumberTheory.ADEInequality",
+"kind": "thm",
+"role": "theorem",
+"row": 5,
+"view": 5
+},
+{
+"c": 27,
+"name": "ADEInequality.admissible_E6",
+"module": "Mathlib.NumberTheory.ADEInequality",
+"kind": "thm",
+"role": "theorem",
+"row": 6,
+"view": 6
+},
+{
+"c": 28,
+"name": "ADEInequality.admissible_E7",
+"module": "Mathlib.NumberTheory.ADEInequality",
+"kind": "thm",
+"role": "theorem",
+"row": 7,
+"view": 7
+},
+{
+"c": 29,
+"name": "ADEInequality.admissible_E8",
+"module": "Mathlib.NumberTheory.ADEInequality",
+"kind": "thm",
+"role": "theorem",
+"row": null,
+"view": null
+},
+{
+"c": 30,
+"name": "ADEInequality.admissible_of_one_lt_sumInv",
+"module": "Mathlib.NumberTheory.ADEInequality",
+"kind": "thm",
+"role": "theorem",
+"row": null,
+"view": null
+},
+{
+"c": 31,
+"name": "ADEInequality.admissible_of_one_lt_sumInv_aux",
+"module": "Mathlib.NumberTheory.ADEInequality",
+"kind": "thm",
+"role": "theorem",
+"row": null,
+"view": null
+},
+{
+"c": 32,
+"name": "ADEInequality.admissible_of_one_lt_sumInv_aux'",
+"module": "Mathlib.NumberTheory.ADEInequality",
+"kind": "thm",
+"role": "theorem",
+"row": null,
+"view": null
+},
+{
+"c": 33,
+"name": "ADEInequality.classification",
+"module": "Mathlib.NumberTheory.ADEInequality",
+"kind": "thm",
+"role": "theorem",
+"row": null,
+"view": null
+},
+{
+"c": 34,
+"name": "ADEInequality.lt_four",
+"module": "Mathlib.NumberTheory.ADEInequality",
+"kind": "thm",
+"role": "theorem",
+"row": null,
+"view": null
+},
+{
+"c": 35,
+"name": "ADEInequality.lt_six",
+"module": "Mathlib.NumberTheory.ADEInequality",
+"kind": "thm",
+"role": "theorem",
+"row": null,
+"view": null
+},
+{
+"c": 36,
+"name": "ADEInequality.lt_three",
+"module": "Mathlib.NumberTheory.ADEInequality",
+"kind": "thm",
+"role": "theorem",
+"row": null,
+"view": null
+},
+{
+"c": 37,
+"name": "ADEInequality.sumInv",
+"module": "Mathlib.NumberTheory.ADEInequality",
+"kind": "def",
+"role": "definition",
+"row": null,
+"view": null
+},
+{
+"c": 38,
+"name": "ADEInequality.sumInv.eq_1",
+"module": "Mathlib.NumberTheory.ADEInequality",
+"kind": "thm",
+"role": "theorem",
+"row": null,
+"view": null
+},
+{
+"c": 39,
+"name": "ADEInequality.sumInv_pqr",
+"module": "Mathlib.NumberTheory.ADEInequality",
+"kind": "thm",
+"role": "theorem",
+"row": null,
+"view": null
+},
+{
+"c": 4409,
+"name": "AddCommMonoidWithOne.toAddMonoidWithOne",
+"module": "Mathlib.Data.Nat.Cast.Defs",
+"kind": "def",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 6022,
+"name": "AddGroup.addLeftReflectLE_of_addLeftMono",
+"module": "Mathlib.Algebra.Order.Monoid.Unbundled.Defs",
+"kind": "thm",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 6809,
+"name": "AddGroupWithOne.toAddMonoidWithOne",
+"module": "Mathlib.Data.Int.Cast.Defs",
+"kind": "def",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 7460,
+"name": "AddLeftReflectLT",
+"module": "Mathlib.Algebra.Order.Monoid.Unbundled.Defs",
+"kind": "def",
+"role": "definition",
+"row": null,
+"view": null
+},
+{
+"c": 7462,
+"name": "AddLeftStrictMono",
+"module": "Mathlib.Algebra.Order.Monoid.Unbundled.Defs",
+"kind": "def",
+"role": "definition",
+"row": null,
+"view": null
+},
+{
+"c": 8462,
+"name": "AddMonoid.toAddZeroClass",
+"module": "Mathlib.Algebra.Group.Monoid",
+"kind": "def",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 10555,
+"name": "AddMonoidWithOne.toNatCast",
+"module": "Mathlib.Data.Nat.Cast.Defs",
+"kind": "def",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 10556,
+"name": "AddMonoidWithOne.toOne",
+"module": "Mathlib.Data.Nat.Cast.Defs",
+"kind": "def",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 11378,
+"name": "AddSemigroup.toAdd",
+"module": "Mathlib.Algebra.Group.Semigroup",
+"kind": "def",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 15531,
+"name": "AddZero.toAdd",
+"module": "Mathlib.Algebra.Group.Monoid",
+"kind": "def",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 15532,
+"name": "AddZero.toZero",
+"module": "Mathlib.Algebra.Group.Monoid",
+"kind": "def",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 15533,
+"name": "AddZeroClass",
+"module": "Mathlib.Algebra.Group.Monoid",
+"kind": "induct",
+"role": "class",
+"row": null,
+"view": null
+},
+{
+"c": 15549,
+"name": "AddZeroClass.toAddZero",
+"module": "Mathlib.Algebra.Group.Monoid",
+"kind": "def",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 75422,
+"name": "Bool",
+"module": "Init.Prelude",
+"kind": "induct",
+"role": "inductive",
+"row": null,
+"view": null
+},
+{
+"c": 76018,
+"name": "Bool.true",
+"module": "Init.Prelude",
+"kind": "ctor",
+"role": "ctor",
+"row": null,
+"view": null
+},
+{
+"c": 188447,
+"name": "CommGroupWithZero.toDivisionCommMonoid",
+"module": "Mathlib.Algebra.GroupWithZero.Units.Basic",
+"kind": "def",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 223240,
+"name": "Distrib.toAdd",
+"module": "Mathlib.Algebra.Ring.Defs",
+"kind": "def",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 223241,
+"name": "Distrib.toMul",
+"module": "Mathlib.Algebra.Ring.Defs",
+"kind": "def",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 223647,
+"name": "DivInvMonoid.toDiv",
+"module": "Mathlib.Algebra.Group.DivInvMonoid",
+"kind": "def",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 223674,
+"name": "DivInvOneMonoid.toInvOneClass",
+"module": "Mathlib.Algebra.Group.DivInvMonoid",
+"kind": "def",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 224238,
+"name": "DivisionCommMonoid.toDivisionMonoid",
+"module": "Mathlib.Algebra.Group.DivInvMonoid",
+"kind": "def",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 224258,
+"name": "DivisionMonoid.toDivInvOneMonoid",
+"module": "Mathlib.Algebra.Group.Basic",
+"kind": "def",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 224316,
+"name": "DivisionRing.toRing",
+"module": "Mathlib.Algebra.Field.Defs",
+"kind": "def",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 224349,
+"name": "DivisionSemiring.toGroupWithZero",
+"module": "Mathlib.Algebra.Field.Defs",
+"kind": "def",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 224354,
+"name": "DivisionSemiring.toSemiring",
+"module": "Mathlib.Algebra.Field.Defs",
+"kind": "def",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 230432,
+"name": "Eq",
+"module": "Init.Prelude",
+"kind": "induct",
+"role": "inductive",
+"row": null,
+"view": null
+},
+{
+"c": 230452,
+"name": "Eq.mpr",
+"module": "Init.Core",
+"kind": "def",
+"role": "definition",
+"row": null,
+"view": null
+},
+{
+"c": 230468,
+"name": "Eq.refl",
+"module": "Init.Prelude",
+"kind": "ctor",
+"role": "ctor",
+"row": null,
+"view": null
+},
+{
+"c": 230475,
+"name": "Eq.symm",
+"module": "Init.Prelude",
+"kind": "thm",
+"role": "theorem",
+"row": null,
+"view": null
+},
+{
+"c": 230477,
+"name": "Eq.trans",
+"module": "Init.Prelude",
+"kind": "thm",
+"role": "theorem",
+"row": null,
+"view": null
+},
+{
+"c": 272104,
+"name": "Exists",
+"module": "Init.Core",
+"kind": "induct",
+"role": "inductive",
+"row": null,
+"view": null
+},
+{
+"c": 272105,
+"name": "Exists.casesOn",
+"module": "Init.Core",
+"kind": "def",
+"role": "definition",
+"row": null,
+"view": null
+},
+{
+"c": 272116,
+"name": "Exists.intro",
+"module": "Init.Core",
+"kind": "ctor",
+"role": "ctor",
+"row": null,
+"view": null
+},
+{
+"c": 275029,
+"name": "Field.toSemifield",
+"module": "Mathlib.Algebra.Field.Defs",
+"kind": "def",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 314604,
+"name": "GroupWithZero",
+"module": "Mathlib.Algebra.GroupWithZero.Defs",
+"kind": "induct",
+"role": "class",
+"row": null,
+"view": null
+},
+{
+"c": 314632,
+"name": "GroupWithZero.toDivInvMonoid",
+"module": "Mathlib.Algebra.GroupWithZero.Defs",
+"kind": "def",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 314633,
+"name": "GroupWithZero.toDivisionMonoid",
+"module": "Mathlib.Algebra.GroupWithZero.Basic",
+"kind": "def",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 314638,
+"name": "GroupWithZero.toMonoidWithZero",
+"module": "Mathlib.Algebra.GroupWithZero.Defs",
+"kind": "def",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 315097,
+"name": "HAdd.hAdd",
+"module": "Init.Prelude",
+"kind": "def",
+"role": "proj",
+"row": null,
+"view": null
+},
+{
+"c": 315149,
+"name": "HDiv.hDiv",
+"module": "Init.Prelude",
+"kind": "def",
+"role": "proj",
+"row": null,
+"view": null
+},
+{
+"c": 315210,
+"name": "HMul.hMul",
+"module": "Init.Prelude",
+"kind": "def",
+"role": "proj",
+"row": null,
+"view": null
+},
+{
+"c": 337179,
+"name": "Insert.insert",
+"module": "Init.Core",
+"kind": "def",
+"role": "proj",
+"row": null,
+"view": null
+},
+{
+"c": 345665,
+"name": "Inv.inv",
+"module": "Init.Prelude",
+"kind": "def",
+"role": "proj",
+"row": null,
+"view": null
+},
+{
+"c": 345720,
+"name": "InvOneClass.toInv",
+"module": "Mathlib.Algebra.Group.DivInvMonoid",
+"kind": "def",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 345721,
+"name": "InvOneClass.toOne",
+"module": "Mathlib.Algebra.Group.DivInvMonoid",
+"kind": "def",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 352947,
+"name": "IsLeftCancelAdd.addLeftStrictMono_of_addLeftMono",
+"module": "Mathlib.Algebra.Order.Monoid.Unbundled.Defs",
+"kind": "thm",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 356817,
+"name": "IsOrderedRing",
+"module": "Mathlib.Algebra.Order.Ring.Defs",
+"kind": "induct",
+"role": "class",
+"row": null,
+"view": null
+},
+{
+"c": 359174,
+"name": "IsStrictOrderedRing.toIsOrderedRing",
+"module": "Mathlib.Algebra.Order.Ring.Defs",
+"kind": "thm",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 359180,
+"name": "IsStrictOrderedRing.toPosMulStrictMono",
+"module": "Mathlib.Algebra.Order.Ring.Defs",
+"kind": "thm",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 362321,
+"name": "LT",
+"module": "Init.Prelude",
+"kind": "induct",
+"role": "class",
+"row": null,
+"view": null
+},
+{
+"c": 362978,
+"name": "LT.lt",
+"module": "Init.Prelude",
+"kind": "def",
+"role": "proj",
+"row": null,
+"view": null
+},
+{
+"c": 469225,
+"name": "Mathlib.Meta.NormNum.IsNNRat.to_eq",
+"module": "Mathlib.Tactic.NormNum.Result",
+"kind": "thm",
+"role": "theorem",
+"row": null,
+"view": null
+},
+{
+"c": 469246,
+"name": "Mathlib.Meta.NormNum.IsNat.to_isNNRat",
+"module": "Mathlib.Tactic.NormNum.Result",
+"kind": "thm",
+"role": "theorem",
+"row": null,
+"view": null
+},
+{
+"c": 469888,
+"name": "Mathlib.Meta.NormNum.isNNRat_add",
+"module": "Mathlib.Tactic.NormNum.Basic",
+"kind": "thm",
+"role": "theorem",
+"row": null,
+"view": null
+},
+{
+"c": 469889,
+"name": "Mathlib.Meta.NormNum.isNNRat_div",
+"module": "Mathlib.Tactic.NormNum.Basic",
+"kind": "thm",
+"role": "theorem",
+"row": null,
+"view": null
+},
+{
+"c": 469893,
+"name": "Mathlib.Meta.NormNum.isNNRat_inv_pos",
+"module": "Mathlib.Tactic.NormNum.Inv",
+"kind": "thm",
+"role": "theorem",
+"row": null,
+"view": null
+},
+{
+"c": 469897,
+"name": "Mathlib.Meta.NormNum.isNNRat_lt_true",
+"module": "Mathlib.Tactic.NormNum.Ineq",
+"kind": "thm",
+"role": "theorem",
+"row": null,
+"view": null
+},
+{
+"c": 469898,
+"name": "Mathlib.Meta.NormNum.isNNRat_mul",
+"module": "Mathlib.Tactic.NormNum.Basic",
+"kind": "thm",
+"role": "theorem",
+"row": null,
+"view": null
+},
+{
+"c": 469948,
+"name": "Mathlib.Meta.NormNum.isNat_ofNat",
+"module": "Mathlib.Tactic.NormNum.Basic",
+"kind": "thm",
+"role": "theorem",
+"row": null,
+"view": null
+},
+{
+"c": 535950,
+"name": "MonoidWithZero.toMulZeroOneClass",
+"module": "Mathlib.Algebra.GroupWithZero.Defs",
+"kind": "def",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 540945,
+"name": "MulZeroClass.toMul",
+"module": "Mathlib.Algebra.GroupWithZero.Defs",
+"kind": "def",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 540949,
+"name": "MulZeroClass.toZero",
+"module": "Mathlib.Algebra.GroupWithZero.Defs",
+"kind": "def",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 540968,
+"name": "MulZeroOneClass.toMulZeroClass",
+"module": "Mathlib.Algebra.GroupWithZero.Defs",
+"kind": "def",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 541817,
+"name": "Multiset",
+"module": "Mathlib.Data.Multiset.Defs",
+"kind": "def",
+"role": "definition",
+"row": null,
+"view": null
+},
+{
+"c": 542766,
+"name": "Multiset.instInsert",
+"module": "Mathlib.Data.Multiset.ZeroCons",
+"kind": "def",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 542791,
+"name": "Multiset.instSingleton",
+"module": "Mathlib.Data.Multiset.ZeroCons",
+"kind": "def",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 551092,
+"name": "Nat",
+"module": "Init.Prelude",
+"kind": "induct",
+"role": "inductive",
+"row": null,
+"view": null
+},
+{
+"c": 553123,
+"name": "Nat.cast",
+"module": "Init.Data.Cast",
+"kind": "def",
+"role": "definition",
+"row": null,
+"view": null
+},
+{
+"c": 553252,
+"name": "Nat.cast_one",
+"module": "Mathlib.Data.Nat.Cast.Defs",
+"kind": "thm",
+"role": "theorem",
+"row": null,
+"view": null
+},
+{
+"c": 553254,
+"name": "Nat.cast_pos",
+"module": "Mathlib.Data.Nat.Cast.Order.Ring",
+"kind": "thm",
+"role": "theorem",
+"row": null,
+"view": null
+},
+{
+"c": 555261,
+"name": "Nat.instAtLeastTwoHAddOfNat",
+"module": "Mathlib.Data.Nat.Init",
+"kind": "thm",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 555403,
+"name": "Nat.instNeZeroSucc",
+"module": "Init.Data.Nat.Basic",
+"kind": "thm",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 556426,
+"name": "Nat.mul",
+"module": "Init.Prelude",
+"kind": "def",
+"role": "definition",
+"row": null,
+"view": null
+},
+{
+"c": 623162,
+"name": "NeZero",
+"module": "Init.Data.NeZero",
+"kind": "induct",
+"role": "class",
+"row": null,
+"view": null
+},
+{
+"c": 623166,
+"name": "NeZero.charZero_one",
+"module": "Mathlib.Algebra.CharZero.Defs",
+"kind": "thm",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 623874,
+"name": "NonAssocSemiring.toAddCommMonoidWithOne",
+"module": "Mathlib.Algebra.Ring.Defs",
+"kind": "def",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 627614,
+"name": "Nontrivial",
+"module": "Mathlib.Basic.Nontrivial.Defs",
+"kind": "induct",
+"role": "class",
+"row": null,
+"view": null
+},
+{
+"c": 634702,
+"name": "OfNat.ofNat",
+"module": "Init.Prelude",
+"kind": "def",
+"role": "proj",
+"row": null,
+"view": null
+},
+{
+"c": 634991,
+"name": "One.toOfNat1",
+"module": "Init.Data.Zero",
+"kind": "def",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 637629,
+"name": "Or",
+"module": "Init.Prelude",
+"kind": "induct",
+"role": "inductive",
+"row": null,
+"view": null
+},
+{
+"c": 637635,
+"name": "Or.casesOn",
+"module": "Init.Prelude",
+"kind": "def",
+"role": "definition",
+"row": null,
+"view": null
+},
+{
+"c": 637643,
+"name": "Or.inl",
+"module": "Init.Prelude",
+"kind": "ctor",
+"role": "ctor",
+"row": null,
+"view": null
+},
+{
+"c": 637644,
+"name": "Or.inr",
+"module": "Init.Prelude",
+"kind": "ctor",
+"role": "ctor",
+"row": null,
+"view": null
+},
+{
+"c": 1460869,
+"name": "PNat",
+"module": "Mathlib.Data.PNat.Notation",
+"kind": "def",
+"role": "definition",
+"row": null,
+"view": null
+},
+{
+"c": 1461288,
+"name": "PNat.pos",
+"module": "Mathlib.Data.PNat.Defs",
+"kind": "thm",
+"role": "theorem",
+"row": null,
+"view": null
+},
+{
+"c": 1461317,
+"name": "PNat.val",
+"module": "Mathlib.Data.PNat.Notation",
+"kind": "def",
+"role": "definition",
+"row": null,
+"view": null
+},
+{
+"c": 1464202,
+"name": "PartialOrder",
+"module": "Mathlib.Order.Defs.PartialOrder",
+"kind": "induct",
+"role": "class",
+"row": null,
+"view": null
+},
+{
+"c": 1464318,
+"name": "PartialOrder.toPreorder",
+"module": "Mathlib.Order.Defs.PartialOrder",
+"kind": "def",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 1475644,
+"name": "PosMulReflectLE.toPosMulReflectLT",
+"module": "Mathlib.Algebra.Order.GroupWithZero.Basic",
+"kind": "thm",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 1475647,
+"name": "PosMulReflectLT",
+"module": "Mathlib.Algebra.Order.GroupWithZero.Defs",
+"kind": "induct",
+"role": "class",
+"row": null,
+"view": null
+},
+{
+"c": 1475669,
+"name": "PosMulStrictMono.toPosMulReflectLE",
+"module": "Mathlib.Algebra.Order.GroupWithZero.Defs",
+"kind": "thm",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 1478518,
+"name": "Preorder.toLE",
+"module": "Mathlib.Order.Defs.PartialOrder",
+"kind": "def",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 1478522,
+"name": "Preorder.toLT",
+"module": "Mathlib.Order.Defs.PartialOrder",
+"kind": "def",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 1497443,
+"name": "Rat",
+"module": "Init.Data.Rat.Basic",
+"kind": "induct",
+"role": "inductive",
+"row": null,
+"view": null
+},
+{
+"c": 1497566,
+"name": "Rat.addGroup",
+"module": "Mathlib.Data.Rat.Defs",
+"kind": "def",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 1497568,
+"name": "Rat.addMonoid",
+"module": "Mathlib.Data.Rat.Defs",
+"kind": "def",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 1497740,
+"name": "Rat.commGroupWithZero",
+"module": "Mathlib.Algebra.Ring.Rat",
+"kind": "def",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 1497892,
+"name": "Rat.instAdd",
+"module": "Init.Data.Rat.Basic",
+"kind": "def",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 1497893,
+"name": "Rat.instAddLeftMono",
+"module": "Mathlib.Algebra.Order.Ring.Unbundled.Rat",
+"kind": "thm",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 1497895,
+"name": "Rat.instCharZero",
+"module": "Mathlib.Algebra.Ring.Rat",
+"kind": "thm",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 1497913,
+"name": "Rat.instDivisionRing",
+"module": "Mathlib.Algebra.Field.Rat",
+"kind": "def",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 1497922,
+"name": "Rat.instField",
+"module": "Mathlib.Algebra.Field.Rat",
+"kind": "def",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 1497932,
+"name": "Rat.instInv",
+"module": "Init.Data.Rat.Basic",
+"kind": "def",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 1497935,
+"name": "Rat.instIsStrictOrderedRing",
+"module": "Mathlib.Algebra.Order.Ring.Rat",
+"kind": "thm",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 1497941,
+"name": "Rat.instLT",
+"module": "Init.Data.Rat.Basic",
+"kind": "def",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 1497963,
+"name": "Rat.instNatCast",
+"module": "Init.Data.Rat.Basic",
+"kind": "def",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 1497970,
+"name": "Rat.instOfNat",
+"module": "Init.Data.Rat.Basic",
+"kind": "def",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 1497973,
+"name": "Rat.instPartialOrder",
+"module": "Mathlib.Algebra.Order.Ring.Unbundled.Rat",
+"kind": "def",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 1497977,
+"name": "Rat.instPreorder",
+"module": "Mathlib.Algebra.Order.Ring.Unbundled.Rat",
+"kind": "def",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 1497991,
+"name": "Rat.instZeroLEOneClass",
+"module": "Mathlib.Algebra.Order.ZeroLEOne",
+"kind": "thm",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 1498117,
+"name": "Rat.linearOrder",
+"module": "Mathlib.Algebra.Order.Ring.Unbundled.Rat",
+"kind": "def",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 1498310,
+"name": "Rat.nontrivial",
+"module": "Mathlib.Data.Rat.Defs",
+"kind": "thm",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 1498482,
+"name": "Rat.semiring",
+"module": "Mathlib.Algebra.Ring.Rat",
+"kind": "def",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 1509165,
+"name": "Ring.toAddGroupWithOne",
+"module": "Mathlib.Algebra.Ring.Defs",
+"kind": "def",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 1521679,
+"name": "Semifield.toDivisionSemiring",
+"module": "Mathlib.Algebra.Field.Defs",
+"kind": "def",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 1523086,
+"name": "Semiring",
+"module": "Mathlib.Algebra.Ring.Defs",
+"kind": "induct",
+"role": "class",
+"row": null,
+"view": null
+},
+{
+"c": 1523145,
+"name": "Semiring.toNonAssocSemiring",
+"module": "Mathlib.Algebra.Ring.Defs",
+"kind": "def",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 1542182,
+"name": "Singleton.singleton",
+"module": "Init.Core",
+"kind": "def",
+"role": "proj",
+"row": null,
+"view": null
+},
+{
+"c": 1630851,
+"name": "True",
+"module": "Init.Prelude",
+"kind": "induct",
+"role": "inductive",
+"row": null,
+"view": null
+},
+{
+"c": 1630853,
+"name": "True.intro",
+"module": "Init.Prelude",
+"kind": "ctor",
+"role": "ctor",
+"row": null,
+"view": null
+},
+{
+"c": 1663833,
+"name": "Zero.ofOfNat0",
+"module": "Init.Data.Zero",
+"kind": "def",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 1663836,
+"name": "Zero.toOfNat0",
+"module": "Init.Data.Zero",
+"kind": "def",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 2147771,
+"name": "add_assoc",
+"module": "Mathlib.Algebra.Group.Semigroup",
+"kind": "thm",
+"role": "theorem",
+"row": null,
+"view": null
+},
+{
+"c": 2147812,
+"name": "add_halves",
+"module": "Mathlib.Algebra.Field.Basic",
+"kind": "thm",
+"role": "theorem",
+"row": null,
+"view": null
+},
+{
+"c": 2147972,
+"name": "add_pos",
+"module": "Mathlib.Algebra.Order.Monoid.Unbundled.Basic",
+"kind": "thm",
+"role": "theorem",
+"row": null,
+"view": null
+},
+{
+"c": 2152296,
+"name": "congr",
+"module": "Init.Prelude",
+"kind": "thm",
+"role": "theorem",
+"row": null,
+"view": null
+},
+{
+"c": 2152297,
+"name": "congrArg",
+"module": "Init.Prelude",
+"kind": "thm",
+"role": "theorem",
+"row": null,
+"view": null
+},
+{
+"c": 2152300,
+"name": "congrFun'",
+"module": "Init.Prelude",
+"kind": "thm",
+"role": "theorem",
+"row": null,
+"view": null
+},
+{
+"c": 2153634,
+"name": "contravariant_lt_of_covariant_le",
+"module": "Mathlib.Algebra.Order.Monoid.Unbundled.Defs",
+"kind": "thm",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 2156864,
+"name": "eq_true",
+"module": "Init.SimpLemmas",
+"kind": "thm",
+"role": "theorem",
+"row": null,
+"view": null
+},
+{
+"c": 2164419,
+"name": "id",
+"module": "Init.Prelude",
+"kind": "def",
+"role": "definition",
+"row": null,
+"view": null
+},
+{
+"c": 2165490,
+"name": "instAddNat",
+"module": "Init.Prelude",
+"kind": "def",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 2167484,
+"name": "instDistribOfSemiring",
+"module": "Mathlib.Algebra.Ring.Defs",
+"kind": "def",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 2167928,
+"name": "instHAdd",
+"module": "Init.Prelude",
+"kind": "def",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 2167932,
+"name": "instHDiv",
+"module": "Init.Prelude",
+"kind": "def",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 2167939,
+"name": "instHMul",
+"module": "Init.Prelude",
+"kind": "def",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 2168493,
+"name": "instIsLeftCancelAddOfAddLeftReflectLE",
+"module": "Mathlib.Algebra.Order.Monoid.Unbundled.Basic",
+"kind": "thm",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 2168843,
+"name": "instLTNat",
+"module": "Init.Prelude",
+"kind": "def",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 2169686,
+"name": "instMulZeroClassOfSemiring",
+"module": "Mathlib.Algebra.Ring.Defs",
+"kind": "def",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 2169976,
+"name": "instOfNatAtLeastTwo",
+"module": "Mathlib.Data.Nat.Cast.Defs",
+"kind": "def",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 2169979,
+"name": "instOfNatNat",
+"module": "Init.Prelude",
+"kind": "def",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 2169980,
+"name": "instOfNatPNatOfNeZeroNat",
+"module": "Mathlib.Data.PNat.Defs",
+"kind": "def",
+"role": "instance",
+"row": null,
+"view": null
+},
+{
+"c": 2172484,
+"name": "inv_one",
+"module": "Mathlib.Algebra.Group.DivInvMonoid",
+"kind": "thm",
+"role": "theorem",
+"row": null,
+"view": null
+},
+{
+"c": 2172485,
+"name": "inv_pos",
+"module": "Mathlib.Algebra.Order.GroupWithZero.Basic",
+"kind": "thm",
+"role": "theorem",
+"row": null,
+"view": null
+},
+{
+"c": 2178108,
+"name": "lt_add_iff_pos_right",
+"module": "Mathlib.Algebra.Order.Monoid.Unbundled.Basic",
+"kind": "thm",
+"role": "theorem",
+"row": null,
+"view": null
+},
+{
+"c": 2184399,
+"name": "of_eq_true",
+"module": "Init.SimpLemmas",
+"kind": "thm",
+"role": "theorem",
+"row": null,
+"view": null
+},
+{
+"c": 2186342,
+"name": "propext",
+"module": "Init.Core",
+"kind": "axiom",
+"role": "axiom",
+"row": null,
+"view": null
+},
+{
+"c": 2186946,
+"name": "rfl",
+"module": "Init.Prelude",
+"kind": "def",
+"role": "definition",
+"row": null,
+"view": null
+}
+]

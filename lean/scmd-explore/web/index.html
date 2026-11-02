@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>SCMD Explorer</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%233d5afe'/%3E%3Ctext x='16' y='23' font-size='19' text-anchor='middle' fill='white' font-family='sans-serif'%3E%E2%8A%A2%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="static/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="topbar" id="topbar">
+  <a class="brand" href="#/" title="SCMD Explorer — status">
+    <span class="brand-mark" aria-hidden="true">⊢</span>
+    <span class="brand-text">SCMD <b>Explorer</b></span>
+  </a>
+  <nav class="nav" id="nav" aria-label="Primary">
+    <a href="#/" data-nav="status">Status</a>
+    <a href="#/search" data-nav="search">Search</a>
+    <a href="#/row/0" data-nav="row">Row</a>
+    <a href="#/view/0" data-nav="view">View</a>
+    <a href="#/assemble" data-nav="assemble">Sampling</a>
+    <a href="#/draws" data-nav="draws">Draws</a>
+    <a href="#/verify" data-nav="verify">Verify</a>
+  </nav>
+  <div class="gsearch" id="gsearch">
+    <input id="gsearch-input" type="search" autocomplete="off" spellcheck="false"
+           placeholder="Search constants…  ( / )" aria-label="Search constants">
+    <div class="gsearch-pop" id="gsearch-pop" role="listbox" hidden></div>
+  </div>
+  <div class="topbar-tools">
+    <span class="mock-badge" id="mock-badge" hidden title="Mock mode: fixtures from web/mock/, no server calls">MOCK</span>
+    <button class="icon-btn" id="theme-btn" title="Theme: auto / light / dark" aria-label="Toggle theme">◐</button>
+    <button class="icon-btn" id="help-btn" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">?</button>
+  </div>
+</header>
+<div class="crumbs" id="crumbs" aria-label="Breadcrumbs"></div>
+<main id="main" tabindex="-1"></main>
+<footer class="foot" id="foot">
+  <span>SCMD Explorer · Lean server on node1 · offsets are code points</span>
+  <span id="foot-api"></span>
+</footer>
+<div class="tip" id="tip" role="tooltip" hidden></div>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<dialog id="help-dlg" class="dlg">
+  <h2>Keyboard shortcuts</h2>
+  <table class="kbd-table">
+    <tr><td><kbd>/</kbd></td><td>Focus constant search</td></tr>
+    <tr><td><kbd>?</kbd></td><td>This help</td></tr>
+    <tr><td><kbd>g</kbd> then <kbd>h</kbd> / <kbd>s</kbd> / <kbd>r</kbd> / <kbd>v</kbd> / <kbd>a</kbd> / <kbd>d</kbd> / <kbd>e</kbd></td><td>Go to Status / Search / Row / View / Sampling / Draws / Verify (editor)</td></tr>
+    <tr><td><kbd>[</kbd> / <kbd>]</kbd></td><td>Previous / next row or view example</td></tr>
+    <tr><td><kbd>↑</kbd> <kbd>↓</kbd> <kbd>Enter</kbd></td><td>Move through search results / open</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>Enter</kbd></td><td>Run the verifier (Verify page)</td></tr>
+    <tr><td><kbd>\</kbd>abbr <kbd>Space</kbd></td><td>Lean unicode abbreviation in the proof editor (\to → →, \and → ∧, \l → ⟨ …)</td></tr>
+    <tr><td><kbd>Esc</kbd></td><td>Close popups / blur input</td></tr>
+  </table>
+  <p class="muted">Append <code>?mock=1</code> to the URL (before the <code>#</code>) to use the bundled fixtures without a server.</p>
+  <form method="dialog"><button class="btn">Close</button></form>
+</dialog>
+<noscript><p class="err-box">This explorer needs JavaScript.</p></noscript>
+<script src="static/js/core.js"></script>
+<script src="static/js/api.js"></script>
+<script src="static/js/widgets.js"></script>
+<script src="static/js/pages/status.js"></script>
+<script src="static/js/pages/search.js"></script>
+<script src="static/js/pages/row.js"></script>
+<script src="static/js/pages/const.js"></script>
+<script src="static/js/pages/view.js"></script>
+<script src="static/js/pages/assemble.js"></script>
+<script src="static/js/pages/draws.js"></script>
+<script src="static/js/pages/verify.js"></script>
+<script src="static/js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,108 @@
+{
+ "c": 7,
+ "name": "ADEInequality.Admissible.one_lt_sumInv",
+ "kind": "thm",
+ "role": "target",
+ "module": "Mathlib.NumberTheory.ADEInequality",
+ "zone": "target",
+ "statement": {
+  "text": "{x₀ : Multiset ℕ+} :\n  ADEInequality.Admissible x₀ → 1 < ADEInequality.sumInv x₀",
+  "spans": [
+   {
+    "s": 1,
+    "e": 3,
+    "kind": "bvar",
+    "c": null,
+    "name": null
+   },
+   {
+    "s": 6,
+    "e": 17,
+    "kind": "node",
+    "c": null,
+    "name": null
+   },
+   {
+    "s": 6,
+    "e": 14,
+    "kind": "head",
+    "c": 541817,
+    "name": "Multiset"
+   },
+   {
+    "s": 15,
+    "e": 17,
+    "kind": "notation",
+    "c": 1460869,
+    "name": "PNat"
+   },
+   {
+    "s": 23,
+    "e": 80,
+    "kind": "node",
+    "c": null,
+    "name": null
+   },
+   {
+    "s": 23,
+    "e": 50,
+    "kind": "node",
+    "c": null,
+    "name": null
+   },
+   {
+    "s": 23,
+    "e": 47,
+    "kind": "head",
+    "c": 5,
+    "name": "ADEInequality.Admissible"
+   },
+   {
+    "s": 48,
+    "e": 50,
+    "kind": "bvar",
+    "c": null,
+    "name": null
+   },
+   {
+    "s": 53,
+    "e": 54,
+    "kind": "node",
+    "c": null,
+    "name": null
+   },
+   {
+    "s": 55,
+    "e": 56,
+    "kind": "notation",
+    "c": 362978,
+    "name": "LT.lt"
+   },
+   {
+    "s": 57,
+    "e": 80,
+    "kind": "node",
+    "c": null,
+    "name": null
+   },
+   {
+    "s": 57,
+    "e": 77,
+    "kind": "head",
+    "c": 37,
+    "name": "ADEInequality.sumInv"
+   },
+   {
+    "s": 78,
+    "e": 80,
+    "kind": "bvar",
+    "c": null,
+    "name": null
+   }
+  ],
+  "form": "stmt"
+ },
+ "row": 0,
+ "view_universe": null,
+ "segs": null
+}

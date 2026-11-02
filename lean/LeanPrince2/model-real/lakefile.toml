@@ -1,0 +1,12 @@
+# ModelReal: the ℝ meaning of the PTX model. Mathlib through LeanPTXReal, whose packages directory is shared so
+# that Mathlib is not built twice.
+name = "ModelReal"
+defaultTargets = ["ModelReal"]
+packagesDir = "../../LeanPTX/real/.lake/packages"
+
+[[require]]
+name = "LeanPTXReal"
+path = "../../LeanPTX/real"
+
+[[lean_lib]]
+name = "ModelReal"

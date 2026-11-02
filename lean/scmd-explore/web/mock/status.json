@@ -1,0 +1,100 @@
+{
+ "datasets": [
+  {
+   "id": "v6b",
+   "label": "v6b release",
+   "default": true,
+   "release": "/data/scmd-bench/releases-v6b/v6a-2a5b22d52b99f0da",
+   "view": "/data/scmd/shards/corpus_v6_ml_view",
+   "rows": 981826,
+   "view_examples": 556042,
+   "view_format": "scmd-view/2"
+  },
+  {
+   "id": "v6a",
+   "label": "v6a twin (text layer differs)",
+   "release": "/data/scmd-bench/releases/v6a-59a84fd0825ec6e1",
+   "view": null,
+   "rows": 981826,
+   "note": "rows.jsonl, constants.jsonl, dag/ byte-identical to v6b"
+  },
+  {
+   "id": "v5e",
+   "label": "v5e (S43f)",
+   "release": "/data/scmd/scratch/v5e/ml/release-b5",
+   "view": "/data/scmd/shards/corpus_v5e_ml_view"
+  }
+ ],
+ "index": {
+  "ready": false,
+  "progress": 0.35
+ },
+ "oracle": {
+  "workers": [
+   {
+    "module": "Mathlib",
+    "state": "idle",
+    "rss_mb": 6120,
+    "last_ms": 812,
+    "pid": 41231,
+    "requests": 37
+   },
+   {
+    "module": "Mathlib",
+    "state": "busy",
+    "rss_mb": 7340,
+    "last_ms": 2190,
+    "pid": 41232,
+    "requests": 29
+   },
+   {
+    "module": "Init",
+    "state": "idle",
+    "rss_mb": 820,
+    "last_ms": 95,
+    "pid": 41233,
+    "requests": 112
+   },
+   {
+    "module": "Mathlib.NumberTheory.ADEInequality",
+    "state": "loading",
+    "rss_mb": 2410,
+    "last_ms": null,
+    "pid": 41234,
+    "requests": 0
+   }
+  ],
+  "queue": 1
+ },
+ "surface": {
+  "registers": {
+   "open": 7,
+   "evidenced": 4,
+   "closed": 11,
+   "refuted": 1,
+   "premises": [
+    {
+     "id": "P-01",
+     "state": "closed",
+     "text": "the release rows and the view examples agree on (row, const)"
+    },
+    {
+     "id": "P-02",
+     "state": "evidenced",
+     "text": "BASE assembled at the eval load (20261004, 0) is sufficient for every gold proof"
+    },
+    {
+     "id": "P-03",
+     "state": "open",
+     "text": "the verifier model (Scmd/Verify) predicts the oracle's verdict on every recorded draw"
+    },
+    {
+     "id": "P-04",
+     "state": "refuted",
+     "text": "textGuard alone separates refused_text from rejected"
+    }
+   ]
+  },
+  "headline": "open"
+ }
+}

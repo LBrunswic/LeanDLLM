@@ -1,0 +1,38 @@
+{
+ "c": 28,
+ "name": "ADEInequality.admissible_E7",
+ "kind": "thm",
+ "role": "target",
+ "module": "Mathlib.NumberTheory.ADEInequality",
+ "zone": "target",
+ "statement": {
+  "text": ": ADEInequality.Admissible ADEInequality.E7",
+  "spans": [
+   {
+    "s": 2,
+    "e": 43,
+    "kind": "node",
+    "c": null,
+    "name": null
+   },
+   {
+    "s": 2,
+    "e": 26,
+    "kind": "head",
+    "c": 5,
+    "name": "ADEInequality.Admissible"
+   },
+   {
+    "s": 27,
+    "e": 43,
+    "kind": "head",
+    "c": 16,
+    "name": "ADEInequality.E7"
+   }
+  ],
+  "form": "stmt"
+ },
+ "row": 7,
+ "view_universe": null,
+ "segs": null
+}

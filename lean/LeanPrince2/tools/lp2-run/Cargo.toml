@@ -1,0 +1,11 @@
+[package]
+name = "lp2-run"
+description = "LeanPrince2 PTX actuator and instrument: runs a plan of certified kernel launches on the GPU and writes the observation log"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+ptxcert-common = { path = "../../../LeanPTX/tools/ptxcert-common" }
+ptxcert-host = { path = "../../../LeanPTX/tools/ptxcert-host" }

@@ -1,0 +1,29 @@
+import Explore.Api.Context
+import Explore.Api.Json
+import Explore.Api.Release
+import Explore.Api.Routes
+import Explore.Api.SearchMem
+import Explore.Api.Verify
+import Explore.Db
+import Explore.Draws.Datasets
+import Explore.Helper.Client
+import Explore.Helper.Snapshot
+import Explore.Index.Build
+import Explore.Index.Query
+import Explore.Index.Scan
+import Explore.Index.Schema
+import Explore.Oracle.Pool
+import Explore.Oracle.Refs
+import Explore.Oracle.Verdict
+import Explore.Server.Http
+import Explore.Tok.Artifact
+import Explore.Tok.Decode
+import Explore.Tok.Names
+import Explore.Tok.Unicode
+import Explore.View.Bytes
+import Explore.View.Consts
+import Explore.View.Reader
+import Explore.View.Service
+import Explore.View.Splits
+
+/-! Aggregator: every `Explore.*` library module (the two `main` roots, `Explore.Main` and `Explore.Index.Main`, are built by their executables and by the glob — they cannot be imported together). -/
