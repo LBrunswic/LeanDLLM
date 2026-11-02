@@ -108,6 +108,15 @@ def test_the_pure_tokenizer_refuses_the_legacy_artifact_rather_than_decoding_it_
 
 # ── the WR-21 lesson, applied here before it can recur ───────────────────────────────────────────
 
+#: A file that names one of these filenames for something that is NOT an SCMD artifact. Each entry
+#: says what the string refers to; keep it per file and per name, never a directory.
+NOT_AN_SCMD_ARTIFACT: dict[str, tuple[str, ...]] = {
+    # X-094's competitor sampler pins a downloaded Hugging Face checkpoint and hashes THAT model's
+    # own tokenizer.json (pins[repo]["tokenizer_json_sha16"]); no SCMD artifact is read there.
+    "tools/x094/sample_vllm.py": ("tokenizer.json",),
+}
+
+
 def test_no_artifact_filename_is_spelled_twice_in_the_source(repo):
     """One definition, in `artifacts.py`. WR-21 is what the second copy costs.
 
@@ -122,9 +131,11 @@ def test_no_artifact_filename_is_spelled_twice_in_the_source(repo):
     for py in sorted((repo / "scmd").rglob("*.py")) + sorted((repo / "tools").rglob("*.py")):
         if py.resolve() == home:
             continue
+        rel = str(py.relative_to(repo))
         for node in ast.walk(ast.parse(py.read_text(encoding="utf-8"))):
-            if isinstance(node, ast.Constant) and node.value in names:
-                offenders.append(f"{py.relative_to(repo)}:{node.lineno} {node.value!r}")
+            if isinstance(node, ast.Constant) and node.value in names \
+                    and node.value not in NOT_AN_SCMD_ARTIFACT.get(rel, ()):
+                offenders.append(f"{rel}:{node.lineno} {node.value!r}")
     assert offenders == [], "import from scmd.tok.artifacts instead:\n" + "\n".join(offenders)
 
 
