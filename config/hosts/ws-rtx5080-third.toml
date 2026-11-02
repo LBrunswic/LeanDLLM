@@ -50,7 +50,14 @@ tiers_allowed = ["micro", "pilot40m", "pilot40m-v3", "pilot40m-screen",
                  "pilot40m-v5e-e3d4",
                  # X-062 / [S43g] draft (2026-10-11, orchestrator): the foundation arm is placed here,
                  # one seed per card (spec §6); its queues are HELD on the maintainer's sign-off marker
-                 "pilot40m-v5e-foundation"]
+                 "pilot40m-v5e-foundation",
+                 # 2026-10-30, the maintainer via the orchestrator ("place the NEXT gen-1 arms on third's two
+                 # 5080s"; arms chosen by the V6b specialist): v6 gen-1's A8 (X-084, curriculum), seed 1. Same
+                 # model as A0 (10.3 GB allocated peak on a 5080 [m]); its curriculum phase state is in the
+                 # checkpoint, so it resumes cleanly on this unstable host. Pre-flight first, with
+                 # PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True in pre-flight AND trunk:
+                 # plan/queue/2026-10-30-ws5080third-gpu0-v6-preflight.toml
+                 "pilot40m-v6-curriculum"]
 lock_path = "/home/jiaming/scmd/locks/gpu0.lock"
 intruder_poll_s = 60
 
