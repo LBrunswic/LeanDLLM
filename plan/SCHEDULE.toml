@@ -18,10 +18,10 @@
 # Times are UTC ISO-8601. `basis` is mandatory: measured / sibling / design estimate / derived.
 
 [meta]
-generated_at = "2026-11-01T12:40:00Z"
-horizon_start = "2026-11-01T00:00:00Z"
+generated_at = "2026-11-02T00:45:00Z"
+horizon_start = "2026-11-01T12:00:00Z"
 horizon_end   = "2026-11-11T12:00:00Z"
-now           = "2026-11-01T12:40:00Z"
+now           = "2026-11-02T00:45:00Z"
 
 [[campaign]]
 key = "treetrain"
@@ -41,11 +41,11 @@ question = "Do the gen-1 arms move pass@32 on v6b, and does A1 bridge to v5e wit
 [[lane]]
 id = "node1:0"
 label = "node1 · RTX 4090"
-note = "gen-1 1x read draws: A1 (since 31 Oct 15:38Z) → A0 → X-096?"
+note = "X-096 smoke -> A1 2.10 re-draw -> (proposed) A1 headline at 2.11"
 [[lane]]
 id = "ws-rtx4090:0"
 label = "ws-rtx4090 · RTX 4090"
-note = "flatvar draws: X-072 s2 → s1 → A4/A8 1x draws"
+note = "flatvar: X-072 s2 -> s1 (A4/A8 moved to rentals)"
 [[lane]]
 id = "ws-rtx5080-top:0"
 label = "top · 5080 GPU0"
@@ -66,6 +66,36 @@ note = "gen-1 A4 (tree); unstable host"
 id = "hyperlolipop:0"
 label = "hyperlolipop · laptop 4090"
 note = "the maintainer's workstation; powers off under sustained GPU load (2026-10-17)"
+
+[[lane]]
+id = "vast:va0a"
+label = "rented 4090 · va0a"
+note = "Vast, 300 W cap; A0 1x headline"
+[[lane]]
+id = "vast:va0b"
+label = "rented 4090 · va0b"
+note = "Vast, 450 W; A0 deps_removed -> c1"
+[[lane]]
+id = "vast:va0c"
+label = "rented 4090 · va0c"
+note = "Vast, 450 W; A0 ptr_first -> ptr_temperature"
+[[lane]]
+id = "vast:va0d"
+label = "rented 4090 · va0d"
+note = "Vast, 300 W; A0 ptr_slots_min"
+[[lane]]
+id = "vast:va1a"
+label = "rented 4090 · va1a"
+note = "Vast, 450 W; A1 1x headline (torch 2.11)"
+[[lane]]
+id = "vast:va1b"
+label = "rented 4090 · va1b"
+note = "Vast, 300 W; A1 c1"
+[[lane]]
+id = "vast:a4a8"
+label = "rented 4090s · A4/A8"
+note = "rented on their 1x checkpoints (va4a, va8a, va8b)"
+
 
 # ── 2026-10-24 14:45Z (orchestrator 8134b68f). K7 X-067 s1 drawn. The maintainer: K7/K8 tail first on ws-rtx4090, X-068 at
 #    preorder. The tail is split across both 4090s; Stage B (WP-M) follows from ~Wed 28.
@@ -144,24 +174,14 @@ exp = "X-074"
 what = "2026-10-29-ws4090-flatvar-draws (88e0016, frozen 6c5e448), launched 03:21Z; WP-M's prereg 87c4f40b; verify on node1 by orch-flatvar-driver.sh"
 state = "running"
 start = "2026-10-29T03:21:00Z"
-end   = "2026-11-04T22:00:00Z"
-basis = "12:37Z 1 Nov: X-074 s1/s2 + X-071 s1/s2 drawn and verified; X-072 s2 at 87,033/160,000 (started 15:05Z 31 Oct, 4,048 cand/h measured) -> ~Mon 06:40Z, then X-072 s1 at the same rate ~39.5 h -> ~Wed 4 Nov 22:00Z [d]. Was: X-074 s2 + verified (rc 0, 02:15Z); s1 at 91,357/160,000 (12:37Z); measured: X-074 s2 draws 0.56 s/cand (08:55Z-12:37Z); flat jobs 0.428 s/cand (X-066's K7 draws on this card) — ~4.9 card-days total"
+end   = "2026-11-03T21:50:00Z"
+basis = "00:37Z 2 Nov: X-072 s2 138,876/160,000 at ~4,025 cand/h -> ~Mon 05:50Z; s1 (back from the rental vx72, which drew 2,760/h) ~40 h -> ~Tue 21:50Z [d]. Earlier 12:37Z 1 Nov: X-074 s1/s2 + X-071 s1/s2 drawn and verified; X-072 s2 at 87,033/160,000 (started 15:05Z 31 Oct, 4,048 cand/h measured) -> ~Mon 06:40Z, then X-072 s1 at the same rate ~39.5 h -> ~Wed 4 Nov 22:00Z [d]. Was: X-074 s2 + verified (rc 0, 02:15Z); s1 at 91,357/160,000 (12:37Z); measured: X-074 s2 draws 0.56 s/cand (08:55Z-12:37Z); flat jobs 0.428 s/cand (X-066's K7 draws on this card) — ~4.9 card-days total"
 
 
 [[gap]]
 lane = "hyperlolipop:0"
 start = "2026-10-27T00:00:00Z"
 why = "the maintainer's workstation (idle); not given sustained GPU work (it powers off under load)"
-
-[[gap]]
-lane = "node1:0"
-start = "2026-11-08T14:00:00Z"
-why = "after X-096 (if signed): A0/A1's 3x read (A1 epoch 90 ~Thu 5 Nov, A0 ~Sat 7 Nov), X-094's main round, the held Hammer groups 3-4 — all want node1"
-
-[[gap]]
-lane = "ws-rtx4090:0"
-start = "2026-11-07T07:00:00Z"
-why = "after A4/A8 1x draws: X-094 main round (needs its 41 GB of weights; the disk is being cleared) or the 3x read"
 
 [[block]]
 lane = "ws-rtx5080-top:0"
@@ -244,28 +264,6 @@ basis = "measured: all 5 GPU and 7 CPU jobs ok (prescreen 3.4 h, train 4.2 h, ev
 
 [[block]]
 lane = "node1:0"
-campaign = "v6gen1"
-job = "gen-1 1x read draws: A1 (since 15:38Z) then A0 (its 1x checkpoint exists since 00:31Z)"
-exp = "X-080 / X-081"
-what = "orch-v6-1x-read-chain.sh (queues v6/read-1x ca8ba08; cwd frozen read-f9b7eae); verify on node1's CPU beside; --draw-stage S43f; the [S50] READ waits on the signature"
-state = "running"
-start = "2026-10-31T15:38:00Z"
-end   = "2026-11-06T15:00:00Z"
-basis = "measured 12:37Z 1 Nov: A1 headline 92,160/153,760 in 21.0 h = 4,394 cand/h, 1.34x the estimate's 0.6112 s/cand -> headline ~Mon 02:40Z, c1 ~Mon 11:20Z; A0 74.6 est card-h x 1.34 -> ~Fri 6 Nov 15:00Z [d]. Was: the V6b specialist's estimates a1 32.7 + a0 74.6 card-h"
-
-[[block]]
-lane = "ws-rtx4090:0"
-campaign = "v6gen1"
-job = "gen-1 1x read draws: A4 then A8 (draws only; verify/score on node1)"
-exp = "X-082 / X-084"
-what = "orch-v6-1x-ws4090-chain.sh after the flatvar draws; queues be02268; cwd frozen 48e1dfb; box proven by a byte-identical mathlib gold control"
-state = "committed"
-start = "2026-11-04T22:00:00Z"
-end   = "2026-11-07T07:00:00Z"
-basis = "the V6b specialist's estimates: a4 24.4 + a8 32.7 card-h; starts when A4's 1x checkpoint exists (~Mon 2 Nov evening after the reboot)"
-
-[[block]]
-lane = "node1:0"
 campaign = "treetrain"
 job = "X-096 full fine-tuning of X-067's tree denoiser (GRPO on its weights): prescreen, dev reads, 200 steps, eval"
 exp = "X-096"
@@ -274,3 +272,112 @@ state = "proposed"
 start = "2026-11-06T15:00:00Z"
 end   = "2026-11-08T14:00:00Z"
 basis = "the owner's estimate [d]: ~47 card-h (prescreen ~6, dev reads ~5, training ~20 +/-50%, eval ~15.5 as X-093 measured); node1 only (Lean reward in the loop; the read needs the baseline's card)"
+
+[[block]]
+lane = "node1:0"
+campaign = "v6gen1"
+job = "gen-1 A1 1x draws (torch 2.10; became the build-term measurement), then X-096 R5 smoke, then the 32-target A1 completion re-draw"
+exp = "X-080"
+what = "orch-v6-1x-read-chain v4 + orch-a1-redraw.sh; A0 moved to rentals"
+state = "running"
+start = "2026-10-31T15:38:00Z"
+end   = "2026-11-02T01:45:00Z"
+basis = "measured: A1 draws ended 23:27Z, smoke 23:27Z ->, re-draw ~54 min (owner's estimate)"
+
+[[block]]
+lane = "node1:0"
+campaign = "v6gen1"
+job = "proposed: A1 1x headline under torch 2.11 (replaces va1a)"
+exp = "X-080"
+what = "asked of the V6b specialist 00:45Z 2 Nov: identity check + node1 queue"
+state = "proposed"
+start = "2026-11-02T02:00:00Z"
+end   = "2026-11-03T13:00:00Z"
+basis = "derived: 153,760 at node1's measured ~4,400 cand/h"
+
+[[block]]
+lane = "vast:va0a"
+campaign = "v6gen1"
+job = "A0 1x headline"
+exp = "X-081"
+what = "rented Vast 4090 (Leo Go 2026-11-01), code 6260f82 / queues 2533b78, gold control 89923f2f.. matched; pulled to node1 manifest-last; verified by node1 a0 verify queue"
+state = "running"
+start = "2026-11-01T18:57:00Z"
+end   = "2026-11-04T15:00:00Z"
+basis = "measured: 12,479 lines by 00:30Z 2 Nov, ~2,250/h [d]"
+
+[[block]]
+lane = "vast:va0b"
+campaign = "v6gen1"
+job = "A0 1x deps_removed -> c1"
+exp = "X-081"
+what = "rented Vast 4090 (Leo Go 2026-11-01), code 6260f82 / queues 2533b78, gold control 89923f2f.. matched; pulled to node1 manifest-last; verified by node1 a0 verify queue"
+state = "running"
+start = "2026-11-01T18:56:00Z"
+end   = "2026-11-03T07:00:00Z"
+basis = "measured ~2,400/h on deps_removed (61,504) -> Mon ~20:40Z; c1 ~10 h at A1 c1's 15,800/h [d]"
+
+[[block]]
+lane = "vast:va0c"
+campaign = "v6gen1"
+job = "A0 1x ptr_first -> ptr_temperature"
+exp = "X-087"
+what = "rented Vast 4090 (Leo Go 2026-11-01), code 6260f82 / queues 2533b78, gold control 89923f2f.. matched; pulled to node1 manifest-last; verified by node1 a0 verify queue"
+state = "running"
+start = "2026-11-01T18:56:00Z"
+end   = "2026-11-03T19:00:00Z"
+basis = "measured ~2,560/h -> ptr_first Mon ~19:00Z, ptr_temperature +24 h [d]"
+
+[[block]]
+lane = "vast:va0d"
+campaign = "v6gen1"
+job = "A0 1x ptr_slots_min"
+exp = "X-087"
+what = "rented Vast 4090 (Leo Go 2026-11-01), code 6260f82 / queues 2533b78, gold control 89923f2f.. matched; pulled to node1 manifest-last; verified by node1 a0 verify queue"
+state = "running"
+start = "2026-11-01T18:55:00Z"
+end   = "2026-11-02T16:00:00Z"
+basis = "measured ~2,900/h on 61,504 [d]"
+
+[[block]]
+lane = "vast:va1a"
+campaign = "v6gen1"
+job = "A1 1x headline (torch 2.11; restarted 22:20Z after the batch test)"
+exp = "X-080"
+what = "code ab54e6e, queues 9ebeab5"
+state = "running"
+start = "2026-11-01T22:20:00Z"
+end   = "2026-11-04T16:30:00Z"
+basis = "measured ~2,330/h [d]; replaced by node1 if the specialist emits it"
+
+[[block]]
+lane = "vast:va1b"
+campaign = "v6gen1"
+job = "A1 1x c1"
+exp = "X-080"
+what = "code ab54e6e, queues 9ebeab5"
+state = "running"
+start = "2026-11-01T21:42:00Z"
+end   = "2026-11-02T07:00:00Z"
+basis = "measured ~15,800/h on 153,760 [d]"
+
+[[block]]
+lane = "vast:a4a8"
+campaign = "v6gen1"
+job = "A4 1x (ptr16 + tree headline), A8 1x (ptr16 + headline, c1) on 3 rentals"
+exp = "X-082 / X-084"
+what = "orch-a4a8-rent.sh: copies checkpoints from third, rents when they exist; code d13cbfb, queues 773924f"
+state = "committed"
+start = "2026-11-02T18:00:00Z"
+end   = "2026-11-05T00:00:00Z"
+basis = "derived: checkpoints at third's measured rate; ~2x the owner's node1 estimates (1,460 / 1,568 / 389 min) at rental rates"
+
+[[gap]]
+lane = "node1:0"
+start = "2026-11-03T13:00:00Z"
+why = "X-096 (~47 card-h) once signed; then the 3x reads (A1 epoch 90 ~Thu 5 Nov), X-094 main round, Hammer 3-4"
+
+[[gap]]
+lane = "ws-rtx4090:0"
+start = "2026-11-03T21:50:00Z"
+why = "after X-072: 3x read draws (the 2.11 identical-build pool) or X-094 main round"

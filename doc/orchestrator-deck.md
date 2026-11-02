@@ -1,4 +1,4 @@
-# SCMD fleet — the week ahead · 2026-11-01 (12:40Z)
+# SCMD fleet — the week ahead · 2026-11-02 (00:45Z)
 
 > *Analysis deck. Nothing here moves a `config/gates.toml` threshold, edits an `[m]` figure, or
 > emits a report. Every figure names the artifact it was reduced from.*
@@ -17,18 +17,26 @@ proposed. **Grey** = unfilled, reason on hover.
 
 **What the chart says.**
 
-- **All 6 fleet cards work** (scan 12:37Z; no reboot anywhere since third's on Sat 31 Oct). Four gen-1 arms train: A0 and A1
-  on top, A8 and A4 on third.
-  - **A1** reaches epoch 90 around Thu 5 Nov 14:30Z and **A0** around Sat 7 Nov 23:15Z.
-  - **A4** and **A8** run slower since third's reboot (1.12 and 1.17 s/step, measured 00:38Z–12:37Z). Their 1× checkpoints land
-    around **Mon 2 Nov 18:00Z** and **19:35Z**, and epoch 90 around **Mon 9 Nov** [d].
-- **node1's 1× read draws run 1.34× slower than estimated.** A1's headline draw is at 92,160 of 153,760 after 21 h. It finishes
-  around Mon 02:40Z; c1 follows around Mon 11:20Z; then A0's six draws finish around **Fri 6 Nov 15:00Z** [d, the V6b
-  specialist's estimate × 1.34].
-- **ws-rtx4090** has X-072 s2 drawing (87,033 of 160,000), then X-072 s1, which brings the flat variants to around **Wed 4 Nov
-  22:00Z** [4,048 cand/h measured]. A4/A8's 1× draws follow, to around Sat 7 Nov 07:00Z.
-- **Outlined: X-096** (your new full fine-tuning arm) is pencilled onto node1 after A0's draws, Fri 6 Nov to around Sun 8 Nov,
-  pending your signature.
+- **All 6 owned cards work, plus 6 rented Vast RTX 4090s** (maintainer's Go, 2026-11-01; $3.47/h, $54 credit at 00:37Z).
+  The four gen-1 trainings are unchanged. A1 reaches epoch 90 around Thu 5 Nov, A0 around Sat 7, A4/A8 around Mon 9 [d].
+- **The 1× read draws now run in parallel on rentals.** Ends, derived from measured rates:
+
+  | draws | ends ~ |
+  |---|---|
+  | A0 ptr_slots_min | Mon 16:00Z |
+  | A0 deps_removed→c1 | Tue 07:00Z |
+  | A0 ptr_first→ptr_temperature | Tue 19:00Z |
+  | A0 headline | Wed 15:00Z |
+  | A1 c1 | Mon 07:00Z |
+  | A1 headline | Wed 16:30Z, or ~Tue 13:00Z if node1 takes it (proposed) |
+  | A4/A8 | rent themselves Mon ~18:00–19:35Z, end ~Wed–Thu |
+
+- **The rentals are GPU-bound at their hosts' power caps (300–450 W), not CPU-bound.** Batch 32/128/160 all measured
+  ~7,200 cand/h at 441 W, so batch stays 32. Per-card rates run 1,900–3,200/h, against node1's ~4,400.
+- **ws-rtx4090** draws X-072 s2 (ends ~Mon 05:50Z), then s1 to ~Tue 21:50Z. s1 is back from the rental vx72, which drew
+  2,760/h against ws-rtx4090's 4,025/h.
+- **node1:** the X-096 R5 smoke runs, then the A1 2.10 completion re-draw (~54 min). After that it is free for the
+  proposed A1 headline (torch 2.11), then X-096 if signed.
 
 ---
 
@@ -36,39 +44,43 @@ proposed. **Grey** = unfilled, reason on hover.
 
 | # | decision | fills | cost | why it is yours |
 |---|---|---|---|---|
-| 1 | **Sign X-096's spec §4.** Base X-067 s1. GRPO on the denoiser's weights under the exact `sequential` law. Prompts are held-out rows. Read is X-093's, 881 × 160. H1 = pass@1 ≥ +0.05 with pass@160 down ≤ 0.02; H2 = sharpening with narrowing. Coverage guard on dev pass@32. Spec `b0def57`; Dropbox `scmd-x096-tree-ft-spec-2026-11-01.md`. | node1, Fri 6 → Sun 8 Nov | ~47 card-h [owner, d] + node1 CPU verify | Your hypothesis and your signature. |
-| 2 | **Where X-096's ~1 h node1 smoke goes.** Its code lands Mon–Tue, after the A1→A0 hand-off (~Mon 11:20Z). Option (a): wait for Fri. Option (b): pause A0's draw queue for 1 h mid-week; resumable by job, not within one. | node1, ~1 h | 1 h of A0 drawing | Trades read latency for X-096 latency. |
-| 3 | **node1 after X-096**: the A0/A1 3× read (epoch 90), X-094's main round, or Hammer groups 3–4 | node1 from ~Sun 8 Nov | days each | Priority between campaigns. |
-| 4 | **The [S50]/[S50b] signature** (draft `doc/v6-gates-draft-2026-10-19.toml` on gen1) | the A1/A0 1× READ (its draws end ~Mon/Fri) | — | Your signature. |
-| 5 | **Expert-iteration arm** (designed in the X-096 spec, not built) | — | not costed | Whether to build it. |
-| 6 | **third GPU0 cooling** and **node1's Memtest86+** | — | physical work / a dark night | Hardware. |
+| 1 | **Top up Vast credit** | keeps 6–9 rentals running | $54 lasts ~15 h at $3.47/h; ~$150–250 for the 1× + 3× reads | Billing. |
+| 2 | **Sign X-096's spec §4** | node1 from ~Tue 13:00Z | ~47 card-h [owner] | Your hypothesis. |
+| 3 | **Move the trainings to rented 5090s?** (measured 1.67× a 5080) | campaign ends ~Sat 7 instead of ~Wed 11 Nov [d] | ~$300 | Moves training arms mid-run. |
+| 4 | **Push the specialist's local commits** (8188ebb…ab54e6e, 7d78979, 2533b78/773924f/9ebeab5, be02268) | — | — | Your yes. |
+| 5 | The [S50]/[S50b] signature · third GPU0 cooling · node1 Memtest | — | — | Unchanged. |
 
-**Recommendation:** 1 and 4 first. For 2, (b), because one hour against a ~100 h A0 sequence costs little and keeps X-096's
-start on Friday.
+**Recommendation:** 1 tonight; the credit runs out ~Mon 15:30Z otherwise.
 
 ---
 
-## 3 · What changed since the 1 Nov 00:45Z deck
+## 3 · What changed since the 1 Nov 12:40Z deck
 
-- **X-096 SPECIFIED** in main's register (`ea25670`). You asked for a full fine-tuning arm; the V6 tree session designed it
-  (spec and prereg `b0def57` on `rl/x096-tree-ft`, unpushed; prereg unsigned). No code yet.
-- **ETAs re-derived from measured rates:**
-
-  | item | was | now |
-  |---|---|---|
-  | node1's A0 1× draws | ~Wed 4 Nov | ~Fri 6 Nov — draws run 1.34× slower than estimated |
-  | ws-rtx4090 flatvar | ~Tue 3 Nov | ~Wed 4 Nov — X-072 s1 still follows s2 |
-  | A4 epoch 90 | Sat 7 Nov | Mon 9 Nov — slower since the reboot |
-  | A8 epoch 90 | Tue 10–11 Nov | Mon 9 Nov — faster than its phase-2 estimate |
-
-- **ws-rtx4090 offload done** (08:12Z): 69 run dirs copied to node1, verified, and deleted there; 19 GB → 812 GB free.
-- No job died; the auto-relaunch watcher has fired nothing since it was armed (00:45Z).
+- **Rentals adopted.**
+  - Provisioning brings a fresh Vast 4090 to ready in ~4–5 min, moving ~80 GB as zstd-parallel rsync.
+  - An admission check and a gold control run before any draw. 2 of the first 3 hosts were bad: SSH permissions,
+    and a wedged GPU.
+  - The V6b specialist added rented-host support: `scmd.eval.admission`, `vast-4090.toml`, one card per job, and a
+    `host_term` keyed by class and build.
+- **The cross-host control is IDENTICAL.** A rented 4090 at torch 2.11 re-drew X-066 s2 (8 targets × 160) and matched
+  ws-rtx4090 on all 1,280 records. The same-build host term is measured zero on that slice.
+- **A1 is re-drawn on a 2.11 rental** (your Ok). node1's 2.10 A1 becomes the build-term measurement.
+- **INCIDENT (mine).** The va1a puller rsynced the rental's partial A1 file over node1's live 2.10 A1 file at ~22:01Z.
+  Same campaign path, two writers.
+  - Recovery through the writer's open fd captured 935 of 961 targets: the follower stopped after its first read and I
+    did not check that it was still growing.
+  - A 32-target same-host re-draw completes it and also measures node1's self-determinism for the first time.
+  - Rule now: one live writer per path.
+- **Two placements tried and dropped.** Two draw processes per GPU: OOM (one cache fills the card). A bigger batch: no
+  gain.
+- **5090 training measured:** 702 ms/step against the 5080's 1,174 (1.67×). Rented 4090: 1,092 (1.08×).
+- **X-071 read (V6 tree, report-only):** flat block-AR 0.189 vs flat diffusion 0.231 pass@32, −0.041 [−0.057, −0.026].
+- **X-096** is CODE PARTIAL (R1–R4 pass on CPU). Its R5 smoke is on node1 now; parity is ok on the card.
 
 ---
 
 ## 4 · What is not claimed
 
-- **No gen-1, X-093, X-094, flatvar or Stage B result is read here.** The pass@k slope table I sent you (tree diffusion +0.031
-  per doubling of k) is my post-hoc reduction of verified verdicts, not any campaign's read.
-- **X-096's cost and every time after now are derived**, with their basis in the schedule. The 1.34× draw slowdown is
-  measured on A1's headline draw only; whether it is node1's CPU verify contention is not established.
+- **No gen-1, X-072 or X-096 result is read here.** Every rental ETA is derived from 5–6 h of measured rates, and the
+  rates swing with the targets drawn.
+- **The A1 2.10 build-term measurement is incomplete** until its re-draw and the specialist's assembly check pass.
