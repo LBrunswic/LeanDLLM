@@ -1,4 +1,4 @@
-# SCMD fleet — the week ahead · 2026-11-02 (12:40Z)
+# SCMD fleet — the week ahead · 2026-11-02 (16:20Z)
 
 > *Analysis deck. Nothing here moves a `config/gates.toml` threshold, edits an `[m]` figure, or
 > emits a report. Every figure names the artifact it was reduced from.*
@@ -24,9 +24,7 @@ proposed. **Grey** = unfilled, reason on hover.
 - **node1** draws A1's 1× headline at torch 2.11: a 5 h prefix, then the 849-target suffix to ~Tue 11:30Z. The
   assembly into the campaign then runs on its own. After that come perf/draw-speed (a) and (b) to ~Wed 00:00Z, then
   X-096 if signed.
-- **The long pole is A0's headline on va0a**, a 300 W-capped host. It is at 45,439/153,760 and lands ~Thu–Fri. A
-  suffix split across 2–3 cards, by the method that rescued A1, is proposed to the V6b specialist and would bring it
-  to ~Tue. The other A0 jobs end between today ~14:30Z and Tue ~12:00Z.
+- **A0 1x headline is SPLIT (V6b specialist c8d5083):** va0a keeps the prefix to index 368 (~20:00Z) then stops; parts 8,7,4,2 on va0d and 6,5,3 on va0c; assembly ~Tue 01:30Z [d]. ptr_temperature deferred (lowest-priority knob).
 - **ws-rtx4090:** X-072 s2 is drawn and verified (05:43Z). s1 runs at ~3,345 cand/h to ~Wed 04:40Z, later than the
   Tue estimate.
 
@@ -36,13 +34,13 @@ proposed. **Grey** = unfilled, reason on hover.
 
 | # | decision | fills | cost | why it is yours |
 |---|---|---|---|---|
-| 1 | **Top up Vast credit** | $26 left. It runs out ~19:30Z once A4/A8's rentals start, and they need ≥$15 to start at all | ~$150 for the rest of the 1× reads; more for the 3× | Billing. |
+| 1 | **Vast credit** — topped up to $94 (thanks); covers A0 + the A4/A8 split with ~$8 spare | — | — | Billing. |
 | 2 | **Sign X-096** (spec §4; CODE READY; R1–R5 green) | node1 from ~Wed 00:00Z | ~39 card-h [owner, d] | Your hypothesis. |
 | 3 | **[S50b] bridge reference**: re-draw under bf16+cap (~4–5 h on a 4090; V6b specialist recommends) or `--no-bridge` | before any [S50b] queue | 4–5 card-h | Your ruling. |
 | 4 | **Rented 5090s for the trainings?** (1.67× a 5080, measured) | campaign ends ~Sat 7 instead of ~Wed 11 Nov [d] | ~$300 | Moves training arms mid-run. |
 | 5 | Push the local commits (specialist's branches; perf/draw-speed) · the [S50]/[S50b] signature · third GPU0 cooling · node1 Memtest | — | — | Unchanged. |
 
-**Recommendation:** 1 before 18:00Z, so the A4/A8 rentals actually start.
+**Recommendation:** 2 (X-096 signature) and 3 (the [S50b] bridge) are the open ones.
 
 ---
 
@@ -65,4 +63,4 @@ proposed. **Grey** = unfilled, reason on hover.
 
 - **No gen-1, X-072, X-096 or perf-draw result is read here.** Every rental and node1 ETA is derived from measured
   rates that swing with the targets drawn.
-- **The A0 headline split is a proposal, not placed.**
+- **A4/A8 split (8+8 parts, 5 cards) rents as their checkpoints land (~18:00Z / ~22:00Z) with Vast credit $94; the tree sampler's cross-card identity is probed before any A4 assembly.**

@@ -18,10 +18,10 @@
 # Times are UTC ISO-8601. `basis` is mandatory: measured / sibling / design estimate / derived.
 
 [meta]
-generated_at = "2026-11-02T12:40:00Z"
+generated_at = "2026-11-02T16:20:00Z"
 horizon_start = "2026-11-02T00:00:00Z"
 horizon_end   = "2026-11-11T12:00:00Z"
-now           = "2026-11-02T12:40:00Z"
+now           = "2026-11-02T16:20:00Z"
 
 [[campaign]]
 key = "treetrain"
@@ -279,13 +279,13 @@ basis = "measured: A1 draws ended 23:27Z, smoke 23:27Z ->, re-draw ~54 min (owne
 [[block]]
 lane = "vast:va0a"
 campaign = "v6gen1"
-job = "A0 1x headline"
+job = "A0 1x headline PREFIX, stops at part 2's first target (index 368), then destroyed"
 exp = "X-081"
 what = "rented Vast 4090 (Leo Go 2026-11-01), code 6260f82 / queues 2533b78, gold control 89923f2f.. matched; pulled to node1 manifest-last; verified by node1 a0 verify queue"
 state = "running"
 start = "2026-11-01T18:57:00Z"
-end   = "2026-11-06T00:00:00Z"
-basis = "measured 12:36Z 2 Nov: 45,439/153,760, avg 2,575/h, last 1,271/h (300 W) -> Thu-Fri [d]; a suffix split is proposed to the V6b specialist"
+end   = "2026-11-02T20:00:00Z"
+basis = "measured 52,479 lines at 16:15Z, ~2,000/h; stop at 58,880 [d]"
 
 [[block]]
 lane = "vast:va0b"
@@ -301,24 +301,24 @@ basis = "measured: deps_removed 46,015/61,504 at ~3,050/h -> ~17:40Z; c1 ~10 h [
 [[block]]
 lane = "vast:va0c"
 campaign = "v6gen1"
-job = "A0 1x ptr_first -> ptr_temperature"
+job = "A0 ptr_first, then A0 headline parts 6, 5, 3 (ptr_temperature deferred: lowest-priority X-087 knob)"
 exp = "X-087"
 what = "rented Vast 4090 (Leo Go 2026-11-01), code 6260f82 / queues 2533b78, gold control 89923f2f.. matched; pulled to node1 manifest-last; verified by node1 a0 verify queue"
 state = "running"
 start = "2026-11-01T18:56:00Z"
-end   = "2026-11-03T12:00:00Z"
-basis = "measured: ptr_first 48,637/61,504 at ~3,550/h -> ~16:15Z; ptr_temperature ~20 h [d]"
+end   = "2026-11-03T01:00:00Z"
+basis = "ptr_first done ~16:30Z; parts ~4.7 h each at 450 W [owner d]"
 
 [[block]]
 lane = "vast:va0d"
 campaign = "v6gen1"
-job = "A0 1x ptr_slots_min"
+job = "A0 ptr_slots_min (done 14:31Z), then A0 headline parts 8, 7, 4, 2"
 exp = "X-087"
 what = "rented Vast 4090 (Leo Go 2026-11-01), code 6260f82 / queues 2533b78, gold control 89923f2f.. matched; pulled to node1 manifest-last; verified by node1 a0 verify queue"
 state = "running"
 start = "2026-11-01T18:55:00Z"
-end   = "2026-11-02T14:30:00Z"
-basis = "measured: 54,399/61,504 at ~3,800/h [d]"
+end   = "2026-11-03T01:30:00Z"
+basis = "part8 measured ~5,000/h; ~3 h per part [d]"
 
 [[block]]
 lane = "vast:a4a8"
