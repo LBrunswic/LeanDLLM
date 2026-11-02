@@ -1,0 +1,132 @@
+<!doctype html><meta charset=utf-8><title>deck-signature</title><style>
+*{box-sizing:border-box}
+html,body{margin:0;background:#0d1117;color:#e6edf3;
+ font:16px/1.6 system-ui,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif}
+#deck{max-width:1100px;margin:0 auto;padding:20px}
+h1{font-size:26px;margin:6px 0 16px;color:#fff;letter-spacing:-.3px}
+section.level2{background:#161b22;border:1px solid #30363d;border-radius:12px;
+ margin:0 0 22px;padding:28px 36px}
+h2{font-size:23px;margin:0 0 18px;color:#fff;border-bottom:2px solid #30363d;padding-bottom:10px}
+p{margin:0 0 12px} ul,ol{margin:0 0 12px;padding-left:22px}
+code{background:#21262d;border:1px solid #30363d;border-radius:4px;padding:.05em .32em;
+ font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#ffa657}
+strong{color:#fff;font-weight:650} em{color:#c9d1d9} a{color:#58a6ff}
+table{border-collapse:collapse;width:100%;margin:10px 0 16px;font-size:13.5px}
+th,td{border:1px solid #30363d;padding:7px 10px;text-align:left;vertical-align:top}
+th{background:#21262d;color:#fff} tbody tr:nth-child(even){background:#1b2129}
+p.part{display:grid;grid-template-columns:200px 1fr;gap:16px;margin:0;padding:11px 0;
+ border-top:1px solid #262c36}
+p.part:first-of-type{border-top:none}
+p.part>.k{color:#8b949e;font-size:12px;font-weight:650;text-transform:uppercase;
+ letter-spacing:.06em;padding-top:3px}
+p.part.ask{background:#17202b;margin:0 -14px 4px;padding:14px;border-radius:8px;border-top:none}
+p.part.ask>.k{color:#79c0ff} p.part.ask>span:last-child{font-size:18px;color:#fff}
+p.part.recommendation{background:#0f2417;margin:4px -14px;padding:12px 14px;border-radius:8px;
+ border-top:none} p.part.recommendation>.k{color:#7ee787}
+p.part.notclaimed>span:last-child{color:#c9d1d9;font-style:italic}
+.banner{background:#1c2128;border-left:4px solid #d29922;border-radius:0 8px 8px 0;
+ padding:10px 16px;margin:0 0 18px;color:#c9d1d9;font-size:13.5px}
+</style><div id="deck"><div class="banner">A decision slide. It states a question, not a result: nothing here moves a <code>config/gates.toml</code> threshold, edits an <code>[m]</code> figure or emits a report, and every figure names the artifact it was reduced from.</div><section id="board--2026-10-07-b--the-decision-the-amendment-actually-asks-for" class="level1">
+<h1>Board — 2026-10-07 (b) · the decision the amendment actually asks for</h1>
+<!-- The first deck put §E, the two items the amendment holds BEFORE its signature. Both are now
+     ruled. This slide states the signature itself, which that pass omitted. -->
+
+<section id="bd-033--is-s43f-signed-as-amended-so-the-v5e-pilot-launches" class="level2">
+<h2>BD-033 — Is <code>[S43f]</code> signed as amended, so the v5e pilot launches?</h2>
+<p class="part ask"><span class="k">The ask</span><span>Do we (a) <strong>sign</strong> <code>[S43f]</code> as amended — committing the six-arm pilot, ~12 card-days — (b) <strong>sign with changes to the three proposed pins</strong>, or (c) <strong>not yet</strong>?</p>
+<p class="part came"><span class="k">Where this came from</span><span><code>[S43f]</code> was signed on 2026-10-04, before anything ran. Its own text says a change to the model or the objective re-opens it, and both changed since — by your rulings. The amendment lists every change with its evidence so the block can be re-signed. Nothing has launched: no arm started, no draw was made on any checkpoint. You have already ruled the two items the amendment held before this signature (<code>locals_dense</code> and the dynamic-vocabulary redesign both land after the pilot). This is the signature itself, which the board pass did not state.</p>
+<p class="part term"><span class="k">Terminology</span><span></p>
+<ul>
+<li><code>[S43f]</code> — the pre-registered block that authorises the pilot: arms, seeds, decision rule and stop condition, fixed before anything runs so the result cannot be read after the fact.</li>
+<li><strong>the pilot</strong> — six training runs: three <code>n_core</code> variants (none / lean_core / top100) × two seeds, ~2.0 days each, one per card across five boxes; ~12 card-days.</li>
+<li><code>n_core</code> — how many of the most common premises get a dedicated vocabulary row instead of a pointer: 0, 164 or 100. The three arms are exactly this knob.</li>
+<li><strong>the pins</strong> — three values currently set only by a program default, which the amendment proposes writing into the block so a later edit cannot move the headline silently.</li>
+<li><code>[S43e]</code> — the stage report certifying the training view: 39 measured rows, all passing. It is what "the view is green" refers to.</li>
+<li><code>draw_host</code> — which machine every sample is drawn on. It matters because two cards give different draws from the same checkpoint, so a drifting host would make arms incomparable.</li>
+<li><code>locals_dense</code> / <strong>the dynamic-vocabulary redesign</strong> — the two items of the amendment's §E, both ruled earlier today to land after this pilot rather than before it (first deck, BD-019/BD-020).</li>
+<li><code>pad_weight</code> / <code>eos_terminator</code> — how much the loss charges for the run of filler tokens after a proof ends, and whether the model gets an explicit end marker. Weight 0.1 rather than 1 stops the filler tail dominating the objective.</li>
+<li><code>sampler_steps</code> — how many denoising steps a draw takes (proposed 32). <code>sampler_temperature</code> — how much randomness each step uses (proposed 0.7); 0 would make every draw of a checkpoint identical.</li>
+<li><strong>re-signature</strong> — the block's comment header is amended, the pins are committed, the host files gain their tiers with a guard test flipped, and the supervisors start.</li>
+</ul>
+<p class="part example"><span class="k">Example</span><span>The five changes being signed over, each already ruled or measured:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>signed 2026-10-04</th>
+<th>now</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A1 geometry</td>
+<td>pilot-40M width and depth</td>
+<td><code>pilot_v5e</code>: 2 encoder + 9 decoder layers, Lt 1,024 / Ly 512 / slot 256 packed, K 128, H 1,024, V_tok 2,560 (+ <code>n_core</code> 0 / 164 / 100), <strong>47,488,513 params</strong> — your ruling of 2026-10-05</td>
+</tr>
+<tr>
+<td>A2 objective</td>
+<td>MDLM NELBO, <code>&lt;pad&gt;</code> weight 1</td>
+<td><code>eos_terminator = true</code>, <code>pad_weight = 0.1</code> — your ruling of 2026-10-07 ("We can train longer")</td>
+</tr>
+<tr>
+<td>A3 days</td>
+<td>probe pending; fallback if &gt; 2.4 d</td>
+<td><strong>~2.0 d / 100 epochs on a 5080, ~1.5 d on the 4090 [d]</strong> — under 2.4, so <code>epochs = 100</code> stands and the fallback does not fire</td>
+</tr>
+<tr>
+<td>A4 population</td>
+<td><code>test1000_population_sha = ""</code></td>
+<td><code>6d09b412…</code>, drawn FINAL on the training view (print 802 / term 198)</td>
+</tr>
+<tr>
+<td>A5 the view</td>
+<td>"the Phase B view"</td>
+<td><code>545a1e67…</code>, 161,461 train rows, <code>[S43e]</code> GREEN</td>
+</tr>
+</tbody>
+</table>
+<p>And the three pins: <code>ConfidenceSampler</code> with <code>sampler_steps = 32</code>, <code>sampler_temperature = 0.7</code>; <code>draw_host</code> = node1's RTX 4090 for every draw of every arm and checkpoint; headline draws pass <code>--n 160</code> explicitly, the default staying 64.</p>
+<p class="part options"><span class="k">Options</span><span></p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>what it does</th>
+<th>cost</th>
+<th>what it buys</th>
+<th>what it loses</th>
+<th>reversible?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>(a) signed</strong></td>
+<td>A1–A5 become the amended block, the pins land, supervisors start.</td>
+<td>~12 card-days; six cards busy ~2 days each</td>
+<td>the pilot runs; the <code>n_core</code> question gets its answer; D1–D7 and <code>locals_dense</code> get a baseline to be read against</td>
+<td>the cards are committed — a mid-flight change voids the arms that already ran</td>
+<td>the spend is not; the block is re-openable before launch only</td>
+</tr>
+<tr>
+<td><strong>(b) signed, pins changed</strong></td>
+<td>Same, with the sampler, host or draw count you name instead.</td>
+<td>same</td>
+<td>the same, with the headline fixed to values you chose rather than a program default</td>
+<td>nothing beyond (a)</td>
+<td>same</td>
+</tr>
+<tr>
+<td><strong>(c) not yet</strong></td>
+<td>Six staged cards stay idle until whatever is missing lands.</td>
+<td>the idle time</td>
+<td>whatever the held item is worth</td>
+<td>~2 days per day held, across six cards</td>
+<td>yes</td>
+</tr>
+</tbody>
+</table>
+<p class="part recommendation"><span class="k">Recommendation</span><span><strong>(a)</strong>, because every limb the block conditions on is now either ruled by you or measured: the two §E holds are ruled, A3 came in under its own fallback threshold so no clause fires, <code>[S43e]</code> is green on the view A5 names, and the decision rule, arms, seeds, stop-clause value and validity bounds are all <strong>unchanged</strong> from the 2026-10-04 signature. The one finding that would change it: any of the three pins being wrong for what you want the headline to mean — which is exactly why they are a separate option rather than folded into (a).</p>
+<p class="part notclaimed"><span class="k">Not claimed</span><span>This slide does not re-establish A1–A5; it reports them from the amendment, which carries their evidence. A3's day figures are <strong>derived</strong> from a measured 696 ms/step at the view's K mix, not measured end to end over 100 epochs. The stop clause (<code>pointer_emission_ratio_epoch16_min = 0.5</code>) has never been read at the pilot tier — the micro tier clears it by ~4k steps, and whether the 2+9 tier follows that curve is what the clause tests, so it could fire. RV-07's own 2×2 rule failed for every arm at 672 / 2,520 steps; that failure is recorded and nothing here reads it as a pass. Nobody has measured whether the pilot's results transfer to the redesigned vocabulary that BD-020 schedules after it.</p>
+</section>
+</section>
+</div>
