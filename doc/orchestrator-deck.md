@@ -1,4 +1,4 @@
-# SCMD fleet — the week ahead · 2026-11-02 (00:45Z)
+# SCMD fleet — the week ahead · 2026-11-02 (12:40Z)
 
 > *Analysis deck. Nothing here moves a `config/gates.toml` threshold, edits an `[m]` figure, or
 > emits a report. Every figure names the artifact it was reduced from.*
@@ -17,26 +17,18 @@ proposed. **Grey** = unfilled, reason on hover.
 
 **What the chart says.**
 
-- **All 6 owned cards work, plus 6 rented Vast RTX 4090s** (maintainer's Go, 2026-11-01; $3.47/h, $54 credit at 00:37Z).
-  The four gen-1 trainings are unchanged. A1 reaches epoch 90 around Thu 5 Nov, A0 around Sat 7, A4/A8 around Mon 9 [d].
-- **The 1× read draws now run in parallel on rentals.** Ends, derived from measured rates:
-
-  | draws | ends ~ |
-  |---|---|
-  | A0 ptr_slots_min | Mon 16:00Z |
-  | A0 deps_removed→c1 | Tue 07:00Z |
-  | A0 ptr_first→ptr_temperature | Tue 19:00Z |
-  | A0 headline | Wed 15:00Z |
-  | A1 c1 | Mon 07:00Z |
-  | A1 headline | Wed 16:30Z, or ~Tue 13:00Z if node1 takes it (proposed) |
-  | A4/A8 | rent themselves Mon ~18:00–19:35Z, end ~Wed–Thu |
-
-- **The rentals are GPU-bound at their hosts' power caps (300–450 W), not CPU-bound.** Batch 32/128/160 all measured
-  ~7,200 cand/h at 441 W, so batch stays 32. Per-card rates run 1,900–3,200/h, against node1's ~4,400.
-- **ws-rtx4090** draws X-072 s2 (ends ~Mon 05:50Z), then s1 to ~Tue 21:50Z. s1 is back from the rental vx72, which drew
-  2,760/h against ws-rtx4090's 4,025/h.
-- **node1:** the X-096 R5 smoke runs, then the A1 2.10 completion re-draw (~54 min). After that it is free for the
-  proposed A1 headline (torch 2.11), then X-096 if signed.
+- **All 6 fleet cards work, plus 4 rented Vast 4090s** drawing A0's 1× read. No reboot since the last deck.
+  - The trainings are on rate. Epoch 90 lands ~Thu 5 Nov for A1, ~Sat 7 for A0, ~Mon 9 for A4 and A8 [d].
+  - A4's 1× checkpoint is due ~18:00Z today, A8's ~22:00Z. Their three rentals start themselves then, credit
+    permitting.
+- **node1** draws A1's 1× headline at torch 2.11: a 5 h prefix, then the 849-target suffix to ~Tue 11:30Z. The
+  assembly into the campaign then runs on its own. After that come perf/draw-speed (a) and (b) to ~Wed 00:00Z, then
+  X-096 if signed.
+- **The long pole is A0's headline on va0a**, a 300 W-capped host. It is at 45,439/153,760 and lands ~Thu–Fri. A
+  suffix split across 2–3 cards, by the method that rescued A1, is proposed to the V6b specialist and would bring it
+  to ~Tue. The other A0 jobs end between today ~14:30Z and Tue ~12:00Z.
+- **ws-rtx4090:** X-072 s2 is drawn and verified (05:43Z). s1 runs at ~3,345 cand/h to ~Wed 04:40Z, later than the
+  Tue estimate.
 
 ---
 
@@ -44,43 +36,33 @@ proposed. **Grey** = unfilled, reason on hover.
 
 | # | decision | fills | cost | why it is yours |
 |---|---|---|---|---|
-| 1 | **Top up Vast credit** | keeps 6–9 rentals running | $54 lasts ~15 h at $3.47/h; ~$150–250 for the 1× + 3× reads | Billing. |
-| 2 | **Sign X-096's spec §4** | node1 from ~Tue 13:00Z | ~47 card-h [owner] | Your hypothesis. |
-| 3 | **Move the trainings to rented 5090s?** (measured 1.67× a 5080) | campaign ends ~Sat 7 instead of ~Wed 11 Nov [d] | ~$300 | Moves training arms mid-run. |
-| 4 | **Push the specialist's local commits** (8188ebb…ab54e6e, 7d78979, 2533b78/773924f/9ebeab5, be02268) | — | — | Your yes. |
-| 5 | The [S50]/[S50b] signature · third GPU0 cooling · node1 Memtest | — | — | Unchanged. |
+| 1 | **Top up Vast credit** | $26 left. It runs out ~19:30Z once A4/A8's rentals start, and they need ≥$15 to start at all | ~$150 for the rest of the 1× reads; more for the 3× | Billing. |
+| 2 | **Sign X-096** (spec §4; CODE READY; R1–R5 green) | node1 from ~Wed 00:00Z | ~39 card-h [owner, d] | Your hypothesis. |
+| 3 | **[S50b] bridge reference**: re-draw under bf16+cap (~4–5 h on a 4090; V6b specialist recommends) or `--no-bridge` | before any [S50b] queue | 4–5 card-h | Your ruling. |
+| 4 | **Rented 5090s for the trainings?** (1.67× a 5080, measured) | campaign ends ~Sat 7 instead of ~Wed 11 Nov [d] | ~$300 | Moves training arms mid-run. |
+| 5 | Push the local commits (specialist's branches; perf/draw-speed) · the [S50]/[S50b] signature · third GPU0 cooling · node1 Memtest | — | — | Unchanged. |
 
-**Recommendation:** 1 tonight; the credit runs out ~Mon 15:30Z otherwise.
+**Recommendation:** 1 before 18:00Z, so the A4/A8 rentals actually start.
 
 ---
 
-## 3 · What changed since the 1 Nov 12:40Z deck
+## 3 · What changed since the 2 Nov 00:45Z deck
 
-- **Rentals adopted.**
-  - Provisioning brings a fresh Vast 4090 to ready in ~4–5 min, moving ~80 GB as zstd-parallel rsync.
-  - An admission check and a gold control run before any draw. 2 of the first 3 hosts were bad: SSH permissions,
-    and a wedged GPU.
-  - The V6b specialist added rented-host support: `scmd.eval.admission`, `vast-4090.toml`, one card per job, and a
-    `host_term` keyed by class and build.
-- **The cross-host control is IDENTICAL.** A rented 4090 at torch 2.11 re-drew X-066 s2 (8 targets × 160) and matched
-  ws-rtx4090 on all 1,280 records. The same-build host term is measured zero on that slice.
-- **A1 is re-drawn on a 2.11 rental** (your Ok). node1's 2.10 A1 becomes the build-term measurement.
-- **INCIDENT (mine).** The va1a puller rsynced the rental's partial A1 file over node1's live 2.10 A1 file at ~22:01Z.
-  Same campaign path, two writers.
-  - Recovery through the writer's open fd captured 935 of 961 targets: the follower stopped after its first read and I
-    did not check that it was still growing.
-  - A 32-target same-host re-draw completes it and also measures node1's self-determinism for the first time.
-  - Rule now: one live writer per path.
-- **Two placements tried and dropped.** Two draw processes per GPU: OOM (one cache fills the card). A bigger batch: no
-  gain.
-- **5090 training measured:** 702 ms/step against the 5080's 1,174 (1.67×). Rented 4090: 1,092 (1.08×).
-- **X-071 read (V6 tree, report-only):** flat block-AR 0.189 vs flat diffusion 0.231 pass@32, −0.041 [−0.057, −0.026].
-- **X-096** is CODE PARTIAL (R1–R4 pass on CPU). Its R5 smoke is on node1 now; parity is ok on the card.
+- **A1's draws.**
+  - The 2.10 file was fully recovered and verified: 959/959 same-host overlap, every in-process figure exact.
+  - node1 at torch 2.11 matched the rental va1a 1,280/1,280, so node1 took the 2.11 headline and va1a was destroyed.
+  - A1 c1 finished on va1b (153,760 lines, sha OK), and va1b was destroyed.
+- **My second error.** I stopped node1's A1 headline after 5 h, believing it was 12 min, to slot X-096's smoke r2.
+  The 18,874 lines are kept. The suffix re-draw plus assembly costs ~4 h net instead of ~35 h.
+- **X-096:** r2 passed, all of R1–R5 green, CODE READY in main's register (`9adb353`).
+- **perf/draw-speed (Leo's rulings).** bf16 plus a step-256 cap are the default for [S50b] onward, ~6× per card [d].
+  Its node1 identity, throughput and bf16 control queues are chained behind A1's tail.
+- **X-072:** s1 is back on ws-rtx4090. The rental drew 2,760/h against ws-rtx4090's ~3,350–4,025.
 
 ---
 
 ## 4 · What is not claimed
 
-- **No gen-1, X-072 or X-096 result is read here.** Every rental ETA is derived from 5–6 h of measured rates, and the
-  rates swing with the targets drawn.
-- **The A1 2.10 build-term measurement is incomplete** until its re-draw and the specialist's assembly check pass.
+- **No gen-1, X-072, X-096 or perf-draw result is read here.** Every rental and node1 ETA is derived from measured
+  rates that swing with the targets drawn.
+- **The A0 headline split is a proposal, not placed.**
