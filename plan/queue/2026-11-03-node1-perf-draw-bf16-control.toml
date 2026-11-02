@@ -1,0 +1,44 @@
+# 2026-11-03-node1-perf-draw-bf16-control — perf/draw-speed (doc/draw-speed-2026-11-02.md), drafted by the bridge session for the orchestrator to chain.
+# launch: SCMD_HOST=node1 /home/maxbrain/miniconda3/envs/scmd/bin/python -m scmd.pm.supervisor run --queue <this> --log /data/scmd/pm/queue-log-2026-11-03-node1-perf-draw-bf16-control.jsonl
+# check:  SCMD_HOST=node1 /home/maxbrain/miniconda3/envs/scmd/bin/python -m scmd.pm.supervisor check --live --queue <this>
+schema = 2
+name = "2026-11-03-node1-perf-draw-bf16-control"
+created_at = "2026-11-02T12:00:00.000Z"
+until = "2026-11-16T00:00:00.000Z"
+host_id = "node1"
+cuda_visible_devices = ""
+
+note = """
+perf/draw-speed (b): the bf16 CONTROL that precedes any [S50b] draw (Leo's ruling 2026-11-02; amendment (19) of
+doc/v6-gates-draft-2026-10-19.toml). A1 1x (run pilot40m-v6-a1-s1-cd1x, step 248,460), mathlib x 160, --precision bf16,
+UNcapped, --record-ids (done_step recorded), torch 2.11 on node1 — read against the A1 [S50] headline at the SAME
+build (node1, scmd-t211, fp32; complete ~Tue 14:00Z), per the V6b specialist (2.10 vs 2.11 would confound precision
+with the build). Precision term: paired pass@k with CI, plus pad / <eos> / M4 counters. Cap effect: exactly from
+done_step <= 256 on these same draws. Expected ~8-10 h of node1 at the measured bf16 gain [d]; the job's
+expected_minutes is the fp32 rate's UPPER BOUND (X-043) until (a)'s rate rows exist — re-emit with the measured rate
+if (a) has run. Then the verify (CPU, beside other work).
+"""
+
+[[job]]
+id = "pd-control-bf16"
+title = "bf16 CONTROL: A1 1x headline, mathlib x 160 (961 targets), --precision bf16, UNcapped, torch 2.11 — done_step recorded"
+needs_gpu = true
+timeout_s = 282294
+expected_minutes = 1568.3
+expected_minutes_source = "/data/scmd/data/tt_v1/draws/flat_ctl/seed1/epoch100/manifest.json s_per_candidate 0.6112 (RATES l1seq, node1 ada-24g); 153760 candidates x 0.6112 s + 120 s load — UPPER BOUND: the fp32 uncapped rate; this job draws bf16 and/or capped"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-perf-draw-cc6e919"
+guard = "file_exists:/data/scmd/runs/pilot40m-v6-a1-s1-cd1x/ckpt/step_00248460.done"
+argv = ["/usr/bin/env", "PYTHONNOUSERSITE=1", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v6-a1.toml", "--set", "seed=1", "--set", "run.epochs=30", "--set", "optim.schedule_total_steps=248460", "--run", "pilot40m-v6-a1-s1-cd1x", "--step", "248460", "--population", "tests/fixtures/eval_populations_v6.json", "--population-key", "mathlib", "--release", "/data/scmd-bench/releases-v6b/v6a-2a5b22d52b99f0da", "--batch", "32", "--device", "cuda", "--stage", "S43f", "--sampler", "confidence", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "512", "--temperature", "0.7", "--early-exit", "--compact", "--shared-memory", "--oom-halve", "--record-ids", "--n", "160", "--precision", "bf16", "--out", "/data/scmd/scratch/v6/perf-draw/control-a1-bf16/draws/a1/seed1/epoch30/mathlib"]
+
+[[job]]
+id = "pd-control-verify"
+title = "verify the bf16 control (A1 verify's exact argv, frozen f9b7eae checkout)"
+needs_gpu = false
+timeout_s = 72702
+expected_minutes = 403.9
+expected_minutes_source = "node1's A1 verify job's own figure (2026-10-31-node1-v6-a1-s1-1x-verify.toml): 153,760 candidates x 0.1576 s (RATES verify, 6 REPL workers, node1) — an upper bound: aborted-free here, but bf16 may change the distinct-proof count"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-v6-read-f9b7eae"
+after = ["pd-control-bf16"]
+argv = ["/usr/bin/env", "PYTHONNOUSERSITE=1", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "-m", "scmd.eval.cli", "v5e-verify", "--release", "/data/scmd-bench/releases-v6b/v6a-2a5b22d52b99f0da", "--scmd-bench", "/home/maxbrain/scmd-bench-lead/v6-wpd", "--spec", "/home/maxbrain/scmd-bench-lead/v6-wpd/corpora/v6a.toml", "--python", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "--cap-gb", "8", "--heavy-cap-gb", "16", "--slice-cap-gb", "24", "--jobs", "6", "--packing", "heavy", "--bisect", "shared", "--bisect-arity", "16", "--citations", "on", "--draws", "/data/scmd/scratch/v6/perf-draw/control-a1-bf16/draws/a1/seed1/epoch30/mathlib", "--out", "/data/scmd/scratch/v6/perf-draw/control-a1-bf16/verdicts/a1/seed1/epoch30/mathlib.jsonl"]
