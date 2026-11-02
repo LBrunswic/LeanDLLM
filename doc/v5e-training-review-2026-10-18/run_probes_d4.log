@@ -1,0 +1,10 @@
+2026-10-18T19:28:28Z D4 none s1 train1000lm
+s43f-none-s1 ep10 [train/ema] loss 1.120188 content-CE/w 1.6845 ptr top1 0.242 slot 0.356 chance 0.008 ablate base=1.1584 target=1.1399 all=1.3285 (90.5 s)
+s43f-none-s1 ep25 [train/ema] loss 0.981334 content-CE/w 1.4776 ptr top1 0.300 slot 0.420 chance 0.008 ablate base=1.2434 target=1.1935 all=1.4745 (93.4 s)
+s43f-none-s1 ep40 [train/ema] loss 0.911963 content-CE/w 1.3779 ptr top1 0.339 slot 0.454 chance 0.008 ablate base=1.3092 target=1.2437 all=1.5884 (89.1 s)
+s43f-none-s1 ep50 [train/ema] loss 0.870970 content-CE/w 1.3124 ptr top1 0.360 slot 0.474 chance 0.008 ablate base=1.3583 target=1.2788 all=1.6806 (86.5 s)
+s43f-none-s1 ep100 [train/ema] loss 0.717739 content-CE/w 1.0904 ptr top1 0.451 slot 0.575 chance 0.008 ablate base=1.6506 target=1.5495 all=2.2491 (88.6 s)
+2026-10-18T19:36:05Z D4 nonedeep s1 train1000lm
+s43h-nonedeep-s1 ep10 [train/ema] loss 1.116437 content-CE/w 1.6734 ptr top1 0.233 slot 0.347 chance 0.008 (49.1 s)
+s43h-nonedeep-s1 ep40 [train/ema] loss 0.907703 content-CE/w 1.3659 ptr top1 0.328 slot 0.442 chance 0.008 (50.0 s)
+2026-10-18T19:37:48Z DONE-D4

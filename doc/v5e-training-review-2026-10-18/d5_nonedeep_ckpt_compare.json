@@ -1,0 +1,33 @@
+{
+ "seed1": {
+  "path": "/data/scmd/runs/s43h-nonedeep-s1/ckpt-archive/step_00040368.pt",
+  "n_tensors": 790,
+  "sha256_file": "b52e7ca2d47ee0fc",
+  "meta_git": ""
+ },
+ "seed2": {
+  "path": "/data/scmd/runs/s43h-nonedeep-s2/ckpt-archive/step_00040368.pt",
+  "n_tensors": 790,
+  "sha256_file": "8599eb0069be2b99",
+  "meta_git": ""
+ },
+ "compare": {
+  "common_tensors": 790,
+  "bitwise_equal_tensors": 158,
+  "max_abs_diff": 1.390201210975647,
+  "ema_keys_sample": [
+   "ema/dec.0.cross_att.kv.weight",
+   "ema/dec.0.cross_att.o.weight",
+   "ema/dec.0.cross_att.q.weight",
+   "ema/dec.0.ff.f1.weight",
+   "ema/dec.0.ff.f2.weight"
+  ],
+  "example_keys": [
+   "ema/dec.0.cross_att.kv.weight",
+   "ema/dec.0.cross_att.o.weight",
+   "ema/dec.0.cross_att.q.weight",
+   "ema/dec.0.ff.f1.weight",
+   "ema/dec.0.ff.f2.weight"
+  ]
+ }
+}

@@ -1,0 +1,13 @@
+2026-10-18T19:37:55Z 4draws none s1 val1000
+s43f-none-s1 ep10 [heldout/ema] loss 0.256486 content-CE/w 1.6766 ptr top1 0.213 slot 0.318 chance 0.008 (122.6 s)
+s43f-none-s1 ep50 [heldout/ema] loss 0.205669 content-CE/w 1.3464 ptr top1 0.319 slot 0.429 chance 0.008 (94.4 s)
+s43f-none-s1 ep100 [heldout/ema] loss 0.190296 content-CE/w 1.2433 ptr top1 0.367 slot 0.471 chance 0.008 (81.8 s)
+2026-10-18T19:42:58Z 4draws none s1 train1000lm
+s43f-none-s1 ep10 [train/ema] loss 1.087485 content-CE/w 1.5993 ptr top1 0.250 slot 0.362 chance 0.008 (67.3 s)
+s43f-none-s1 ep50 [train/ema] loss 0.822785 content-CE/w 1.2120 ptr top1 0.372 slot 0.482 chance 0.008 (97.7 s)
+s43f-none-s1 ep100 [train/ema] loss 0.661172 content-CE/w 0.9789 ptr top1 0.474 slot 0.585 chance 0.008 (95.0 s)
+2026-10-18T19:47:23Z 4draws none s1 train1000
+s43f-none-s1 ep10 [train/ema] loss 0.201584 content-CE/w 1.3927 ptr top1 0.303 slot 0.425 chance 0.008 (102.3 s)
+s43f-none-s1 ep50 [train/ema] loss 0.149374 content-CE/w 1.0349 ptr top1 0.448 slot 0.557 chance 0.008 (102.2 s)
+s43f-none-s1 ep100 [train/ema] loss 0.116145 content-CE/w 0.8076 ptr top1 0.544 slot 0.653 chance 0.008 (101.5 s)
+2026-10-18T19:52:35Z DONE-4DRAWS
