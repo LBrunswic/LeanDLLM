@@ -364,3 +364,141 @@ def test_the_not_measured_line_names_the_stages_row(capsys):
     assert "NOT MEASURED: eval.s43f_pass128" in capsys.readouterr().out          # [S43f]: unchanged
     for k in ("eval.s43f_x", "train.s43f_y", "eval.ambient_floor_v5e_mathlib"):
         assert S.stage_key(k, "S50") == stage_keys([{"key": k}], "S50")[0]["key"]
+
+
+# ══ the 2026-10-31 relaxation: one card per (arm, checkpoint, seed), the host term stated ═════════
+RTX4090_B = "jiaming-US-Desktop-Infinite-RS|cuda|NVIDIA GeForce RTX 4090"
+RTX5080 = "ws-rtx5080-top|cuda|NVIDIA GeForce RTX 5080"
+ARM_GATE = {**GATE, "test1000_population_sha": SHA, "draw_card_unit": "arm",
+            "host_terms": {"ada-24g": "pass@32 +0.00388 (the measured term)"}}
+
+
+def _spread():
+    """none on node1, lean_core on the borrowed 4090, top100 on a 5080 — every arm on its own card."""
+    card = {"none": NODE1, "lean_core": RTX4090_B, "top100": RTX5080}
+    return [_job(a, s, {t: 2 for t in COMP}, ident=card[a]) for s in SEEDS for a in ARMS]
+
+
+def test_arms_on_different_cards_are_valid_under_the_arm_unit_and_the_host_term_is_stated():
+    rows = _rows(_detail(_spread()), ARM_GATE)
+    assert rows["eval.s43f_draw_host"]["verdict"] == "pass", rows["eval.s43f_draw_host"]["measured"]
+    term = rows["eval.s43f_host_term"]
+    assert term["tol"] == "report-only" and term["verdict"] == "pass"
+    pairs = term["measured"]["pairs"]
+    assert term["measured"]["cross_card_pairs"] == 2 * len(SEEDS)
+    for s in SEEDS:
+        same_class = pairs[f"lean_core vs none @ epoch100.seed{s}"]
+        assert same_class.startswith("two cards, one class ada-24g") and same_class.endswith("(the measured term)")
+        cross = pairs[f"top100 vs none @ epoch100.seed{s}"]
+        assert cross.startswith("two classes blackwell-16g / ada-24g") and cross.endswith("UNMEASURED")
+
+
+def test_the_same_campaign_is_a_split_under_the_group_unit_and_its_rows_are_unchanged():
+    """`draw_card_unit` absent ([S43f]/[S43h]) is the old rule, and no host-term row appears."""
+    rows = _rows(_detail(_spread()))
+    assert rows["eval.s43f_draw_host"]["verdict"] == "fail" and "eval.s43f_host_term" not in rows
+    assert _rows(_detail(_spread()), {**ARM_GATE, "draw_card_unit": "group"})["eval.s43f_draw_host"]["verdict"] == "fail"
+
+
+def test_one_arm_split_over_two_cards_is_refused_under_the_arm_unit():
+    """GAP-M7-008's case: an ablation is read against its arm's own draws, so it is that arm's card."""
+    jobs = _spread()
+    per = {t: ["rejected"] * 64 for t in NAMES}
+    man = {"checkpoint": {"step": None, "epochs_completed": 100, "run_epochs": 100}}
+    jobs.append(S.Job("none", SEEDS[0], 100, 100, RTX4090_B, SHA, per, ablation="deps_removed", manifest=man))
+    row = _rows(_detail(jobs), ARM_GATE)["eval.s43f_draw_host"]
+    assert row["verdict"] == "fail"
+    assert row["measured"]["split"] == {f"none.epoch100.seed{SEEDS[0]}": sorted([NODE1, RTX4090_B])}
+
+
+def test_an_unknown_card_unit_is_refused_and_a_card_is_classed_by_its_name():
+    with pytest.raises(S.ScoreError, match="draw_card_unit"):
+        _rows(_detail(_spread()), {**ARM_GATE, "draw_card_unit": "card"})
+    assert S.card_class(NODE1) == S.card_class(RTX4090_B) == "ada-24g"
+    assert S.card_class(RTX5080) == "blackwell-16g"
+    assert S.card_class("hyperlolipop|cuda|NVIDIA GeForce RTX 4090 Laptop GPU") == "ada-laptop-16g"
+    assert S.card_class("h|cuda|Tesla T4").startswith("unclassified")
+
+
+# ══ the 2026-11-01 ruling: rented RTX 4090s admitted by role, one card per draw JOB ═══════════════
+RENTED_A, RENTED_B = "ab9b497d08eb", "c0ffee12ab34"
+
+
+def _rented_ident(host, *, tflops=154.3, rec_host=None, torch_v="2.11.0+cu128"):
+    card = "NVIDIA GeForce RTX 4090"
+    return {"host": host, "device": "cuda", "card": card, "torch": torch_v, "host_config": "vast-4090",
+            "host_role": "rented-gpu",
+            "admission": {"format": "admission/1", "idle": True, "gemm_tflops": tflops, "card": card,
+                          "host": rec_host or host, "boot_id": "b"}}
+
+
+def _job_on(arm, ident, *, ablation=None, seed=None):
+    per = {t: ["accepted"] * 2 + ["rejected"] * 62 for t in COMP} | {t: ["rejected"] * 64 for t in FLOOR}
+    man = {"checkpoint": {"step": None, "epochs_completed": 100, "run_epochs": 100}}
+    ident_s = NODE1
+    if ident is not None:
+        man["identity"] = ident
+        ident_s = f"{ident['host']}|cuda|{ident['card']}"
+    return S.Job(arm, seed or SEEDS[0], 100, 100, ident_s, SHA, per, ablation=ablation, manifest=man)
+
+
+JOB_GATE = {**ARM_GATE, "draw_card_unit": "job", "draw_admission_tflops_min": 120.0,
+            "draw_hosts": [*GATE["draw_hosts"], "role:rented-gpu"]}
+
+
+def _rented_campaign(**over):
+    jobs = []
+    for s in SEEDS:
+        jobs.append(_job_on("none", {"host": "node1", "device": "cuda:0", "card": "NVIDIA GeForce RTX 4090",
+                                     "torch": "2.10.0+cu128"}, seed=s))
+        jobs.append(_job_on("lean_core", over.get("lean_core", _rented_ident(RENTED_A)), seed=s))
+        jobs.append(_job_on("top100", _rented_ident(RENTED_B), seed=s))
+    jobs.append(_job_on("none", _rented_ident(RENTED_B), ablation="deps_removed"))
+    return jobs
+
+
+def test_rented_cards_admitted_by_role_and_one_card_per_job_read_valid_with_every_pair_stated():
+    rows = _rows(_detail(_rented_campaign()), JOB_GATE)
+    assert rows["eval.s43f_draw_host"]["verdict"] == "pass", rows["eval.s43f_draw_host"]["measured"]
+    pairs = rows["eval.s43f_host_term"]["measured"]["pairs"]
+    s0 = SEEDS[0]
+    rented = pairs[f"lean_core vs none @ epoch100.seed{s0}"]
+    assert rented.startswith("two cards, one class ada-24g") and "torch 2.11.0+cu128 / 2.10.0+cu128" in rented
+    assert rented.endswith("(the measured term)")
+    # under "job" an ablation is its own side, read against its arm — on another card here
+    abl = pairs[f"none+deps_removed vs none @ epoch100.seed{s0}"]
+    assert abl.startswith("two cards, one class ada-24g")
+
+
+def test_a_rented_draw_without_a_passing_admission_record_is_outside():
+    for bad in (_rented_ident(RENTED_A, tflops=100.0),                 # below the bar
+                _rented_ident(RENTED_A, rec_host="someone-else")):     # a record from another container
+        row = _rows(_detail(_rented_campaign(lean_core=bad)), JOB_GATE)["eval.s43f_draw_host"]
+        assert row["verdict"] == "fail" and row["measured"]["outside"], bad
+    # and a stanza that names no role admits no rented card at all
+    no_role = {**JOB_GATE, "draw_hosts": [h for h in GATE["draw_hosts"] if not h.startswith("role:")]}
+    assert _rows(_detail(_rented_campaign()), no_role)["eval.s43f_draw_host"]["verdict"] == "fail"
+
+
+def test_a_same_build_pair_reads_its_build_term_and_a_cross_build_pair_the_class_term():
+    """2026-11-01: two 4090s at torch 2.11.0+cu128 drew identically (1,280 of 1,280), so the term is
+    keyed by class AND build when both sides share it; node1's torch 2.10 pair keeps the class term."""
+    gate = {**JOB_GATE, "host_terms": {"ada-24g": "pass@32 +0.00388 (class)",
+                                       "ada-24g|2.11.0+cu128": "ZERO measured (build)"}}
+    pairs = _rows(_detail(_rented_campaign()), gate)["eval.s43f_host_term"]["measured"]["pairs"]
+    s0 = SEEDS[0]
+    assert pairs[f"top100 vs none @ epoch100.seed{s0}"].endswith("(class)")            # 2.11 vs node1's 2.10
+    assert pairs[f"none+deps_removed vs none @ epoch100.seed{s0}"].endswith("(class)")  # likewise
+    jobs = _rented_campaign()
+    same = [j for j in jobs if j.label in ("lean_core", "top100") and j.seed == s0]
+    rows = _rows(_detail(jobs), gate)
+    # lean_core and top100 are both rentals at 2.11, but each is read against none (node1, 2.10)
+    assert all(not v.endswith("(build)") for v in rows["eval.s43f_host_term"]["measured"]["pairs"].values())
+    # put the control on a 2.11 rental too, and every rented pair reads the measured build term
+    for j in jobs:
+        if j.label == "none" and j.ablation is None:
+            j.manifest["identity"] = _rented_ident("deadbeef0001")
+            j.identity = f"deadbeef0001|cuda|NVIDIA GeForce RTX 4090"
+    pairs = _rows(_detail(jobs), gate)["eval.s43f_host_term"]["measured"]["pairs"]
+    assert pairs[f"lean_core vs none @ epoch100.seed{s0}"].endswith("ZERO measured (build)")
+    assert same

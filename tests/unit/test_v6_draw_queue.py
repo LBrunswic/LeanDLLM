@@ -11,6 +11,7 @@ an unbuilt view, an unknown stage).
 from __future__ import annotations
 
 import json
+import re
 import sys
 import tomllib
 from pathlib import Path
@@ -399,23 +400,151 @@ def test_a_host_with_16_gb_or_less_is_refused(tmp_path, monkeypatch):
         _run(tmp_path)
 
 
-def test_a_group_already_drawn_on_another_card_is_refused(tmp_path):
-    camp = tmp_path / "camp"
-    d = camp / "draws" / "a1" / "seed1" / f"epoch{S.e3}" / "mathlib"
+def _draft_with_unit(tmp_path: Path, unit: str) -> Path:
+    """The draft with its `draw_card_unit` set to `unit` ("group": the pre-2026-10-31 rule; "arm": the
+    2026-10-31 one; the committed draft says "job", the 2026-11-01 ruling)."""
+    text = DRAFT.read_text("utf-8")
+    text, n = re.subn(r'(?m)^draw_card_unit = "[a-z]+"', f'draw_card_unit = "{unit}"', text)
+    assert n == 2
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    p = tmp_path / f"draft-{unit}.toml"
+    p.write_text(text, "utf-8")
+    return p
+
+
+def _drawn_elsewhere(tmp_path: Path, arm: str, endpoint_epoch: int | None = None) -> Path:
+    d = tmp_path / "camp" / "draws" / arm / "seed1" / f"epoch{endpoint_epoch or S.e3}" / "mathlib"
     d.mkdir(parents=True)
     (d / "manifest.json").write_text(json.dumps(
         {"draw_identity": "jiaming-US-Desktop-Infinite-RS|cuda|NVIDIA GeForce RTX 4090"}), "utf-8")
-    with pytest.raises(SystemExit, match="GAP-M7-008"):
-        _run(tmp_path)
+    return d
 
 
-def test_a_group_already_queued_for_another_card_is_refused(tmp_path):
-    _g, _c, out = _run(tmp_path)
-    for p in out.glob("*.toml"):
-        p.write_text(p.read_text("utf-8").replace('host_id = "node1"', 'host_id = "ws-rtx5080-top"'), "utf-8")
-    cfg = _cfg(tmp_path, "a1", "pilot40m-v6-a1.toml")
+def test_the_committed_draft_s_unit_is_one_card_per_job():
+    """The maintainer, 2026-11-01: gen-1 draws on rented RTX 4090s, one card per draw job."""
+    for stage in ("S50", "S50b"):
+        t = tomllib.loads(DRAFT.read_text("utf-8"))[stage]["thresholds"]
+        assert t["draw_card_unit"] == "job" and "role:rented-gpu" in t["draw_hosts"]
+        assert t["draw_admission_tflops_min"] == 120.0
+
+
+def test_under_the_job_unit_other_jobs_of_the_same_arm_may_sit_on_other_cards(tmp_path):
+    """a0's 3x mathlib headline drawn on ws-rtx4090 does not hold a0's OTHER jobs to that card; the
+    already-drawn job itself is refused (written once: a re-draw elsewhere is a new sample)."""
+    _drawn_elsewhere(tmp_path, "a1")
+    gpu, _cpu, _out = _run(tmp_path / "x")                       # another arm elsewhere: fine
+    assert "ONE JOB per card" in gpu["note"]
+    _drawn_elsewhere(tmp_path / "y", "a0")
+    with pytest.raises(SystemExit, match="already drawn"):
+        _run(tmp_path / "y")
+
+
+def test_under_the_arm_unit_another_arm_on_another_card_is_allowed(tmp_path):
+    """2026-10-31 (under the 2026-09-23 ruling): one card per (arm, checkpoint, seed)."""
+    _drawn_elsewhere(tmp_path, "a1")
+    gpu, _cpu, _out = _run(tmp_path, "--gates", str(_draft_with_unit(tmp_path, "arm")))
+    assert "other arms may be drawn on other cards" in gpu["note"]
+
+
+def test_under_the_arm_unit_the_same_arm_on_another_card_is_refused(tmp_path):
+    _drawn_elsewhere(tmp_path, "a0")
+    with pytest.raises(SystemExit, match="GAP-M7-008.*of one arm"):
+        _run(tmp_path, "--gates", str(_draft_with_unit(tmp_path, "arm")))
+
+
+def test_under_the_group_unit_another_arm_on_another_card_is_refused(tmp_path):
+    """`draw_card_unit = "group"` (absent: every stanza before 2026-10-31) keeps the old rule."""
+    _drawn_elsewhere(tmp_path, "a1")
     with pytest.raises(SystemExit, match="GAP-M7-008"):
-        _run(tmp_path, config=cfg, run="v6-a1-s1", out=out)
+        _run(tmp_path, "--gates", str(_draft_with_unit(tmp_path, "group")))
+
+
+def test_a_group_already_queued_for_another_card_is_refused_by_unit(tmp_path):
+    for unit, refused in (("job", False), ("arm", False), ("group", True)):
+        t = tmp_path / unit
+        gates = str(_draft_with_unit(t, unit))
+        _g, _c, out = _run(t, "--gates", gates)
+        for f in out.glob("*.toml"):
+            f.write_text(f.read_text("utf-8").replace('host_id = "node1"', 'host_id = "ws-rtx5080-top"'), "utf-8")
+        cfg = _cfg(t, "a1", "pilot40m-v6-a1.toml")
+        if refused:
+            with pytest.raises(SystemExit, match="GAP-M7-008"):
+                _run(t, "--gates", gates, config=cfg, run="v6-a1-s1", out=out)
+        else:
+            _run(t, "--gates", gates, config=cfg, run="v6-a1-s1", out=out)
+
+
+def test_split_jobs_writes_one_draws_file_per_gpu_job_only_under_the_job_unit(tmp_path):
+    paths = DQ.main(["--config", str(_cfg(tmp_path, "a0", "pilot40m-v6-none.toml")), "--run", "v6-a0-s1",
+                     "--endpoint", "1x", "--host", "node1", "--release", "/rel/v6a", "--scmd-bench", "/bench",
+                     "--spec", "/bench/corpora/v6a.toml", "--campaign", str(tmp_path / "camp"), "--gates",
+                     str(DRAFT), "--stage", "S50", "--draw-stage", "S43f", "--cwd", str(REPO), "--out-dir",
+                     str(tmp_path / "q"), "--created-at", "2026-11-01T12:00:00.000Z", "--until",
+                     "2026-11-20T00:00:00.000Z", "--no-bridge", "--split-jobs", "--draws-only"])
+    qs = [tomllib.loads(Path(p).read_text("utf-8")) for p in paths]
+    assert len(qs) >= 2 and all(len(q["job"]) == 1 and q["job"][0]["needs_gpu"] for q in qs)
+    assert all(Path(p).name.endswith(f"-draws-{q['job'][0]['id']}.toml") for p, q in zip(paths, qs))
+    with pytest.raises(SystemExit, match="only draw_card_unit = 'job'"):
+        _run(tmp_path / "arm", "--split-jobs", "--gates", str(_draft_with_unit(tmp_path / "arm", "arm")))
+
+
+def test_a_rented_card_is_emitted_by_role_with_its_host_config_named_in_every_job(tmp_path):
+    """`vast-4090` is an ephemeral host config (role rented-gpu), not a fleet card: admitted because
+    both the draft and the signed [S43f] name `role:rented-gpu`. Its jobs carry SCMD_HOST, and it
+    needs its checkout and interpreter named (no fleet entry knows them)."""
+    base = ["--config", str(_cfg(tmp_path, "a0", "pilot40m-v6-none.toml")), "--run", "v6-a0-s1", "--endpoint",
+            "1x", "--host", "vast-4090", "--release", "/data/scmd-bench/releases-v6b/x", "--scmd-bench", "/b",
+            "--spec", "/b/s.toml", "--campaign", "/data/scmd/data/s50_v1", "--gates", str(DRAFT), "--stage",
+            "S50", "--draw-stage", "S43f", "--out-dir", str(tmp_path / "q"), "--created-at",
+            "2026-11-01T12:00:00.000Z", "--until", "2026-11-20T00:00:00.000Z", "--no-bridge", "--draws-only"]
+    with pytest.raises(SystemExit, match="rented card"):
+        DQ.main(base)
+    paths = DQ.main(base + ["--cwd", "/workspace/draw", "--python", "/usr/bin/python"])
+    q = tomllib.loads(Path(paths[0]).read_text("utf-8"))
+    assert q["host_id"] == "vast-4090"
+    for j in q["job"]:
+        assert "SCMD_HOST=vast-4090" in j["argv"] and j["cwd"] == "/workspace/draw"
+        assert j["argv"][j["argv"].index("SCMD_HOST=vast-4090") + 1] == "/usr/bin/python"
+    assert "role:rented-gpu|cuda|NVIDIA GeForce RTX 4090" in q["note"]
+    # without the role in the scored stanza the scorer would leave it UNREAD: refused at emission
+    no_role = [str(_no_role_draft(tmp_path)) if x == str(DRAFT) else x for x in base]
+    with pytest.raises(SystemExit, match="draw_hosts"):
+        DQ.main(no_role + ["--cwd", "/workspace/draw", "--python", "/usr/bin/python", "--out-dir",
+                           str(tmp_path / "q3")])
+
+
+def _no_role_draft(tmp_path: Path) -> Path:
+    text = DRAFT.read_text("utf-8").replace(', "role:rented-gpu"]', "]")
+    p = tmp_path / "draft-norole.toml"
+    p.write_text(text, "utf-8")
+    return p
+
+
+def test_batch_overrides_every_draw_job_and_is_recorded_as_a_performance_knob(tmp_path):
+    """The maintainer, 2026-11-01: a bigger draw batch is fine. `batch` is in the scorer's
+    SAMPLER_PERF_KNOBS, so arms may differ in it; the note says the draws (not their distribution) move."""
+    from scmd.eval.v5e_score import SAMPLER_PERF_KNOBS
+
+    assert "batch" in SAMPLER_PERF_KNOBS
+    gpu, _cpu, _out = _run(tmp_path, "--batch", "160", endpoint="1x")
+    draws = [j for j in gpu["job"] if "v5e-draw" in j["argv"]]
+    assert draws and all(_flag(j["argv"], "--batch") == "160" for j in draws)
+    assert "BATCH 160" in gpu["note"] and "performance knob" in gpu["note"]
+    gpu32, _c, _o = _run(tmp_path / "default", endpoint="1x")
+    assert all(_flag(j["argv"], "--batch") == "32" for j in gpu32["job"] if "v5e-draw" in j["argv"])
+    assert "BATCH" not in gpu32["note"]
+
+
+def test_a_remote_checkout_gets_paths_relative_to_it_never_this_machine_s(tmp_path):
+    """--cwd naming another machine's frozen checkout (absent here): the config, population and
+    gates come from THIS checkout for validation, and the argv names them relative to the job's cwd."""
+    remote = "/nonexistent/remote/LeanDLLM-frozen"
+    gpu, _cpu, _out = _run(tmp_path, "--cwd", remote,
+                           config=REPO / "configs" / "pilot40m-v6-none.toml", endpoint="1x", run="v6-a0-s1")
+    argvs = [a for j in gpu["job"] for a in j["argv"]]
+    assert all(j["cwd"] == remote for j in gpu["job"])
+    assert not [a for a in argvs if a.startswith(str(REPO))], "a local path leaked into a remote job"
+    assert "configs/pilot40m-v6-none.toml" in argvs and "tests/fixtures/eval_populations_v6.json" in argvs
 
 
 def test_the_3x_default_stage_is_s50b_and_an_absent_stanza_is_refused(tmp_path):

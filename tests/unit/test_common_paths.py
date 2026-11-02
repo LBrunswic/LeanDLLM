@@ -222,16 +222,20 @@ def test_a_gpu_host_is_node1_or_a_borrowed_card_never_a_dev_host(monkeypatch, re
     `--force-local-gpu`, while the laptop (thermal reboots) and a rented VM (no claim) still do.
     Every committed host file must carry a role the predicate classifies: a typo'd role fails
     closed, and a card that silently lost its GPU permission would surface at its first launch.
+    `rented-gpu` (the maintainer, 2026-11-01: gen-1 draws on rented RTX 4090s) is a GPU host; what
+    admits it to DRAW is its admission record (`v5e_cli.role_admission`), not this predicate. A GCP VM
+    keeps role `dev` and stays refused.
     """
     monkeypatch.delenv(paths.ENV_CONFIG_DIR, raising=False)
     roles = {f.stem: paths.load_host_config(f.stem).role
              for f in (repo / "config" / "hosts").glob("*.toml")}
-    unclassified = {h: r for h, r in roles.items() if r not in ("train", "borrowed-gpu", "dev")}
+    unclassified = {h: r for h, r in roles.items() if r not in ("train", "borrowed-gpu", "rented-gpu", "dev")}
     assert not unclassified, f"roles is_gpu_host() does not classify: {unclassified}"
     assert paths.load_host_config("node1").is_gpu_host()
     assert paths.load_host_config("jiaming-US-Desktop-Infinite-RS").is_gpu_host()
     assert not paths.load_host_config("hyperlolipop").is_gpu_host()
     assert not paths.load_host_config("gcp-l4").is_gpu_host()
+    assert paths.load_host_config("vast-4090").is_gpu_host() and roles["vast-4090"] == "rented-gpu"
 
 
 def test_no_driver_gates_cuda_on_the_host_name(repo):

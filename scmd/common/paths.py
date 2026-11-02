@@ -301,7 +301,7 @@ class HostConfig:
     """The resolved, validated view of one host. Frozen — nothing mutates it after load."""
 
     name: str
-    role: str                        # "train" | "borrowed-gpu" | "dev"
+    role: str                        # "train" | "borrowed-gpu" | "rented-gpu" | "dev"
     source: Path                     # which TOML this came from; goes into every report
     data_root: Path
     lean: LeanConfig
@@ -362,8 +362,13 @@ class HostConfig:
 
         It decides where a job may RUN, not what its number may CLAIM: throughput, MFU and peak
         VRAM stay `gpu24`, node1-only. Where a sampled number may be compared is `doc/fleet.md` §3.
+
+        `rented-gpu` (the maintainer, 2026-11-01: gen-1 draws on rented RTX 4090s): an EPHEMERAL card
+        (`[host].ephemeral`, never in config/fleet.toml) selected by `SCMD_HOST`, since its hostname
+        is a container id nobody can list in advance. v5e-draw admits it only with a passing
+        admission record from the same boot (`scmd.eval.admission`).
         """
-        return self.role in ("train", "borrowed-gpu")
+        return self.role in ("train", "borrowed-gpu", "rented-gpu")
 
 
 def _as_path(v: Any, base: Path) -> Path:

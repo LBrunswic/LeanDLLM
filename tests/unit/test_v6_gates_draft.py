@@ -480,7 +480,8 @@ def _draft_campaign(tmp_path, *, ref_sampler="l1seq/steps=512/T=0.7", ref_a1_off
     if decision_stratum is not None:
         text, n_sub = re.subn(r'(?m)^decision_stratum = "all"', f'decision_stratum = "{decision_stratum}"', text)
         assert n_sub == len(STAGES)
-    text = text.replace('draw_hosts = ["node1"]', 'draw_hosts = ["h"]')
+    text, n_sub = re.subn(r'(?m)^draw_hosts = \[[^\]]*\]', 'draw_hosts = ["h"]', text)
+    assert n_sub == len(STAGES)
     gates.write_text(text, encoding="utf-8")
     # the carried mathlib entry: t000..t029 statement-identical, t030..t039 changed
     carry = [{"key": t, "stmt_identical": i < 30, "decl_uid_matched": i < 25} for i, t in enumerate(names)]

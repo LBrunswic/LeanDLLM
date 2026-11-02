@@ -1,0 +1,41 @@
+# vast-4090 — a RENTED RTX 4090 (Vast.ai), for gen-1 DRAWS only. The maintainer, 2026-11-01 ("Go"):
+# offload the v6b reads to rented 4090s that pass the admission gate.
+#
+# EPHEMERAL, NOT A FLEET CARD (as `gcp-*.toml`): a rental exists between the orchestrator renting it and
+# destroying it, so config/fleet.toml does not list it. Its hostname is a container id nobody can list
+# in advance, so this file is selected by `SCMD_HOST=vast-4090` (every queue job names it) and admitted
+# to draw by ROLE: `draw_hosts` carries `role:rented-gpu` ([S43f], the [S50]/[S50b] draft), and
+# v5e-draw refuses CUDA here without a passing admission record from the same boot and card
+# (`python -m scmd.eval.admission`: idle, a 15-s bf16 8192^3 GEMM >= draw_admission_tflops_min).
+#
+# The layout mirrors node1's (/data/scmd, /data/scmd-bench/...), so a queue's paths are node1's. What a
+# draw reads must be on the box WHOLE: the v6b release's top-level tables, relations/, text/ (renders,
+# rows, src and ALL of modules/ — a draw reads the module of every target it decodes) and
+# dag/{tag,f0-f4,lvl,strs}; the view; a tree arm's sidecar; the checkpoints. Prove it with the gold
+# control (`v5e-draw --gold` for the slice) byte-identical to node1's before any GPU time.
+#
+# NO CLAIM: nothing measured here is an [m] figure, a throughput, MFU or VRAM row (`gpu24` is node1's);
+# its draws carry a stated host term in the read (v5e-score's host_term row).
+[host]
+name = "vast-4090"
+role = "rented-gpu"
+ephemeral = true       # rented and destroyed by the orchestrator — not a fleet card
+ram_gb = 48            # the floor the rental filter asks for: the gold control peaks ~20 GB, a draw > 16 GB (V10-g01)
+
+[paths]
+data_root = "/data/scmd"
+
+[lean]
+enabled = false
+
+[gpu]
+index = 0
+name = "NVIDIA GeForce RTX 4090"
+vram_gb = 24
+tiers_allowed = []     # draws only: no training run is placed on a rented card
+lock_path = "/data/scmd/locks/gpu0.lock"
+intruder_poll_s = 60
+
+[dashboard]
+bind = "127.0.0.1"
+port = 8788
