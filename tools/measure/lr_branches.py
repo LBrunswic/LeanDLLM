@@ -104,6 +104,22 @@ def step_update_norm(named: Sequence[tuple[str, Any]], prev: Sequence[Any]) -> f
     return tot ** 0.5
 
 
+def branch_eval_spec(spec: Any, *, limit: int, draws: int) -> Any:
+    """The design a branch scores on: the RUN'S OWN `eval_spec`, with only `limit`/`draws`
+    pilot-adjusted and `enabled` forced true. Module level and NOT built inline in `main()` so it
+    is testable without a GPU: this exact spot used to build `EvalSpec(enabled=True, every_steps=1,
+    limit=.., draws=.., micro_batch=args.micro_batch)` FRESH, feeding `args.micro_batch` — a flag
+    that means "the TRAINING micro-batch, accumulation absorbs the split" — into the field that
+    also drives the held-out design's CHUNKING. A 16-micro-batch training config (`pilot40m-tuned`)
+    scored against a design built with `micro_batch=16` instead of the run's own `[eval].micro_batch`
+    (32, the `EvalSpec` default), so `design_sha` never matched the run's in-loop curve
+    (0b40dca2… vs 1db264d1… at limit=2048/draws=2/epoch=0/run_seed=0 — everything else was already
+    right; confirmed by recomputing `heldout_design()` at both `micro_batch` values). `dataclasses`
+    `.replace` keeps every OTHER field of `spec.eval_spec` (`micro_batch`, `limit_seed`,
+    `at_step_zero`) and overrides only what a branch pass is actually meant to control."""
+    return dataclasses.replace(spec.eval_spec, enabled=True, every_steps=1, limit=limit, draws=draws)
+
+
 class ConstantLr:
     """The one schedule a branch uses: `lr(step)` is constant. `shape`/`decay_start` exist because
     `Trainer.run_step` reads them (only when a cooldown beta2 is configured, never here)."""
@@ -128,7 +144,6 @@ def main() -> int:
     from scmd.model.scmd import compile_model as compile_model_fn
     from scmd.train import ckpt as ckpt_mod
     from scmd.train.ema import Ema
-    from scmd.train.evalspec import EvalSpec
     from scmd.train.loop import IndexStream, Trainer, TrainingDiverged, build_optimizer
     from scmd.train.run import RunPaths, RunSpec, ShardSource, _build_evaluator
 
@@ -198,8 +213,7 @@ def main() -> int:
 
     src = ShardSource.from_host(cfg, spec, device=args.device, k_choices=spec.train_k_choices)
     universe = getattr(src, "universe", None)
-    eval_spec = EvalSpec(enabled=True, every_steps=1, limit=args.eval_limit,
-                         draws=args.eval_draws, micro_batch=args.micro_batch)
+    eval_spec = branch_eval_spec(spec, limit=args.eval_limit, draws=args.eval_draws)
     evaluator = _build_evaluator(dataclasses.replace(spec, eval_spec=eval_spec), cfg, src,
                                  args.device)
 

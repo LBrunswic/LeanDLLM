@@ -28,6 +28,41 @@ def test_a_finished_branch_is_complete_and_a_missing_one_is_absent(tmp_path):
     assert lrb.branch_state(tmp_path, 1.0, 1) == "absent"
 
 
+def test_branch_eval_spec_inherits_the_runs_own_micro_batch_not_the_cli_training_flag():
+    """The regression this is written against: `EvalSpec(..., micro_batch=args.micro_batch)`
+
+    built a FRESH design keyed on the CLI's training-side `--micro-batch` (16, for
+    `pilot40m-tuned.toml`'s accumulation split) instead of the run's own `[eval].micro_batch`
+    (32, the `EvalSpec` default). `design_sha` folds in chunking, so a branch scored this way
+    could never match the run's own in-loop curve — found live on 2026-09-20 when a P17 Phase-2
+    branch's `design_sha` (0b40dca2…) disagreed with `s37-tuned-pilot`'s in-loop design
+    (1db264d1…) at otherwise-identical `limit`/`draws`/`epoch`/`run_seed`.
+
+    `branch_eval_spec`'s signature has no `micro_batch` parameter at all — the regression class,
+    not just this instance of it, is closed by construction. What survives is exercised here:
+    every OTHER field of `spec.eval_spec` (a value this test sets far from any real config's, so a
+    silent fallback to a default would fail loudly) passes through untouched, and only `enabled`,
+    `every_steps`, `limit`, `draws` move.
+    """
+    from scmd.train.evalspec import EvalSpec
+
+    class FakeSpec:
+        eval_spec = EvalSpec(enabled=False, every_steps=999, limit=1, draws=1,
+                             limit_seed=7777, micro_batch=32, at_step_zero=False)
+
+    got = lrb.branch_eval_spec(FakeSpec(), limit=2048, draws=2)
+    assert got.enabled is True
+    assert got.every_steps == 1
+    assert got.limit == 2048
+    assert got.draws == 2
+    # the fields a branch pass must NOT move, because moving them is exactly last time's bug
+    assert got.micro_batch == 32
+    assert got.limit_seed == 7777
+    assert got.at_step_zero is False
+    assert "micro_batch" not in lrb.branch_eval_spec.__code__.co_varnames[
+        :lrb.branch_eval_spec.__code__.co_argcount]
+
+
 def test_a_diverged_branch_is_its_own_state_not_complete_and_not_absent(tmp_path):
     """It must not be re-run by default (divergence is deterministic in the seed, so the re-run
     reproduces it and costs the same GPU time twice) and must not read as a clean branch either."""
