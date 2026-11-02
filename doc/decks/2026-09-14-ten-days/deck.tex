@@ -1,0 +1,735 @@
+% Ten days of results on node1 (2026-09-04 .. 2026-09-14) — review deck
+% Build: cd doc/decks/2026-09-14-ten-days && latexmk -pdf deck.tex   (or pdflatex twice)
+% Numbers: committed reports where they exist; otherwise the named doc/commit; round-only numbers
+% re-derive with derive_round_numbers.py -> numbers.json. NOT EVIDENCE: reports/ is.
+\documentclass[10pt,aspectratio=169]{beamer}
+\usetheme[progressbar=frametitle,numbering=fraction]{metropolis}
+\usepackage[T1]{fontenc}
+\usepackage{booktabs}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.16,every axis/.append style={yticklabel style={/pgf/number format/fixed,/pgf/number format/precision=2}}}
+\usepackage{xcolor}
+\definecolor{good}{HTML}{1B7F3B}
+\definecolor{bad}{HTML}{B22222}
+\definecolor{meh}{HTML}{8A6D00}
+\newcommand{\good}[1]{\textcolor{good}{\textbf{#1}}}
+\newcommand{\bad}[1]{\textcolor{bad}{\textbf{#1}}}
+\newcommand{\meh}[1]{\textcolor{meh}{\textbf{#1}}}
+\newcommand{\src}[1]{\par\vfill{\raggedright\sloppy\scriptsize\color{gray}Source: #1\par}}
+\newcommand{\take}[1]{\begin{alertblock}{Comment}#1\end{alertblock}}
+\setbeamerfont{footnote}{size=\tiny}
+
+\title{Ten days on node1: what moved, what did not, and why}
+\subtitle{LeanDLLM / SCMD results, 2026-09-04 $\rightarrow$ 2026-09-14}
+\date{2026-09-14}
+\author{Round P15 session}
+\institute{Analysis deck, not evidence: \texttt{reports/} and \texttt{SCOREBOARD.md} are authoritative}
+
+\begin{document}
+\maketitle
+
+% ---------------------------------------------------------------------------
+\begin{frame}[shrink=8]{The ten days in one slide}
+\small
+\begin{enumerate}
+\item \textbf{The ``30\%'' is mostly the population.} On an honest held-out set the pilot ties a
+  15-tactic battery (0.1637 vs 0.1633). The number that measures proving, \emph{complement pass@32},
+  is \textbf{$\approx$0.07} and nothing this round moved it.
+\item \textbf{We now know where it breaks:} proving collapses with the number of gold premises
+  (pass@32 0.47 at 0 deps, 0.0035 at 3--8, 0 above 8) and with the number of BASE slots
+  (K=8: 0.111 vs K=64: 0.063). The ceiling is \emph{selection over a crowded set}, not capacity.
+\item \textbf{Config and corpus arms are nulls on proving} (1 seed, terminal): tuned $\beta_2$ only
+  memorises more (train400 +5.8\,pp); corpus\_v3 narrows the memorisation gap (2.10$\times$ $\to$
+  1.96$\times$) without proving more.
+\item \textbf{Matched AR vs SCMD-C1 at 256 draws:} AR leads at pass@1 (0.166 vs 0.140); C1 overtakes by
+  $k$=32 and leads at pass@128 (0.291 vs 0.264, ever-solved 64 vs 56, $p$=0.23). They tie on the
+  informative complement. Compute-matched, C1 wins clearly.
+\item \textbf{Tooling that changes the next round:} in-loop validation loss (first in the project),
+  a valid cosine sweep, failure atlas, tokenizer benchmark, a 28$\times$ cheaper Lean extraction,
+  FLT fully built (60,475 modules, 650,612 helpers).
+\end{enumerate}
+\end{frame}
+
+\begin{frame}{How to read this deck}
+\small
+\begin{itemize}
+\item \textbf{Ranking key:} verified \emph{held-out complement pass@32} = \texttt{heldout600} minus the 98
+  targets a zero-parameter tactic battery already closes (502 targets). Always shown beside the
+  ambient floor (0.163333) and, where relevant, \texttt{train400} (memorisation).
+\item \textbf{corpus\_v3 leak rule:} 17 of \texttt{heldout600} are train-side in all three v3 splits, so any
+  corpus\_v3 comparison is scored on 583 (complement 487).
+\item \textbf{Same-card rule (GAP-M7-008):} every draw in a cross-arm contrast happens on one card;
+  Lean verification is deterministic and may run anywhere.
+\item \textbf{Status tags used below:}
+  \good{committed report} \quad \meh{doc / analysis} \quad \bad{preliminary (1 seed or uncommitted)}
+\item \textbf{Nothing here moved a threshold.} Retrospective stanzas ([S37], [S38]) say so and bound
+  no delta.
+\end{itemize}
+\end{frame}
+
+% ===========================================================================
+\section{1 · What the 30\% actually is}
+
+\begin{frame}[shrink=8]{The pinned-200 landmark decomposes into floor + a few points \hfill\meh{doc}}
+\begin{columns}[T]
+\column{0.5\textwidth}
+\small
+pass@128 = \textbf{0.291383} (SCMD-C1, 256 draws, pinned 200) is:
+\begin{itemize}
+\item \textbf{53} ambient-trivial targets (26.5\%) --- one tactic closes them
+\item \textbf{17} unwinnable (8.5\%) --- gold control fails
+\item \textbf{130} informative
+\end{itemize}
+Union of six S34 arms: 61/200 = 0.305.
+\column{0.5\textwidth}
+\small
+\begin{tabular}{lrr}
+\toprule
+heldout600, pass@32 & value & ever\\
+\midrule
+ambient battery (0 params) & 0.163333 & 98\\
+pilot ep88 & 0.163704 & 107\\
+main-150M ep67 & 0.168307 & 110\\
+\midrule
+\textbf{complement-502}, pilot & \textbf{0.070565} & 41\\
+complement-502, main & 0.072771 & 42\\
+\midrule
+train400, pilot & 0.316740 & 136\\
+train400, main & 0.285560 & 124\\
+\bottomrule
+\end{tabular}
+\end{columns}
+\take{On held-out targets the model is a tactic battery plus 7 points. Main-150M (3.08$\times$ params) ties
+on held-out and is \emph{worse} on train rows: scale is refuted for the third time. The model is even
+\emph{below} the battery on the battery's own 98 rows (0.64 vs 1.00) --- it does not reliably emit
+the one-word proof.}
+\src{\texttt{doc/ceiling-review-2026-09.md} (d63ae87).}
+\end{frame}
+
+\begin{frame}{Levers that were closed before this round started \hfill\meh{doc}}
+\small
+\begin{columns}[T]
+\column{0.48\textwidth}
+\textbf{Sampler} (main s29, pinned 200, pass@32)\\[2pt]
+\begin{tabular}{lr}
+\toprule
+epoch 16 / 40 / 67 / 100 & 0.219 / 0.236 / \textbf{0.270} / 0.256\\
+T = 0.9 / 1.1 & 0.244 / 0.250\\
+64 steps & 0.238\\
+\bottomrule
+\end{tabular}\\[4pt]
+Only checkpoint selection helps (+1.4\,pp). Epoch 16 already carries 81\% of the best.
+\column{0.5\textwidth}
+\textbf{Signature channel} (complement-147 pass@32)\\[2pt]
+\begin{tabular}{lrr}
+\toprule
+arm & pass@32 & MRR vs ctl\\
+\midrule
+control & \textbf{0.0540} & ---\\
+d8-dual & 0.0490 & +3.7\%\\
+s32-d8 & 0.0304 & +23.3\%\\
+cdepth-dual & 0.0170 & +23.5\%\\
+\bottomrule
+\end{tabular}\\[4pt]
+Every signature arm is \emph{below} control on proving while \emph{above} it on pointer MRR.
+Micro-scale MRR gains shrink 3.5$\times$ at pilot and the ranking inverts.
+\end{columns}
+\take{Two instruments this project ranked on --- pointer MRR and short-screen deltas --- do not
+predict proving at pilot scale. This is why the round ranks on verified complement pass@32 and
+treats MRR/NELBO as secondary.}
+\src{\texttt{doc/ceiling-review-2026-09.md} \S3; pilot MRR measured \texttt{--limit 4096}, n=5 arms, 1 seed.}
+\end{frame}
+
+% ===========================================================================
+\section{2 · Why the complement is stuck near 0.07}
+
+\begin{frame}{Attribution: what is the model missing? \hfill\good{[S38] green}}
+\begin{columns}[T]
+\column{0.52\textwidth}
+\small
+Same pilot checkpoint, three \S9 arms, heldout600 complement-502, 64 draws, node1, 0 conflicts.\\[4pt]
+\begin{tabular}{lrr}
+\toprule
+arm & pass@32 & $\Delta$ vs headline\\
+\midrule
+\textbf{gold\_only} (BASE = gold deps) & \good{0.131918} & +0.061353\\
+headline (K = 64, distractors) & 0.070565 & ---\\
+deps\_removed (no gold in BASE) & \bad{0.026631} & $-$0.043935\\
+\bottomrule
+\end{tabular}\\[4pt]
+gold\_only vs headline, ever-solved McNemar: \textbf{43 / 7}, $p = 2.1\times10^{-7}$.
+\column{0.46\textwidth}
+\small
+\begin{itemize}
+\item \textbf{Removing distractors nearly doubles proving.} Selection among K = 64 costs about half
+  of what the model can do.
+\item \textbf{Gold matters:} without it the model falls to 0.027 --- it is using BASE, not ignoring it.
+\item deps\_removed still ever-solves \textbf{5} targets the headline never does.
+\end{itemize}
+\end{columns}
+\take{Even with the distractors gone, the model proves only 13\% of complement targets (gold ceiling
+$\approx$0.86). So there are two gaps: \textbf{selection} ($\approx$0.06) and \textbf{composition}
+($\approx$0.73). The second is much larger.}
+\src{\texttt{reports/S38-runs-runs.md} (evidence 7afe72f080f1fe93).}
+\end{frame}
+
+\begin{frame}[shrink=8]{Dose: proving falls with the \emph{number} of BASE slots \hfill\good{[S38b] green}}
+\begin{columns}[T]
+\column{0.55\textwidth}
+\begin{tikzpicture}
+\begin{axis}[width=\linewidth,height=5.2cm,xmode=log,log basis x=2,
+  xtick={8,16,32,64},xticklabels={8,16,32,64},xlabel={K (BASE slots at eval)},
+  ylabel={complement-502 pass@32},ymin=0.04,ymax=0.14,grid=major,
+  legend pos=north east,legend style={font=\scriptsize}]
+\addplot+[mark=*,thick] coordinates {(8,0.111315) (16,0.091345) (32,0.058558) (64,0.062937)};
+\addlegendentry{pilot-40M}
+\addplot+[mark=square*,thick] coordinates {(8,0.086334) (32,0.068296) (64,0.062899)};
+\addlegendentry{main-150M}
+\addplot[dashed,gray] coordinates {(8,0.131918) (64,0.131918)};
+\addlegendentry{gold\_only}
+\end{axis}
+\end{tikzpicture}
+\column{0.43\textwidth}
+\small
+\begin{itemize}
+\item Monotone fall from K=8 to K=32, then flat: saturates by 32.
+\item \textbf{Main-150M is not better than pilot at any K} --- it is worse at K=8.
+\item K=8 recovers $\sim$2/3 of the gold\_only gain without telling the model which premise is gold.
+\end{itemize}
+\end{columns}
+\take{The wall is \emph{geometry, not capacity}: a crowded set hurts both tiers the same way. That makes
+``train and evaluate at smaller K'' the cheapest untested intervention --- and S40's pricing
+(next section) shows K=32 costs 0.60$\times$ the step time.}
+\src{\texttt{reports/S38-runs-runs.md} dose rows; S38b commits 924726b, abd695a.}
+\end{frame}
+
+\begin{frame}[shrink=8]{Proving collapses with the number of gold premises \hfill\meh{doc}}
+\begin{columns}[T]
+\column{0.5\textwidth}
+\begin{tikzpicture}
+\begin{axis}[ybar=0pt,width=\linewidth,height=5.2cm,bar width=14pt,
+  symbolic x coords={0,1--2,3--8,>8},xtick=data,xlabel={$|$gold deps$|$},
+  ylabel={pass@32},ymin=0,ymax=0.55,nodes near coords,
+  every node near coord/.append style={font=\scriptsize,/pgf/number format/fixed,/pgf/number format/precision=4},
+  xticklabel style={font=\small}]
+\addplot coordinates {(0,0.4676) (1--2,0.1465) (3--8,0.0035) (>8,0.0)};
+\end{axis}
+\end{tikzpicture}
+\column{0.48\textwidth}
+\small
+main-150M s29, 200 \texttt{file}-split targets, 102,400 verdicts.\\[3pt]
+\begin{tabular}{lrrr}
+\toprule
+$|$deps$|$ & n & pass@1 & ever\\
+\midrule
+0 & 53 & 0.2783 & 30\\
+1--2 & 92 & 0.0547 & 17\\
+3--8 & 36 & 0.0001 & 1\\
+$>$8 & 9 & 0.0000 & 0\\
+\bottomrule
+\end{tabular}\\[3pt]
+Restricting to gold-control-passing targets changes nothing (0.4766 / 0.1481 / 0.0038 / 0).
+\end{columns}
+\take{The aggregate is carried by zero-premise proofs. At 3+ premises the model essentially never
+proves anything. FLT helpers have a \textbf{median of 4 cited premises} --- exactly the band where we
+score 0.0035. Any corpus\_v5 result must be read stratified by $|$deps$|$ or it will measure a change
+of population.}
+\src{\texttt{doc/passk-by-deps-2026-09-12.md} (c11c498). Different population/tier from the complement-502 figures.}
+\end{frame}
+
+\begin{frame}{How the model fails: well-formed but wrong \hfill\meh{analysis}}
+\small
+Failure atlas, heldout600 complement-502, C1, 64 draws $\times$ 3 arms; modal bucket per failing draw.\\[4pt]
+\begin{tabular}{lrrrrrr}
+\toprule
+arm & pass@32 & ever & P1 splice & P3 unbalanced & P5 run-on & \textbf{P8 residual}\\
+\midrule
+headline & 0.0706 & 41 & 3,237 & 6,013 & 2,099 & \textbf{20,099}\\
+gold\_only & 0.1319 & 77 & 3,330 & 5,650 & 1,740 & \textbf{20,072}\\
+deps\_removed & 0.0266 & 15 & 1,510 & 4,415 & 2,131 & \textbf{23,835}\\
+\bottomrule
+\end{tabular}\\[6pt]
+Targets gold\_only solves and headline never does: \textbf{46}; headline's modal bucket on them is P8 for 44.
+\take{About 64\% of failing draws are \emph{syntactically clean proofs that Lean rejects} (P8), not
+rendering garbage. The distractor cost shows up entirely inside P8: same shape, wrong content.
+Syntax repair or constrained decoding would touch the $\sim$29\% in P1/P3 and leave the main mass
+alone.}
+\src{\texttt{tools/measure/failure\_atlas.py} (7691a2d); artifact \texttt{\$data\_root/data/s38\_v1/atlas/atlas.md}.}
+\end{frame}
+
+\begin{frame}{Loss is a poor ranking key: 91\% of scored positions are \texttt{<pad>} \hfill\meh{doc}}
+\small
+\begin{columns}[T]
+\column{0.52\textwidth}
+\texttt{s17-pilot40m-scmd}, 2,000 held-out rows $\times$ 4 $t$-midpoints.\\[3pt]
+\begin{tabular}{lrrr}
+\toprule
+epoch & tail CE & content CE & reported\\
+\midrule
+1 & 0.004103 & 5.756638 & 0.506700\\
+10 & 0.003197 & 3.338508 & 0.294603\\
+100 & 0.003177 & 2.742020 & 0.242469\\
+\bottomrule
+\end{tabular}\\[3pt]
+Tail = 91.26\% of positions, 1.20\% of loss mass. Mean proof 25.6 tokens (median 11) in a 384 canvas.
+\column{0.46\textwidth}
+\begin{itemize}
+\item A content improvement of 0.010 shows up as 0.00087 in reported NELBO (11.5$\times$ dilution),
+  vs a seed floor of 0.00037.
+\item Canvas ladder Ly 384/192/128/96 at 5,276 steps: the two c384 seeds differ by 0.0989, 23$\times$
+  the pre-registered floor $\Rightarrow$ \textbf{unresolved}, recorded as such.
+\end{itemize}
+\end{columns}
+\take{Screens ranked on reported NELBO are mostly ranking the \texttt{<pad>} tail. Rank on content CE
+or on verified pass@32 directly. Canvas length is a \emph{cost} question, not the ceiling.}
+\src{\texttt{doc/canvas-ladder-2026-09-10.md} (be84cbc, branch \texttt{p15/canvas-ladder}); not a committed report.}
+\end{frame}
+
+% ===========================================================================
+\section{3 · The round's arms: config and corpus}
+
+\begin{frame}[shrink=8]{[S37] the first sweep in this project whose cosine finishes \hfill\good{[S37] green}}
+\small
+12 arms $\times$ 3 seeds (node1, 5080-top $\times$2), 8 epochs each, every arm completes its own cosine
+(previous sweeps ended at $\ge$99.98\% of peak LR). Held-out NELBO vs own control, paired CRN:\\[4pt]
+\begin{columns}[T]
+\column{0.5\textwidth}
+\begin{tabular}{lrc}
+\toprule
+arm & $\Delta$NELBO (3-seed mean) & sign agrees\\
+\midrule
+\good{w2000b999} ($\beta_2$ .999) & $-$0.027016 & yes\\
+\good{w40b999} ($\beta_2$ .999) & $-$0.020991 & yes\\
+\good{ptraux} (0.1) & $-$0.003083 & yes\\
+w40b95 & $-$0.001030 & no\\
+dropout 0.1 / 0.2 & +0.0007 / +0.0041 & no / yes\\
+lr 1e-4 / 6e-4 / 1e-3 & +0.011 / +0.010 / +0.020 & yes\\
+p\_tac 0.5 (own ctl) & +0.029732 & yes\\
+\bottomrule
+\end{tabular}
+\column{0.48\textwidth}
+\begin{itemize}
+\item \textbf{$\beta_2$ = 0.999 is the only loss win}, whatever the warmup: the 50$\times$ inconsistency
+  flagged in G.4 was real.
+\item Shipped LR 3e-4 is the best of four.
+\item Tactic-span masking and decoder dropout both hurt.
+\item Pointer MRR deltas disagree in sign across seeds for every arm except ptraux (+0.173).
+\end{itemize}
+\end{columns}
+\take{A clean optimiser result, but on a loss that is 91\% \texttt{<pad>}. Whether it converts to proving
+was the question for the 100-epoch arm (next slide) --- and it does not.}
+\src{\texttt{reports/S37-runs-runs.md} (366a1b4b2b685817). Stanza is retrospective; the selection rule was not.}
+\end{frame}
+
+\begin{frame}{[S37c] does ptraux's +61--149\% MRR convert to proofs? \hfill\meh{doc}}
+\small
+Complement-502 pass@32, 64 draws, both arms at step 21,104, same card per seed, 0 conflicts.\\[4pt]
+\begin{tabular}{llrrrrr}
+\toprule
+seed & card & ctl & ptraux & $\Delta$ & McNemar b/c & $p$\\
+\midrule
+3 & 5080-top/0 & 0.013610 & 0.029861 & \textbf{+0.016251} & 11 / 4 & 0.118\\
+4 & 5080-top/1 & 0.020186 & 0.017096 & \textbf{$-$0.003090} & 8 / 11 & 0.648\\
+\bottomrule
+\end{tabular}\\[6pt]
+Pre-registered reading: signs disagree, neither significant $\Rightarrow$ \textbf{inconclusive} (branch 3).
+\take{Not the ``MRR costs proofs'' finding (seed 3 is positive) and not a promotion. At 8 epochs
+the complement is 0.014--0.030, so the design cannot resolve the question. Measuring pointer channels
+needs a longer horizon or far more targets; this is a resolution limit, not an answer.}
+\src{\texttt{doc/s37c-ptraux-conversion-2026-09-11.md} (f784398).}
+\end{frame}
+
+\begin{frame}[shrink=8]{Terminal arms: nothing moves the complement \hfill\bad{1 seed}}
+\small
+All draws on node1, 64 draws/target, C1 variant, 0 verdict conflicts.\\[3pt]
+\begin{tabular}{lrrrrr}
+\toprule
+arm & heldout & complement & ever & train400 & gap\\
+\midrule
+v2 control & 0.156129 & 0.069228 (502) & 40 & 0.333638 & 2.14$\times$\\
+tuned ($\beta_2$ .999) & 0.158476 & 0.068211 (502) & 40 & \bad{0.391854} & \bad{2.47$\times$}\\
+\midrule
+v2 control, on 583 & 0.158966 & 0.071360 (487) & 40 & 0.333638 & 2.10$\times$\\
+corpus\_v3, on 583 & 0.166166 & 0.072249 (487) & 42 & 0.325734 & \good{1.96$\times$}\\
+\bottomrule
+\end{tabular}\\[4pt]
+Ever-solved McNemar: tuned vs control 17 / 17 ($p$=1.0); corpus\_v3 vs control 20 / 18 ($p$=0.87).
+\take{\textbf{The loss win was memorisation.} $\beta_2$=0.999 fits train rows +5.8\,pp harder and proves
+nothing more held-out. \textbf{corpus\_v3} (66 libraries, +16\% rows) memorises slightly \emph{less}, and
+its +0.7\,pp on 583 sits on battery-reachable targets, not the complement. Second seeds land Sep 14
+(corpus) and $\sim$Sep 17 (tuned); treat as preliminary until then.}
+\src{\texttt{doc/decks/2026-09-14-ten-days/derive\_round\_numbers.py} $\to$ \texttt{numbers.json}; artifacts \texttt{\$data\_root/data/s37\_terminal\_v1/}. Uncommitted.}
+\end{frame}
+
+\begin{frame}{The memorisation gap is the one number the arms do move}
+\begin{columns}[T]
+\column{0.58\textwidth}
+\begin{tikzpicture}
+\begin{axis}[ybar=2pt,width=\linewidth,height=5.4cm,bar width=11pt,
+  symbolic x coords={control,tuned,corpus\_v3},xtick=data,
+  ylabel={pass@32},ymin=0,ymax=0.45,legend pos=north west,
+  legend style={font=\scriptsize},enlarge x limits=0.25,
+  nodes near coords,every node near coord/.append style={font=\tiny,rotate=90,anchor=west}]
+\addplot coordinates {(control,0.333638) (tuned,0.391854) (corpus\_v3,0.325734)};
+\addlegendentry{train400}
+\addplot coordinates {(control,0.158966) (tuned,0.161382) (corpus\_v3,0.166166)};
+\addlegendentry{held-out (583)}
+\addplot coordinates {(control,0.071360) (tuned,0.070312) (corpus\_v3,0.072249)};
+\addlegendentry{complement (487)}
+\end{axis}
+\end{tikzpicture}
+\column{0.4\textwidth}
+\small
+\begin{itemize}
+\item Train-side performance is elastic (0.326 $\to$ 0.392).
+\item Held-out complement is rigid (0.0703--0.0722).
+\item The model has capacity to fit proofs it sees; what it lacks is
+  \emph{transfer to unseen multi-premise targets}.
+\end{itemize}
+\end{columns}
+\src{\texttt{numbers.json}, \texttt{s37\_terminal} block. 1 seed per arm.}
+\end{frame}
+
+% ===========================================================================
+\section{4 · AR vs SCMD (C1) at pass@256}
+
+\begin{frame}{AR vs SCMD-C1, 256 draws, landmark protocol \hfill\bad{uncommitted}}
+\begin{columns}[T]
+\column{0.5\textwidth}
+\begin{tikzpicture}
+\begin{axis}[width=\linewidth,height=5.6cm,xmode=log,log basis x=2,
+  xtick={1,8,32,64,128},xticklabels={1,8,32,64,128},xlabel={$k$},ylabel={pinned-200 pass@$k$},
+  ymin=0.12,ymax=0.31,grid=major,legend pos=north west,legend style={font=\tiny}]
+\addplot+[mark=*,thick] coordinates {(1,0.166191) (8,0.2069) (32,0.229411) (64,0.245208) (128,0.26363)};
+\addlegendentry{AR}
+\addplot+[mark=triangle*,thick,red] coordinates {(1,0.140254) (8,0.202363) (32,0.245224) (64,0.267231) (128,0.291383)};
+\addlegendentry{SCMD C1}
+\addplot[gray,dotted,thick] coordinates {(1,0.265) (128,0.265)};
+\addlegendentry{battery best-of (53)}
+\end{axis}
+\end{tikzpicture}
+\column{0.48\textwidth}
+\footnotesize
+Same 200 targets, 256 draws, T 0.7, seed 0, per-draw seeding, terminal checkpoints, node1, 0 verdict conflicts.\\[3pt]
+\begin{tabular}{lrrr}
+\toprule
+& AR & SCMD-C1 & $\Delta$\\
+\midrule
+pass@1 & \textbf{0.166} & 0.140 & $-$0.026\\
+pass@8 & \textbf{0.207} & 0.202 & $-$0.005\\
+pass@32 & 0.229 & \textbf{0.245} & +0.016\\
+pass@128 & 0.264 & \textbf{0.291} & +0.028\\
+ever@256 & 56 & \textbf{64} & +8\\
+compl.\ 147 p@32 & \textbf{0.114} & 0.103 & $-$0.011\\
+\bottomrule
+\end{tabular}\\[3pt]
+Ever-solved McNemar (256 draws): C1-only \textbf{21}, AR-only \textbf{13}, $p$=0.229.
+\end{columns}
+\src{\texttt{numbers.json} \texttt{pinned200\_pass256}; queue 8608751; SCMD p256 from \texttt{doc/pass256-audit.md}. SCMD's original baseline denoiser is shelved (maintainer, 2026-09-14) and is not compared.}
+\end{frame}
+
+\begin{frame}[shrink=8]{Reading AR vs C1}
+\small
+\begin{itemize}
+\item \textbf{The curves cross between $k$=8 and $k$=32.} AR is better at small budgets (pass@1 0.166 vs
+  0.140); C1 is better from pass@32 and the gap widens with $k$ (+0.016 at 32, +0.028 at 128).
+\item \textbf{C1 keeps finding new targets; AR flattens.} Ever-solved grows $\times$2.13 from $n$=1 to 256 for
+  C1 (30 $\to$ 64) against $\times$1.65 for AR (34 $\to$ 56). This is the shape the R4 retirement argued for,
+  and it is what the data shows.
+\item \textbf{But the gap is not yet significant}: 21 vs 13 discordant targets, $p$=0.23, one seed per arm.
+\item \textbf{On the informative complement (147 targets not closed by the tactic battery) the two tie},
+  AR slightly ahead (0.114 vs 0.103; ever-solved 26 vs 24). C1's extra targets over AR sit mostly on
+  battery-reachable ones.
+\item \textbf{Compute-matched, C1 wins clearly:} AR sampling took $\approx$16\,h for 51,200 candidates vs
+  3.4\,h for 102,400 SCMD candidates on the same card ($\approx$9.4$\times$ per candidate [d]). AR's
+  pass@32 (0.229) costs about what C1's 256 draws cost (naive pass@256 0.32).
+\end{itemize}
+\take{SCMD-C1 supports the retirement's diversity reading on the aggregate --- a slower-saturating
+curve that overtakes AR by $k$=32 --- and is decisively cheaper per verified proof. It does not yet
+show an advantage on the targets that require real proving, and it is not significant at one seed.
+Record this in \texttt{doc/pass256-audit.md} \S1. Caveats: C1 is a tuned diffusion schedule and AR's
+sampler was not tuned (T=0.7 only); the SCMD draws are a month older on different code.}
+\end{frame}
+
+% ===========================================================================
+\section{5 · Tokenizers}
+
+\begin{frame}[shrink=18]{SCMD's tokenizers vs 15 others, including every released prover's \hfill\meh{doc}}
+\small
+408-file mathlib holdout; 10,051 holdout theorem blocks. Matched control = byte-level BPE, same split, same vocab size.\\[3pt]
+\begin{tabular}{lrrrrrr}
+\toprule
+tokenizer & V & chars/tok & proof tok & $>$Ly=384 & span-exact & ident clean\\
+\midrule
+\textbf{ours ms16k} & 16k & \good{3.8206} & \good{31.65} & 0.97\% & \good{0.9934} & \bad{0.596}\\
+ours ms32k & 33k & 4.0888 & 29.21 & 0.88\% & 0.9903 & 0.559\\
+vanilla BPE 16k (control) & 16k & 2.9439 & 46.21 & 1.65\% & 0.9689 & 0.993\\
+Qwen2.5 (Kimina, Goedel-V2, BFS) & 152k & 2.8737 & 45.65 & 1.59\% & 0.9762 & 0.983\\
+DeepSeek-Prover-V2 & 100k & 2.3871 & 57.57 & 2.35\% & 0.9767 & 0.993\\
+GPT-2 (GPT-f, PACT, Thor) & 50k & 2.1963 & 64.28 & 2.80\% & 0.9776 & 0.994\\
+bytes (ReProver, ByT5) & 256 & 0.9565 & 135.3 & 7.25\% & 1.0 & 1.0\\
+LeanStateSearch (WordPiece) & 31k & 2.9237 & 44.87 & 1.54\% & 1.0 & 0.998\\
+\bottomrule
+\end{tabular}
+\take{\textbf{1.30$\times$} more compact than a matched BPE and better than a 152k-vocab Qwen at
+1/9 the embedding table; best span alignment. \textbf{One real weakness:} Metaspace glues punctuation
+to identifiers, so only 60\% of identifiers tokenise cleanly (vs 98--99\%). Randomised slot names make
+that less costly here, but a punctuation-splitting pre-tokenizer is a cheap test. No released prover
+modifies its tokenizer for Lean. LeanStateSearch round-trips 0/408 files.}
+\src{\texttt{doc/tokenizer-benchmark-2026-09-13.md}, \texttt{tools/measure/tokenizer\_bench.py} (1b78668). ``BEPO'' read as BPE.}
+\end{frame}
+
+% ===========================================================================
+\section{6 · corpus\_v5 (FLT) and the cost of Lean}
+
+\begin{frame}[shrink=18]{FLT is built, counted and priced \hfill\meh{doc, branch \texttt{corpus/v5-flt}}}
+\small
+\begin{columns}[T]
+\column{0.5\textwidth}
+\textbf{Build (node1)}
+\begin{itemize}
+\item 60,475 / 60,475 modules, 0 errors, 14.43\,h; \texttt{\#print axioms fermat\_last\_theorem} =
+  \texttt{[propext, Classical.choice, Quot.sound]} reproduced.
+\item Checkout 12.36$\times$ mathlib by bytes; its two pins disagree (v4.33.1 toolchain, v4.33.0 mathlib $\Rightarrow$ 8,311 modules from source).
+\end{itemize}
+\textbf{Census from \texttt{.ilean}, no REPL}
+\begin{itemize}
+\item 739,714 declarations (7.33$\times$ mathlib); \textbf{650,612 helpers} (announced $\sim$533k: 22\% low).
+\item Sol files: 76.4\% \texttt{import Mathlib}; 76.75\% of import sets are unique $\Rightarrow$ header caching cannot help.
+\end{itemize}
+\column{0.48\textwidth}
+\textbf{Shape vs mathlib}\\[2pt]
+\begin{tabular}{lrr}
+\toprule
+& mathlib & FLT\\
+\midrule
+multi-line \texttt{by} & 24.81\% & 76.91\%\\
+contains \texttt{have} & 6.70\% & 43.18\%\\
+mean tactic lines & 5.61 & 19.65\\
+mean proof tokens & 25.6 & 1,075\\
+\bottomrule
+\end{tabular}\\[4pt]
+Helpers: 0.897 distinct bodies, 15.2\% cite 0 premises, \textbf{median 4 cited}.\\
+Current geometry (LT 128 / LY 384) keeps only \textbf{24.5\%} of \texttt{theorem solution} targets; LT 384 / LY 1024 keeps 63.8\%.
+\end{columns}
+\take{FLT is a different regime: proofs 40$\times$ longer and helpers sitting in the 3--8-premise band
+where the pilot scores 0.0035. It is the right stress test for the ceiling, and a poor place to expect
+an easy headline.}
+\src{e05f52b, ad32367, 56af37d, 40fec6f, 7ec0900, aff8a94, 66cfef9.}
+\end{frame}
+
+\begin{frame}[shrink=8]{Lean extraction got 28$\times$ cheaper, and a correctness bug was found \hfill\meh{doc}}
+\small
+\begin{columns}[T]
+\column{0.52\textwidth}
+\textbf{Where the CPU went} (P2M/Sol projection, 90\% bootstrap)\\[2pt]
+\begin{tabular}{lr}
+\toprule
+pass & CPU-h\\
+\midrule
+extract + deps, two passes & 2,841\\
+fused (one elaboration) & 1,422\\
+stock REPL, 21-file draw & 2,385 [1,229--3,666]\\
+\textbf{skeleton REPL} & \textbf{84.1} [59.2--112.1]\\
+$\ge$40\,KB tail: stock $\to$ skeleton & 1,865 $\to$ \textbf{32.7}\\
+\bottomrule
+\end{tabular}\\[3pt]
+Skeleton = infotree without pretty-printing nobody reads. 43 files: 41 identical, \textbf{0 differing}, 2 stock-over-budget. Adopted for v5 P2M; binary pinned by sha256.
+\column{0.46\textwidth}
+\textbf{Found on the way}
+\begin{itemize}
+\item \textbf{FLT's lakefile options never reached the REPL}: 19 of the first 79 records failed; fixed (2b9526f), per-target contexts fixed (71bee86). Eval CLI still owed before any v5 verified pass@$k$.
+\item Pickled env checkpoints unsafe: gold verdict reproduced 15/32 on mathlib.
+\item \texttt{tar} exited 0 having extracted 114 of 8,663 oleans; now a floor check.
+\item A later header in one REPL session retains 8.75\,GB (v4.33.1).
+\end{itemize}
+\end{columns}
+\take{The biggest engineering win of the ten days. It turns the heavy tail from a $\sim$2,000 CPU-h
+decision into a $\sim$1\,h one. Watch that \texttt{corpus\_id} folds the REPL binary digest (not yet
+written): records $\le$v5 used stock, v6+ skeleton.}
+\src{b18c1e7, 0a205a7, 3b6ef34, 84fd534, e173840, c73f5d3, 2b9526f, 5f90d50; \texttt{doc/lean-speedup-proposal-2026-09-13.md}.}
+\end{frame}
+
+\begin{frame}{Geometry priced for v5: K=32 is cheap and addresses the S38b wall \hfill\meh{advisory}}
+\small
+\begin{columns}[T]
+\column{0.55\textwidth}
+RTX 5080, pilot, micro-16, adopted stack (card factor 1.3497$\times$ node1):\\[3pt]
+\begin{tabular}{llrr}
+\toprule
+arm & geometry & ms/step & VRAM\\
+\midrule
+a & K64 / LT128 / LY384 & 156.306 & 10.49\,GB\\
+b & K32 / LT128 / LY384 & \good{94.134} & 6.82\,GB\\
+c & K32 / LT384 / LY1024 & 157.518 & 11.03\,GB\\
+\bottomrule
+\end{tabular}\\[3pt]
+K has no parameters (47,215,617 at K=64 and 32): a checkpoint cannot say which K it saw.
+\column{0.43\textwidth}
+\begin{itemize}
+\item Halving K pays for \textbf{1.66$\times$ speed} or for \textbf{2.6$\times$ the canvas} at the same cost.
+\item Proposed v5 screen: a (control) $\to$ c $\to$ e (helpers as targets, $\sim$775k examples); no arm authorised.
+\item GCP has CPU but \textbf{GPU quota 0}.
+\end{itemize}
+\end{columns}
+\take{Put S38b next to this: at eval, K=8 beats K=64 by +0.048 on the complement, and training at K=32
+costs 0.60$\times$. A K-trained arm on corpus\_v2 is the cheapest direct test of the one lever the
+attribution identified, and it does not need corpus\_v5 to exist.}
+\src{fb30cde, 2e0c35d, 9b76cf6, 6ac0e8c; \texttt{doc/corpus-v5-variants-2026-09-11.md}. Not \texttt{[m] node1}.}
+\end{frame}
+
+% ===========================================================================
+\section{7 · Fleet, instruments and incidents}
+
+\begin{frame}{The fleet and the instruments this round added \hfill\meh{doc}}
+\small
+\begin{columns}[T]
+\column{0.5\textwidth}
+\textbf{Fleet}
+\begin{itemize}
+\item node1 back after the 12VHPWR repair: 160.7 TFLOPS, 0 AER / 0 Xid since Sep 5 (Memtest86+ still owed).
+\item RTX 5080 = \textbf{0.735$\times$} a 4090 (156--158\,ms per micro-16; 1.91 d per 100-epoch arm); peak VRAM identical to the byte on all four cards.
+\item 24.6 arm-slots/week, not 30. \texttt{ws-rtx5080-bottom} withdrawn after three unclean crashes.
+\item Same card scored twice: bitwise-identical on all 21 chunks.
+\end{itemize}
+\column{0.48\textwidth}
+\textbf{Instruments}
+\begin{itemize}
+\item \textbf{In-loop validation loss}: \texttt{eval\_metric} had 0 rows over 19 runs; now 400 points per arm, CRN, no RNG consumed, resume bitwise.
+\item Frozen eval populations pinned by sha (heldout600, train400, pinned200; all pairs disjoint).
+\item Failure atlas (cross-arm join), [S37]/[S38] emitters, tokenizer bench, per-card round monitor.
+\item Lease semantics: a held GPU lease is BLOCKED (retry), not FAILED.
+\end{itemize}
+\end{columns}
+\src{\texttt{doc/fleet.md}, 2e2e8dd, 45acba5, 2dfd461, 60953c8, f4bb72c.}
+\end{frame}
+
+\begin{frame}[shrink=18]{Incidents with a measured cost}
+\small
+\begin{tabular}{p{0.34\textwidth}p{0.18\textwidth}p{0.4\textwidth}}
+\toprule
+incident & cost & fix / lesson\\
+\midrule
+Eval jobs saw the trainer's lease during its $\sim$8\,s exit & node1 idle $\sim$6\,h & held lease $\Rightarrow$ BLOCKED, retry (60953c8)\\
+Queue timeouts priced on 156\,ms/micro-16; real $\sim$895\,ms/step & tuned seed 1 killed 10,552 steps short; 2 more queued to die & checkpoint-aligned relaunch with $\ge$1.3$\times$ limits (today)\\
+\texttt{ws-rtx5080-bottom} reboot, 0 checkpoints on a 21k-step arm & 2 seeds, both controls & checkpoint cadence $<$ arm length; AppendOnly refused at start\\
+\texttt{make doctor} warned instead of failing & 24 arms died in $\sim$15\,s each & doctor fails on any training host\\
+node1 memory contention (3 sessions' Lean pools) & 1 OOM kill (12:20Z Sep 13) & verify pool retried; 0 failed jobs; sessions coordinated\\
+Monitor called a 99\%-busy eval card IDLE & near-miss relaunch & per-card nvidia-smi liveness\\
+\texttt{resolve\_by\_sha} launch refusal & 8 min & prevented a 39\,h wrong-corpus arm\\
+\bottomrule
+\end{tabular}
+\take{The expensive failures were all \emph{orchestration}, not modelling: timeouts, leases, checkpoint
+cadence. Each one now has a refusal or a test. The one still open by design: the round has no
+guard that a queue's \texttt{timeout\_s} exceeds steps $\times$ measured step time.}
+\end{frame}
+
+% ===========================================================================
+\section{8 · Synthesis}
+
+\begin{frame}{What moved and what did not}
+\small
+\begin{columns}[T]
+\column{0.48\textwidth}
+\textbf{Did not move proving (complement $\approx$0.07)}
+\begin{itemize}
+\item parameters (main-150M), sampler T / steps, epochs past 16
+\item optimiser $\beta_2$, LR, warmup, dropout, p\_tac
+\item signature channel, pointer aux loss (inconclusive)
+\item corpus breadth (corpus\_v3, 66 libraries)
+\end{itemize}
+\column{0.5\textwidth}
+\textbf{Did move it, or explains it}
+\begin{itemize}
+\item \good{Fewer BASE slots at eval}: K=8 0.111 vs K=64 0.063
+\item \good{Gold-only BASE}: 0.132 ($p=2\times10^{-7}$)
+\item \bad{Gold premise count}: 0.47 $\to$ 0.0035 $\to$ 0
+\item \meh{Memorisation gap}: 1.96$\times$--2.47$\times$, moved by corpus and optimiser
+\end{itemize}
+\end{columns}
+\take{Every intervention on the \emph{model or its training recipe} is null on proving, while every
+manipulation of the \emph{problem} (K, gold, $|$deps$|$) moves it a lot. The model learns to fit
+single-premise proofs it has seen; it does not learn to compose three or more premises chosen from a
+crowd. That is claim C1's own regime, and it is where the evidence currently reads against it.}
+\end{frame}
+
+\begin{frame}{Recommended next decisions (for the maintainer)}
+\small
+\begin{enumerate}
+\item \textbf{Train a K=32 (and K=16) arm on corpus\_v2}, evaluated at train-K and at 64, same card
+  as its control. Cheapest test of the only lever attribution found; 0.60$\times$ step cost.
+\item \textbf{Report every headline stratified by $|$deps$|$} (0 / 1--2 / 3--8 / $>$8), and pre-register a
+  3--8 stratum target. An aggregate move is otherwise a population move.
+\item \textbf{Record AR vs C1 at pass@256 in \texttt{doc/pass256-audit.md} \S1}: C1 overtakes AR from
+  $k$=32 and is $\sim$9$\times$ cheaper per candidate, but ties on the complement. A second seed and a
+  tuned AR temperature are what would make it a claim.
+\item \textbf{Stop ranking screens on reported NELBO}; use content CE or verified pass@32.
+  $\beta_2$=0.999 is the cautionary example.
+\item \textbf{Curriculum over premise count} (train-time composition pressure) is the untried family
+  that targets the P8 mass directly; syntax-side fixes address $\le$30\%.
+\item \textbf{Ops:} add a timeout-vs-measured-step-time check to \texttt{supervisor check}; finish the second
+  seeds before any S37 arm claim; Memtest86+ on node1 is still owed.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}{Open items and schedule}
+\small
+\begin{tabular}{lll}
+\toprule
+item & where & ETA\\
+\midrule
+corpus\_v2 control, seed 1 (pairs with corpus\_v3 seed 1, done) & ws4090 & Sep 14 $\sim$17:00Z\\
+tuned $\beta_2$ seed 1 finish (resumed from 253,248) & 5080-top/0 & Sep 14 $\sim$11:00Z\\
+corpus\_v2 control seed 1 for the tuned pair & 5080-top/0 & $\sim$Sep 17\\
+arm C: corpus\_v3 + tuned (the 2$\times$2's fourth corner) & 5080-top/1 & Sep 15 $\sim$02:00Z\\
+node1 draws of all seed-1 arms (same-card rule) & node1 & after the above\\
+round synthesis doc + [S37] terminal report & p15/round & after seed 1\\
+off-the-shelf tiny-LM baseline on the set-conditioned task (requested) & queue & not started\\
+corpus\_v5 v6 extraction (skeleton), heavy-tail decision & GCP v5x & running\\
+eval CLI source plumbing before any v5 verified pass@$k$ & corpus/v5-flt & owed\\
+\bottomrule
+\end{tabular}
+\end{frame}
+
+% ===========================================================================
+\appendix
+\section{Appendix}
+
+\begin{frame}{Contradictions found while compiling this deck}
+\small
+\begin{itemize}
+\item \textbf{Gold ceiling:} ``$\sim$0.86'' on the complement (ceiling review \S4) vs gold-control pass@1 0.885 on
+  heldout600 (\S1): populations differ, unreconciled in the source.
+\item \textbf{S38b 32$\to$64 p-value:} 0.839 (variants doc \S3.0) vs ``p = 1.0, 12 vs 13'' (gates.toml comment).
+\item \textbf{Helper count:} $\approx$533k (a57b88e) vs $\sim$622k (66cfef9) vs \textbf{650,612} (40fec6f, exact).
+\item \textbf{Heavy-worker memory:} 9.5--11.9\,GB (ee1091a) vs $\le$2.7\,GB peak (0a205a7; the doc suspects retained envs).
+\item \textbf{``Every Sol file imports Mathlib''} (16ac970) vs 76.4\% measured (e05f52b).
+\item \textbf{Stale text:} variants doc \S5 still says arms c/d/e ``may be $\sim$2$\times$'' step time (measured 1.0078$\times$);
+  \texttt{doc/fleet.md} capability matrix says pilot does not fit a 5080 (it runs at 10.49\,GB).
+\item \textbf{Tail share:} 91.26\% (full corpus\_v2) vs 94.88\% (ladder, proofs capped at 96 tokens).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[shrink=8]{Provenance and re-derivation}
+\small
+\begin{tabular}{lp{0.62\textwidth}}
+\toprule
+claim family & source\\
+\midrule
+ceiling review, sampler, signature, pilot MRR & \texttt{doc/ceiling-review-2026-09.md} (d63ae87)\\
+attribution, dose & \texttt{reports/S38-runs-runs.\{json,md\}} (green)\\
+screen deltas & \texttt{reports/S37-runs-runs.\{json,md\}} (green)\\
+ptraux conversion & \texttt{doc/s37c-ptraux-conversion-2026-09-11.md}\\
+failure atlas & \texttt{\$data\_root/data/s38\_v1/atlas/atlas.md}\\
+terminal arms, AR pass@256 & \texttt{derive\_round\_numbers.py} $\to$ \texttt{numbers.json} (this directory)\\
+$|$deps$|$ strata & \texttt{doc/passk-by-deps-2026-09-12.md} (c11c498)\\
+pad tail, canvas ladder & \texttt{doc/canvas-ladder-2026-09-10.md}, \texttt{doc/corpus-v5-variants-2026-09-11.md}\\
+tokenizers & \texttt{doc/tokenizer-benchmark-2026-09-13.md}\\
+FLT, Lean cost, GCP & branch \texttt{corpus/v5-flt}: \texttt{doc/corpus-v5-*}, \texttt{doc/lean-speedup-proposal-2026-09-13.md}, \texttt{doc/gcloud-ops.md}\\
+fleet, incidents & \texttt{doc/fleet.md}, commit messages cited on each slide\\
+\bottomrule
+\end{tabular}\\[6pt]
+No S35/S36/S39--S45 stage report is committed; those rows are doc analysis only.
+\end{frame}
+
+\end{document}

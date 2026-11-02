@@ -1,0 +1,83 @@
+% !TEX root = ../main.tex
+\section{Pre-registration}\label{app:prereg}
+
+Every threshold, band and prediction in this paper was committed to a version-controlled file
+\emph{before} the measurement it governs, and the commit timestamps are auditable. We reproduce the
+substance here, including the clauses that later read against us, because a pre-registration that is
+only quoted when it is satisfied is not one.
+
+\subsection{Predictions registered before the sampler draws existed}
+For the sequential-prefix family of \Cref{sec:sampling}, registered with its own failure clause:
+\begin{description}[leftmargin=1.3em,itemsep=1pt,topsep=2pt]
+\item[P-1 (dose--response)] On the informative stratum at $\passk{32}$, ordering
+$\mathrm{C1} < \mathrm{E1} \le \mathrm{E2}$: a longer sequential prefix helps monotonically.
+\item[P-2 (position beats confidence)] $\mathrm{E3} \ge \mathrm{E1}$ and $\mathrm{E4} \ge \mathrm{E2}$.
+Under mode superposition, high-confidence positions are exactly the ones the acceptable proofs agree
+on, so a confidence-ordered prefix defers the mode-deciding tokens; a Lean proof diverges at its head.
+\item[P-3 (where the gain lands)] Gains concentrated in the long-gold-proof quintiles.
+\item[P-4 (mechanism)] Structural failure fractions falling monotonically in prefix fraction.
+\item[P-8 (failure clause)] \textbf{If all E arms are within noise of C1, the mechanism is not the
+binding constraint} and the ceiling reverts to a data or objective account. We commit to reporting
+this outcome as a refutation.
+\end{description}
+
+\subsection{Decision rules registered before the ablation arms trained}
+
+\begin{table}[h]\centering\footnotesize
+\caption{Ablations of \Cref{sec:view,sec:rep}, pilot tier. The ranking key is held-out gold-premise
+pointer \mrr\ with a paired bootstrap CI --- the selection-ability metric $\passk{k}$ cannot see;
+$\passk{32}$ is a non-inferiority check, not a ranking key (see the power note). \texttt{kept} is the
+fraction of the signature channel surviving slot truncation; \texttt{cdepth-rand} is the
+structure-matched broken control.}
+\label{tab:ablate}
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{llccc}
+\toprule
+& arm & kept & \mrr\ $\Delta$ & $\passk{32}$ (\heldout)\\
+\midrule
+\multirow{3}{*}{\shortstack[l]{view\\(\Cref{sec:view})}}
+ & premise set only (control)   & ---    & $0.000$ & \pend\\
+ & $+$ dependency-DAG refiner   & ---    & \pend & \pend\\
+ & $+$ DAG $+$ signature        & ---    & \pend & \pend\\
+\midrule
+\multirow{5}{*}{\shortstack[l]{slot rendering\\(\Cref{sec:rep})}}
+ & $+$ depth-8 conclusion keys        & 0.9310 & \pend & \pend\\
+ & $+$ conclusion $+$ telescope keys  & 0.7865 & \pend & \pend\\
+ & $+$ content-depth unfolding        & 0.8776 & \pend & \pend\\
+ & $+$ content-depth, ground vocab.\  & 0.9039 & \pend & \pend\\
+ & $+$ content-depth, \emph{redrawn} (control) & 0.8606 & \pend & \pend\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+For the view and representation ablations: the ranking key is held-out gold-premise pointer \mrr\ with
+a paired bootstrap confidence interval, zero-gold rows excluded and their fraction reported; adoption
+\emph{additionally} requires $\passk{32}$ non-inferiority, defined as the Wilson interval of the
+difference against the control excluding worse than $-2$\,pp. The power note of \Cref{sec:exp-view} ---
+a minimum detectable effect of ${\sim}{+}4$\,pp on the informative stratum, i.e. a tripling --- was
+stated in the same file before any arm ran, which is why $\passk{k}$ is not the ranking key. An
+honest-negative exit was registered too: if every channel arm's \mrr\ delta is $\le 0$ across both
+seeds, the proxy did not transfer, the full-scale arms do not start, and that is the result.
+
+\subsection{A threshold that was set in the wrong unit, and how it was replaced}
+The channel-retention bar was first written as $0.98$, derived in atoms rather than in tokens. A
+limited build measured $0.9043$. The replacement bar is \emph{not} that measurement rounded down ---
+which would be a threshold fitted to its own result --- but the already-published retention of a
+different channel, $0.7865$. We record the error and its repair rather than the repaired number alone.
+
+\subsection{A gate that was retired, and what is not claimed}
+This project ran for months under a pre-registered kill gate requiring the diffusion arm to beat a
+matched autoregressive arm on verified $\passk{1}$. The gate was retired on the reading that a
+single-success metric mismeasures a method whose value is diversity. We state what retirement does
+\emph{not} license: \textbf{the gate did not pass}; the pre-registered protocol never ran to
+completion; and the only paired evidence on record reads \emph{against} the diffusion arm on the
+gate's own metric (\Cref{sec:exp-limits}). Retiring a gate after watching its metric read the other way
+is exactly the move pre-registration exists to prevent, and it is recorded as a decision taken with its
+cost stated, not as a result.
+
+\subsection{The experiment that would settle the autoregressive comparison}
+Specified here and \emph{not performed}: the matched autoregressive arm, evaluated at \emph{its own}
+held-out NELBO optimum on \heldout, $256$ draws per target, under the schedule family of
+\Cref{sec:sampling} with the arm-appropriate analogues, reported as a $\passk{k}$ curve with the
+crossover $k$ (or its absence) as the primary read. Any future claim of a diffusion advantage in this
+regime should be made against that table.

@@ -1,0 +1,129 @@
+% !TEX root = ../main.tex
+\section{Presenting Lean to a network}\label{sec:rep}
+
+A view says \emph{what} the model conditions on. This section is the map from that object to tokens,
+and it is where the largest measured effects in this paper live.
+
+\subsection{The pretty-printer is the wrong interface}\label{sec:rep-pp}
+
+The default is to render each statement with Lean's pretty-printer and tokenize the string. Three
+measurements say this is a poor choice; the third says it is fatal. \textbf{It is not injective:} over
+a $\meas{160{,}332}{gtok geometry.json}$-statement universe, $\meas{147}{gtok injectivity.json}$
+rendered strings carry more than one $\alpha$-equivalence class, collapsing
+$\meas{329}{gtok injectivity.json}$ distinct statements onto a shared surface --- every case a
+coercion, so $\uparrow 1 = 1$ and $\uparrow 0 = 0$ render identically whatever they coerce between.
+\textbf{It is lossy by construction:} an elaborated statement holds $\meas{583.0}{gtok geo\_sizes}$
+nodes as the kernel stores it and $\meas{46.9}{gtok geo\_sizes}$ after implicit arguments are elided,
+so the pretty-print shows $\der{8.0\%}$ of the term --- and what it hides does not become less relevant
+with difficulty, since the correlation between statement size and depth in the dependency poset is
+$\meas{-0.077}{gtok geo\_levels}$. \textbf{And standard subword tokenization then destroys the
+layout:} Lean~4 is indentation-sensitive, and a BPE vocabulary with a whitespace-splitting
+pre-tokenizer recovered $\meas{0}{S4}$ of $408$ held-out mathlib files under
+$\mathrm{decode}(\mathrm{encode}(\cdot))$, which makes verified $\passk{k}$ not merely low but
+\emph{undefined} --- and unrepairable downstream, since whitespace-splitting discards the separators at
+\emph{encode} time.
+
+\paragraph{The layout codec.}\label{sec:rep-codec} We fix the third defect by making layout into
+tokens: a reversible codec rewrites every newline with its following indentation as a single marker
+pre-token before BPE sees the text, using markers that occur \emph{zero} times in mathlib and refusing
+every whitespace character but space and newline. The retrained artifacts are byte-exact ---
+$\meas{408/408}{S4}$ held-out files and $\meas{393{,}857/393{,}857}{S4}$ corpus texts, zero
+\texttt{<unk>}, tactic-span alignment $\meas{0.9967}{S4}$ bought for a deliberate $3.40\%$ of the token
+budget; \Cref{app:tokenizer} has the frontier that priced it. Everything below assumes this codec: it is
+a precondition, not a contribution we lean on.
+
+\subsection{What should a statement's representation be?}\label{sec:rep-proxy}
+
+Deciding a representation by training \scmd is prohibitive at ${\sim}1.4$ GPU-days per arm, so we built
+a proxy isolating exactly the question --- \scmd's pointer head in miniature. Given a target's type and
+$K = 16$ premise types \emph{with names stripped}, a
+$\meas{1{,}387{,}009}{gtok p\_file\_test.md}$-parameter encoder with a bilinear pointer selects the gold
+premises, scored by mean reciprocal rank, with $V = 4096$ vocabulary rows for \emph{every} arm so
+vocabulary size is never a confound. Equal steps, three seeds, paired evaluation on frozen slates,
+size-matched distractors, all contrasts and controls registered before any run; two folds,
+\texttt{file} (unseen files) and \texttt{novel} (premises never seen as gold, which detects transductive
+shortcuts). Seventeen tokenizations span pretty-printed text, linearised term trees under three variable
+disciplines, a hash-consed DAG with sharing back-references, and typed signatures (\Cref{app:proxy}).
+
+\begin{table}[t]\centering\footnotesize
+\caption{Premise-pointing proxy: $\Delta$\,\mrr\ against the pretty-printed text baseline (absolute
+\mrr\ $0.7473$ on \texttt{file}, $0.8614$ on \texttt{novel}), three seeds, paired. The run-to-run floor
+from duplicated seed pairs is $0.0042$--$0.0074$. All seventeen arms and every control are in
+\Cref{app:proxy}.}
+\label{tab:proxy}
+\setlength{\tabcolsep}{6pt}
+\begin{tabular}{lcc}
+\toprule
+arm & $\Delta$ file ($z$) & $\Delta$ novel ($z$)\\
+\midrule
+$+$ depth-8 keys, \emph{beside} the text & \best{$+0.0105$} ($+3.7$) & $+0.0042$ ($+2.0$)\\
+depth-8 keys \emph{instead of} the text & $-0.0413$ ($-10.6$) & $-0.0721$ ($-19.1$)\\
+$+$ telescope, vs.\ conclusion keys only & $+0.0414$ ($+13.8$) & $+0.0454$ ($+15.1$)\\
+\texttt{arity\_anon}, vs.\ name-keeping twin & $-0.0374$ ($-10.1$) & $-0.1093$ ($-31.1$)\\
+\texttt{sexpr\_bpe} (term tree, structural) & $-0.0006$ ($-0.2$) & $-0.0018$ ($-0.9$)\\
+\texttt{sexpr\_shuffled} (\emph{broken control}) & $-0.0023$ ($-0.7$) & \pend\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{(1) Structure is a null; the constant vocabulary is the signal.} Token order is worth
+$+0.0004$/$-0.0021$, variable discipline at most $0.004$ with mixed signs, subterm sharing
+$+0.0048$/$-0.0040$. Most tellingly the pre-registered \emph{broken-arm} control --- the same symbols
+with their arrangement destroyed --- \textbf{fails to lose} ($z = -0.65$, and $+0.16$ against its own
+fixed-vocabulary twin). The failed control is the finding: at this scale premise pointing is solved from
+the \emph{multiset} of symbols --- corroborated by Weisfeiler--Leman colour multisets at \emph{height
+0}, a bag of node labels with no structure at all, separating $\meas{99.10\%}{gtok geo\_wl}$ of mathlib
+statements against $99.84\%$ at height 3, the 1-WL bound \citep{xu2018gin,morris2018wlneural} not biting
+because its blind spots are cyclic where term DAGs are not. \textbf{(2) A signature is a channel, not a substitute:} text plus a depth-8 key prefix beats text
+alone by $+0.0105$ ($z = +3.67$, the only hypothesis surviving Holm correction over three registered
+contrasts), while the same keys \emph{in place of} the text lose $-0.0413$. \textbf{(3) The binder
+telescope is the largest unexploited signal.} Lean's discrimination-tree key discards every hypothesis
+--- it answers ``which conclusion fits this hole'', not ``which inputs does this block need'' --- and
+encoding the binders' key paths too is worth $+0.0414$ ($z = +13.8$). \textbf{(4) Do not anonymise
+constants:} collapsing constants to \texttt{Name/arity} classes costs $-0.0374$ in distribution and
+$-0.1093$ ($z = -31.1$) on unseen premises, reproducing \citet{paliwal2019graphrepr}'s 12.6-point cost
+of variable blinding --- and with slot names already randomised (\Cref{sec:regime}) we have paid
+anonymisation's price once and must not pay it twice.
+
+\textbf{What the proxy does not license.} Its task is pointing, not proving; its model is $1.4$M
+parameters; its objective is a slot-level cross-entropy; its metric is \mrr. Its one confirmed win is
+$1.4\times$ the run-to-run floor. The proxy \emph{selects which candidates deserve GPU-days};
+\Cref{sec:exp-view} reports the confirmation at \scmd scale separately.
+
+\subsection{Bounded constant unfolding into a ground vocabulary}\label{sec:rep-ground}
+
+Findings (1)--(4) point one way: the channel should carry \emph{which constants a statement is about},
+spend its budget on content rather than skeleton, and use a vocabulary that recurs.
+
+\textbf{Unfold, do not abbreviate.} Before a node is emitted its head is reduced to weak head normal
+form at reducible transparency, so a premise is represented by what it \emph{is} in the underlying
+theory rather than by whichever abbreviation its library introduced --- which is what makes
+representations comparable across libraries.
+
+\textbf{Spend the budget on content, not on quantifier skeleton.} Binders, lets, projections and the
+application \emph{head} are traversed free; only descent into an application \emph{argument} costs a
+unit. The naive alternative --- a $k$-hop ball around the root --- is decisively refuted: at $k = 2$ the
+ball is $\meas{79.3\%}{gtok prereg/v4}$ quantifier structure holding
+$\meas{0.23}{gtok pilot-brief}$ constants per statement, its codes collide at $98.7\%$, and as a channel
+it \emph{loses} ($-0.0114$, $-0.0165$; $z = -4.1$, $-6.0$), where at budget $1$ the content-depth walk
+buys $\meas{6.9}{gtok ast.py}$ constants.
+
+\textbf{A frozen ground vocabulary, and a matched broken control.} Atoms come from a frozen alphabet of
+the $\meas{256}{sigatoms.py}$ most frequent \texttt{Name/arity} head atoms, covering
+$\meas{76.17\%}{sigatoms.py}$ of $\meas{1{,}877{,}571}{sigatoms.py}$ constant-atom occurrences. Two
+renderings of the tail differ in one respect and we screen between them: \texttt{cdepth} spells an
+out-of-alphabet constant as subword pieces of its own name, while \texttt{cdepth-ground} writes a single
+wildcard, so the channel names \emph{only} the ground vocabulary and its alphabet recurs everywhere ---
+information per atom against recurrence, and the proxy's evidence is that recurrence is what a channel
+is paid for. \texttt{cdepth-rand} redraws every constant atom from the declaration's own pool at
+identical structure, atom count and length, so the discriminator for this whole section is
+$\texttt{cdepth} > \texttt{cdepth-rand}$: the claim that the channel carries \emph{which} constants
+rather than \emph{how many} atoms. Note in advance that the broken arm is the \emph{more} separating of
+the two by code-collision rate ($0.1767$ against $0.3059$) --- if separation were what a channel is for,
+the control would win.
+
+\textbf{And it is free:} a slot's text occupies $\meas{29.33}{signature\_tokens.json}$ of $72$ positions
+on average and the cross-attention key-block sparsity is $\meas{0.0000}{gpu KB}$, so \emph{a signature
+fitting in existing padding changes no shape and adds no FLOPs}.
+%
+% Bib keys cited here: xu2018gin, morris2018wlneural, paliwal2019graphrepr

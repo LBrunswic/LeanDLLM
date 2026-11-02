@@ -1,0 +1,90 @@
+% ─────────────────────────────────────────────────────────────────────────────
+% Shared macros. Every section file uses these; no ad-hoc \textbf-styled names.
+% natbib is loaded by iclr2026_conference.sty itself.
+% ─────────────────────────────────────────────────────────────────────────────
+\usepackage{xspace}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{enumitem}
+\usepackage{nicefrac}
+\usepackage{url}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true, linkcolor=black, citecolor=black, urlcolor=blue}
+\usepackage[capitalise,noabbrev]{cleveref}   % must follow hyperref
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+
+% The system name. One macro so a late rename costs one line.
+\newcommand{\scmd}{\textsc{Scmd}\xspace}
+
+% ── Provenance discipline ────────────────────────────────────────────────────
+% \meas{value}{artifact}  — a value measured in our environment. The second
+%   argument is the artifact it re-derives from; it is NOT typeset, it is what
+%   tools/check_numbers.py reads. Every number in this paper is either \meas,
+%   \der (derived, arithmetic shown in text), or \pending.
+% \pending{what}          — a table cell or figure whose experiment has not
+%   landed. Visible in the draft, a dash under \camerareadytrue.
+\newif\ifcameraready\camerareadyfalse
+% `make camera` passes -pretex='\def\CAMERAREADY{1}'. It cannot pass \camerareadytrue
+% directly: -pretex runs BEFORE \documentclass, where the boolean does not exist yet.
+\ifdefined\CAMERAREADY\camerareadytrue\fi
+\newcommand{\meas}[2]{#1}
+\newcommand{\der}[1]{#1}
+\newcommand{\pending}[1]{%
+  \ifcameraready\textendash\else\textcolor{red}{\small\textsf{[#1]}}\fi}
+\newcommand{\pend}{\pending{pending}}
+
+% ── Task objects ─────────────────────────────────────────────────────────────
+\newcommand{\TARGET}{\textsc{target}\xspace}
+\newcommand{\BASE}{\textsc{base}\xspace}
+\newcommand{\ambient}{\ensuremath{\mathcal{A}}}                 % frozen ambient theory
+\newcommand{\lib}{\ensuremath{\mathcal{L}}}                     % library state
+\newcommand{\view}{\ensuremath{\mathcal{V}}}                    % a view of the library
+\newcommand{\cond}{\mathrm{cond}}                  % (TARGET, BASE, view)
+\newcommand{\pad}{\texttt{<pad>}\xspace}
+\newcommand{\mask}{\texttt{<mask>}\xspace}
+\newcommand{\ptr}[1]{\ensuremath{\langle\mathrm{ptr}{:}#1\rangle}}
+
+% ── Geometry ─────────────────────────────────────────────────────────────────
+\newcommand{\Ly}{\ensuremath{L_y}}
+\newcommand{\Lp}{\ensuremath{L_p}}
+\newcommand{\Lt}{\ensuremath{L_t}}
+\newcommand{\Kmax}{\ensuremath{K}}
+
+% ── Metrics ──────────────────────────────────────────────────────────────────
+\newcommand{\passk}[1]{\ensuremath{\mathrm{pass}@#1}}
+\newcommand{\mrr}{\ensuremath{\mathrm{MRR}}\xspace}
+\newcommand{\heldout}{\textsc{heldout600}\xspace}
+\newcommand{\trainpop}{\textsc{train400}\xspace}
+
+% ── Theory objects (appendix A) ──────────────────────────────────────────────
+\newcommand{\datadist}{\mu}
+\newcommand{\modes}[1]{y^{(#1)}}
+\newcommand{\modew}[1]{w_{#1}}                     % mode weight
+\newcommand{\TC}{\mathrm{TC}}                       % total correlation
+\newcommand{\KL}[2]{D_{\mathrm{KL}}\!\left(#1 \,\|\, #2\right)}
+\newcommand{\ent}[1]{H\!\left(#1\right)}
+\newcommand{\ind}[1]{\mathbf{1}\!\left[#1\right]}
+
+% ── Table helpers ────────────────────────────────────────────────────────────
+\newcommand{\best}[1]{\textbf{#1}}
+\newcommand{\gray}[1]{\textcolor{gray}{#1}}
+
+% ── Float placement ─────────────────────────────────────────────────────────
+% Four tables in the experiments section; LaTeX's defaults defer floats and leave
+% pages part-filled. These are the standard relaxations, not a margin trick.
+\renewcommand{\topfraction}{0.92}
+\renewcommand{\bottomfraction}{0.7}
+\renewcommand{\textfraction}{0.07}
+\renewcommand{\floatpagefraction}{0.82}
+\setcounter{topnumber}{3}
+\setcounter{totalnumber}{4}

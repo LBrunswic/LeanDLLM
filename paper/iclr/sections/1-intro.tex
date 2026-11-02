@@ -1,0 +1,74 @@
+% !TEX root = ../main.tex
+\section{Introduction}\label{sec:intro}
+
+Neural provers for Lean are dominated by autoregressive models whose central difficulty is
+retrieval: which of ${\sim}200$k library lemmas are relevant
+\citep{yang2023leandojo,xin2025realprover}. We invert the framing. \scmd receives a \TARGET
+statement together with \BASE, a list of $\Kmax$ premise statements carrying a \emph{sufficiency
+guarantee}: a proof of \TARGET exists using only \BASE plus a frozen ambient theory $\ambient$.
+Sufficiency does not trivialise the problem --- a Lean hammer \emph{given the ground-truth premises}
+proves only $43.0\%$ of its theorems \citep{zhu2025premise} --- but it changes its type, and it is
+the type a growing formal library actually presents once premise retrieval is treated as an
+external, separately improving component (\Cref{sec:regime}).
+
+Three claims motivate building a masked diffusion model from scratch for this regime rather than
+fine-tuning an existing prover.
+
+\textbf{C1 (combinatorial regime).} With \BASE given and sufficient, proving stops being open-world
+recall and becomes \emph{selection and arrangement over a finite presented set} --- where discrete
+diffusion has beaten autoregression decisively at small scale, a 6M-parameter diffusion model
+outperforming a 303M GPT-2 and a pretrained 13B LLaMA on Countdown and Sudoku \citep{ye2025beyond}.
+\scmd makes the claim mechanical: its output space literally contains the premise slots.
+
+\textbf{C2 (data-constrained regime).} The corpus is small and fixed, and masked diffusion tolerates
+${\sim}100$ epochs of repetition as near-fresh data (fitted $R_D^*\!\approx\!513$,
+\citealp{prabhudesai2025diffusion}) where autoregression saturates after a few
+($R_D^*\!\approx\!15\text{--}32$, \citealp{muennighoff2023scaling}), so the same corpus supports a
+larger diffusion model. \textbf{C3 (native localised repair).} The Lean kernel returns errors
+\emph{with positions}, so a masked-diffusion decoder can re-mask exactly the failing span and re-denoise
+it with bidirectional context --- the same network, no second model, where autoregressive and
+adapted-diffusion pipelines need a separately trained corrector
+\citep{first2023baldur,wang2026diffusionproof}.
+
+\scmd occupies an intersection no prior system does --- from-scratch, set-conditioned,
+non-autoregressive --- and committing to it forces three design questions the literature answers for
+neither ingredient. This paper is organised around them.
+
+\begin{description}[leftmargin=1.1em,itemsep=1pt,topsep=2pt]
+\item[What should the model see of its library?] Conditioning on \BASE is one choice among many. We
+formalise it as a choice of \emph{view} $\view(\lib,\tau)$ --- any function of the library's state and
+the target --- under three admissibility conditions, and instantiate it with a \emph{local} premise set
+plus a \emph{global} dependency-DAG neighbourhood (\Cref{sec:view}).
+
+\item[How should a Lean statement be presented?] Lean's pretty-printer was written for a reader, not a
+network: we measure it non-injective on $\meas{329}{gtok injectivity.json}$ mathlib statements and
+discarding $\meas{92.0\%}{gtok geo\_sizes}$ of an elaborated term. A controlled 17-arm ablation on a
+premise-pointing proxy (\Cref{sec:rep}) finds structural encodings to be nulls, the \emph{constant
+vocabulary} to be the signal, and a signature to help only \emph{beside} the text --- licensing a
+bounded \emph{constant-unfolding} encoding into a frozen ground vocabulary.
+
+\item[How many tokens may be committed at once?] A masked-diffusion sampler chooses a take-set at every
+reverse step, and the shipped block schedule is degenerate at proof geometry. We ablate confidence,
+error-budget and entropy-controlled schedules (\Cref{sec:sampling}) under verified $\passk{k}$.
+\end{description}
+
+We do not oversell the outcome: verified pass rates are modest, and part of the paper's value is
+methodological. Two zero-model controls calibrate every number --- an \emph{ambient floor} (a
+zero-parameter policy emitting one constant tactic) and a \emph{gold-proof ceiling} --- and against them
+we report a finding we believe generalises beyond this system: \textbf{held-out-best checkpoint
+selection is worth more than any sampler intervention we measured}, and reading two scales at their
+terminal checkpoints, the default in this literature, reverses their ordering (\Cref{sec:exp-scale}).
+
+\paragraph{Contributions.} (i) Set conditioning formalised as a choice of view with three
+mechanically enforced admissibility conditions, instantiated as premise set $+$ dependency-DAG
+neighbourhood and ablated (\Cref{sec:view,sec:exp-view}); (ii) a controlled 17-arm ablation of
+statement presentation and the encoding it licenses --- bounded constant unfolding into a frozen
+ground vocabulary, carried as a channel (\Cref{sec:rep,sec:exp-view}); (iii) three unmasking-schedule
+families ablated under a verifier (\Cref{sec:sampling,sec:exp-sampler}); (iv) a floor-and-ceiling
+evaluation protocol and the checkpoint-selection finding (\Cref{sec:exp-floor,sec:exp-scale});
+(v) \scmd itself, trainable on one consumer GPU.
+
+%
+% Bib keys cited here: yang2023leandojo, xin2025realprover, zhu2025premise, ye2025beyond,
+% prabhudesai2025diffusion, muennighoff2023scaling, first2023baldur, wang2026diffusionproof,
+% leang2026pythagoras

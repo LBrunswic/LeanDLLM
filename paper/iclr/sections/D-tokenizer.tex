@@ -1,0 +1,41 @@
+% !TEX root = ../main.tex
+\section{The tokenizer}\label{app:tokenizer}
+
+\subsection{The layout codec}
+Encoding is $\text{codec} \to \text{BPE}$ and decoding its exact inverse. The codec rewrites every
+newline together with its following indentation as a single marker pre-token, one marker form per
+indent depth, and delegates intra-line spacing to a Metaspace word-boundary symbol. Both marker forms
+occur zero times in mathlib, so the encoding is injective on the corpus by construction, and
+\texttt{check} raises rather than emitting an ambiguous string. The codec accepts exactly two
+whitespace characters and \emph{refuses} every other: Metaspace maps any whitespace to a space on
+decode, so an accepted tab would round-trip to a space with nothing raised --- the original defect one
+layer down. A leading-space rule makes encoding invariant to a preceding space; because every corpus
+text is a fragment starting at position zero, that single rule is worth $\meas{2.74\%}{S4}$ of the
+token budget, and it is not obtainable from the library's \texttt{prepend\_scheme} option, which adds
+conditionally and strips unconditionally.
+
+\subsection{Masking granularity: the measured frontier}
+Tactic spans must land on token boundaries. Unconstrained BPE merges a tactic's final token with a
+trailing \texttt{;}, \texttt{)} or $\rangle$, leaving span--token alignment at $0.9609$. Ten retrains
+on one split priced the whole frontier before we chose: isolating \texttt{)} \emph{everywhere} costs
+$5.00\%$ of the token budget; isolating only a pre-token-\emph{final} occurrence costs $3.40\%$ and
+reaches alignment $\meas{0.9967}{S4}$ over $330{,}350$ outermost tactic spans. We pay the $3.40\%$.
+Span \emph{separability} was $1.000000$ in every configuration --- no tactic ever shared a token with
+another tactic --- so the cost buys boundary exactness, not masking correctness.
+
+\subsection{Pointer labels}
+Supervision for the pointer head cannot be built by substituting a premise name into an existing
+tokenization: BPE merges the name with its surrounding brackets, so \texttt{simp only [Set.mem\_setOf]}
+tokenizes with the premise sharing tokens with \emph{both} brackets. Labels are built by cutting the
+codec string at the occurrence and encoding the pieces, which also makes the rendered string exact by
+construction. A textual match is not enough to identify an occurrence: an identifier that is not a
+term reference must not be rewritten, and expanding a case-alternative label to a full name breaks the
+proof (\texttt{| one =>} becomes \texttt{| Submonoid.one =>}, which Lean rejects). Occurrences are
+therefore classified before rewriting.
+
+\subsection{Why byte-exactness is a correctness property}
+A diffusion model does not emit a proof left to right; it edits a canvas, and any token may be
+rewritten at any step. The only evaluation that matters is verified $\passk{k}$: the emitted
+\emph{bytes} must compile. Byte-exact decoding is what makes that metric well-defined for such a
+model, because every canvas the sampler produces then corresponds to exactly one Lean source text, and
+a verdict is a fact about the model's output rather than about a lossy detokenizer.

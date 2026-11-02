@@ -1,0 +1,61 @@
+schema = 1
+name = "2026-09-16-node1-p17-phase0-s37s3"
+created_at = "2026-09-16T14:35:00.000Z"
+until = "2026-09-21T00:00:00.000Z"
+host_id = "node1"
+cuda_visible_devices = "0"
+
+note = """
+P17 Phase 0, the six seed-3 screen diagnostics MOVED from ws-rtx5080-top GPU0: that box ran at load
+average ~42 (13 users) and the --store cpu path took ~550 s per big batch there (47 s on hyperlolipop), so the
+first two jobs on each card hit timeout_s 5400. Argv identical to the 5080 queue (fd HVP, --store cpu,
+--curv-micro 2); checkpoints rsynced from ws-rtx5080-top. Not a paired contrast (P17 owner, 2026-09-16).
+"""
+
+[[job]]
+id = "p17p0-s37s3-ctl"
+title = "S37 seed-3 screen terminal ctl @ 21104 [moved to node1]"
+needs_gpu = true
+timeout_s = 7200
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/grad_diagnostics.py", "--run", "sweep-s37_screen_s3-s37s3-ctl", "--config", "configs/pilot40m-screen.toml", "--steps", "21104", "--hvp", "fd", "--device", "cuda", "--store", "cpu", "--curv-micro", "2", "--set", "optim.schedule_total_steps=21104", "--set", "seed=3"]
+
+[[job]]
+id = "p17p0-s37s3-lr1e4"
+title = "S37 seed-3 screen terminal lr1e4 @ 21104 [moved to node1]"
+needs_gpu = true
+timeout_s = 7200
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/grad_diagnostics.py", "--run", "sweep-s37_screen_s3-s37s3-lr1e4", "--config", "configs/pilot40m-screen.toml", "--steps", "21104", "--hvp", "fd", "--device", "cuda", "--store", "cpu", "--curv-micro", "2", "--set", "optim.schedule_total_steps=21104", "--set", "seed=3", "--set", "optim.peak_lr=1e-4"]
+
+[[job]]
+id = "p17p0-s37s3-lr6e4"
+title = "S37 seed-3 screen terminal lr6e4 @ 21104 [moved to node1]"
+needs_gpu = true
+timeout_s = 7200
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/grad_diagnostics.py", "--run", "sweep-s37_screen_s3-s37s3-lr6e4", "--config", "configs/pilot40m-screen.toml", "--steps", "21104", "--hvp", "fd", "--device", "cuda", "--store", "cpu", "--curv-micro", "2", "--set", "optim.schedule_total_steps=21104", "--set", "seed=3", "--set", "optim.peak_lr=6e-4"]
+
+[[job]]
+id = "p17p0-s37s3-lr1e3"
+title = "S37 seed-3 screen terminal lr1e3 @ 21104 [moved to node1]"
+needs_gpu = true
+timeout_s = 7200
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/grad_diagnostics.py", "--run", "sweep-s37_screen_s3-s37s3-lr1e3", "--config", "configs/pilot40m-screen.toml", "--steps", "21104", "--hvp", "fd", "--device", "cuda", "--store", "cpu", "--curv-micro", "2", "--set", "optim.schedule_total_steps=21104", "--set", "seed=3", "--set", "optim.peak_lr=1e-3"]
+
+[[job]]
+id = "p17p0-s37s3-w2000b999"
+title = "S37 seed-3 screen terminal w2000b999 @ 21104 [moved to node1]"
+needs_gpu = true
+timeout_s = 7200
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/grad_diagnostics.py", "--run", "sweep-s37_screen_s3-s37s3-w2000b999", "--config", "configs/pilot40m-screen.toml", "--steps", "21104", "--hvp", "fd", "--device", "cuda", "--store", "cpu", "--curv-micro", "2", "--set", "optim.schedule_total_steps=21104", "--set", "seed=3", "--set", "optim.warmup_steps=2000", "--set", "optim.beta2=0.999"]
+
+[[job]]
+id = "p17p0-s37s3-w40b999"
+title = "S37 seed-3 screen terminal w40b999 @ 21104 [moved to node1]"
+needs_gpu = true
+timeout_s = 7200
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/grad_diagnostics.py", "--run", "sweep-s37_screen_s3-s37s3-w40b999", "--config", "configs/pilot40m-screen.toml", "--steps", "21104", "--hvp", "fd", "--device", "cuda", "--store", "cpu", "--curv-micro", "2", "--set", "optim.schedule_total_steps=21104", "--set", "seed=3", "--set", "optim.warmup_steps=40", "--set", "optim.beta2=0.999"]

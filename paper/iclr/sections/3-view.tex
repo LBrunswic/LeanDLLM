@@ -1,0 +1,103 @@
+% !TEX root = ../main.tex
+\section{Set conditioning is a choice of view}\label{sec:view}
+
+\subsection{The abstraction}
+
+Conditioning on a premise set is one point in a much larger design space, and naming that space is this
+paper's first contribution. When a prover attacks a target $\tau$ the library $\lib$ is in some state
+--- declarations, statements, proofs, and the dependency relation among them --- and any function of
+that state is legitimate conditioning.
+
+\begin{definition}[View]\label{def:view}
+A \emph{view} is a map $\view(\lib, \tau)$ from the library state and the target to the model's
+conditioning input. It is \emph{admissible} if:
+\textbf{(V1)} \emph{no label leakage} --- $\view$ reads no part of $\lib$ that is a function of
+$\tau$'s own proof;
+\textbf{(V2)} \emph{presentation invariance} --- the model's output is invariant to the arbitrary
+choices $\view$ makes in serialising an unordered object;
+\textbf{(V3)} \emph{attack-time computability} --- $\view$ is computable from $\lib$ and $\tau$'s
+statement alone.
+\end{definition}
+
+Each condition names a way this experiment can be silently invalidated, and each is enforced
+mechanically. \textbf{(V1) is the sharpest, because here the label is a graph row}: the pointer head is
+trained to select $\tau$'s dependencies, so $\tau$'s own row in the dependency relation \emph{is} the
+answer, and a view drawing one edge from it voids every number. Our implementation never indexes the
+dependency table by the target's name --- the target participates as an \emph{edgeless} node, present so
+its summary has a seat --- and this is asserted over real assembled batches.
+\textbf{(V2) is usually obtained by augmentation and here by construction}: premises are folded into the
+batch dimension and encoded independently, so nothing inside the encoder can see another slot, and the
+graph refiner is permutation-\emph{equivariant} because relabelling slots conjugates the adjacency,
+$A \mapsto P A P^{\!\top}$. On the trained 145M checkpoint fp32 argmax agreement under 200 random slot
+permutations is $\meas{1.0}{ckpt\_invariance.py}$ and the refiner's fp64 relative error is
+$\meas{1.33\times10^{-12}}{[S30]}$; autoregressive provers measurably lack this property
+\citep{chen2024premiseorder}. \textbf{(V3) forbids the most tempting shortcut}: distractors are redrawn
+every epoch, so structure \emph{among} the slots is a property of the drawn slate rather than of the
+stored example --- had we baked it into the corpus, the only edges available would have been those among
+gold premises, precisely the subset a model must not be able to tell apart from the rest.
+
+\subsection{Our view: a local set and a global neighbourhood}\label{sec:view-ours}
+
+\textbf{Local:} the $\Kmax = 64$ premise statements, each at most $\Lp = 80$ tokens, with randomised
+names and, optionally, the signature channel of \Cref{sec:rep}. \textbf{Global:} the subgraph of the
+library's dependency DAG \emph{induced on those slots} --- an edge $i \to j$ when premise $i$ cites
+premise $j$. This is information about the \emph{library}, of exactly the same kind for a gold slot and
+for a distractor, which is what makes it admissible under (V1) where the target's own row is not. It is
+also the cheapest global signal available: the relation is already extracted, the graph is
+$\Kmax\!+\!1$ fixed nodes, and no Lean interaction is needed at training time.
+
+The motivation is that premise selection is a question \emph{about the dependency relation}, which a
+statement-level view can answer only through surface similarity: on the proxy of \Cref{sec:rep} the
+strongest statement-level predictor available --- the premise's conclusion first-order matching a
+subterm of the target --- holds for only $\meas{4.8\%}{gtok combination.json}$ of gold pairs, and any
+purely statement-level premise signal is bounded by that.
+
+\subsection{Architecture}\label{sec:view-arch}
+
+\begin{figure}[t]\centering
+\fbox{\parbox{0.94\linewidth}{\centering\vspace{0.2em}\pending{Figure 1: \TARGET $+$ $\Kmax$ slots $+$
+induced dependency subgraph $\rightarrow$ shared encoder $\rightarrow$ graph refiner $\rightarrow$
+bidirectional decoder $\rightarrow$ pointer/vocabulary softmax over the canvas}\vspace{0.2em}}}
+\caption{\scmd. One shared bidirectional stack encodes the target and each slot independently; the
+induced dependency subgraph refines the pointer keys; the decoder is non-causal over a fixed canvas
+and emits one softmax over $V + \Kmax$ logits at every position.}\label{fig:overview}
+\end{figure}
+
+A shared bidirectional encoder processes \TARGET and each premise slot \emph{independently}, as a
+$(B\!\cdot\!\Kmax, \Lp)$ reshape with no cross-premise attention and no premise-index positional
+encoding --- which is also what makes $\Kmax = 64$ affordable. The decoder's memory is
+$[\TARGET;\,\text{all slot tokens}]$, token-level rather than $\Kmax$ pooled summaries: with pooled
+summaries the pointer head degenerates into a nearest-neighbour lookup over a representation the decoder
+never reads.
+
+\paragraph{The graph refiner} applies $R$ rounds of symmetric, degree-normalised message passing over
+$\{\text{target}\} \cup \text{slots}$ to the pooled slot states --- the pointer \emph{keys} --- between
+encoder and pointer head: $m = \hat{A}(h W_{\mathrm{msg}})$, then
+$h \leftarrow \mathrm{LayerNorm}(h + [h;m]W_{\mathrm{upd}}) \odot \mathbf{1}_{\text{real}}$, with
+$\hat{A}$ the symmetrised, pad-masked, row-normalised adjacency. At $65$ fixed nodes one dense batched
+product per round is microscopic beside the $5{,}248$-key cross-attention and is equivariant by
+construction. Every parameter is $(d,d)$, $(d,2d)$ or $(d,)$ --- \emph{none has a $\Kmax$-sized axis}
+--- so the trained model is well-defined at any $\Kmax$; the adjacency is an input. The trailing mask
+enforces a contract that a padded slot refine to exactly zero (\Cref{app:model}), and the refiner never
+touches the decoder's memory, so the decoder's route to a premise remains its type.
+
+\paragraph{Pointer head and objective.} At every canvas position the output is one softmax over
+$V + \Kmax$ logits: tied-embedding vocabulary logits concatenated with bilinear pointer logits against
+the refined slot keys, whose only parameters are three $d \times d$ maps and a scalar balance, none with
+a $\Kmax$ axis. A proof token can therefore be a premise \emph{reference} --- emitting $\ptr{i}$ splices
+slot $i$'s randomised name into the source --- and where a gold proof cites a premise the label at that
+occurrence is the slot index, not the name's text tokens. This is a pointer network
+\citep{vinyals2015pointer} unioned with a vocabulary, in a setting no prior work covers: pointers
+emitted at arbitrary positions, in parallel, under a masked diffusion objective \citep{sahoo2024mdlm},
+with DIFUSCO \citep{sun2023difusco} the precedent for diffusion over a presented selection set.
+\Cref{app:model} has the objective and the initialisation.
+
+\paragraph{Every new channel ships with a control.} \citet{zhang2026graphtokeneval} evaluate six
+graph-token language models whose graph tokens are present, attended to across layers, and \emph{not
+used}. Such a channel is indistinguishable from a working one unless something reads a targeted
+statistic, so every arm in \Cref{sec:exp-view} carries a pointer-usage control checked inside its first
+epoch, and every representation arm carries a structure-matched \emph{broken} control
+(\Cref{sec:rep-ground}).
+%
+% Bib keys cited here: chen2024premiseorder, vinyals2015pointer, sahoo2024mdlm, sun2023difusco,
+% zhang2026graphtokeneval

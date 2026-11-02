@@ -1,0 +1,32 @@
+% !TEX root = ../main.tex
+\section{Related work}\label{sec:related}
+
+\textbf{Neural provers.} Retrieval-augmented autoregressive provers dominate the Lean setting
+\citep{yang2023leandojo,xin2025realprover,ren2025deepseekproverv2}, with premise selection studied as
+its own problem \citep{zhu2025premise}, whose output we take as our input. Two 2026 systems bring
+diffusion LLMs to Lean \citep{wang2026diffusionproof,leang2026pythagoras}, but both adapt pretrained
+autoregressive backbones and neither conditions on a presented premise set. That discrete diffusion wins
+in combinatorial presented-set regimes is \citet{ye2025beyond}'s claim, the data-constrained argument
+\citet{prabhudesai2025diffusion}'s and \citet{muennighoff2023scaling}'s, and \citet{du2026a3}'s the
+standing challenge to both.
+
+\textbf{Set conditioning, pointers and samplers.} Permutation invariance by construction is the Deep
+Sets~/~Set Transformer line \citep{zaheer2017deepsets,lee2019settransformer} and selecting from a
+presented set is a pointer network \citep{vinyals2015pointer}, with \citet{sun2023difusco} the precedent
+for diffusion over a presented selection set; new here is a pointer emitted at arbitrary canvas
+positions, in parallel, under a masked diffusion objective \citep{sahoo2024mdlm} and conditioned on a
+graph over that set. Parallel-decoding schedules and their bounds are \citet{wu2025fastdllm}'s and
+\citet{nie2025llada}'s and the generation-order analysis \citet{zhong2026parallelism}'s; our
+contribution is not a new bound but the observation that the shipped schedule is degenerate at proof
+geometry, plus a three-family ablation under a verifier rather than under perplexity.
+
+\textbf{Formula representation and graph tokenization.} Term features and path indexing are classical in
+automated reasoning \citep{schulz2012fingerprint,jakubuv2017enigma,kaliszyk2012flyspeck} and
+name-invariant graph representations of formulas are the ITP learning line
+\citep{paliwal2019graphrepr,olsak2019property,blaauwbroek2024hashingcontext}, while compressing structure
+into discrete tokens for language models is a separate line
+\citep{perozzi2024graphtoken,yang2023vqgraph,rajput2023tiger} bounded by Weisfeiler--Leman expressiveness
+\citep{shervashidze2011wl,xu2018gin,morris2018wlneural}. The two do not cite each other --- the
+theorem-proving survey \citep{li2024dltpsurvey} has no tokenization work and the discrete-tokenization
+survey \citep{li2025discretetokensurvey} no formal-mathematics entry --- and \Cref{sec:rep} is a
+controlled ablation across that gap.

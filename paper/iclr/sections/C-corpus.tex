@@ -1,0 +1,62 @@
+% !TEX root = ../main.tex
+\section{Corpus construction}\label{app:corpus}
+
+\subsection{Instance manufacture}
+A theorem's statement becomes \TARGET; its source-level dependencies, resolved through Lean's
+elaborator rather than by text matching, become the gold slots of \BASE; the remaining slots are
+filled to $\Kmax = 64$ with true distractor statements. Distractor tiers: uniform \texttt{random},
+same-file \texttt{sibling}, and \texttt{retrieval-hard} (top-scoring non-dependencies under BM25 over
+statement text, \citealp{karpukhin2020dpr}). Names are randomised per instance, with the randomiser's
+suffix distribution matched to the \emph{cited}-premise population ($7.35\%$ suffixed) so that the
+suffix does not become a tell with the opposite sign. Distractors are redrawn every epoch as a pure
+function of $(\text{seed}, \text{epoch}, \text{id})$, which is what makes the view of \Cref{sec:view}
+a property of the drawn slate rather than of the stored row.
+
+\subsection{Splits}
+Three held-out designs: \texttt{file} (whole files unseen), \texttt{temporal} (declarations added
+after a date), and \texttt{novel\_premises} (premises never seen as gold in training,
+$\meas{0.05}{S21}$ of the test side). A row is trainable only if it is train-side in \emph{all three},
+which makes the effective held-out fraction $\meas{12.46\%}{S8b}$ rather than the ${\sim}5\%$ any one
+split suggests. \heldout is the union of the three test sides; \trainpop is the three-way train
+intersection.
+
+\subsection{Corpus statistics}
+\begin{table}[h]\centering\small
+\caption{The two corpora. \texttt{v2} is what every model in this paper is trained on; \texttt{v3} is
+the multi-library corpus whose generalisation arm is specified and not run.}
+\label{tab:corpora}
+\setlength{\tabcolsep}{6pt}
+\begin{tabular}{lcc}
+\toprule
+ & \texttt{corpus\_v2} & \texttt{corpus\_v3}\\
+\midrule
+instances                       & 192{,}836 & 257{,}349\\
+source libraries                & 1 (mathlib4) & 67\\
+declarations outside mathlib    & 0 & 64{,}445\\
+sufficiency (gold in \BASE)     & 1.000 & 1.000\\
+train/test leakage              & 0 & 0\\
+near-duplicate fraction         & 0.00265 & 0.00392\\
+\texttt{novel\_premises} test fraction & 0.0500 & 0.0500\\
+premises fitting $\Lp = 80$ (citation-weighted) & 0.967 & 0.958\\
+emitted \texttt{sorry}          & 0 & 0\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Known defects}
+We record these because they bound what the numbers mean.
+\textbf{(i) Sufficiency holds up to extraction error.} \Cref{sec:exp-floor} measures the failure rate
+directly with the gold-proof control: $6.0\%$ of benchmark targets have a gold proof citing constants
+source-level extraction never placed in \BASE, typically instance declarations whose elaboration
+charges typeclass machinery. Those targets are unwinnable by construction and are reported as a
+separate stratum rather than folded into the denominator.
+\textbf{(ii) Some admitted non-mathlib sources are largely machine-generated}, with one carrying a
+single name template repeated $1{,}425$ times. They are in \texttt{corpus\_v3} only, which no model in
+this paper trains on.
+\textbf{(iii) The build is not bit-reproducible across Python minor versions}: the same shard, same
+content hash, differs in one distractor slot between two interpreters. The hash cannot see it, which
+is why we state it here rather than relying on the hash.
+\textbf{(iv) The premise universe has duplicate declaration names} (nine over $192{,}836$ rows), so
+name-to-row is one-to-many and splits are computed positionally, never through a name-keyed map.
+%
+% Bib keys cited here: karpukhin2020dpr

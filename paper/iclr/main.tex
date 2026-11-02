@@ -1,0 +1,60 @@
+% ═══════════════════════════════════════════════════════════════════════════════
+% ICLR 2026 submission — SCMD.
+%
+% Written from scratch 2026-08-26. The prior NeurIPS-workshop draft at
+% doc/paper-diffulm/ is HISTORY and is not this paper's seed: its spine was
+% superposition theory + honest-eval stratification + a negative scale result,
+% and this paper's spine is the VIEW (§3), the REPRESENTATION (§4) and the
+% SAMPLER (§5). Prose reused from it is marked at the point of reuse.
+%
+% Number discipline: every figure is \meas{v}{artifact}, \der{v} (arithmetic
+% shown in text) or \pending{}. tools/check_numbers.py re-derives every \meas
+% from the named artifact. Nothing measured on the borrowed 4090 may be quoted
+% as wall-clock, MFU, epochs/day or peak VRAM.
+%
+% Build: make            (latexmk -pdf -outdir=build)
+%        make camera     (sets \camerareadytrue, \pending renders as a dash)
+% ═══════════════════════════════════════════════════════════════════════════════
+\documentclass{article}
+\usepackage{iclr2026_conference,times}
+\input{macros}
+
+\title{Proof Assembly as Discrete Diffusion:\\
+       Small-Scale Lean Provers over a Guaranteed-Sufficient Premise Set}
+
+\author{Anonymous authors\\Paper under double-blind review}
+
+\newcommand{\theHalgorithm}{\arabic{algorithm}}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\input{sections/0-abstract}
+\end{abstract}
+
+\input{sections/1-intro}
+\input{sections/2-regime}
+\input{sections/3-view}
+\input{sections/4-representation}
+\input{sections/5-sampling}
+\input{sections/6-experiments}
+\input{sections/7-related}
+\input{sections/8-conclusion}
+
+\subsubsection*{Reproducibility statement}
+\input{sections/9-repro-stmt}
+
+\bibliography{refs}
+\bibliographystyle{iclr2026_conference}
+
+\appendix
+\input{sections/A-theory}
+\input{sections/B-model}
+\input{sections/C-corpus}
+\input{sections/D-tokenizer}
+\input{sections/E-proxy}
+\input{sections/F-prereg}
+\input{sections/G-repro}
+
+\end{document}

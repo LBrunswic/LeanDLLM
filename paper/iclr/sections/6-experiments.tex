@@ -1,0 +1,145 @@
+% !TEX root = ../main.tex
+\section{Experiments}\label{sec:exp}
+
+\subsection{Setup}\label{sec:exp-setup}
+
+\paragraph{Data and models.} Instances are manufactured from mathlib4: a theorem's statement is \TARGET,
+its elaborator-resolved dependencies are the gold slots of \BASE, and the rest are filled to
+$\Kmax = 64$ with \emph{true} distractors from three tiers (uniform, same-file sibling, retrieval-hard
+under BM25, \citealp{karpukhin2020dpr}), all names randomised per instance. The corpus is
+$\meas{192{,}836}{S8b}$ instances (${\sim}21$M tokens) at $\Lt\!=\!128$, $\Lp\!=\!80$, $\Ly\!=\!384$,
+trained ${\sim}100$ epochs. Two tiers share one recipe and differ only in geometry, tokenizer pairing
+and micro-batch split: \textbf{pilot} ($\meas{47.2}{schemas.py}$M) and \textbf{main}
+($\meas{145.4}{schemas.py}$M); see \Cref{app:corpus,app:model}.
+
+\paragraph{Evaluation.} Verified $\passk{k}$ with the unbiased estimator of \citet{chen2021codex}.
+Every candidate is elaborated by Lean~4 in the target's \emph{true} source environment and checked for
+admissibility --- it may cite only $\BASE \cup \ambient$, so a candidate that compiles by reaching
+around the presented set is rejected --- at each tier's \textbf{held-out NELBO optimum}
+(\Cref{sec:exp-scale}). Our primary population \heldout is the union of the three per-split test sides
+($600$ targets), disjoint from the 200-target pin earlier work was calibrated on; \trainpop, the
+three-way \emph{train} intersection, is a memorisation control.
+
+\subsection{Calibration: a floor and a ceiling}\label{sec:exp-floor}
+
+A zero-parameter policy --- emit the best of 15 constant one-word tactics --- closes
+$\meas{98}{ambient-heldout600.summary.json}$ of \heldout's 600 targets ($0.163$) and
+$\meas{53}{ambient\_baseline.json}$ of the legacy pin's 200 ($0.265$; \textbf{which is why we moved
+populations}). The mechanism is a code path, not an accident: a one-word tactic is a single atom at a
+tactic head, so admissibility never charges it to the premise set, and it reaches the whole default
+automation --- Lean's default \texttt{simp} set alone is $\meas{97{,}393}{lean KB}$ lemmas ---
+\emph{without occupying a \BASE slot}. Being deterministic it has $\passk{k} = \passk{1}$ at every $k$,
+so the floor is flat and no headline may be read against zero.
+
+At the other end, feeding the harness the known-correct human proof passes only
+$\meas{0.92}{gold-control-ceiling.md}$ on the pin, because $\meas{6.0\%}{gold-control-ceiling.md}$ of
+targets (Wilson 95\% CI $[3.0, 9.7]$) have a gold proof citing constants source-level extraction never
+placed in \BASE --- \emph{unwinnable by construction}, and over $102{,}400$ draws the 145M model scored
+$0.0000$ on all $17$ of them at every $k$. The two pathologies are disjoint (hypergeometric
+$P = \meas{0.0041}{gold-control-ceiling.md}$), partitioning the pin into $53$ trivial $+$ $17$
+unwinnable $+$ $130$ informative. The \heldout ceiling is \pending{gold control on heldout600}.
+
+\begin{table}[t]\centering\footnotesize
+\caption{Verified $\passk{k}$ on \heldout ($n = 600$), each tier at its held-out NELBO optimum, $64$
+draws per target, by unmasking schedule (\Cref{sec:sampling}). The ambient floor is deterministic, hence
+flat in $k$. Columns beyond $k = 32$ need the 256-draw re-evaluation; per-schedule structural-failure
+statistics are in \Cref{app:repro}.}
+\label{tab:main}
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{llccccc}
+\toprule
+model & schedule & @1 & @8 & @32 & @128 & ever-solved\\
+\midrule
+\multicolumn{2}{l}{ambient floor (0 params)} & 0.163 & 0.163 & 0.163 & 0.163 & 98/600\\
+\midrule
+\multirow{5}{*}{pilot 47M}
+ & baseline (block quota)     & \pend & \pend & \pend & \pend & \pend\\
+ & C1 quota over eligible     & 0.0873 & 0.1328 & 0.1637 & \pend & 107/600\\
+ & error budget $\varepsilon$ & \pend & \pend & \pend & \pend & \pend\\
+ & entropy budget $H^\star$   & \pend & \pend & \pend & \pend & \pend\\
+ & E1--E4 sequential prefix   & \pend & \pend & \pend & \pend & \pend\\
+\midrule
+\multirow{5}{*}{main 145M}
+ & baseline (block quota)     & \pend & \pend & \pend & \pend & \pend\\
+ & C1 quota over eligible     & 0.0892 & 0.1343 & \best{0.1683} & \pend & 110/600\\
+ & error budget $\varepsilon$ & \pend & \pend & \pend & \pend & \pend\\
+ & entropy budget $H^\star$   & \pend & \pend & \pend & \pend & \pend\\
+ & E1--E4 sequential prefix   & \pend & \pend & \pend & \pend & \pend\\
+\midrule
+\multicolumn{2}{l}{gold-proof ceiling} & \pend & \pend & \pend & \pend & \pend\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Checkpoint selection, and the scale result it reverses}\label{sec:exp-scale}
+
+Every verified $\passk{k}$ this project had drawn before this study came from a \emph{terminal} EMA
+checkpoint, which we believe is also the default in this literature. It is the wrong choice, and wrong
+\emph{asymmetrically}: the 145M model's held-out NELBO bottoms near epoch $70$ (argmin
+$\meas{0.2603}{heldout-s29.json}$) and rises monotonically thereafter, so its terminal checkpoint sits
+$\meas{4.38\%}{heldout-s29.json}$ past the optimum, against $\meas{0.71\%}{heldout-curves.md}$ for the
+47M model (argmin $\meas{0.2236}{heldout-curves.md}$ at epoch 88) on the same corpus and recipe. The
+larger overfits where the smaller plateaus, so reading both at epoch 100 compares a converged model
+with one trained past its optimum. Correcting it is the largest single effect we measured:
+re-drawing the 145M model at its held-out best moved $\passk{32}$ on the informative stratum of the
+legacy pin from $\meas{0.0968}{ceiling\_v1}$ to $\meas{0.1251}{ceiling\_v1}$, a relative gain of
+$\der{+29\%}$ --- larger than any sampler variant in \Cref{sec:exp-sampler}, and obtained without
+touching model, data or decoder.
+
+\paragraph{The scale ordering reverses, and memorisation does not explain it.} Read at terminal
+checkpoints, $3.08\times$ the parameters buys nothing and reads \emph{worse} at high $k$; read at each
+tier's optimum on \heldout, the ordering flips --- $\passk{32}$ of $\meas{0.1683}{broad/main-ep67}$
+against $\meas{0.1637}{broad/pilot-ep88}$, $110$ against $107$ ever solved. \textbf{We state the size
+plainly --- $+0.46$\,pp on 600 targets --- and do not claim a decisive scale win}; we claim that the
+published negative was an artefact of checkpoint selection, and that a scale comparison read at a fixed
+epoch count is not a scale comparison. Nor is memorisation the explanation: if it were, the larger
+model's train--held-out gap would exceed the smaller's, and on \trainpop it does not
+($\meas{0.2856}{broad/main-ep67-train400}$ against $\meas{0.3167}{broad/pilot-ep88-train400}$, gaps
+$+0.117$ and $+0.153$) --- at their optima the \emph{smaller} model is the more train-inflated.
+
+\subsection{Ablating the view and the representation}\label{sec:exp-view}
+
+The ablation \Cref{sec:view,sec:rep} call for is the dependency-DAG channel against a premise-set-only
+control, and five slot renderings (depth-8 conclusion keys; conclusion $+$ telescope; content-depth
+unfolding; content-depth over the ground vocabulary; and the structure-matched \emph{redrawn} control)
+against a text-only control, each read on held-out gold-premise pointer \mrr\ with a paired bootstrap CI
+rather than $\passk{k}$ (arms and thresholds in \Cref{tab:ablate}). That choice follows a power
+calculation made before the arms ran: on the informative stratum with a control near $0.017$, an exact
+paired test at $n = 147$ has a minimum detectable effect of ${\sim}{+}4$\,pp --- a \emph{tripling} --- so
+ranking on $\passk{k}$ here would report a number while measuring nothing. $\passk{32}$ enters as a
+non-inferiority check instead, and the registered honest-negative exit is that if every channel arm's
+\mrr\ delta is $\le 0$ across both seeds the proxy did not transfer and that is the result.
+
+
+
+\subsection{The sampler ablation}\label{sec:exp-sampler}
+
+Two results are in hand, both about the degeneracy of \Cref{sec:sampling}. Making the quota bind (C1)
+cuts structural failure by $2$--$3\times$ at both scales, is worth $+4$--$8$\,pp at $k \ge 8$, and on the
+legacy pin moves targets-ever-solved from $\meas{45}{pass256-audit.md}$ to
+$\meas{64}{pass256-audit.md}$ over 256 draws --- and the two \emph{saturate differently}, the default
+having stopped finding new targets by $n = 256$ while C1 still climbs ($53 \to 58 \to 61 \to 64$). A
+method whose value is diversity is characterised by that curve's shape, not its value at $k = 1$:
+\pending{Figure: $\passk{k}$ vs.\ $k$ per schedule}.
+
+\subsection{Limitations}\label{sec:exp-limits}
+
+\textbf{The autoregressive comparison reads against us at $k = 1$, and we report it.} An
+architecturally matched autoregressive arm --- the same network with one boolean flipped on the
+decoder's self-attention mask, identical parameter count (\Cref{app:model}) --- scores
+$\meas{0.18125}{r4-pilot-comparison.md}$ against \scmd's $\meas{0.10750}{r4-pilot-comparison.md}$ at
+$\passk{1}$ on the legacy pin ($p = \meas{0.0347}{r4-pilot-comparison.md}$, McNemar exact). Three facts
+belong beside it: both arms were read at \emph{terminal} checkpoints, which \Cref{sec:exp-scale} shows
+is not neutral and need not be neutral \emph{between} them; both lose to a constant tactic on that
+population ($0.225$ for \texttt{aesop} alone); and $\passk{1}$ is a single-success metric while the
+property at issue is the shape of the curve. \textbf{We have not run the matched arm at high $k$, so we
+do not claim the crossover}: on the one metric and checkpoint measured, autoregression wins, and the
+experiment that would settle it is specified in \Cref{app:prereg} and not performed.
+
+\textbf{Other limits.} Six hundred targets bound a $\passk{32}$ CI half-width at ${\sim}\pm 0.012$;
+sampling is host-sensitive (\Cref{app:repro}); sufficiency holds only up to the extraction error
+measured above, with further corpus defects in \Cref{app:corpus}; and the multi-library generalisation
+arm --- training on the 67-source corpus, evaluating on the $64{,}445$ declarations outside mathlib ---
+is specified and \emph{not run}.
+%
+% Bib keys cited here: karpukhin2020dpr, chen2021codex

@@ -1,0 +1,72 @@
+% !TEX root = ../main.tex
+\section{Architecture, objective and training}\label{app:model}
+
+\subsection{Geometry and parameter counts}
+$\Lt = 128$ target tokens, $\Kmax = 64$ premise slots of $\Lp = 80$ tokens, $\Ly = 384$ canvas
+positions. Cross-attention memory is $\Lt + \Kmax \Lp = 5{,}248$ keys per example. Pilot:
+$d = 512$, 8 heads, 4 encoder / 6 decoder layers, $V = 16{,}384$,
+$\meas{47{,}215{,}616}{schemas.py}$ parameters. Main: $d = 768$, 12 heads, 6/8 layers,
+$V = 32{,}768$, $\meas{145{,}353{,}216}{schemas.py}$. The parameter count is stated as a closed-form
+function of the geometry and asserted by test, so an accidentally added parameter is a failing build
+rather than a footnote.
+
+\subsection{The $K$-axis rule}
+No parameter or buffer may have an axis of size $\Kmax$. This is checked reflectively over
+\texttt{named\_parameters()} and \texttt{named\_buffers()}, and it is what makes the trained model
+well-defined at a premise-set size it never saw: the adjacency, the slot mask and the atom ids are
+\emph{inputs}. It also rules out the tempting shortcut of a per-slot positional embedding, which
+would give an $O(1)$ relative error on the permutation test of \Cref{sec:view}.
+
+\subsection{Objective}
+Absorbing-state masked diffusion in the MDLM parameterisation \citep{sahoo2024mdlm}. With
+$\alpha_t = 1 - t$ and $t \sim U(0.001, 0.999)$ drawn \emph{per example} (per-position would make the
+corruption a mixture over times that no reweighting recovers), each canvas token is masked
+independently with probability $t$ --- the whole canvas including the \pad tail; conditioning is never
+corrupted --- and the loss is
+\[
+\mathcal{L} \;=\; \mathbb{E}_t\,\mathbb{E}_q\!\left[\tfrac{1}{t}\textstyle\sum_{i:\,y^i_t = \mask}
+-\log p_\theta\!\left(y^i_0 \mid y_t, \TARGET, \BASE, \view\right)\right],
+\]
+the continuous-time NELBO under the linear schedule, taken over the joint
+$[\text{vocab}; \text{pointer}]$ space. \mask is assigned $-\infty$ in every normalisation, training
+included, so carry-over unmasking holds over the augmented space. Three implementation details are
+load-bearing and easy to get wrong.
+\textbf{(i)} The schedule is computed in float64: $1 - (1 - t)$ in float32 at $t = t_{\min}$ returns a
+$1/t$ weight of $1000.0129$ against a true $1000.0$, a relative error $13\times$ the tolerance the
+invariance test demands.
+\textbf{(ii)} The loss \emph{gathers} masked positions rather than multiplying by a mask. Masking by
+multiplication gives zero gradient only because $0 \cdot x = 0$, still builds the full
+$(B, \Ly, V\! +\! \Kmax)$ softmax, and propagates a NaN at an unmasked position as $0 \cdot \mathrm{NaN}$.
+\textbf{(iii)} The loss is a weighted \emph{sum} plus a denominator, never a mean, so gradient
+accumulation is exact under unequal masked-token counts across micro-batches.
+Masking is tactic-granular with probability $0.5$: whole Lean tactics are masked as units, with spans
+taken from the REPL's syntax tree. We adopt tactic granularity because a tactic is the \emph{verifier's}
+unit, not for stability --- \citet{leang2026pythagoras} report that tactic masking \emph{amplifies}
+gradient variance.
+
+\subsection{Pointer-head initialisation is solved by measurement}
+At initialisation the pointer logits compete with $V$ vocabulary logits, and a head that starts either
+silent or dominant is a different experiment. Construction therefore runs a forward pass on a seeded
+synthetic batch and solves two scalars --- a scale on the pointer query and the head's balance term ---
+against two bands fixed in advance: total pointer probability mass within $[0.5, 2.0] \times
+\Kmax/(V\!+\!\Kmax)$, and pointer argmax rate within $[2\times 10^{-4}, 0.30]$. Four examples rather
+than one, because at initialisation the argmax rate is an \emph{example-level} property (over 32 fresh
+examples: median $0.0000$, max $0.1198$).
+
+\subsection{The matched autoregressive arm}
+\texttt{causal} is the only structural difference between the two arms: one boolean reaching exactly
+one place, the decoder's self-attention mask. The autoregressive arm is constructed only as
+\texttt{replace(cfg, causal=True)}, so the parameter counts are equal by construction rather than by
+audit; the start symbol is an existing corpus token, because adding one would change $V$ and therefore
+the one quantity a matched comparison may not move. Every one of the $\Ly$ positions is scored on the
+autoregressive arm too, \pad tail included, or the two arms are being scored on two different tasks.
+\citet{xue2025anyorder} is the reason this matters: autoregressive-versus-diffusion comparisons are
+architecturally confounded otherwise.
+
+\subsection{Training recipe}
+AdamW, peak learning rate $3\times10^{-4}$, cosine schedule with warmup, effective batch 64,
+$$100$$ epochs, EMA weights for evaluation. Two throughput optimisations are enabled in both run
+configurations and in both arms (\texttt{torch.compile} and a block-sparse cross-attention mask); they
+change no computed value and are disclosed here because they are in the matched-field set.
+%
+% Bib keys cited here: sahoo2024mdlm, leang2026pythagoras, xue2025anyorder

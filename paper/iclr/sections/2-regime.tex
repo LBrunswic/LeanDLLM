@@ -1,0 +1,31 @@
+% !TEX root = ../main.tex
+\section{The regime, and the constraints it imposes}\label{sec:regime}
+
+Building a small, Lean-only, from-scratch model is not an economy measure; it follows from four
+properties of the setting, and each leaves a mark on the system.
+
+\textbf{The library grows, so names cannot be the interface.} mathlib4 is a moving target and not the
+only Lean library: our multi-library corpus draws $\meas{257{,}349}{S21}$ instances from
+$\meas{67}{S21}$ sources, $\meas{64{,}445}{pop/v3only400.meta.json}$ of whose declarations lie outside
+mathlib. A prover that has memorised which name proves what is measuring the library it trained on, so
+we \emph{randomise every premise name per instance}: the only route from a slot to its use is the
+encoded statement. What is usually run as an \texttt{opaque\_names} ablation is here the default, and it
+sharpens \Cref{sec:rep} --- with names randomised, anything recovering name-like signal from a
+statement's \emph{content} is worth more here than in a named setting.
+
+\textbf{Retrieval is external, and saying so is what makes the scale legitimate.} Premise selection is
+a live field with its own rate of improvement; \scmd consumes its output as an assumption and measures
+the combinatorial residue. This is a decomposition, not a simplification that makes the task easy ---
+given ground-truth premises a Lean hammer still fails on $57\%$ of its theorems
+\citep{zhu2025premise} --- and it is why a 47M-parameter model is an appropriate instrument rather than
+an underpowered one. \textbf{Formalisation is likewise external}: \scmd is Lean-in, Lean-out.
+
+\textbf{The verifier is ground truth, and it is the only metric.} A candidate counts only if the
+emitted \emph{source bytes} elaborate in the target's own environment, close the goal, and use no
+premise outside $\BASE \cup \ambient$, so a proof that compiles by reaching around the presented set is
+rejected. Three consequences run through the paper: byte-exact decoding becomes a \emph{correctness}
+component rather than a convenience (\Cref{sec:rep-codec}); the ambient reach of Lean's own automation
+becomes a confound to be measured rather than assumed away (\Cref{sec:exp-floor}); and the reward is
+dense and free, putting reinforcement finetuning of the denoising policy within reach as future work.
+%
+% Bib keys cited here: zhu2025premise

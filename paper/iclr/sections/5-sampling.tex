@@ -1,0 +1,54 @@
+% !TEX root = ../main.tex
+\section{Sampling: how many tokens may be committed at once}\label{sec:sampling}
+
+An autoregressive decoder has no schedule to choose. A masked-diffusion decoder does: at every reverse
+step it selects a \emph{take-set} of masked positions to commit, the rest of the canvas being
+re-predicted next step with those commitments as context. That rule is the sampler, and we find it the
+largest source of variation in verified $\passk{k}$ that does not require retraining --- in part because
+the default is \emph{degenerate at proof geometry}. It sets a per-step quota from a linear decay of the
+mask count, committing down to $\lceil n_0(1-s/S)\rceil$ remaining from $n_0$ masked over $S$ steps; on
+a $\Ly = 384$ canvas holding a median live proof of ${\sim}10$ tokens that quota opens at $n_0/S = 12$
+while the eligible set is usually smaller, so it never binds and the whole content region commits as one
+glob at step one. The three families below make it bind.
+
+\paragraph{(A) Confidence multi-unmasking.} Rank masked positions by the \emph{untempered,
+unrenormalised} probability of the token drawn there --- renormalising over a truncated nucleus floors
+the key at $1/|\text{nucleus}|$ and promotes confidently-wrong low-entropy positions --- and commit the
+top $q$, excluding positions whose greedy token is \pad, or the model terminates the proof before
+writing it. Variant \textbf{C1} redraws the quota over the \emph{eligible} set,
+$q = \lceil |\mathcal{E}|/(S-s+1)\rceil$, which binds by construction while still terminating;
+\textbf{C2} adds a hard per-step cap. C1 is a \emph{partial serialisation}, worth $+4$--$8$\,pp at
+$k \ge 8$ at both scales (\Cref{sec:exp-sampler}).
+
+\paragraph{(B) Error-budget control.} A take-set of $k$ positions committed with per-position errors
+$\varepsilon_i$ decodes coherently whenever those errors do not exhaust a unit budget: a union bound
+gives coherence for $\sum_i \varepsilon_i < 1$, sharpened by \citet{wu2025fastdllm} to
+$(n+1)\varepsilon \le 1$ (\Cref{app:theory}). The rule this licenses is not a fixed confidence bar but a
+\emph{budget}: admit positions in confidence order while $\sum_i(1-p_i)$ over the take-set stays below
+$\varepsilon$. We ablate the fixed bar too, so any gain is attributable to the budget rather than to the
+mere existence of a bar.
+
+\paragraph{(C) Entropy control.} Confidence is a property of the drawn token; entropy is a property of
+the position, and the distinction matters under the account in \Cref{app:theory}. A well-trained masked
+model's per-position output is the \emph{marginal} of the mixture over acceptable proofs, so positions
+where those proofs agree have sharp marginals and the ones that \emph{decide} between them are flat.
+Gating on summed committed entropy is therefore gating on how much mode ambiguity a step resolves
+independently: commit while the take-set's summed entropy stays under $H^\star$.
+
+\paragraph{The sequential-prefix family, with a prediction registered before the draws.} Families (A)
+and (C) cross in an experiment worth isolating: \textbf{E1--E4} commit the first fraction of the proof
+one token per step before reverting to parallel unmasking, ordering that prefix either by model
+confidence (E1/E2, $10\%$ and $20\%$) or by \emph{position}, left to right (E3/E4). The theory predicts
+\textbf{position beats confidence}, because a confidence-ordered prefix commits precisely the tokens the
+acceptable proofs agree on and \emph{defers} the mode-deciding ones, whereas a Lean proof diverges at
+its head (\texttt{simp} versus \texttt{rw} versus \texttt{exact}). That prediction, its siblings, and an
+explicit failure clause --- all E arms within noise of C1 refutes the mechanism --- were registered and
+dated before any E draw existed (\Cref{app:prereg}).
+
+\paragraph{What no schedule can fix.} Structural failure is reported beside every headline, because most
+of a draw budget never reaches Lean: the fraction dead on arrival is $\meas{0.594}{s29 screen}$ (145M)
+and $\meas{0.526}{s29 screen}$ (47M) by default, against $\meas{0.263}{screen}$ and
+$\meas{0.170}{screen}$ under C1. Halving structural failure is a different achievement from improving
+proof quality, and only the joint report separates them.
+%
+% Bib keys cited here: wu2025fastdllm

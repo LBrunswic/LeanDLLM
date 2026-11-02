@@ -1,0 +1,16 @@
+% ICLR abstract, ~165 words.
+Neural theorem proving in Lean is usually posed as open-world premise recall. We study the
+complementary regime, in which the prover receives the target statement together with a finite premise
+set carrying a \emph{sufficiency guarantee}: a proof exists using only those premises and a frozen
+ambient theory. Proving becomes selection and arrangement over a presented set --- the combinatorial
+regime where discrete diffusion beats autoregression at small scale. We build \scmd, a from-scratch
+set-conditioned masked diffusion prover for Lean~4 at 47M and 145M parameters, and use it to ask three
+questions the regime makes precise. \emph{What should the model see of its library?} We formalise
+conditioning as a choice of \emph{view} under three admissibility conditions and instantiate it with a
+premise set plus a dependency-DAG neighbourhood. \emph{How should a statement be presented?} A
+controlled 17-arm ablation shows Lean's pretty-printer is non-injective and lossy, that structural
+encodings are nulls while the constant vocabulary is the signal, and that a signature belongs beside a
+statement rather than in place of it; we derive a bounded constant-unfolding encoding into a frozen
+ground vocabulary. \emph{How many tokens may be committed at once?} We ablate confidence, error-budget
+and entropy-controlled unmasking schedules under verified pass@$k$, calibrated by a zero-parameter
+ambient floor and a gold-proof ceiling.

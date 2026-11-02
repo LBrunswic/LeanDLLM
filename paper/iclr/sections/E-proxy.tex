@@ -1,0 +1,112 @@
+% !TEX root = ../main.tex
+\section{The premise-pointing proxy in full}\label{app:proxy}
+
+\subsection{Protocol}
+\textbf{Task.} Given a target's elaborated type and $K = 16$ premise types with all names stripped,
+score each slot for being a gold dependency; metric is mean reciprocal rank of the gold slots.
+\textbf{Model.} A $1{,}387{,}009$-parameter bidirectional encoder with a bilinear pointer, masked-mean
+pooling, $V = 4096$ vocabulary rows for \emph{every} arm so that vocabulary size is never a confound.
+\textbf{Protocol.} Equal optimisation steps, three seeds, paired evaluation on frozen slates,
+size-matched distractors (measured $P(\text{gold smaller}) = 0.512$--$0.515$, Cohen's $d \le 0.16$).
+Hypotheses, controls and the arm list were registered before any run.
+\textbf{Folds.} \texttt{file\_test} ($n = 5{,}653$) and \texttt{novel\_premises\_test} ($n = 6{,}877$),
+the latter containing only premises never seen as gold in training.
+\textbf{Populations.} $110{,}896$ targets over a $150{,}558$-premise universe, at the same library
+revision as \texttt{corpus\_v2}.
+
+\subsection{All seventeen arms}
+\begin{table}[h]\centering\small
+\caption{Proxy \mrr, \texttt{file\_test}, three seeds, paired against \texttt{bpe\_text}. \texttt{tok}
+is mean tokens per statement. $z$ is the paired statistic over seeds. The \texttt{novel} column is
+reported for the arms it decides; the remainder are generated from the same artifact.}
+\label{tab:proxy-full}
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{llccccc}
+\toprule
+family & arm & tok & \mrr & $\Delta$ & $z$ & $\Delta$ novel\\
+\midrule
+text & \texttt{bpe\_text} (baseline) & 40.4 & 0.7473 & --- & --- & ---\\
+text & \texttt{lex} (Lean lexer, words) & 61.1 & 0.7310 & $-0.0163$ & $-5.26$ & \pend\\
+\midrule
+tree & \texttt{sexpr\_named} & 57.2 & 0.7408 & $-0.0065$ & $-1.98$ & \pend\\
+tree & \texttt{sexpr\_debruijn} & 48.9 & 0.7435 & $-0.0038$ & $-1.26$ & \pend\\
+tree & \texttt{sexpr\_firstocc} & 57.2 & 0.7446 & $-0.0027$ & $-0.89$ & \pend\\
+tree & \texttt{sexpr\_bpe} & 57.2 & 0.7467 & $-0.0006$ & $-0.18$ & $-0.0018$\\
+tree & \texttt{sexpr\_named\_bpe} & 57.2 & 0.7475 & $+0.0002$ & $+0.08$ & \pend\\
+tree & \texttt{sexpr\_debruijn\_bpe} & 48.9 & 0.7486 & $+0.0013$ & $+0.40$ & \pend\\
+tree & \texttt{sexpr\_shuffled} (\emph{broken control}) & 57.2 & 0.7450 & $-0.0023$ & $-0.65$ & \pend\\
+\midrule
+DAG & \texttt{dag\_backref} & 56.3 & 0.7452 & $-0.0021$ & $-0.69$ & \pend\\
+DAG & \texttt{dag\_bpe} & 56.3 & 0.7515 & $+0.0042$ & $+1.27$ & \pend\\
+\midrule
+signature & \texttt{discr\_d8} (keys only) & 11.3 & 0.7060 & $-0.0413$ & $-10.60$ & $-0.0721$\\
+signature & \texttt{discr\_tele} (keys $+$ telescope) & 37.1 & 0.7474 & $+0.0002$ & $+0.04$ & $-0.0267$\\
+signature & \texttt{arity\_anon} & 57.2 & 0.7072 & $-0.0401$ & $-9.50$ & $-0.1332$\\
+signature & \texttt{walk\_bag} (term walks) & 136.3 & 0.7336 & $-0.0137$ & $-4.06$ & \pend\\
+signature & \texttt{wl\_bag} (WL relabelling) & 140.3 & 0.7118 & $-0.0355$ & $-10.29$ & $-0.0918$\\
+\midrule
+\textbf{channel} & \textbf{\texttt{bpe\_text} $+$ \texttt{discr\_d8}} & 48.8 & \best{0.7578} & \best{$+0.0105$} & \best{$+3.67$} & $+0.0042$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Pre-registered contrasts}
+Three hypotheses, Holm-corrected within fold.
+
+\begin{table}[h]\centering\small
+\caption{Pre-registered contrasts. ``sign 3/3'' means all three seeds agree in sign.}
+\label{tab:proxy-contrasts}
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{llccccc}
+\toprule
+fold & hypothesis & $\Delta$ & $z$ & $p$ & sign 3/3 & Holm\\
+\midrule
+\texttt{file}  & H1 \texttt{sexpr\_bpe} $>$ text        & $-0.0006$ & $-0.18$ & 0.858 & no  & retain\\
+\texttt{file}  & H2 \texttt{dag\_bpe} $>$ \texttt{sexpr\_bpe} & $+0.0048$ & $+1.71$ & 0.087 & no  & retain\\
+\texttt{file}  & \textbf{H3 text $+$ keys $>$ text}     & $+0.0105$ & $+3.67$ & \best{0.0002} & \best{yes} & \best{reject}\\
+\texttt{novel} & H1                                     & $-0.0018$ & $-0.91$ & 0.360 & no  & retain\\
+\texttt{novel} & H2                                     & $-0.0040$ & $-2.28$ & 0.023 & no  & retain\\
+\texttt{novel} & H3                                     & $+0.0042$ & $+1.98$ & 0.048 & no  & retain\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+One hypothesis survives correction, and we report it as one.
+
+\subsection{Controls, including the two that fail}
+\textbf{Null run} (baseline against itself across seeds): $\Delta \in \{+0.0033, +0.0085, +0.0052\}$,
+$z \in \{+0.79, +2.20, +1.13\}$. One pair exceeds $z = 2$, which is why the run-to-run floor
+($0.0042$--$0.0074$~\mrr) is quoted beside every effect.
+\textbf{Broken arm, as pre-registered} (the shuffled encoding should lose to the baseline by more than
+five standard errors): $\Delta = -0.0023$, $z = -0.65$. \textbf{It does not lose.}
+\textbf{Broken arm at fixed vocabulary} (shuffled against its own first-occurrence twin):
+$\Delta = +0.0004$, $z = +0.16$. \textbf{It does not lose either.} We report both failures because
+they are the section's main structural finding: at this scale the task is order-insensitive, so an
+encoding's \emph{arrangement} is not what it is paid for.
+\textbf{Content swap} (slates with the target replaced): \mrr $0.313$--$0.329$ against an analytic
+random floor of $0.318$ and real slates at $0.74$--$0.76$ --- the model is reading the target.
+\textbf{Length-only probe}: $0.42$--$0.45$, below chance, so length is not a shortcut.
+
+\subsection{Geometry, and the Weisfeiler--Leman measurement}
+Over the $160{,}332$-statement universe: elided term size mean $46.9$ (p50 $40$, p99 $157$, max
+$546$); full term as the kernel holds it, mean $583.0$ (p50 $110$, p99 $7{,}972$, max $1{,}038{,}627$);
+elided depth mean $12.0$. 1-WL colour multisets separate $0.99095$ of statements at height 0,
+$0.99665$ at height 1, $0.99825$ at height 2 and $0.99835$ at height 3, against $0.99795$ for the
+pretty-printed string --- so a structure-free bag of node labels already separates more statements than
+the pretty-printer does. Mutual information with the gold dependency relation, held out over $90{,}448$
+pairs: pretty-print $0.0331$, label bag $0.0660$, graph features $0.0455$, all features $0.0761$
+(\texttt{file}); the single best feature is constant-set Jaccard (AUC $0.7099$).
+
+\subsection{The $k$-hop refutation}
+An earlier channel design took a $k$-hop ball around the term root. It is refuted decisively:
+$\Delta = -0.0114$ ($z = -4.11$) at $k=2$ and $-0.0165$ ($z = -5.96$) at $k=4$ on \texttt{file}, both
+opposite in sign to the registered direction, against a measured run-to-run floor of $0.0074$. The
+mechanism is measured rather than guessed: at $k=2$ the ball is $79.3\%$ quantifier skeleton and holds
+$0.23$ constants per statement, giving a $98.7\%$ code-collision rate. This is the measurement that
+motivated spending budget on application arguments only (\Cref{sec:rep-ground}).
+
+\subsection{What the proxy does not establish}
+Its task is pointing, not proving; its model is $1.4$M parameters; its objective is a slot-level
+cross-entropy, not a $1/t$-weighted masked diffusion loss; its metric is \mrr, not verified
+$\passk{k}$. It is a selection instrument for the arms of \Cref{sec:exp-view}, and the arms are
+reported there on their own terms.
