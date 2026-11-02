@@ -80,10 +80,12 @@ MIN_FRAGMENT = 24
 #: the PDF-backed set only, which is what `PDF_BACKED` parametrizes.
 #: Re-counted again on 2026-08-17 after Tier J's 34 entries took the library to 340 entries and 329
 #: archived PDFs: **320 PDF-backed notes quote and they yield 2,673 fragments**.
+#: Re-counted again on 2026-09-18 after Tiers K/L/M/N (19 + 7 + 3 + 16) took the library to 398
+#: entries and 386 archived PDFs: **378 PDF-backed notes quote and they yield 2,878 fragments**.
 #: Raise them with the library, never lower them — they went 30/100 -> 230/2100 -> 240/2180 ->
-#: 280/2400 -> 310/2600 here.
-MIN_CHECKED_FRAGMENTS = 2600
-MIN_QUOTING_NOTES = 310
+#: 280/2400 -> 310/2600 -> 370/2800 here.
+MIN_CHECKED_FRAGMENTS = 2800
+MIN_QUOTING_NOTES = 370
 
 #: pdftotext folds these inconsistently across versions; NFKC catches most ligatures but not the
 #: dash/quote variants. Applied before the alphanumeric strip, so only the ligatures truly matter —

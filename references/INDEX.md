@@ -1,12 +1,12 @@
 # SCMD reference library — index
 
-**382 references** supporting `../whitepaper.md`. Every arXiv ID was verified to resolve to the
+**398 references** supporting `../whitepaper.md`. Every arXiv ID was verified to resolve to the
 stated paper — Tiers A and B on 2026-07-29, Tiers C and E on 2026-08-01, Tier F on 2026-08-02, Tier
 G on 2026-08-03 across three passes, Tier G.6 on 2026-08-07, Tier H on 2026-08-11, **Tiers I and
-J on 2026-08-17**, **Tier K on 2026-09-16** **Tier L on 2026-09-17** and **Tier M on 2026-09-18** — and every number the whitepaper reuses was checked against the archived PDF (not
+J on 2026-08-17**, **Tier K on 2026-09-16**, **Tier L on 2026-09-17** and **Tiers M and N on 2026-09-18** — and every number the whitepaper reuses was checked against the archived PDF (not
 against an abstract or a search snippet).
 
-**219 of the 382 are Tier G**, the P4/P5 build surface: 198 added in three passes on 2026-08-03
+**219 of the 398 are Tier G**, the P4/P5 build surface: 198 added in three passes on 2026-08-03
 (81, then 64, then 54), **Tier G.6's 8 added on 2026-08-07** for the macro-design axis those three
 passes did not cover, and **Tier G.7's 13 added on 2026-08-09** for hyperparameter search
 METHODOLOGY, on which the library previously had nothing at all. Tiers A–F are the 50 that preceded
@@ -16,7 +16,10 @@ Tier J what could be *built*. **Tier K is 19** (P17: `<pad>` overweight, measure
 added 2026-09-16. **Tier L is 7** (P17 Phase 0c follow-up: the stochastic-to-classical LR
 phase-transition literature — Langevin/SDE models, edge-of-stability, the noisy quadratic model),
 added 2026-09-17. **Tier M is 3** (the catapult / large-LR phase surface), added
-2026-09-18. 50 + 219 + 4 + 46 + 34 + 19 + 7 + 3 = 382.
+2026-09-18. **Tier N is 16** (the P17 round-2 review: catapults from a mid-training checkpoint,
+flatness-versus-generalisation, learning-rate schedule laws, critical batch size and anomalous
+diffusion — plus two closures for sources `../doc/p16-literature.md` was already resting on without
+a bib key), added 2026-09-18. 50 + 219 + 4 + 46 + 34 + 19 + 7 + 3 + 16 = 398.
 
 *This preamble's counts have been stale twice and are recomputed here rather than carried forward.*
 They once read 256/250 against an actual 260/254, because Tier H's four were never folded in. Then
@@ -27,7 +30,7 @@ figures below are the directory's, and `MIN_KEYS` in `tests/unit/test_refs_libra
 that is checked.
 
 - **Notes** — `notes/<key>.md`: what it substantiates, verbatim quotes for cited numbers, caveats.
-- **PDFs** — `pdf/<arxiv-id>.pdf`. **370 of 382.** The twelve with no archived PDF have no arXiv
+- **PDFs** — `pdf/<arxiv-id>.pdf`. **386 of 398.** The twelve with no archived PDF have no arXiv
   preprint to archive, and each names and quotes its public copy in its own note:
   `robertson2009bm25` (paywalled Now Publishers monograph), `meng2009relevance` (Journal of Applied
   Logic 7(1)), `clune2024duper` (LIPIcs open access), `carneiro2019leantt` (CMU thesis, GitHub
@@ -809,6 +812,59 @@ hypothesis falsifiable; the constants do not.
 | `lewkowycz2020catapult` | The Large Learning Rate Phase of Deep Learning: The Catapult Mechanism | arXiv preprint (Google) · 2003.02218 | The mechanism and the three phases — "the loss initially grows, while the weight norm and curvature decrease. Once the curvature is low enough, optimization converges", against a divergent phase where loss *and* parameters diverge. Phase 0c's m=30 matches the first and not the second | [pdf](pdf/2003.02218.pdf) |
 | `zhu2023quadraticcatapult` | Quadratic Models for Understanding Catapult Dynamics of Neural Networks | arXiv preprint · 2205.11787 | The phases as NAMED thresholds (`ηcrit < η < ηmax`), which turns "is this a catapult" into a prediction about order — and the point that a *linear* model has no catapult at all, so the effect belongs exactly where a locally-linear description breaks | [pdf](pdf/2205.11787.pdf) |
 | `zhu2024catapultssgd` | Catapults in SGD: Spikes in the Training Loss and Their Impact on Generalization Through Feature Learning | ICML 2024 · 2306.04815 | The bridge to mini-batch: SGD's loss spikes ARE catapults. Also that they live in a low-dimensional top-eigenvector subspace (why a mass-weighted SLQ statistic misses them) and that smaller batches give MORE of them — SCMD's batch 64 is small for this literature | [pdf](pdf/2306.04815.pdf) |
+
+---
+
+## Tier N — the P17 round-2 surface: catapults mid-training, flatness, schedule laws, critical batch, anomalous diffusion (2026-09-18)
+
+**Added 2026-09-18 for the P17 round-2 literature review** (`../doc/p17-literature-round2.md`), which
+read Tiers K, L and M claim-by-claim against what the campaign has actually measured — Phase 0's two
+failed sanity gates, Phase 0b's SLQ and MC-noise records, Phase 0c's `(m, n)` branch grid, and
+S37's twelve-arm × three-seed screen — and searched the five surfaces those three passes left open.
+**Nothing here is adopted and no number from it reaches `whitepaper.md` or `config/gates.toml`.**
+
+Five lanes, plus two closures:
+
+1. **Catapults from a MID-TRAINING checkpoint.** Every Tier M threshold is stated for squared loss
+   under plain GD *at initialisation*; SCMD branches from epoch-10 and epoch-49 AdamW checkpoints.
+   **The negative result is worth as much as the entries**: no study was found that measures the
+   catapult phenomenon from a mid-training checkpoint of a language model. The four entries here are
+   the nearest neighbours — early-phase-determines-trajectory, catapults under momentum, a mechanism
+   for spike shape, and the instrument problem.
+2. **Flatness ↛ generalization.** Tier M's advertised payoff is a flatter endpoint; SCMD's own
+   held-out loss *rises* monotonically with the multiplier. Three independent lines say the payoff
+   does not follow.
+3. **Learning-rate schedule laws.** Tier K left cosine-vs-WSD "unsettled at 100 epochs"; these
+   predict the loss curve across schedules rather than running them.
+4. **Critical batch size and η/B.** `jastrzebski2018three` (Tier L) makes η/B the control variable
+   and Phase 0 admitted a batch arm that has never run.
+5. **Anomalous diffusion.** Phase 0c's `β_S ≈ 0.9` with no trend over three decades is a null Tier
+   L's noisy-quadratic model does not predict. These two entries measure the same exponent, the same
+   way, from the same kind of checkpoint — and report the same range.
+
+**Scale caveat.** Lanes 1, 2 and 5 are vision-scale and mostly plain SGD or full-batch GD; lanes 3
+and 4 are single-pass decoder-only AR pretraining at 25M–7B. None of it is a 47M encoder-decoder
+under masked-diffusion cross-entropy at batch 64 over a corpus seen ~100 times. What each entry is
+cited for is stated in its own note, and every note carries a scale line.
+
+| key | paper | venue | substantiates | pdf |
+|---|---|---|---|---|
+| `jastrzebski2020breakeven` | The Break-Even Point on Optimization Trajectories of Deep Neural Networks | ICLR 2020 · 2002.09572 | Lane 1 — *when* in training a learning rate acts is itself a variable: SGD's early hyperparameters set the curvature and gradient-covariance conditioning the rest of the trajectory inherits. Makes Phase 0e run D's "does the onset move between epoch 10 and epoch 49" a real prediction. Reaches `2/η` independently of `cohen2021eos` | [pdf](pdf/2002.09572.pdf) |
+| `phunyaphibarn2024largecatapults` | Gradient Descent with Polyak's Momentum Finds Flatter Minima via Large Catapults | arXiv preprint · 2311.15051 | Lane 1 — the momentum half Tier M omits: momentum makes catapults LARGER, via "prolonging" self-stabilization. SCMD runs AdamW at `β1 = 0.9`, and `cohen2022adaptive`'s `38/η` is stated *for* that β1 | [pdf](pdf/2311.15051.pdf) |
+| `li2024lossspike` | Loss Spike in Training Neural Networks | arXiv preprint · 2305.12133 | Lane 1 — a mechanism for the *shape* of the m=30 trace (lower-loss-as-sharper region → exponential rise → stabilise on a flat region), and an independent arrival at lane 2's conclusion from the spike side | [pdf](pdf/2305.12133.pdf) |
+| `huang2026instabilitymonitors` | Mechanism-Driven Monitors for Preemptive Detection of LLM Training Instability | arXiv preprint · 2606.28116 | Lane 1, the INSTRUMENT half — "Loss, gradient norms, and weight norms are the most delayed indicators", which is `doc/p17-catapult.md` §2's "a mean is the wrong summary for a transient" as a general result. Recent, unrefereed | [pdf](pdf/2606.28116.pdf) |
+| `kaur2023maxhessian` | On the Maximum Hessian Eigenvalue and Generalization | arXiv preprint · 2206.10654 | Lane 2, load-bearing — scaling batch and LR together changes λmax without changing generalization. Second author is `cohen2021eos`/`cohen2022adaptive`'s author, i.e. the EoS line's own qualification of its flatness reading. Settles what a Phase 0f sharpness number could and could not conclude | [pdf](pdf/2206.10654.pdf) |
+| `dinh2017sharpminima` | Sharp Minima Can Generalize For Deep Nets | ICML 2017 · 1703.04933 | Lane 2 — Euclidean flatness is not reparametrisation-invariant, so a curvature number is a fact about coordinates as much as about the surface. The caveat to state *before* Phase 0f runs | [pdf](pdf/1703.04933.pdf) |
+| `andriushchenko2023modernsharpness` | A Modern Look at the Relationship between Sharpness and Generalization | ICML 2023 · 2302.07011 | Lane 2 — tests the *reparametrisation-invariant* fix (`kwon2021asam`, Tier K) at scale and finds sharpness correlates with the learning rate rather than with generalization. The only lane-2 entry covering transformers | [pdf](pdf/2302.07011.pdf) |
+| `luo2025multipower` | A Multi-Power Law for Loss Curve Prediction Across Learning Rate Schedules | ICLR 2025 · 2503.12811 | Lane 3 — predicts a whole loss curve for an unseen schedule from a few fitted runs; minimising over schedules discovers one resembling WSD that beats cosine. A third independent route away from cosine, after `bergsma2025d2z` and `hagele2024cooldown` | [pdf](pdf/2503.12811.pdf) |
+| `tissue2024annealing` | Scaling Law with Learning Rate Annealing | arXiv preprint · 2408.11029 | Lane 3 — the same decomposition in closed form (`S1` the area under the LR curve, `S2` the annealing area), fitted from one or two curves. Held beside `luo2025multipower` because agreement between two independent fits is the evidence | [pdf](pdf/2408.11029.pdf) |
+| `lewkowycz2021decay` | How to decay your learning rate | arXiv preprint · 2103.12682 | Lane 3, and the bridge to lane 1 (same author as `lewkowycz2020catapult`) — decay after the weight norm bounces; where it does not bounce, a complex schedule matches a constant LR with a decay at the end. A measurable trigger, from a series SCMD already logs | [pdf](pdf/2103.12682.pdf) |
+| `merrill2025cbsrevisited` | Critical Batch Size Revisited: A Simple Empirical Approach to Large-Batch Language Model Training | arXiv preprint · 2505.23971 | Lane 4 — the direct challenge to `mccandlish2018noisescale`'s noise-scale proxy, which is the estimator P17's `batch_x4_malladi` trigger reads. Also: CBS is near 0 at initialisation and rises, so a `B_simple` measured at one checkpoint prices one checkpoint | [pdf](pdf/2505.23971.pdf) |
+| `shallue2019dataparallelism` | Measuring the Effects of Data Parallelism on Neural Network Training | JMLR 20 (2019) · 1811.03600 | Lane 4 — the 35-workload study behind `zhang2019nqm`'s model, naming the three regions (perfect scaling → diminishing returns → no benefit), and the finding that batch-size disagreements in the literature are mostly metaparameter tuning | [pdf](pdf/1811.03600.pdf) |
+| `kunin2023limitingdynamics` | The Limiting Dynamics of SGD: Modified Loss, Phase Space Oscillations, and Anomalous Diffusion | arXiv preprint · 2107.09133 | Lane 5, **the closest match in the library to what Phase 0b/0c measured** — the same log-log displacement exponent, from resumed *converged* checkpoints, reported at c = 1.075–1.616 against SCMD's `gammaD` 1.091–1.368 at the shipped peak LR. Says the persistence past convergence is the phenomenon, not a measurement failure | [pdf](pdf/2107.09133.pdf) |
+| `chen2021anomalousdiffusion` | Anomalous diffusion dynamics of learning in deep neural networks | Neural Networks (2022) · 2009.10588 | Lane 5 — the exponent's *trajectory* (superdiffusion → subdiffusion), and an insensitivity-to-LR claim that is the literature's version of Phase 0c's `S = m·g(t)` collapse. Also a competing non-catapult mechanism for the m=30 breakdown: intermittent big jumps off a fractal-like landscape | [pdf](pdf/2009.10588.pdf) |
+| `roulet2024steppingedge` | Stepping on the Edge: Curvature Aware Learning Rate Tuners | arXiv preprint · 2407.06183 | **A closure.** `doc/p16-literature.md` §3 already rested "D5 is a ceiling, never a setting" on this paper and cited it by arXiv id alone — no bib key, no note, no archived PDF. Also the standing objection to the maintainer's dynamic-LR goal | [pdf](pdf/2407.06183.pdf) |
+| `yu2020pcgrad` | Gradient Surgery for Multi-Task Learning | NeurIPS 2020 · 2001.06782 | **A closure.** `doc/p16-literature.md` §3 lists PCGrad as D1's class-cosine estimator, by arXiv id alone. Its three-condition diagnosis is why Phase 0's measured `1 − cos ≤ 4.4e-4` is a null on the first condition rather than a weak signal | [pdf](pdf/2001.06782.pdf) |
 
 ---
 

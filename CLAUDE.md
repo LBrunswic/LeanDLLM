@@ -1304,7 +1304,7 @@ criterion), and whether the 9,328 typeless premises are even present in a fresh 
 
 ## Reference library
 
-`references/` is the archived evidence for every external claim in the whitepaper — **382 entries, 370
+`references/` is the archived evidence for every external claim in the whitepaper — **398 entries, 386
 archived PDFs**. Read `references/INDEX.md` first — it has the full table, a coverage-by-claim
 matrix, and provenance.
 
@@ -1312,7 +1312,7 @@ matrix, and provenance.
 |---|---|
 | Full index + coverage matrix | `references/INDEX.md` |
 | Per-paper notes (verbatim quotes, caveats) | `references/notes/<key>.md` |
-| Archived PDFs | `references/pdf/<arxiv-id>.pdf` — 370 of 382 |
+| Archived PDFs | `references/pdf/<arxiv-id>.pdf` — 386 of 398 |
 | BibTeX | `references/scmd.bib` |
 | **Citation audit** | `references/DISCREPANCIES.md` |
 | **Open problems → does anything solve them?** | `references/SOLUTIONS.md` |
@@ -1395,6 +1395,10 @@ PROSE findings, which are the part a later stage would otherwise re-derive.
 
 | **J** | 34 | 2026-08-17 | **the solution hunt — what could be BUILT, where Tier I asked what the literature IS.** Three lanes: J.1 Lean interaction and verification throughput (7) — Pantograph, proof-state snapshotting, miniCTX/NTP-TOOLKIT, LeanExplore, lean-smt, DSLean; J.2 constrained decoding for **masked diffusion** (11) — the 2025–26 CFG/automaton line plus its two adversarial entries; J.3 representation and the combinatorics (16) — structure-not-nominal dependent types, mathlib as a graph, e-graphs with binders, grammar-as-action-space, type-directed synthesis. Read `doc/integration-candidates.md`, not this row. **Nothing adopted**; ranked on technical merit, integration facts recorded but non-vetoing |
 | **G.7** | 13 | 2026-08-09 | **hyperparameter search METHODOLOGY** — how to spend a fixed budget deciding among arms. The library had **zero** notes on random/Bayesian/multi-fidelity search, Hyperband/ASHA, PBT or budget allocation; this is what `plan/P14-tuning/` is grounded in |
+| **K** | 19 | 2026-09-16 | **P17: `<pad>` overweight, measured learning rate, optimiser choice.** Four lanes — pad/eos in diffusion LMs, schedules under repetition, measurement instruments (noise scale, GSNR, edge-of-stability, SLQ), and optimisers (Muon, SAM). Read `doc/p16-literature.md`. **Nothing adopted** |
+| **L** | 7 | 2026-09-17 | **the stochastic-to-classical LR phase transition** — Langevin/SDE models of SGD, edge-of-stability in the mini-batch setting, the noisy quadratic model. Read `doc/p17-langevin-eos-literature.md`. **Nothing adopted** |
+| **M** | 3 | 2026-09-18 | **the catapult / large-LR phase surface** — added to test whether Phase 0c's collapse breakdown at `10 < m* <= 30` is `lewkowycz2020catapult`'s catapult phase or something new. Read `doc/p17-catapult.md`. **Nothing adopted** |
+| **N** | 16 | 2026-09-18 | **the P17 round-2 review** — five lanes Tiers K/L/M left open: catapults from a MID-TRAINING checkpoint (all of Tier M is at initialisation), flatness-versus-generalisation (the catapult's advertised payoff), LR schedule laws, critical batch size and η/B, and anomalous diffusion (where `kunin2023limitingdynamics` measures SCMD's own `gammaD`, the same way, at 1.075–1.616). Plus two closures for sources `doc/p16-literature.md` was resting on without a bib key. Read `doc/p17-literature-round2.md`. **Nothing adopted** |
 
 Tiers are provenance-of-addition, not citation status: a Tier B entry the whitepaper later cites
 stays where it is.
