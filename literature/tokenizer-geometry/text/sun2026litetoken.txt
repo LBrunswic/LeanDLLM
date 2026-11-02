@@ -1,0 +1,1195 @@
+LiteToken: Removing Intermediate Merge Residues From BPE Tokenizers
+
+Yike Sun 1 Haotong Yang 1 Zhouchen Lin † 1 Muhan Zhang † 1
+
+arXiv:2602.04706v1 [cs.CL] 4 Feb 2026
+
+Abstract
+
+evaluated primarily in regimes with smaller models, datasets,
+and vocabulary sizes (Schuster & Nakajima, 2012; Kudo,
+2018; Provilkov et al., 2020).
+
+Tokenization is fundamental to how language
+models represent and process text, yet the behavior of widely used BPE tokenizers has received far
+less study than model architectures and training.
+In this paper, we investigate intermediate merge
+residues in BPE vocabularies: tokens that are frequent during merge learning so that retained in the
+final vocabulary, but are mostly further merged
+and rarely emitted when tokenizing the corpus
+during tokenizer usage. Such low-frequency tokens not only waste vocabulary capacity but also
+increase vulnerability to adversarial or atypical
+inputs. We present a systematic empirical characterization of this phenomenon across commonly
+used tokenizers and introduce LiteToken, a simple
+method for removing residue tokens. Because the
+affected tokens are rarely used, pretrained models
+can often accommodate the modified tokenizer
+without additional fine-tuning. Experiments show
+that LiteToken reduces token fragmentation, reduces parameters, and improves robustness to
+noisy or misspelled inputs, while preserving overall performance.
+
+However, growing evidence suggests that improperly designed tokenizers can induce unexpected and undesirable
+model behaviors, increasing adversarial vulnerability and
+even triggering harmful generations (Lundberg, 2023; Phan
+et al., 2024; Li et al., 2024; Land & Bartolo, 2024). In
+this work, we study a commonly overlooked issue in modern tokenization practice that we term “intermediate merge
+residues” (also referred to as “scaffold tokens” (Lian et al.,
+2024)). Concretely, BPE training begins with an initial vocabulary, counts the frequency of adjacent token pairs in
+the corpus, and repeatedly merges the most frequent pair
+to form a new token. During this process, many tokens
+that are highly frequent at that moment they are created,
+but are later repeatedly subsumed by subsequent merges,
+ultimately becoming infrequent in the final vocabulary (red
+tokens in Figure 1). This phenomenon becomes particularly
+pronounced for large vocabularies, where longer portions
+of the merge trajectory are retained in the vocabulary. Empirically, We find that in some widely used LLM tokenizer,
+about 10% of tokens can be identified as intermediate merge
+residues.
+We analyze the impact of intermediate merge residues along
+three dimensions: 1) Token waste: Indispensable part in the
+token embeddings and the decoding (output) layers along
+with the corresponding decoding computation are not effectively utilized, constituting a tangible waste of capacity
+and compute especially for the small models (≤8B parameters) (Lu et al., 2025). As shown in Table 1, for these
+smaller models, the intermediate merging residues causes
+about 1% -3% parameters and flops waste. Moreover, it
+may pose a latent bottleneck for merging research directions
+such as multi-token prediction (MTP) (Gloeckle et al., 2024;
+DeepSeek-AI, 2025) and N -gram–based methods (Huang
+et al., 2025; Cheng et al., 2026) where token-level “redundancy” and “noise” will be exponentially amplified. 2)
+Performance degradation: These tokens are systematically low-probability under the training corpus distribution
+and therefore under-trained. As a result, models are more
+prone to errors when encountering them, particularly in atypical or out-of-distribution inputs. 3) Vulnerability: Because
+residue tokens are both infrequent and often associated with
+
+1. Introduction
+Although the parameter count, training data, and training
+compute of large language models (LLMs) have been growing dramatically in recent years, the very first component
+of LLMs i.e, the tokenizer has received less attention than
+model architectures and training. For most contemporary
+models, including the most powerful closed-source systems (OpenAI, 2024; Gemini-Google, 2025), tokenization
+largely preserves long-standing design choices, most notably
+byte-level Byte Pair Encoding (BPE) (Gage, 1994; Sennrich
+et al., 2016; Wang et al., 2020). The impact of tokenizer
+design on downstream performance remains under-explored,
+and many tokenization algorithms have been developed and
+1
+
+Peking University, Beijing, China. Correspondence to:
+Haotong Yang <haotongyang@pku.edu.cn>, Zhouchen Lin
+<zlin@pku.edu.cn>, Muhan Zhang <muhan@pku.edu.cn>.
+Preprint. February 5, 2026.
+
+1
+
+LiteToken: Removing Intermediate Merge Residues From BPE Tokenizers
+
+2.2. BPE tokenizer and its variance
+
+noisier text patterns, they can disproportionately harm generation quality and reduce robustness under adversarial perturbations, including jailbreak-style attacks.
+
+The greedy, frequency-driven merges of vanilla BPE can
+yield units that are poorly aligned with linguistic boundaries, such as morphology. MorphBPE (Asgari et al., 2025)
+integrates morpheme-aware cues to better respect morphological boundaries. Entropy-driven pre-tokenization (Hu
+et al., 2025) further uses information-theoretic boundary
+indicators where naı̈ve pre-tokenization is unreliable (e.g.,
+Chinese).
+
+Table 1. Param and Flops waste with 10% useless token. Estimated
+with Qwen family’s configuration. For the flops, we estimate with
+input length 256 and full precision. “-first” represent a full forward
+passing (without kv cache); “-cache” represents one new token
+generation with kv cache.
+Model
+
+0.6B
+
+1.7B
+
+4B
+
+8B
+
+14B
+
+32B
+
+Tied embedding
+#Param (%)
+Flops-first (%)
+Flops-cache (%)
+
+T
+2.6
+3.0
+3.2
+
+T
+1.8
+1.8
+1.9
+
+T
+1.0
+1.0
+1.1
+
+F
+1.6
+0.8
+0.8
+
+F
+1.1
+0.6
+0.6
+
+F
+0.5
+0.3
+0.3
+
+Additionally, standard BPE produces a deterministic segmentation given fixed merges, which limits robustness
+to input noise and hinders compositional generalization.
+This motivates stochastic BPE variants such as BPEdropout (Provilkov et al., 2020), random-BPE (Saleva &
+Lignos, 2023) and StochasTok (Sims et al., 2025). Some
+research also argues that the common restriction from pretoken boundaries is itself limiting, proposing BPE-based
+extensions that learn multi-word “superword” units (e.g., SuperBPE (Liu et al., 2025) and BoundlessBPE (Schmidt et al.,
+2025)) to improve encoding efficiency and downstream performance. Recently, the merging direction n-gram-based
+algorithms can be also considered as attempt in this direction (Huang et al., 2025; Cheng et al., 2026).
+
+To address this, we propose LiteToken, a lightweight algorithm to identify and remove these “intermediate merge
+residues” from an existing BPE tokenizer. Our method
+first conducts a corpus-driven statistical analysis to detect
+candidate “intermediate merge residues” (red tokens in Figure 1), followed by further filtering to retain linguistically
+meaningful units like some common word root, prefixes
+or suffixes (yellow tokens in Figure 1). Then we design a
+re-merging algorithm that ensures the pruned vocabulary
+can still tokenize the original corpus effectively, improving
+token efficiency while better aligning the resulting segmentation with linguistic structure.
+
+2.3. Tokenizer in LLM
+Tokenizer design is a fundamental modeling choice and defines the atomic symbols the model attends over and therefore shapes 1) compression (hence effective context budget
+and compute) 2) the granularity of lexical and morphological generalization. It will influence generation speed, effective context size, memory usage, and downstream task
+performance (Dagan et al., 2024). There is considerable
+evidence supporting the idea that incorrect tokenizer design can lead to unexpected behaviors, especially in edge
+cases. Notable issues include: “tokenizer boundary problem (Lundberg, 2023; Phan et al., 2024), where LLMs may
+fail to continue generation properly when the input is truncated mid-token, and the “undertrained tokens jailbreak”
+issue where some tokens have been never trained or undertrained trigger unsafe or jailbreak behavior (Li et al., 2024;
+Land & Bartolo, 2024). These observations suggest that
+it remains necessary to re-examine several widely adopted
+tokenizer design choices. A similar issue about the “intermediate merging residues” is recognized by Lian et al. (2024).
+However, they focus on solving the problem during training
+a new tokenizer, while our algorithm is much easier-to-use
+and do not need retrain either the tokenizer and the model.
+
+Thanks to low-probability of the pruned tokens, we find
+that the lite tokenizer can be directly applied to the original model without any finetuning, enabling a plug-and-play
+deployment with negligible cost. Empirically, the pruned
+tokenizer not only reduces model parameters and computational overhead, but also improves robustness to perturbations such as typographical errors and adversarial attacks.
+
+2. Related Work
+2.1. Tokenizer learning algorithm
+Modern LLMs typically use sub-word tokenization to balance vocabulary coverage with manageable vocabulary size.
+Classic merge-based methods include BPE (Gage, 1994),
+which repeatedly merges the most frequent adjacent symbol pairs, and WordPiece (Schuster & Nakajima, 2012),
+widely used in BERT-like models (Devlin et al., 2019) with
+a likelihood-inspired objective and longest-match decoding.
+Byte-level BPE (BBPE) performs merges over bytes for
+full character coverage. In contrast, Unigram LM (Kudo,
+2018) starts from a large seed vocabulary and selects a subset to maximize likelihood, optionally using sampling for
+regularization. Systems-oriented implementations such as
+tiktoken (OpenAI), SentencePiece (Kudo & Richardson,
+2018), and Hugging Face Tokenizers (Huggingface) focus
+on efficiency and reproducibility, making them suitable for
+long-context, high-throughput serving.
+
+3. Identifying Intermediate Merge Residues
+3.1. Motivation
+In this section, we will try to answer the two questions:
+2
+
+LiteToken: Removing Intermediate Merge Residues From BPE Tokenizers
+
+require a corpus to estimate the token frequency. The corpus
+can be the original training corpus of the tokenizer, a sample
+from the training corpus of the models, or any general corpus
+whose distribution closely matches that of the real training
+or testing situations.
+
+am
+ew
+Id: 365, Ratio: 0.012
+Entropy: (5.49,6.12)
+
+ork
+Id: 669, Ratio: 0.004
+Entropy: (4.60,5.90)
+
+_Y
+
+Id: 309, Ratio: 0.024
+Entropy: (6.34,6.76)
+
+ework
+Id: 2445, Ratio: 0.062
+Entropy: (3.35,4.74)
+
+_York
+Id: 4261, Ratio: 0.929
+Entropy: (0.83,4.60)
+
+Id: 809, Ratio: 0.082
+Entropy: (6.18, 6.50)
+
+amework
+Id: 3345, Ratio: 0.001
+Entropy: (1.89,2.16)
+
+fr
+Id: 1626, Ratio: 0.058
+Entropy: (5.31,4.88)
+
+om
+
+framework
+Id: 3794, Ratio: 0.473
+Entropy: (4.51,4.74)
+
+from
+Id: 1499, Ratio: 0.425
+Entropy: (3.67,6.22)
+
+3.2.1. FINAL / INTERMEDIATE FREQUENCY RATIO
+
+Id: 316, Ratio: 0.007
+Entropy: (6.29,6.68)
+
+We can identify these tokens which are “first with high frequency but eventually merged into other tokens, becoming
+low frequency” by using the “final/intermediate frequency
+ratio” (FI ratio). Given a BPE tokenizer’s merge path and
+a corpus, the FI ratio of a token can be expressed by the
+following ratio R = F1 /(F1 + F2 ). Here F1 represents the
+final occurrences of the token in the entire corpus, reflecting
+the actual frequency of the token once the complete tokenizer has been learned and fixed. F2 represents the total
+occurrences of all tokens that result from merging this token
+in its merge tree. Thus, the denominator F1 + F2 captures
+the total number of times this token appeared during the
+merge process when it was added to the vocabulary. Therefore, this ratio can be used to measure the frequency of a
+token contained in subsequent merges. If this ratio becomes
+too low, it indicates that the token appears infrequently by
+itself, making it a candidate for being an intermediate merge
+residues and being removed.
+
+Figure 1. An example of merging tree in Qwen tokenizer. Green:
+Tokens with high FI ratio, high frequency in final tokenized corpus;
+Yellow: Tokens with low FI ratio but high entropy score, which
+are meaningful partial tokens. Red: Tokens with low FI ratio
+and low entropy score (fixed combinations), i.e., intermediate
+merge residues, which should be removed from the vocabulary.
+Thresholds: 0.25 for the FI ratio and 4.0 for the entropy score.
+
+What characteristics should intermediate merge
+residues have? Why should they be removed from
+the vocabulary?
+Intuitively, intermediate tokens are those tokens that initially have high frequency during training but have lowfrequency in the final tokenized corpus. This suggests that
+these tokens are used only as the “scaffold” or “intermediate residues”. For example, tokens “ includ”, “ delet”,
+“ tremend”1 in the tokenizers of Qwen family (Qwen-Team,
+2023; 2025a;b) are intuitively a temporary state of a final token “ include”, “ delete”, “ tremendous” (or some similar
+variances). Once the complete tokens such as “ include”,
+“ including”, “ includes” and so on have been added into the
+vocabulary, the token “ includ” may has less occurrence
+and become an intermediate merge residues. Their existence is redundant, as their downstream merges should have
+already fulfilled their role. Removing them will reduce the
+vocabulary size and retain the actual effective part of vocabulary. Some rare occurrence suggests some unexpected and
+edge cases (like misspelling or boundary issue due to special
+punctuation, see Section 6.4), where these low-frequency
+occurrence will cause insufficient learning, thereby affecting
+the model’s performance and robustness. In summary, we
+need an algorithm to identify these tokens where the ratio of
+the final frequency is much lower than the frequency during
+training and remove them from the tokenizer vocabulary.
+Additionally, we also need the “lite” tokenizer should be
+capable of handling the rare occurrences of these tokens to
+make sure correct and even better language performance in
+some edge cases.
+
+However, this naive algorithm will encounter two important
+exceptions, as shown in Table 2. The first consists of word
+roots and affixes that encode specific semantic or grammatical structures, as well as particular inflectional variants. The
+second includes individual words that, while complete in
+themselves, more frequently serve as roots for other words,
+such as “perform” in “performance” and “performing”.
+Instead of intermediate residues, they are either shared by
+many tokens or can stand alone with a unique meaning.
+These tokens are more common than the typical intermediate tokens and have their own linguistic significance.
+3.2.2. N EIGHBOR E NTROPY F ILTERING
+The key distinction between intermediate merge residues
+and the other two types is about the adjacent tokens. For the
+intermediate merge residues, they are intuitively incomplete
+part of another word so that the context of the token is
+somehow fixed. For example, the token “includ” is generally
+expected to be followed by one token in the small set “e”,
+“ing”, “es”, “ed” and so on. However, it is not the case
+for the other two types. For the root, they often represent
+a high-level and abstract concept and can be occurred in
+many words. For example, the “re” can be a prefix in many
+words like “rewrite”, “recover”, “refill”, “refund” and so
+on. Similarly, tokens which can occur individually, such as
+“import” can be followed by a wide variety of words such
+as various Python library names. In summary, for the two
+
+3.2. Identifying Algorithm
+In this section, we discuss how to identify these intermediate
+merge residues from a pretrained tokenizers. Though we
+do not retrain the tokenizer or alter its basic structure, we
+1
+
+Here we use the to represent a whitespace.
+
+3
+
+LiteToken: Removing Intermediate Merge Residues From BPE Tokenizers
+Table 2. Intermediate merging residues and other low FI ratio tokens in Qwen tokenizer.
+
+Token category
+Intermediate merging residues
+Short Individual Tokens
+Root, Prefixes and Suffixes
+
+Examples
+includ, delet, schem, entert, udents, elocity administr
+entity, eval, import, incent, heck, math, slight, late, panic, name
+re, ere, th, ent, ther, le, on, ing, ous
+
+merge operations that created them (i.e., split these tokens
+into its predecessor tokens) until all resulting tokens are no
+longer classified as intermediate. Notice that our algorithm
+will never alert the “basic” unit in vocabulary. This step
+will not lead to unknown token issues, as it can at least be
+reverted to the original basic letters. The step also preserves
+the structure learned during BPE training, only “masking”
+some intermediate tokens in the vocabulary.
+
+exception types, their occurrences are more flexible to their
+neighboring tokens, unlike those intermediate tokens, which
+tend to follow more fixed combinations.
+Because entropy measures the uncertainty in a system, we
+calculate the entropy of each token’s left and right neighboring tokens in the tokenized corpus. By counting the
+frequencies of these neighboring tokens, we can assess the
+entropy of the left and right neighbors for each token.
+X
+Sleft (t) = −
+p ((s, t) |t) log p ((s, t) |t) ,
+s∈V
+
+Sright (t) = −
+
+X
+
+4.2. Re-Merge
+The splitting process may sometimes lead to excessively
+fragmented tokens, increasing sequence length and inefficiency. To mitigate this effect, we apply a re-merge step
+where some fragmented tokens are re-merged into a single
+token, based on the “unmasked” learned merges. See Table 3 for two examples. Here, three tokens are identified as
+intermediate merging residues: “ruptions”, ‘‘ democr” and
+“atically” which are split into basic elements like “atic” or
+individual letters like “r” and “s”. After the re-merge step,
+these two words are re-organized into two more compact
+tokens, with clearer semantics and better linguistic alignment, such as the complete word “ corruption” and the
+plural suffix “s”. Here, tokens in the IMR set can be seen
+as an indication of “suboptimal tokenization”, suggesting
+the sentence meets the corner case where an infrequent and
+incomplete token occurs. Because our split step introduce a
+chance to split these suboptimal merges, these better combinations can re-merge into tokens which are more aligned
+with linguistic structure. In summary, this cleanup operation
+reduces unnecessary fragmentation and restores compact
+representations where appropriate, without reintroducing
+the removed intermediate tokens.
+
+(1)
+p ((t, s) |t) log p ((t, s) |t) ,
+
+s∈V
+
+where t is the target token, V is the vocabulary, p((s, t)|t)
+(or p((t, s)|t)) is the conditional probability on the token
+pair space where the right (or left) token is fixed as t.
+The entropy describes the diversity of its neighbor. As
+discussed above, the two types of exception have higher
+entropy at both side, while the actual intermediate merge
+residues will have lower entropy at least one side. We define
+the entropy score as follows:
+S(t) = min {Sleft (t), Sright (t)}
+
+(2)
+
+Finally, the identified Intermediate Merge Residue set IMR
+is the set
+IMR = {t ∈ V |S(t) ≤ s and R(t) ≤ r} ,
+
+(3)
+
+where the s and r are hyperparameters.
+
+4. Removing Intermediate Merge Residues
+
+Table 3. Examples of the split and re-merge. Identified intermediate merge residues are labeled by italic. Re-merge shows the
+similar number of tokens and better linguistic alignment without
+intermediate merging residues.
+
+After identifying intermediate merge residues, we next describe how to remove them from the vocabulary without
+modifying other tokens in the tokenizer or finetuning the
+corresponding models. It requires modifying the tokenizer’s
+encoding process to handle the rare occurrences of these
+tokens while preserving performance and improving robustness.
+
+Original
+
+Split
+
+Re-merged
+
+cor | ruptions
+democr | atically
+
+cor | ru | ption | s
+dem | oc | r | atic | ally
+
+corruption | s
+democratic | ally
+
+4.1. Split
+4.3. Output
+
+Given an input sentence, it should first be tokenized by the
+original tokenizer, where some output tokens may belong
+to the IMR set. For these tokens, we recursively reverse the
+
+Above we discuss how to tokenizer a sentence using our
+LiteToken. To remove these tokens, we also need to mask
+4
+
+LiteToken: Removing Intermediate Merge Residues From BPE Tokenizers
+
+6.1. Tokenizers, Languages, and Datasets
+
+them during the LLM’s output/generating process. Notice
+that the output layer in an LLM is a linear mapping from hidden dimension to the output vocabulary size, represented as
+a matrix O ∈ Rdh ×Nvocab . Each column corresponds to a key
+vector for the corresponding token, allowing us to directly
+remove the columns to prevent the output/generation of the
+token. During autoregressive generation process, we do not
+use the re-merge techniques, as re-merging may alert the
+previous generated tokens and break the KV cache. Compatibility with the KV cache and re-merging is left as a
+direction for future work.
+
+We study the tokenizers of six state-of-the-art models:
+the o200k base tokenizer from GPT family (OpenAI,
+2024) (models after GPT-4o and GPT-oss), the Qwen tokenizer (Qwen-Team, 2023; 2025a;b) used by all Qwen models, the newest Deepseek tokenizer used by models after
+Deepseek-V3 (DeepSeek-AI, 2025), BLOOM (BigScienceWorkshop, 2023), Llama-3 (Llama-Team, 2024) and
+Gemma-3 (Gemma-Team, 2025). Notice that Llama-3,
+Gemma-3 and GPT use the modified version of BPE algorithm provided by tiktoken (OpenAI), marked by the ∗ .
+In this paper, we focus on the Latin tokens (primarily in
+English), which are fully composed by ASCII characters.
+In our preliminary experiments, we also found similar issues in other languages, though each language also have
+its own characteristics. For example, some Chinese fourcharacter idioms in the vocabulary have the corresponding
+three-character intermediate tokens, which can never be
+used independently in Chinese. For example, in Qwen tokenizer, “莫名其妙”(id: 115135), meaning “confusing” in
+Chinese, is merged from a meaningless intermediate token
+“莫名其”(id: 115134) and “妙”(id: 100279). For non-Latin
+tokens, we just keep them in the vocabulary and leave them
+as the future work.
+
+5. For Tiktoken Tokenizers
+Although our algorithm works with standard BPE tokenizers, some prevailing tokenizers, such as those trained with
+tiktoken (OpenAI) (e.g., llama-3 and GPT families), use a
+modified BPE algorithm. Unlike a standard BPE tokenizer,
+whose encoding process strictly replays the training process, by sequentially applying merges in the learned order,
+a tiktoken-trained tokenizer does not record a strict merge
+tree. Instead, it only stores the resulting token from each
+merge, without tracking which two tokens were merged to
+create it.
+During encoding, because the strict merge tree is absent,
+the tokenizer permits all possible merge that yield one same
+token. For example, when the encoding a token like abcd,
+suppose it was originally learned by merging ab and cd
+during training. In a standard BPE tokenizer, only the merge
+“ab + cd → abcd” would be allowed; in tiktoken, however,
+if a and bcd are also higher-ranked tokens, then “a + bcd
+→ abcd” is also allowed. As a result, each token in a
+tiktoken-trained tokenizer can be viewed as having multiple
+potential parent pairs.
+
+We use the the C4-en dataset (Raffel et al., 2023) as our
+corpus to estimate token frequencies. C4-en is the English
+subset of the Colossal Clean Crawled Corpus (C4), a largescale, curated web corpus derived from Common Crawl.
+With approximately 171 billions of tokens (when tokenized
+by original Qwen tokenizer), it covers a wide range of natural language cases, including formal writing, informal web
+text, technical content, and user-generated language. This
+diversity makes C4-en well suited for analyzing token usage patterns and approximating the data distribution under
+which modern tokenizers are typically trained and applied.
+
+Given the widespread use of such tokenizers, our algorithm
+is designed to be compatible with them. Specifically, for this
+setting, we consider all permitted merges and perform frequency statistics using the merge table actually used during
+encoding, ensuring alignment with the model’s real usage.
+In the split step, we revert each occurrence of a token back
+to the particular decomposition from which it was merged.
+
+6.2. Prevalence of Intermediate Tokens
+Using token frequencies computed on C4-en, we report the
+number and proportion of tokens identified as intermediate
+under a pure ratio filter and after applying the neighborentropy filter. Considering the different structure for the
+standard BPE and tiktoken ones, we use different threshold
+for these two types. For the standard BPE tokenizers (Qwen,
+DeepSeek and BLOOM), we choose the FI ratio threshold
+as 0.15 and the entropy score threshold as 4.0. The tokenizer
+from tiktoken (Llama-3, GPT and Gemma-3) use FI ratio
+threshold as 0.05 and the entropy score threshold as 3.5.
+We will discuss about the choice of the hyperparameters in
+Section 6.6.
+
+6. Experiments
+In this section, we design experiments to demonstrate that
+the prevalence of intermediate tokens in modern tokenizers
+and the vulnerability of these tokenizers to these tokens.
+Then, our LiteToken can help model to save parameters,
+improve the robustness while maintaining overall performance.
+
+The results are summarized in Table 4. For all of these six
+models, about 5% to 10% tokens are identified by our Lite5
+
+LiteToken: Removing Intermediate Merge Residues From BPE Tokenizers
+Table 4. Prevalence of intermediate tokens across tokenizers. We report the number and proportion of tokens identified as intermediate
+before and after applying the neighbor-entropy filter (denoted as Ent.). We select a moderate value as our filter: tokens with FI ratio< 0.25
+and entropy score < 4; and for the tiktoken tokenizers∗ , tokens with FI ratio< 0.05 and entropy score < 3.5 ;
+Model
+
+Vocab Size(en) Scrap # (w/o Ent.) Scrap # (Ent.) Scrap % (w/o Ent.) Scrap % (Ent.)
+
+Qwen
+DeepSeek-V3
+BLOOM
+
+94376
+72281
+107963
+
+7216
+7037
+6441
+
+4784
+4686
+4394
+
+7.65
+9.74
+5.97
+
+5.07
+6.48
+4.07
+
+Gemma-3∗
+Llama-3∗
+GPT-o200k base∗
+
+150426
+98102
+128856
+
+23510
+12737
+17340
+
+15584
+7966
+10337
+
+15.63
+12.98
+13.46
+
+10.36
+8.12
+8.02
+
+Token. In the next section we will show that these tokens
+can be removed from the tokenizers with negligible loss.
+It supports the conclusion that our algorithm can reduce
+parameters and calculations for most models. Furthermore,
+considering the N-grams like DeepEncoding (Huang et al.,
+2025) or Engram (Cheng et al., 2026), the effectiveness of
+pruning will be enlarged exponentially. With DeepSeek-V3
+tokenizer, our algorithm can help the 3-gram vocabulary to
+shrink about 22%, largely reduce the memory usage and
+avoid hash conflict. This observation motivates our subsequent experiments, which evaluate whether removing such
+intermediate tokens affects generation quality and robustness.
+
+corpus, in order to assess the corpus-level generalization of
+our results. We sampled 10,000 sentences from these two
+corpora that contain at least one intermediate token (since
+our algorithm makes no modifications to sentences that do
+not include any intermediate-merge tokens).
+We report perplexity and average tokenized sequence length
+in Figure 2 and Table 5. Removing intermediate merging
+residues from the tokenizer affects PPL and number of tokens in a negligible way, suggesting that all models can
+directly use these pruned tokenizer without finetuning. The
+difference in perplexity between the original tokenizer and
+the LiteToken tokenizer is less than 0.5 (9.9 v.s. 9.4 for
+Qwen-3-8B on C4-en; 6.7 v.s. 6.5 for Llama-3.1-70B on
+C4-en) and the difference in token numbers is also negligible (about 3%). This supports the conclusion that removing
+these tokens is almost lossless and that our LiteToken is
+“plug-and-play”.
+
+11
+10
+9
+8
+7
+6
+5
+8
+7
+6
+5
+
+Orig
+Lite
+
+Table 5. Average token numbers. Models in one family use the
+same tokenizer, having the same number of tokens. RP: RedPajama.
+
+Orig
+Lite
+
+Perpelxity
+
+Perpelxity
+
+6.3. Language Modeling
+
+B
+3-8
+
+n
+Qwe
+
+n
+Qwe
+
+2B
+3-3
+
+# Tokens
+
+Qwen
+Original
+
+Llama-3.1
+Lite
+
+Original
+
+Lite
+
+C4-en
+171.16 173.76 171.04 173.71
+RedPajama 199.54 204.30 199.77 208.70
+
+0B
+8B
+.1-7
+3.1a
+3
+m
+a
+Lla
+Llam
+
+We also test the autoregressive generation capability on
+sentences from C4-en, where sentences are generated by the
+models themselves. In this setup, the beginning part (about
+20 tokens) of each sentence is provided to the LLM, which is
+then asked to continue writing. We measure the perplexity
+(PPL) on these generated sentences. The results reflect
+the fluency and confidence of the LLM in autoregressive
+generation, shown in Table 6. The findings are similar to
+language modeling, where the PPL shows very conservative
+variance.
+
+Figure 2. Metric PPL on sampled sentences with intermediate
+tokens. Above: C4-en; Below: RedPajama
+
+Language modeling is the fundamental capacity of an LLM.
+In this experiment, we evaluate how removing intermediate merging residues affects the language modeling performance. Here, we choose Qwen3-8B, Qwen3-32B, Llama3.1-8B and Llama-3-70B as tested models where we do
+not finetune the model but only modify the tokenizer. We
+evaluate language modeling capacity on a sampled C4-en
+dataset. As a supplement, we also evaluated the arXiv and
+Wikipedia subsets of RedPajama-1T (Weber et al., 2024) as
+data sources that are relatively orthogonal to C4’s web-based
+
+6.4. Robustness
+In the introduction, we noted that rare token, such as those
+caused by misspellings or adversarial perturbations, can
+6
+
+LiteToken: Removing Intermediate Merge Residues From BPE Tokenizers
+Table 6. Autoregressive generation ability.
+Model
+
+Qwen-3-8B
+
+Table 7. Model robustness under perturbation in Error COrrection(EC) and Question Answering(QA). The “-Lite” is with our
+LiteToken. * is the result of unperturbed questions.
+
+Llama-3.1-8B
+
+Original Lite Original Lite
+PPL
+
+1.614
+
+1.615
+
+1.849
+
+1.851
+
+expose models to under-training effects, making them vulnerable to attacks and resulting in unstable generation. In
+this section, we examine whether our method can effectively
+enhance robustness under such conditions.
+
+Model
+
+Acc.(EC) % F1(QA) % F1(QA*) % ∆ F1 %
+
+Qwen-3-8B
+Qwen-3-8B-Lite
+
+89.77±0.01 79.66±0.03 81.44±0.01
+90.69±0.01 80.16±0.03 80.98±0.01
+
+1.78
+0.82
+
+Qwen-3-32B
+92.25±0.01 83.12±0.01 84.10±0.01
+Qwen-3-32B-Lite 93.84±0.01 83.30±0.01 83.59±0.01
+
+0.98
+0.29
+
+6.5. General Question Answering
+To verify that intermediate merge residue removal does not
+affect standard NLP performance, we evaluate our method
+on the SQuAD dataset (Rajpurkar et al., 2016) using Qwen3-8B and Llama-3.1-8B. This experiment serves as a sanity
+check on clean, well-formed inputs, complementing the robustness analysis from the previous section. We compare
+the original tokenizers with out LiteToken under identical
+model parameters and decoding settings, with model temperature set to 0. Following standard practice, we report the
+F1 scores. The results are shown in Table 8. Across both
+models, we observe that removing intermediate tokens can
+still maintain question answering performance.
+
+Setup. Here, we construct a test set where sentences contain “misspelling” or “rare input”, achieved by introducing
+single-token perturbations into otherwise clean English inputs. Each perturbation targets a token identified as intermediate according to our criteria. As an example, a word “assembly” could be perturbed to “asssembly” and then the correct tokenization “assembly” (one token) could be change
+to “ass” and “sembly”, where the “sembly” is an rare token
+and may be confusing for some models. Or some cases
+where the punctuation or special symbol create unnatural
+token boundaries (e.g., .assembly → .as + sembly). Our
+experiments aim to answer whether the misspelling or unnatural input lead to performance degradation, and whether
+our LiteToken can address this issue. We construct 10,000
+examples, which are all extracted from the “question” part
+of HotpotQA dataset(Yang et al., 2018).
+
+Table 8. General model performance on SQuAD.
+Model
+
+Qwen-3-8B
+Original
+
+Here we test two capacity of the models:
+
+F1
+
+Llama-3.1-8B
+Lite
+
+Original
+
+Lite
+
+0.833±0.002 0.829±0.002 0.806±0.002 0.804±0.002
+
+Taken together, the robustness experiments and downstream
+evaluation indicate that intermediate tokens primarily affect
+stability under noisy conditions, while having limited impact
+on performance in standard evaluation settings.
+
+• Explicit perturbation identifying and correctness:
+We asked the models to explicitly identify the perturbed words and provide the corrected ones. This
+tests whether the models can correctly identify unusual
+tokens and understand the appropriate context in which
+they should be interpreted. We measure the accuracy
+of identify and correct simultaneously the perturbation
+for each sentences.
+
+6.6. Ablation Study
+Threshold Here we operate an ablation study of two important hyper-parameters: the threshold of frequency ratio
+and entropy. Here, Qwen-3-8B and Llama-3.1-8B are selected as representations for standard BPE and tiktoken BPE
+respectively. Shown in Figure 3, the results indicate that
+within our setting ratio 0.25 and entropy 4 for standard BPE
+(above) and ratio 0.15 and entropy 3.5 for tiktoken BPE
+(below), the f1 score (SQuAD) and the count of tokens do
+not show significant influence so we choose them.
+
+• Perturbed question answering: The models are required to answer the question with the the perturbation
+present. This tests whether the model can still understand and answer the original question correctly, even
+under perturbations.
+The results are shown in Table 7. Models equipped with
+LiteToken achieve higher accuracy on both error correction
+and perturbed question answering. In contrast, models without LiteToken exhibit clear degradation under perturbations
+(1.78% and 0.98% for Qwen-3-8B and Qwen-3-32B, respectively), whereas LiteToken reduces the drop to 0.82% and
+0.29%.
+
+Split & Re-merge. Here we focus on the effect of the
+two steps “split” and “re-merge”. The results are shown
+in Table 9. The split step remove about 5,000 tokens from
+the vocabulary but lightly influence the model’s behavior,
+while the re-merge step can reduce the PPL and the number
+of tokens and recover the F1 score on SQuAD, suggesting
+7
+
+LiteToken: Removing Intermediate Merge Residues From BPE Tokenizers
+
+0
+0.01
+0.025
+0.05
+0.075
+0.1
+0.125
+0.15
+0.2
+0.25
+
+0
+0.01
+0.025
+0.05
+0.075
+0.1
+0.125
+0.15
+0.2
+0.25
+
+F1
+
+0
+0.01
+0.025
+0.05
+0.075
+0.1
+0.125
+0.15
+0.2
+0.25
+
+0.83
+0.82
+0.81
+0.80
+100 7 6.5 6 5.5 5 4.5 4 3.5 3 0
+
+F1
+
+100 7 6.5 6 5.5 5 4.5 4 3.5 3 0
+
+0
+0.01
+0.025
+0.05
+0.075
+0.1
+0.125
+0.15
+0.2
+0.25
+
+0.80
+0.79
+0.78
+0.77
+0.76
+0.75
+
+Avg Length
+260
+255
+250
+245
+100 7 6.5 6 5.5 5 4.5 4 3.5 3 0
+
+240
+
+Avg Length
+320
+300
+280
+260
+100 7 6.5 6 5.5 5 4.5 4 3.5 3 0
+
+Figure 3. Ablation study of the threshold of frequency ratio and entropy. Above: Qwen; Below: Llama
+Table 9. Ablation on the two steps: split and re-merge. Using
+Qwen-3-8B series as test models. PPL and token length are calculated on c4 dataset, while F1 is from SQuAD.
+
+the effectiveness of the “re-merge” step.
+
+7. Conclusion
+Tokenizer
+
+This paper focuses on the intermediate merge residues, an
+issue from the original BPE tokenizer training. Through
+a comparative analysis of tokenizers, we showed that the
+general prevalence of intermediate merge residues across
+different tokenizer families.
+
+# vocab
+
+ppl
+
+# tokens
+
+F1
+
+Original tokenizer
+94376 9.412 171.16 0.8329
+LiteToken w/o remerge 89592 10.176 174.51 0.8288
+LiteToken
+89592 9.875 173.76 0.8292
+
+To mitigate this issue, we introduced LiteToken, a
+lightweight, finetuning-free pipeline that removes intermediate merge residues. These “lite” tokenizers can reduce the
+token-related parameters so that saving memory and calculation, and also provide tokenization with better linguistic
+alignment. Experiments on Qwen-3 and Llama-3.1 indicate
+that this process reduces excessive fragmentation during
+generation and improves robustness under challenging tokenization conditions, such as misspellings or boundary
+artifacts, while retain the language modeling and question
+answering capacity in general setting. These results highlight the importance of the tokenizer design and suggest
+that intermediate merge residues deserve closer attention in
+future NLP systems.
+
+This paper presents work whose goal is to advance the field
+of Machine Learning. There are many potential societal
+consequences of our work, none which we feel must be
+specifically highlighted here.
+
+8. Limitations
+
+References
+
+Our work has several limitations. First, our study focus on
+English, and the behavior of intermediate merge residues
+
+Asgari, E., Kheir, Y. E., and Javaheri, M. A. S. Morphbpe:
+A morpho-aware tokenizer bridging linguistic complexity
+
+in morphologically rich (like Arabic or Finnish) or nonalphabetic languages (like Chinese) remains unexplored.
+Second, although we target a “plug-and-play” setting, our
+approach operates purely at the tokenization level and does
+not account for potential interactions with model retraining
+or adaptation, which could further improve the robustness
+and performance. We leave these directions for future work.
+
+Impact Statement
+
+8
+
+LiteToken: Removing Intermediate Merge Residues From BPE Tokenizers
+
+for efficient llm training across morphologies, 2025. URL
+https://arxiv.org/abs/2502.00894.
+
+Huang, H., Zhu, D., Wu, B., Zeng, Y., Wang, Y., Min, Q.,
+and zhou Xun. Over-tokenized transformer: Vocabulary
+is generally worth scaling. In Forty-second International
+Conference on Machine Learning, 2025. URL https:
+//openreview.net/forum?id=gbeZKej40m.
+
+BigScience-Workshop. Bloom: A 176b-parameter openaccess multilingual language model, 2023. URL https:
+//arxiv.org/abs/2211.05100.
+
+Huggingface. Fast state-of-the-art tokenizers optimized
+for research and production. URL https://github.
+com/huggingface/tokenizers.
+
+Cheng, X., Zeng, W., Dai, D., Chen, Q., Wang, B., Xie, Z.,
+Huang, K., Yu, X., Hao, Z., Li, Y., Zhang, H., Zhang, H.,
+Zhao, D., and Liang, W. Conditional memory via scalable
+lookup: A new axis of sparsity for large language models, 2026. URL https://arxiv.org/abs/2601.
+07372.
+
+Kudo, T. Subword regularization: Improving neural network
+translation models with multiple subword candidates. In
+Gurevych, I. and Miyao, Y. (eds.), Proceedings of the
+56th Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers), pp. 66–75,
+Melbourne, Australia, July 2018. Association for Computational Linguistics. doi: 10.18653/v1/P18-1007. URL
+https://aclanthology.org/P18-1007/.
+
+Dagan, G., Synnaeve, G., and Roziere, B. Getting the
+most out of your tokenizer for pre-training and domain
+adaptation. In Salakhutdinov, R., Kolter, Z., Heller, K.,
+Weller, A., Oliver, N., Scarlett, J., and Berkenkamp, F.
+(eds.), Proceedings of the 41st International Conference
+on Machine Learning, volume 235 of Proceedings of
+Machine Learning Research, pp. 9784–9805. PMLR, 21–
+27 Jul 2024. URL https://proceedings.mlr.
+press/v235/dagan24a.html.
+
+Kudo, T. and Richardson, J. SentencePiece: A simple and language independent subword tokenizer and
+detokenizer for neural text processing. In Blanco, E.
+and Lu, W. (eds.), Proceedings of the 2018 Conference on Empirical Methods in Natural Language Processing: System Demonstrations, pp. 66–71, Brussels,
+Belgium, November 2018. Association for Computational Linguistics. doi: 10.18653/v1/D18-2012. URL
+https://aclanthology.org/D18-2012/.
+
+DeepSeek-AI. Deepseek-v3 technical report, 2025. URL
+https://arxiv.org/abs/2412.19437.
+Devlin, J., Chang, M.-W., Lee, K., and Toutanova, K. BERT:
+Pre-training of deep bidirectional transformers for language understanding. In Burstein, J., Doran, C., and
+Solorio, T. (eds.), Proceedings of the 2019 Conference of
+the North American Chapter of the Association for Computational Linguistics: Human Language Technologies,
+Volume 1 (Long and Short Papers), pp. 4171–4186, Minneapolis, Minnesota, June 2019. Association for Computational Linguistics. doi: 10.18653/v1/N19-1423. URL
+https://aclanthology.org/N19-1423/.
+
+Land, S. and Bartolo, M. Fishing for magikarp: Automatically detecting under-trained tokens in large language
+models, 2024. URL https://arxiv.org/abs/
+2405.05417.
+Li, Y., Liu, Y., Deng, G., Zhang, Y., Song, W., Shi, L., Wang,
+K., Li, Y., Liu, Y., and Wang, H. Glitch tokens in large
+language models: Categorization taxonomy and effective
+detection, 2024. URL https://arxiv.org/abs/
+2404.09894.
+
+Gage, P. A new algorithm for data compression. The C Users
+Journal archive, 12:23–38, 1994. URL https://api.
+semanticscholar.org/CorpusID:59804030.
+
+Lian, H., Xiong, Y., Niu, J., Mo, S., Su, Z., Lin, Z., Chen, H.,
+Liu, P., Han, J., and Ding, G. Scaffold-bpe: Enhancing
+byte pair encoding for large language models with simple
+and effective scaffold token removal, 2024. URL https:
+//arxiv.org/abs/2404.17808.
+
+Gemini-Google. Gemini: A family of highly capable multimodal models, 2025. URL https://arxiv.org/
+abs/2312.11805.
+Gemma-Team. Gemma 3 technical report, 2025. URL
+https://arxiv.org/abs/2503.19786.
+
+Liu, A., Hayase, J., Hofmann, V., Oh, S., Smith, N. A., and
+Choi, Y. Superbpe: Space travel for language models.
+CoRR, 2025.
+
+Gloeckle, F., Idrissi, B. Y., Rozière, B., Lopez-Paz, D., and
+Synnaeve, G. Better & faster large language models via
+multi-token prediction, 2024. URL https://arxiv.
+org/abs/2404.19737.
+
+Llama-Team. The llama 3 herd of models, 2024. URL
+https://arxiv.org/abs/2407.21783.
+
+Hu, Y., Liang, F., Zhao, D., Geuter, J., Reddy, V., Schmidt,
+C. W., and Tanner, C. Entropy-driven pre-tokenization
+for byte-pair encoding, 2025. URL https://arxiv.
+org/abs/2506.15889.
+
+Lu, Z., Li, X., Cai, D., Yi, R., Liu, F., Liu, W., Luan,
+J., Zhang, X., Lane, N. D., and Xu, M. Demystifying small language models for edge deployment. In
+Che, W., Nabende, J., Shutova, E., and Pilehvar, M. T.
+9
+
+LiteToken: Removing Intermediate Merge Residues From BPE Tokenizers
+
+(eds.), Proceedings of the 63rd Annual Meeting of the
+Association for Computational Linguistics (Volume 1:
+Long Papers), pp. 14747–14764, Vienna, Austria, July
+2025. Association for Computational Linguistics. ISBN
+979-8-89176-251-0. doi: 10.18653/v1/2025.acl-long.
+718. URL https://aclanthology.org/2025.
+acl-long.718/.
+
+Workshop on Insights from Negative Results in NLP,
+pp. 59–66, Dubrovnik, Croatia, May 2023. Association
+for Computational Linguistics. doi: 10.18653/v1/2023.
+insights-1.7. URL https://aclanthology.org/
+2023.insights-1.7/.
+Schmidt, C. W., Reddy, V., Tanner, C., and Pinter, Y. Boundless byte pair encoding: Breaking the pre-tokenization
+barrier. arXiv preprint arXiv:2504.00178, 2025.
+
+Lundberg, S.
+The art of prompt design: Prompt
+boundaries and token healing, 2023.
+URL
+Schuster, M. and Nakajima, K. Japanese and korean voice
+https://medium.com/data-science/
+search. In 2012 IEEE International Conference on Acousthe-art-of-prompt-design-prompt-boundaries-and-token-healing-3b2448b0be38.
+tics, Speech and Signal Processing (ICASSP), pp. 5149–
+5152, 2012. doi: 10.1109/ICASSP.2012.6289079.
+OpenAI. tiktoken: a fast bpe tokeniser for use with openai’s models citation. URL https://github.com/
+Sennrich, R., Haddow, B., and Birch, A. Neural machine
+openai/tiktoken.
+translation of rare words with subword units. In Erk,
+K. and Smith, N. A. (eds.), Proceedings of the 54th
+OpenAI. Gpt-4o system card, 2024. URL https://
+Annual Meeting of the Association for Computational
+arxiv.org/abs/2410.21276.
+Linguistics (Volume 1: Long Papers), pp. 1715–1725,
+Phan, B., Havasi, M., Muckley, M., and Ullrich, K. UnderBerlin, Germany, August 2016. Association for Compustanding and mitigating tokenization bias in language
+tational Linguistics. doi: 10.18653/v1/P16-1162. URL
+models, 2024. URL https://arxiv.org/abs/
+https://aclanthology.org/P16-1162/.
+2406.16829.
+Sims, A., Foster, T., Kaleb, K., Nguyen, T.-D. H., Lee, J.,
+Provilkov, I., Emelianenko, D., and Voita, E. BPE-dropout:
+Foerster, J. N., Teh, Y. W., and Lu, C. Stochastok: ImprovSimple and effective subword regularization. In Jurafing fine-grained subword understanding in llms, 2025.
+sky, D., Chai, J., Schluter, N., and Tetreault, J. (eds.),
+URL https://arxiv.org/abs/2506.01687.
+Proceedings of the 58th Annual Meeting of the AssociaWang, C., Cho, K., and Gu, J. Neural machine translation
+tion for Computational Linguistics, pp. 1882–1892, Onwith byte-level subwords. In Proceedings of the AAAI
+line, July 2020. Association for Computational Linguisconference on artificial intelligence, volume 34, pp. 9154–
+tics. doi: 10.18653/v1/2020.acl-main.170. URL https:
+9160, 2020.
+//aclanthology.org/2020.acl-main.170/.
+Weber, M., Fu, D. Y., Anthony, Q., Oren, Y., Adams, S.,
+Alexandrov, A., Lyu, X., Nguyen, H., Yao, X., Adams,
+V., Athiwaratkun, B., Chalamala, R., Chen, K., Ryabinin,
+M., Dao, T., Liang, P., Ré, C., Rish, I., and Zhang, C.
+Redpajama: an open dataset for training large language
+models. NeurIPS Datasets and Benchmarks Track, 2024.
+
+Qwen-Team. Qwen technical report, 2023. URL https:
+//arxiv.org/abs/2309.16609.
+Qwen-Team. Qwen2.5 technical report, 2025a. URL
+https://arxiv.org/abs/2412.15115.
+Qwen-Team. Qwen3 technical report, 2025b. URL https:
+//arxiv.org/abs/2505.09388.
+
+Yang, Z., Qi, P., Zhang, S., Bengio, Y., Cohen, W. W.,
+Salakhutdinov, R., and Manning, C. D. Hotpotqa: A
+dataset for diverse, explainable multi-hop question answering, 2018. URL https://arxiv.org/abs/
+1809.09600.
+
+Raffel, C., Shazeer, N., Roberts, A., Lee, K., Narang, S.,
+Matena, M., Zhou, Y., Li, W., and Liu, P. J. Exploring the limits of transfer learning with a unified text-totext transformer, 2023. URL https://arxiv.org/
+abs/1910.10683.
+Rajpurkar, P., Zhang, J., Lopyrev, K., and Liang, P.
+Squad: 100,000+ questions for machine comprehension of text, 2016. URL https://arxiv.org/abs/
+1606.05250.
+Saleva, J. and Lignos, C. What changes when you randomly choose BPE merge operations? not much. In
+Tafreshi, S., Akula, A., Sedoc, J., Drozd, A., Rogers,
+A., and Rumshisky, A. (eds.), Proceedings of the Fourth
+10
+
+

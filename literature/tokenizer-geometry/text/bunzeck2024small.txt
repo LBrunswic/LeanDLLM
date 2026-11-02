@@ -1,0 +1,1305 @@
+Small Language Models Also Work With Small Vocabularies: Probing the
+Linguistic Abilities of Grapheme- and Phoneme-Based Baby Llamas
+Bastian Bunzeck, Daniel Duran, Leonie Schade and Sina Zarrieß
+CRC 1646 – Linguistic Creativity in Communication
+Department of Linguistics
+Bielefeld University, Germany
+{firstname.lastname}@uni-bielefeld.de
+Abstract
+
+tions for subwords, which are somewhat arbitrary
+(Uzan et al., 2024), do not (systematically) correspond to plausible linguistic units or segments like
+phonemes, syllables or morphemes (Beinborn and
+Pinter, 2023), and pose challenges for (psycho)linguistic modeling and investigations employing LMs
+(Giulianelli et al., 2024).
+In this paper, we train and evaluate small Llama
+models (Touvron et al., 2023) on input that is not
+pre-segmented into words. Instead, we treat the
+individual characters in our training data as tokens.
+Therefore, our models do not receive any prior information on what “meaningful” units in the input
+are. We investigate whether these small models,
+trained with drastically smaller and linguistically
+more plausible vocabularies, still achieve comparable performance on evaluations across the phonetic,
+the lexical and the syntactic level. Additionally, we
+compare models trained on graphemes and models
+trained on phonemes1 , questioning the common assumption that grapheme-based models are as tabula
+rasa (Hahn and Baroni, 2019) as LMs can get.
+We find that our character-based LMs perform
+as well on standard evaluation measures as comparable subword-based models trained on the same
+data. We also show that our models are able to learn
+representations of lexical and phonological units
+surprisingly well, outperforming subword models
+on a lexical decision task. Further, we find that
+phoneme-based models generally show worse performance on syntactic and lexical evaluations, but
+do perform on par with grapheme-based models in
+rhyme prediction and even show advantages in our
+speaker age prediction task. This suggests that training data for grapheme-based models comes with
+more inherent structural “biases” than commonly
+
+Recent work investigates whether LMs learn
+human-like linguistic generalizations and representations from developmentally plausible
+amounts of data. Yet, the basic linguistic
+units processed in these LMs are determined
+by subword-based tokenization, which limits their validity as models of learning at
+and below the word level. In this paper,
+we explore the potential of tokenization-free,
+phoneme- and grapheme-based language models. We demonstrate that small models based
+on the Llama architecture can achieve strong
+linguistic performance on standard syntactic
+and novel lexical/phonetic benchmarks when
+trained with character-level vocabularies. We
+further show that phoneme-based models almost match grapheme-based models in standard tasks and novel evaluations. Our findings
+suggest a promising direction for creating more
+linguistically plausible language models that
+are better suited for computational studies of
+language acquisition and processing.
+
+1
+
+Introduction
+
+While very large language models possess humanlike linguistic skills in many domains, questions
+of developmental plausibility have lead to a recent
+surge in interest for small language models (see,
+inter alia, Huebner et al., 2021; Warstadt et al.,
+2023; Choshen et al., 2024; Wilcox et al., 2024).
+Trained on more plausible amounts of data, these
+models are used to understand how different levels of linguistic knowledge are represented and
+learned. However, existing efforts mostly mostly
+test syntactic and syntacto-semantic capabilities
+(e.g. BLiMP, Warstadt et al., 2020). Representations and rules at lower levels of linguistic processing (phonology/morphology) cannot be meaningfully studied with such models, because common LMs adopt the same subword tokenization
+algorithms. Therefore, even developmentally oriented, so-called BabyLMs only learn representa-
+
+1
+The terms (i) “grapheme” and (ii) “phoneme” are used
+loosely in this paper to refer to (i) individual characters in a
+language’s alphabet and (ii) types of speech sounds, in accordance with the G2P literature (cf. Moore and Skidmore, 2019;
+Ashby et al., 2021).
+
+1
+
+assumed, e.g. in the form of punctuation. However,
+these biases are not conducive to every linguistic
+task, as the speaker age prediction task shows.
+
+2
+
+BERT (Sundararaman et al., 2021), trained on
+joint grapheme and phoneme representations, has
+been shown to provide useful inductive biases
+for further fine-tuning on downstream tasks from
+speech technology. Similar results are reported for
+Mixed-Phoneme BERT (Zhang et al., 2022) and
+XPhoneBERT (Nguyen et al., 2023a) on text-tospeech tasks, and for BORT (Gale et al., 2023)
+on clinical tasks that rely on phonetic and semantic information. Like the character-based models reviewed above, these phoneme-based models
+are united by being encoder models that are only
+used as pre-training for downstream tasks and not
+for linguistic investigations. Futhermore, none of
+these models operate on a (naïve) character-level.
+From a linguistic viewpoint, Nguyen et al. (2022)
+showed that grapheme-based LSTMs are superior
+to phoneme-based LSTMs on lexical, syntactic and
+semantic tasks, both Goriely et al. (2024) and Bunzeck et al. (2024) showed the same for autoregressive Transformer models (GPT-2 and Llama, respectively) in the context of the 2024 BabyLM challenge
+(Choshen et al., 2024).
+
+Related work
+
+Several approaches are being currently explored to
+train language models (LMs) without relying on
+subword tokenization, aiming to achieve more naturalistic and linguistically plausible representations.
+Notably, these include: (i) end-to-end training on
+raw speech signals (Chrupała, 2022; Nguyen et al.,
+2023b; Vong et al., 2024), and (ii) grapheme-level
+LMs where tokens correspond to characters of the
+respective language script. (i) is fully naturalistic,
+but limited by data availability and a lack of evaluation protocols (Nikolaus et al., 2022), while (ii)
+foregoes the complexities of audio processing, but
+relies on orthography which is rarely a good approximation of actual pronunciation. In this paper,
+we explore a third approach that bridges these two
+paradigms by training on sequences of phoneme
+symbols, derived from transcriptions or (in our
+case) grapheme-to-phoneme (G2P) conversion.
+
+Phonetic/phonological benchmarks: Similarly
+to the lack of phoneme-based LMs, benchmarks on
+phonetics/phonology are rare to non-existent. Suvarna et al. (2024) propose three different tasks
+for their phonology benchmark – grapheme-tophoneme conversion (G2P), syllable counting and
+rhyme generation. By relying solely on prompting
+strategies to explicitly test the generative capabilities of LLMs, their results fail to provide insight into
+the underlying representations these models have
+learned (Hu and Levy, 2023). Lavechin et al. (2023)
+provide a speech-synthesized version of a lexical
+decision task and a syntactic minimal pair task. In
+absence of more targeted phonetic evaluations, we
+first employ the BabyLM evaluation protocol. Furthermore, we expand it with a lexical decision task
+(similar to Lavechin et al., 2023, but with comparable data on the grapheme and phoneme level),
+and add two more phonological/phonetic tasks –
+rhyme prediction and age prediction from sequence
+embeddings.
+
+Character-level
+LMs: Subword-less
+or
+character-level LMs have so far mostly been used
+in pre-training for downstream tasks: Canine
+(Clark et al., 2022) employs a character-level
+encoder architecture while Xue et al. (2022) adapt
+a T5 encoder-decoder architecture to work on the
+Byte-level. Both models show that pre-training
+on characters can provide useful inductive biases
+and lead to models that are more robust to noise
+than subword models. Similarly, the Charformer
+architecture (Tay et al., 2022) performs on par
+with comparable subword-based models despite
+reduced computational cost. These findings are
+also corroborated by Cao (2023), who provide an
+overview of extensive experiments and ablations
+with character-based encoders. The most similar
+approach to ours (i.e. most linguistically oriented)
+is the one by Hahn and Baroni (2019), who train
+character-level RNNs as tabula rasa learners and
+find that they learn morphological, syntactic and
+lexical properties of language from unsegmented
+input. For current, state-of-the-art Transformer
+LMs (e.g. Llama, GPT, etc.), only few results on
+this specific training regimen exist (Goriely et al.,
+2024; Bunzeck et al., 2024).
+
+3
+
+Methodology
+
+3.1
+
+Data and pre-training
+
+All our models2 are trained on the same 100Mtoken BabyLM 2024 data set (see Choshen et al.,
+
+Phoneme-based LMs: Research on phonemebased LMs is also fairly limited. Phoneme-
+
+2
+
+Details such as model hyperparameters and Huggingface
+links can be found in Appendix A.1.
+
+2
+
+2024 for composition and included corpora), which
+we preprocess in different ways for each model.
+For the phoneme models, we convert the cleaned
+data from graphemes to phonemes with Gi 2Pi (Pine
+et al., 2022)3 . As Gi 2Pi fails to correctly convert
+contractions, we add transcription rules for such
+forms manually. For both data sets (grapheme and
+phoneme), we train one model on the raw data set
+and one model on the data set without white spaces.
+Through this, we aim to remove another structural
+property of written language (visible word boundaries), which does not correspond well to any property of spoken language. All models are comparatively “small” (approx. 15M parameters).
+We implement character-level language modeling by modifying the tokenizers to only include
+the set of unique characters in the respective pretraining corpus. For the grapheme-based models,
+this adds up to a vocabulary size of approx. 360.
+For the phoneme models, the vocabulary size is approx. 260 (including “noise” like emojis and other
+irrelevant characters). As an ablation, we also evaluate the BabyLM 2024 baseline model BabyLlama
+(Timiryasov and Tastet, 2023), which uses regular
+subword tokenization (vocab. size of 16.000) and
+has almost four times more parameters (58M) than
+our models.
+3.2
+
+data from the BabyLM challenge. BLiMP is a
+widely adopted minimal pair dataset for English,
+which features over 70 linguistic paradigms (sets
+of specific instantiations of linguistic phenomena).
+The phenomena are mostly taken from syntax, but
+also include morphosyntax, semantics, and some
+dialogue phenomena. We compute perplexities (Jelinek et al., 1977) for grammatical and ungrammatical sentences and report preference scores for the
+grammatical utterances. For our phoneme-based
+models, we create Phoneme-BLiMP using the same
+G2P procedure as for our training data and evaluate
+the models on this data set instead.
+Lexical decision task: Since BLiMP hardly includes any tasks at/below the word level, we use
+a lexical decision – a common testing paradigm
+in psycholinguistics, see (Perea et al., 2005; Yap
+et al., 2015) – to assess lexical capabilities. Inspired by Le Godais et al. (2017), we use wuggy
+(Keuleers and Brysbaert, 2010) to generate nonce
+words from 1,000 English high-frequency words.
+wuggy generates nonce words that contain plausible character/phoneme sequences while trying to
+preserve bigram frequencies inside the words as
+accurately as possible. That being the case, the concrete stimuli should not constitute a confounding
+factor. Grapheme and phoneme nonce words were
+generated separately to avoid creating orthographic
+nonce words that on a sound level correspond to
+existing words. Here, we also compute perplexity
+scores for all stimuli and compare whether models
+prefer the existing word or the nonce word.
+
+Evaluation
+
+Table 1 gives a short overview of our evaluation
+approaches and the data used. We share our newly
+created data on Huggingface (see Appendix A.3 for
+details).
+Example (graphemic)
+
+Rhyme prediction: As rhyming is an important
+property of phonology (e.g. in acquisition, see
+Goswami, 2001), we employ a probing approach
+(Belinkov, 2022) to assess if LMs do encode rhymes.
+We create a small (200 sentences) data set with
+in-context learning (Dong et al., 2024) through
+ChatGPT-4o. From this dataset, we create sentence
+embeddings with our models. From these embeddings, we train a linear regression classifier and
+report accuracy scores after ten-fold cross validation.
+
+Example (phonetic)
+
+BLiMP (Minimal pairs)
+Aaron breaks the glass.
+ɛɹʌn bɹeɪks ðʌ ɡlæs
+Aaron appeared the glass.
+ɛɹʌn ʌpɪɹd ðʌ ɡlæs
+drunk.
+blunk.
+
+Lexical decision task (Minimal pairs)
+drʌŋk
+frʌŋk
+
+Rhyme prediction (Probing)
+The sky was clear, but full of cheer.
+ðʌ skaɪ wɑz klɪɹ bʌt fʊl ʌv tʃɪɹ
+The door opened with a creak.
+ðʌ dɔɹ oʊpʌnd wɪð ʌ kɹik
+Age prediction (Probing)
+rock , rock , rock .
+waːwaːwaː
+hold my juice Mommy .
+hod mai ʤus mami
+open the door .
+opən ðə dɔr
+
+Age prediction: Finally, we use the same probing approach for the prediction of child age from
+utterances. This is an interesting task because the
+phonological properties of child language and childrens’ usable phone inventories change drastically
+across the first years of development (Saxton, 2017).
+We take an age-balanced sample of 1.000 child ut-
+
+Table 1: Examples of all evaluation paradigms
+
+BLiMP: For general evaluation we use BLiMP
+(Warstadt et al., 2020) and supplementary BLiMP
+3
+
+See Appendix A.2 for an evaluation of transcription quality, and Appendix A.3 for links to our data.
+
+3
+
+Evaluation
+BLiMP
+BLiMP supplement
+Lexical decision task
+Rhyme prediction
+Age prediction
+
+Grapheme model
+
+Grapheme model, no whitesp.
+
+Phoneme model
+
+Phoneme model, no whitesp.
+
+BabyLlama
+
+71.69%
+52.30%
+99.00%
+88.50%
+60.50%
+
+68.88%
+56.28%
+99.10%
+91.50%
+58.90%
+
+66.90%
+55.42%
+68.20%
+85.00%
+61.10%
+
+64.88%
+54.13%
+63.80%
+78.49%
+57.80%
+
+73.10%
+60.60%
+69.00%
+92.50%
+60.90%
+
+Table 2: Evaluation results: for BLiMP and the lexical decision task, the scores correspond to the percentage of
+correct choices in a minimal pair setting; for rhyme and age prediction the scores report classification accuracy.
+
+terances from the Providence (Demuth et al., 2006)
+and ComptonPater (Compton and Streeter, 1977;
+Pater, 1997) corpora, which contain parallel, handcrafted phonetic transcriptions for the orthographic
+data. As the following age groups mark important
+developmental milestones, we use the utterance embeddings to categorize speaker age as below 1 (production of first utterances, Schneider et al., 2015),
+1–3 (rapid vocabulary spurt), and over 3 (stabilizing
+vocabulary, cf. Frank et al., 2017, 2021). We report
+accuracy scores after ten-fold cross validation.
+
+4
+
+as BabyLlama. While the deletion of whitespace
+has a detrimental effect for the phoneme model, it
+improves the score for the grapheme model. This
+might indicate that our grapheme model trained
+without white space characters is pushed towards
+learning more precise representations at the lexical/phonological level.
+Age prediction: The age prediction task
+shows roughly equivalent results between
+grapheme/phoneme models and BabyLlama. All
+models achieve scores around approx. 60% and
+therefore perform well above the chance baseline
+(here: 33%). In fact, this is the only task where the
+phoneme model beats its grapheme counterpart by
+a tiny margin (0.6%) and features the overall best
+performance of all evaluated models.
+
+Results
+
+The results of all evaluations are shown in Table 2.
+BLiMP: The grapheme model achieves a BLiMP
+score of over 70% and performs similarly to the
+subword-based BabyLlama. The other models perform 3–7% worse, with a decrease for phoneme
+models and for non-whitespace models. Interestingly, the phoneme models drastically outperform the grapheme models on a few phenomena,
+e.g. sentential_subject_island_filtered
+(see full BLiMP scores in Appendix B). On the supplementary phenomena, the subword-based model
+achieves the best score, whereas our models only
+perform slightly above chance.
+
+In sum, the following trends are identifiable: (i)
+The most striking result is that the subword-based
+BabyLlama does not generally perform better on
+linguistic benchmarks than character-based models.
+While it performs best on the syntactic evaluation,
+it struggles with lexical decision. On the phonetic
+prediction tasks, it performs similarly to characterbased models. (ii) Grapheme models are generally
+superior to phoneme models, but the differences
+are less pronounced or barely noticeable for the
+more phonetically inclined rhyme and age prediction tasks. (iii) The deletion of white spaces has a
+negative effect on syntactic evaluations, but moderately improves the grapheme models on the BLiMP
+supplement and the rhyme prediction task. For the
+phoneme models, the removal of whitespace has a
+consistently detrimental effect.
+
+Lexical decision task: Grapheme models achieve
+almost perfect performance on the lexical decision
+task – in fact, the model trained without wordseparating white space beats its counterpart by a
+tiny margin. While the phoneme models achieve
+worse scores (63–68%), they still perform above
+chance and in the same range as the subwordbased BabyLlama, which fares much worse than
+its character-based equivalent (despite featuring a
+much higher number of parameters).
+
+5
+
+Discussion
+
+Several conclusions follow from our current, preliminary results: (i) Our character-level LMs perform
+as well as (larger) subword-based LMs on syntactic
+tests and embedding-based prediction tasks. On a
+lexical decision task, they even surpass them. While
+Clark et al. (2022) report how naïve character-based
+Canine models perform worse on linguistic tasks,
+
+Rhyme prediction: For the rhyme prediction
+task, both the grapheme and phoneme models perform well above the chance baseline. Again, the
+grapheme models surpass the phoneme models
+moderately and achieve scores in the same range
+4
+
+our results put these findings into question and align
+more with recent findings that character representations do not harm performance tremendously (Xue
+et al., 2022; Kodner et al., 2023; Goriely et al., 2024;
+Bunzeck et al., 2024). When combined with stateof-the-art architectures like Llama, character-based
+models work extremely well and excel in tasks that
+sub-word models are not suited to (like lexical decision). (ii) Phoneme LMs are also able to capture
+linguistic phenomena, but they generally perform
+worse than grapheme models. However, they surpass grapheme models on certain, specific tasks.
+This aligns with Kodner et al. (2023), who argue
+the phoneme models should be the default for cognitive investigations with LMs. (iii) Models trained
+without white space show moderate improvements
+at lexical/phonological tasks, which might indicate
+that grapheme models trained without white space
+characters actually develop more precise and granular latent representations at the lexical and phonological levels. By excluding explicit word boundaries, these models are likely forced to infer wordlevel and subword-level structures from the data
+itself, potentially leading to a deeper encoding of
+phonological and lexical patterns.
+The systematic superiority of grapheme- over
+phoneme-based models calls the commonly assumed tabula rasa-ness of grapheme-based models
+(Hahn and Baroni, 2019) into question. Explaining these effects requires further research and we
+believe the following directions to be worth exploring: (i) grapheme-based models may pick up all
+kinds of inductive biases introduced by orthography
+(for example, punctuation marks transport information about word and clause boundaries, whereas the
+grapheme <ght> signals a syllable boundary, which
+is not the case for the corresponding /t/-sound in
+phonetic transcriptions), (ii) phoneme-based models may suffer from errors introduced through too
+rigid G2P. G2P tools are commonly based on pronunciation dictionaries, which include broad transcriptions (e.g. /"tu/ for ‘two’). They transcribe to
+“canonical forms” of pronunciation, while in reality
+pronunciation depends on the phonological and situative context, individual/social factors, etc., and is
+much more varied. Phoneme models could benefit
+from more fine-grained representations, particularly
+for phonological tasks requiring subtle distinctions
+in pronunciation. However, training on phonetically
+plausible data requires manually checked transcriptions, which are rare and often limited in size (e.g.,
+the PhonBank section of CHILDES (MacWhinney,
+
+2000)). Currently, G2P-converted data lacks the
+advantages of grapheme data and the variability of
+real-world phonetic data, making it less effective
+for learning.
+
+6
+
+Conclusion
+
+This paper has demonstrated (as a proof-of-concept)
+that character-based grapheme and phoneme models can capture linguistic structures effectively and
+offer valuable insights into linguistic learning that
+are difficult to derive from subword-based models. Notably, these models show advantages on
+specific tasks, such as lexical decision, where their
+performance quite drastically exceeds that of their
+subword-based counterparts. This finding underscores that subword tokenization – which is the defacto standard in current language modeling practices, but is not grounded in meaningful linguistic
+assumptions – obfuscates basic dimensions of language learning in LMs that happen at and below
+the word level.
+The observed weaker performance of phoneme
+models on other tasks remains an intriguing issue.
+Future work should investigate whether and how
+these models develop representations of higher linguistic units, such as syllables or morphemes, and
+how their latent vector spaces differ from those of
+subword-based models. Moreover, our results suggest that character-based tokenization may compel
+models to encode more precise lexical or phonological patterns, a hypothesis that warrants further
+exploration with directed experiments. Finally, it is
+important to emphasize that the primary aim of this
+study is not to maximize performance on real-world
+applications or downstream tasks, but to systematically examine how representation and tokenization choices influence linguistic generalization in
+small-scale LMs. As such, this work aligns with
+the BabyLM tradition of exploring the emergence
+of linguistic knowledge in constrained settings, providing a foundation for future research into the cognitive and representational properties of (possibly
+larger) LMs.
+
+Limitations
+Our study is constrained by three factors: (i) The
+choice of data and G2P tool, which enforces a specific type of transcription, could also influence how
+the linguistic system is formed in our LMs. More
+information and (naturalistic) variation could possibly lead to different (dis)advantages across bench5
+
+References
+
+marks. (ii) Our choice of architecture. We use an
+autoregressive decoder, as these models are currently the state-of-the-art for language modeling,
+but it remains open as to whether encoder-only or
+encoder-decoder models learn similar representations. (iii) The availability of benchmarks. As
+subword-based models do not feature representations for phonetic/phonological units, probing and
+evaluation approaches have so far not focused on
+these linguistic levels. More diverse benchmarking
+options are needed to fully evaluate shortcomings
+and advantages of character-level and/or phoneme
+models. All of these factors deserve further research and consideration.
+
+Lucas F.E. Ashby, Travis M. Bartley, Simon Clematide,
+Luca Del Signore, Cameron Gibson, Kyle Gorman,
+Yeonju Lee-Sikka, Peter Makarov, Aidan Malanoski,
+Sean Miller, Omar Ortiz, Reuben Raff, Arundhati
+Sengupta, Bora Seo, Yulia Spektor, and Winnie Yan.
+2021. Results of the second SIGMORPHON shared
+task on multilingual grapheme-to-phoneme conversion. In Proceedings of the 18th SIGMORPHON
+Workshop on Computational Research in Phonetics,
+Phonology, and Morphology, pages 115–125, Online.
+Association for Computational Linguistics.
+Alan Baddeley. 2003. Working memory: looking back
+and looking forward. Nature Reviews Neuroscience,
+4(10):829–839.
+Alan Baddeley. 2017. Exploring Working Memory: Selected Works of Alan Baddeley, 1 edition. Routledge,
+Abingdon, Oxon ; New York, NY : Routledge, 2017.
+| Series: World library of psychologists.
+
+Ethical considerations
+We acknowledge that the “standardization” of pronunciation that our G2P tool enforces is rather exclusionary towards variation. While orthographic
+conventions convey comparably little information
+about the variety of (standard) English, as in categorise vs categorize, pronunciation conveys social
+and individual information about the speaker’s identity and linguistic background. The systematic G2P
+conversion of text data does not include such variability. As such, the approach implemented here is
+impacted by non-inclusivity, as it is biased towards
+a standard variety and ignores, e.g., sociolinguistic variation (Schubert et al., 2024). Corpora of
+transcribed spontaneous speech would provide a
+more diverse representation of a language, since
+they may include regional, social and individual
+variation (Schweitzer et al., 2015).
+If our models were used in an applied setting,
+they definitely need more of such variation as input. Speech technology, e.g. voice assistants, produce (and recognize) almost only standard, i.e. nondialectal/accented speech. Most people around the
+world use situation-specific non-standard varieties
+and speaking styles in everyday communication.
+Furthermore, most of the world’s population is
+bilingual (Wei, 2005). Code-switching between
+languages inside one utterance is an integral part or
+their everyday communication. Our approach does
+not handle such kinds of variation (yet).
+
+Lisa Beinborn and Yuval Pinter. 2023. Analyzing
+Cognitive Plausibility of Subword Tokenization. In
+Proceedings of the 2023 Conference on Empirical
+Methods in Natural Language Processing, pages
+4478–4486, Singapore. Association for Computational Linguistics.
+Yonatan Belinkov. 2022. Probing Classifiers: Promises,
+Shortcomings, and Advances. Computational Linguistics, 48(1):207–219.
+Bastian Bunzeck, Daniel Duran, Leonie Schade, and
+Sina Zarrieß. 2024. Graphemes vs. phonemes: Battling it out in character-based language models. In
+Proceedings of the BabyLM Challenge at the 28th
+Conference on Computational Natural Language
+Learning. Association for Computational Linguistics.
+Kris Cao. 2023. What is the best recipe for characterlevel encoder-only modelling? In Proceedings of the
+61st Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers), pages
+5924–5938, Toronto, Canada. Association for Computational Linguistics.
+Leshem Choshen, Ryan Cotterell, Michael Y. Hu, Tal
+Linzen, Aaron Mueller, Candace Ross, Alex Warstadt,
+Ethan Wilcox, Adina Williams, and Chengxu Zhuang.
+2024. [Call for Papers] The 2nd BabyLM Challenge:
+Sample-efficient pretraining on a developmentally
+plausible corpus. Preprint, arXiv:2404.06214.
+
+Acknowledgements
+
+Grzegorz Chrupała. 2022. Visually grounded models
+of spoken language: A survey of datasets, architectures and evaluation techniques. Journal of Artificial
+Intelligence Research, 73:673–707.
+
+This research has been funded by the Deutsche
+Forschungsgemeinschaft (DFG, German Research Foundation) – CRC-1646, project number
+512393437, project A02.
+
+Jonathan H. Clark, Dan Garrette, Iulia Turc, and John
+Wieting. 2022. Canine: Pre-training an Efficient
+Tokenization-Free Encoder for Language Representation. Transactions of the Association for Computational Linguistics, 10:73–91.
+
+6
+
+Arthur J. Compton and Mary Streeter. 1977. Child
+phonology: Data collection and preliminary analyses.
+Papers and reports on child language development,
+7:99–109.
+
+Jennifer Hu and Roger Levy. 2023. Prompting is not a
+substitute for probability measurements in large language models. In Proceedings of the 2023 Conference
+on Empirical Methods in Natural Language Processing, pages 5040–5060, Singapore. Association for
+Computational Linguistics.
+
+Nelson Cowan. 2016. Working memory capacity, classic edition edition. Psychology Press and Routledge
+Classic Editions. Routledge Taylor & Francis Group,
+New York London.
+
+Philip A. Huebner, Elior Sulem, Fisher Cynthia, and Dan
+Roth. 2021. BabyBERTa: Learning More Grammar
+With Small-Scale Child-Directed Language. In Proceedings of the 25th Conference on Computational
+Natural Language Learning, pages 624–646, Online.
+Association for Computational Linguistics.
+
+Katherine Demuth, Jennifer Culbertson, and Jennifer
+Alter. 2006. Word-minimality, Epenthesis and Coda
+Licensing in the Early Acquisition of English. Language and Speech, 49(2):137–173.
+
+International Phonetic Association, editor. 1999. The
+Handbook of the International Phonetic Association:
+A Guide to the Use of the International Phonetic Alphabet. Cambridge University Press.
+
+Qingxiu Dong, Lei Li, Damai Dai, Ce Zheng, Jingyuan
+Ma, Rui Li, Heming Xia, Jingjing Xu, Zhiyong Wu,
+Baobao Chang, Xu Sun, Lei Li, and Zhifang Sui.
+2024. A Survey on In-context Learning. Preprint,
+arXiv:2301.00234.
+
+Fred Jelinek, Robert L Mercer, Lalit R Bahl, and
+James K Baker. 1977. Perplexity—a measure of the
+difficulty of speech recognition tasks. The Journal of
+the Acoustical Society of America, 62(S1):S63–S63.
+
+Michael C. Frank, Mika Braginsky, Daniel Yurovsky,
+and Virginia A. Marchman. 2017. Wordbank: An
+open repository for developmental vocabulary data.
+Journal of Child Language, 44(3):677–694.
+
+Emmanuel Keuleers and Marc Brysbaert. 2010. Wuggy:
+A multilingual pseudoword generator. Behavior Research Methods, 42(3):627–633.
+
+Michael C. Frank, Mika Braginsky, Daniel Yurovsky,
+and Virginia A. Marchman. 2021. Variability and
+Consistency in Early Language Learning: The Wordbank Project. The MIT Press.
+
+Jordan Kodner, Salam Khalifa, and Sarah Ruth Brogden
+Payne. 2023. Exploring Linguistic Probes for Morphological Inflection. In Proceedings of the 2023
+Conference on Empirical Methods in Natural Language Processing, pages 8933–8941, Singapore. Association for Computational Linguistics.
+
+Robert Gale, Alexandra Salem, Gerasimos Fergadiotis, and Steven Bedrick. 2023. Mixed Orthographic/Phonemic Language Modeling: Beyond Orthographically Restricted Transformers (BORT). In
+Proceedings of the 8th Workshop on Representation
+Learning for NLP (RepL4NLP 2023), pages 212–225,
+Toronto, Canada. Association for Computational Linguistics.
+
+Marvin Lavechin, Yaya Sy, Hadrien Titeux, María Andrea Cruz Blandón, Okko Räsänen, Hervé Bredin,
+Emmanuel Dupoux, and Alejandrina Cristia. 2023.
+BabySLM: Language-acquisition-friendly benchmark of self-supervised spoken language models. In
+INTERSPEECH 2023, pages 4588–4592. ISCA.
+
+Mario Giulianelli, Luca Malagutti, Juan Luis Gastaldi,
+Brian DuSell, Tim Vieira, and Ryan Cotterell. 2024.
+On the proper treatment of tokenization in psycholinguistics. In Proceedings of the 2024 Conference on
+Empirical Methods in Natural Language Processing,
+pages 18556–18572, Miami, Florida, USA. Association for Computational Linguistics.
+
+Gaël Le Godais, Tal Linzen, and Emmanuel Dupoux.
+2017. Comparing character-level neural language
+models using a lexical decision task. In Proceedings
+of the 15th Conference of the European Chapter of
+the Association for Computational Linguistics: Volume 2, Short Papers, pages 125–130, Valencia, Spain.
+Association for Computational Linguistics.
+
+Zébulon Goriely, Richard Diehl Martinez, Andrew
+Caines, Lisa Beinborn, and Paula Buttery. 2024.
+From Babble to Words: Pre-Training Language Models on Continuous Streams of Phonemes. In Proceedings of the BabyLM Challenge at the 28th Conference
+on Computational Natural Language Learning. Association for Computational Linguistics.
+
+Brian MacWhinney. 2000. The CHILDES Project:
+Tools for Analyzing Talk, 3 edition. Lawrence Erlbaum Associates, Mahwah, NJ.
+George A. Miller. 1956. The magical number seven,
+plus or munus two: Some limits on out capacity for
+processing information. The Psychological Review,
+63(2):81–97.
+
+Usha Goswami. 2001. Early phonological development
+and the acquisition of literacy. In Susan B. Neuman
+and David K. Dickinson, editors, Handbook of Early
+Literacy Research, pages 111–125. Guilford Press,
+New York, NY.
+
+Roger K. Moore and Lucy Skidmore. 2019. On the
+use/misuse of the term ‘phoneme’. In Interspeech
+2019, pages 2340–2344. ISCA.
+
+Michael Hahn and Marco Baroni. 2019. Tabula Nearly
+Rasa: Probing the Linguistic Knowledge of Characterlevel Neural Language Models Trained on Unsegmented Text. Transactions of the Association for
+Computational Linguistics, 7:467–484.
+
+Linh The Nguyen, Thinh Pham, and Dat Quoc Nguyen.
+2023a. XPhoneBERT: A Pre-trained Multilingual
+Model for Phoneme Representations for Text-toSpeech. Preprint, arXiv:2305.19709.
+
+7
+
+Tu Anh Nguyen, Maureen de Seyssel, Robin Algayres,
+Patricia Roze, Ewan Dunbar, and Emmanuel Dupoux.
+2022. Are word boundaries useful for unsupervised
+language learning? arXiv preprint.
+
+Ashima Suvarna, Harshita Khandelwal, and Nanyun
+Peng. 2024. PhonologyBench: Evaluating Phonological Skills of Large Language Models. Preprint,
+arXiv:2404.02456.
+
+Tu Anh Nguyen, Eugene Kharitonov, Jade Copet, Yossi
+Adi, Wei-Ning Hsu, Ali Elkahky, Paden Tomasello,
+Robin Algayres, Benoit Sagot, Abdelrahman Mohamed, et al. 2023b. Generative spoken dialogue
+language modeling. Transactions of the Association
+for Computational Linguistics, 11:250–266.
+
+Yi Tay, Vinh Q. Tran, Sebastian Ruder, Jai Gupta,
+Hyung Won Chung, Dara Bahri, Zhen Qin, Simon
+Baumgartner, Cong Yu, and Donald Metzler. 2022.
+Charformer: Fast character transformers via gradientbased subword tokenization. In International Conference on Learning Representations.
+Inar Timiryasov and Jean-Loup Tastet. 2023. Baby
+Llama: Knowledge distillation from an ensemble
+of teachers trained on a small dataset with no performance penalty. In Proceedings of the BabyLM
+Challenge at the 27th Conference on Computational
+Natural Language Learning, pages 251–261, Singapore. Association for Computational Linguistics.
+
+Mitja Nikolaus, Afra Alishahi, and Grzegorz Chrupała.
+2022. Learning English with Peppa Pig. Transactions of the Association for Computational Linguistics, 10:922–936.
+Joe Pater. 1997. Minimal Violation and Phonological
+Development. Language Acquisition, 6(3):201–253.
+
+Hugo Touvron, Louis Martin, Kevin Stone, Peter Albert, Amjad Almahairi, Yasmine Babaei, Nikolay
+Bashlykov, Soumya Batra, Prajjwal Bhargava, Shruti
+Bhosale, Dan Bikel, Lukas Blecher, Cristian Canton Ferrer, Moya Chen, Guillem Cucurull, David
+Esiobu, Jude Fernandes, Jeremy Fu, Wenyin Fu,
+Brian Fuller, Cynthia Gao, Vedanuj Goswami, Naman Goyal, Anthony Hartshorn, Saghar Hosseini,
+Rui Hou, Hakan Inan, Marcin Kardas, Viktor Kerkez,
+Madian Khabsa, Isabel Kloumann, Artem Korenev,
+Punit Singh Koura, Marie-Anne Lachaux, Thibaut
+Lavril, Jenya Lee, Diana Liskovich, Yinghai Lu, Yuning Mao, Xavier Martinet, Todor Mihaylov, Pushkar
+Mishra, Igor Molybog, Yixin Nie, Andrew Poulton,
+Jeremy Reizenstein, Rashi Rungta, Kalyan Saladi,
+Alan Schelten, Ruan Silva, Eric Michael Smith, Ranjan Subramanian, Xiaoqing Ellen Tan, Binh Tang,
+Ross Taylor, Adina Williams, Jian Xiang Kuan, Puxin
+Xu, Zheng Yan, Iliyan Zarov, Yuchen Zhang, Angela Fan, Melanie Kambadur, Sharan Narang, Aurelien Rodriguez, Robert Stojnic, Sergey Edunov,
+and Thomas Scialom. 2023. LLaMA 2: Open
+Foundation and Fine-Tuned Chat Models. Preprint,
+arXiv:2307.09288.
+
+Manuel Perea, Eva Rosa, and Consolación Gómez.
+2005. The frequency effect for pseudowords in the
+lexical decision task. Perception & Psychophysics,
+67(2):301–314.
+Aidan Pine, Patrick William Littell, Eric Joanis, David
+Huggins-Daines, Christopher Cox, Fineen Davis, Eddie Antonio Santos, Shankhalika Srikanth, Delasie
+Torkornoo, and Sabrina Yu. 2022. Gi22Pi Rulebased, index-preserving grapheme-to-phoneme transformations Rule-based, index-preserving graphemeto-phoneme transformations. In Proceedings of the
+Fifth Workshop on the Use of Computational Methods
+in the Study of Endangered Languages, pages 52–60,
+Dublin, Ireland. Association for Computational Linguistics.
+Matthew Saxton. 2017. Child Language: Acquisition
+and Development, 2nd edition edition. SAGE, Los
+Angeles.
+Rose M Schneider, Daniel Yurovsky, and Mike Frank.
+2015. Large-scale investigations of variability in
+children’s first words. In Proceedings of the Annual
+Meeting of the Cognitive Science Society, 37, pages
+2110–2115. Citeseer.
+
+Omri Uzan, Craig W. Schmidt, Chris Tanner, and Yuval
+Pinter. 2024. Greed is All You Need: An Evaluation of Tokenizer Inference Methods. In Proceedings
+of the 62nd Annual Meeting of the Association for
+Computational Linguistics (Volume 2: Short Papers),
+pages 813–822, Bangkok, Thailand. Association for
+Computational Linguistics.
+
+Martha Schubert, Daniel Duran, and Ingo Siegert. 2024.
+Challenges of german speech recognition: A study
+on multi-ethnolectal speech among adolescents. In
+Interspeech 2024, pages 3045–3049.
+
+Wai Keen Vong, Wentao Wang, A. Emin Orhan, and
+Brenden M. Lake. 2024. Grounded language acquisition through the eyes and ears of a single child. Science, 383(6682):504–511.
+
+Antje Schweitzer, Natalie Lewandowski, Daniel Duran,
+and Grzegorz Dogil. 2015. Attention, Please! Expanding the GECO Database. In Proceedings of
+the 18th International Congress of the Phonetics Sciences.
+
+Alex Warstadt, Aaron Mueller, Leshem Choshen,
+Ethan Gotlieb Wilcox, Chengxu Zhuang, Juan
+Ciro, Rafael Mosquera, Bhargavi Paranjabe, Adina
+Williams, Tal Linzen, and Ryan Cotterell. 2023. Findings of the BabyLM Challenge: Sample-Efficient
+Pretraining on Developmentally Plausible Corpora.
+In Proceedings of the BabyLM Challenge at the
+
+Mukuntha Narayanan Sundararaman, Ayush Kumar, and
+Jithendra Vepa. 2021. PhonemeBERT: Joint Language Modelling of Phoneme Sequence and ASR
+Transcript. In Interspeech 2021, pages 3236–3240.
+ISCA.
+
+8
+
+Cowan, 2016). Often, a number of approximately
+seven items is assumed which can be held in working memory (Miller, 1956) — which is considerably
+smaller than our very short context size. We train
+all models for five epochs.
+
+27th Conference on Computational Natural Language
+Learning, pages 1–6, Singapore. Association for Computational Linguistics.
+Alex Warstadt, Alicia Parrish, Haokun Liu, Anhad Mohananey, Wei Peng, Sheng-Fu Wang, and Samuel R.
+Bowman. 2020. BLiMP: The Benchmark of Linguistic Minimal Pairs for English. Transactions of the Association for Computational Linguistics, 8:377–392.
+
+A.2
+
+Because Pine et al. (2022) report no G2P accuracy
+for English, we conduct a manual evaluation on
+three short texts, including the standard text “The
+Northwind and the Sun” (International Phonetic Association, 1999); and two short samples of movie
+subtitles for “PAW Patrol: The Mighty Movie” and
+“The SpongeBob Movie: Sponge Out of Water”
+[https://www.opensubtitles.org]. We find a WER
+of 5.8% (tokens=363, errors=21). Gi 2Pi features
+several shortcomings: as a rule-based system, it cannot handle creative words (e.g. “Just keep weading
+Pwease Mr Piwate sir”). Also it does not mark
+stress like some other G2P tools. For our current
+purposes, however, we deem the performance of
+Gi 2Pi as sufficient.
+
+Li Wei. 2005. Dimensions of bilingualism. In The
+bilingualism reader. Routledge.
+Ethan Gotlieb Wilcox, Michael Hu, Aaron Mueller, Tal
+Linzen, Alex Warstadt, Leshem Choshen, Chengxu
+Zhuang, Ryan Cotterell, and Adina Williams. 2024.
+Bigger is not always better: The importance of humanscale language modeling for psycholinguistics.
+Linting Xue, Aditya Barua, Noah Constant, Rami AlRfou, Sharan Narang, Mihir Kale, Adam Roberts,
+and Colin Raffel. 2022. ByT5: Towards a TokenFree Future with Pre-trained Byte-to-Byte Models.
+Transactions of the Association for Computational
+Linguistics, 10:291–306.
+Melvin J. Yap, Daragh E. Sibley, David A. Balota, Roger
+Ratcliff, and Jay Rueckl. 2015. Responding to nonwords in the lexical decision task: Insights from
+the English Lexicon Project. Journal of Experimental Psychology: Learning, Memory, and Cognition,
+41(3):597–613.
+
+A.3
+
+Technical details
+
+A.1
+
+Model details
+
+Training and evaluation data
+
+We share our newly created data sets on the
+Huggingface hub:
+
+Guangyan Zhang, Kaitao Song, Xu Tan, Daxin Tan, Yuzi
+Yan, Yanqing Liu, Gang Wang, Wei Zhou, Tao Qin,
+Tan Lee, and Sheng Zhao. 2022. Mixed-Phoneme
+BERT: Improving BERT with Mixed Phoneme and
+Sup-Phoneme Representations for Text to Speech. In
+Interspeech 2022, pages 456–460. ISCA.
+
+A
+
+G2P processing
+
+The converted BabyLM data sets can
+be found at https://huggingface.co/
+datasets/bbunzeck/phoneme-babylm-10M
+and
+https://huggingface.co/datasets/
+bbunzeck/phoneme-babylm-100M.
+PhonemeBLiMP is available at https:
+//huggingface.co/datasets/bbunzeck/
+phoneme-blimp.
+The lexical decision data is available at
+https://huggingface.co/datasets/
+bbunzeck/wug-words.
+The rhyme data can be found at https:
+//huggingface.co/datasets/bbunzeck/
+rhyme-sentences.
+
+All our models are available on the Huggingface
+hub:
+https://huggingface.co/bbunzeck/
+grapheme-llama
+https://huggingface.co/bbunzeck/
+grapheme-llama-no-whitespace
+https://huggingface.co/bbunzeck/
+phoneme-llama
+https://huggingface.co/bbunzeck/
+phoneme-llama-no-whitespace
+
+The age prediction data was extracted
+from the CHILDES corpora available at
+https://phon.talkbank.org/access/
+Eng-NA/ComptonPater.html
+and
+https:
+//phon.talkbank.org/access/Eng-NA/
+Providence.html.
+
+They share equivalent model internals/hyperparameters: 8 hidden layers, 8 attention heads, an
+embedding size of 512 and a short context size of
+64.
+Psychological models of speech processing assume that working memory and attention are limited cognitive resources (e.g. Baddeley, 2003, 2017;
+9
+
+B
+
+Full BLiMP scores
+
+Phenomenon
+
+Graph. model
+
+Graph. model, no whitesp.
+
+Phon. model
+
+Phon. model, no whitesp.
+
+BLiMP
+BLiMP supplement
+
+71.69%
+52.30%
+
+68.88%
+56.28%
+
+66.90%
+55.42%
+
+64.88%
+54.13%
+
+adjunct_island_filtered
+anaphor_gender_agreement_filtered
+anaphor_number_agreement_filtered
+animate_subject_passive_filtered
+animate_subject_trans_filtered
+causative_filtered
+complex_NP_island_filtered
+coordinate_structure_constraint_complex_left_branch_filtered
+coordinate_structure_constraint_object_extraction_filtered
+determiner_noun_agreement_1_filtered
+determiner_noun_agreement_2_filtered
+determiner_noun_agreement_irregular_1_filtered
+determiner_noun_agreement_irregular_2_filtered
+determiner_noun_agreement_with_adj_2_filtered
+determiner_noun_agreement_with_adj_irregular_1_filtered
+determiner_noun_agreement_with_adj_irregular_2_filtered
+determiner_noun_agreement_with_adjective_1_filtered
+distractor_agreement_relational_noun_filtered
+distractor_agreement_relative_clause_filtered
+drop_argument_filtered
+ellipsis_n_bar_1_filtered
+ellipsis_n_bar_2_filtered
+existential_there_object_raising_filtered
+existential_there_quantifiers_1_filtered
+existential_there_quantifiers_2_filtered
+existential_there_subject_raising_filtered
+expletive_it_object_raising_filtered
+inchoative_filtered
+intransitive_filtered
+irregular_past_participle_adjectives_filtered
+irregular_past_participle_verbs_filtered
+irregular_plural_subject_verb_agreement_1_filtered
+irregular_plural_subject_verb_agreement_2_filtered
+left_branch_island_echo_question_filtered
+left_branch_island_simple_question_filtered
+matrix_question_npi_licensor_present_filtered
+npi_present_1_filtered
+npi_present_2_filtered
+only_npi_licensor_present_filtered
+only_npi_scope_filtered
+passive_1_filtered
+passive_2_filtered
+principle_A_c_command_filtered
+principle_A_case_1_filtered
+principle_A_case_2_filtered
+principle_A_domain_1_filtered
+principle_A_domain_2_filtered
+principle_A_domain_3_filtered
+principle_A_reconstruction_filtered
+regular_plural_subject_verb_agreement_1_filtered
+regular_plural_subject_verb_agreement_2_filtered
+sentential_negation_npi_licensor_present_filtered
+sentential_negation_npi_scope_filtered
+sentential_subject_island_filtered
+superlative_quantifiers_1_filtered
+superlative_quantifiers_2_filtered
+tough_vs_raising_1_filtered
+tough_vs_raising_2_filtered
+transitive_filtered
+wh_island_filtered
+wh_questions_object_gap_filtered
+wh_questions_subject_gap_filtered
+wh_questions_subject_gap_long_distance_filtered
+wh_vs_that_no_gap_filtered
+wh_vs_that_no_gap_long_distance_filtered
+wh_vs_that_with_gap_filtered
+wh_vs_that_with_gap_long_distance_filtered
+supplement_hypernym
+supplement_qa_congruence_easy
+supplement_qa_congruence_tricky
+supplement_subject_aux_inversion
+supplement_turn_taking
+
+73.17%
+85.48%
+97.10%
+68.60%
+91.01%
+69.07%
+43.38%
+46.36%
+62.38%
+97.31%
+96.99%
+83.85%
+90.00%
+92.24%
+82.45%
+82.38%
+94.96%
+86.29%
+58.09%
+75.76%
+51.50%
+58.09%
+81.65%
+99.46%
+28.21%
+83.98%
+70.09%
+55.79%
+68.32%
+94.80%
+81.53%
+83.33%
+89.46%
+65.15%
+60.15%
+15.82%
+50.39%
+49.89%
+98.07%
+50.90%
+89.17%
+88.15%
+55.07%
+100.00%
+91.58%
+96.39%
+53.55%
+50.90%
+41.88%
+93.48%
+90.37%
+96.19%
+21.70%
+40.89%
+66.70%
+76.37%
+36.50%
+81.41%
+80.07%
+61.77%
+78.70%
+92.32%
+91.60%
+95.82%
+94.86%
+27.20%
+7.03%
+51.19%
+48.44%
+26.67%
+78.54%
+56.79%
+
+76.72%
+82.29%
+88.51%
+71.62%
+90.57%
+68.09%
+47.28%
+37.75%
+65.12%
+97.74%
+97.10%
+78.12%
+87.56%
+90.75%
+77.30%
+78.93%
+91.00%
+45.05%
+43.17%
+75.98%
+56.36%
+63.29%
+72.66%
+97.42%
+33.92%
+82.90%
+73.12%
+52.28%
+67.17%
+88.14%
+81.10%
+76.62%
+87.33%
+61.67%
+46.79%
+12.38%
+40.59%
+50.33%
+48.64%
+44.92%
+90.60%
+89.37%
+59.51%
+100.00%
+92.57%
+98.25%
+50.71%
+50.90%
+34.64%
+90.45%
+85.19%
+96.74%
+23.08%
+39.33%
+66.80%
+83.77%
+28.80%
+82.93%
+74.77%
+63.54%
+75.20%
+92.54%
+93.35%
+95.93%
+97.37%
+26.01%
+4.18%
+51.90%
+54.69%
+39.39%
+77.22%
+58.21%
+
+35.24%
+86.30%
+95.17%
+68.83%
+82.23%
+66.01%
+38.30%
+36.31%
+65.86%
+52.85%
+85.61%
+72.25%
+84.15%
+79.81%
+73.96%
+72.26%
+51.77%
+68.40%
+50.98%
+60.87%
+54.36%
+43.36%
+79.80%
+96.77%
+38.42%
+84.31%
+72.46%
+44.91%
+46.31%
+72.84%
+85.14%
+82.21%
+88.00%
+63.15%
+57.83%
+17.98%
+46.75%
+45.62%
+76.87%
+61.05%
+87.74%
+83.61%
+51.48%
+100.00%
+88.20%
+100.00%
+63.61%
+61.00%
+53.67%
+88.76%
+82.65%
+99.35%
+33.30%
+58.17%
+70.99%
+69.98%
+23.73%
+80.76%
+70.85%
+61.04%
+80.33%
+92.43%
+93.58%
+96.17%
+96.57%
+5.55%
+3.41%
+51.07%
+56.25%
+25.45%
+86.11%
+58.21%
+
+36.75%
+69.10%
+87.00%
+62.91%
+77.79%
+64.55%
+43.85%
+30.68%
+63.22%
+52.85%
+82.81%
+70.78%
+76.59%
+76.94%
+71.17%
+69.88%
+51.55%
+57.11%
+57.41%
+62.07%
+53.87%
+49.64%
+68.10%
+93.76%
+43.69%
+80.84%
+70.22%
+46.67%
+50.58%
+63.58%
+77.39%
+72.14%
+83.86%
+70.86%
+50.26%
+31.75%
+48.51%
+48.69%
+92.06%
+80.53%
+86.79%
+81.28%
+59.41%
+99.89%
+78.80%
+100.00%
+51.80%
+55.58%
+47.67%
+80.11%
+77.67%
+96.52%
+40.76%
+57.54%
+54.14%
+61.16%
+29.32%
+78.37%
+66.94%
+38.75%
+76.37%
+90.31%
+94.87%
+94.54%
+94.74%
+7.07%
+4.62%
+51.19%
+57.81%
+25.45%
+79.75%
+56.43%
+
+10
+
+

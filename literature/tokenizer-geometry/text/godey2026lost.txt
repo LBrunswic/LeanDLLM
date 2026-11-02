@@ -1,0 +1,3122 @@
+Published as a conference paper at COLM 2026
+
+Lost in Backpropagation:
+The LM Head is a Gradient Bottleneck
+Nathan Godey, Yoav Artzi
+Cornell University
+New York, USA
+godeynathan@gmail.com
+
+arXiv:2603.10145v2 [cs.CL] 10 Jul 2026
+
+Abstract
+The last layer of neural language models (LMs) projects output features of
+dimension D to logits in dimension V, the size of the vocabulary, where usually D ≪ V. This mismatch is known to raise risks of limited expressivity in
+neural LMs, creating a so-called softmax bottleneck. We show the softmax
+bottleneck is not only an expressivity bottleneck but also an optimization
+bottleneck. Backpropagating V-dimensional gradients through a rank-D
+linear layer induces unavoidable compression, which alters the training
+feedback provided to the vast majority of the parameters. We present a
+theoretical analysis of this phenomenon and measure empirically that 9599% of the gradient norm is suppressed by the output layer, resulting in
+vastly suboptimal update directions. We conduct controlled pretraining
+experiments showing that the gradient bottleneck makes trivial patterns
+unlearnable, and drastically affects the training dynamics of LLMs. We
+argue that this inherent flaw contributes to training inefficiencies at scale
+independently of the model architecture, and raises the need for new LM
+head designs.
+
+1
+
+Introduction
+
+There is significant research effort focusing on developing new architectures for the hidden
+layers of language models (LMs), aiming to improve efficiency and performance at training
+and inference times (e.g. Gu & Dao, 2024; Ye et al., 2025; Yang et al., 2025). Despite fundamental differences, all considered architectures share a common structure for the output
+layer: a single linear mapping, followed by a softmax. This component is often called the
+LM head. In other words, most autoregressive LMs can be seen as (potentially massive)
+feature extractors for a multi-class classifier, where classes correspond to tokens.
+The LM head design is a standard choice for multi-class classification. However, the
+language modeling classification setup itself is fairly unusual: the number of extracted
+features, i.e. the hidden dimension D of the model, is commonly orders of magnitude
+smaller than the number of classes, i.e. the token vocabulary size V. This mismatch has
+been shown to limit the expressivity of LMs, and may lead to representation degeneration
+and performance saturation for small models (Yang et al., 2018; Ganea et al., 2019; Godey
+et al., 2024). Yet, an important aspect of this mismatched mechanism has so far been ignored:
+the loss gradients in the high-dimensional logit space are backpropagated to a lower-dimension
+space before the backward pass reaches the rest of the layers. In this work, we frame the softmax
+bottleneck not as an expressivity issue but instead as a significant factor in training dynamics,
+where stronger bottlenecks hurt the data efficiency of LMs regardless of the underlying
+architectural choices.
+We show both empirically and theoretically that the softmax bottleneck induces lossy
+compression during backpropagation, destroying >95% of the gradient norm. Low-rank
+LM heads hamper optimization dynamics, making some trivial patterns unlearnable (Section 3.2), and reducing LLM training efficiency by up to ×16 for the same backbone (Sec1
+
+Published as a conference paper at COLM 2026
+
+Log-probability space (V)
+
+Hidden states space (D)
+
+Log-probability space (V)
+
+LM Head
+
+LM Head
+
+Hidden states space (D)
+
+True log-prob.
+
+Gradient
+Visible gradient
+
+Model log-prob.
+
+(a) Expressivity view
+
+(b) Optimization view
+
+Figure 1: Two views of the softmax bottleneck. (a) Expressivity view: The LM head Wθ
+projects hidden states Hθ into a rank-D subspace of the V-dimensional log-probability space,
+constraining where model log-probabilities (•) can lie relative to the true log-probabilities
+(•); (b) Optimization view: During backpropagation, the full logit gradient (→) lives in the
+V-dimensional space, but only a projected component (→) is visible when passing through
+Wθ back to the hidden state space.
+tion 3.1). Our work sheds light on a so far overlooked weakness in current LLM design,
+outlining important directions for future work.1
+Our main contributions are:
+• A theoretical analysis of the gradient bottleneck at the LM head, analyzing the
+structure of the logit gradient under mild assumptions, showing that part of the
+gradient is inevitably suppressed during backpropagation;
+• A set of 2B parameter LMs with varying controlled bottlenecks, showing that
+training convergence speed is increasingly affected as the bottleneck gets stronger,
+with noticeable gaps up to our maximum tested hidden dimension (4,096);
+• An example of a trivial synthetic language where expressivity is not an issue, but
+for which the gradient bottleneck makes it increasingly harder for the model to
+learn correctly;
+• Empirical demonstration that the gradient bottleneck destroys 95-99% of the gradient norm, and that it transfers energy from the most important part of the backpropagation signal to the tail of the coefficients in the form of random noise.
+
+2
+
+Theoretical Overview
+
+The softmax bottleneck has historically been framed as an expressivity problem: when the
+hidden dimension D is much smaller than the vocabulary size V, the LM head imposes a
+low-rank constraint on the output log-probabilities, preventing the model from representing
+arbitrary next-token distributions (Yang et al., 2018). We show that this framing is incomplete.
+As illustrated in Figure 1, the same bottleneck severely distorts the gradients that propagate
+back through the LM head during training, independently of any expressivity concern. The
+full formal development and all proofs are in Appendices A and B; here we provide the key
+intuitions and state our main results.
+Problem Setup Let C be the number of distinct contexts in the training data, where
+contexts are defined as sequences of past tokens x<t taken in a vocabulary of size V.
+The model backbone (typically a Transformer) with parameters θ produces a hidden
+state Hθ,i ∈ RD for each context i ∈ [1, C ]; we stack these into the hidden state matrix
+Hθ ∈ RC× D . The LM head Wθ ∈ RV × D projects each representation to logits, giving the
+logit matrix Lθ = Hθ Wθ⊤ ∈ RC×V . The softmax function σ computes next-token probabilities:
+Pθ = σ ( Lθ ) ∈ ∆C×V , where ∆m×n is the set of row-stochastic matrices in Rm×n . The training
+loss is the cross-entropy between Pθ and the empirical next-token distribution obtained by
+counting next-tokens over all contexts Ñ ∈ ∆C×V . The key structural fact is that the logit
+matrix Lθ has rank at most D, since it is a product of a C × D and a D × V matrix.
+1 Code, data and checkpoints will be released shortly.
+
+2
+
+Published as a conference paper at COLM 2026
+
+2.1
+
+Expressivity: the Classical Softmax Bottleneck View
+
+The classical softmax bottleneck (Yang et al., 2018) occurs when D ≪ V and the model
+cannot represent arbitrary next-token distributions: rank( Lθ ) ≤ D forces the output logprobabilities into a low-dimensional subspace of RV . As a result, if the log-probabilities
+associated with the true next-token distribution span a space of rank > D in RV , a neural
+LM cannot perfectly match the true distribution (Yang et al., 2018).
+However, this constraint is weaker than it might appear. When the hidden dimension
+D ≥ 2, a neural LM as described above has sufficient expressivity to assign the correct top-1
+next-token probability to arbitrary precision, regardless of vocabulary size V. We formally
+show this in Proposition A.4 and Appendix B.1. The low-rank constraint therefore does
+not prevent the model from predicting which token comes next, nor from assigning it the
+right probability. Recent work extends this result to show that even more complex truncated
+probability distributions can be expressed even when D ≪ V (Basri & Jacobs, 2026).
+Nevertheless, the fact that a LM has the theoretical expressivity to predict a token with the
+correct empirical probability does not mean that it can easily be optimized to do so, leading
+to studying the optimization viewpoint.
+2.2
+
+Optimization: Logit Updates Are Rank-Constrained
+
+We analyze training through the lens of how the logits Lθ evolve under gradient descent.
+The first-order optimal update to the logits is the logit gradient ∇ L L = diag( f )( Pθ − Ñ )
+where f is the context frequency vector in RC , Pθ is the model next-token probability matrix,
+and Ñ is the empirical next-token probability matrix. Training is efficient in the first order
+when the updates for the LM head Wθ and the hidden states Hθ move the logit matrix Lθ
+along its gradient −∇ L L.
+The actual update to the logit matrix Lθ induced by gradient descent on the projection
+parameters Wθ , however, is constrained. Because any update ∆Wθ to the LM head produces
+a logit change Hθ ∆Wθ ⊤ of rank at most D, and similarly for the contribution from updating
+the state Hθ , the logit update has rank at most 2D. As the logit gradient lives in RC×V , it may
+have a rank up to V, which is usually much larger than 2D. We show that the logit gradient
+is structurally high-rank, implying that the logit update cannot align with its direction.
+Result 1: (informal; Equation (7) and Proposition A.6)
+Under mild conditions about the data distribution, the logit gradient ∇ L L has full rank
+V. Hence, the update direction is provably suboptimal, with a residual lower–bounded
+by the tail singular values of ( Pθ − Ñ ) beyond rank 2D.
+Our main theoretical contribution is in the proof that the logit gradient is structurally highrank. Appendix B.2 provides the complete proof. Informally, we extract from the logit
+gradient a submatrix analogous to a fully-connected graph laplacian up to a permutation
+of rows and a potential deletion of columns that correspond to specific tokens. When no
+columns have to be deleted to obtain the appropriate submatrix, the logit gradient inherits
+the property of the laplacian and is near full-rank (V − 1). When columns have to be deleted,
+we show that this submatrix is strictly diagonally dominant and is thus also full rank by
+Gershgorin’s circle theorem, where the rank depends on the number of remaining columns.
+2.3
+
+The Bottleneck Persists Under SGD and Alternative Heads
+
+Stochastic Gradient Descent One might hope that mini-batches include fewer contexts,
+reducing the effective rank of ( Pθ − Ñ ) taken at batch-level and relaxing the bottleneck.
+However, we show that this is not the case.
+3
+
+Published as a conference paper at COLM 2026
+
+Result 2: (informal; Propositions A.7 and A.8)
+Near convergence, the prediction error within each mini-batch has rank close to V − 1,
+as in the full-batch setting.
+The proof (Appendix B.3) emerges from considering contexts where the empirical next-token
+probability vector is dense when measured over the full dataset but sparse when measured
+over the current batch, which is very likely to happen in natural language. In such cases,
+the logit gradient itself is dense, and under sufficient density-related conditions, the rank of
+the logit gradient is near full rank.
+Alternative LM Head Designs Prior work proposed mixture-based or nonlinear output
+layers to boost the expressible rank of the output log-probabilities (Yang et al., 2018; 2019;
+Ganea et al., 2019). These address the expressivity bottleneck but not the optimization
+bottleneck. For any mapping from the hidden states to the logits gθ ( Hθ ) = Lθ , the gradient
+reaching the hidden states is ∇ H L = ∇ L L · Jg ( Hθ ), where the Jacobian Jg has rank at most
+D regardless of the choice for g (Equation (10)). It is possible that some choices for g lead to
+better conditioning, but the prior work on softmax bottleneck does not explicitly target such
+choices. Designing optimization-compliant g is an important direction for future work.
+2.4
+
+Empirical Validation & Discussion
+
+The residual bound in Section 2.2 is stated in terms of singular values, which raises a legitimate concern: even if rank( Pθ − Ñ ) > 2D, the tail singular values could be negligible,
+making the bound vacuous. Our theory therefore establishes the inevitability of a compression in the backpropagation through the LM head, but not its severity. We close this gap
+empirically through three complementary observations.
+First, we verify that logit gradients are near full-rank in practice: the empirical rank of ∇ L L
+for Pythia models (Biderman et al., 2023) on the Pile (Gao et al., 2020) grows rapidly with
+batch size and approaches V (Figure 7a), validating empirically the results on the rank of
+the logit gradient in Section 2.2 and Result 2.
+While the bound obtained in Section 2.2 is non-vacuous, the singular value spectrum of
+∇ L L is not flat. Figure 7b shows that the number of SVD components needed to almost
+reconstruct the logit gradient up to 99.9% is substantial (up to 30,000), but a relatively small
+number of dimensions already captures a substantial share (50–70%) of the signal. In other
+words, a rank-D projection that actively targets the dominant directions of ∇ L L could
+theoretically recover a meaningful portion of the gradient.
+However, as we discuss in Section 3.3, Wθ does not optimize for this compression empirically.
+Projecting ∇ L L onto the null space of Wθ ⊤ destroys 95–99% of the gradient norm across
+GPT-2, Pythia, Llama 3, OLMo 2, and Qwen 3, with a cosine similarity between the surviving
+signal and the original of only 0.1–0.2 (Figures 4a and 4b). The backpropagation through
+Wθ ⊤ is thus destructive: rather than preserving the dominant gradient directions, it discards
+nearly all of the signal, redirecting energy to the tail of the coefficients in the form of noise.
+
+3
+
+Experiments
+
+3.1
+
+Consequences for LLM Training
+
+We measure the impact of the gradient bottleneck effect for actual pretraining setups. A
+difficulty that arises in such experiments is the inherent dependency of model size on the
+hidden dimension. As a result, studying models with different D values either implies
+comparing models of different sizes, or adjusting the depth of the models to account for the
+increased width. However, prior work (Petty et al., 2024) reports that deeper models show
+stronger language modeling and downstream performance, which may be a confounding
+factor when adjusting depth and width in such a way.
+4
+
+Published as a conference paper at COLM 2026
+
+3.4
+3.3
+3.2
+3.1
+2
+
+4
+
+6
+
+Training tokens (B)
+
+8
+
+Average score (weighted)
+
+Effective output dimension
+
+Validation loss
+
+3.5
+
+3.0
+
+4096
+
+4096
+2048
+1024
+512
+256
+128
+64
+32
+
+2048
+
+48
+
+1024
+
+46
+
+512
+
+44
+
+256
+
+42
+
+128
+
+40
+
+64
+6
+
+10
+
+(a) Validation loss.
+
+Effective hidden dimension (D)
+
+3.6
+
+7
+
+8
+
+9
+
+Training tokens (B)
+
+10
+
+11
+
+32
+
+(b) Downstream zero-shot scores.
+
+Figure 2: Impact of the gradient bottleneck on 2B model training. We control the rank D
+of the output linear layer to isolate the bottleneck effect without changing the Transformer
+backbone. Both validation loss and downstream performance improve consistently with D,
+with a ×16 convergence speedup between D =32 and D =4096.
+To disentangle the impact of architectural choices and of the gradient bottleneck effect on
+performance, we train LMs that share the same Transformer stack, based on the Llama3
+architecture, with a hidden dimension of dm = 4096 and 6 hidden layers, representing a
+total of 2B parameters (or 1.8B without the output embeddings). However, the language
+modeling head of each model mimics a hidden dimension D ≤ dm by adopting a low-rank
+structure Wθ = Aθ Bθ , where Aθ ∈ RV × D and Bθ ∈ RD×dm . As a result, the Transformer
+backbone is equally expressive across all compared models, but D provides control over the
+strength of the gradient bottleneck.
+We train 8 such 2B parameter models on ∼11B tokens of Fineweb-Edu data (Penedo et al.,
+2024), with D = 2i for i ∈ [5, 12]. To avoid exacerbating the effects of the gradient bottleneck
+by choosing a large vocabulary, we use the relatively compact SmolLM2 tokenizer (Allal
+et al., 2025) that counts V = 49,152 tokens. We use the WSD learning rate schedule (Hu
+et al., 2024) to perform cooldown at different points in training (5B, 8.5B, 11B). All details
+about the pretraining setup are in Appendix G.
+Figure 2a shows the validation loss evolution along training. We perform zero-shot downstream evaluation on our models after LR cooldown in Figure 2b. It clearly appears that
+both the language modeling and downstream performance converge faster for larger values
+of D. The validation loss of all models is separated by consistent and non-negligible gaps
+along training. The D = 4096 reaches the final loss level of the D = 32 variant within
+700M tokens, displaying a ×16 speedup in convergence. The final average score gap for
+D = 2048 and D = 4096 is +0.55, showing a noticeable performance gap even for large
+hidden dimension. We report detailed scores in Appendix F.
+A potential confounding factor for this experiment is the slight difference in total parameter
+count across models (ranging from 1.8B to 2.0B parameters). However, it is not clear whether
+counting embedding parameters is relevant for downstream performance extrapolation (Kaplan et al., 2020; Hoffmann et al., 2022), and the reported gaps are much more significant
+than such size discrepancies would predict.
+3.2
+
+Disentangling Expressivity and Optimization Issues
+
+Framing the softmax bottleneck problem solely as an expressivity limitation does not
+account for all the phenomena observed when D ≪ V. We illustrate this by considering a
+trivial synthetic language (SpamLang) made of V symbols, where each sequence consists of
+one uniformly drawn symbol repeated throughout the whole sequence:
+(w1 , w1 , ..., w1 ), (w2 , w2 , ..., w2 ), ...
+By virtue of Proposition A.4, and given that Transformers can perfectly learn the identity
+function (Yun et al., 2020), for any V and D ≥ 2, we can manually pick the weights of a
+5
+
+Vocabulary size
+
+2
+
+2.5e-04
+
+4
+
+1.0e-04
+
+2
+
+(a) Training curves (LR: 5e-4).
+
+6
+53
+
+72
+
+8
+76
+
+13
+
+Vocabulary size
+
+10
+
+4
+
+65
+
+Training steps
+
+32
+
+24
+
+1000 2000 3000 4000 5000
+
+10
+
+0
+
+6
+
+5.0e-05
+
+1024
+
+0
+
+5.0e-04
+
+38
+
+4
+
+8
+
+16
+
+6
+
+1.0e-03
+
+92
+
+Loss
+
+8
+
+10
+
+81
+
+10
+
+2.0e-03
+
+Final validation loss
+
+131072
+65536
+32768
+16384
+8192
+
+12
+
+Learning rate
+
+Published as a conference paper at COLM 2026
+
+(b) Final validation loss across vocabulary sizes
+and learning rates (D =576).
+
+Figure 3: SpamLang experiments. Despite Transformers being provably expressive enough
+to learn this synthetic language for any vocabulary size (Proposition A.4), the gradient
+bottleneck makes learning increasingly difficult as V grows.
+Transformer-based model to reach a loss arbitrarily close to 0. Hence, Transformers have
+sufficient expressivity for this problem. We train a Transformer-based LM with 106M nonembedding parameters and D = 576 on 41M tokens of SpamLang for vocabulary sizes V
+ranging from 1,024 to 131,072. Critically, even for the largest vocabulary size, each distinct
+token should occur roughly 300 times in expectation.
+Figure 3a reports the loss on the training disV Generated sequence
+tribution across training with a learning rate of
+5e-4. Convergence is increasingly difficult as the
+16384 AAAAAAAAAAAAAAAAAAAA
+vocabulary size increases compared to our fixed
+32768 AA_GpA_GAA_GA_Gi_GAA’_G_GA_G
+hidden dimension. To mitigate the confounding
+65536 A-|lu--|B-|AN_GR_Gb._G|
+effect of optimization hyperparameters, we explore various learning rates in Figure 3b. More131072 Aç.|ç_Gççççyççæmçˋe×çç
+over, we report results with and without embedding weight tying in Appendix G, as reaching Table 1: Generated samples from our
+the solution described in the proof of Proposi- SpamLang models for different vocabulary
+tion A.4 may be easier in the case of weight tying. sizes (LR: 2.5e-4). We use a single token
+The results show that although the models are (here A) as a seed and generate with temrobust to most learning rate choices for smaller perature 0.9. We use the first character
+vocabulary sizes, they tend to become more and of the Qwen3-Base tokens to represent
+more sensitive to high learning rates, up to a SpamLang tokens. We use colors to label
+point where no learning rate choice (in the tested seed, and correct/incorrect predictions.
+range) leads to proper convergence. In Table 1,
+we generate using our models for increasing vocabulary sizes to illustrate the failures of
+models when V is large. We also notice that the repetition mechanism is only partially
+learned, as models sometimes repeat tokens for a few steps only.
+This experiment shows that expressivity is not a sufficient scope to understand the softmax
+bottleneck issue. It adequately illustrates how increasing V and thus the dimensionality of
+the logits gradients makes it difficult – and in cases impossible – to learn basic patterns as
+the supervision feedback gets more and more compressed.
+3.3
+
+Analysis of the Gradient Compression
+
+A way to characterize empirical patterns of gradient compression in the common LM
+pretraining setup is studying the null space of the projection matrix Wθ⊤ (or the more general
+projection of the hidden state Jg ( Hθ )), as:
+
+∇ H L = ∇ L L · Jg ( Hθ ) = ∇ L L · Wθ .
+6
+
+GPT2
+Llama3
+Olmo2
+Pythia
+Qwen3
+
+99
+98
+97
+96
+95
+0.02
+
+0.04
+
+0.06
+
+D/V
+
+0.08
+
+Cosine-similarity after projection
+
+% of projected gradient norm
+
+Published as a conference paper at COLM 2026
+
+0.10
+
+(a) Fraction of projected gradient norm.
+
+1.0
+
+GPT2
+Llama3
+Olmo2
+Pythia
+Qwen3
+
+0.8
+0.6
+0.4
+0.2
+0.0
+
+0.02
+
+0.04
+
+0.06
+
+D/V
+
+0.08
+
+0.10
+
+(b) Cosine similarity after projection.
+
+Figure 4: Gradient compression as a function of D/V, for several model families. The
+logit gradient norm is almost entirely destroyed by backpropagation through Wθ , and the
+surviving projected gradient is only weakly aligned with the original.
+Hence, the projection of the logits gradient on ker(Wθ⊤ ) is exactly the part of the logits
+gradient that is destroyed by the gradient bottleneck. We extract a basis for ker(Wθ⊤ ) for
+different pretrained models by performing a QR decomposition of Wθ and by selecting the
+trailing V − D columns of Q. We can measure the fraction of the logits gradient norm that
+is lost in the backpropagation process:
+
+|| pker(W ⊤ ) (∇ L L)|| F
+θ
+
+||∇ L L|| F
+
+.
+
+(1)
+
+Figure 4a reports the fraction of the gradient norm that is destroyed as measured by Equation (1) for several model families: GPT2 (Radford et al., 2019), Pythia (Biderman et al.,
+2023), Llama3 (AI@Meta, 2024), OLMo2 (OLMo et al., 2025), and Qwen3-Base (Team, 2025).
+We use 10,000 shuffled documents from the FineWeb dataset (Penedo et al., 2024) as a
+proxy for usual web-crawled pretraining datasets. We observe that the gradients are almost
+completely suppressed for all model families, with ∼95-99% of their norm being projected
+to ker(Wθ⊤ ). In Figure 4b, we report the average cosine similarity between the logit gradient
+and its projection on the complement of ker(Wθ⊤ ), which can be framed as the part of
+the gradient that is visible for all preceding parameters. We observe that most values are
+comprised between 0.1 and 0.3 showing that the projection is in general mildly aligned
+with the original gradient. All families follow a similar trend where both the fraction of
+lost logit gradient norm diminishes as D increases. We perform a similar analysis across
+intermediate checkpoints of OLMo2-1B in Appendix E to investigate the training dynamics
+of these metrics, showing that they remain nearly constant throughout training.
+Figure 5 directly compares the distributions of the coefficients of the full and projected
+logits gradients for Llama-3.1-70B. The negative coefficient corresponding to the observed
+token maintains its sign during the projection. The pattern for the first 5–10 coefficients
+is strongly diminished but still correlated with the full gradient. However, the fraction
+of the norm dedicated to the tail of the coefficients – corresponding to tokens that were
+predicted with low probability – is more important for the projected gradient. It takes the
+form of a higher variance, which can be viewed as a form of noise on the training feedback.
+We perform the same analysis for Llama-3.1-8B and OLMo2-32B in Appendix D and reach
+similar conclusions. In Appendix H, we provide a fine-grained token-level analysis of this
+distortion on a simple example, showing strong and noticeable misalignment and exposing
+interesting semantic and lexical patterns.
+3.4
+
+Efficiency of the Update Direction
+
+The training feedback suffers from a destructive compression at the output layer level,
+which implies a loss of information during the backpropagation process. As a result, the
+7
+
+Published as a conference paper at COLM 2026
+
+0.50
+
+Logit gradient
+Projected logit gradient
+
+0.25
+0.25
+
+Value
+
+Value
+
+0.00
+0.50
+0.75
+1.00
+1.25
+
+0
+
+1
+
+2
+
+3
+
+4
+
+0.06
+0.05
+0.04
+0.03
+0.02
+0.01
+0.00
+0.01
+0.02
+
+Logit gradient
+Projected logit gradient
+
+5
+
+10
+
+20
+
+30
+
+40
+
+50
+
+60
+
+70
+
+80
+
+90
+
+Logit update magnitude (as ratio of norm)
+
+(a) Pythia
+
+4 × 103
+
+2.0
+
+3 × 103
+
+Hidden dimension
+
+2.5
+1.5
+
+2 × 103
+
+1.0
+0.5
+0.0
+0.00 0.02 0.04 0.06 0.08 0.10
+
+Logit update magnitude (as ratio of norm)
+
+(b) Qwen3-Base
+
+3.0
+2.5
+
+6 × 103
+
+Hidden dimension
+
+3.0
+
+Loss on the training batch
+
+Loss on the training batch
+
+3.0
+GD on logits
+4 × 103
+GD on hidden states
+2.5
+3 × 103
+2.0
+1.5
+2 × 103
+1.0
+0.5
+0.0
+0.00 0.02 0.04 0.06 0.08 0.10
+
+Hidden dimension
+
+Loss on the training batch
+
+Rank of coefficient (logit gradient)
+Rank of coefficient (logit gradient)
+Figure 5: Average full and projected logits gradient coefficients, sorted by absolute values of
+the full gradient. The gradients are taken for Llama-3.1-70B on Fineweb documents. The
+plot on the left-hand side focuses on the main coefficients, while the plot on the right-hand
+side zooms in on smaller coefficients. The standard deviation is reported using filled areas
+around the curves.
+
+2.0
+1.5
+
+4 × 103
+
+1.0
+
+3 × 103
+
+0.5
+0.0
+0.00 0.02 0.04 0.06 0.08 0.10
+
+Logit update magnitude (as ratio of norm)
+
+(c) Llama3
+
+Figure 6: Effect of first-order updates on logits and hidden states for the language modeling
+loss for different families of models.
+hidden states Hθ and the subsequent model weights are updated based on partial views of
+the training batch. This raises the question of the efficiency of optimization methods in that
+setup: to what extent does descending in that compressed direction yield a decrease of the
+loss on the current training batch?
+We answer this question by comparing the loss dynamics for two update directions for the
+logits: the first-order optimal logits gradient ∇ L L, and the direction in logit space resulting
+from updating the hidden states along their gradient, i.e. ∇ H L · Wθ⊤ . In Figure 6, we extract
+both directions for several trained models on batches of 1,024 tokens of Fineweb data and
+compute the loss variation resulting from updating the logits by a fraction of their norm in
+each direction.
+For each family, Figure 6 clearly shows that updating hidden states along ∇ H L is orders of
+magnitude less efficient than directly updating logits along ∇ L L, given the same budget for
+the logit update norm. Moreover, updating H along ∇ H L is more efficient as the hidden
+dimension D increases, proving that the gradient compression becomes less harmful for
+update efficiency. This phenomenon is independent of model size, as the loss curves for the
+1B and 1.4B Pythia models that share the same hidden dimension hyperparameter collapse
+into each other. This shows that the gradient compression at the output layer of LLMs is
+destructive and redirects supervision feedback energy from top components to the tail of
+the gradient coefficients in the form of noise. This compression harms optimization because
+the resulting compressed gradients turn out to provide much less efficient update directions
+for the training loss.
+
+4
+
+Related Works & Discussion
+
+Softmax Bottleneck and Alternatives Yang et al. (2018) are the first to show that softmaxbased LMs face an expressivity limitation when the hidden dimension is smaller than the
+8
+
+Published as a conference paper at COLM 2026
+
+rank of the target log-probability matrix. Chang & McCallum (2022) extended this analysis,
+showing that a single hidden state cannot simultaneously be close to all possible next-word
+embeddings, making models unable to represent multi-mode word distributions. Grivas
+et al. (2022) show that some permutations of next-token probability ordering cannot be
+reached when D < V, but observe rare occurrences of such issues in LMs. To address
+these expressivity limitations, several architectural alternatives have been proposed (Yang
+et al., 2018; Kanai et al., 2018; Ganea et al., 2019), which all consist in breaking the softmax
+function into several components to increase the logit rank. While these works focus on the
+expressivity consequences of the softmax bottleneck, our work reveals a complementary
+optimization perspective, harming training efficiency and potentially impeding convergence
+towards expressive weight configurations.
+Representation Degeneration and Gradient Flow Gao et al. (2019) identified the representation degeneration problem in neural language generation, observing that output
+embeddings tend to concentrate in a narrow high-dimensional cone when trained on large
+datasets. Godey et al. (2024) link this issue to the softmax bottleneck, showing that the
+emergence of such degeneration can coincide with a performance drop for small LMs. They
+hypothesize that the softmax bottleneck can lead to optimization issues through unstable
+dynamics when the LM head reaches a form of spectral saturation. Our findings could shed
+light on these optimization dynamics. Moreover, even when the representations do not
+degenerate, the gradient bottleneck effect is still limiting the amount of information that can
+be backpropagated to the model.
+Logit Gradient & Equilibrium Analysis Mircea et al. (2024) study the loss saturation of
+Pythia models through an analysis of the logits gradients and expose a form of tug-of-war
+effect between positive and negative components that harms learning. Although we do
+not decompose the logits gradient similarly, we hypothesize that some connections should
+be made by considering the conservation of sign patterns under the low-rank gradient
+bottleneck. Finlayson et al. (2024) expose how some patterns of next-token probability
+emerge through necessary token entanglement in the backpropagation process. While their
+framing of the softmax bottleneck issue is connected to ours, they only consider implications
+for expressivity at convergence, and they do not analyze the logits gradients dimensionality
+in depth.
+Toward Mitigations We conducted several preliminary experiments to mitigate the gradient bottleneck without redesigning the LM head, including regularizing Wθ toward orthogonality, adding an auxiliary loss penalizing misalignment between the logit update and the
+full logit gradient, and using feedback alignment (Lillicrap et al., 2016). All approaches led
+to slower convergence. This underscores that the gradient bottleneck is not easily patched
+and warrants dedicated architectural innovation rather than post-hoc corrections.
+Discussion & Implications Our findings show that neural LMs suffer from severe gradient
+compression at their output layer, which represents an inherent limitation for the training
+efficiency of LLMs. We hypothesize that taking hidden dimensions into account when
+computing scaling laws (Hoffmann et al., 2022) could help refine their extrapolation quality.
+A more optimistic view of our work could also indicate that LMs have stronger potential
+than currently believed, and that convergence speed and/or performance gains could
+be obtained by better channeling the supervision signal through a better-suited logits
+prediction module. Finally, while our work focuses on characterizing the problem, it opens
+promising directions for innovations that better preserve gradient flow, whether through preconditioning, optimization techniques, or well-suited softmax alternatives. These avenues
+may offer substantial gains in training efficiency.
+
+5
+
+Conclusion
+
+We have demonstrated that the softmax bottleneck in neural language models is not merely
+an expressivity limitation but a fundamental optimization bottleneck. Our theory-grounded
+empirical analysis shows that 95–99% of the supervision signal is lost during backpropagation through the output layer, in a transfer from informative components to the tail as
+random noise. Through controlled experiments, we showed that this gradient compression
+9
+
+Published as a conference paper at COLM 2026
+
+can make even trivial patterns difficult to learn as vocabulary size grows, and significantly
+slows convergence in realistic 2B parameter pretraining runs. These findings suggest that
+current LMs train less efficiently than they could. We hope this work inspires renewed
+attention to this overlooked but critical component of language model architecture.
+
+References
+AI@Meta. Llama 3 model card. 2024. URL https://github.com/meta-llama/llama3/blob/
+main/MODEL CARD.md.
+Loubna Ben Allal, Anton Lozhkov, Elie Bakouch, Gabriel Martı́n Blázquez, Guilherme
+Penedo, Lewis Tunstall, Andrés Marafioti, Hynek Kydlı́ček, Agustı́n Piqueres Lajarı́n,
+Vaibhav Srivastav, Joshua Lochner, Caleb Fahlgren, Xuan-Son Nguyen, Clémentine Fourrier, Ben Burtenshaw, Hugo Larcher, Haojun Zhao, Cyril Zakka, Mathieu Morlon, Colin
+Raffel, Leandro von Werra, and Thomas Wolf. Smollm2: When smol goes big – data-centric
+training of a small language model, 2025. URL https://arxiv.org/abs/2502.02737.
+Ronen Basri and David Jacobs. The softmax bottleneck does not limit the probabilities of the
+most likely tokens. In The Fourteenth International Conference on Learning Representations,
+2026. URL https://openreview.net/forum?id=DgJqQk6y19.
+Stella Biderman, Hailey Schoelkopf, Quentin Gregory Anthony, Herbie Bradley, Kyle
+O’Brien, Eric Hallahan, Mohammad Aflah Khan, Shivanshu Purohit, USVSN Sai
+Prashanth, Edward Raff, et al. Pythia: A suite for analyzing large language models
+across training and scaling. In International Conference on Machine Learning, pp. 2397–2430.
+PMLR, 2023.
+Haw-Shiuan Chang and Andrew McCallum. Softmax bottleneck makes language models
+unable to represent multi-mode word distributions. In Smaranda Muresan, Preslav Nakov,
+and Aline Villavicencio (eds.), Proceedings of the 60th Annual Meeting of the Association for
+Computational Linguistics (Volume 1: Long Papers), pp. 8048–8073, Dublin, Ireland, May
+2022. Association for Computational Linguistics. doi: 10.18653/v1/2022.acl-long.554.
+URL https://aclanthology.org/2022.acl-long.554.
+Matthew Finlayson, John Hewitt, Alexander Koller, Swabha Swayamdipta, and Ashish
+Sabharwal. Closing the curious case of neural text degeneration. In The Twelfth International
+Conference on Learning Representations, 2024. URL https://openreview.net/forum?id=
+dONpC9GL1o.
+Octavian Ganea, Sylvain Gelly, Gary Becigneul, and Aliaksei Severyn. Breaking the softmax
+bottleneck via learnable monotonic pointwise non-linearities. In Kamalika Chaudhuri
+and Ruslan Salakhutdinov (eds.), Proceedings of the 36th International Conference on Machine
+Learning, volume 97 of Proceedings of Machine Learning Research, pp. 2073–2082. PMLR,
+09–15 Jun 2019. URL https://proceedings.mlr.press/v97/ganea19a.html.
+Jun Gao, Di He, Xu Tan, Tao Qin, Liwei Wang, and Tieyan Liu. Representation degeneration
+problem in training natural language generation models. In International Conference on
+Learning Representations, 2019. URL https://openreview.net/forum?id=SkEYojRqtm.
+Leo Gao, Stella Biderman, Sid Black, Laurence Golding, Travis Hoppe, Charles Foster, Jason
+Phang, Horace He, Anish Thite, Noa Nabeshima, Shawn Presser, and Connor Leahy. The
+pile: An 800gb dataset of diverse text for language modeling, 2020.
+Nathan Godey, Éric Villemonte de la Clergerie, and Benoı̂t Sagot. Why do small language
+models underperform? studying language model saturation via the softmax bottleneck.
+In First Conference on Language Modeling, 2024. URL https://openreview.net/forum?id=
+MoitXWlXcS.
+Andreas Grivas, Nikolay Bogoychev, and Adam Lopez. Low-rank softmax can have
+unargmaxable classes in theory but rarely in practice. In Smaranda Muresan, Preslav
+Nakov, and Aline Villavicencio (eds.), Proceedings of the 60th Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers), pp. 6738–6758, Dublin, Ireland,
+10
+
+Published as a conference paper at COLM 2026
+
+May 2022. Association for Computational Linguistics. doi: 10.18653/v1/2022.acl-long.465.
+URL https://aclanthology.org/2022.acl-long.465/.
+Albert Gu and Tri Dao. Mamba: Linear-time sequence modeling with selective state spaces.
+In First Conference on Language Modeling, 2024. URL https://openreview.net/forum?id=
+tEYskw1VY2.
+Jordan Hoffmann, Sebastian Borgeaud, Arthur Mensch, Elena Buchatskaya, Trevor Cai,
+Eliza Rutherford, Diego de Las Casas, Lisa Anne Hendricks, Johannes Welbl, Aidan Clark,
+Tom Hennigan, Eric Noland, Katie Millican, George van den Driessche, Bogdan Damoc,
+Aurelia Guy, Simon Osindero, Karen Simonyan, Erich Elsen, Jack W. Rae, Oriol Vinyals,
+and Laurent Sifre. Training compute-optimal large language models, 2022.
+Shengding Hu, Yuge Tu, Xu Han, Ganqu Cui, Chaoqun He, Weilin Zhao, Xiang Long,
+Zhi Zheng, Yewei Fang, Yuxiang Huang, Xinrong Zhang, Zhen Leng Thai, Chongyi
+Wang, Yuan Yao, Chenyang Zhao, Jie Zhou, Jie Cai, Zhongwu Zhai, Ning Ding, Chao
+Jia, Guoyang Zeng, dahai li, Zhiyuan Liu, and Maosong Sun. MiniCPM: Unveiling the
+potential of small language models with scalable training strategies. In First Conference on
+Language Modeling, 2024. URL https://openreview.net/forum?id=3X2L2TFr0f.
+Sekitoshi Kanai, Yasuhiro Fujiwara, Yuki Yamanaka, and Shuichi Adachi. Sigsoftmax:
+Reanalysis of the softmax bottleneck. In S. Bengio, H. Wallach, H. Larochelle, K. Grauman,
+N. Cesa-Bianchi, and R. Garnett (eds.), Advances in Neural Information Processing Systems,
+volume 31. Curran Associates, Inc., 2018. URL https://proceedings.neurips.cc/paper
+files/paper/2018/file/9dcb88e0137649590b755372b040afad-Paper.pdf.
+Jared Kaplan, Sam McCandlish, Tom Henighan, Tom B. Brown, Benjamin Chess, Rewon
+Child, Scott Gray, Alec Radford, Jeff Wu, and Dario Amodei. Scaling laws for neural
+language models. ArXiv, abs/2001.08361, 2020. URL https://api.semanticscholar.org/
+CorpusID:210861095.
+Timothy P. Lillicrap, Daniel Cownden, Douglas B. Tweed, and Colin J. Akerman. Random
+synaptic feedback weights support error backpropagation for deep learning. Nature
+Communications, 7(1):13276, 2016. doi: 10.1038/ncomms13276. URL https://doi.org/10.
+1038/ncomms13276.
+Andrei Mircea, Ekaterina Lobacheva, and Irina Rish. Gradient dissent in language model
+training and saturation. In High-dimensional Learning Dynamics 2024: The Emergence of
+Structure and Reasoning, 2024. URL https://openreview.net/forum?id=tJj3psv9nm.
+Team OLMo, Pete Walsh, Luca Soldaini, Dirk Groeneveld, Kyle Lo, Shane Arora, Akshita
+Bhagia, Yuling Gu, Shengyi Huang, Matt Jordan, Nathan Lambert, Dustin Schwenk,
+Oyvind Tafjord, Taira Anderson, David Atkinson, Faeze Brahman, Christopher Clark,
+Pradeep Dasigi, Nouha Dziri, Allyson Ettinger, Michal Guerquin, David Heineman,
+Hamish Ivison, Pang Wei Koh, Jiacheng Liu, Saumya Malik, William Merrill, Lester
+James V. Miranda, Jacob Morrison, Tyler Murray, Crystal Nam, Jake Poznanski, Valentina
+Pyatkin, Aman Rangapur, Michael Schmitz, Sam Skjonsberg, David Wadden, Christopher
+Wilhelm, Michael Wilson, Luke Zettlemoyer, Ali Farhadi, Noah A. Smith, and Hannaneh
+Hajishirzi. 2 olmo 2 furious, 2025. URL https://arxiv.org/abs/2501.00656.
+Guilherme Penedo, Hynek Kydlı́ček, Loubna Ben allal, Anton Lozhkov, Margaret Mitchell,
+Colin Raffel, Leandro Von Werra, and Thomas Wolf. The fineweb datasets: Decanting the
+web for the finest text data at scale. In The Thirty-eight Conference on Neural Information
+Processing Systems Datasets and Benchmarks Track, 2024. URL https://openreview.net/
+forum?id=n6SCkn2QaG.
+Jackson Petty, Sjoerd Steenkiste, Ishita Dasgupta, Fei Sha, Dan Garrette, and Tal Linzen. The
+impact of depth on compositional generalization in transformer language models. In
+Kevin Duh, Helena Gomez, and Steven Bethard (eds.), Proceedings of the 2024 Conference of
+the North American Chapter of the Association for Computational Linguistics: Human Language
+Technologies (Volume 1: Long Papers), pp. 7239–7252, Mexico City, Mexico, June 2024.
+Association for Computational Linguistics. doi: 10.18653/v1/2024.naacl-long.402. URL
+https://aclanthology.org/2024.naacl-long.402/.
+11
+
+Published as a conference paper at COLM 2026
+
+Alec Radford, Jeff Wu, Rewon Child, David Luan, Dario Amodei, and Ilya Sutskever.
+Language models are unsupervised multitask learners. 2019.
+Qwen Team. Qwen3 technical report, 2025. URL https://arxiv.org/abs/2505.09388.
+Songlin Yang, Jan Kautz, and Ali Hatamizadeh. Gated delta networks: Improving mamba2
+with delta rule. In The Thirteenth International Conference on Learning Representations, 2025.
+URL https://openreview.net/forum?id=r8H7xhYPwz.
+Zhilin Yang, Zihang Dai, Ruslan Salakhutdinov, and William W. Cohen. Breaking the
+softmax bottleneck: A high-rank RNN language model. In International Conference on
+Learning Representations, 2018. URL https://openreview.net/forum?id=HkwZSG-CZ.
+Zhilin Yang, Thang Luong, Russ R Salakhutdinov, and Quoc V Le. Mixtape: Breaking the
+softmax bottleneck efficiently. In H. Wallach, H. Larochelle, A. Beygelzimer, F. d'AlchéBuc, E. Fox, and R. Garnett (eds.), Advances in Neural Information Processing Systems,
+volume 32. Curran Associates, Inc., 2019. URL https://proceedings.neurips.cc/paper
+files/paper/2019/file/512fc3c5227f637e41437c999a2d3169-Paper.pdf.
+Tianzhu Ye, Li Dong, Yuqing Xia, Yutao Sun, Yi Zhu, Gao Huang, and Furu Wei. Differential
+transformer. In The Thirteenth International Conference on Learning Representations, 2025.
+URL https://openreview.net/forum?id=OvoCm1gGhN.
+Chulhee Yun, Srinadh Bhojanapalli, Ankit Singh Rawat, Sashank Reddi, and Sanjiv Kumar.
+Are transformers universal approximators of sequence-to-sequence functions? In International Conference on Learning Representations, 2020. URL https://openreview.net/forum?
+id=ByxRM0Ntvr.
+
+12
+
+Published as a conference paper at COLM 2026
+
+A
+
+Theoretical Analysis
+
+A.1
+
+Setup: Notation and Loss Formulation
+
+We express the language modeling objective in a matrix form that will allow us to analyze
+both expressivity and gradient flow through the LM head.
+We model language as a probability distribution P over token sequences ( xt )tL=1 , where
+tokens take values in a vocabulary of size V. We observe a dataset
+X = ( xs,t )s=1,...,S; t=1,...,Ls
+sampled from P, with S the number of sampled sequences and ls the length of sequence
+s ∈ [1, S]. We denote T = ∑s ls the total number of tokens. We decompose a language model
+as a backbone φθ that maps contexts to RD , and a linear layer Wθ ∈ RV × D . The standard
+maximum likelihood objective for a language model ( φθ , Wθ ) can then be written as:
+
+L(θ, X ) = −
+
+1
+1 xs,t , log σ (Wθ φθ (xs,<t ))
+T∑
+s,t
+
+,
+
+(2)
+
+where ⟨., .⟩ is the usual dot product, 1i is a one-hot vector in RV and σ denotes the softmax.
+The log function is taken element-wise.
+Intuitively, in Transformers, Wθ ∈ RV × D is the LM head projection and φθ is the rest of the
+network (i.e. below the LM head).
+Fully Expressive Representations We assume that φθ is deterministic and sufficiently
+expressive so that each distinct context c = xs,<t can be assigned any vector hc = φθ (c) ∈ RD
+without loss of generality. Under this assumption, optimization over θ is equivalent to
+optimization over parameters { hc } and Wθ .
+We rewrite the conventional log-likelihood loss in matrix notation, similar to Yang et al.
+(2018). Let C be the set of distinct contexts observed in X, with |C| = C, and the next-token
+count vector for context c ∈ C be:
+Nc = ∑ δc=xs,<t 1 xs,t ∈ NV .
+
+(3)
+
+s,t
+
+where δb ∈ {0, 1} is an indicator for boolean expression b.
+Stacking these into a matrix N ∈ RC×V and letting Hθ ∈ RC× D denote the matrix of
+context representations (i.e. the representation before the LM head), the loss can be written
+compactly as:
+1
+L = − ⟨ N, log σ( Hθ Wθ ⊤ )⟩ F .
+(4)
+T
+where ⟨., .⟩ F is the Frobenius scalar product on matrices defined by:
+
+⟨ A, B⟩ F := ∑ Aij Bij
+ij
+
+A.2
+
+Expressivity and the Softmax Bottleneck
+
+The classical expressivity view of the softmax bottleneck is that the LM head imposes a
+rank constraint on the model’s output log-probabilities, which can prevent the model from
+matching the true data distribution. We show, however, that this rank constraint does
+not affect top-1 predictions, motivating a closer look at the optimization consequences in
+Appendix A.3.
+First, we revisit the characterization of the optimal achievable likelihood under no rank
+constraints.
+Informally, we are trying to match N in log space using the hidden states Hθ and the LM
+head Wθ . However, element-wise log is not defined for null entries, which can be expected
+13
+
+Published as a conference paper at COLM 2026
+
+to be observed often in N. To allow for a direct use of log on N while avoiding complex
+notations, we take advantage of the limit of x → x log x in 0+ and we extend the Frobenius
+scalar product on matrices ⟨., .⟩ F with
+
+⟨ X, log X ⟩ F := ∑ 1 Xij Xij log Xij
+ij
+
+Proposition A.1 (Gibbs inequality). Let Ñ denote the row-normalized version of N. Then
+1
+L ≥ − ⟨ N, log Ñ ⟩ F ,
+T
+
+(5)
+
+with equality if and only if σ ( Hθ Wθ ⊤ ) = Ñ.
+This proposition identifies the matrix of empirical conditional distributions Ñ as the unconstrained optimum. However, the equality condition is typically unattainable due to rank
+constraints on Hθ Wθ ⊤ .
+Proposition A.2 (Yang et al. 2018). We have
+rank( Hθ Wθ ⊤ ) ≤ D ,
+
+rank(log σ ( Hθ Wθ ⊤ )) ≤ D + 1 .
+
+Proof. The first inequality is immediate. For the second, observe that for any matrix A,
+each row of log σ ( A) equals Ai − zi 1, where zi is the log of the softmax denominator. This
+implies that the row space is spanned by that of A together with the all-ones vector, and
+thus has a rank bounded by rank( A) + 1.
+Corollary A.3 (Yang et al. 2018). We assume ∀i, j, Ñij > 0. The empirical minimum for Equation (4) is attainable if and only if
+rank(log Ñ ) ≤ D + 1 .
+This result formalizes the softmax bottleneck: even with perfect context representations, the
+output layer imposes a strict low-rank constraint on realizable log-probabilities. In other
+words, when D ≪ V, the model simply cannot assign arbitrary probability distributions
+over the vocabulary, regardless of how the backbone is trained.
+However, this expressivity limitation does not prevent the model from correctly identifying
+the most likely next token and its probability up to arbitrary precision when D ≥ 2:
+Proposition A.4 (Proof in Appendix B.1). When D ≥ 2, for all ε > 0 and i ∈ [1, C ], there exists
+H ∈ RC× D and W ∈ RV × D so that:
+σ ( Hi W ⊤ )i,arg max( Ñi ) − Ñi,arg max( Ñi ) < ε .
+
+(6)
+
+Therefore, even though the low-rank constraint limits the model expressivity, the set of
+reachable top-1 probabilities is not constrained, and the overall behavior of the language
+model is theoretically unaffected for greedy decoding. This means that the softmax bottleneck cannot be fully characterized as an expressivity issue alone, and motivates us to
+examine it through the lens of optimization dynamics.
+A.3
+
+The Gradient Descent Viewpoint
+
+Our analysis shows how the softmax bottleneck affects training, not just expressivity. The
+key insight is that backpropagating through the LM head compresses the gradient from V
+dimensions down to at most D dimensions, discarding the majority of the training signal.
+We formalize this by tracking how the logits evolve under gradient descent, and showing
+that the resulting update direction is fundamentally misaligned with the logit gradient
+whenever D ≪ V.
+Recall that the logits (i.e. the activations after the LM head projection, but before the softmax)
+are given by
+Lτθ = Hθτ (Wθτ )⊤ ,
+14
+
+Published as a conference paper at COLM 2026
+
+where τ denotes the gradient descent iteration. Understanding how the logits Lτθ ∈ RC×V
+evolve is crucial, because the loss depends on θ only through the induced probability matrix
+Pθτ = σ ( Lτθ ) ∈ RC×V .
+Logit Dynamics Under Gradient Descent Let Pθτ = σ ( Lτθ ), and define the empirical
+context frequency
+∑ j Nij
+f i :=
+.
+T
+The LM head update with learning rate η is given by
+Wθτ +1 = Wθτ − η · ( Pθτ − Ñ )⊤ diag( f ) Hθτ .
+Effective update direction.
+
+For convenience, we define the rescaled logit update
+∆τθ =
+
+Lτθ +1 − Lτθ
+.
+η
+
+By construction, ∆τθ is a sum of two matrices whose ranks are upper-bounded by D, which
+implies that
+rank(∆τθ ) ≤ 2D .
+(7)
+As a consequence, however large V may be, the actual global logit update is at most rank
+2D. By contrast, if the logits were optimized directly, i.e. if we performed gradient descent
+on the logit matrix taken as a parameter, the first-order optimal update direction in the limit
+η → 0 would be given by the logit gradient
+
+∇ L L(θ τ , X ) = diag( f )( Pθτ − Ñ ) .
+
+(8)
+
+The central question is therefore: under which conditions can the actual update direction ∆τθ
+induced by gradient descent (Equation (7)) match the logit-optimal direction (Equation (8))? Answering this question requires analyzing the structure and rank properties of ( Pθτ − Ñ ).
+Rank of the Prediction Error We begin by identifying contexts for which the empirical
+next-token distribution is degenerate.
+Proposition A.5 (Proof in Appendix B.2). Consider the set of contexts
+
+C u = {xs,<t | Ñxs,t = 1 xs,t }
+for which the empirical next-token probability is concentrated on a single token. Let
+
+C uu = { xs,t | xs,<t ∈ C u }
+denote the set of corresponding unique next tokens. For any P ∈ (0, 1)C×V , we have
+rank( P − Ñ ) ≥ min(|C uu |, V − 1) := D u ( N ) .
+Informally, this says that as long as many distinct tokens each appear as the unique observed
+continuation of some context, the prediction error matrix ( P − Ñ ) has rank close to V for
+any P.
+In natural language, it is reasonable to expect that most tokens appear at least once in a
+context where the observed continuation is unique in the training set, especially for long
+sequences. Some continuations are even constrained by the language distribution, e.g.,
+earth following down-to-. This motivates the hypothesis that in practical language modeling
+setups |C uu | ≃ V, or at least |C uu | ≫ D. We corroborate these arguments with experimental
+observations in Appendix C.
+15
+
+Published as a conference paper at COLM 2026
+
+Mismatch Between Ideal and Realizable Updates Combining the rank lower bound on
+( Pθτ − Ñ ) from Proposition A.5 with the rank upper bound on the logit update direction ∆τθ
+from Equation (7), we can now quantify the inevitable gap between the actual update and
+the logit gradient. We measure this gap in terms of minimal Frobenius distance. In practice,
+the observed ∆τθ and ( Pθτ − Ñ ) could have different norms; nevertheless, a general lower
+bound on the Frobenius distance holds through any rescaling of the logit update. Hence, the
+following result implies that the directions of the logit gradient and the logit update cannot
+be aligned.
+Proposition A.6 (Update direction residual). If D u ( N ) > D, then
+v
+u Du (N)
+u
+τ
+τ
+∥∆θ − ( Pθ − Ñ )∥ F > t ∑ ς2i > 0 ,
+i =2D +1
+
+where ||.|| F is the Frobenius norm and ς i are the singular values of ( Pθτ − Ñ ) in decreasing order.
+Proof. This is a direct application of the Eckart–Young–Mirsky theorem.
+In other words, whenever the logit gradient has intrinsic rank exceeding 2D, which Proposition A.5 shows to be the typical case, no gradient descent step through a rank-D LM head
+can match it. The missing components correspond to the tail singular values of ( Pθτ − Ñ ),
+and the bound worsens as D decreases. In that sense, the LM head is a gradient bottleneck.
+A.3.1
+
+Stochastic gradient descent
+
+One might hope that stochastic gradient descent (SGD) mitigates this issue: mini-batches see
+only a subset of contexts, so the effective Ñ B within a batch could in principle have lower
+rank, relaxing the bottleneck. This is not the case though. The high-rank structure of the
+logit gradient persists in the SGD setting, particularly as the model approaches convergence.
+Notation. Consider a batch B ∈ P ([1, S]), where we recall that S is the number of sequences in our observed dataset X, and P is the power set operator. This batch contains
+contexts CB ∈ P (C).
+We extract all batch-level objects that are relevant to the mini-batch optimization problem.
+Let N B and Ñ B be the in-batch context-token count matrix and its row-normalized version,
+and ( Pθτ )B the matrix extracted from Pθτ by retaining rows corresponding to contexts in CB .
+Proposition A.7 (Proof in Appendix B.3). Let CB u be the set of contexts c that:
+• have a unique and distinct next token xc in the batch B while having several observed next
+tokens in the dataset X;
+• are such that ( Ñcxc′ )c,c′ ∈C u is analogous to the adjacency matrix of a connected graph.
+B
+
+There exists ε B > 0 such that if
+max ||( Pθτ )c − Ñc ||∞ < ε B
+
+c∈CB u
+
+then
+
+(9)
+
+rank(( Pθτ )B − Ñ B ) ≥ D B ( N ) := min(|CB u |, V − 1) .
+
+Proposition A.7 indicates that when the model predictions Pθτ get closer to the empirical data
+distribution Ñ, the first-order optimal logit update direction for batch B is high-rank and the
+actual logits update is therefore suboptimal, by the same mechanism as in Proposition A.6.
+Informally, the in-batch empirical probability ÑcB is likely to be sparse even in contexts c
+where the global empirical probability Ñc is dense. However, ( Pθτ )c is not batch-dependent,
+so when ( Pθτ )c globally converges towards Ñ, it is still compared to a sparse ÑcB at batch
+level. We can thus use similar arguments to Proposition A.5 to conclude about the rank of
+the logit gradient.
+16
+
+Published as a conference paper at COLM 2026
+
+Corollary A.8. We assume that the model’s parameters θ are such that
+
+∀B , |CBu | ≥ V − 1 .
+Then, we have:
+v
+u V −1
+u
+τ
+τ
+B
+||∆B θ − (( Pθ )B − Ñ )|| F > t ∑ ς2i > 0 ,
+i =2D +1
+
+where ς i are the singular values of ( Pθτ )B − Ñ B in decreasing order.
+Taken together, Proposition A.7 and Proposition A.8 show that the gradient bottleneck is not
+an artifact of full-batch training: near convergence, even mini-batch gradients are high-rank,
+and the rank-D LM head remains a fundamental obstacle.
+The weakness of the connectivity condition in Proposition A.7 is justified for natural language because special and frequent tokens should often have non-null probability and thus
+behave similarly to high-degree vertices. Many next-token probability distributions should
+also have relatively high entropy and increase connectivity. We provide empirical elements
+to back these arguments in Appendix C. In practice, for batches containing 105 − 107 tokens,
+the number of positive-entropy contexts that appear only once should not be greatly inferior
+to V.
+Alternative LM Heads One might also wonder whether replacing the standard softmax
+with a more expressive output layer, as proposed in past work to address the expressivity bottleneck, resolves the optimization issue as well. We show that it does not. Past
+work (Yang et al., 2018; 2019; Ganea et al., 2019) has proposed alternatives to the softmax
+layer to improve the expressivity of models in terms of output probabilities. These alternatives break down the LM head into several components before recombining outputs, which
+theoretically boosts the maximum rank of the output log-probabilities. However, the proposed alternatives theoretically fail to address the softmax bottleneck from the optimization
+perspective. Indeed, if we consider any mapping gθ ( Hθ ) = Lθ , then
+
+∇ H L(θ τ , X ) = diag( f )( Pθτ − Ñ ) Jg ( Hθ ) ,
+
+(10)
+
+where the Jacobian Jg ( Hθ ) is rank D at most. The optimization process is thus limited –
+in the first-order – by the same effect we described in the softmax case, regardless of the
+specific choice of g.
+Nevertheless, even though Hθ never benefits from a complete view of the loss gradient in the
+logits, some functions g may provide less lossy compression through Jg , potentially through
+pre-conditioning or regularization. Such alternatives would not target full expressivity, but
+rather aim to preserve gradient flow through LM heads. We leave the exploration of such
+methods for future work.
+Empirical Validation of the Theory The theoretical results above hint to the fact that logit
+gradients are near full-rank in practice. We verify this directly: we estimate the empirical
+ranks of the logits’ gradients of the Pythia models (Biderman et al., 2023) in Figure 7a, by
+measuring them on data taken from the Pile (Gao et al., 2020). We obtain their empirical
+ranks by counting non-null (>1e-6) diagonal R values in their QR decomposition.
+We also study the relevance of the bounds in Propositions A.6 and A.8. In Figure 7b, we
+measure the number of SVD components required to approximate the logit gradient as
+the tolerated approximation error increases, for various batch sizes. Although 70% of the
+gradient can be expressed with less than 1,000 components, almost exact approximation (up
+to 99.9%) requires an increasing number of components as we add tokens in the batch, with
+up to 30,000 components for our maximal batch size (500,000 tokens). This confirms that the
+singular value spectrum is genuinely broad and the theoretical bound of Proposition A.6 is
+non-vacuous.
+17
+
+Published as a conference paper at COLM 2026
+
+30000
+
+5
+
+0
+000
+
+Error tolerance
+
+7 × 10 1
+
+10000
+
+6 × 10 1
+
+5000
+0
+
+000 000 000 000 000
+100 150 200 250 300
+
+5 × 10 1
+
+0
+
+0
+
+15000
+
+Number of tokens in batch
+
+Number of tokens in batch
+
+(a) Empirical rank across Pythia models
+
+50
+00
+00
+
+0
+
+8 × 10 1
+
+40
+00
+00
+
+10000
+
+20000
+
+30
+00
+00
+
+20000
+
+9 × 10 1
+
+20
+00
+00
+
+Model size
+70M
+160M
+410M
+1B
+2.8B
+6.9B
+Vocab size
+Batch size (tokens)
+
+30000
+
+25000
+
+10
+00
+00
+
+40000
+
+Number of SVD components
+
+Rank of logits gradient
+
+50000
+
+(b) Effective rank analysis (Pythia-1B)
+
+Figure 7: Empirical and effective rank of the logit gradient ∇ L L as a function of batch size.
+(a) Empirical rank across Pythia model sizes, measured on the Pile (Gao et al., 2020) via QR
+decomposition. (b) Number of SVD components required to reconstruct ∇ L L up to a given
+fraction of its total norm (color), for Pythia-1B.
+
+B
+
+Proofs
+
+B.1
+
+Proposition A.4
+
+Proof. If D = 2, we can pick rows of W as distinct points on the unit circle. We then set:
+Hi = αi Warg max( Ñi )
+with αi ≥ 0. We clearly have:
+(
+limαi →0 σ ( Hi W ⊤ )i,arg max( Ñi ) = V1
+limαi →+∞ σ ( Hi W ⊤ )i,arg max( Ñi ) = 1
+By definition, Ñi,arg max( Ñi ) ∈ [ V1 , 1]. Hence, by continuity of the softmax function, for all
+i ∈ [1, C ] and ε > 0, there exists αi that satisfies Equation (6).
+For D > 2, we can work on the first two dimensions of H and W and zero-out all other
+entries to reach the same conclusion.
+B.2
+
+Proposition A.5
+
+Proof. We introduce Pu and Ñ u , where we extract rows that correspond to C u from P and Ñ.
+As Pij ∈]0, 1[, we have:
+
+< 0 if j = ws,t
+u
+u
+( P − Ñ )ij
+> 0 else.
+We also note that
+
+∑( Pu − Ñ u )ij = ∑( P − Ñ )ij = 1 − 1 = 0
+j
+
+j
+
+Let us now have Puu and Ñ uu by extracting columns from Pu and Ñ u that correspond to
+C uu . We thus notice that Ñ uu corresponds to the identity I|C uu | up to a permutation of rows.
+We thus rearrange the rows of Puu and Ñ uu so that Ñ uu = I|C uu | without loss of generality.
+This implies that
+
+< 0 if i = j
+( Puu − Ñ uu )ij
+> 0 else.
+As we only removed columns where coefficients of ( Pu − Ñ u ) were positive, we also have
+
+< 0 if |C uu | < V
+uu
+uu
+∑( P − Ñ )ij = 0 if |C uu | = V
+j
+18
+
+Published as a conference paper at COLM 2026
+
+50000
+
+Batch tokens
+
+45000
+
+8
+
+Unique tokens
+
+Unique contexts (M)
+
+10
+
+6
+4
+2
+0
+
+40000
+35000
+30000
+25000
+20000
+15000
+
+0
+
+2
+
+4
+
+6
+
+Batch tokens (M)
+
+8
+
+10
+
+Vocabulary size
+0
+
+(a) Unique contexts count
+
+2
+
+4
+
+6
+
+Batch tokens (M)
+
+8
+
+10
+
+(b) Unique tokens count
+
+Figure 8: Unique tokens/contexts count as batch size increases. We use the SmolLM2
+tokenizer on Fineweb documents.
+If |C uu | = V, then ( Puu − Ñ uu ) is a square matrix without null coefficients, whose rows sum
+to 0, and where only diagonal terms are negative. It is thus analogous to the Laplacian of a
+fully connected graph with V vertices, and has rank V − 1. Else, then ( Puu − Ñ uu ) is strictly
+diagonally dominant, and is full-rank by Gershgorin’s circle theorem. As ( Puu − Ñ uu ) is a
+submatrix of ( P − Ñ ), we have
+rank( P − Ñ ) ≥ rank( Puu − Ñ uu ) = min(|C uu |, V − 1)
+
+B.3
+
+Proposition A.7
+
+Proof. By the definition of CBu , each context has a unique and distinct next token in batch
+B while having multiple possible next tokens in dataset X. Under condition (9) with
+sufficiently small ε B , the submatrix of ( Pθτ − Ñ B ) corresponding to rows CBu preserves the
+sign pattern of ( Ñ − Ñ B ) on these rows.
+Following the construction in Proposition A.5, we extract rows from CBu and columns
+corresponding to the distinct unique batch tokens. Since these tokens are distinct by
+assumption, we obtain a square submatrix of size |CBu | × |CBu |.
+If |CBu | = V, the connectivity assumption ensures this submatrix is analogous to the Laplacian of a connected graph, yielding rank V − 1.
+If |CBu | < V, the same argument as in the proof of Proposition A.5 establishes strict diagonal
+dominance, hence full rank |CBu | by Gershgorin’s circle theorem.
+Therefore rank( Pθτ − Ñ B ) ≥ min(|CBu |, V − 1).
+
+C
+
+Empirical Justifications for Assumptions
+
+This section reports basic experiments that help justify the assumptions made in Proposition A.5 and Proposition A.7 for natural language data.
+In Figure 8, we compute basic statistics about unique tokens and contexts in batches of
+Fineweb documents. The results indicate that nearly all observed contexts are unique, and
+that most tokens appear at least once for batches of usual sizes (up to a few million tokens).
+This suggests that the bound in Proposition A.5 should take high values, as unique contexts
+made of tokens spanning most of the vocabulary lead to bigger C uu sets.
+In Figure 9, we measure the next-token entropy distribution for Llama-3.1-8B on Fineweb,
+as a proxy of Ñ. These results indicate that this distribution has relatively scattered support,
+with a non-negligible number of contexts resulting in entropy levels > 5. Following the
+19
+
+Published as a conference paper at COLM 2026
+
+connection made in Proposition A.7 between Ñ and adjacency matrices, these contexts are
+likely to act as highly connected vertices, boosting the connectivity of the underlying graph.
+
+1.4
+
+Density
+
+1.2
+1.0
+0.8
+0.6
+0.4
+0.2
+0.0
+
+0
+
+2
+
+4
+
+6
+
+Next-token Entropy
+
+8
+
+Figure 9: Next-token entropy distribution for Llama-3.1-8B on Fineweb documents.
+
+D
+
+Analysis of the Gradient Compression
+
+In Figure 10, we report additional results for the experiment led in Section 3.3 for Llama3.1-8B and OLMo2-32B. We reach similar conclusions as for Llama-3.1-70B, namely that
+the main components of the gradients are smoothened by compression, and the tail of
+coefficients is noisier after projection.
+
+20
+
+Published as a conference paper at COLM 2026
+
+0.50
+
+Logit gradient
+Projected logit gradient
+
+0.25
+0.25
+
+Value
+
+Value
+
+0.00
+0.50
+0.75
+1.00
+1.25
+
+0
+
+1
+
+2
+
+3
+
+4
+
+Rank of coefficient (logit gradient)
+
+5
+
+0.06
+0.05
+0.04
+0.03
+0.02
+0.01
+0.00
+0.01
+0.02
+
+(a) Llama-3.1-8B
+
+0.50
+
+0.25
+
+Value
+
+Value
+
+0.00
+0.50
+0.75
+1.00
+0
+
+1
+
+2
+
+3
+
+10
+
+20
+
+30
+
+40
+
+50
+
+60
+
+70
+
+80
+
+Rank of coefficient (logit gradient)
+
+90
+
+(b) Llama-3.1-8B (continued)
+
+Logit gradient
+Projected logit gradient
+
+0.25
+
+Logit gradient
+Projected logit gradient
+
+4
+
+Rank of coefficient (logit gradient)
+
+5
+
+(c) OLMo2-32B
+
+0.05
+0.04
+0.03
+0.02
+0.01
+0.00
+0.01
+0.02
+
+Logit gradient
+Projected logit gradient
+
+10
+
+20
+
+30
+
+40
+
+50
+
+60
+
+70
+
+80
+
+Rank of coefficient (logit gradient)
+
+90
+
+(d) OLMo2-32B (continued)
+
+Figure 10: Average full and projected logits gradient coefficients, sorted by absolute values
+of the full gradient. The gradients are taken for Llama-3.1-8B and OLMo2-32B on Fineweb
+documents. The plots on the left-hand side focus on the main coefficients, while the plots
+on the right-hand side zoom in on smaller coefficients. The standard deviation is reported
+using filled areas around the curves.
+
+E
+
+Training Dynamics
+
+In Figure 11, we report the same metrics as in Figure 4 along training for OLMo-2-1B (OLMo
+et al., 2025). For each intermediate checkpoint, we compute the null space of Wθ⊤ , and we
+then measure both the fraction of projected norm and the cosine similarity between the
+original and projected gradients, using FineWeb samples. Overall, the metrics are stable
+throughout training, with two noticeable exceptions:
+• In the first few billion tokens, the compression slightly worsens to reach a plateau
+that it sustains throughout training;
+• During the midtraining phase, a slight improvement in both compression metrics
+occurs. This coincides with both a change in the training data distribution and a
+learning rate decay to 0, which makes it unclear what caused this transition.
+Even though this effect is minor, we leave further exploration for future work.
+
+F
+
+Downstream Evaluation – Detailed Results
+
+In Table 2, we provide a detailed report of zero-shot performance of our rank-constrained
+models along training. We observe that, despite some benchmarks being more prone to
+variance effects, the overall trend favors models with higher values of D. We also report a
+graphical visualization in Figure 12 to facilitate analysis.
+
+21
+
+Cosine similarity after projection
+
+% of lost gradient norm
+
+Published as a conference paper at COLM 2026
+
+99.050
+99.025
+99.000
+98.975
+98.950
+98.925
+98.900
+0
+
+500 1000 1500 2000 2500 3000 3500 4000
+
+0.146
+0.144
+0.142
+0.140
+0.138
+0.136
+0.134
+
+Training tokens (B)
+
+(a) Fraction of projected gradient norm.
+
+0
+
+500 1000 1500 2000 2500 3000 3500 4000
+
+Training tokens (B)
+
+(b) Cosine similarity after projection.
+
+Figure 11: Gradient compression metrics along training for OLMo2-1B. Standard deviation
+is reported using filled areas.
+
+D
+
+ARC-C
+
+ARC-E
+
+HellaSwag
+
+PIQA
+
+SciQ
+
+Lambada ↓
+
+Avg.
+
+Avg. (weighted)
+
+30.20
+31.80
+34.00
+33.40
+32.40
+31.80
+31.60
+32.60
+
+593.70
+186.90
+104.50
+70.99
+62.47
+56.16
+55.75
+54.39
+
+40.08
+43.46
+46.59
+47.52
+47.81
+48.29
+49.01
+48.88
+
+39.22
+41.46
+43.96
+44.93
+45.06
+46.01
+46.50
+46.49
+
+32.20
+31.20
+35.80
+32.80
+34.60
+32.40
+33.60
+35.80
+
+496.49
+162.42
+85.05
+59.74
+52.77
+45.46
+45.50
+45.23
+
+41.77
+44.85
+47.38
+48.94
+49.01
+49.47
+50.48
+50.52
+
+40.74
+43.48
+44.92
+46.49
+46.75
+47.79
+48.31
+48.67
+
+31.60
+32.20
+33.20
+32.20
+33.20
+33.60
+34.00
+34.40
+
+406.56
+129.72
+73.17
+47.94
+43.29
+38.06
+37.58
+37.27
+
+42.03
+45.18
+46.27
+49.07
+49.23
+50.37
+50.51
+50.77
+
+41.37
+43.92
+44.93
+47.17
+47.72
+48.52
+48.86
+49.41
+
+OpenBookQA
+
+5B tokens
+32
+64
+128
+256
+512
+1024
+2048
+4096
+
+23.63
+25.77
+26.96
+28.24
+27.82
+28.84
+28.84
+29.10
+
+42.21
+45.50
+51.30
+52.23
+53.41
+52.02
+55.09
+53.79
+
+33.17
+34.57
+36.31
+37.39
+37.66
+38.65
+38.64
+38.87
+
+60.88
+62.62
+64.36
+64.58
+62.68
+66.05
+66.16
+66.54
+
+50.40
+60.50
+66.60
+69.30
+72.90
+72.40
+73.70
+72.40
+8.5B tokens
+
+32
+64
+128
+256
+512
+1024
+2048
+4096
+
+26.11
+27.22
+26.54
+27.90
+27.73
+28.41
+31.40
+29.69
+
+43.43
+47.52
+52.06
+54.80
+52.95
+55.39
+55.85
+56.10
+
+34.99
+36.90
+37.63
+38.80
+39.65
+40.90
+41.09
+41.78
+
+60.72
+64.47
+64.74
+66.21
+66.21
+66.32
+66.87
+67.36
+
+53.20
+61.80
+67.50
+73.10
+72.90
+73.40
+74.10
+72.40
+
+32
+64
+128
+256
+512
+1024
+2048
+4096
+
+25.94
+28.58
+26.28
+28.75
+30.29
+29.86
+30.20
+31.06
+
+44.19
+47.52
+50.38
+54.92
+54.59
+55.77
+55.18
+56.52
+
+35.70
+37.69
+38.48
+39.81
+40.99
+41.41
+42.11
+42.64
+
+61.86
+64.09
+64.85
+67.03
+66.59
+67.79
+67.79
+68.72
+
+52.90
+61.00
+64.40
+71.70
+69.70
+73.80
+73.80
+71.30
+
+11B tokens
+
+Table 2: Benchmark scores grouped by training tokens (5B, 8.5B, 11B) and ordered by
+effective hidden dimension D. We report both weighted and unweighted averages.
+
+22
+
+2048
+1024
+512
+256
+128
+64
+9
+
+10
+
+11
+
+512
+256
+128
+64
+6
+
+7
+
+(a) ARC-Easy
+
+40
+
+1024
+512
+
+38
+
+256
+
+36
+
+128
+
+34
+
+64
+8
+
+9
+
+Training tokens (B)
+
+10
+
+32
+
+11
+
+1024
+102
+
+512
+256
+
+6 × 101
+
+128
+64
+
+4 × 101
+7
+
+1024
+
+34
+
+512
+
+33
+
+256
+
+32
+
+128
+
+31
+
+64
+
+30
+
+32
+
+9
+
+10
+
+11
+
+PIQA (acc_norm)
+
+Effective hidden dimension (D)
+
+OpenBookQA (acc_norm)
+
+35
+
+2048
+
+8
+
+10
+
+11
+
+32
+
+4096
+2048
+1024
+512
+256
+128
+64
+6
+
+7
+
+8
+
+9
+
+Training tokens (B)
+
+10
+
+11
+
+32
+
+(f) PIQA
+4096
+
+75
+
+2048
+
+70
+
+1024
+
+65
+
+512
+
+60
+
+256
+128
+
+55
+50
+
+9
+
+69
+68
+67
+66
+65
+64
+63
+62
+61
+
+(e) OpenBookQA
+
+SciQ (acc_norm)
+
+8
+
+Training tokens (B)
+
+(d) Lambada
+4096
+
+Training tokens (B)
+
+32
+
+2048
+
+(c) Hellaswag
+
+7
+
+11
+
+4096
+
+6
+
+36
+
+6
+
+10
+
+2 × 102
+
+Lambada (ppl)
+
+2048
+
+Effective hidden dimension (D)
+
+Hellaswag (acc_norm)
+
+42
+
+7
+
+9
+
+(b) ARC-Challenge
+4096
+
+6
+
+8
+
+Training tokens (B)
+
+Effective hidden dimension (D)
+
+8
+
+Training tokens (B)
+
+1024
+
+Effective hidden dimension (D)
+
+7
+
+2048
+
+Effective hidden dimension (D)
+
+6
+
+32
+
+4096
+
+31
+30
+29
+28
+27
+26
+25
+24
+
+Effective hidden dimension (D)
+
+4096
+
+ARC-Challenge (acc_norm)
+
+56
+54
+52
+50
+48
+46
+44
+42
+
+Effective hidden dimension (D)
+
+ARC-Easy (acc_norm)
+
+Published as a conference paper at COLM 2026
+
+64
+6
+
+7
+
+8
+
+9
+
+Training tokens (B)
+
+10
+
+11
+
+32
+
+(g) SciQ
+
+Figure 12: Downstream scores evolution along training for different benchmarks.
+
+23
+
+Published as a conference paper at COLM 2026
+
+G
+
+Experimental setups
+
+G.1
+
+SpamLang Experiments
+
+We report hyperparameters for SpamLang experiments in Table 3. Additionally, our initial
+experimentations on the impact of weight decay on the training dynamics showed minimal
+impact. We ran experiments for D = 32, 768 using a learning rate of 1e-4, and obtain final
+losses within the [0.2, 0.4] range.
+Hyperparameter
+
+Value
+
+Num. Layers
+Head Dimension
+Num. Attention Heads
+Num. KV Heads
+Hidden size
+Intermediate size
+
+30
+64
+9
+3
+576
+1536
+
+Precision
+Mixed (bfloat16)
+Sequence Length
+64
+Batch Size
+128
+Total Training Steps
+5000
+Warmup Steps
+500
+Weight Decay
+0.01
+Optimizer
+AdamW
+Adam β 1 , β 2
+(0.9, 0.95)
+Adam ϵ
+1 × 10−8
+Learning Rate Schedule Cosine Decay
+Gradient Clipping
+1.0
+Table 3: Training hyperparameters used for the SpamLang experiment. Experiments were
+run on single A6000 NVIDIA GPUs.
+
+2.0e-03
+
+10
+
+1.0e-03
+
+8
+
+1.0e-03
+
+8
+
+5.0e-04
+
+6
+
+2.5e-04
+
+4
+
+1.0e-04
+
+2
+
+6
+
+2.5e-04
+
+4
+
+1.0e-04
+
+2
+
+(a) Tied embeddings
+
+72
+10
+
+6
+
+Vocabulary size
+
+13
+
+8
+
+53
+65
+
+4
+
+76
+
+38
+
+32
+
+16
+
+92
+
+24
+10
+
+81
+
+72
+10
+
+6
+
+Vocabulary size
+
+13
+
+8
+
+53
+
+76
+
+65
+
+4
+38
+
+32
+
+16
+
+81
+
+10
+
+92
+
+5.0e-05
+
+24
+
+5.0e-05
+
+5.0e-04
+
+Final validation loss
+
+10
+
+Learning rate
+
+2.0e-03
+
+Final validation loss
+
+Learning rate
+
+Additionally, we provide a side-by-side comparison of our learning rate and vocabulary
+size sweeps in Figure 13.
+
+(b) Untied embeddings
+
+Figure 13: Final validation loss for 106M (non-embedding) parameter Transformer models
+trained on the SpamLang synthetic language for various vocabulary sizes and learning rates.
+We report untied and tied embedding setups, and observe no strong effect from this hyperparameter choice. The hidden dimension is set to 576 for all models.
+G.2
+
+Pretraining Experiments
+
+We report hyperparameters for our pretraining experiments in Table 4. We perform the
+decay phase of the WSD schedule at 3 intermediate steps:
+• After 80,000 steps, where we decay for 5000 steps;
+24
+
+Published as a conference paper at COLM 2026
+
+• After 120,000 steps, where we decay for 10000 steps;
+• After 170,000 steps, where we decay for 10000 steps.
+We adjust the decay length to remain within a 5-10% ratio of the total training steps. For
+every model, the decay phase is performed on the same data as the stable phase. We observe
+considerable performance gains during the decay phase, as reported in Hu et al. (2024).
+Hyperparameter
+
+Value
+
+Num. Layers
+Head Dimension
+Num. Attention Heads
+Hidden size
+Intermediate size
+Weight Tying
+
+6
+128
+32
+4096
+16,384
+No
+
+Precision
+Mixed (bfloat16)
+Sequence Length
+512
+Train Batch Size
+128
+Total Training Steps
+170,000
+Learning Rate
+3 × 10−4
+Warmup Steps
+2000
+Cooldown Steps
+10,000
+Weight Decay
+0.1
+Optimizer
+AdamW
+Adam β 1 , β 2
+(0.9, 0.95)
+Adam ϵ
+1 × 10−8
+LR Schedule
+Warm-up Stable Decay (WSD)
+Decay Type
+Cosine (5-10%)
+Gradient Clipping
+1.0
+Table 4: Training hyperparameters used for the pretraining experiments with constrained
+heads. Experiments were run on B200 GPUs, totaling ∼760 hours.
+
+H
+
+Gradient Compression Example
+
+In Figures 14 to 16, we display the strongest coefficients (in absolute value) of the gradients
+projected on the null space of the LM head for target tokens “Wayne”, “May” and “1907” in
+the sentence “John Wayne was born on May 26th, 1907.”. We also report the logit gradient
+coefficients as a comparison point. The models are taken from the GPT-2 suite (Radford
+et al., 2019).
+
+25
+
+gradient value (symlog)
+
+Published as a conference paper at COLM 2026
+
+100
+10 1
+10 2
+10 34
+10
+10 5
+10 67
+10
+10 8
+10 07
+10 65
+10
+10 4
+10 3
+10 21
+10
+100
+
+original gradient
+projected gradient
+
+ne Way
+Way
+
+.
+
+, xual ney ane lenn roe
+K G Mon
+Roo
+
+; son rren WAY ison yn
+W
+Ed
+Gray Wa
+
+gradient value (symlog)
+
+(a) GPT2-Small
+
+100
+10 12
+10 3
+10 4
+10 5
+10 6
+10 7
+10 8
+10 9
+10 09
+10
+10 87
+10 6
+10 5
+10 4
+10 3
+10 2
+10 1
+10 0
+10
+
+original gradient
+projected gradient
+
+ne Way etroit WAY etroit rkham Robin Robin Chak Shay wayne Bruce Wee higan Howe
+D
+D A
+Way
+Mic
+
+gradient value (symlog)
+
+(b) GPT2-Medium
+
+100
+10 12
+10 3
+10 4
+10 5
+10 6
+10 7
+10 8
+10 08
+10
+10 76
+10 5
+10 4
+10 3
+10 2
+10 1
+10 0
+10
+
+original gradient
+projected gradient
+
+ne Way wayne WAY Wee etroit etroit Glenn Way rkham Troy WAY erling
+D
+D
+Way
+A
+St
+
+IME Gord
+
+gradient value (symlog)
+
+(c) GPT2-Large
+
+100
+10 1
+10 2
+10 3
+10 4
+10 5
+10 6
+10 7
+10 07
+10 6
+10 5
+10 4
+10 3
+10 2
+10 1
+100
+
+original gradient
+projected gradient
+
+ne Way WAY wayne Wee etroit etroit ooney otham Bruce Way atman Kent higan Cub
+D R G
+D
+Way
+B
+Mic
+(d) GPT2-XL
+
+Figure 14: Most important gradient coefficients ranked by post-projection highest absolute
+values (normalized). The sentence is “John Wayne was born on May 26th, 1907.”, where the
+target token for this specific gradient is bolded.
+26
+
+gradient value (symlog)
+
+Published as a conference paper at COLM 2026
+
+100
+10 12
+10 3
+10 4
+10 5
+10 6
+10 7
+10 8
+10 9
+10
+1010 1009
+10 87
+10 6
+10 5
+10 4
+10 3
+10 2
+10 1
+10 0
+10
+
+original gradient
+projected gradient
+
+t
+t
+May May MAY may Can Mus may MayaCanno
+
+Jun Has
+
+Apr Must Can CAN
+
+gradient value (symlog)
+
+(a) GPT2-Small
+
+100
+10 12
+10 3
+10 4
+10 5
+10 6
+10 7
+10 8
+10 08
+10
+10 76
+10 5
+10 4
+10 3
+10 2
+10 1
+10 0
+10
+
+original gradient
+projected gradient
+
+May May MAY may may Might Maya
+
+Apr Must Shall Can might
+
+Apr
+
+Jun Mayo
+
+gradient value (symlog)
+
+(b) GPT2-Medium
+
+100
+10 12
+10 3
+10 4
+10 5
+10 6
+10 7
+10 8
+10 9
+10 100
+1010
+9
+10 87
+10 6
+10 5
+10 4
+10 3
+10 2
+10 1
+10 0
+10
+
+original gradient
+projected gradient
+
+May May MAY may may Mayo Maya ayhem Might
+M
+
+Apr
+
+Jun
+
+Apr
+
+Jun Must might
+
+gradient value (symlog)
+
+(c) GPT2-Large
+
+100
+10 1
+10 2
+10 3
+10 4
+10 5
+10 6
+10 78
+10
+10 07
+10 6
+10 5
+10 4
+10 3
+10 2
+10 1
+100
+
+original gradient
+projected gradient
+
+May May MAY may may Mayo Might
+
+Apr June Maya
+
+Apr April Must
+
+Jun June
+
+(d) GPT2-XL
+
+Figure 15: Most important gradient coefficients ranked by post-projection highest absolute
+values (normalized). The sentence is John Wayne was born on May 26th, 1907., where the
+target token for this specific gradient is bolded.
+27
+
+Published as a conference paper at COLM 2026
+
+gradient value (symlog)
+
+100
+
+original gradient
+projected gradient
+
+10 1
+10 2
+10 3
+0
+10 3
+10 2
+10 1
+100
+
+1907 1906 1908 1909 1905 1904 1903 1899 1912 1897 1902 1911 1910 1913 1901
+
+gradient value (symlog)
+
+(a) GPT2-Small
+
+100
+10 1
+10 2
+10 3
+10 4
+10 5
+10 6
+10 7
+10 07
+10 6
+10 5
+10 4
+10 3
+10 2
+10 1
+100
+
+original gradient
+projected gradient
+
+1907 1906 1908 1909 1905 1903 1899 1897 1904 1913 1893 1910 1898 1895
+
+07
+
+gradient value (symlog)
+
+(b) GPT2-Medium
+
+100
+10 12
+10 3
+10 4
+10 5
+10 6
+10 7
+10 8
+10 9
+10 10
+10 10
+11
+10
+10 09
+10 8
+10 7
+10 6
+10 5
+10 4
+10 3
+10 2
+10 1
+10 0
+10
+
+original gradient
+projected gradient
+
+ll
+y
+1907 1906 1908 1909 1905 1904 1899 che 1903 metr amon 2007
+
+07 607 iewer
+Rev
+
+gradient value (symlog)
+
+(c) GPT2-Large
+
+100
+10 12
+10 3
+10 4
+10 5
+10 6
+10 7
+10 8
+10 9
+10 10
+10
+10 1009
+10 8
+10 7
+10 6
+10 5
+10 4
+10 3
+10 2
+10 1
+10 0
+10
+
+original gradient
+projected gradient
+
+1907 1906 1908 1905 1904 1903
+
+07 1909
+
+07 1902 1899 307 1901 tinued izon
+Con
+
+(d) GPT2-XL
+
+Figure 16: Most important gradient coefficients ranked by post-projection highest absolute
+values (normalized). The sentence is John Wayne was born on May 26th, 1907., where the
+target token for this specific gradient is bolded.
+28
+
+Published as a conference paper at COLM 2026
+
+Figures 14 to 16 show very distinct patterns that let us better understand how the bottleneck
+affects the shape of the training feedback provided to the backbone. Overall, we observe
+that in all cases, the projected gradient is poorly aligned with the original gradient. Even
+though the strongest coefficient always coincides with the observed ground-truth token, we
+notice a clear distortion of the signal for the rest of the tokens. We do not observe strong
+high-level differences across model sizes for these specific examples.
+In Figure 14, where “Wayne” is the target token coming after “John”, we notice that tokens
+that are differently related to the form “Wayne” are associated to a non-negligible negative
+projected gradient coefficient. Notably, part of the training feedback is reinforcing tokens like
+“Rooney” (as in the football player Wayne Rooney), “Bruce”/“Robin”/“Arkham” (as in the
+Batman comics), or “Detroit”/“Michigan” (Wayne is a suburb of Detroit, Michigan (United
+States)). Across all model sizes, we also notice that subtokens and/or script variants of
+“Wayne” carry almost as much gradient as the target token, which is reminiscent of Finlayson
+et al. (2024).
+In Figure 15, where “May” is the target token coming after “John Wayne was born on”, we
+notice a similar effect, where gradient coefficients are scattered across typographical variants
+of “May”, and other months which would be semantically valid in this context. We also
+notice that tokens that are semantically close to the verb “May”, such as “Shall”, “Can”,
+“Might”, or “Must”, are reinforced. Finally, tokens that are only lexically close to “May”,
+such as “Mayhem” or “Maya”, also absorb part of the gradient.
+In Figure 16, where “1907” is the target token coming after “John Wayne was born on May
+26th,”, we observe that the tokens with the highest gradient values besides “1907” correspond to other years that are close to 1907. We also observe that some tokens that seem
+unrelated to 1907 appear in the top values, such as “metry”, “amon”, or “Continued”.
+In conclusion, the weight of the top component of the original gradient is transferred to
+tokens that are generally related to the target token. However, this entanglement of the
+training signal is not very meaningful as it seems to be non-contextual and mixes different
+meaning of the same word form (e.g. May → Might). It also hampers the clarity of the
+training signal: it dilutes precise feedback (e.g. 1907) into broader categories (e.g. years
+surrounding 1907) or noise (e.g. “metry”).
+
+29
+
+

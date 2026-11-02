@@ -1,0 +1,17 @@
+{
+  "topic": "Tokenizer training, its caveats, and fitting the tokenizer to LLM geometry and parameter count",
+  "questions": [
+    "How are subword tokenizers trained (BPE/Unigram, pre-tokenization, corpus) and what caveats are documented (under-trained/glitch tokens, whitespace/digits, domain mismatch)?",
+    "How does optimal vocabulary size scale with model parameters, compute and data, including data-constrained multi-epoch regimes?",
+    "How should the tokenizer be fitted to model geometry: embedding parameter share, tied embeddings, depth/width, output softmax cost, sequence length — especially under 200M params?",
+    "Is compression (chars/token, fertility) a valid proxy for downstream quality, especially on code/formal languages?",
+    "Q5 (round 3): At 50-100M params with a ~2k vocabulary, what is measured: quality vs larger V, sequence-length/attention cost, depth and width requirements (softmax/rank bottleneck), and interaction with masked/denoising objectives and span length?",
+    "Q6 (round 3): Which tokenization rules matter for formal/structured code (Lean, lambda terms, S-expressions, de Bruijn-indexed terms): atomic constants vs subword splitting, grammar/AST-aligned tokens, number/index tokenization, variable representation?",
+    "Q7 (round 3): When tokens are actions over a toolbox (tactics, constants, premises, pointers), how should the action vocabulary be built: library learning / abstraction discovery as vocabulary, BPE over actions or subtrees, set-valued contexts?",
+    "Q8 (round 3): Does training on minimised or normalised code (anonymised/minified identifiers, canonicalised terms, shortest/minimised proofs) help or hurt models?"
+  ],
+  "created": "2026-09-25",
+  "inclusion": "Empirical or theoretical work on subword tokenizer construction, vocabulary size, tokenizer-model interaction, tokenizer evaluation; LMs of any size; code/math domains welcome",
+  "exclusion": "Non-text modality tokenizers unless about vocab-size scaling; pure morphology without LM evaluation; tokenizer-free models that do not compare to subword",
+  "rounds_note": "Round 3 added 2026-09-25 at the maintainer's request: tiny-vocab (~2k) 50-100M regime, de Bruijn/constant Lean tokenization, action vocabulary, minimised code."
+}

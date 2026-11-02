@@ -1,0 +1,1599 @@
+Greed is All You Need: An Evaluation of Tokenizer Inference Methods
+Omri Uzanβ
+
+Craig W. Schmidtκ
+
+β
+
+µ
+
+arXiv:2403.01289v2 [cs.CL] 31 May 2024
+
+While subword tokenizers such as BPE and
+WordPiece are typically used to build vocabularies for NLP models, the method of decoding text into a sequence of tokens from
+these vocabularies is often left unspecified, or
+ill-suited to the method in which they were
+constructed. We provide a controlled analysis
+of seven tokenizer inference methods across
+four different algorithms and three vocabulary
+sizes, performed on a novel intrinsic evaluation suite we curated for English, combining
+measures rooted in morphology, cognition, and
+information theory. We show that for the most
+commonly used tokenizers, greedy inference
+performs surprisingly well; and that SaGe, a
+recently-introduced contextually-informed tokenizer, outperforms all others on morphological
+alignment.
+
+Introduction
+
+Modern NLP systems, including large language
+models (LLMs), typically involve an initial step
+of mapping raw input text into sequences of subword tokens. These tokens are selected from a
+large vocabulary of candidates that were produced
+from algorithms such as Byte-Pair Encoding (BPE;
+Sennrich et al., 2016), WordPiece (Schuster and
+Nakajima, 2012), or UnigramLM (Kudo, 2018).
+This process, which we refer to as the inference
+method of tokenization, is critical as it determines
+how all text is represented and subsequently modeled. Each inference method offers distinct mappings, and we assert that it is not well-understood
+how these methods differ in performance. Furthermore, popular implementation packages such
+as Huggingface Tokenizers,1 SentencePiece,2 and
+SubwordNMT3 often obfuscate or even restrict the
+choice of inference methods, making it unclear if
+1
+
+https://huggingface.co/docs/tokenizers
+https://pypi.org/project/sentencepiece
+3
+https://github.com/rsennrich/subword-nmt
+2
+
+Kensho Technologies
+Massachusetts Institute of Technology
+Cambridge, MA, USA
+
+{craig.schmidt, chris.tanner}@kensho.com
+
+Abstract
+
+1
+
+Yuval Pinterβ
+
+κ
+
+Department of Computer Science
+Ben-Gurion University of the Negev
+Beer Sheva, Israel
+{omriuz@post, uvp@cs}.bgu.ac.il
+
+Chris Tannerκµ
+
+Tokenizerinference mode
+
+Segmentation
+
+BPEmerges
+BPElongest prefix
+
+Ul tr am od ern
+Ultra modern
+
+UnigramLMlikelihood
+UnigramLMlongest prefix
+
+U nprecedented
+Un precedent ed
+
+SaGelongest prefix
+SaGelikelihood
+
+Inc once iva ble
+In conceiv able
+
+Table 1: Examples of words being segmented differently by various tokenizers (vocab size 32,000) using
+different inference modes on the same vocabulary. Each
+tokenizer’s default mode is provided on top.
+
+inference-time decoding is compatible with the algorithm used to learn the tokenizer’s vocabulary.
+Moreover, it is yet to be determined whether such
+a match is ideal, or even necessary.
+In Table 1 we present examples demonstrating
+how the prescribed inference methods of BPE, UnigramLM, and SaGe (Yehezkel and Pinter, 2023)
+do not necessarily provide the best segmentation
+for complex English words, even when good segments are available in the vocabulary. BPE’s outof-the-box algorithm merges the cross-morphemic
+am sequence at an early stage, preventing the consideration of ultra and modern and condemning the downstream model to work with a representation learned for the first-person present form
+of ‘to be’. UnigramLM’s ablative algorithm enabled nprecedented (which crosses morpheme
+boundaries) to remain in its final vocabulary of tokens, while SaGe’s greedy algorithm masks the
+boundaries of both the prefix In and the suffix
+able. In all cases, an alternative inference method
+provides a more morphologically-aligned segmentation over the same vocabulary.
+Previous work regarding subword tokenization
+mostly concerns developing vocabulary construction algorithms (Sennrich et al., 2016; Schuster and
+Nakajima, 2012; Kudo, 2018; Mielke et al., 2021;
+Yehezkel and Pinter, 2023), finding the optimal
+
+vocabulary size (Gowda and May, 2020; GutierrezVasques et al., 2021), building multilingual vocabularies (Liang et al., 2023), and using space positioning in the vocabulary tokens (Gow-Smith et al.,
+2022; Jacobs and Pinter, 2022). Others analyze the
+effects of vocabularies, finding intricate relations
+between algorithm or vocabulary and downstream
+performance (Bostrom and Durrett, 2020; Cognetta
+et al., 2024a), information theory (Zouhar et al.,
+2023; Cognetta et al., 2024b), cognitive plausibility (Beinborn and Pinter, 2023), impact on society (Ovalle et al., 2024), or morphological alignment (Klein and Tsarfaty, 2020; Hofmann et al.,
+2021, 2022; Gow-Smith et al., 2024; Batsuren et al.,
+2024).
+Research concerning inference methods has
+been more scarce, and includes examination of random effects on BPE merges (Provilkov et al., 2020;
+Saleva and Lignos, 2023) and application of sophisticated search algorithms (He et al., 2020). As far
+as we know, there exists no comprehensive study
+comparing inference methods across a variety of
+vocabularies and sizes using diverse metrics.
+In this work, we conduct a controlled experiment
+isolating the effects of inference methods over four
+tokenizers, introducing an evaluation suite aggregating intrinsic benchmarks from various theoretical realms.4 We find that greedy inference methods work surprisingly well for all four vocabularies across morphological and information-theoretic
+metrics. Furthermore, we demonstrate that SaGe
+yields state-of-the-art performance according to
+morphological metrics, and that inference methods
+that minimize token count perform strongest by
+cognitive metrics.
+
+2
+
+Inference Methods
+
+Let V denote a vocabulary of subword tokens and
+w denote a word (or ‘pretoken’), the output of a
+pretokenizer. We define s(V, w) := (t1 , ..., tk ) as a
+segmentation of w into k subword tokens such that
+∀i, ti ∈ V and that the concatenation of t1 , ..., tk
+results in w. We use the term segmentation to
+denote the application of an inference method on a
+text given a token vocabulary, as well as its result.
+Current widely-employed tokenization schedules couple together the tokenizer vocabulary with
+the inference method. However, we advocate for
+decoupling them, as they are independent pro4
+
+We release our code and data at https://github.com/
+MeLeLBGU/tokenizers_intrinsic_benchmark.
+
+cesses. Specifically, given a fixed token vocabulary
+produced from pre-training data, one could subsequently use any applicable inference method for
+the task at hand. Thus, in our experiments, we
+use various intrinsic metrics to analyze the impact
+and performance of the several classes of inference
+methods:
+Greedy inference methods only consider and
+produce one token at each step. We test three
+greedy approaches: Longest prefix, which WordPiece uses by default (Wu et al., 2016), selects
+the longest token in V that is a prefix of w, and
+then continues to iteratively segment the remaining text. Longest suffix selects the longest token
+that is a suffix of w and continues iteratively (Jacobs and Pinter, 2022; Bauwens, 2023). Since
+this strategy diverges from English Morphology,
+we consider it an intriguing baseline for assessing
+the impact of linguistic structure on the inference
+method. Longest token selects the longest token
+that is contained in w, adds it to the generated
+segmentation, and then iteratively segments each
+remaining character sequence. This was proposed
+by Hofmann et al. (2022) to approximate words
+by their k longest tokens. They showed that it preserves morphological structure of words and leads
+to performance gains on some downstream tasks.
+Merge rules-based inference methods begin
+with a word’s character sequence and iteratively
+apply token-forming merge rules learnt by the tokenizer at the vocabulary creation phase, until none
+can be applied. This is BPE’s default inference
+mode.5 In our experiments we test two variants for
+BPE: The deterministic merge strategy recursively
+applies the first applicable BPE merge rule by its
+order in the trained merge list. Dropout (Provilkov
+et al., 2020) applies each valid merge rule with
+probability p, leading to a regularization effect
+where rare tokens surface more often and their embeddings can be better trained. It has been shown
+to improve machine translation performance.
+Likelihood-based inference methods use individual likelihood values assigned to tokens in order
+to find a segmentation for w where the total likelihood is maximized (Kudo, 2018; He et al., 2020).
+Default uses likelihood values learned during vocabulary construction and considers the likelihood
+5
+While ostensibly also compatible with WordPiece, we
+found no implementation of the model that provides an ordered
+list of its merges.
+
+Resource
+
+Type
+
+LADEC
+MorphoLex
+MorphyNet
+DagoBert
+UniMorph
+UnBlend
+CompoundPiece
+Cognitive data
+tokenization-scorer
+
+Morphological
+Morphological
+Morphological
+Morphological
+Morphological
+Morphological
+Morphological
+Cognitive
+Information Theory
+
+Size
+7,804
+12,029
+219,410
+279,443
+143,454
+312
+22,896
+55,867
+—
+
+Reference
+
+License
+
+Gagné et al. (2019)
+Sánchez-Gutiérrez et al. (2018)
+Batsuren et al. (2021)
+Hofmann et al. (2020)
+Batsuren et al. (2022)
+Pinter et al. (2020)
+Minixhofer et al. (2023)
+Beinborn and Pinter (2023)
+Zouhar et al. (2023)
+
+CC BY-NC 4.0 DEED
+CC BY-NC-SA 4.0 DEED
+CC BY-SA 3.0 DEED
+Not specified—citation based
+CC BY 4.0 DEED
+GPL-3.0
+Not specified—citation based
+MIT
+Not specified—citation based
+
+Table 2: Size, Reference and License details of the resources in our benchmark.
+
+of a segmentation to be the product of individual likelihoods (from which UnigramLM gets its
+name). Least tokens assigns a constant likelihood
+value to all tokens, effectively selecting a segmentation where the number of tokens is minimized.
+While not suggested so far as a standalone inference method, this obecjtive is proposed for both
+vocabulary training and inference in the PathPiece
+algorithm (Schmidt et al., 2024).
+
+3
+
+Intrinsic Benchmark
+
+Some analyses of tokenizers rely on training language models or translation models and evaluating
+their performance on downstream tasks. Using
+this process to isolate effects of tokenization hyperparameters, such as inference method, is both
+time- and resource-consuming, as well as unstable
+due to the introduction of multiple sources of randomness throughout the LM/TM pre-training and
+fine-tuning phases. Few measures have been introduced that are intrinsic to vocabularies and their
+direct application to corpora, and fewer still avoid
+conflating the measures with the objectives used
+in the vocabulary construction process itself. As
+a result, the body of work focused on improving
+tokenization schemes is still relatively small.
+We create and release a benchmark made to intrinsically evaluate subword tokenizers. We collected word-level datasets and information measures which have been shown, or hypothesized, to
+correlate with the performance of language models on various downstream tasks. Details on these
+resources are provided in Table 2. At present, the
+benchmark is focused on the English language, although corresponding datasets exist for others as
+well.
+Morphological alignment It is commonly assumed that, for a given tokenizer, alignment of
+word segments to morphological gold-standard segmentations is a predictor of the ability of a language
+
+model that uses the given tokenizer to represent
+words, especially ‘complex’ ones that are made up
+of several roots or contain multiple morphological
+affixes (Schick and Schütze, 2019; Nayak et al.,
+2020; Hofmann et al., 2021; Gow-Smith et al.,
+2022). We follow Gow-Smith et al. (2022) and evaluate our tokenizers’s alignment with morphological
+annotations found in LADEC (Gagné et al., 2019),
+MorphoLex (Sánchez-Gutiérrez et al., 2018), MorphyNet (Batsuren et al., 2021), and DagoBert (Hofmann et al., 2020). We augment these datasets
+with morpheme segmentation data (Batsuren et al.,
+2022), novel blend structure detection data (Pinter
+et al., 2020), and compound separation data (Minixhofer et al., 2023). The number of words in each
+resource can be found in Table 2. We compare
+the segmentations generated by the tokenizers with
+each inference method to gold-standard morphological segmentations using the metric introduced
+by Creutz and Linden (2004), and report the macroaveraged F1 score over the different resources.
+Cognitive Plausibility We use the benchmark
+and data from Beinborn and Pinter (2023) to measure the correlation of a tokenizer’s output with
+the response time and accuracy of human participants in a lexical decision task, predicated on the
+hypothesis that a good tokenizer struggles with
+character sequences that humans find difficult, and
+vice versa. We report the average of the absolute
+value correlation scores across the four linguistic
+setups (word/nonword × accuracy/response time).
+Tokens distribution statistics We report the
+Rényi efficiency of different segmentations across
+a corpus (Zouhar et al., 2023). This measure penalizes token distributions dominated by either very
+high- and/or very low-frequency tokens, and was
+shown to correlate strongly with BLEU scores
+for machine translation systems trained on the respective tokenizers. Recent work (Cognetta et al.,
+
+Vocab
+
+Inference
+method
+
+Morphological
+alignment
+
+Cognitive
+plausibility
+
+Rényi
+efficiency
+
+Tokens
+per word
+
+Decoding
+diff
+
+BPE
+
+longest prefix
+longest suffix
+longest token
+least tokens
+det. merges
+dropout merge
+
+.8584
+.6467
+.8738
+.7544
+.6309
+.6081
+
+.3266
+.3170
+.3302
+.3321
+.3355
+.2925
+
+.4482
+.4482
+.4474
+.4476
+.4482
+.4537
+
+1.4273
+1.4286
+1.4261
+1.4237
+1.4308
+1.5793
+
+.0502
+.0417
+.0484
+.0382
+—
+.1313
+
+WordPiece
+
+longest prefix
+longest suffix
+longest token
+least tokens
+
+.8488
+.6288
+.8466
+.7342
+
+.3307
+.3198
+.3332
+.3306
+
+.4507
+.4502
+.4500
+.4401
+
+1.4430
+1.4435
+1.4411
+1.4319
+
+—
+.0656
+.0216
+.0682
+
+UnigramLM
+
+longest prefix
+longest suffix
+longest token
+least tokens
+likelihood
+
+.9222
+.7520
+.8845
+.8982
+.9149
+
+.2858
+.2690
+.2948
+.2953
+.2937
+
+.3400
+.2897
+.3040
+.2969
+.2919
+
+1.7577
+1.7624
+1.7353
+1.7219
+1.7314
+
+.1187
+.0516
+.0406
+.0328
+—
+
+SaGe
+
+longest prefix
+longest suffix
+longest token
+least tokens
+likelihood†
+
+.9606
+.7370
+.9236
+.9125
+.9515
+
+.2581
+.2471
+.2671
+.2674
+.2664
+
+.3217
+.2832
+.3027
+.2944
+.2937
+
+1.9445
+1.9615
+1.9236
+1.8895
+1.9156
+
+—
+.1704
+.0887
+.1318
+.1168
+
+Table 3: Intrinsic Benchmark results on a vocab size of 40k. ‘Default’ decoding algorithms (used in vocabulary
+construction) in italics. Not all methods are applicable to all tokenizers. Decoding diff presents the share of
+pretokens in the MiniPile test set that are differently tokenized using the method, compared with the default. We
+present correlation scores for performance over the various metric families in Appendix C.
+†
+For SaGe, likelihood is only based on unigram scores obtained before further vocabulary ablation.
+
+2024b) reveals a misalignment between Rényi efficiency and downstream performance in certain
+cases, reinforcing the necessity of an evaluation
+suite grounded in diverse domains and disciplines,
+as advocated in this work. We also measure the
+average number of tokens per word over a corpus,
+as a proxy for compression quality (Gallé, 2019).
+We omit the popular measure of character-length
+distribution of the tokens in the vocabulary, as it
+does not vary with segmentation strategy.
+Lastly, we report the proportion of pretokens that
+are segmented different from the default across our
+reference corpus.
+
+4
+
+Experiments
+
+We evaluate inference methods for the following
+tokenizer vocabularies: BPE, UnigramLM, WordPiece and SaGe. We use the train split of the MiniPile (Kaddour, 2023) dataset to construct the tokenizer vocabularies. We train vocabularies of sizes
+32,768, 40,960, and 49,152, using the HuggingFace
+Tokenizers library, with identical pre-tokenization,
+representing the text at byte level. UnigramLM
+and SaGe require an initial vocabulary for their
+top-down algorithms; for the former, we used the
+default implementation of one million top n-grams,
+
+while SaGe was initialized with a 262K-size UnigramLM vocabulary. This initial vocabulary also
+provided us with token likelihood scores for inference, although a more exact implementation would
+also incorporate the contextual SaGe objective.
+Token distribution statistics measurements and
+decoding diff rates were computed over the test
+split of the MiniPile dataset. We measure the Rényi
+efficiency using the tokenization-scorer package6
+with α = 2.5. For each tokenizer, all experiments
+ran within several minutes on a personal laptop
+computer, highlighting the usefulness of our benchmark as an efficient tool for in-loop hyperparamter
+tuning.
+We present the results on our benchmark for
+the 40K vocabularies in Table 3. Results for other
+sizes are presented in Appendix A. A breakdown
+of individual evaluation subsets is provided in Appendix B.
+Inference methods Within each tokenizer, we
+find that the default (‘intended’) strategy is often
+outperformed by others on some measures. We
+observe a significant difference in morphological
+alignment when using merge rules-based inference
+methods. Qualitative analysis showed the findings
+6
+
+https://github.com/zouharvi/tokenization-scorer
+
+illustrated in Table 1, where early merge rules such
+as ‘i-n’, ‘a-m’, or ‘o-n’ cross morphological boundaries. We notice a similar trend for likelihoodbased inference, where frequently-used tokens possess very high likelihood values, sometimes exceeding those of the gold-standard segments. We find
+that the least tokens strategy fares well not only on
+the token count metric, which is mostly by-design,
+but also on cognitive measures, suggesting an effect
+of human preference to minimal word segmentation. Finally, we observe that likelihood-based inference performs poorly in terms of Rényi efficieny,
+contrary to its stated purpose. Dropout, on the other
+hand, performs well on this measure, in line with
+its goal. longest suffix performs poorly across the
+board, possibly due to the suffixing nature of the
+English language, which has complementarily been
+shown to affect character-level sequential modeling (Pinter et al., 2019). Notably, all our key observations are consistent across vocabulary sizes, as
+shown in Appendix A.
+
+inference methods do not change much of the token
+sequences (see rightmost column of Table 3).
+
+Inter-tokenizer results Our results align with
+Bostrom and Durrett (2020)’s finding that BPE
+is inferior to UnigramLM on morphology alignment. However, we show that some of this gap
+can be attributed not to the vocabulary but to the
+inference method. In addition, we find that SaGe
+is most aligned to morphology by a substantial
+margin, indicating that its contextualized objective
+succeeds in retaining meaningful tokens in the vocabulary during ablation. It is important to note
+that our evaluation is limited to English, a language
+with relatively low morphological complexity. Previous studies have identified significant tokenization challenges in non-English languages (Mager
+et al., 2022). Therefore, any definitive conclusions
+regarding the effectiveness of tokenization methods should ideally encompass a diverse array of
+languages. BPE and WordPiece, optimized for
+compression, unsurprisingly perform well above
+the likelihood-based vocabularies on the information measures. However, we note that this carries
+over to the cognitive benchmark as well, supporting
+Beinborn and Pinter (2023)’s findings.
+Finally, we note that the two likelihood-based
+vocabularies follow the exact same within-vocab
+trends, and those for the two information-based
+vocabularies are also very close. This highlights
+the consistency and robustness of our benchmark,
+although some results are relatively close to each
+other, which can be expected considering that some
+
+Limitations
+
+5
+
+Conclusion
+
+In this work, we curated an aggregated benchmark
+for intrinsic evaluation of subword tokenizers and
+used it to show the importance of selecting an inference method suited for a vocabulary given a task.
+Given its computational efficiency, we hope the
+benchmark can be used in LM training efforts as a
+fruitful first step to improve tokenization schemes,
+or to select inference methods on-line. Concretely,
+our findings suggest that greedy inference is a good
+choice, especially for morphologically-motivated
+tasks, even for tokenizers trained on other objectives. Considering its ease of implementation and
+faster inference, this is an encouraging finding.
+In the future, we plan to examine the correlation
+between our benchmark and various downstream
+tasks, as well as expand our experimentation to
+other languages and new algorithms.
+
+Our paper contains evaluation of models in the English language. This was done mostly in order to
+focus this short paper’s contribution, and to be able
+to control for as many possibly-confounding variables such as training data. Nevertheless, a more
+complete followup would have to include attempts
+to replicate our findings on other languages, aiming
+for a set as diverse as possible mostly in terms of
+typology and script.
+Our evaluation is limited to intrinsic measures.
+While this makes development of tokenizers easier,
+we acknowledge that the body of work correlating
+success on these measures with performance of
+downstream models on end-tasks is incomplete.
+
+Ethical Considerations
+Details for human annotation for the cognitive
+benchmark are documented in the source benchmark’s paper (Beinborn and Pinter, 2023), from
+which we took the data as-is.
+
+Acknowledgments
+We would like to thank Charlie Lovering, Varshini
+Reddy, and Haoran Zhang for comments on early
+drafts of this paper. We thank the anonymous
+reviewers for their comments on our submission.
+This research was supported in part by the Israel
+Science Foundation (grant No. 1166/23) and by
+
+a Google gift intended for work on Meaningful
+Subword Text Tokenization.
+
+References
+Khuyagbaatar Batsuren, Gábor Bella, and Fausto
+Giunchiglia. 2021. MorphyNet: a large multilingual
+database of derivational and inflectional morphology.
+In Proceedings of the 18th SIGMORPHON Workshop
+on Computational Research in Phonetics, Phonology,
+and Morphology, pages 39–48, Online. Association
+for Computational Linguistics.
+Khuyagbaatar Batsuren, Omer Goldman, Salam Khalifa, Nizar Habash, Witold Kieraś, Gábor Bella,
+Brian Leonard, Garrett Nicolai, Kyle Gorman, Yustinus Ghanggo Ate, Maria Ryskina, Sabrina Mielke,
+Elena Budianskaya, Charbel El-Khaissi, Tiago Pimentel, Michael Gasser, William Abbott Lane,
+Mohit Raj, Matt Coler, Jaime Rafael Montoya
+Samame, Delio Siticonatzi Camaiteri, Esaú Zumaeta Rojas, Didier López Francis, Arturo Oncevay, Juan López Bautista, Gema Celeste Silva Villegas, Lucas Torroba Hennigen, Adam Ek, David
+Guriel, Peter Dirix, Jean-Philippe Bernardy, Andrey Scherbakov, Aziyana Bayyr-ool, Antonios
+Anastasopoulos, Roberto Zariquiey, Karina Sheifer,
+Sofya Ganieva, Hilaria Cruz, Ritván Karahóǧa,
+Stella Markantonatou, George Pavlidis, Matvey Plugaryov, Elena Klyachko, Ali Salehi, Candy Angulo, Jatayu Baxi, Andrew Krizhanovsky, Natalia
+Krizhanovskaya, Elizabeth Salesky, Clara Vania, Sardana Ivanova, Jennifer White, Rowan Hall Maudslay, Josef Valvoda, Ran Zmigrod, Paula Czarnowska,
+Irene Nikkarinen, Aelita Salchak, Brijesh Bhatt,
+Christopher Straughn, Zoey Liu, Jonathan North
+Washington, Yuval Pinter, Duygu Ataman, Marcin
+Wolinski, Totok Suhardijanto, Anna Yablonskaya,
+Niklas Stoehr, Hossep Dolatian, Zahroh Nuriah,
+Shyam Ratan, Francis M. Tyers, Edoardo M.
+Ponti, Grant Aiton, Aryaman Arora, Richard J.
+Hatcher, Ritesh Kumar, Jeremiah Young, Daria
+Rodionova, Anastasia Yemelina, Taras Andrushko,
+Igor Marchenko, Polina Mashkovtseva, Alexandra
+Serova, Emily Prud’hommeaux, Maria Nepomniashchaya, Fausto Giunchiglia, Eleanor Chodroff,
+Mans Hulden, Miikka Silfverberg, Arya D. McCarthy, David Yarowsky, Ryan Cotterell, Reut Tsarfaty, and Ekaterina Vylomova. 2022. UniMorph 4.0:
+Universal Morphology. In Proceedings of the Thirteenth Language Resources and Evaluation Conference, pages 840–855, Marseille, France. European
+Language Resources Association.
+Khuyagbaatar Batsuren, Ekaterina Vylomova, Verna
+Dankers, Tsetsuukhei Delgerbaatar, Omri Uzan, Yuval Pinter, and Gábor Bella. 2024. Evaluating subword tokenization: Alien subword composition and
+oov generalization challenge.
+Thomas Bauwens. 2023. BPE-knockout: Systematic
+review of BPE tokenisers and their flaws with application in Dutch morphology. Master’s thesis, KU
+Leuven.
+
+Lisa Beinborn and Yuval Pinter. 2023. Analyzing cognitive plausibility of subword tokenization. In Proceedings of the 2023 Conference on Empirical Methods
+in Natural Language Processing, pages 4478–4486,
+Singapore. Association for Computational Linguistics.
+Kaj Bostrom and Greg Durrett. 2020. Byte pair encoding is suboptimal for language model pretraining. In
+Findings of the Association for Computational Linguistics: EMNLP 2020, pages 4617–4624, Online.
+Association for Computational Linguistics.
+Marco Cognetta, Tatsuya Hiraoka, Naoaki Okazaki,
+Rico Sennrich, and Yuval Pinter. 2024a. An analysis of bpe vocabulary trimming in neural machine
+translation.
+Marco Cognetta, Vilém Zouhar, Sangwhan Moon, and
+Naoaki Okazaki. 2024b. Two counterexamples to tokenization and the noiseless channel. In Proceedings
+of the 2024 Joint International Conference on Computational Linguistics, Language Resources and Evaluation (LREC-COLING 2024), pages 16897–16906,
+Torino, Italia. ELRA and ICCL.
+Mathias Creutz and Bo Krister Johan Linden. 2004.
+Morpheme segmentation gold standards for finnish
+and english.
+Christina L. Gagné, Thomas L. Spalding, and Daniel
+Schmidtke. 2019. Ladec: The large database of
+english compounds. Behavior Research Methods,
+51:2152 – 2179.
+Matthias Gallé. 2019. Investigating the effectiveness of
+BPE: The power of shorter sequences. In Proceedings of the 2019 Conference on Empirical Methods
+in Natural Language Processing and the 9th International Joint Conference on Natural Language Processing (EMNLP-IJCNLP), pages 1375–1381, Hong
+Kong, China. Association for Computational Linguistics.
+Edward Gow-Smith, Dylan Phelps, Harish Tayyar Madabushi, Carolina Scarton, and Aline Villavicencio.
+2024. Word boundary information isn’t useful for
+encoder language models.
+Edward Gow-Smith, Harish Tayyar Madabushi, Carolina Scarton, and Aline Villavicencio. 2022. Improving tokenisation by alternative treatment of spaces.
+In Proceedings of the 2022 Conference on Empirical Methods in Natural Language Processing, pages
+11430–11443, Abu Dhabi, United Arab Emirates. Association for Computational Linguistics.
+Thamme Gowda and Jonathan May. 2020. Finding the
+optimal vocabulary size for neural machine translation. In Findings of the Association for Computational Linguistics: EMNLP 2020, pages 3955–3964,
+Online. Association for Computational Linguistics.
+Ximena Gutierrez-Vasques, Christian Bentz, Olga Sozinova, and Tanja Samardzic. 2021. From characters
+
+to words: the turning point of BPE merges. In Proceedings of the 16th Conference of the European
+Chapter of the Association for Computational Linguistics: Main Volume, pages 3454–3468, Online.
+Association for Computational Linguistics.
+Xuanli He, Gholamreza Haffari, and Mohammad
+Norouzi. 2020. Dynamic programming encoding
+for subword segmentation in neural machine translation. In Proceedings of the 58th Annual Meeting of
+the Association for Computational Linguistics, pages
+3042–3051, Online. Association for Computational
+Linguistics.
+Valentin Hofmann, Janet Pierrehumbert, and Hinrich
+Schütze. 2020. DagoBERT: Generating derivational
+morphology with a pretrained language model. In
+Proceedings of the 2020 Conference on Empirical
+Methods in Natural Language Processing (EMNLP),
+pages 3848–3861, Online. Association for Computational Linguistics.
+Valentin Hofmann, Janet Pierrehumbert, and Hinrich
+Schütze. 2021. Superbizarre is not superb: Derivational morphology improves BERT’s interpretation
+of complex words. In Proceedings of the 59th Annual
+Meeting of the Association for Computational Linguistics and the 11th International Joint Conference
+on Natural Language Processing (Volume 1: Long
+Papers), pages 3594–3608, Online. Association for
+Computational Linguistics.
+Valentin Hofmann, Hinrich Schuetze, and Janet Pierrehumbert. 2022. An embarrassingly simple method
+to mitigate undesirable properties of pretrained language model tokenizers. In Proceedings of the 60th
+Annual Meeting of the Association for Computational
+Linguistics (Volume 2: Short Papers), pages 385–393,
+Dublin, Ireland. Association for Computational Linguistics.
+Cassandra L Jacobs and Yuval Pinter. 2022. Lost in
+space marking. arXiv preprint arXiv:2208.01561.
+Jean Kaddour. 2023. The minipile challenge for
+data-efficient language models. arXiv preprint
+arXiv:2304.08442.
+Stav Klein and Reut Tsarfaty. 2020. Getting the ##life
+out of living: How adequate are word-pieces for modelling complex morphology? In Proceedings of the
+17th SIGMORPHON Workshop on Computational
+Research in Phonetics, Phonology, and Morphology,
+pages 204–209, Online. Association for Computational Linguistics.
+Taku Kudo. 2018. Subword regularization: Improving neural network translation models with multiple
+subword candidates. In Proceedings of the 56th Annual Meeting of the Association for Computational
+Linguistics (Volume 1: Long Papers), pages 66–75,
+Melbourne, Australia. Association for Computational
+Linguistics.
+
+Davis Liang, Hila Gonen, Yuning Mao, Rui Hou, Naman Goyal, Marjan Ghazvininejad, Luke Zettlemoyer, and Madian Khabsa. 2023. XLM-V: Overcoming the vocabulary bottleneck in multilingual
+masked language models. In Proceedings of the 2023
+Conference on Empirical Methods in Natural Language Processing, pages 13142–13152, Singapore.
+Association for Computational Linguistics.
+Manuel Mager, Arturo Oncevay, Elisabeth Mager,
+Katharina Kann, and Thang Vu. 2022. BPE vs. morphological segmentation: A case study on machine
+translation of four polysynthetic languages. In Findings of the Association for Computational Linguistics:
+ACL 2022, pages 961–971, Dublin, Ireland. Association for Computational Linguistics.
+Sabrina J Mielke, Zaid Alyafeai, Elizabeth Salesky,
+Colin Raffel, Manan Dey, Matthias Gallé, Arun Raja,
+Chenglei Si, Wilson Y Lee, Benoît Sagot, et al. 2021.
+Between words and characters: a brief history of
+open-vocabulary modeling and tokenization in nlp.
+arXiv preprint arXiv:2112.10508.
+Benjamin Minixhofer, Jonas Pfeiffer, and Ivan Vulić.
+2023. CompoundPiece: Evaluating and improving
+decompounding performance of language models.
+In Proceedings of the 2023 Conference on Empirical Methods in Natural Language Processing, pages
+343–359, Singapore. Association for Computational
+Linguistics.
+Anmol Nayak, Hariprasad Timmapathini, Karthikeyan
+Ponnalagu, and Vijendran Gopalan Venkoparao.
+2020. Domain adaptation challenges of BERT in
+tokenization and sub-word representations of outof-vocabulary words. In Proceedings of the First
+Workshop on Insights from Negative Results in NLP,
+pages 1–5, Online. Association for Computational
+Linguistics.
+Anaelia Ovalle, Ninareh Mehrabi, Palash Goyal, Jwala
+Dhamala, Kai-Wei Chang, Richard Zemel, Aram Galstyan, Yuval Pinter, and Rahul Gupta. 2024. Tokenization matters: Navigating data-scarce tokenization for gender inclusive language technologies.
+Yuval Pinter, Cassandra L. Jacobs, and Jacob Eisenstein.
+2020. Will it unblend? In Findings of the Association for Computational Linguistics: EMNLP 2020,
+pages 1525–1535, Online. Association for Computational Linguistics.
+Yuval Pinter, Marc Marone, and Jacob Eisenstein. 2019.
+Character eyes: Seeing language through characterlevel taggers. In Proceedings of the 2019 ACL Workshop BlackboxNLP: Analyzing and Interpreting Neural Networks for NLP, pages 95–102, Florence, Italy.
+Association for Computational Linguistics.
+Ivan Provilkov, Dmitrii Emelianenko, and Elena Voita.
+2020. BPE-dropout: Simple and effective subword
+regularization. In Proceedings of the 58th Annual
+Meeting of the Association for Computational Linguistics, pages 1882–1892, Online. Association for
+Computational Linguistics.
+
+A
+
+Results on Different Vocabulary Sizes
+
+Jonne Saleva and Constantine Lignos. 2023. What
+changes when you randomly choose BPE merge operations? not much. In Proceedings of the Fourth
+Workshop on Insights from Negative Results in NLP,
+pages 59–66, Dubrovnik, Croatia. Association for
+Computational Linguistics.
+
+Table 4 presents benchmark results on 32K-sized
+and 49K-sized vocabularies.
+
+Claudia H. Sánchez-Gutiérrez, Hugo Mailhot, S. Hélène
+Deacon, and Maximiliano A. Wilson. 2018. Morpholex: A derivational morphological database for
+70,000 english words. Behavior Research Methods,
+50:1568–1580.
+
+Table 5 breaks down the results (for 40K) on individual morphological datasets composing our
+benchmark. Table 6 Provides the same for individual cognitive measures.
+
+Timo Schick and Hinrich Schütze. 2019. Rare words:
+A major problem for contextualized embeddings and
+how to fix it by attentive mimicking.
+
+C
+
+Craig W. Schmidt, Varshini Reddy, Haoran Zhang, Alec
+Alameddine, Omri Uzan, Yuval Pinter, and Chris Tanner. 2024. Tokenization is more than compression.
+Mike Schuster and Kaisuke Nakajima. 2012. Japanese
+and korean voice search. In 2012 IEEE international
+conference on acoustics, speech and signal processing (ICASSP), pages 5149–5152. IEEE.
+Rico Sennrich, Barry Haddow, and Alexandra Birch.
+2016. Neural machine translation of rare words with
+subword units. In Proceedings of the 54th Annual
+Meeting of the Association for Computational Linguistics (Volume 1: Long Papers), pages 1715–1725,
+Berlin, Germany. Association for Computational Linguistics.
+Yonghui Wu, Mike Schuster, Z. Chen, Quoc V. Le,
+Mohammad Norouzi, Wolfgang Macherey, Maxim
+Krikun, Yuan Cao, Qin Gao, Klaus Macherey, Jeff
+Klingner, Apurva Shah, Melvin Johnson, Xiaobing
+Liu, Lukasz Kaiser, Stephan Gouws, Yoshikiyo Kato,
+Taku Kudo, Hideto Kazawa, Keith Stevens, George
+Kurian, Nishant Patil, Wei Wang, Cliff Young, Jason R. Smith, Jason Riesa, Alex Rudnick, Oriol
+Vinyals, Gregory S. Corrado, Macduff Hughes, and
+Jeffrey Dean. 2016. Google’s neural machine translation system: Bridging the gap between human and
+machine translation. ArXiv, abs/1609.08144.
+Shaked Yehezkel and Yuval Pinter. 2023. Incorporating
+context into subword vocabularies. In Proceedings
+of the 17th Conference of the European Chapter of
+the Association for Computational Linguistics, pages
+623–635, Dubrovnik, Croatia. Association for Computational Linguistics.
+Vilém Zouhar, Clara Meister, Juan Gastaldi, Li Du,
+Mrinmaya Sachan, and Ryan Cotterell. 2023. Tokenization and the noiseless channel. In Proceedings
+of the 61st Annual Meeting of the Association for
+Computational Linguistics (Volume 1: Long Papers),
+pages 5184–5207, Toronto, Canada. Association for
+Computational Linguistics.
+
+B
+
+Detailed Results
+
+Inter-Metric Correlations
+
+Table 7 presents the Pearson correlation coefficients between the various intrinsic metrics used in
+the benchmark. These correlations are calculated
+based on the aggregated results across all vocabulary sizes.
+
+Vocab
+
+Morphological
+alignment
+
+Cognitive
+plausibility
+
+Rényi
+efficiency
+
+Tokens
+per word
+
+Decoding
+diff
+
+longest prefix
+longest suffix
+longest token
+least tokens
+det. merges
+dropout merge
+
+.8727
+.6496
+.8883
+.7607
+.6409
+.6149
+
+.3122
+.3018
+.3152
+.3174
+.3201
+.2795
+
+.4600
+.4602
+.4592
+.4595
+.4603
+.4656
+
+1.4511
+1.4530
+1.4498
+1.4469
+1.4551
+1.6041
+
+.0581
+.0469
+.0558
+.0426
+—
+.1316
+
+longest prefix
+longest suffix
+longest token
+least tokens
+
+.7819
+.5084
+.7764
+.7394
+
+.3185
+.3089
+.3212
+.3185
+
+.4630
+.4626
+.4622
+.4508
+
+1.4689
+1.4698
+1.4667
+1.4565
+
+—
+.0744
+.0243
+.0769
+
+UnigramLM-32K
+
+longest prefix
+longest suffix
+longest token
+least tokens
+likelihood
+
+.9278
+.7610
+.8926
+.9077
+.9206
+
+.2855
+.2679
+.2930
+.2937
+.2931
+
+.3574
+.2961
+.3103
+.3028
+.2985
+
+1.7803
+1.7838
+1.7534
+1.7418
+1.7501
+
+.1171
+.0516
+.0395
+.0303
+—
+
+SaGe-32K
+
+longest prefix
+longest suffix
+longest token
+least tokens
+likelihood
+
+.9613
+.7449
+.9348
+.9212
+.9579
+
+.2610
+.2473
+.2685
+.2691
+.2679
+
+.3454
+.2914
+.3113
+.3035
+.3026
+
+1.9502
+1.9736
+1.9319
+1.9084
+1.9246
+
+—
+.1653
+.0822
+.1247
+.1098
+
+BPE-49K
+
+longest prefix
+longest suffix
+longest token
+least tokens
+det. merges
+dropout merge
+
+.8440
+.6438
+.8637
+.7464
+.6208
+.5967
+
+.3371
+.3279
+.3404
+.3421
+.3461
+.2996
+
+.4391
+.4390
+.4384
+.4385
+.4390
+.4446
+
+1.4104
+1.4112
+1.4094
+1.4072
+1.4137
+1.5610
+
+.0444
+.0379
+.0430
+.0351
+—
+.1310
+
+WordPiece-49K
+
+longest prefix
+longest suffix
+longest token
+least tokens
+
+.7600
+.5133
+.7598
+.7261
+
+.3398
+.3309
+.3421
+.3401
+
+.4413
+.4407
+.4406
+.4319
+
+1.4245
+1.4247
+1.4228
+1.4145
+
+—
+.0589
+.0194
+.0615
+
+UnigramLM-49K
+
+longest prefix
+longest suffix
+longest token
+least tokens
+likelihood
+
+.9157
+.7449
+.8750
+.8908
+.9095
+
+.2818
+.2669
+.2915
+.2926
+.2911
+
+.3467
+.2849
+.2994
+.2924
+.2871
+
+1.7432
+1.7486
+1.7245
+1.7098
+1.7201
+
+.1190
+.0516
+.0416
+.0345
+—
+
+SaGe-49K
+
+longest prefix
+longest suffix
+longest token
+least tokens
+likelihood
+
+.9606
+.7355
+.9200
+.9053
+.9455
+
+.2566
+.2466
+.2662
+.2662
+.2651
+
+.3361
+.2783
+.2975
+.2893
+.2887
+
+1.9414
+1.9562
+1.9192
+1.8947
+1.9111
+
+—
+.1735
+.0912
+.1353
+.1194
+
+BPE-32K
+
+WordPiece-32K
+
+Inference
+method
+
+Table 4: Aggregated results on 32K and 49K vocabularies.
+
+Vocab
+
+Inference
+
+Ladec
+
+MorphoLex
+
+MorphyNet
+
+DagoBert
+
+UniMorph
+
+UnBlend
+
+CompoundPiece
+
+BPE
+
+longest prefix
+longest suffix
+longest token
+least tokens
+det. merges
+dropout merge
+
+.9210
+.9497
+.9147
+.9775
+.8160
+.7666
+
+.8091
+.6222
+.8125
+.7401
+.6781
+.6557
+
+.8511
+.6524
+.8953
+.8303
+.6132
+.5871
+
+.8013
+.7116
+.8618
+.8539
+.6195
+.5953
+
+.9956
+.0316
+.9705
+.2573
+.3233
+.3128
+
+.7404
+.6095
+.7711
+.6489
+.6097
+.6213
+
+.8904
+.9502
+.8905
+.9731
+.7568
+.7178
+
+WordPiece
+
+longest prefix
+longest suffix
+longest token
+least tokens
+
+.9333
+.9447
+.9275
+.9706
+
+.7625
+.6005
+.7568
+.7132
+
+.9114
+.6289
+.9124
+.8253
+
+.8659
+.6844
+.8765
+.8032
+
+.9963
+.1059
+.9666
+.2670
+
+.5569
+.4838
+.5749
+.5897
+
+.9153
+.9535
+.9112
+.9704
+
+UnigramLM
+
+longest prefix
+longest suffix
+longest token
+least tokens
+likelihood
+
+.9551
+.9248
+.8855
+.9660
+.9341
+
+.8800
+.6387
+.7534
+.8015
+.7903
+
+.9291
+.8206
+.9313
+.9511
+.9645
+
+.9087
+.8407
+.9378
+.9593
+.9782
+
+.9973
+.2777
+.9135
+.7218
+.8423
+
+.8553
+.8076
+.8571
+.9073
+.9205
+
+.9299
+.9536
+.9130
+.9801
+.9743
+
+SaGe
+
+longest prefix
+longest suffix
+longest token
+least tokens
+likelihood
+
+.9734
+.9519
+.9420
+.9856
+.9709
+
+.9422
+.5996
+.8390
+.8394
+.8813
+
+.9673
+.7819
+.9365
+.9533
+.9809
+
+.9600
+.8091
+.9418
+.9632
+.9879
+
+.9973
+.2403
+.9711
+.7269
+.9014
+
+.9213
+.8216
+.8889
+.9318
+.9492
+
+.9626
+.9549
+.9457
+.9877
+.9890
+
+Table 5: Results on individual morphological resources.
+
+Vocab
+
+Inference
+
+Words-RT
+
+Words-ACC
+
+nonwords-RT
+
+nonwords-ACC
+
+BPE
+
+longest prefix
+longest suffix
+longest token
+least tokens
+det. merges
+dropout merge
+
+−.3136
+−.3102
+−.3164
+−.3146
+−.3285
+−.2562
+
+.4035
+.3890
+.4086
+.4083
+.4138
+.3505
+
+.4111
+.3987
+.4130
+.4226
+.4163
+.3908
+
+−.1784
+−.1699
+−.1828
+−.1828
+−.1835
+−.1726
+
+WordPiece
+
+longest prefix
+longest suffix
+longest token
+least tokens
+
+−.3198
+−.3132
+−.3226
+−.3146
+
+.4029
+.3863
+.4067
+.4036
+
+.4119
+.4028
+.4134
+.4201
+
+−.1882
+−.1770
+−.1902
+−.1842
+
+UnigramLM
+
+longest prefix
+longest suffix
+longest token
+least tokens
+likelihood
+
+−.2292
+−.2308
+−.2493
+−.2394
+−.2424
+
+.3391
+.3235
+.3590
+.3582
+.3577
+
+.3920
+.3645
+.3904
+.3978
+.3926
+
+−.1827
+−.1572
+−.1804
+−.1860
+−.1822
+
+SaGe
+
+longest prefix
+longest suffix
+longest token
+least tokens
+likelihood
+
+−.1924
+−.1895
+−.2079
+−.1978
+−.2035
+
+.2896
+.2801
+.3047
+.3034
+.3043
+
+.3752
+.3602
+.3790
+.3864
+.3797
+
+−.1754
+−.1585
+−.1767
+−.1821
+−.1780
+
+Table 6: A breakdown of cognitive correlation results across vocabularies and inference methods.
+
+Morphological alignment
+Cognitive plausibility
+Rényi efficiency
+Tokens per word
+
+Morphological
+alignment
+
+Cognitive
+plausibility
+
+Rényi
+efficiency
+
+Tokens
+per word
+
+1
+—
+—
+—
+
+−.5009
+1
+—
+—
+
+−.4799
+.6470
+1
+—
+
+.5726
+−.9588
+−.6400
+1
+
+Table 7: Correlations between the different intrinsic metrics.
+
+

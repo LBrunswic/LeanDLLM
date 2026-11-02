@@ -1,0 +1,1869 @@
+On the Trainability of Masked Diffusion Language Models via Blockwise
+Locality
+
+Yuxiang Wang∗ 1 Yu Xiang∗ 1 Baojian Zhou 1 Qifang Zhao 2 Keyue Jiang 2 Yanghua Xiao 1 Xiaoxiao Xu 2
+
+18.5
+
+Masked diffusion language models (MDMs) have
+recently emerged as a promising alternative to
+standard autoregressive large language models
+(AR-LLMs), yet their optimization can be substantially less stable. We study blockwise MDMs
+and compare them with AR-LLMs on three controlled tasks that stress different aspects of structured generation: in-context linear regression,
+graph path-finding, and Sudoku solving. We find
+that standard random-masking MDMs fail to reliably learn linear regression, exhibit high-variance
+training dynamics on graph path-finding, while
+outperforming AR-LLMs on Sudoku. To mitigate
+these instabilities, we propose two locality-aware
+blockwise models, namely Jigsaw and Scatter,
+that inject left-to-right inductive bias by enforcing autoregressive locality within blocks while
+preserving iterative refinement at the block level.
+Empirically, Jigsaw matches AR-LLM stability
+on linear regression and remains strong on Sudoku, while Scatter retains diffusion’s planning
+advantage on path-finding. Our results indicate
+that standard random-masking MDMs, even with
+blockwise variants, may be a suboptimal instantiation of diffusion LMs for ordered generation,
+motivating models beyond random masking.
+
+Compute Cost H(t) = log10 (CDiff)
+
+arXiv:2604.24832v1 [cs.LG] 27 Apr 2026
+
+Abstract
+
+18.5
+
+AR (Sudoku) fail
+
+18.0
+
+17.5
+
+18.0
+
+17.5
+
+AR (Path-finding) fail
+17.0
+
+17.0
+
+AR (LR d=20)
+
+16.5 AR (LR d=15)
+
+16.5
+
+Task
+
+16.0
+
+Linear Reg.(LR),d=15
+Linear Reg.(LR),d=20
+
+-1.0
+
+-0.5
+
+16.0
+
+Sudoku
+Path-finding
+
+0.0
+
+0.5
+
+Task Affinity A(t) = log10 (CAR/CDiff)
+
+1.0
+
+1.5
+
+2.0
+
+Figure 1. Task affinity between AR-LLMs
+and MDMs. The x
+AR (t;τ )
+axis reports A(t) = log10 CCDiff
+,
+where
+C(t; τ ) denotes the
+(t;τ )
+cumulative training FLOPs required to reach a task-specific threshold τ . A(t) < 0 indicates AR-favorable tasks, while A(t) > 0
+indicates MDMs are more compute-efficient. Our proposed Jigsaw
+and Scatter significantly reduce the compute-to-target for linear
+regression, narrowing the trainability gap. To make the comparison transparent, C(t; τ ) is estimated using profiling-based FLOPs
+accounting: for each task and paradigm, we measure the actual
+train-step FLOPs with PyTorch profiling under matched architectures, sequence lengths, and batch sizes, and then accumulate
+FLOPs until the corresponding threshold is reached. When τ
+falls between checkpoints, we use log-space interpolation. Taskspecific thresholds and additional profiling details are provided in
+Appendix D.
+
+models (dLLMs) (Austin et al., 2021; Lou et al., 2024;
+Gat et al., 2024; Sahoo et al., 2024; Shi et al., 2024; Ou
+et al., 2025; Arriola et al., 2025; Nie et al., 2025; Ye et al.,
+2025b), which generate via iterative denoising and thus
+differ fundamentally from teacher-forced autoregression.
+
+1. Introduction
+Autoregressive large language models (AR-LLMs) have
+become the dominant paradigm in modern AI systems due
+to their remarkable language understanding and generation
+abilities. However, their planning capability remains limited,
+partly because inference is constrained to a fixed left-toright factorization (Valmeekam et al., 2023; Wang et al.,
+2024). This has motivated growing interest in alternative
+generation paradigms, including diffusion-based language
+
+Among dLLMs, masked diffusion models (MDMs) have
+been reported to achieve performance comparable to ARLLMs on a range of benchmarks (Sahoo et al., 2024; Shi
+et al., 2024; Ou et al., 2025). Unlike autoregressive decoding, MDMs generate by iteratively denoising randomly
+masked tokens, which enables parallel token updates and
+provides a natural pathway to iterative refinement. While
+dLLMs can excel on planning-style problems such as Sudoku, they often lag behind or show limited advantages on
+natural language tasks, including mathematical reasoning
+
+*
+
+Equal contribution 1 Fudan University, Shanghai, China
+Alibaba Group, China. Correspondence to: Yuxiang Wang
+<25210980109@m.fudan.edu.cn>.
+2
+
+Preprint. April 29, 2026.
+
+1
+
+On the Trainability of Masked Diffusion Language Models via Blockwise Locality
+
+(Ye et al., 2025b; Nie et al., 2025; Ye et al., 2025a). We
+hypothesize that this mixed performance is driven by differences in inductive bias. Many language understanding
+and math reasoning benchmarks strongly favor left-to-right
+dependency modeling, which aligns naturally with AR training and decoding, whereas MDMs are trained via denoising
+objectives that do not impose a fixed directional factorization (Du et al., 2025). In contrast, planning-style problems
+such as Sudoku and path-finding emphasize discovering or
+refining a global token configuration with weak left-to-right
+structure, where iterative denoising can be advantageous as
+shown in Fig. 1. This raises the following question:
+
+across blocks (via entropy-guided planning in Jigsaw and
+synchronized parallel autoregression in Scatter).
+• Experiments show that these designs improve the tradeoff between trainability and stability relative to standard
+MDM baselines and prior blockwise variants: they reduce variance and compute-to-target on ordered binding
+tasks, retain strong performance on Sudoku, and provide
+diagnostic evidence that aligning locality with task dependency structure is crucial1 .
+1.1. Related work
+Limitations of left-to-right autoregression. The limitations of left-to-right generation have been analyzed from
+both optimization and inference perspectives. Bachmann
+& Nagarajan (2024) argue that teacher forcing can encourage “Clever Hans” shortcuts, where models rely on correct
+prefixes rather than learning robust lookahead in graph pathfinding task. Complementarily, the “Factorization Curse”
+(Kitouni et al., 2024) highlights that fixed left-to-right factorization can hinder learning flexible joint distributions,
+and inference-time error accumulation further exacerbates
+brittleness under long-horizon dependencies.
+
+When does the autoregressive left-to-right inductive bias
+help relative to masked diffusion denoising, and can we
+design a model that combines the strengths of both?
+While recent works (Han et al., 2023; Cheng et al., 2025;
+Arriola et al., 2025; Fathi et al., 2025) explore blockstructured architectures that combine elements of AR-LLMs
+and MDMs, these hybrids still do not explicitly inject the
+left-to-right locality inductive bias that is central to autoregressive modeling. Most existing designs perform diffusion within each block while generating blocks autoregressively across the sequence. For natural language, however,
+left-to-right dependencies are primarily token-local; diffusing within a block can blur token-level left-to-right dependencies, making it harder to exploit the locality bias
+that benefits language modeling. Motivated by this, we propose two locality-aware blockwise diffusion models, namely
+Jigsaw and Scatter, that impose left-to-right order at the
+block diffusion level while preserving token-level locality.
+Empirically, these locality-aware designs improve stability
+and compute-to-target on tasks with strong local left-toright structure (notably linear regression), while maintaining strong performance on globally constrained generation
+(Sudoku), and also revealing when locality can conflict with
+reverse-dependency planning (path-finding).
+
+Discrete diffusion language models. Diffusion models for
+text (Hoogeboom et al., 2021; Zheng et al., 2023; Austin
+et al., 2021; Lou et al., 2024) generate sequences via iterative
+denoising, enabling parallel token updates and global refinement. Recent masked diffusion language models (MDMs)
+have reported competitive results with AR-LLMs on several benchmarks (Sahoo et al., 2024; Shi et al., 2024; Ou
+et al., 2025), and diffusion-style objectives have also been
+explored for improved global consistency and planning (Ye
+et al., 2025a; Nie et al., 2025; Ye et al., 2025b). Despite
+these advances, diffusion LMs often lag behind AR models
+on natural-language reasoning benchmarks, suggesting a
+task-dependent gap that may be tied to inductive bias.
+Block-structured diffusions. Several works explore blockstructured architectures that combine diffusion and autoregressive components (Han et al., 2023; Cheng et al., 2025;
+Arriola et al., 2025; Fathi et al., 2025; Ma et al., 2026).
+Most existing designs diffuse within blocks while generating blocks autoregressively across the sequence, yielding a
+coarse directional structure. Our work is motivated by the
+observation that for language tasks, the useful left-to-right
+inductive bias is often token-local; thus, injecting locality at
+the appropriate granularity is critical for stable training.
+
+To summarize,
+• We systematically evaluate the trainability of standard
+MDMs and block-structured variants on three controlled
+tasks (in-context linear regression, star-graph path-finding,
+and Sudoku) that isolate ordered binding, reverse planning, and global constraint satisfaction. We find that
+standard random-masking MDMs are difficult to optimize
+on linear regression and exhibit high-variance dynamics
+on path-finding, while AR-LLMs fail on Sudoku, underscoring a sharp dependence on inductive bias.
+
+Related works on inference optimization and ordering
+in diffusion LMs. Several works improve MDMs only at
+inference time by optimizing the sampling dynamics. Chen
+et al. (2025) propose entropy-guided search to reduce path
+
+• We propose two locality-aware blockwise diffusion architectures, Jigsaw and Scatter, that inject token-local leftto-right structure by enforcing autoregressive generation
+within blocks while retaining diffusion-style refinement
+
+1
+Code is available at https://github.com/stein-w
+ang0226/trainable-masked-diffusion
+
+2
+
+On the Trainability of Masked Diffusion Language Models via Blockwise Locality
+
+where xtτ = (xtτ,1 , . . . , xtτ,nt ) is the corrupted sequence.
+An MDM parameterizes a mask predictor pθ (· | xtτ ) that
+predicts the original token at each position conditioned on
+xtτ (typically producing all positions in parallel) corresponding to total T denoising steps. Training can be derived by
+minimizing a negative evidence lower bound (NELBO); for
+the absorbing [MASK] corruption in Eq. (3), this simplifies
+to a reweighted masked-token cross-entropy objective:
+
+uncertainty; Luxembourg et al. (2025) use dilated schedules
+to cut the number of steps to logarithmic complexity; and
+Hu et al. (2025) accelerate generation via KV caching and
+autoregressive guidance. A complementary line studies ordering and complexity in diffusion LMs: Feng et al. (2025)
+analyze sampling-step complexity under different metrics,
+and order-aware/adaptive inference procedures have been
+explored (Kim et al., 2025). Other related efforts examine
+training efficiency (Ni et al., 2025) and connections between
+autoregressive and diffusion formulations (Xue et al., 2025).
+In contrast to these works that primarily modify decoding
+or provide analysis, we inject locality inductive bias during
+training via locality-aware blockwise diffusion architectures
+to improve trainability.
+
+θ∗ ∈ arg min
+θ
+
+n
+
+fτ (xtτ ) := −
+
+The goal of language modeling is to learn a parameterized
+distribution pθ (x) that approximates the (unknown) data
+distribution pdata (x). Let x = (x1 , x2 , . . . , xL ) denote a
+sequence drawn from pdata (x). The model pθ (x) assigns a
+probability to each possible sequence and is trained so that
+pθ (x) ≈ pdata (x). In practice, this is commonly achieved
+by minimizing the KL divergence KL(pdata ∥ pθ ), which is
+equivalent to maximizing the expected log-likelihood:
+
+Block diffusion models. To bridge the gap between
+AR-LLMs and standard diffusion LMs, block diffusion
+models, hereafter block diffusion (namely, BD3-LMs) (or
+SDAR Cheng et al., 2025), interpolate between these
+paradigms (Arriola et al., 2025), as illustrated in Fig. 2
+(left). This line of framework partitions a sequence x into K
+non-overlapping blocks, x = (x(1) , x(2) , . . . , x(K) ). The
+joint distribution is factorized autoregressively at the block
+level, while tokens within each block are modeled via a
+conditional diffusion (denoising) process:
+
+(1)
+
+θ
+
+AR-LLMs. Given a training corpus {x1 , x2 , . . . , xN }, autoregressive LLMs (AR-LLMs) factorize
+Qnj thej likelihood
+of each sequence xj as pθ (xj ) = i=1
+pθ (xi | xj1:i−1 ),
+j
+j
+where by convention pθ (x1 | x1:0 ) = pθ (xj1 ). The
+maximum-likelihood pretraining objective becomes
+N
+
+pθ (x) =
+
+pθ (x(k) | x(<k) ),
+
+(5)
+
+k=1
+
+where x(<k) denotes the concatenation of the preceding
+blocks. Unlike ARs, where the conditional distribution is
+categorical over a single next token, here pθ (x(k) | x(<k) )
+represents a denoising distribution over an entire block.
+
+(2)
+
+Most widely used LLMs (Radford et al., 2018; 2019; Brown
+et al., 2020; Raffel et al., 2020; Touvron et al., 2023; Bai
+et al., 2023; Team et al., 2023; Liu et al., 2024; Zhao et al.,
+2023) follow this autoregressive training objective.
+
+During training, the conditioning context x(<k) remains
+clean (unmasked) and serves as a fixed prefix, while the
+target block x(k) undergoes the forward corruption process
+in Eq. (3). The objective minimizes the sum of conditional
+NELBOs across blocks. For a single sequence x, this can
+be written as
+
+Masked diffusion LMs (MDMs). Unlike AR-LLMs,
+which explicitly factorize pθ (x) from left to right, masked
+diffusion language models define pθ (x) implicitly by learning to reverse a token corruption process. Let V denote
+the vocabulary and let M ∈
+/ V be a special [MASK] token.
+Given a clean training sequence xt = (xt1 , . . . , xtnt ), a standard masked-diffusion forward process samples a masking
+level τ ∼ U(0, 1) and independently corrupts each token:
+nt
+Y
+
+K
+Y
+
+nj
+
+1 XX
+θ ∈ arg max
+log pθ (xji | xj1:i−1 ).
+N j=1 i=1
+θ
+∗
+
+qτ (xtτ | xt ) =
+
+t
+
+1X
+I[xtτ,i = M ] log pθ xti | xtτ .
+τ i=1
+
+After training, generation simulates an approximate reverse
+process: it starts from a fully masked sequence (corresponding to τ ≈ 1) and iteratively fills in tokens as the
+masking level decreases toward τ ≈ 0. This yields nonautoregressive (parallel) updates within each denoising step.
+
+2. Preliminaries
+
+θ∗ ∈ arg max Ex∼pdata [log pθ (x)] .
+
+N
+
+
+1 X
+Eτ ∼U(0,1), xtτ ∼qτ (·|xt ) fτ (xtτ ) , (4)
+N t=1
+
+qτ (xtτ,i | xti ),
+
+LBD (θ) =
+
+K
+X
+
+h
+i
+(<k)
+Eτ, x(k) ℓblock (x(k) , x(k)
+) ,
+τ ,x
+τ
+
+(6)
+
+k=1
+
+ℓblock := −
+
+(3)
+
+i=1
+
+1
+τ
+
+X
+
+
+
+(<k)
+I[xτ,j = M ] log pθ xj | x(k)
+.
+τ ,x
+
+xj ∈x(k)
+
+This hybrid formulation offers two practical advantages.
+First, because the prefix x(<k) is clean, the model can lever-
+
+qτ (xtτ,i | xti ) = (1 − τ ) I[xtτ,i = xti ] + τ I[xtτ,i = M ],
+3
+
+On the Trainability of Masked Diffusion Language Models via Blockwise Locality
+
+Figure 2. Blockwise MDM variants. Block diffusion (left) (Arriola et al., 2025): Slides a generation window left-to-right; at each step,
+diffusion fills the tokens within the current window in parallel. Scatter diffusion (middle): Updates all blocks in parallel in a synchronized
+schedule, while generating tokens autoregressively within each block. Jigsaw diffusion (right): Updates blocks in a left-to-right order at
+the block level, while generating tokens autoregressively within each block, enabling iterative refinement across blocks.
+
+age key–value (KV) caching for the history, reducing compute compared to standard MDMs that re-encode the full sequence at every denoising step (Cheng et al., 2025). Second,
+the blockwise factorization introduces a coarse left-to-right
+inductive bias at the block level. Arriola et al. (2025) show
+that this bias can stabilize training and improve perplexity on long sequences relative to fully non-autoregressive
+diffusion. However, because generation within each block
+remains parallel, such models may still under-exploit tokenlevel locality, which is crucial for tasks with strict causal or
+left-to-right structure, a gap we address with our localityaware blockwise diffusion architectures in the next sections.
+Motivated by this limitation, we reverse the roles of autoregression and diffusion: we enforce autoregressive generation within each block to preserve token-level locality, while
+using diffusion across blocks to retain iterative refinement
+at a coarser scale.
+
+uncertainty subproblems before harder ones. This design
+makes the two methods interpretable probes of how locality
+and planning interact with task dependency structure.
+3.1. Scatter: synchronized parallel autoregression
+Let the input training sequence x ∈ RL×d of length L be
+partitioned into K blocks of size S. At each step, the Scatter
+model generates the j-th token of all blocks simultaneously
+in a synchronized manner, as illustrated in Fig. 2 (middle).
+That is, it adopts a column-major strategy, which decouples
+the generation order from the block order to maximize parallelism without sacrificing local causal dependencies. Even
+when the j-th tokens of the first two blocks are generated
+at the same step, their absolute positional indices are j and
+S + j, respectively. This ensures the model retains distinct
+awareness of each block’s global position and can implicitly
+learn inter-block dependencies via self-attention.
+Scatter causal mask. To enforce this “synchronized” logic
+during training, we design a Scatter Causal Mask M ∈
+{0, 1}L×L . Let u and v be global indices mapping to blocks
+ku , kv and intra-block offsets ju , jv respectively. The mask
+is defined as
+
+
+1 if jv < ju (Earlier offset),
+Mu,v = 1 if jv = ju ∧ kv = ku (Self),
+(7)
+
+
+0 otherwise.
+
+3. Locality-aware Block Diffusion Models
+Standard block diffusion denoises tokens within each block
+in parallel, which can underutilize token-level left-to-right
+dependencies. In this section, we propose Scatter and Jigsaw, two locality-aware blockwise diffusion architectures
+that enforce autoregressive locality within blocks while preserving diffusion-style refinement across blocks.
+Our goal is not to introduce a heavily engineered hybrid
+architecture, but to perform a controlled intervention on
+generation order. Both Scatter and Jigsaw are intentionally
+minimal modifications built on the same backbone family,
+so that performance differences can be attributed primarily
+to factorization rather than architectural confounds. They
+are also motivated by two complementary principles. First,
+Scatter maximizes the spatial diversity of the available conditioning context at each intra-block offset, while preserving
+local causal structure within each block. Second, Jigsaw
+implements an “easiest-first” strategy by selecting the next
+block based on predictive entropy, greedily resolving low-
+
+The above mask prevents a token from attending to any
+information at the same hierarchical level j in other blocks
+(to ensure parallelism) or any future level > j.
+In the generative phase, Scatter proceeds in S macro-steps.
+At each macro-step j ∈ [0, S − 1], we target the set of
+indices Ij = {j, S + j, 2S + j, . . . }. Unlike single-shot
+prediction, generation at each hierarchy level j follows a
+standard iterative unmasking/denoising process. The model
+effectively solves K parallel diffusion sub-problems, where
+each sub-problem is conditioned on the “global past” (in4
+
+On the Trainability of Masked Diffusion Language Models via Blockwise Locality
+
+dices with offset < j). This forces the model to resolve
+causal dependencies using the synchronized context.
+
+(Nie et al., 2025) and Dream (Ye et al., 2025b) often employ
+strategies such as low-confidence remasking, for which the
+total number of diffusion steps T can scale comparably to L.
+Thus, in the high-fidelity regime, the complexity of standard
+MDMs is also O(L). Under this high-fidelity assumption
+(T ≈ L), we analyze our blockwise methods:
+
+3.2. Jigsaw: entropy-guided dynamic planning
+While Scatter enforces strict synchronization, tasks like
+Sudoku or constraint satisfaction often benefit from nonmonotonic generation, where “easier” or highly constrained
+regions are resolved first to reduce ambiguity for the remaining sequence. To enable this, we propose Jigsaw diffusion,
+which transforms generation into a dynamic planning process guided by model confidence. Specifically, let xcontext
+denote the set of currently determined tokens, initialized as
+the input prompt xprompt , while the target response xresponse
+consists of the set of ungenerated blocks U. The inference
+process iterates through two phases until completion:
+
+The generation of scatter diffusion is stratified into S intrablock offsets (block size S). In a fully iterative setting,
+the cumulative number of denoising steps across all synchronized offsets sums to L. Consequently, Scatter has
+complexity O(L), matching standard diffusion baselines.
+While, the sequence of Jigsaw diffusion is generated as
+K blocks (K × S = L). For each block, the model performs one probe pass (entropy estimation) and S solve
+passes (intra-block generation). The total number of NFEs
+is K × (1 + S) = K + L ≈ L when K ≪ L. Both Scatter
+and Jigsaw have linear complexity O(L), comparable to
+AR models and high-fidelity MDMs. Crucially, unlike AR
+models which are rigidly bound to L steps, diffusion-style
+inference can be accelerated by using fewer sampling steps
+(T ≪ L) when latency is prioritized over precision.
+
+1. Uncertainty-guided planning: We perform a nondestructive “probe” forward pass over all blocks
+in U to estimate token-wise predictive distributions
+pθ (xi |xcontext ). We then quantify the uncertainty of each
+block k via its average Shannon entropy:
+H(k) =
+
+1 X
+H(pθ (xi |xcontext )).
+|S|
+
+4. Experiments
+
+(8)
+
+i∈k
+
+We evaluate AR, standard masked diffusion, Block diffusion, and our blockwise variants (Scatter, Jigsaw) on three
+controlled tasks (star-graph path-finding, in-context linear
+regression, and Sudoku solving) chosen to isolate (i) longhorizon planning, (ii) precise local feature binding, and (iii)
+global constraint satisfaction.
+
+The model identifies the easiest next step by greedily selecting the block with minimum entropy: k ∗ =
+arg mink∈U H(k).
+2. Localized generation: The selected block k ∗ is generated using standard autoregressive decoding (or finegrained diffusion) conditioned strictly on xcontext . Once
+resolved, k ∗ is removed from U and appended to xcontext ,
+serving as a fixed anchor for subsequent iterations.
+
+Setups of model architectures. We consider two backbone
+types: (i) an AR baseline based on a standard decoder-only
+Transformer, and (ii) MDMs based on a bidirectional Transformer backbone. All models are trained from scratch
+with the same tokenizer, data, and training budget for each
+specific task, and are matched in parameter count across
+scales. Our blockwise diffusion variants share the same
+bidirectional backbone and identical parameter counts, and
+differ only in their method-specific attention masks / block
+schedules. We use RoPE (Su et al., 2024) across all models for positional encoding and do not initialize from any
+pre-trained checkpoints2 .
+
+Random block independence training. To support this
+arbitrary generation order, we train Jigsaw using a Random
+Independence Mask. In this setup, target blocks in xresponse
+can attend to xcontext but are mutually invisible to each other.
+Within each target block, we enforce a local causal mask
+to align with the intra-block autoregressive decoding used
+during inference. This prevents the model from relying on
+spurious correlations from other ungenerated blocks, forcing
+it to reason solely based on the committed context.
+
+4.1. In-context linear regression
+To evaluate in-context learning and structural induction,
+we consider an in-context linear regression task based on
+linear function approximation (Garg et al., 2022). In each
+sequence, the model must infer a latent linear operator w
+from a set of demonstrations and then apply it to novel inputs
+within a single forward pass without parameter updates.
+
+3.3. Complexity analysis
+We analyze inference complexity in terms of the number of
+function evaluations (NFEs), i.e., the number of model forward passes. Standard autoregressive models require L forward passes to generate a sequence of length L. For MDMs,
+while inference admits a speed–quality trade-off, matching
+strong AR baselines typically requires fine-grained denoising schedules. State-of-the-art methods such as LLaDA
+
+2
+
+5
+
+See Appendix A for detailed architectural specifications.
+
+On the Trainability of Masked Diffusion Language Models via Blockwise Locality
+
+Figure 3. Validation MSE on in-context linear regression (d ∈ {10, 15, 20}). All models use parameter-matched templates (AR: LLaMA;
+MDM variants: LLaDA, see App. A). Lines: mean; shaded areas: ±1 SD. AR (light blue) and Jigsaw (teal) are the only paradigms to
+achieve near-zero MSE across all d. In contrast, MDM (orange) and SDAR (yellow-green) exhibit instability and high residual errors at
+d = 20. Scatter Diffusion (dark green) converges rapidly but hits a performance floor at d = 20, highlighting precision limitations of
+synchronized parallel denoising.
+
+Task formulation and results. We define a function class
+f (x) = w⊤ x, where the latent vector w ∼ N (0, Id ). For
+each example, inputs xi ∼ N (0, Id ) are drawn i.i.d., and
+outputs are generated by yi = w⊤ xi . We enforce a strict
+prompt-respond structure to isolate contextual encoding
+from target:
+
+insufficient precision for high-dimensional feature binding.
+MDM and Block Diffusion exhibit pronounced optimization bottlenecks and training instability at d = 20, and do
+not achieve structural recovery. These results suggest that
+purely global visibility (MDM) or overly rigid block-level
+causality (Block Diffusion) is ill-suited for tasks requiring
+precise sampling and label binding4 .
+
+S = [prompt context P] ∥ [response targets R],
+
+Comparing MDMs and their variants on the path-finding
+task (Section 4.2) and on linear regression reveals a striking
+paradigm inversion: global planning tasks (Sudoku, pathfinding) benefit from holistic visibility (MDM), whereas
+local binding tasks (ICL) benefit from restricted locality
+(Jigsaw/AR). This suggests that generative architectures
+should be aligned with a task’s intrinsic dependency structure, favoring global visibility for planning and stronger
+locality for precise input and output mapping.
+
+where the prompt context P contains P demonstration
+pairs P = [(x1 , y1 ), . . . , (xP , yP )], and the response segment R contains R query inputs for prediction, R =
+[(xP +1 , ŷP +1 ), . . . , (xP +R , ŷP +R )], with ŷi denoting the
+model’s predicted outputs. In our experiments, the sequence is constructed as a prefix of P = 20 observable
+pairs (xi , yi ), followed by R = 20 query inputs where
+the model must reconstruct the corresponding target values. To evaluate scalability, we sweep across dimensions
+d ∈ {10, 15, 20}, employing unit-norm normalization in
+high-dimensional settings to force the model to capture directional mappings rather than magnitude-based shortcuts3 .
+Fig. 3 reveals a capability gap that inverts the results of the
+planning task:
+
+4.2. Star-graph path-finding
+We adopt the “star-graph path-finding” task (Bachmann &
+Nagarajan, 2024) to test lookahead planning. As shown in
+Fig. 5, the logical dependency flows backwards (Goal →
+Start), which contradicts the forward generation order.
+
+AR ≈ Jigsaw ≫ |Scatter
+≈ MDM} .
+{z } ≫ |SDAR {z
+|
+{z
+}
+
+Success (MSE→0)
+
+Partial
+
+Task formulation and results. We construct synthetic
+graphs Gd,l (N ) where a central node vstart has d outgoing branches of length l, but only one branch leads
+to vgoal . We serialize the graph by shuffling all edges
+to remove positional cues, followed by a query prefix
+p := shuffled edge list / vstart , vgoal =. The target r
+is the unique path from start to goal. To succeed, the model
+must implicitly trace the path backwards from vgoal through
+the shuffled context; local transition heuristics from vstart
+
+Failure (MSE≈d)
+
+Jigsaw matches AR stability on in-context linear regression task. As shown in Fig. 3, adding blockwise locality in
+Jigsaw (S = 4) yields faster convergence and achieves structural recovery even at d = 20. In contrast, other diffusion
+variants fail to recover the latent mapping reliably in this
+high-dimensional setting. Scatter improves quickly early on
+but plateaus at a performance floor at d = 20, indicating
+3
+
+4
+
+See App. B.1 for full mathematical specifications
+
+6
+
+Please find detailed analyses in App. B.2.
+
+On the Trainability of Masked Diffusion Language Models via Blockwise Locality
+
+Training Loss
+
+Token Accuracy
+
+Sequence Accuracy
+
+Dream
+LLaDA
+LLaMA
+Qwen
+Scatter diffusion
+Jigsaw diffusion
+SDAR
+
+Figure 4. Training dynamics on graph path-finding (d = 5, l = 5). Left: Training loss. Middle: Test token-match accuracy. Right: Test
+sequence exact-match accuracy. Solid lines show the mean across 8 random seeds; shaded regions indicate one standard deviation. AR
+models plateau at random-guessing accuracy (≈ 20%), and Jigsaw exhibits strong instability. In contrast, standard dLLM, Scatter, and
+Block Diffusion solve the task, reaching near-perfect accuracy.
+Table 1. Denoising trajectories for path-finding (d = 5). The
+successful run of Scatter implicitly learns to denoise from right-toleft, whereas the failed run mimics AR-style left-to-right guessing.
+
+are insufficient (random-guessing accuracy is 1/d). We report sequence exact match accuracy as in Fig. 4. The results
+reveals a distinct performance hierarchy capability gap:
+dLLM
+≈ Scatter
+|
+{z ≈ Block} ≫ |Jigsaw{z≈ AR} .
+Success (≈1.0)
+
+(9)
+
+Failure (≈0.2)
+
+Step
+
+Sequence Snapshot
+
+Behavior
+
+0
+2
+
+$, $, $, $, $
+67, $, $, $, 72
+
+All Masked
+Anchors predicted
+
+3 (✗)
+3 (✓)
+
+67, 82, ..., 72
+67, ..., 9, 72
+
+Forward (AR)
+Reverse (Scatter)
+
+5 (✗)
+5 (✓)
+
+67, 82, 54, 5, 72
+67, 26, 51, 9, 72
+
+Incoherent Path (AR)
+Exact Match (Scatter)
+
+as low-entropy (high-confidence), its intra-block autoregressive decoding enforces a strict left-to-right order. As a result,
+the first token in a selected block must be predicted using
+only the currently committed prefix; lacking informative
+local context, this prediction collapses to AR-like random
+guessing, effectively severing the reverse logical chain. This
+diagnosis is empirically validated by our ablation study, 5 ,
+where reducing the block size to 1 eliminates the intra-block
+bottleneck and restores perfect performance.
+
+Figure 5. Illustration of the star-graph path-finding task. The
+ground truth path is vstart = 63 → 44 → 7 → 52 = vgoal .
+
+MDMs overcome the lookahead barrier. The AR baseline exhibits the classic “Clever Hans” failure (Bachmann &
+Nagarajan, 2024): although training loss converges (memorization), test accuracy stagnates at 1/d, consistent with
+random guessing. In contrast, standard MDMs, Scatter,
+and Block diffusion methods achieve near-perfect accuracy
+(≈ 100%). By treating generation as global denoising, these
+models can propagate constraints from vgoal back to vstart ;
+moreover, Scatter and Block retain this capability despite
+their blockwise left-to-right bias that corrects early-stage
+errors as partially illustrated in Table 1.
+
+MDMs exhibit significant training instability. Despite
+their strong accuracy, diffusion models exhibit significant
+training instability (Fig. 6). Standard diffusion training uses
+isotropic random masking, covering all generation orders.
+However, the task is highly anisotropic: only reverse-order
+trajectories provide a robust learning signal. To investigate whether modifying the masking distribution alone can
+alleviate this issue, we evaluated directionally-biased nonuniform masking schedules. However, we found this to
+be insufficient without explicit architectural inductive biases (see Appendix C.2). This phenomenon aligns with the
+“subgoal imbalance” identified by Ye et al. (2025a), where
+certain generation steps (e.g., forward lookahead) are intrinsically harder than others. Training therefore becomes a
+
+Jigsaw has structural conflicts. Unexpectedly, Jigsaw performs poorly, mirroring the AR baseline. We attribute this
+to a structural conflict between the macro-level selection
+policy and the micro-level decoding mechanism. While Jigsaw’s macro-policy correctly identifies goal-adjacent blocks
+
+5
+
+7
+
+See Appendix C.1 for detailed analyses
+
+On the Trainability of Masked Diffusion Language Models via Blockwise Locality
+
+LLaDA(d=5, l=10)
+Training Loss
+Exactly Match Accuracy
+
+Token Accuracy
+
+Sequence Accuracy
+
+Dream
+Qwen
+Jigsaw diffusion
+SDAR
+Scatter diffusion
+LLaDA
+LLaMA
+
+Figure 7. Accuracy on Sudoku validation set. Models with
+bidirectional visibility (LLaDA-based and Dream based MDMs)
+and Jigsaw achieve near-perfect solving rates. The AR baseline
+(LLaMA-based and Qwen-based) fails catastrophically (0% accuracy). All models are trained from scratch with parameter parity.
+
+Figure 6. The training loss and accuracy as a function of training steps for 8 independent runs with different random seeds on
+standard MDM. The divergence across runs where some succeed
+while others stagnate, highlights sensitivity to initialization and the
+stochasticity of discovering the reverse-planning trajectory.
+
+taining global consistency. While SDAR uses bidirectional
+attention within rows, its fixed row-major order imposes a
+semi-causal bottleneck that hinders column-wise constraint
+propagation. Scatter’s hierarchical generation, which benefits token-local binding in linear regression, struggles with
+the tight horizontal–vertical coupling required for globally
+valid Sudoku solutions, leading to lower puzzle-level accuracy.
+
+stochastic search: seeds that fail to discover the reverse trajectory early can collapse into an AR-like forward-guessing
+mode. This highlights the need for inductive biases that
+prune the search space.
+4.3. Sudoku solving
+Sudoku serves as a probe for global constraint satisfaction.
+The task requires completing a 9 × 9 grid governed by dense
+row, column, and 3 × 3 block mutual exclusion rules. To
+restore the 2D spatial topology lost during 1D serialization, we implement coordinate awareness as a topological
+inductive bias (see App. B.3 for math formalization).
+
+4.4. Language modeling on LM1B
+We further evaluate our method on the LM1B benchmark
+(∼32B tokens) to test whether the proposed generation order
+transfers to realistic language modeling. This experiment
+is intended as a controlled validation of the factorization
+bias studied in this paper, rather than a large-scale languagemodel scaling study. For comparison, we use Block Diffusion Language Models (BD3-LMs) as a matched baseline.
+
+As illustrated in Fig. 7, the Sudoku task produces the most
+polarized results among our experiments, yielding a hierarchy that mirrors path-finding but inverts the ICL results
+MDM ≈ Jigsaw ≫ |SDAR >
+{z Scatter} ≫
+{z
+}
+|
+Success (≈100%)
+
+Partial Success
+
+AR
+|{z}
+
+.
+
+Setup. For a controlled comparison, we implement Scatter
+Diffusion within the official BD3-LMs codebase (Arriola
+et al., 2025). We keep the model size (110M parameters),
+tokenizer (bert-base-uncased), context length (128),
+optimizer, and all other training hyperparameters identical
+to the BD3-LMs setup; the only change is the generation
+order induced by Scatter. We compare final test perplexity
+(PPL) for block sizes L ∈ {4, 8, 16}. We focus on Scatter
+here because it can be incorporated into the BD3-LMs codebase without changing the backbone or training recipe. In
+contrast, Jigsaw uses entropy-guided block selection and
+autoregressive intra-block decoding, so a fair comparison
+within the same codebase would require additional architectural changes beyond generation order.
+
+Failure (0.0)
+
+The factorization curse in Sudoku puzzles. Sudoku poses
+a fundamental challenge to AR models due to what we term
+the factorization curse. Because Sudoku constraints are
+inherently non-causal and multi-directional, factorizing the
+joint distribution p(xres
+Q | xprompt ) into a strict left-to-right
+chain of conditionals i p(xi | x<i , xprompt ) is misaligned
+with the problem structure. In an AR trajectory, a single
+early cell error can trigger a cascade of constraint violations
+that cannot be retrospectively corrected, since generation
+lacks a global revision mechanism. This failure mode is reflected empirically: AR models (LLaMA template) remain
+at 0% accuracy throughout training. In contrast, diffusion
+paradigms (LLaDA template) perform iterative refinement,
+allowing the model to resolve high-certainty dependencies
+in a flexible order.
+
+Results. As shown in Table 2, Scatter Diffusion achieves
+a test PPL of 27.10 at L = 16, which is competitive with—
+and numerically better than—the best reported BD3-LMs
+result (28.23 at L = 4). This result provides direct evidence
+that our proposed generation order is not limited to synthetic
+settings: when instantiated in a standard language-modeling
+codebase with matched architecture and hyperparameters,
+
+Locality–consistency trade-off. Among blockwise variants, SDAR and Scatter (≈ 85%) exhibit lower ceilings,
+suggesting a trade-off between enforcing locality and main8
+
+On the Trainability of Masked Diffusion Language Models via Blockwise Locality
+Table 2. Test perplexity on LM1B (∼32B tokens). Lower is better.
+“Reported” denotes numbers from the BD3-LMs paper; “Ours”
+denotes our runs under the matched codebase setting.
+Category
+
+L
+
+BD3-LMs
+
+Scatter Diffusion
+
+Reported
+Reported
+Reported
+
+4
+8
+16
+
+28.23
+30.60
+29.83
+
+–
+–
+–
+
+Ours
+Ours
+Ours
+
+4
+8
+16
+
+28.20
+29.70
+32.90
+
+32.10
+30.50
+27.10
+
+prompt-to-response binding and strong token-local structure
+(in-context linear regression), standard random-masking
+MDMs are substantially less stable, exhibiting high variance across seeds and frequent optimization failures.
+A key implication is that isotropic random masking is likely
+a suboptimal inductive bias for ordered generation. When
+only a small subset of generation trajectories provides a
+strong learning signal, training under uniform random masking effectively forces the model to average over many incompatible orders, turning optimization into a stochastic
+search. This helps explain why MDMs can succeed yet
+remain fragile on anisotropic tasks, and why blockwise
+diffusion that still denoises tokens in parallel may underexploit the token-local left-to-right dependencies that make
+AR training robust.
+
+Table 3. Scaling behavior of Scatter Diffusion on LM1B. Lower
+is better. BD3-LMs only reports 110M-scale results on LM1B in
+their paper.
+L
+
+BD3-LMs (110M)
+
+Scatter (110M)
+
+Scatter (350M)
+
+4
+8
+16
+
+28.23
+30.60
+29.83
+
+32.10
+30.50
+27.10
+
+31.63
+30.02
+26.58
+
+Our locality-aware blockwise designs (Scatter and Jigsaw)
+mitigate these issues by injecting left-to-right locality at the
+right granularity while preserving diffusion-style refinement
+across blocks. Empirically, they improve trainability and
+reduce variance on ordered tasks (linear regression) while
+retaining strong performance on globally constrained tasks
+(Sudoku), indicating that locality is a key ingredient for
+stable MDM training. More broadly, these findings motivate
+diffusion LMs beyond random masking, including designs
+that better align the corruption process with task structure
+and potentially leverage longer or multi-scale vocabularies
+so that denoising operates over locally coherent units rather
+than overly fine-grained tokens.
+
+Scatter remains capable of modeling realistic natural language data.
+Scaling evidence. To further test whether the blockwise
+inductive bias scales with model size, we additionally train a
+medium-scale Scatter model (hidden size 1024, 24 layers, ∼
+350M parameters). The larger model consistently improves
+over the 110M Scatter baseline and achieves the best result
+at L = 16.
+The medium-scale Scatter model reaches a test PPL of 26.58
+at L = 16, improving over both the 110M Scatter model
+(27.10) and the best BD3-LMs result reported in the original
+paper (28.23). This suggests that the locality-aware blockwise inductive bias scales positively with model capacity, at
+least in this initial LM1B setting.
+
+Conclusion. We compared AR-LLMs and MDMs on three
+controlled structured-generation tasks and found a consistent task-dependent trade-off: diffusion benefits planning
+and global constraint satisfaction, while AR-style locality
+benefits precise feature binding. To bridge this gap, we introduced Scatter and Jigsaw, which enforce token-local autoregressive structure within blocks while enabling diffusionstyle refinement across blocks; these methods improve stability and compute-to-target on strongly ordered tasks and
+remain competitive on Sudoku. Overall, our results suggest that standard random-masking MDMs may not be an
+optimal diffusion LM design for ordered generation, and
+that locality-aware (and potentially multi-scale) diffusion
+architectures are a promising direction for more stable and
+general diffusion language modeling.
+
+Takeaway. These LM1B results complement our controlled
+synthetic experiments. The synthetic tasks let us causally
+isolate how generation order interacts with dependency
+structure, while LM1B confirms that the same factorization
+design can transfer to realistic language modeling. Together,
+they support our central claim that generation order is not
+merely an implementation detail, but a meaningful inductive
+bias for diffusion LMs.
+
+5. Discussion and Conclusion
+Discussion. Our results show that masked diffusion language models (MDMs) and autoregressive LLMs (ARLLMs) excel on different dependency structures. On global
+refinement and constraint satisfaction (Sudoku) and reversedependency planning (star-graph path-finding), diffusionstyle iterative denoising enables isotropic information flow
+and revision, which can overcome the limitations of a fixed
+left-to-right factorization. In contrast, on tasks with strict
+9
+
+On the Trainability of Masked Diffusion Language Models via Blockwise Locality
+
+Impact Statement
+
+Learning: Theory, Principle and Efficacy, 2025. URL
+https://openreview.net/forum?id=BpwD
+FTqyLz.
+
+This paper presents work whose goal is to advance the field
+of Machine Learning. There are many potential societal
+consequences of our work, none of which we feel must be
+specifically highlighted here.
+
+Feng, G., Geng, Y., Guan, J., Wu, W., Wang, L., and He, D.
+Theoretical benefit and limitation of diffusion language
+model. In The Thirty-ninth Annual Conference on Neural
+Information Processing Systems, 2025. URL https:
+//openreview.net/forum?id=fGBCRZQVse.
+
+References
+Arriola, M., Sahoo, S. S., Gokaslan, A., Yang, Z., Qi, Z.,
+Han, J., Chiu, J. T., and Kuleshov, V. Block diffusion:
+Interpolating between autoregressive and diffusion language models. In The Thirteenth International Conference on Learning Representations, 2025. URL https:
+//openreview.net/forum?id=tyEyYT267x.
+
+Garg, S., Tsipras, D., Liang, P. S., and Valiant, G. What
+can transformers learn in-context? a case study of simple
+function classes. In Koyejo, S., Mohamed, S., Agarwal,
+A., Belgrave, D., Cho, K., and Oh, A. (eds.), Advances
+in Neural Information Processing Systems, volume 35,
+pp. 30583–30598. Curran Associates, Inc., 2022. URL
+https://proceedings.neurips.cc/paper
+_files/paper/2022/file/c529dba08a146
+ea8d6cf715ae8930cbe-Paper-Conference.
+pdf.
+
+Austin, J., Johnson, D. D., Ho, J., Tarlow, D., and Van
+Den Berg, R. Structured denoising diffusion models in
+discrete state-spaces. Advances in neural information
+processing systems, 34:17981–17993, 2021.
+Bachmann, G. and Nagarajan, V. The pitfalls of next-token
+prediction. In International Conference on Machine
+Learning (ICML), pp. 2296–2318. PMLR, 2024.
+
+Gat, I., Remez, T., Shaul, N., Kreuk, F., Chen, R. T., Synnaeve, G., Adi, Y., and Lipman, Y. Discrete flow matching. Advances in Neural Information Processing Systems,
+37:133345–133385, 2024.
+
+Bai, J., Bai, S., Chu, Y., Cui, Z., Dang, K., Deng, X., Fan,
+Y., Ge, W., Han, Y., Huang, F., et al. Qwen technical
+report. arXiv preprint arXiv:2309.16609, 2023.
+
+Han, X., Kumar, S., and Tsvetkov, Y. Ssd-lm: Semiautoregressive simplex-based diffusion language model
+for text generation and modular control. In Proceedings of the 61st Annual Meeting of the Association for
+Computational Linguistics (Volume 1: Long Papers), pp.
+11575–11596, 2023.
+
+Brown, T., Mann, B., Ryder, N., Subbiah, M., Kaplan, J. D.,
+Dhariwal, P., Neelakantan, A., Shyam, P., Sastry, G.,
+Askell, A., et al. Language models are few-shot learners. Advances in neural information processing systems
+(NeurIPS 2020), 33:1877–1901, 2020.
+
+Hoogeboom, E., Nielsen, D., Jaini, P., Forré, P., and Welling,
+M. Argmax flows and multinomial diffusion: Learning
+categorical distributions. In Advances in Neural Information Processing Systems 34 (NeurIPS 2021), pp. 12454–
+12465, 2021.
+
+Chen, Z., Jiang, X., Sun, P., and Lin, T. Optimizing decoding paths in masked diffusion models by quantifying
+uncertainty. arXiv preprint arXiv:2512.21336, 2025.
+Cheng, S., Bian, Y., Liu, D., Zhang, L., Yao, Q., Tian, Z.,
+Wang, W., Guo, Q., Chen, K., Qi, B., et al. Sdar: A synergistic diffusion-autoregression paradigm for scalable
+sequence generation. arXiv preprint arXiv:2510.06303,
+2025.
+
+Hu, Z., Meng, J., Akhauri, Y., Abdelfattah, M. S., Seo,
+J.-s., Zhang, Z., and Gupta, U. Accelerating diffusion
+language model inference via efficient kv caching and
+guided diffusion. arXiv preprint arXiv:2505.21467, 2025.
+
+Du, C., Yang, X., Zhang, F., Hou, Y., Yu, S., Lin, M., and
+Du, C. Understanding the limitations of diffusion LLMs
+through a probabilistic perspective. Notion blog post,
+November 2025. URL https://www.notion.so/
+Understanding-the-Limitations-of-Dif
+fusion-LLMs-through-a-Probabilistic-P
+erspective-2ae0ba07baa88053b838d5bf0
+b0aad41.
+
+Kim, J., Shah, K., Kontonis, V., Kakade, S. M., and Chen,
+S. Train for the worst, plan for the best: Understanding
+token ordering in masked diffusions. In International
+Conference on Machine Learning (ICML), 2025.
+Kitouni, O., Nolte, N., Bouchacourt, D., Williams, A., Rabbat, M., and Ibrahim, M. The factorization curse: Which
+tokens you predict underlie the reversal curse and more.
+In Advances in Neural Information Processing Systems
+(NeurIPS), 2024. URL https://arxiv.org/abs/
+2406.05183.
+
+Fathi, N., Scholak, T., and Noel, P.-A. Unifying autoregressive and diffusion-based sequence generation. In ICLR
+2025 Workshop on Deep Generative Model in Machine
+10
+
+On the Trainability of Masked Diffusion Language Models via Blockwise Locality
+
+Liu, A., Feng, B., Xue, B., Wang, B., Wu, B., Lu, C., Zhao,
+C., Deng, C., Zhang, C., Ruan, C., et al. Deepseek-v3
+technical report. arXiv preprint arXiv:2412.19437, 2024.
+
+Su, J., Ahmed, M., Lu, Y., Pan, S., Bo, W., and Liu, Y.
+Roformer: Enhanced transformer with rotary position
+embedding. Neurocomputing, 568:127063, 2024.
+
+Lou, A., Meng, C., and Ermon, S. Discrete diffusion modeling by estimating the ratios of the data distribution. In
+Proceedings of the 41st International Conference on Machine Learning, pp. 32819–32848, 2024.
+
+Team, G., Anil, R., Borgeaud, S., Alayrac, J.-B., Yu, J., Soricut, R., Schalkwyk, J., Dai, A. M., Hauth, A., Millican,
+K., et al. Gemini: a family of highly capable multimodal
+models. arXiv preprint arXiv:2312.11805, 2023.
+
+Luxembourg, O., Permuter, H., and Nachmani, E. Plan for
+speed–dilated scheduling for masked diffusion language
+models. arXiv preprint arXiv:2506.19037, 2025.
+
+Touvron, H., Lavril, T., Izacard, G., Martinet, X., Lachaux,
+M.-A., Lacroix, T., Rozière, B., Goyal, N., Hambro, E.,
+Azhar, F., et al. Llama: Open and efficient foundation language models. arXiv preprint arXiv:2302.13971, 2023.
+
+Ma, L., Cui, Y., Han, K., and Wang, Y. Diffusion in diffusion: Reclaiming global coherence in semi-autoregressive
+diffusion, 2026. URL https://arxiv.org/abs/
+2601.13599.
+
+Valmeekam, K., Marquez, M., Sreedharan, S., and Kambhampati, S. On the planning abilities of large language
+models-a critical investigation. Advances in Neural Information Processing Systems, 36:75993–76005, 2023.
+
+Ni, J., Liu, Q., Dou, L., Du, C., Wang, Z., Yan, H., Pang, T.,
+and Shieh, M. Q. Diffusion language models are super
+data learners. arXiv preprint arXiv:2511.03276, 2025.
+
+Wang, S., Shen, Y., Feng, S., Sun, H., Teng, S.-H., and
+Chen, W. Alpine: Unveiling the planning capability of
+autoregressive learning in language models. Advances
+in neural information processing systems, 37:119662–
+119688, 2024.
+
+Nie, S., Zhu, F., You, Z., Zhang, X., Ou, J., Hu, J., ZHOU, J.,
+Lin, Y., Wen, J.-R., and Li, C. Large language diffusion
+models. In The Thirty-ninth Annual Conference on Neural
+Information Processing Systems, 2025. URL https:
+//openreview.net/forum?id=KnqiC0znVF.
+
+Xue, S., Xie, T., Hu, T., Feng, Z., Sun, J., Kawaguchi,
+K., Li, Z., and Ma, Z.-M. Any-order GPT as masked
+diffusion model: Decoupling formulation and architecture. In ES-FoMo III: 3rd Workshop on Efficient Systems for Foundation Models, 2025. URL https:
+//openreview.net/forum?id=KbRxn8fzrY.
+
+Ou, J., Nie, S., Xue, K., Zhu, F., Sun, J., Li, Z., and Li,
+C. Your absorbing discrete diffusion secretly models the
+conditional distributions of clean data. In The Thirteenth
+International Conference on Learning Representations,
+2025. URL https://openreview.net/forum
+?id=sMyXP8Tanm.
+
+Ye, J., Gao, J., Gong, S., Zheng, L., Jiang, X., Li, Z., and
+Kong, L. Beyond autoregression: Discrete diffusion for
+complex reasoning and planning. In The Thirteenth International Conference on Learning Representations, 2025a.
+URL https://openreview.net/forum?id=
+NRYgUzSPZz.
+
+Radford, A., Narasimhan, K., Salimans, T., Sutskever, I.,
+et al. Improving language understanding by generative
+pre-training. OpenAI blog, 2018.
+Radford, A., Wu, J., Child, R., Luan, D., Amodei, D.,
+Sutskever, I., et al. Language models are unsupervised
+multitask learners. OpenAI blog, 1(8):9, 2019.
+
+Ye, J., Xie, Z., Zheng, L., Gao, J., Wu, Z., Jiang, X., Li,
+Z., and Kong, L. Dream 7b: Diffusion large language
+models. arXiv preprint arXiv:2508.15487, 2025b.
+
+Raffel, C., Shazeer, N., Roberts, A., Lee, K., Narang, S.,
+Matena, M., Zhou, Y., Li, W., and Liu, P. J. Exploring
+the limits of transfer learning with a unified text-to-text
+transformer. Journal of machine learning research, 21
+(140):1–67, 2020.
+
+Zhao, W. X., Zhou, K., Li, J., Tang, T., Wang, X., Hou, Y.,
+Min, Y., Zhang, B., Zhang, J., Dong, Z., et al. A survey of
+large language models. arXiv preprint arXiv:2303.18223,
+1(2), 2023.
+
+Sahoo, S., Arriola, M., Schiff, Y., Gokaslan, A., Marroquin,
+E., Chiu, J., Rush, A., and Kuleshov, V. Simple and
+effective masked diffusion language models. Advances
+in Neural Information Processing Systems, 37:130136–
+130184, 2024.
+
+Zheng, L., He, Z., Sun, T., Tang, Q., Wang, K., Huang, X.,
+and Qiu, X. Diffusion-bert: Improving generative masked
+language models with diffusion models. In Proceedings
+of the 61st Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers), pp. 4521–
+4534. Association for Computational Linguistics, 2023.
+doi: 10.18653/v1/2023.acl-long.248. URL https:
+//aclanthology.org/2023.acl-long.248.
+
+Shi, J., Han, K., Wang, Z., Doucet, A., and Titsias, M.
+Simplified and generalized masked diffusion for discrete
+data. Advances in neural information processing systems,
+37:103131–103167, 2024.
+11
+
+On the Trainability of Masked Diffusion Language Models via Blockwise Locality
+
+A. Model Architecture and Training Configurations
+To ensure a rigorous comparison, we standardize the underlying neural network parameters (e.g., embedding dimensions,
+layers, and heads) across all scales. Crucially, all models are trained from scratch without pre-trained weights. We use
+”LLaMA-based” and ”LLaDA-based” to refer to architectural templates (RMSNorm, SwiGLU, and RoPE) and masking
+strategies, rather than specific checkpoints.
+A.1. Backbone Templates and Parity
+Within each scale (Small, Medium, Large), we enforce strict parameter parity. An AR model and its MDM counterpart share
+the same nembd , nlayer , and nhead , ensuring that performance gaps stem from the learning paradigm rather than model
+capacity.
+Causal Template (AR-LLMs). Our autoregressive models follow the LLaMA/Qwen architectural template(Touvron
+et al., 2023; Bai et al., 2023). These are decoder-only Transformers utilizing a strict lower-triangular causal attention
+mask. They are trained via next-token prediction and employ Key-Value (KV) caching for efficient scalar generation during
+inference.
+Bidirectional Template (MDMs and Blockwise Variants). For the masked diffusion and locality-aware blockwise
+paradigms—specifically standard MDM (following LLaDA Nie et al., 2025 and Dream Ye et al., 2025b), as well as our
+proposed Scatter, Jigsaw, and the SDAR baseline—we utilize the LLaDA Transformer backbone.
+• Bidirectional Visibility: Unlike the causal template, the LLaDA-based foundation is inherently bidirectional, allowing
+tokens to attend to all masked/unmasked positions in the current sequence.
+• Custom Attention Masks: While sharing identical bidirectional parameters, we inject specialized attention masks (M)
+into the LLaDA backbone to implement different locality constraints (e.g., Scatter’s synchronized offsets or Jigsaw’s
+random independence) without losing the ability to perform parallel denoising.
+A.2. Implementation Details of Generative Paradigms
+We categorize the evaluated models into three paradigms based on their architectural templates and training objectives. All
+variants share the same underlying parameter scale (Small, Medium, or Large) as defined in Table 5.
+Autoregressive LLMs (AR-LLMs). These models follow the LLaMA (Touvron et al., 2023) and Qwen (Bai et al., 2023)
+architectural templates, utilizing a decoder-only Transformer with a strict lower-triangular causal attention mask. The
+training objective is standard cross-entropy loss over next-token prediction.
+Masked Diffusion Models (MDMs). The standard MDM baselines follow the LLaDA (Nie et al., 2025) and Dream
+(Ye et al., 2025b) style, using a bidirectional Transformer backbone. They are trained via the reweighted masked-token
+cross-entropy objective as defined in Eq. 4.
+Locality-Aware Blockwise Variants. Our proposed models (Scatter, Jigsaw) and the SDAR baseline leverage the same
+LLaDA-based bidirectional backbone as MDMs, but utilize method-specific attention masks (M) during training and
+inference:
+• SDAR: Employs a block-causal mask where tokens within a block are bidirectional but only attend to previously generated
+blocks.
+• Scatter (Ours): Implements a scatter causal mask to support synchronized parallel autoregression across predefined block
+offsets.
+• Jigsaw (Ours): Utilizes a random independence mask during training, where target blocks are mutually invisible to support
+uncertainty-guided dynamic planning.
+12
+
+On the Trainability of Masked Diffusion Language Models via Blockwise Locality
+
+A.3. Complexity comparison
+Table 4 summarizes the Number of Function Evaluations (NFEs). In our high-fidelity benchmarking, we assume T ≈ L for
+MDMs.
+Table 4. Inference Complexity Analysis. L: length, S: block size, K: blocks (L = K × S).
+Paradigm
+AR
+MDM
+Block (SDAR)
+Scatter (Ours)
+Jigsaw (Ours)
+
+Backbone
+LLaMA
+LLaDA / Dream
+LLaDA-based
+LLaDA-based
+LLaDA-based
+
+NFEs
+
+Factorization Principle
+
+L
+T ≈L
+K × Tblock
+S × Tof f set
+K × (1 + S)
+
+Scalar Sequential (Fixed)
+Holistic (No fixed order)
+Block-Sequential
+Offset-Sequential (Synchronized)
+Dynamic Planning (Non-monotonic)
+
+A.4. Model scale and hyperparameters
+All paradigms are evaluated across three scales, with parameter parity maintained between LLaMA and LLaDA-based
+backbones.
+Table 5. Model Scale Configurations. Hyperparameters (nembd , nlayer , nhead ) are shared by all generative paradigms within the same
+task category. ICL and Path Finding (PF) tasks utilize a deeper architectural configuration, while Sudoku follows a wider but shallower
+setup.
+
+Configuration
+
+nembd
+
+nlayer
+
+nhead
+
+Approx. Params
+
+Small (ICL & Path-finding / Sudoku)
+Medium (ICL & Path-finding / Sudoku)
+Large (ICL & Path-finding / Sudoku)
+
+192 / 384
+256 / 512
+384 / 640
+
+8/6
+12 / 8
+16 / 10
+
+6
+8
+12 / 10
+
+∼4M / 12M
+∼10M / 30M
+∼30M / 60M
+
+B. Experimental Details
+We provide a rigorous summary of the experimental configurations. To ensure a controlled comparison, all five
+paradigms—AR, MDM, Jigsaw, Scatter, and SDAR—utilize a unified Transformer-based backbone (GPT-2 style)
+with task-specific modifications to attention masks and positional encodings.
+B.1. In-Context linear regression (ICL)
+Task Formulation. The ICL task probes structural induction—the ability to extract a latent operator w from demonstrations. We define a function class f (x) = w⊤ x, where the latent vector w ∼ N (0, Id ) and query inputs xi ∼ N (0, Id ) are
+sampled from an isotropic Gaussian prior. The model must learn to perform functional mapping within a single forward
+pass without parameter updates.
+Binding-Oriented Serialization. Unlike standard sequence modeling, ICL requires precise binding between x and y. We
+enforce a strict Prompt–Respond (P-R) structure to isolate contextual encoding from target decoding:
+S = [(x1 , y1 ), . . . , (xP , yP )] ∥ [(xP +1 , ŷP +1 ), . . . , (xP +R , ŷP +R )],
+|
+{z
+}
+|
+{z
+}
+Prompt Context P
+
+(10)
+
+Respond Target R
+
+where P = 20 and R = 20. Here, P (Prompt) represents the number of demonstration pairs where both x and the
+ground-truth y are fully observable, serving as the context for inducing w. R (Respond) represents the query targets where
+the model is provided with x and must predict the response ŷ (i.e., y is corrupted or masked during training). This partition
+ensures the model performs functional induction from P rather than simple sequence memorization.
+Success is quantified by the Respond MSE over the R targets:
+
+
+PX
++R
+1
+LMSE = ES∼D 
+∥ŷj − yj ∥2  ,
+R
+
+Evaluation Metrics and Training Budget.
+
+j=P +1
+
+13
+
+(11)
+
+On the Trainability of Masked Diffusion Language Models via Blockwise Locality
+
+calculated exclusively over the respond region to isolate predictive precision. The validation set consists of 3,200 held-out
+task instances. To ensure a stable estimate of structural recovery, the validation MSE is computed across 50 batches with a
+batch size of 64. We track performance across training iterations scaled by the task complexity: 1 × 106 , 1.5 × 106 , and
+2 × 106 steps for d = 10, 15, 20 respectively, ensuring sufficient budget to capture the structural transition.
+Table 6. Key Parameters for ICL Structural Induction.
+
+Parameter
+
+Value
+
+Rational/Source
+
+d (Dimension)
+S (Block size)
+Batch Size
+Steps
+η (Learning Rate)
+
+{10, 15, 20}
+{2, 4, 10}
+64
+1M → 2M
+2 × 10−4
+
+Task complexity scaling
+Locality vs. context balance ablation
+Optimization stability
+Capturing the ”epiphany” phase
+Constant rate for stable induction
+
+B.2. Extended Analysis of ICL Performance
+In this section, we provide a comprehensive analysis of the learning trajectories across varying problem dimensions
+d ∈ {10, 15, 20}, as visualized in Fig. 8. This detailed view reveals the transition from statistical mean-prediction to precise
+structural induction.
+
+Figure 8. Learning trajectories for In-Context Linear Regression across dimensions d. Models follow parameter-matched LLaMA (AR)
+and LLaDA (MDM/blockwise) templates. The top and bottom rows show Train MSE and Validation MSE, respectively. While all
+paradigms perform competitively in low-D regimes (d = 10), a clear performance hierarchy emerges as d increases. AR (dark blue) and
+Jigsaw Diffusion (cyan) are the only paradigms that consistently achieve near-zero MSE in high-D settings (d = 20), whereas MDM
+(orange) and SDAR (pink) struggle with optimization plateaus.
+
+Numerical Evidence of Mean-Prediction. A key observation from Fig. 8 is the starting point of the MSE curves at Step 0.
+For each dimension d, all models—regardless of their generative paradigm—commence with an MSE ≈ d (e.g., MSE ≈ 20
+for d = 20). From a statistical perspective, for Gaussian inputs x ∼ N (0, I) and a unit-variance operator w, the MSE of a
+14
+
+On the Trainability of Masked Diffusion Language Models via Blockwise Locality
+
+zero-predictor or a mean-predictor is exactly d. This empirically confirms that before the ”structural epiphany” (the sudden
+drop in MSE), models default to predicting the mean of the distribution (y = 0), which is the optimal risk-minimization
+strategy in the absence of induced latent structure.
+The S = 4 Watershed and Jigsaw’s Efficiency. As the complexity increases to d = 20, Jigsaw Diffusion (cyan)
+demonstrates remarkable robustness, significantly outperforming other diffusion variants and trailing only the AR baseline.
+We attribute this to the S = 4 Watershed mechanism discussed in App. C.4. By utilizing an intra-block AR mask within a
+small window (S = 4), Jigsaw isolates a manageable number of (x, y) pairs, allowing the bidirectional backbone to perform
+interference-free feature binding. This allows Jigsaw to ”exit” the mean-prediction plateau far earlier than standard MDMs.
+Performance Floor and Instability in High-D Regimes. The ”performance hierarchy” becomes most visible at d = 20:
+• Scatter Diffusion (Brown): Hits a performance floor around MSE ≈ 4. Its synchronized parallel nature, while
+efficient, forces the model to predict all tokens in a block simultaneously without the benefit of the fine-grained,
+step-by-step revision provided by Jigsaw’s intra-block causal decoding.
+• MDM (Orange) and SDAR (Pink): These paradigms exhibit significant instability and high variance (indicated by
+the wide shaded regions) in the d = 20 regime. Their trajectories often stagnate at high MSE levels (10–15), failing
+to achieve structural induction. This optimization failure is likely due to destructive interference: in a fully visible
+bidirectional window, the model is overwhelmed by the d2 complexity of the high-dimensional operator, where gradient
+signals from different prompt pairs effectively cancel each other out.
+These results reinforce the conclusion that for algebraic tasks requiring high precision, local causal structure within a
+global non-causal context is essential for stable and efficient training.
+B.3. Sudoku: combinatorial constraint satisfaction
+Task Formulation. Sudoku serves as a probe for global constraint satisfaction. A puzzle is defined on a 9 × 9 grid where
+each cell must contain a digit xi,j ∈ {1, . . . , 9}. The solution xres must simultaneously satisfy three algebraic mutual
+exclusion rules: each row, column, and 3 × 3 block must contain each digit exactly once. This creates a dense dependency
+network where each cell is coupled with 20 others (Fig. 9).
+
+Figure 9. Sudoku constraint domains. Each cell xi,j is governed by row, column, and block mutual exclusion rules, testing the model’s
+ability to maintain global logical consistency.
+
+15
+
+On the Trainability of Masked Diffusion Language Models via Blockwise Locality
+
+Coordinate Awareness Implementation. To restore the 2D spatial topology lost during 1D serialization, we implement a
+Tri-partite Coordinate Embedding mechanism. For a cell at flattened grid index i ∈ {0, . . . , 80}, its row (ri ), column (ci ),
+and 3 × 3 block (bi ) indices are derived as:
+ri = ⌊i/9⌋,
+
+ci = i
+
+(mod 9),
+
+bi = ⌊ri /3⌋ × 3 + ⌊ci /3⌋,
+
+(12)
+
+where ri , ci , bi ∈ {0, . . . , 8}. The model’s embedding space nembd is partitioned into three segments to capture each
+constraint domain. The final coordinate representation Ecoord (i) is the concatenation of learned embeddings:
+Ecoord (i) = [Embrow (ri ) ∥ Embcol (ci ) ∥ Embblk (bi )].
+
+(13)
+
+These coordinate embeddings are integrated into the Transformer backbone via an additive mechanism: hj = hj +Ecoord (i),
+where i is the grid position. This injection is applied to both the puzzle context (xprompt ) and the target response (xres ).
+Evaluation Metrics.
+• Sudoku Accuracy: Ratio of puzzles where the entire 9 × 9 generated grid matches the ground truth.
+• Cell Accuracy: Per-token precision calculated exclusively over the empty cells in the prompt xprompt .
+Table 7. Architectural and Diffusion Heuristics for Sudoku.
+
+Parameter
+
+Setting
+
+Rational/Source
+
+nembd /nlayer
+Positional Bias
+Jigsaw Criterion
+Tinf (Inference)
+
+384/6
+Coordinate IDs
+Min-Entropy
+20 steps
+
+Shallow-but-wide for parallel search
+Restoring 2D topology from 1D sequence
+Prioritizing high-certainty blocks
+Budget for iterative refinement
+
+B.4. Star-Graph path-finding: lookahead planning
+Task Formulation. This task isolates lookahead capacity where logical dependency flows backwards (Goal → Start).
+We construct synthetic star-graphs Gd,l where a central node vstart has d outgoing branches of length l. Critically, only
+one branch terminates at vgoal , while others lead to dead ends. Transitions from vstart are insufficient for greedy success
+(random accuracy 1/d), requiring the model to trace the path from vgoal back to vstart .
+Serialization and Anisotropy. Adjacency lists are randomly shuffled to remove positional cues:
+[Edges/vstart , vgoal =] ∥ [Path Nodes].
+
+X
+
+=
+
+The Jigsaw Anomaly. Jigsaw fails here because its intra-block causal mask blocks visibility of the vgoal constraint during
+the generation of the critical first token of any selected block, breaking the backward logical chain.
+Evaluation Metrics. Performance is evaluated using Path Accuracy (Sequence Exact Match). A path is considered correct
+if and only if the entire sequence of intermediate nodes matches the unique ground truth path. Any single node error results
+in 0% for that sample.
+Table 8. Pathfinding Difficulty Configurations.
+
+Difficulty
+
+Degree (d)
+
+Length (l)
+
+Nodes (N )
+
+Train Samples
+
+Easy
+Moderate
+Standard
+Hard
+
+3
+3
+5
+5
+
+5
+10
+5
+10
+
+100
+100
+100
+100
+
+800K
+800K
+800K
+800K
+
+16
+
+On the Trainability of Masked Diffusion Language Models via Blockwise Locality
+
+B.5. Training and compute infrastructure
+All paradigms are trained using BF16 mixed precision and the AdamW optimizer.
+• Diffusion schedule: MDM, SDAR, and Scatter utilize a linear masking schedule U (0.1, 0.9) with Tinf = 10.
+• Compute Cost: Diffusion variants typically require 2× more total FLOPs than AR models to reach structural convergence,
+as reflected in the task affinity A(t) in Fig. 1.
+• Inference: For Jigsaw, the intra-block causal mask is only applied during the ”Solve” phase, while the ”Probe” phase
+utilizes global bidirectional visibility for accurate entropy estimation.
+
+C. Ablation Study
+C.1. The dependency conflict in path-finding
+In the main text (Sec. 4.2), we hypothesized that Jigsaw’s failure on the Star-Graph task stems from a Dependency Conflict:
+the macro-policy selects goal-adjacent blocks first, but the micro-level intra-block autoregression forces blind left-to-right
+guessing within those blocks.
+To rigorously validate this hypothesis, we conduct a fine-grained ablation on the block size S ∈ {1, 2, 4}. If our hypothesis
+holds, reducing S to 1 should eliminate the intra-block autoregressive step entirely, thereby resolving the conflict.
+
+Training Loss
+
+Token Accuracy
+
+Sequence Accuracy
+
+Block Size
+Block Size = 1
+Block Size = 2
+Block Size = 4
+
+Figure 10. Ablation of Block Size (S ∈ {1, 2, 4}) on Path-Finding Dynamics. Top Row (Scatter): Demonstrates robustness to block
+size. Performance remains stable across all settings (S = 1 marginally outperforms S = 4), indicating that Scatter’s synchronized
+offset mechanism effectively mitigates local dependency conflicts. Bottom Row (Jigsaw): Illustrates the critical sensitivity to locality
+granularity. At S = 4 (green), the model fails completely. Reducing to S = 2 (orange) yields partial success, while S = 1 (blue) achieves
+near-perfect convergence, confirming that intra-block autoregression is the bottleneck.
+
+Scatter diffusion. The results presented in the top row of Figure 10 demonstrate that Scatter Diffusion retains performance
+stability across varying block sizes.
+• A minor performance trend of S = 1 ≻ S = 2 ≻ S = 4 is observed, yet all configurations successfully converge to
+the solution.
+17
+
+On the Trainability of Masked Diffusion Language Models via Blockwise Locality
+
+• This resilience is attributed to Scatter’s synchronized parallel generation mechanism. By evolving all blocks simultaneously rather than sequentially committing to them, Scatter allows global information to propagate backwards from
+the goal state via attention before intra-block tokens are fully determined. This circumvents the deadlock observed in
+Jigsaw.
+Jigsaw diffusion
+The results presented in the bottom row of Figure 10 substantiate the dependency conflict hypothesis:
+• S = 4 (Failure): A strong intra-block left-to-right constraint is imposed. Selection of goal-adjacent blocks results
+in the initial tokens lacking immediate predecessor context, leading to performance equivalent to random guessing
+(Sequence Acc ≈ 0.0).
+• S = 2 (Transition): Reducing the block size mitigates the impact of uninformed prediction, enabling partial convergence,
+although training remains unstable.
+• S = 1 (Success): Critically, at S = 1, the intra-block autoregressive process is effectively eliminated. The model relies
+solely on the entropy-based planner for token ordering. In this configuration, Jigsaw achieves near-perfect sequence
+accuracy (≈ 1.0), indicating the underlying planning algorithm is effective when not hindered by intra-block causal
+constraints.
+C.2. Effect of Non-Uniform Masking Schedules on Path-Finding
+To determine whether the training instability of standard MDMs on the path-finding task (discussed in Section 4.2) can
+be resolved solely by modifying the training-time masking schedule, we conducted an ablation study using non-uniform
+masking distributions.
+For a target sequence of length L, we maintain the same total number of masked tokens K as the uniform baseline, but
+sample the masked positions without replacement using position-dependent weights to inject directional bias:
+• Reverse-oriented bias: Masks earlier tokens more frequently, keeping goal-side context visible. The sampling weight for
+position i is set as wirev ∝ L − i + 1.
+• Forward-oriented bias: Masks later tokens more frequently. The sampling weight is wifwd ∝ i.
+Training Loss
+
+Train Sequence Accuracy
+
+Sequence Accuracy
+
+Reverse-biased
+Uniform
+Forward-biased
+
+Figure 11. Training dynamics of path-finding under different masking schedules. While reverse-oriented bias accelerates early optimization,
+it leads to a lower final convergence ceiling compared to the uniform baseline.
+
+Results and Discussion. We observed that applying a reverse-oriented bias noticeably accelerates early-stage optimization
+compared to the uniform baseline, as it artificially increases the frequency of the necessary ”right-to-left” learning signals.
+However, this directional bias merely alters the optimization trajectory without lifting the model’s capability ceiling.
+By 200, 000 training steps, the uniform model catches up. Furthermore, imposing a strong directional bias causes overspecialization during training, which ultimately results in a lower final convergence ceiling on the test set than the uniform
+baseline.
+These results indicate that adjusting the noise schedule alone is insufficient to cure the structural mismatch. Explicit
+structural inductive biases—such as the synchronized parallelism introduced in Scatter—are necessary to robustly solve the
+task while retaining the high performance and flexibility of diffusion models.
+18
+
+On the Trainability of Masked Diffusion Language Models via Blockwise Locality
+
+C.3. ICL Analysis: The capacity paradox in continuous induction
+In the functional induction task (d = 20), the relationship between model scale and optimization efficiency is surprisingly
+non-monotonic.
+
+Figure 12. Validation MSE vs. Model Scale (ICL d = 20). Models follow LLaMA (AR) and LLaDA (MDM/blockwise) templates.
+Lower MSE indicates more precise mapping recovery. Small (blue) configurations identify the latent operator W significantly earlier
+than Large (green) ones.
+
+As shown in Fig. 12, Small and Standard configurations exhibit higher optimization stability. In high-dimensional linear
+regression, where the goal is to pinpoint a single linear mapping, the over-parameterized space of the Large model may
+introduce excessive gradient variance, delaying the ”epiphany” jump. This suggests that for algebraic induction, architectural
+compactness can act as a regularizer.
+C.4. ICL Analysis: Locality-context balance: the block size (S = 4) watershed
+Finally, we analyze the trade-off between local binding and global context in ICL.
+The results in Fig. 13 identify S = 4 as the optimal granularity.
+• Fragmentation (S = 2): Excessively small blocks fail to provide enough intra-block context for the model to ”bind”
+features effectively, leading to slow MSE reduction.
+• Interference (S = 10): Excessively large blocks introduce destructive interference by mixing multiple, potentially
+conflicting prompt pairs into a single non-causal attention window, creating a performance floor that the model cannot
+overcome even with extended training.
+C.5. ICL Analysis: The Role of Data Diversity: Unique Samples vs. Multi-Epoch Training
+To determine whether the structural ”epiphany” in ICL relies on total gradient steps or the diversity of demonstrations, we
+conduct a multi-epoch ablation study. We compare two training regimes with an identical compute budget (1M total steps):
+19
+
+On the Trainability of Masked Diffusion Language Models via Blockwise Locality
+
+Figure 13. Locality Ablation for ICL MSE. Across all dimensions, S = 4 (orange) consistently serves as the ”Goldilocks zone,”
+providing the optimal balance between high-fidelity (x, y) binding and global contextual reasoning.
+
+• Unique Samples (E1): Each training step utilizes a freshly sampled batch (1M unique task instances).
+• Limited Data (E10): A fixed set of 100k task instances is sampled once and reused over 10 epochs.
+Results Analysis. As illustrated in Fig. 14, the availability of unique samples significantly influences the optimization
+dynamics of diffusion paradigms, especially as dimensionality d increases:
+• Diversity-Driven Epiphany: In the d = 20 setting, models trained on unique samples (E1, blue) consistently exit the
+mean-prediction plateau earlier and more reliably. For Jigsaw Diffusion and Scatter Diffusion, the epiphany jump is
+markedly sharper and occurs at fewer total steps when the data is not recycled.
+• The Memorization Trap in High Dimensions: In the E10 regime (orange), models often exhibit a ”stagnant plateau.”
+For MDM (LLaDA) at d = 20, repeating the same 100k samples prevents the model from ever reaching structural
+recovery, causing it to stabilize at a high MSE. This suggests that with limited diversity, the model overfits to the
+specific noise patterns of the fixed Gaussian realizations rather than inducing the general linear mapping rule.
+• AR Robustness vs. Diffusion Sensitivity: While the AR baseline is relatively robust to data recycling, diffusion-based
+20
+
+On the Trainability of Masked Diffusion Language Models via Blockwise Locality
+
+Figure 14. Multi-Epoch Ablation on ICL Validation MSE. We compare 1M unique samples (E1, blue) against 100k samples repeated
+over 10 epochs (E10, orange). For the harder d = 20 task, unique data diversity is critical for triggering the structural epiphany, whereas
+limited data causes delayed jumps or failed convergence in diffusion-based paradigms.
+
+paradigms (which rely on denoising global dependencies) require a continuous stream of novel task structures to
+resolve the gradient variance inherent in bidirectional induction.
+In summary, data diversity acts as a crucial catalyst for algebraic induction; ”seeing more tasks” is more effective than
+”seeing the same tasks more often” for overcoming the factorization curse in continuous spaces.
+C.6. Sudoku Analysis: Scaling laws and structural bottlenecks
+We first examine whether the failure of autoregressive models on combinatorial tasks can be mitigated by increasing
+parameters. We evaluate three scales: Small (22M), Medium (67M), and Large (134M).
+
+Figure 15. Validation Sudoku Accuracy across model scales. The AR baseline (gray) remains at 0% accuracy regardless of scale, proving
+that the ”Factorization Curse” is a structural deficiency. In contrast, diffusion paradigms (MDM, Jigsaw) exhibit clear scaling laws where
+larger models undergo an earlier ”epiphany” phase and converge to higher solve rates.
+
+Invariance of the Factorization Curse. As shown in Fig. 15, the failure of the AR baseline is scale-invariant. Even at the
+Large scale, the model cannot overcome the compounding error inherent in the causal factorization of a non-causal solution
+space. Conversely, diffusion paradigms utilize increased capacity to better navigate the complex search space of the 9 × 9
+grid, with Jigsaw showing the most efficient scaling behavior.
+C.7. Sudoku Analysis: Locality granularity (S)
+To understand how the size of the generation window affects constraint satisfaction, we test S ∈ {3, 9, 18}.
+As illustrated in Fig. 16, increasing S from 3 to 18 leads to a significant reduction in training variance and faster convergence.
+For Jigsaw and SDAR, a larger block size permits the model to resolve entire constraint domains (e.g., two full rows) in a
+21
+
+On the Trainability of Masked Diffusion Language Models via Blockwise Locality
+
+Figure 16. Impact of Block Size (S) on Sudoku Accuracy. Larger block sizes (e.g., S = 18, green) provide superior stability for Jigsaw
+and SDAR by better encapsulating the row-wise mutual exclusion constraints of the grid.
+
+single synchronized step, preventing the ”drift” that occurs when dependencies are resolved too incrementally.
+C.8. Sudoku Analysis: Impact of coordinate embeddings
+To restore the 2D spatial topology lost during 1D serialization, we implement an additive Tri-partite Coordinate Embedding.
+For each cell, its row, column, and 3×3 block indices are mapped to learned embeddings and integrated into the Transformer:
+hj = hj + [Embrow ∥ Embcol ∥ Embblk ]. We evaluate this topological bias across all paradigms in Fig. 17.
+
+Figure 17. Coordinate Embedding Ablation on Sudoku. Performance comparison With Coords (green) and No Coords (red). Coordinate
+awareness serves as a crucial topological anchor, significantly accelerating convergence and raising the solve rate across all non-causal
+paradigms.
+
+Paradigm-Specific Dependency.
+
+The ablation results (Fig. 17) reveal a clear dependency hierarchy:
+
+• Planning Criticality (Jigsaw): Jigsaw Diffusion is most sensitive to spatial anchors. Without coordinates (red), the
+entropy-guided planner fails to identify constraint domains, leading to stagnant and volatile performance. With
+coordinates (green), it achieves a rapid ”epiphany” and near-perfect accuracy.
+• Convergence Acceleration (MDM, SDAR, Scatter): For other diffusion variants, coordinates provide a significant
+”head start” and a higher accuracy ceiling. By explicitly indexing the 20 relevant constraints for each cell, the attention
+mechanism more efficiently aggregates the discrete rules of the grid.
+• Invariance of the Factorization Curse: The AR baseline remains at 0% accuracy regardless of spatial information.
+This underscores that AR’s failure is structural—rooted in its causal factorization bottleneck—rather than a lack of
+topological awareness.
+C.9. Sudoku Analysis: Inference step sensitivity
+We evaluate the impact of the number of function evaluations (NFE) by varying T ∈ {5, 10, 20} during Sudoku inference
+(Fig. 18).
+22
+
+On the Trainability of Masked Diffusion Language Models via Blockwise Locality
+
+Figure 18. Inference Step Ablation on Sudoku. Curves represent T = 5 (blue), T = 10 (orange), and T = 20 (green). MDM is highly
+efficient at low NFE, while blockwise paradigms (Jigsaw, SDAR, Scatter) scale positively with increased refinement steps.
+
+Results and Insights.
+The ablation reveals two distinct behaviors:
+• Global Efficiency (MDM): MDM (LLaDA) is exceptionally robust, reaching over 90% accuracy even at T = 5. This
+indicates that its global bidirectional attention can satisfy most grid constraints in very few refinement cycles.
+• Blockwise Scaling (Jigsaw, SDAR, Scatter): These paradigms exhibit a clear performance hierarchy where T = 20 >
+T = 10 > T = 5. For Jigsaw, T = 20 is the critical threshold for reaching near-100% accuracy. Similarly, Scatter and
+SDAR rely on higher NFE to provide the necessary iterative correction cycles to resolve inter-token conflicts within
+their synchronized prediction blocks.
+In summary, while MDM excels in low-resource inference, blockwise paradigms leverage increased NFE to maximize
+precision in discrete constraint satisfaction.
+
+D. Analysis of Task Affinity and Compute Methodology
+To quantify the trainability and efficiency gaps across paradigms, we analyze the relative compute requirements as shown in
+Figure 1 of the main text. This section details the metrics and the underlying methodology for FLOPs estimation.
+D.1. Metrics: task affinity and hardness
+For a task t, let CAR (t; τ ) and CDiff (t; τ ) denote the cumulative training compute (in FLOPs) required by an AR model and
+a diffusion-based model to reach a target performance threshold τ .
+
+
+AR (t;τ )
+• Task Affinity (A(t)): A(t) = log10 CCDiff
+(t;τ ) . A positive A(t) indicates that the diffusion paradigm is more
+compute-efficient for that specific task.
+
+
+• Compute Hardness (H(t)): H(t) = log10 min{CAR (t; τ ), CDiff (t; τ )} . This represents the resources required by
+the most efficient paradigm to solve the task.
+D.2. Compute estimation methodology
+We adopt a structured approach to estimate the FLOPs consumed during training and inference:
+1. Profiling Strategy. We measure the train step flops using the fvcore library [or specify your tool] at Step 10.
+This accounts for the specific architectural implementation (e.g., attention mechanisms and linear layers). We ensure that
+sequence lengths and batch sizes are identical across all compared paradigms for a specific task.
+2. The Forward-Backward Decomposition. Total training compute is modeled based on the standard Forward-Backward
+relationship. Assuming the backward pass consumes approximately twice the compute of the forward pass, we derive the
+23
+
+On the Trainability of Masked Diffusion Language Models via Blockwise Locality
+
+foundational unit forward compute (F) from the total step compute (Cstep ) as:
+F=
+
+Cstep
+.
+3
+
+(14)
+
+3. Inference Complexity (Relative Analysis). While A(t) in Figure 1 focuses on training efficiency, we provide the
+following model for inference to highlight the total deployment cost:
+• AR Models: Cinf, AR ≈ F × nrespond . (Assuming KV-caching is enabled).
+• Diffusion Models: Cinf, Diff = F × sampling steps.
+D.3. Target performance thresholds (τ )
+The thresholds τ are task-specific and correspond to the points of ”structural induction” or ”successful solution.” We define
+the following targets for Fig. 1:
+Table 9. Target Thresholds (τ ) for Task Affinity Analysis.
+
+Task Category
+ICL Linear Regression (d = 20)
+ICL Linear Regression (d = 15)
+Sudoku Solving
+Star-Graph Path-finding
+
+Metric
+
+Threshold τ
+
+Validation MSE
+Validation MSE
+Accuracy
+Accuracy
+
+0.5
+0.2
+95%
+95%
+
+D.4. Interpolation and censoring
+The compute cost C(t; τ ) is estimated via linear interpolation in the log-compute space. For models failing to reach the
+threshold τ within the maximum budget of Kmax steps (e.g., 2 × 106 ), the cost is capped at the compute ceiling:
+Cmax = Kmax · Cstep .
+
+(15)
+
+In Figure 1, these censored points are marked with triangles, representing a conservative lower bound on the actual efficiency
+gap.
+
+24
+
+

@@ -1,0 +1,3938 @@
+Theoretical Benefit and Limitation of Diffusion
+Language Model
+
+arXiv:2502.09622v2 [cs.LG] 9 Jun 2025
+
+Guhao Feng∗
+Peking University
+
+Yihan Geng∗
+Peking University
+
+Jian Guan
+Ant Group
+
+Wei Wu
+Ant Group
+
+Liwei Wang
+Peking University
+
+Di He
+Peking University
+
+Abstract
+Diffusion language models have emerged as a new approach for text generation. By
+enabling the parallel sampling of multiple tokens in each diffusion step, they appear
+to offer a more efficient alternative to auto-regressive models. However, our observations show that current open-sourced diffusion language models require more
+sampling steps to achieve comparable accuracy on representative tasks–resulting in
+even higher inference costs than their auto-regressive counterparts. To investigate
+whether this is an inherent limitation, we conduct a rigorous theoretical analysis of
+a widely adopted variant: the Masked Diffusion Model (MDM). Surprisingly, our
+analysis reveals that the conclusion is highly sensitive to the choice of evaluation
+metric. Under mild conditions, we prove that when the target is near-optimal
+perplexity, MDMs can achieve this goal in a constant number of sampling steps,
+independent of sequence length. This result demonstrates that efficiency can, in
+principle, be attained without compromising generation quality. However, when
+targeting low sequence error rate–which is important for assessing the “correctness" of a generated sequence, such as a reasoning chain–we show that in the worst
+case, the required sampling steps must scale linearly with sequence length, thereby
+eliminating the efficiency advantage. Our analysis establishes the first theoretical
+foundation for understanding the comparative strengths and limitations of MDMs,
+offering practical guidance on when to favor MDMs over auto-regressive models
+and vice versa.
+
+1
+
+Introduction
+
+Diffusion models (Ho et al., 2020; Song et al., 2021b) have emerged as a powerful paradigm in
+generative modeling, establishing state-of-the-art performance in image synthesis (Karras et al.,
+2022; Song et al., 2021a). Their extension to discrete domains has opened new possibilities for
+generating sequences, such as natural language (Campbell et al., 2022; Dieleman et al., 2022; Zheng
+et al., 2023; Lou et al., 2024; Campbell et al., 2024; Lovelace et al., 2024) and biological sequences
+(Rastogi et al., 2022; Vignac et al., 2022; Sun & Yang, 2023; Avdeyev et al., 2023). Among various
+discrete diffusion architectures, masked diffusion models (MDMs) (Shi et al., 2024; Sahoo et al.,
+2024; Ou et al., 2024)—which generate sequences by iteratively converting masks to tokens—have
+demonstrated competitive performance across language generation tasks.
+While auto-regressive models generate sequences token-by-token, discrete diffusion models can
+generate multiple tokens simultaneously during each step, offering the potential for greater efficiency.
+However, efficiency and quality are often two sides of the same coin, and the key lies in identifying
+the trade-off points of different approaches. Unfortunately, as shown in Figure 1, we observed that
+∗
+
+Equal Contribution
+
+Preprint. Under review.
+
+for two recent open-sourced large MDMs, achieving performance comparable to that of left-to-right
+generative models incurs higher computational costs, as more sampling steps are required. This leads
+us to ask: do discrete diffusion models really offer a better trade-off than auto-regressive models,
+achieving superior efficiency while maintaining high-quality generated content? The answer may
+vary. If MDMs require fewer steps (i.e., neural network executions) without compromising quality,
+they could offer a more favorable trade-off than auto-regressive models. However, if the number of
+executions needed to maintain quality is similar to or exceeds that of auto-regressive models, then
+MDMs may not present a clear advantage.
+To address the above question, we present the first theoretical analysis of the efficiency of Masked
+Diffusion Models (MDMs) and find that the efficiency-accuracy trade-off is highly sensitive to the
+choice of evaluation metric. We adopt two complementary metrics to assess the efficiency of MDMs
+in language modeling. The first metric, token error rate (TER), quantifies token-level accuracy, which
+correlates with the fluency of the generated text. In practice, perplexity is a widely used metric for
+measuring token-level errors of language models (Jelinek et al., 1977; Devlin et al., 2019); thus,
+we define the metric of TER by perplexity in this paper. The second metric, sequence error rate
+(SER), evaluates the correctness of an entire sequence, which is crucial for reasoning tasks requiring
+logically correct sequences. We provide a natural definition of SER that reflects the correctness of the
+whole sequence. Together, these metrics enable a comprehensive evaluation of MDMs at both the
+token and sequence levels.
+We first provide a positive theoretical result regarding TER. We prove that under mild conditions,
+MDMs can achieve near-optimal TER with sampling steps regardless of the sequence length L.
+Compared to the auto-regressive model, which must be executed L times to generate the sequence,
+MDMs demonstrate substantial efficiency gains, especially when the generation length is long.
+However, we show that this efficiency advantage diminishes when SER is considered. We theoretically
+prove that to achieve a low SER, in the worst case, the number of required sampling steps for MDMs
+must scale at least linearly with sequence length. Intuitively, this limitation arises from the fact
+that SER, as a metric for the entire sequence, requires the generated sequence to be free of any
+error in the whole sequence, which forces MDMs to sample only a small number of tokens per
+step to mitigate such inconsistencies. As a result, the number of required sampling steps can be
+significant. It is notable that each MDM sampling step usually incurs a higher computational cost
+than an auto-regressive step under the same architecture, thus MDMs offer no efficiency advantage.
+To fully validate our theoretical findings, we conduct synthetic experiments and examine MDMs
+trained on formal languages, including n-gram languages and Hidden Markov Models (HMMs),
+systematically analyzing the relationship between performance and efficiency under both TER and
+SER metrics. All empirical results align with our theoretical predictions: For MDMs, achieving a
+low SER requires a significant number of sampling steps, and this requirement increases as sequence
+length grows. In contrast, obtaining a satisfactory TER demands fewer sampling steps, with this
+number remaining relatively constant regardless of sequence length. These findings offer practical
+guidance for selecting when to deploy diffusion language models based on specific application needs
+and requirements.
+
+2
+
+Related Work
+
+Discrete Diffusion Models. The auto-regressive paradigm has achieved significant success in
+language modeling (Dai, 2019; Floridi & Chiriatti, 2020; Achiam et al., 2023). However, its left-toright, token-by-token generation approach is not without limitations. Notably, it faces challenges such
+as restricted controllability (Zhang et al., 2023) and inefficiencies in inference speed (Leviathan et al.,
+2023). To overcome these drawbacks, inspired by the success of diffusion models in image generation
+(Sohl-Dickstein et al., 2015; Song et al., 2021a; Karras et al., 2022) researchers have adapted these
+techniques for NLP tasks (Austin et al., 2021a; He et al., 2022; Chen et al., 2022; Meng et al., 2022;
+Ye et al., 2023; Gulrajani & Hashimoto, 2023; Zhang et al., 2024). Discrete diffusion models, in
+particular, have shown promising results, achieving comparable performance with auto-regressive
+models across a range of NLP benchmarks.
+Discrete diffusion models can be categorized based on the initialization strategy of the reverse
+process: (1) reverse processes that begin with masked sequences and (2) reverse processes that
+start with sequences of tokens sampled randomly from the vocabulary. The first category, termed
+masked diffusion models (MDMs), includes models such as SEDD Absorb (Lou et al., 2024) and
+its streamlined variants in subsequent works (Sahoo et al., 2024; Zhao et al., 2024; Shi et al.,
+2
+
+2024; Ou et al., 2024; Zheng et al., 2024). The second category encompasses models like SEDD
+Uniform (Lou et al., 2024), as well as extensions introduced in follow-up studies (Campbell et al.,
+2024). Notably, Gat et al. (2024); Davis et al. (2024) and Campbell et al. (2024) further extend
+flow-matching to the discrete domain, with differing initialization strategies: the former employs
+masked sequences, while the latter utilizes a customized distribution for the reverse process.
+Masked Diffusion Models. Among the two primary classes of discrete diffusion models, MDMs
+have consistently demonstrated superior performance and scalability (Lou et al., 2024; Campbell
+et al., 2024). For instance, in Lou et al. (2024), the masked variant of SEDD significantly outperforms
+its uniform counterpart across a range of benchmarks. Similarly, Campbell et al. (2024) reports that
+the masked variant achieves better results in most language tasks. Based on MDMs, some sampling
+strategies have been proposed to enhance efficiency or generation quality (Sahoo et al., 2024; Ou
+et al., 2024; Wang et al., 2025; Kim et al., 2025). Furthermore, recent advancements have successfully
+scaled MDMs to 8 billion parameters (Gat et al., 2024; Nie et al., 2024; Gong et al., 2024; Shi et al.,
+2024; Nie et al., 2025; Ye et al., 2025), underscoring their robustness and adaptability to large-scale
+NLP models. In this paper, we focus on MDMs, and our theoretical contributions can be applied to
+all MDMs, including the masked variant of discrete flow matching. Notably, concurrent with our
+theoretical analysis of MDMs, (Li et al., 2024) also conduct an in-depth theoretical and empirical
+study on another class of MDMs. While their work primarily investigates the statistical complexity
+of learning these models, our analysis concentrates on the efficiency-accuracy trade-off of MDMs
+during inference.
+
+3
+
+Masked Diffusion Language Model
+
+Without loss of generality, we study the sequence generation task where the sequence length is upper
+bounded by L. Let V denote the vocabulary. The MDM (Lou et al., 2024; Shi et al., 2024; Gong et al.,
+2024; Sahoo et al., 2024) extends the vocabulary V by introducing a special mask token [m]. The
+L
+forward diffusion process progressively transforms an initial sequence x0 = (x10 , x20 , . . . , xL
+0) ∈ V
+into a fully masked sequence x1 = ([m], [m], . . . , [m]) by independently masking each token
+according to a predefined schedule. Conversely, the reverse process defines a generative model
+that reconstructs a sequence by iteratively modifying a fully/partially masked sequence. Below, we
+formally define both the forward and reverse processes.
+Forward process. Given a sequence x0 and a masking schedule αt , the distribution of the sequence
+xt at time t ∈ [0, 1] is expressed as:
+L−1
+Y
+qt|0 (xt |x0 ) =
+qt|0 (xit |xi0 ),
+i=0
+(1)
+
+i
+i
+α
+,
+x
+=
+x
+,
+t
+t
+0
+where qt|0 (xit |xi0 ) =
+1 − αt , xit = [m].
+The masking schedule αt is designed such that α0 = 1, ensuring that the sequence remains unmasked
+at the start of the process. Similar to the continuous diffusion methods (Ho et al., 2020; Song et al.,
+2021a; Karras et al., 2022), we set α1 = 0 (or a value approaching zero), ensuring the sequence is
+fully masked at the end of the forward process.
+Reverse process. The reverse process reconstructs a sequence from a masked version by reversing
+the forward dynamics. Given the sequence at time t and the original sequence x0 , the conditional
+distribution of the sequence at time s < t, is defined as:
+1 − αs
+αs − αt
+qs|t,0 (xis |xt , x0 ) =
+δ i (xi ) +
+δ i (xi ),
+1 − αt xt s
+1 − α t x0 s
+where δx (y) is the Kronecker delta function. Marginalizing over x0 yields the true reverse process
+q(xs |xt ):
+L−1
+Y
+qs|t (xs |xt ) =
+qs|t (xis |xt ), where
+i=0
+
+
+
+1,
+
+
+ 1−αs ,
+
+xit ̸= [m], xis = xit ,
+xit = [m], xis = [m],
+t
+qs|t (xis |xt ) = α1−α
+−α
+i
+i
+i
+s
+t
+
+
+1−αt q0|t (xs |xt ), xt = [m], xs ̸= [m],
+
+0,
+otherwise.
+3
+
+(2)
+
+Figure 1: Efficiency and accuracy of MDMs on GSM8K (8-shot): The left figure uses Qwen2.5-7B
+as the evaluation baseline and plots the relative accuracy and efficiency of Dream-v0-Base-7B and
+LLaDA-8B-Base across different sampling steps. The origin can be considered as the baseline
+result. The first quadrant demonstrates models that can simultaneously achieve higher efficiency
+and accuracy. From the figure, we can see that the MDMs all fall into the third quadrant, indicating
+lower efficiency and lower performance. The right figure uses a baseline in which the MDMs are
+constrained to generate the left-most masked token at each step, effectively mimicking auto-regressive
+decoding using the same model. Still, even under this setting, none of the configurations fall into the
+first quadrant.
+In MDM, a parameterized reverse model pθ is often employed to approximate the distribution
+q0|t (xis |xt ). This model is trained by minimizing the evidence lower bound (ELBO) (Lou et al.,
+2024; Shi et al., 2024; Gong et al., 2024; Sahoo et al., 2024) on the negative log-likelihood of the
+data distribution q0 .
+Inference. Inference within the MDM framework entails discretizing the reverse process to iteratively
+reconstruct sequences from a fully masked sequence. Let T denote the number of sampling steps.
+Starting with a fully masked sequence, the denoising process proceeds via qs|t (xs | xt ), where
+s = Ti and t = i+1
+T . At each step, the model first samples x0 from the conditional distribution
+pθ (x0 | xt ), followed by masking specific tokens according to q(xs | xt , x0 ).
+In practice, the reverse model is parameterized using a factorized denoising model, where the
+conditional distribution pθ (x0 | xt ) is expressed as:
+pθ (x0 | xt ) =
+
+L
+Y
+
+pθ (xi0 | xt ).
+
+(3)
+
+i=1
+
+Here, each token is predicted independently using pθ (xi0 | xt ), allowing for efficient parallel sampling.
+However, this factorized approach imposes a significant limitation: it disregards interdependencies
+between tokens within the sequence. As a result, the factorized model pθ (x0 | xt ) cannot exactly
+match the true reverse distribution q(x0 | xt ) (Xu et al., 2024). In this work, we analyze the conditions
+under which this sampling method achieves a favorable balance between efficiency and the quality of
+the generated sequences. Motivated by these observations, this paper begins by re-examining the
+theoretical upper bounds on the performance and efficiency of MDMs.
+Efficiency-accuracy trade-off of open-sourced MDMs. The efficiency-accuracy trade-off is crucial
+for understanding the strengths of different generative models. In Lou et al. (2024); Nie et al. (2024),
+researchers demonstrate that MDMs offer a more favorable trade-off than auto-regressive models in
+terms of perplexity—-that is, the learned MDMs can achieve competitive perplexity with higher token
+throughput. However, to the best of our knowledge, there has been limited empirical investigation of
+this trade-off in realistic tasks such as reasoning.
+To address this gap, we conducted experiments on the GSM8K and MBPP benchmarks (Cobbe
+et al., 2021; Austin et al., 2021b), using two recently released large-scale MDMs in 2025, Dreamv0-Base-7B and LLaDA-8B-Base (Ye et al., 2025; Nie et al., 2025). We directly evaluate these
+checkpoints using different numbers of decoding steps, and compare the accuracy and efficiency
+against similar-size auto-regressive baseline Qwen2.5-7B (Team, 2024). The results on GSM8K
+are presented in Figure 1, the results on MBPP are presented in Appendix A.3. Notably, across all
+4
+
+configurations (sampling steps), the performance and efficiency of MDMs are significantly worse
+than that of auto-regressive models.
+A key contributing factor to this gap is that the model checkpoints were trained on different private
+datasets, which inherently introduces bias into the comparison. To ensure fairness, we also construct
+a baseline by running the MDMs in an auto-regressive manner: at each diffusion step, the model is
+constrained to generate the left-most masked token, thereby producing the full sequence in L steps.
+However, even compared to this naive baseline, none of the configurations fall into the first quadrant
+of the plot in Figure 1—-indicating that, compared to auto-regressive decoding, MDMs may not be
+able to simultaneously achieve superior efficiency and improved performance. Full details are given
+in Appendix A.
+
+4
+
+Theoretical Analysis
+
+Motivated by the observations above, this paper begins by re-examining the theoretical trade-off
+between the accuracy and efficiency of MDMs. In image generation, the primary goal is typically
+to produce visually appealing and seamless images (Heusel et al., 2017). Language generation is
+more task-specific. Depending on the application, the users may prefer fluent outputs, as in article
+writing, or precise and accurate reasoning, as in problem-solving tasks. In this section, we explore
+the sampling efficiency of MDMs in addressing various language tasks with respect to different
+evaluation metrics.
+4.1
+
+Notations and Problem Setting
+
+Our investigation employs the hidden Markov model (HMM) framework to analyze natural language
+generation. This section establishes the formal notation and problem setting that underlie our
+subsequent analysis.
+HMMs (Eddy, 1996) provide a probabilistic foundation for modeling sequential data with latent
+structures, where observed sequences are generated by an underlying sequence of unobservable
+hidden states. Formally, an HMM H = (S, V, A, B) is characterized by the following components:
+a finite set of hidden states S = {s1 , s2 , . . . , sN }, an observable vocabulary V, a state transition
+probability matrix A ∈ RN ×N , an emission probability matrix B ∈ RN ×|V| , and an initial state
+distribution π ∈ RN . Given a sequence of observations x = (x1 , x2 , . . . , xL ) ∈ V L and a sequence
+of hidden states s = (s1 , s2 , . . . , sL ) ∈ S L , the generative process of an HMM is governed by the
+following probabilistic relations:
+Pr(s1 ) = πs1 , Pr(xi | si ) = Bsi ,xi ,
+Pr(si | s1:i−1 ) = Pr(si | si−1 ) = Asi−1 ,si .
+This formulation enables HMMs to capture both the sequential dependencies among hidden states
+and their probabilistic relationships with observed data. In the field of NLP, HMMs serve as the
+fundamental statistical tools to model natural language (Eddy, 1996; Marti & Bunke, 2001). A
+notable special case of HMM is the n-gram language model (Brown et al., 1992), which estimates
+the probability of a token given its preceding n − 1 tokens. Despite their simplicity, n-gram models
+are foundational tools in NLP tasks (Brown et al., 1992; De Novais et al., 2010). Moreover, Liu et al.
+(2024) suggests that scaling up n-gram models can also achieve performance comparable to modern
+large language models.
+Formally, we aim to address the following question: If MDMs have the capability to approximate a
+target HMM model, what are the computational costs, and do MDMs offer advantages over autoregressive models? To evaluate the approximation quality of MDMs, we adopt two widely used
+metrics: TER and SER, which quantify different aspects of a model’s performance.
+Token Error Rate. In practice, perplexity is one of the most widely used metrics for evaluating
+token-level errors in language models. It quantifies the uncertainty of a model in predicting the next
+token in a sequence and serves as a standard measure for assessing the quality of text generation. In
+this paper, we define the TER by perplexity. Models with lower TER are generally considered more
+effective at generating fluent and coherent text. Formally, given a ground-truth language model q and
+an evaluated model p, the TER is computed as:
+TER(p) = 2Ex∼q [−
+5
+
+log(p(x))
+|x|
+
+].
+
+(4)
+
+Sequence Error Rate. The SER evaluates the correctness of an entire sequence rather than individual
+tokens. Let q represent a target language defined over a vocabulary V, and let Lq = {x ∈ V ∗ |
+q(x) > 0} denote the support set of distribution q. For a generative model p, the SER is defined as:
+X
+SER(p) = 1 −
+p(x).
+(5)
+x∈Lq
+
+This metric quantifies the probability that the model generates sequences falling outside the support
+set of the ground-truth distribution.
+Compared to TER, SER imposes a stricter evaluation criterion by requiring the correctness of entire
+sequences. This makes SER particularly well-suited for tasks that demand logical consistency or
+reasoning, where the correctness of the complete reasoning chain is crucial.
+4.2
+
+MDMs Can Generate Low-TER Sentences Efficiently
+
+In this subsection, we rigorously examine the efficiency of sampling in MDMs, demonstrating that
+MDMs are capable of efficiently generating sentences with near-optimal TER. To establish the main
+theoretical results, we assume that the MDMs have enough expressive power and begin with the
+following assumption:
+Assumption 4.1 (Learning with Small Error). Let q denote the target language model with vocabulary
+V, and let pθ represent the reverse model trained to approximate the reverse process generating the
+target language under a masking schedule αt . Assume there exists ϵlearning > 0 such that the KL
+divergence between pθ and the reverse process distribution generating the language q is bounded by
+ϵlearning , i.e.,
+DKL (q0|t (xi0 | xt )∥pθ (xi0 | xt )) < ϵlearning , ∀ t and xt .
+It is worth noting that pθ (xi0 | xt ) = q0|t (xi0 | xt ) represents the optimal solution to the ELBO loss
+during training. Assumption 4.1 implies that the MDM model is well-trained and approximates the
+ground-truth distribution with only a small error.
+During MDM inference, the time interval [0, 1] is discretized into N steps, where ti = Ni , i ∈ [N ],
+and iteratively reconstruct sequences from a fully masked sequence. The following theorem shows
+that the sequence distribution generated by the reverse process, even with a small number of sampling
+steps, can achieve near-optimal TER. Consequently, MDMs exhibit high efficiency in generating
+n-gram language.
+Theorem 4.2 (TER Bounds for n-Gram Language Generation). For any n-gram language q and
+any ϵ > 0, let pθ denote the reverse model and L denote the sequence
+ length. The distribution over
+n−1
+sequences generated by pθ is denoted as p. For any L > O ϵn+0.5
+, under Assumption 4.1, there
+exists a masking schedule αt such that, with N = O n−1
+sampling
+steps, the TER of the MDM is
+n
+ϵ
+upper-bounded by:
+log TER(p) ≤ log TER(q) + ϵlearning + 4ϵ log |V|.
+(6)
+The proof of this theorem is presented in Appendix D. Theorem 4.2 demonstrates that MDMs can
+efficiently generate sentences with high fidelity. It is notable that for a given data distribution q,
+the TER of a language model p achieves its global minimum when p = q. To ensure a gap of at
+most ϵ 
+with the optimal TER during sampling, the number of required sampling steps is bounded by
+O n−1
+ϵn .
+The above results suggest that to achieve near-optimal TER, MDMs require only a number of sampling
+steps that is independent of the sequence length L. In each sampling step, the neural network model,
+i.e., a Transformer, is executed once. Therefore, informally, the neural network execution count
+is constant for MDM. This offers substantial efficiency gains over auto-regressive models, where
+the model must be executed L times, once for each token in the sequence. Such efficiency enables
+MDMs to handle long-sequence generation tasks effectively while maintaining high-quality outputs.
+4.3
+
+MDMs Cannot Generate Low-SER Sentences with A Low Cost
+
+In this subsection, we examine the SER of sampling in MDMs and highlight a fundamental limitation
+of MDMs in generating logically rigorous language. We begin by establishing that, with sufficient
+sampling steps, the MDMs are able to approximate a target HMM model with perfect SER.
+6
+
+Theorem 4.3 (Accurate Generation of HMM with Sufficient Steps). Let q denote any HMM, and
+let pθ represent the reverse model under an arbitrary masking schedule, where L is the sequence
+length. Let p denote the distribution over sequences generated by pθ . Under Assumption 4.1 with a
+learning error ϵlearning < O( Lδ ), and given a sufficient number of reverse steps, the sequence error
+rate SER(p) of the generated text satisfies SER(p) ≤ δ.
+The complete proof of Theorem 4.3 is detailed in Appendix E.1. While this result establishes the
+theoretical capability of MDMs to achieve low SER, we still need to estimate the computational cost
+to achieve it. The following theorem provides a negative result for this problem.
+Theorem 4.4 (SER Bound for HMM Generation). There exists an HMM q over a vocabulary of
+size 16 that satisfies the following conditions: for any reverse model pθ under Assumption 4.1 with
+1
+ϵlearning < 128
+, and any masking schedule αt , let p denote the distribution over sequences generated
+by pθ . There exists a constant C such that if the number of sampling steps satisfies N = CL, where
+L is the sequence length, the SER of the generated text is lower-bounded by: SER(p) > 21 .
+The proof of Theorem 4.4 is presented in Appendix E.2. Theorem 4.4 shows that to generate
+sequences with low SER, the number of sampling steps in MDMs must scale at least linearly with
+the sequence length L, indicating that the number of neural network executions is comparable
+between MDMs and autoregressive models. However, this scaling law of MDMs typically leads to
+much higher computational costs compared to autoregressive models. For instance, in the case of
+Transformer-based architectures, each execution step in MDMs involves a quadratic computational
+complexity in terms of L, as opposed to the linear complexity of auto-regressive Transformer models
+in each generation step (through reusing the stored KV caches). Consequently, in accuracy-critical
+applications, MDMs offer no computational efficiency advantage over auto-regressive models.
+Extended analysis of Theorem 4.4 Since the high SER partly arises from irreducible errors introduced by parallel sampling, it is natural to ask whether this issue can be mitigated by allowing tokens
+to be remasked. In Appendix E.3, we examine the remasking strategy recently proposed by (Wang
+et al., 2025), and demonstrate that Theorem 4.4 continues to hold. Furthermore, some prior works
+(Sahoo et al., 2024; Ou et al., 2024) have proposed efficient sampling strategies that reuse cached
+outputs without requiring additional forward passes through the network when no token is modified
+from [m] at a given step. Nevertheless, our theoretical results remain applicable to these sampling
+strategies, which is discussed in Appendix B.3.
+Discussion regarding theory and GSM8k result. SER is closely related to the accuracy of MDMs
+in solving mathematical problems, as an incorrect chain of thoughts typically leads to an erroneous
+answer (Wei et al., 2022b; Yu et al., 2024; Zhu et al., 2024). Our theory reveals that MDMs incur
+higher computational costs when evaluating generations by SER. This finding is consistent with results
+presented in Figure 1. Both our theoretical insights and these prior experiments demonstrate that
+when MDMs are applied to math problems, their efficiency-performance trade-off is less favorable
+than that of AR models. For further discussion, please refer to Appendix B.2.
+Practical guideline of ARs v.s. MDMs. Based on the theoretical results, conclusions regarding when
+to favor MDMs depend heavily on the evaluation metric employed. Specifically, MDMs excel in
+applications where fluency is prioritized. In contrast, for reasoning-intensive tasks that demand highly
+accurate trajectories, MDMs may fail to offer a significant efficiency advantage over auto-regressive
+models. As a result, MDMs are better suited for fluent generation tasks, while ARs remain the
+preferred choice for tasks that require precise, step-by-step reasoning.
+
+5
+
+Experiments
+
+As discussed in the previous section, our theory aligns with observations in natural language tasks.
+However, for comprehensive validation and completeness, we also conducted experiments to empirically support our theoretical results. More precisely, these experiments were designed to investigate
+the relationship between sampling steps, sequence length, the SER, and the TER. We will first
+introduce our experimental setup, followed by a presentation of the results.
+5.1
+
+Experimental Setup
+
+Tasks and Datasets. We evaluated MDMs on several formal languages: n-gram languages (with
+n ∈ {2, 3, 4}) and HMMs. For each language type, parameters (e.g., transition matrices, observation
+matrices, initial distributions) were randomly sampled. A detailed description of this generation
+process and examples of resulting sequences are available in Appendix F.1. These formal languages
+7
+
+SER with Different Sampling Steps
+N-gram
+2-gram
+
+3-gram
+
+4-gram
+
+HMM
+
+Length
+
+128
+
+256
+
+512
+
+1024
+
+2048
+
+AR
+
+512
+
+36.2 ± 4.2
+
+24.5 ± 3.2
+
+14.4 ± 2.9
+
+7.4 ± 2.2
+
+5.4 ± 1.2
+
+0.2 ± 0.1
+
+1024
+
+59.5 ± 4.9
+
+40.3 ± 4.6
+
+23.2 ± 3.2
+
+14.6 ± 3.0
+
+9.4 ± 1.5
+
+0.3 ± 0.2
+
+2048
+
+88.70 ± 2.8
+
+71.5 ± 3.7
+
+50.2 ± 4.4
+
+40.2 ± 3.9
+
+26.9 ± 3.3
+
+0.3 ± 0.1
+
+512
+
+37.3 ± 3.6
+
+21.6 ± 3.3
+
+16.4 ± 2.7
+
+11.6 ± 3.0
+
+7.9 ± 2.1
+
+0.2 ± 0.1
+
+1024
+
+64.8 ± 4.7
+
+39.4 ± 5.3
+
+26.6 ± 3.0
+
+19.3 ± 3.2
+
+13.9 ± 2.7
+
+0.3 ± 0.3
+
+2048
+
+86.0 ± 3.9
+
+66.1 ± 5.3
+
+48.2 ± 5.2
+
+48.2 ± 5.6
+
+37.8 ± 5.2
+
+0.2 ± 0.2
+
+512
+
+51.8 ± 4.4
+
+39.2 ± 3.2
+
+34.0 ± 3.5
+
+30.0 ± 2.7
+
+25.7 ± 2.6
+
+0.5 ± 0.1
+
+1024
+
+67.9 ± 5.6
+
+52.9 ± 5.1
+
+41.8 ± 2.7
+
+36.1 ± 5.8
+
+35.4 ± 5.1
+
+0.4 ± 0.2
+
+2048
+
+80.0 ± 4.1
+
+68.1 ± 5.5
+
+62.0 ± 5.4
+
+62.0 ± 4.3
+
+60.1 ± 3.8
+
+0.5 ± 0.4
+
+512
+
+19.1 ± 2.1
+
+16.7 ± 2.3
+
+12.8 ± 2.6
+
+9.1 ± 2.6
+
+8.2 ± 2.2
+
+0.4 ± 0.1
+
+1024
+
+40.1 ± 2.5
+
+32.8 ± 3.1
+
+29.9 ± 2.6
+
+30.5 ± 3.0
+
+28.0 ± 3.3
+
+0.4 ± 0.2
+
+2048
+
+68.5 ± 5.6
+
+63.4 ± 4.2
+
+62.9 ± 5.5
+
+62.9 ± 4.7
+
+61.8 ± 5.8
+
+0.3 ± 0.1
+
+TER with Different Sampling Steps
+N-gram
+2-gram
+
+3-gram
+
+4-gram
+
+HMM
+
+Length
+
+128
+
+256
+
+512
+
+1024
+
+2048
+
+AR
+
+512
+
+3.71 ± .03
+
+3.68 ± .02
+
+3.67 ± .01
+
+3.67 ± .01
+
+3.67 ± .01
+
+3.67 ± .01
+
+1024
+
+3.72 ± .05
+
+3.70 ± .03
+
+3.68 ± .01
+
+3.68 ± .02
+
+3.67 ± .01
+
+3.67 ± .01
+
+2048
+
+3.71 ± .05
+
+3.69 ± .03
+
+3.67 ± .02
+
+3.66 ± .01
+
+3.66 ± .01
+
+3.66 ± .02
+
+512
+
+3.13 ± .05
+
+3.10 ± .03
+
+3.07 ± .01
+
+3.07 ± .01
+
+3.07 ± .01
+
+3.07 ± .01
+
+1024
+
+3.14 ± .06
+
+3.10 ± .03
+
+3.09 ± .02
+
+3.08 ± .01
+
+3.08 ± .01
+
+3.08 ± .02
+
+2048
+
+3.15 ± .06
+
+3.11 ± .03
+
+3.10 ± .02
+
+3.09 ± .01
+
+3.08 ± .02
+
+3.08 ± .02
+
+512
+
+3.27 ± .08
+
+3.23 ± .04
+
+3.20 ± .02
+
+3.20 ± .01
+
+3.19 ± .01
+
+3.19 ± .01
+
+1024
+
+3.21 ± .08
+
+3.16 ± .03
+
+3.16 ± .02
+
+3.14 ± .01
+
+3.14 ± .01
+
+3.14 ± .01
+
+2048
+
+3.20 ± .06
+
+3.16 ± .03
+
+3.14 ± .02
+
+3.13 ± .02
+
+3.12 ± .01
+
+3.12 ± .02
+
+512
+
+4.04 ± .03
+
+4.01 ± .03
+
+4.00 ± .01
+
+3.99 ± .01
+
+3.99 ± .01
+
+3.99 ± .01
+
+1024
+
+4.03 ± .04
+
+4.01 ± .02
+
+4.00 ± .01
+
+3.99 ± .02
+
+3.98 ± .02
+
+3.98 ± .02
+
+2048
+
+4.03 ± .02
+
+4.02 ± .01
+
+4.01 ± .01
+
+4.00 ± .01
+
+4.00 ± .01
+
+4.00 ± .01
+
+Table 1: SER and TER results for MDMs (n-grams, n ∈ {2, 3, 4}; HMMs) vs. AR baseline across
+varying sequence lengths (512, 1024, 2048) and sampling steps. The ’AR’ column (underlined)
+provides the baseline for comparison. In the TER table, blue highlighting indicates MDM performance
+statistically similar to the AR baseline according to T-Test. MDMs approach AR TER with ≈ 512
+sampling steps, irrespective of sequence length. Accuracy, however, requires more steps for longer
+sequences and generally lags behind AR models with a large margin.
+were used to generate datasets of 1,000,000 samples each, with 990,000 for training and 10,000 for
+validation. Datasets were generated with sequence lengths L ∈ {512, 1024, 2048}.
+Model Training. Transformer-based architectures served as the backbone for our MDMs, chosen
+for their scalability and expressiveness in sequence modeling. Detailed architectural specifications,
+including layer counts, hidden dimensions, and positional encoding schemes, are provided in Table 6
+(Appendix F.2). The training procedure largely followed the framework of Sahoo et al. (2024),
+with specific training configurations detailed in Table 7. Models were trained for 20 epochs, with
+convergence monitored on the validation set using perplexity. The trained models successfully
+achieved perplexity values consistent with the ground-truth language models generating the datasets.
+8
+
+Evaluation Metrics. To evaluate the quality of generated sequences in line with our theoretical
+framework, we used TER and SER as primary metrics. Generative perplexity, computed using
+the ground-truth model, served as the TER metric. SER was calculated directly via Equation (5)
+(where accuracy reported in tables is 1 − SER), also utilizing the ground-truth models. For sequence
+generation, we employed the ddpm_cache sampler from Sahoo et al. (2024); its influence under
+varying sampling steps is further discussed in Appendix B.3. We report the inference time per
+sequence of MDMs with 512 sampling steps and AR models in Table 2 across different sequence
+length (detailed inference settings in Appendix F.2). For robust evaluation, all reported TER and
+SER values are averages over 2000 generated sequences for each experimental setting.
+Auto-Regressive Baseline. We also trained AR models with identical architectures and model sizes
+on the same datasets generated by the formal languages for comparison. These AR models were
+evaluated using the same metrics. Training configurations for the AR models are detailed in Table 8.
+5.2
+
+Experiment Results
+
+The experiment results are presented in Section 5. This table presents the generative perplexity
+and accuracy on n-gram languages (n ∈ {2, 3, 4}) and HMM. The results are detailed for sequence
+lengths of 512, 1024, and 2048, across a varying number of sampling steps (128, 256, 512, 1024, and
+2048). The final ’AR’ column shows the performance of the auto-regressive baseline.
+As Section 5 shows, under the metric of TER, MDMs achieve near-optimal generative perplexity,
+closely matching the AR baseline, with approximately 512 sampling steps. Crucially, this required
+number of sampling steps remains relatively constant across the tested sequence lengths (512, 1024,
+2048). This empirically supports our theoretical finding that TER is primarily dependent on the
+number of sampling steps, rather than sequence length.
+In contrast, achieving low SER with MDMs necessitates a substantially larger number of sampling
+steps. This requirement becomes more pronounced as sequence length increases. For instance, for
+2-gram models generating sequences of length 2048, even 2048 sampling steps yield only 73.1%
+accuracy, whereas AR models achieve near 100%. This aligns with our theory that SER is more
+sensitive to both the number of sampling steps and the sequence length.
+Furthermore, even with a high number of sampling steps (e.g., 2048), a significant gap in SER
+persists between MDMs and AR models. This is particularly evident for more complex languages
+like 4-grams and HMMs across all sequence lengths. For example, with 4-gram language of length
+512, MDMs with 2048 steps achieve 74.3% accuracy, while the AR baseline reaches 99.5%. AR
+models, due to their token-by-token generation mechanism, consistently achieve near-perfect SER on
+these tasks. This result further validate our theoretical result that MDMs Cannot generate low-SER
+sentences with a low cost.
+Sequence Length
+
+512
+
+1024
+
+2048
+
+MDMs (512 steps) 3.1s 4.2s
+4.7s
+AR
+1.7s 3.3s
+7.0s
+Table 2: The inference time per sequence of MDMs with 512 sampling steps and AR models.
+Despite the challenges in achieving low SER, MDMs demonstrate considerable efficiency in generating fluent sequences with a fixed number of sampling steps (e.g., 512 steps), especially for longer
+sequences. The inference time per sequence, detailed in Table 2, quantifies this advantage, showing
+MDMs to be highly efficient for generating fluent long sequences.
+These empirical findings underscores the trade-off between generation efficiency and performace
+for MDMs. While MDMs excel at producing fluent outputs efficiently, they require considerably
+more sampling iterations to achieve low SER. This characteristic is particularly salient for reasoningintensive tasks that demand high sequence-level correctness. Collectively, these experimental results
+provide strong empirical corroboration for our theoretical analyses.
+
+6
+
+Conclusion and Limitations
+
+This paper provides a rigorous theoretical analysis of the efficiency of MDMs under various metrics.
+We demonstrate that MDMs can achieve near-optimal TER with a fixed number of sampling steps,
+regardless of sequence length, making them highly efficient for tasks emphasizing fluency. However,
+when evaluated using SER, MDMs require sampling steps that scale linearly with sequence length,
+negating their efficiency advantage over auto-regressive models. Our study focuses on formal
+9
+
+languages modeled using HMM, which, while foundational, still differs from modern language
+models. Extending this analysis to more advanced language models remains an important direction
+for future work. Additionally, we primarily analyze Masked Diffusion Models, but a broader family
+of diffusion-based language models, including variants like SEDD-unform (Lou et al., 2024). Further
+exploration is needed to generalize our findings to real-world settings and to systematically analyze
+other diffusion approaches.
+
+References
+Achiam, J., Adler, S., Agarwal, S., Ahmad, L., Akkaya, I., Aleman, F. L., Almeida, D., Altenschmidt,
+J., Altman, S., Anadkat, S., et al. Gpt-4 technical report. arXiv preprint arXiv:2303.08774, 2023.
+Austin, J., Johnson, D. D., Ho, J., Tarlow, D., and van den Berg, R. Structured denoising diffusion
+models in discrete state-spaces. In Advances in Neural Information Processing Systems, 2021a.
+Austin, J., Odena, A., Nye, M., Bosma, M., Michalewski, H., Dohan, D., Jiang, E., Cai, C., Terry,
+M., Le, Q., and Sutton, C. Program synthesis with large language models, 2021b. URL https:
+//arxiv.org/abs/2108.07732.
+Avdeyev, P., Shi, C., Tan, Y., Dudnyk, K., and Zhou, J. Dirichlet diffusion score model for biological
+sequence generation. In International Conference on Machine Learning, pp. 1276–1301. PMLR,
+2023.
+Bahdanau, D. Neural machine translation by jointly learning to align and translate. arXiv preprint
+arXiv:1409.0473, 2014.
+Brown, P. F., Della Pietra, V. J., Desouza, P. V., Lai, J. C., and Mercer, R. L. Class-based n-gram
+models of natural language. Computational linguistics, 18(4):467–480, 1992.
+Bubeck, S., Chandrasekaran, V., Eldan, R., Gehrke, J., Horvitz, E., Kamar, E., Lee, P., Lee, Y. T.,
+Li, Y., Lundberg, S., et al. Sparks of artificial general intelligence: Early experiments with gpt-4.
+arXiv preprint arXiv:2303.12712, 2023.
+Campbell, A., Benton, J., Bortoli, V. D., Rainforth, T., Deligiannidis, G., and Doucet, A. A continuous
+time framework for discrete denoising models. In Advances in Neural Information Processing
+Systems, 2022.
+Campbell, A., Yim, J., Barzilay, R., Rainforth, T., and Jaakkola, T. Generative flows on discrete
+state-spaces: Enabling multimodal flows with applications to protein co-design. In Forty-first
+International Conference on Machine Learning, 2024. URL https://openreview.net/forum?
+id=kQwSbv0BR4.
+Chen, T., Zhang, R., and Hinton, G. Analog bits: Generating discrete data using diffusion models
+with self-conditioning. arXiv preprint arXiv:2208.04202, 2022.
+Cobbe, K., Kosaraju, V., Bavarian, M., Chen, M., Jun, H., Kaiser, L., Plappert, M., Tworek, J., Hilton,
+J., Nakano, R., Hesse, C., and Schulman, J. Training verifiers to solve math word problems. arXiv
+preprint arXiv:2110.14168, 2021.
+Dai, Z. Transformer-xl: Attentive language models beyond a fixed-length context. arXiv preprint
+arXiv:1901.02860, 2019.
+Davis, O., Kessler, S., Petrache, M., Ceylan, I. I., Bronstein, M., and Bose, A. J. Fisher flow matching
+for generative modeling over discrete data. arXiv preprint arXiv:2405.14664, 2024.
+De Novais, E. M., Dias Tadeu, T., and Paraboni, I. Improved text generation using n-gram statistics.
+In Advances in Artificial Intelligence–IBERAMIA 2010: 12th Ibero-American Conference on AI,
+Bahía Blanca, Argentina, November 1-5, 2010. Proceedings 12, pp. 316–325. Springer, 2010.
+Devlin, J., Chang, M.-W., Lee, K., and Toutanova, K. BERT: Pre-training of deep bidirectional transformers for language understanding. In Proceedings of the 2019 Conference of the North American
+Chapter of the Association for Computational Linguistics: Human Language Technologies, Volume
+1 (Long and Short Papers). Association for Computational Linguistics, 2019.
+10
+
+Dieleman, S., Sartran, L., Roshannai, A., Savinov, N., Ganin, Y., Richemond, P. H., Doucet, A.,
+Strudel, R., Dyer, C., Durkan, C., Hawthorne, C., Leblond, R., Grathwohl, W., and Adler, J.
+Continuous diffusion for categorical data. ArXiv, abs/2211.15089, 2022.
+Eddy, S. R. Hidden markov models. Current opinion in structural biology, 6(3):361–365, 1996.
+Floridi, L. and Chiriatti, M. Gpt-3: Its nature, scope, limits, and consequences. Minds and Machines,
+30:681–694, 2020.
+Gat, I., Remez, T., Shaul, N., Kreuk, F., Chen, R. T., Synnaeve, G., Adi, Y., and Lipman, Y. Discrete
+flow matching. arXiv preprint arXiv:2407.15595, 2024.
+Gong, S., Agarwal, S., Zhang, Y., Ye, J., Zheng, L., Li, M., An, C., Zhao, P., Bi, W., Han, J., et al.
+Scaling diffusion language models via adaptation from autoregressive models. arXiv preprint
+arXiv:2410.17891, 2024.
+Gulrajani, I. and Hashimoto, T. Likelihood-based diffusion language models. In Advances in Neural
+Information Processing Systems, 2023.
+He, Z., Sun, T., Wang, K., Huang, X., and Qiu, X. Diffusionbert: Improving generative masked
+language models with diffusion models. In Annual Meeting of the Association for Computational
+Linguistics, 2022.
+Heusel, M., Ramsauer, H., Unterthiner, T., Nessler, B., and Hochreiter, S. Gans trained by a two
+time-scale update rule converge to a local nash equilibrium. Advances in neural information
+processing systems, 30, 2017.
+Ho, J., Jain, A., and Abbeel, P. Denoising diffusion probabilistic models. In Advances in Neural
+Information Processing Systems, 2020.
+Hu, Y., Huang, Q., Tao, M., Zhang, C., and Feng, Y. Can perplexity reflect large language model’s
+ability in long text understanding?, 2024. URL https://arxiv.org/abs/2405.06105.
+Huang, F., Tao, T., Zhou, H., Li, L., and Huang, M. On the learning of non-autoregressive transformers. ArXiv, abs/2206.05975, 2022. URL https://api.semanticscholar.org/CorpusID:
+249626415.
+Jelinek, F., Mercer, R. L., Bahl, L. R., and Baker, J. K. Perplexity—a measure of the difficulty of
+speech recognition tasks. The Journal of the Acoustical Society of America, 62(S1):S63–S63,
+1977.
+Karras, T., Aittala, M., Aila, T., and Laine, S. Elucidating the design space of diffusion-based
+generative models. In Advances in Neural Information Processing Systems, 2022.
+Kim, J., Shah, K., Kontonis, V., Kakade, S., and Chen, S. Train for the worst, plan for the best:
+Understanding token ordering in masked diffusions, 2025. URL https://arxiv.org/abs/
+2502.06768.
+Leviathan, Y., Kalman, M., and Matias, Y. Fast inference from transformers via speculative decoding.
+In International Conference on Machine Learning, pp. 19274–19286. PMLR, 2023.
+Li, Y., Kirchmeyer, A., Mehta, A., Qin, Y., Dadachev, B., Papineni, K., Kumar, S., and Risteski,
+A. Promises and pitfalls of generative masked language modeling: Theoretical framework and
+practical guidelines, 2024. URL https://arxiv.org/abs/2407.21046.
+Lin, C.-Y. Rouge: A package for automatic evaluation of summaries. In Text summarization branches
+out, pp. 74–81, 2004.
+Liu, J., Min, S., Zettlemoyer, L., Choi, Y., and Hajishirzi, H. Infini-gram: Scaling unbounded n-gram
+language models to a trillion tokens. arXiv preprint arXiv:2401.17377, 2024.
+Lou, A., Meng, C., and Ermon, S. Discrete diffusion modeling by estimating the ratios of the
+data distribution. In Proceedings of the 41st International Conference on Machine Learning, pp.
+32819–32848. PMLR, 2024.
+11
+
+Lovelace, J., Kishore, V., Chen, Y., and Weinberger, K. Q. Diffusion guided language modeling.
+arXiv preprint arXiv:2408.04220, 2024.
+Luden, I., Giulianelli, M., and Fernández, R. Beyond perplexity: Examining temporal generalization
+in large language models via definition generation. Computational Linguistics in the Netherlands
+Journal, 13:205–232, 2024.
+Marti, U.-V. and Bunke, H. Using a statistical language model to improve the performance of an
+hmm-based cursive handwriting recognition system. International journal of Pattern Recognition
+and Artificial intelligence, 15(01):65–90, 2001.
+Meng, C., Choi, K., Song, J., and Ermon, S. Concrete score matching: Generalized score matching
+for discrete data. In Advances in Neural Information Processing Systems, 2022.
+Nie, S., Zhu, F., Du, C., Pang, T., Liu, Q., Zeng, G., Lin, M., and Li, C. Scaling up masked diffusion
+models on text. arXiv preprint arXiv:2410.18514, 2024.
+Nie, S., Zhu, F., You, Z., Zhang, X., Ou, J., Hu, J., Zhou, J., Lin, Y., Wen, J.-R., and Li, C. Large
+language diffusion models. arXiv preprint arXiv:2502.09992, 2025.
+Ou, J., Nie, S., Xue, K., Zhu, F., Sun, J., Li, Z., and Li, C. Your absorbing discrete diffusion secretly
+models the conditional distributions of clean data. arXiv preprint arXiv:2406.03736, 2024.
+Ouyang, S., Zhang, J. M., Harman, M., and Wang, M. Llm is like a box of chocolates: the nondeterminism of chatgpt in code generation. arXiv preprint arXiv:2308.02828, 2023.
+Papineni, K., Roukos, S., Ward, T., and Zhu, W.-J. Bleu: a method for automatic evaluation of machine
+translation. In Proceedings of the 40th annual meeting of the Association for Computational
+Linguistics, pp. 311–318, 2002.
+Rastogi, R., Schiff, Y., Hacohen, A., Li, Z., Lee, I., Deng, Y., Sabuncu, M. R., and Kuleshov, V.
+Semi-parametric inducing point networks and neural processes. arXiv preprint arXiv:2205.11718,
+2022.
+Roziere, B., Gehring, J., Gloeckle, F., Sootla, S., Gat, I., Ellen, X., Adi, Y., Liu, J., Sauvestre, R.,
+Remez, T., et al. Code llama: Open foundation models for code. arXiv preprint arXiv:2308.12950,
+2023.
+Sahoo, S. S., Arriola, M., Schiff, Y., Gokaslan, A., Marroquin, E., Chiu, J. T., Rush, A., and Kuleshov,
+V. Simple and effective masked diffusion language models, 2024.
+Schaeffer, R., Miranda, B., and Koyejo, S. Are emergent abilities of large language models a mirage?
+Advances in Neural Information Processing Systems, 36, 2024.
+Shi, J., Han, K., Wang, Z., Doucet, A., and Titsias, M. K. Simplified and generalized masked diffusion
+for discrete data. arXiv preprint arXiv:2406.04329, 2024.
+Sohl-Dickstein, J., Weiss, E., Maheswaranathan, N., and Ganguli, S. Deep unsupervised learning
+using nonequilibrium thermodynamics. In Proceedings of the 32nd International Conference on
+Machine Learning, 2015.
+Song, J., Meng, C., and Ermon, S. Denoising diffusion implicit models. In International Conference on Learning Representations, 2021a. URL https://openreview.net/forum?id=
+St1giarCHLP.
+Song, Y., Sohl-Dickstein, J., Kingma, D. P., Kumar, A., Ermon, S., and Poole, B. Score-based
+generative modeling through stochastic differential equations. In International Conference on
+Learning Representations, 2021b. URL https://openreview.net/forum?id=PxTIG12RRHS.
+Sun, Z. and Yang, Y. Difusco: Graph-based diffusion solvers for combinatorial optimization.
+Advances in Neural Information Processing Systems, 36:3706–3731, 2023.
+Sutskever, I. Sequence to sequence learning with neural networks. arXiv preprint arXiv:1409.3215,
+2014.
+12
+
+Team, Q. Qwen2.5: A party of foundation models, September 2024. URL https://qwenlm.
+github.io/blog/qwen2.5/.
+Vignac, C., Krawczuk, I., Siraudin, A., Wang, B., Cevher, V., and Frossard, P. Digress: Discrete
+denoising diffusion for graph generation. arXiv preprint arXiv:2209.14734, 2022.
+Wang, G., Schiff, Y., Sahoo, S. S., and Kuleshov, V. Remasking discrete diffusion models with
+inference-time scaling, 2025. URL https://arxiv.org/abs/2503.00307.
+Wei, J., Tay, Y., Bommasani, R., Raffel, C., Zoph, B., Borgeaud, S., Yogatama, D., Bosma, M., Zhou,
+D., Metzler, D., et al. Emergent abilities of large language models. Transactions on Machine
+Learning Research, 2022a.
+Wei, J., Wang, X., Schuurmans, D., Bosma, M., ichter, b., Xia, F., Chi, E., Le, Q. V., and
+Zhou, D. Chain-of-thought prompting elicits reasoning in large language models. In Koyejo,
+S., Mohamed, S., Agarwal, A., Belgrave, D., Cho, K., and Oh, A. (eds.), Advances in
+Neural Information Processing Systems, volume 35, pp. 24824–24837. Curran Associates,
+Inc., 2022b. URL https://proceedings.neurips.cc/paper_files/paper/2022/file/
+9d5609613524ecf4f15af0f7b31abca4-Paper-Conference.pdf.
+Wei, J., Wang, X., Schuurmans, D., Bosma, M., Xia, F., Chi, E., Le, Q. V., Zhou, D., et al. Chain-ofthought prompting elicits reasoning in large language models. Advances in neural information
+processing systems, 35:24824–24837, 2022c.
+Wu, Y., Schuster, M., Chen, Z., Le, Q. V., Norouzi, M., Macherey, W., Krikun, M., Cao, Y., Gao, Q.,
+Macherey, K., et al. Google’s neural machine translation system: Bridging the gap between human
+and machine translation. arXiv preprint arXiv:1609.08144, 2016.
+Xu, M., Geffner, T., Kreis, K., Nie, W., Xu, Y., Leskovec, J., Ermon, S., and Vahdat, A. Energy-based
+diffusion language models for text generation. arXiv preprint arXiv:2410.21357, 2024.
+Ye, J., Zheng, Z., Bao, Y., Qian, L., and Gu, Q. Diffusion language models can perform many tasks
+with scaling and instruction-finetuning. arXiv preprint arXiv:2308.12219, 2023.
+Ye, J., Xie, Z., Zheng, L., Gao, J., Wu, Z., Jiang, X., Li, Z., and Kong, L. Dream 7b, 2025. URL
+https://hkunlp.github.io/blog/2025/dream.
+Yu, J., He, R., and Ying, R. Thought propagation: An analogical approach to complex reasoning with
+large language models, 2024. URL https://arxiv.org/abs/2310.03965.
+Zhang, H., Dang, M., Peng, N., and Van den Broeck, G. Tractable control for autoregressive language
+generation. In International Conference on Machine Learning, pp. 40932–40945. PMLR, 2023.
+Zhang, S., Wu, L., Gong, C., and Liu, X. Language rectified flow: Advancing diffusion language
+generation with probabilistic flows. arXiv preprint arXiv:2403.16995, 2024.
+Zhao, L., Ding, X., Yu, L., and Akoglu, L. Improving and unifying discrete&continuous-time discrete
+denoising diffusion. arXiv preprint arXiv:2402.03701, 2024.
+Zheng, K., Chen, Y., Mao, H., Liu, M.-Y., Zhu, J., and Zhang, Q. Masked diffusion models are
+secretly time-agnostic masked models and exploit inaccurate categorical sampling. arXiv preprint
+arXiv:2409.02908, 2024.
+Zheng, L., Yuan, J., Yu, L., and Kong, L. A reparameterized discrete diffusion model for text
+generation. ArXiv, abs/2302.05737, 2023.
+Zhu, T., Zhang, K., Xie, J., and Su, Y. Deductive beam search: Decoding deducible rationale for
+chain-of-thought reasoning, 2024. URL https://arxiv.org/abs/2401.17686.
+
+13
+
+Appendix
+A
+
+Details of Preliminary Experiments
+
+A.1
+
+Models and Sampling Strategies Compared
+
+We follow Ye et al. (2025) and Nie et al. (2025) to setup our experiments on GSM8K and MBPP
+benchmarks. For each benchmark, we compare the following sampling strategies of different models
+as suggested:
+• Entropy-based sampling (Ye et al., 2025) applied to Dream-v0-Base-7B, with different
+sampling steps.
+• Low-confidence-based sampling (Nie et al., 2025) applied to LLaDA-8B-Base, also with
+different sampling steps.
+• Left-to-right (AR-style) sampling strategy for Dream-v0-Base-7B and LLaDA-8B-Base,
+where one token is generated per step in a sequential, left-to-right manner.
+• Standard auto-regressive generation for Qwen2.5-7B with default settings.
+Here, the entropy-based sampling strategy and the low-confidence-based sampling strategy are the
+recommended sampling strategies for the MDMs (Ye et al., 2025; Nie et al., 2025). Qwen2.5-7B
+serves as the standard AR baseline, while the left-to-right sampling strategy of MDMs serves as
+a naive baseline for the MDMs, aiming to eliminate the influence of other contributing factors,
+including different training datasets or training methods.
+For Dream-v0-Base-7B, we manually implemented the left-to-right sampling process. In the case of
+LLaDA-8B-Base, setting block_length=1 during generation naturally obtains the same behavior.
+This configuration does not stop generation after encountering EOS, which may cause an increased
+time cost, but our results indicate that this behavior does not affect the overall conclusions.
+A.2
+
+Settings for GSM8k Experiments
+
+Following Ye et al. (2025) and Nie et al. (2025), we use the widely-adopted lm-evaluation-harness2
+framework to evaluate the performance. For the GSM8K benchmark, we follow prior work and set the
+number of few-shot examples to 8 and the maximum length of answer to 256. We assess the GSM8K
+Accuracy and model efficiency of different models, where efficiency is defined by the inverse of the
+execution time measured on 8 Nvidia RTX 4090 GPUs with Huggingface’s transformers library3 .
+In the figure, we report the relative accuracy and efficiency of MDMs compared to the baselines.
+These relative values are computed by dividing the actual accuracy and efficiency by those of the
+respective baselines – Qwen and the MDMs using the left-to-right strategy.
+We list the detailed testing configurations for GSM8K in Appendix A.2.
+Models
+
+Dream w/
+entropy
+
+Dream w/
+left-to-right
+
+LLaDA w/
+low-confidence
+
+LLaDA w/
+left-to-right
+
+Qwen2.5
+
+Max new tokens
+Block length
+Sampling algorithm
+Sampling steps
+Temperature
+
+256
+N/A
+Entropy
+{64,128,256}
+0
+
+256
+N/A
+Sequential
+N/A
+0
+
+256
+256
+Low-confidence
+{64,128,256}
+0
+
+256
+1
+Sequential
+256
+0
+
+256
+N/A
+N/A
+N/A
+0
+
+Table 3: Testing Configurations for GSM8K
+2
+3
+
+https://github.com/EleutherAI/lm-evaluation-harness
+https://github.com/huggingface/transformers
+
+14
+
+A.3
+
+Settings and Results for MBPP Experiments
+
+For the MBPP experiment, the evaluation settings are similar to the GSM8K experiment. Specifically,
+use 3 few-shot examples and set the maximum answer length to 512, as suggested, to evaluate the
+MBPP Accuracy and efficiency. The definition of efficiency and the method for computing relative
+accuracy and efficiency values – by normalizing against the respective baselines – are identical to
+those used in the GSM8K evaluation.
+The results are presented in Figure 2, and the detailed testing configurations for MBPP are listed in
+Appendix A.3
+Models
+Max new tokens
+Block length
+Sampling algorithm
+Sampling steps
+Temperature
+Top p
+
+Dream w/
+entropy
+
+Dream w/
+left-to-right
+
+LLaDA w/
+low-confidence
+
+LLaDA w/
+left-to-right
+
+Qwen2.5
+
+512
+N/A
+Entropy
+{128,256,512}
+0.2
+0.95
+
+512
+N/A
+Sequential
+N/A
+0.2
+0.95
+
+512
+512
+Low-confidence
+{128,256,512}
+0
+N/A
+
+512
+1
+Sequential
+512
+0
+N/A
+
+512
+N/A
+N/A
+N/A
+0
+N/A
+
+Table 4: Testing Configurations for MBPP
+
+Figure 2: Efficiency and accuracy of MDMs on MBPP (3-shot): Similar to the GSM8K experiment,
+the left figure uses Qwen2.5-7B as the evaluation baseline and compares the MBPP relative accuracy
+and efficiency of Dream-v0-Base-7B and LLaDA-8B-Base across different sampling steps. The
+origin can be considered as the baseline result. The first quadrant demonstrates models that can
+simultaneously achieve higher efficiency and accuracy. From the figure, we can see that the MDMs
+all fall into the third quadrant, indicating lower efficiency and lower performance. The right figure
+uses a baseline in which the MDMs are constrained to generate the left-most masked token at each
+step, effectively mimicking auto-regressive decoding. Still, even under this setting, none of the
+configurations fall into the first quadrant.
+
+B
+
+Further Discussion
+
+B.1
+
+Various Metrics in NLP Tasks.
+
+Evaluation metrics in NLP tasks are inherently tied to the specific objectives and requirements of
+their respective domains. For general language modeling tasks, perplexity (Jelinek et al., 1977;
+Devlin et al., 2019) remains the metric of choice due to its ability to capture a model’s predictive
+performance effectively. However, domain-specific tasks often demand more specialized evaluation
+criteria. For instance, in machine translation (Bahdanau, 2014; Wu et al., 2016), the BLEU score
+is widely regarded as a standard measure of translation quality (Papineni et al., 2002), while text
+generation tasks (Sutskever, 2014) frequently rely on metrics such as ROUGE to assess output fidelity
+15
+
+(Lin, 2004). Similarly, tasks requiring reasoning (Wei et al., 2022c), such as mathematics (Bubeck
+et al., 2023) or code generation (Roziere et al., 2023; Ouyang et al., 2023), commonly adopt accuracy
+as an intuitive and straightforward measure of success.
+B.2
+
+Discussion Regarding the Empirical Observations.
+
+The above results reveal that MDMs can efficiently generate low-TER sentences but may incur higher
+costs when evaluating the generation under SER. One might think these results are contradictory.
+Note that several previous works have already shown that TER (a.k.a perplexity) may not reflect a
+model’s true performance in solving several long-sequence understanding tasks (Huang et al., 2022;
+Hu et al., 2024; Luden et al., 2024). Thus, it is natural to arrive at different conclusions depending
+on the metric used. Moreover, many practical scenarios have shown that the choice of evaluation
+metric significantly influences the conclusion of other problems (see Appendix B.1 for various
+metrics in NLP tasks). For instance, while the community has previously focused on the emergence
+phenomenon, recent works by Wei et al. (2022a) and Schaeffer et al. (2024) demonstrate that this
+phenomenon may stem from the use of non-smooth evaluation metrics.
+B.3
+
+Extend to Efficient Sampling Strategies
+
+In Sahoo et al. (2024) and Ou et al. (2024), an efficient sampling strategy ddpm_cache is proposed,
+which can reduce the sampling time by a constant order of magnitude. Specifically, this sampler is
+approximately 3-4 times faster than previously used samplers when the number of sampling steps is
+large. In this section, we discuss the influence of ddpm_cache on our conclusions under different
+sampling steps.
+First, we briefly introduce the principles of ddpm_cache. It utilizes the observation that if no locations
+are sampled at a given step, the sequence remains unchanged. Consequently, when the reverse model
+is not conditioned on time, the cached value computed during the first time this sequence went
+through the reverse model can be reused, instead of going through the reverse model again.
+This sampling strategy does not affect our main theorems, as they are based solely on the sampled
+locations at each step, while unsampled locations are not considered. As for the evaluation metrics
+for computational efficiency in our experiments, we break it down into the following two cases:
+1. When the number of sampling steps is much smaller than the sequence length, which is the
+primary scenario we focus on, the expectation of steps where no new locations are sampled
+is relatively low, resulting in a computational cost that is nearly linear with respect to the
+number of sampling steps.
+2. As the number of sampling steps becomes larger, the computational cost is mainly dependent
+on the number of valid steps where at least one location is sampled. As a matter of fact, the
+expectation of the number of valid steps increases as the number of sampling steps increases,
+and the maximum number of valid steps is equal to the number of sampling steps. In this
+case, the MDMs offer no computational advantage over auto-regressive models.
+Based on the above conclusions, we can find that for tasks requiring a low TER, using ddpm_cache
+can further accelerate the generation of MDMs, suggesting high efficiency. Conversely, for tasks that
+demand a low SER, we have shown that the number of sampling steps need to be large enough, such
+that MDMs can not generate with low cost even when using ddpm_cache. Therefore, we extend our
+findings to MDMs with efficient sampling strategies.
+
+C
+
+Auxiliary Lemma
+
+In this section, we present some technical lemmas for the proof of our main results.
+Lemma C.1 (Upper Bound for Multi-tokens Sampling). Let X = (X1 , X2 , . . . , Xk ) ∈ [N ]k
+be a random vector following the distribution q, where each component Xi follows the marginal
+distribution qi . Define X̃ = (X̃1 , X̃2 , . . . , X̃k ) ∼ p as another random vector, where the components
+X̃i are sampled independently according to pi . Let δ = maxi {DKL (qi ∥pi )}, then, the KL divergence
+between p and q satisfies the inequality:
+DKL (q∥p) ≤ (k − 1) log N + kδ.
+16
+
+Proof. Using the chain rule for probabilities, the KL divergence can be written as:
+#
+" k
+X  qi (xi | x<i ) 
+DKL (q∥p) = Eq
+,
+log
+pi (xi )
+i=1
+where x<i = (x1 , . . . , xi−1 ). For i = 1, there are no preceding variables, so:
+ 
+
+q1 (x1 )
+Eq log
+= DKL (q1 ∥p1 ).
+p1 (x1 )
+For i > 1, we bound:
+ 
+
+ 
+
+qi (xi | x<i )
+1
+Eq log
+≤ Eq log
+.
+pi (xi )
+pi (xi )
+
+
+Decomposing Eq log 1/pi (xi ) , we get:
+
+ 
+
+ 
+
+ 
+qi (xi )
+1
+1
+= Eq log
++ Eq log
+.
+Eq log
+pi (xi )
+pi (xi )
+qi (xi )
+
+
+The first term is DKL (qi ∥pi ), and the second term is −Eq log qi (xi ) , which represents the entropy
+of qi . Since the entropy of any distribution over [N ] is at most log N , we have:
+
+
+−Eq log qi (xi ) ≤ log N.
+Thus:
+
+ 
+
+qi (xi | x<i )
+Eq log
+≤ DKL (qi ∥pi ) + log N.
+pi (xi )
+
+Summing over all i = 1, . . . , k, we obtain:
+
+ 
+k
+k
+X
+X
+
+qi (xi | x<i )
+≤ DKL (q1 ∥p1 ) +
+DKL (qi ∥pi ) + log N .
+DKL (q∥p) =
+Eq log
+pi (xi )
+i=2
+i=1
+Reorganizing, we have:
+DKL (q∥p) ≤
+
+k
+X
+
+DKL (qi ∥pi ) + (k − 1) log N.
+
+i=1
+
+Since DKL (qi ∥pi ) ≤ δ for all i, the total sum of marginal KL divergences is bounded by kδ.
+Therefore:
+DKL (q∥p) ≤ kδ + (k − 1) log N.
+This completes the proof.
+
+Lemma C.2 (Chernoff
+PnBound). Let X1 , . . . , Xn be independent random variables taking values in
+{0, 1}. Define X = i=1 Xi as the sum of these independent random variables, and let µ = E[X]
+denote the expected value of X. Then, the following probabilistic bounds hold:
+δ2 µ
+
+Pr(X ≥ (1 + δ)µ) ≤ e− 2+δ ,
+Pr(X ≤ (1 − δ)µ) ≤ e
+
+2
+− δ 2µ
+
+,
+
+for δ ≥ 0,
+for 0 < δ < 1.
+
+Lemma C.3 (Pinsker’s Inequality). Let p and q be two probability distributions. Then, the total
+variation distance between these distributions satisfies:
+r
+1
+DTV (p, q) ≤
+DKL (p∥q).
+2
+Specifically, since DTV (p, q) = 12 ∥p − q∥1 , the following inequality holds:
+p
+∥p − q∥1 ≤ 2DKL (p∥q).
+17
+
+D
+
+Proof for Theorem 4.2
+
+This section provides the complete proof of Theorem 4.2. We first outline the proof strategy, then
+present the detailed arguments with supporting lemmas and definitions.
+Our proof rests on reformulating TER bounds through KL divergence and carefully analyzing
+dependencies in the n-gram setting. The key steps are:
+• We establish a connection between the perplexity of the discrete diffusion model and the
+KL divergence between generated and data distributions. This involves deriving an upper
+bound on KL divergence using expected divergence over reverse processes (Lemma D.2)
+and decomposing this divergence into per-step conditional KL terms (Lemma D.3).
+• We analyze n-gram model dependencies through a rigorous characterization of reverse
+processes (Definition D.1) and separators—(n − 1) continuous sampled tokens that create
+independent intervals (Definition D.4). This leads to a precise formulation of per-step
+dependencies using these separators (Definition D.5).
+• We derive an upper bound for the KL divergence between generated and data distributions
+based on the number of per-step dependencies (Lemmas D.8 and D.9).
+• We employ probabilistic bounds to analyze and bound the number of per-step dependencies
+(Lemmas C.1, D.10 and D.11).
+• Finally, we demonstrate the existence of a schedule achieving small KL divergence with
+O( n−1
+ϵn ) steps by constructing an efficient sampling schedule using the preceding lemmas
+(Lemma D.12).
+To begin the formal proof, we introduce key definitions for analyzing the discrete diffusion process.
+Consider a masking schedule αt and a sequence of sampling time steps ti = NN−i . For a sequence of
+length L, we define an instance of the discretization of the reverse process τ as follows:
+Definition D.1 (An Instance of Reverse Process). Let τ = (M1 , M2 , . . . , MN ) represent a reverse
+process, where Mi = {lij } denotes the set of locations sampled at step i. For a sequence of length
+L, the sets Mi satisfy the following conditions:
+[
+\
+Mi = [L] and
+Mi = ∅.
+i∈[N ]
+
+i∈[N ]
+
+Specifically, we denote M<i as the union of all locations sampled prior to step ti :
+[
+M<i =
+Mj .
+j<i
+
+Under a given instance of the reverse process τ , at each time step ti = NN−i , the set of locations
+Mi = {lij } is sampled. Let x̃i denote the tokens associated with the locations sampled at time step
+ti . Given the masking schedule αt , there exist multiple possible instances of the reverse process. We
+denote the distribution over these instances by REVR(αt , N, L).
+Lemma D.2 (KL Divergence Upper Bound for the Masking Schedule). Let q denote the data
+distribution over sequences of length L, and let p denote the distribution over sequences of length
+L generated by the reverse model pθ with masking schedule αt and N sampling steps. The KL
+divergence between q and p satisfies the following upper bound:
+DKL (q∥p) ≤ Eτ ∼REVR(αt ,N,L) DKL (q∥p(·|τ )),
+where the expectation is taken over the distribution of reverse processes τ induced by
+REVR(αt , N, L).
+Proof. Let X denote the set of all possible generated sequences. Then, the KL divergence between q
+and p is given by:
+X
+q(x)
+DKL (q∥p) =
+q(x) log
+.
+p(x)
+x∈X
+
+18
+
+Let h denote the distribution over reverse processes τ ∼ REVR(αt , N, L). Due to the convexity of
+log x1 , by applying Jensen’s inequality, we can obtain:
+log
+
+X
+1
+1
+1
+= log P
+≤
+h(τ ) · log
+.
+p(x)
+p(x|τ )
+τ h(τ ) · p(x|τ )
+τ
+
+Since data distribution q is independent of reverse process τ :
+q(x) = q(x|τ ),
+
+∀τ.
+
+Therefore, we have:
+log
+
+q(x) X
+q(x|τ )
+≤
+h(τ ) log
+.
+p(x)
+p(x|τ )
+τ
+
+Substituting this back, we can get the final result:
+DKL (q∥p) ≤
+
+XX
+x∈X
+
+=
+
+X
+
+h(τ )q(x) log
+
+τ
+
+h(τ )
+
+τ
+
+X
+
+q(x|τ )
+p(x|τ )
+
+q(x|τ ) log
+
+x∈X
+
+q(x|τ )
+p(x|τ )
+
+= Eτ ∼REVR(αt ,N,L) DKL (q(·|τ )∥p(·|τ ))
+= Eτ ∼REVR(αt ,N,L) DKL (q∥p(·|τ )).
+
+We next establish an upper bound for the KL divergence between the distribution of sequences
+sampled under an instance of the reverse process τ and the ground-truth distribution in the n-gram
+setting. To achieve this, we leverage the chain rule for KL divergence, which allows decomposition of
+the KL divergence of the entire sequence into a summation of the KL divergences at each individual
+step of the process.
+Lemma D.3 (KL Divergence Decomposition for the Reverse Process). Consider an instance of
+reverse process τ = (M1 , M2 , . . . , MN ) ∼ REVR(αt , N, L). Let x̃i denote the set of tokens
+corresponding to the locations sampled at time step ti , and x̃<i denote the set of tokens sampled at all
+steps prior to step ti . The KL divergence between the ground-truth distribution q and the distribution
+pτ generated by the reverse process τ and reverse model pθ satisfies the following decomposition:
+DKL (q∥pτ ) =
+
+N
+X
+
+Ex̃<i DKL (q(x̃i |x̃<i )∥pτ (x̃i |x̃<i )),
+
+i=1
+
+Proof. Given the reverse process τ , the reverse model samples x̃i sequentially from i = 1 to N ,
+and the probability of sampling x̃i at step ti depends only on the previously sampled tokens x̃<i .
+Therefore, the distribution p(x) can be factorized as:
+pτ (x) =
+
+N
+Y
+
+pτ (x̃i |x̃<i ).
+
+i=1
+
+On the other hand, since the data distribution q is independent of the reverse process τ , it can similarly
+be decomposed as:
+N
+Y
+q(x) =
+q(x̃i |x̃<i ).
+i=1
+
+Applying the chain rule for KL divergence, we obtain:
+DKL (q∥pτ ) =
+
+N
+X
+
+Ex̃<i DKL (q(x̃i |x̃<i )∥pτ (x̃i |x̃<i )).
+
+i=1
+
+19
+
+Next, we derive an upper bound for the KL divergence at each step of the reverse process. In the
+n-gram setting, it is important to note that, at step ti , the tokens xlij and xlij′ are conditionally
+independent if there are at least n − 1 consecutive tokens between the positions lij and lij ′ that have
+already been sampled prior to step i. Under this condition, sampling these two tokens simultaneously
+incurs no sampling error, as the distributions of xlij and xlij′ are independent.
+To formalize this concept, we introduce a measure of dependencies among the tokens sampled in Mi
+during the reverse process. For the i-th reverse step in the n-gram setting, the number of dependencies,
+denoted as DEPn (Mi , M<i ), is determined by the structure of M<i . Specifically, it depends on
+the number of separators in M<i , denoted as SEPn (M<i ), as described in the following definition.
+Definition D.4 (Number of SeparatorsS in a Reverse Step). Consider a reverse process τ =
+(M1 , M2 , . . . , MN ), where M<i = j<i Mj represents the union of all previously sampled
+location sets. The set M<i can be partitioned into several contiguous segments. Let S1 , S2 , · · · , Sk
+denote the segments containing at least n − 1 consecutive tokens (i.e., |Sj | ≥ n − 1) with the
+maximum k. We refer to these segments as separators, and denote the number of separators in the set
+M<i as:
+SEPn (M<i ) = max k
+s.t. |Sj | ≥ n − 1, Sj ⊂ M<i , ∀j ∈ [k],
+Sj ∩ Sj′ = ∅,
+
+∀j ̸= j ′ .
+
+Note that if a contiguous segment S in M<i contains at least d(n − 1) consecutive tokens, where d
+is an integer, then S consists of at least d separators.
+Definition D.5 (Number of Dependencies in a Reverse Step). Consider a reverse process τ =
+(M1 , M2 , . . . , MN ). The separators of M<i divide the sequence into at most SEPn (M<i ) + 1
+disjoint intervals I1 , I2 , . . . , Ik . Under the n-gram setting, the sampling within each interval is
+independent of the sampling in other intervals. The number of dependencies of step ti is defined as
+the number of intervals Ip (for p = 1, . . . , k) that contain at least one location in Mi :
+DEPn (Mi , M<i ) = |Mi | −
+
+k
+X
+
+I [Ip ∩ Mi ̸= ∅] ,
+
+p=1
+
+where I is the indicator function.
+To illustrate this definition, we provide the following example:
+Example D.6 (Computing Dependencies in the n-gram Setting). Consider a token sequence of
+length 10, denoted as x = (x1 , x2 , . . . , x10 ), with n = 4. Let the previously sampled location set be
+M<i = {2, 3, 4, 6, 7} and the current location set be Mi = {1, 5, 9}.
+1. Identify contiguous segments in M<i containing at least n − 1 = 3 consecutive tokens:
+The set M<i = {2, 3, 4, 6, 7} forms the following contiguous segments:
+{2, 3, 4} and {6, 7}.
+Only the segment {2, 3, 4} contains at least n − 1 = 3 consecutive tokens. Thus, we have
+S1 = {2, 3, 4}. The sequence is then divided into the following disjoint intervals:
+I1 = {1}, I2 = {5, 6, 7, 8, 9, 10}.
+2. Determine which intervals overlap with Mi = {1, 5, 9}: Token 1 belongs to interval I1 ,
+and tokens 5 and 9 belong to interval I2 .
+3. Compute the number of dependencies: The number of dependencies is:
+DEPn (Mi , M<i ) = |Mi | −
+
+k
+X
+
+I[Ip ∩ Mi ̸= ∅] = 3 − 2 = 1.
+
+p=1
+
+This example demonstrates how dependencies are computed, highlighting the interaction between previously sampled locations and the current reverse step. Such formalization is critical for understanding
+the efficiency and accuracy of discrete diffusion processes.
+Finally, we extend this concept to define the total number of dependencies across an entire reverse
+process:
+20
+
+{2, 3, 4}
+x1
+
+x2
+
+x3
+
+{6, 7}
+x4
+
+1
+
+x5
+
+x6
+
+x7
+
+x8
+
+x9
+
+5
+
+x10
+
+9
+
+I1
+
+S1
+
+I2
+
+{1}
+
+{2, 3, 4}
+
+{5, 6, 7, 8, 9, 10}
+
+Figure 3: Illustration of the example for computing dependencies in the n-gram setting. Tokens
+x2 , x3 , x4 , x6 , x7 (blue) represent the previously sampled location set M<i , forming two contiguous
+segments: {2, 3, 4} and {6, 7}. The current sampled locations x1 , x5 , x9 (red) overlap with disjoint
+intervals I1 = {1} and I2 = {5, 6, 7, 8, 9, 10}. The number of dependencies is computed as
+DEPn (Mi , M<i ) = |Mi | − (number of overlapping intervals) = 3 − 2 = 1.
+Definition D.7 (Number of Dependencies in a Reverse Process). Consider a reverse process τ =
+(M1 , M2 , . . . , MN ). Under the n-gram setting, the total number of dependencies in the process is
+defined as the sum of the dependencies across all steps:
+DEPn (τ ) =
+
+N
+X
+
+DEPn (Mi , M<i ).
+
+i=1
+
+Using the definition of DEPn (τ ), we can bound the KL divergence between the distribution of
+sequences sampled under an instance of the reverse process and the ground-truth distribution in the
+n-gram setting.
+Lemma D.8 (KL Divergence Upper Bound for the Instance of Reverse Process). Let q denote the
+data distribution for sequences of length L, and let p denote the distribution of sequences of length L
+generated by reverse model pθ via the reverse process τ . Under Assumption 4.1, the following upper
+bound holds:
+DKL (q∥p(·|τ )) ≤ DEPn (τ ) log |V| + Lϵlearning ,
+where V denote the vocabulary.
+Proof. Using Lemma D.3, we have:
+DKL (q∥pτ ) =
+
+N
+X
+
+Ex̃<i DKL (q(x̃i |x̃<i )∥pτ (x̃i |x̃<i )).
+
+i=1
+
+For each time step ti :
+Ex̃<i DKL (q(x̃i |x̃<i )∥pτ (x̃i |x̃<i )) = Ex̃<i
+
+X
+
+q(x̃i |x̃<i ) log
+
+x̃i ∈V |Mi |
+
+q(x̃i |x̃<i )
+.
+pτ (x̃i |x̃<i )
+
+Given Mi and M<i , the tokens x̃i at step ti can be partitioned into independently sampled token
+(1)
+(m)
+sets x̃i , · · · , x̃i with kj denoting the size of each token set:
+(j)
+
+kj = |x̃i |, j ∈ [m],
+
+m = |Mi | − DEPn (Mi , M<i ).
+
+Using the independence, for each x̃<i , we can decompose the sum into:
+X
+x̃i ∈V |Mi |
+
+q(x̃i |x̃<i ) log
+
+m
+(j)
+X
+X
+q(x̃i |x̃<i )
+q(x̃i |x̃<i )
+(j)
+=
+q(x̃i |x̃<i ) log
+(j)
+pτ (x̃i |x̃<i ) j=1 (j) k
+pτ (x̃ |x̃<i )
+i
+
+x̃i ∈V j
+
+=
+
+m
+X
+
+(j)
+
+(j)
+
+DKL (q(x̃i |x̃<i )∥pτ (x̃i |x̃<i ).
+
+j=1
+
+Under Assumption 4.1, the KL divergence between q and pθ is bounded by:
+DKL (q0|t (xi0 | xt )∥pθ (xi0 | xt )) < ϵlearning ,
+21
+
+∀ t and xt .
+
+By Lemma C.1, we know that:
+(j)
+
+(j)
+
+DKL (q(x̃i |x̃<i )∥pτ (x̃i |x̃<i ) ≤ (kj − 1) log |V| + kj ϵlearning .
+Substituting back:
+m
+X
+X
+q(x̃i |x̃<i )
+q(x̃i |x̃<i ) log
+≤
+(kj − 1) log |V| + kj ϵlearning .
+pτ (x̃i |x̃<i ) j=1
+|M |
+x̃i ∈V
+
+Using the fact that
+m
+X
+
+i
+
+(kj − 1) = |Mi | − m = DEPn (Mi , M<i ),
+
+j=1
+
+m
+X
+
+kj = |Mi |
+
+j=1
+
+we can obtain:
+Ex̃<i DKL (q(x̃i |x̃<i )∥pτ (x̃i |x̃<i )) ≤ DEPn (Mi , M<i ) log |V| + |Mi |ϵlearning .
+Thus, combined with the definition of DEPn (τ ) and pτ = p(·|τ ), we can draw the final conclusion:
+DKL (q∥p(·|τ )) ≤
+
+N
+X
+
+(DEPn (Mi , M<i ) log |V| + |Mi |ϵlearning )
+
+i=1
+
+= DEPn (τ ) log |V| + Lϵlearning .
+
+The above Lemma directly leads to the bound for the KL divergence between the distribution of
+sequences generated by the reverse model with a given masking schedule and the ground-truth
+distribution in the n-gram setting.
+Lemma D.9 (KL Divergence Upper Bound for a Masking Schedule). Let q denote the data distribution over sequences of length L, and let p denote the distribution over sequences of length L generated
+by the reverse model pθ with masking schedule αt and N reverse steps. Under Assumption 4.1, the
+KL divergence between q and p satisfies the following upper bound:
+N
+X
+DKL (q∥p) ≤ log |V|
+Eτ ∼REVR(L,αt ,N ) DEPn (Mi , M<i ) + Lϵlearning .
+i=1
+
+Proof. By Lemma D.2, we can obtain:
+DKL (q∥p) ≤ Eτ ∼REVR(αt ,N,L) DKL (q∥p(·|τ )).
+Applying Lemma D.8 to the instances of reverse process, we can conclude that:
+N
+X
+DKL (q∥p) ≤ Eτ ∼REVR(αt ,N,L)
+DEPn (Mi , M<i ) log |V| + Lϵlearning
+i=1
+
+= log |V|
+
+N
+X
+
+Eτ ∼REVR(L,αt ,N ) DEPn (Mi , M<i ) + Lϵlearning .
+
+i=1
+
+For the final estimation, we need to derive an upper bound for the expected number of dependencies
+at each reverse step. First, we use Chernoff Bound to control the number of separators and new
+locations at each reverse step for a given masking schedule.
+Lemma D.10 (Bounds on Separator and New Location Count at Each Reverse Step). Given a
+sequence of length L, a masking schedule αt , and N reverse steps. Assume that L is divisible by
+n − 1. Given the time step ti = NN−i , let NEW denote the number of locations sampled at step ti ,
+and SEPn denote the number of separators in the previously sampled locations. Under the n-gram
+setting, the following bounds hold for NEW and SEPn :
+
+
+n−1
+Lp
+i
+Lpn−1
+i
+Pr SEPn ≤
+≤ e− 8(n−1) ,
+2(n − 1)
+Lδi
+
+Pr (NEW ≥ 2Lδi ) ≤ e− 3 ,
+where pi = αti−1 and δi = αti − αti−1 .
+22
+
+Proof. Given a masking schedule αt , using the expression of true reverse process in Equation (2)
+and α1 = 0, we can compute the probability p(i) of a token being sampled at time step ti to be:
+p(i) =
+
+i−1
+αti − αti−1 Y 1 − αtj
+·
+= αti − αti−1 = δi .
+1 − αti−1 j=1 1 − αtj−1
+
+Therefore, δi is the probability of a location being sampled at time step ti . Summing up δi , we can
+Pi−1
+know that pi = j=1 δj is the probability of a location being sampled prior to time step ti .
+L
+To derive a bound for SEPn , we partition the sequence into n−1
+intervals, each of length n − 1.
+For a given interval, the probability that all locations within the interval have been sampled prior
+to step ti is pn−1
+. Define Xj = 1 if the locations in the j-th interval have been sampled prior to ti ,
+i
+and Xj = 0 otherwise. The random variables X1 , X2 , · · · , X L are independent and satisfy the
+n−1
+following expectation:
+L
+
+Eτ ∼REVR(L,αt ,N )
+
+n−1
+X
+
+Xj =
+
+j=1
+
+Lpn−1
+i
+.
+n−1
+
+By the definition of SEPn , we know that:
+L
+n−1
+
+SEPn ≥
+
+X
+
+Xj .
+
+j=1
+
+Applying Lemma C.2 to the sum of Xj , we derive:
+
+ L
+
+n−1
+n−1
+n−1 
+n−1
+Lp
+X
+i
+Lpi
+Lpi
+ ≤ e− 8(n−1)
+Pr SEPn ≤
+≤ Pr 
+Xj ≤
+.
+2(n − 1)
+2(n
+−
+1)
+j=1
+Next, we consider the bound for NEW. Given that the sequence contains L locations and the
+probability of sampling any specific location at step ti is δi , the expected number of new locations
+sampled at ti is given by:
+Eτ ∼REVR(L,αt ,N ) NEW = Lδi .
+Since the sampling of each location occurs independently, applying Lemma C.2, we have:
+Lδi
+
+Pr (NEW ≥ 2Lδi ) ≤ e− 3 .
+
+Using the above lemma, we can divide the estimation for the number of dependencies into three
+cases, and derive the bound case by case. This is achieved by using a variety of means and careful
+estimations.
+Lemma D.11 (Upper Bound for the Expectation of Dependencies at Each Reverse Step). Given
+a sequence of length L, a masking schedule αt , and N reverse steps. Assume Lδi > 1, then the
+expected number of dependencies at time step ti = NN−i satisfies:
+Eτ ∼REVR(L,αt ,N ) DEPn (Mi , M<i ) ≤
+
+9
+C(n − 1)Lδi2
+,
++
+3 + Lδi
+pin−1
+
+where pi = αti−1 , δi = αti − αti−1 , and C is a constant.
+Proof. By Lemma D.10, at step ti , the following bounds hold:
+
+
+n−1
+Lp
+i
+Lpin−1
+≤ e− 8(n−1) ,
+Pr SEPn ≤
+2(n − 1)
+Lδi
+
+Pr (NEW ≥ 2Lδi ) ≤ e− 3 .
+23
+
+Since DEPn (Mi , M<i ) ≥ 0, its expectation can be decomposed into three components:
+Eτ ∼REVR(L,αt ,N ) DEPn (Mi , M<i ) = Pr (NEW ≥ 2Lδi ) · Eτ ∼REVR(L,αt ,N ) DEPn (Mi , M<i ) (Case 1)
+NEW≥2Lδi
+
+
+Lpn−1
+i
++ Pr SEPn ≤
+, NEW < 2Lδi ·
+2(n − 1)
+Eτ ∼REVR(L,αt ,N ) DEPn (Mi , M<i )
+
+
+(Case 2)
+
+n−1
+Lp
+i
+SEPn ≤ 2(n−1)
+
+NEW<2Lδi
+
+
+Lpn−1
+i
++ Pr SEPn >
+, NEW < 2Lδi ·
+2(n − 1)
+Eτ ∼REVR(L,αt ,N ) DEPn (Mi , M<i )
+
+
+(Case 3)
+
+n−1
+Lp
+i
+SEPn > 2(n−1)
+
+NEW<2Lδi
+
+We estimate these three cases separately.
+Case 1: NEW ≥ 2Lδi .
+By the definitions of DEPn (Mi , M<i ) and NEW, we have:
+DEPn (Mi , M<i ) ≤ |Mi | = NEW .
+Substituting this into the estimation, we obtain:
+Pr (NEW ≥ 2Lδi )·Eτ ∼REVR(L,αt ,N ) DEPn (Mi , M<i ) ≤ Pr (NEW ≥ 2Lδi )·Eτ ∼REVR(L,αt ,N ) NEW
+NEW≥2Lδi
+
+NEW≥2Lδi
+
+Since DEPn (Mi , M<i ) ≥ 0, the expectation can be expressed as an integral of the tail probability:
+Z +∞
+Eτ ∼REVR(L,αt ,N ) NEW =
+Pr (NEW ≥ x | NEW ≥ 2Lδi ) dx.
+2Lδi
+
+NEW≥2Lδi
+
+It directly follows that:
+Z +∞
+Pr (NEW ≥ 2Lδi ) · Eτ ∼REVR(L,αt ,N ) NEW = Pr (NEW ≥ 2Lδi ) ·
+
+Pr (NEW ≥ x | NEW ≥ 2Lδi ) dx
+2Lδi
+
+NEW≥2Lδi
+
+Z +∞
+Pr (NEW ≥ x | NEW ≥ 2Lδi ) Pr (NEW ≥ 2Lδi ) dx
+
+=
+2Lδi
+Z +∞
+
+Pr (NEW ≥ x) dx.
+
+=
+2Lδi
+
+Using the same trick as Lemma D.10, applying Lemma C.2, we can derive the bound for probability
+Pr (NEW ≥ x) as:
+Pr (NEW ≥ x) ≤ e
+
+−
+
+(x−Lδi )2
+x+Lδi
+
+.
+
+Note that NEW ≤ L, we only need to consider 2δi ≤ 1. In this case, we have:
+Z +∞
+Z L
+(x−Lδi )2
+−
+Pr (NEW ≥ x) dx ≤
+e x+Lδi dx
+2Lδi
+
+2Lδi
+
+Let y = x − Lδi ∈ [Lδi , L(1 − δi )], the integral can be rewritten as:
+Z L(1−δi )
+Z +∞
+2
+− y
+Pr (NEW ≥ x) dx ≤
+e y+2Lδi dy.
+2Lδi
+
+Lδi
+
+Observe that y + 2Lδi ≤ 3y, we can obtain:
+Z +∞
+Z L(1−δi )
+ Lδi
+
+
+
+L(1−δi )
+Lδi
+L(1−2δi )
+y2
+Pr (NEW ≥ x) dx ≤
+e− 3y dy = 3 e− 3 − e− 3
+= 3e− 3 1 − e− 3
+.
+2Lδi
+
+Lδi
+
+24
+
+1
+Using the fact that e−x ≤ 1+x
+for x ≥ 0, we have the upper bound:
+
+
+L(1−2δi )
+Lδi
+Lδi
+9
+≤ 3e− 3 ≤
+3e− 3 1 − e− 3
+.
+3 + Lδi
+
+Combining the above results, we know that:
+Pr (NEW ≥ 2Lδi ) · Eτ ∼REVR(L,αt ,N ) DEPn (Mi , M<i ) ≤
+NEW≥2Lδi
+
+9
+.
+3 + Lδi
+
+Lpn−1
+
+i
+and NEW < 2Lδi .
+Case 2: SEPn ≤ 2(n−1)
+
+Similar to Case 1, we have:
+DEPn (Mi , M<i ) ≤ NEW < 2Lδi ,
+so the expectation also follows:
+Eτ ∼REVR(L,αt ,N ) DEPn (Mi , M<i ) < 2Lδi .
+Lp
+
+n−1
+
+i
+SEPn ≤ 2(n−1)
+NEW<2Lδi
+
+Using the probability bound, it follows that:
+
+
+
+
+n−1
+Lp
+i
+Lpn−1
+Lpn−1
+i
+i
+Pr SEPn ≤
+, NEW < 2Lδi ≤ Pr SEPn ≤
+≤ e− 8(n−1) .
+2(n − 1)
+2(n − 1)
+1
+Since e−x ≤ 1+x
+for x ≥ 0:
+Lp
+
+n−1
+i
+
+e− 8(n−1) ≤
+
+8(n − 1)
+
+.
+Lpin−1 + 8(n − 1)
+
+Combining these results, we obtain:
+
+
+Lpn−1
+16(n − 1)Lδi
+i
+Pr SEPn ≤
+.
+, NEW < 2Lδi ·Eτ ∼REVR(L,αt ,N ) DEPn (Mi , M<i ) ≤
+n−1
+2(n − 1)
+Lp
++ 8(n − 1)
+n−1
+Lp
+i
+i
+SEPn ≤ 2(n−1)
+NEW<2Lδi
+
+Lpn−1
+
+i
+Case 3: SEPn > 2(n−1)
+and NEW < 2Lδi .
+
+Apparently, we have:
+
+
+Lpn−1
+i
+Pr SEPn >
+, NEW < 2Lδi ≤ 1.
+2(n − 1)
+Given a, b, let Ea,b DEPn (Mi , M<i ) denote the expectation of DEPn (Mi , M<i ) under the condition of SEPn = a and NEW = b. In other words:
+Ea,b DEPn (Mi , M<i ) = Eτ ∼REVR(L,αt ,N ) DEPn (Mi , M<i ).
+SEPn =a
+NEW=b
+
+Since all the locations are sampled independently, and DEPn (Mi , M<i ) depends only on the relative
+positions of separators in M<i and the new locations in Mi , the expectation Ea,b DEPn (Mi , M<i )
+only depends on the ordering of separators and new locations.
+Assume x1 , · · · , xa+b are a + b positions (not locations) in order. We can regard the process of
+ordering separators and new locations as the process of choosing b positions randomly from xj . For
+1 ≤ j ≤ a + b − 1, define Xj = 1 if xj and xj+1 are both new locations, and Xj = 0 otherwise. By
+the definition of DEPn (Mi , M<i ), we can obtain:
+DEPn (Mi , M<i ) =
+
+a+b−1
+X
+j=1
+
+25
+
+Xj .
+
+Since the b new locations are chosen randomly, the probability of Xj = 1 can be calculated as:
+Pr(Xj = 1) =
+
+b−2
+Ca+b−2
+b(b − 1)
+.
+=
+b
+(a + b)(a + b − 1)
+Ca+b
+
+Therefore, the expectation of Xj is:
+EXj =
+
+b(b − 1)
+.
+(a + b)(a + b − 1)
+
+Summing up, we have:
+Ea,b DEPn (Mi , M<i ) = E
+
+a+b−1
+X
+
+Xj = (a + b − 1)EX1 =
+
+j=1
+
+b(b − 1)
+.
+a+b
+
+Lpn−1
+i
+
+Since a > 2(n−1) and b < 2Lδi , we can derive the upper bound for any a, b:
+b(b − 1)
+b(b − 1)
+2Lδi (2Lδi − 1)
+8(n − 1)Lδi2
+.
+≤
+≤
+≤ n−1
+n−1
+n−1
+Lpi
+Lpi
+a+b
+pi
++ 4(n − 1)δi
++b
++ 2Lδ
+2(n−1)
+
+2(n−1)
+
+i
+
+Since this holds for all a and b, we can obtain:
+
+
+Lpn−1
+i
+Pr SEPn >
+, NEW < 2Lδi · Eτ ∼REVR(L,αt ,N ) DEPn (Mi , M<i )
+2(n − 1)
+n−1
+Lp
+i
+SEPn > 2(n−1)
+NEW<2Lδi
+
+≤ Eτ ∼REVR(L,αt ,N ) DEPn (Mi , M<i )
+Lp
+
+n−1
+
+i
+SEPn > 2(n−1)
+NEW<2Lδi
+
+=
+
+X
+
+Pr(SEPn = a, NEW = b) · Ea,b DEPn (Mi , M<i )
+
+n−1
+Lp
+i
+a> 2(n−1)
+, b<2Lδi
+
+≤
+
+8(n − 1)Lδi2
+.
+pn−1
++ 4(n − 1)δi
+i
+
+Summarize the above proof:
+Combining the above three cases, we can obtain:
+Eτ ∼REVR(L,αt ,N ) DEPn (Mi , M<i ) ≤
+
+8(n − 1)Lδi2
+9
+16(n − 1)Lδi
++
++ n−1
+.
+n−1
+3 + Lδi
+Lpi
++ 8(n − 1) pi
++ 4(n − 1)δi
+
+If we have the assumption Lδi ≥ 1, it is easy to find that:
+Eτ ∼REVR(L,αt ,N ) DEPn (Mi , M<i ) ≤
+
+9
+16(n − 1)δi
+8(n − 1)Lδi2
++
++
+3 + Lδi
+pin−1
+pn−1
+i
+
+≤
+
+9
+16(n − 1)Lδi2
+8(n − 1)Lδi2
++
++
+n−1
+3 + Lδi
+pi
+pn−1
+i
+
+≤
+
+9
+C(n − 1)Lδi2
++
+.
+3 + Lδi
+pin−1
+
+Where C = 24 is a constant.
+
+Finally, we can derive the upper bound for the KL divergence between the distribution of sequences
+generated by the reverse model and the ground-truth distribution in the n-gram setting.
+26
+
+Lemma D.12 (Efficient Sampling with Small KL Divergence). Let q denote the data distribution
+over sequences of length L, and let p denote the distribution over sequences of length L generated
+by the reverse model pθ with a masking schedule αt and N reverse steps. Assume that pθ satisfies
+Assumption 4.1. For any ϵ > 0, there exists a masking schedule αt such that, for L ≥ 3C(n−1)
+, with
+1
+ϵn+ 2
+
+n−1
+N = O ϵn sampling steps, the KL divergence between q and p satisfies:
+ϵlearning
+DKL (q∥p)
+≤ 4ϵ +
+.
+L log |V|
+log |V|
+Proof. By Lemma D.9, we know that:
+DKL (q∥p) ≤ log |V|
+
+N
+X
+
+Eτ ∼REVR(L,αt ,N ) DEPn (Mi , M<i ) + Lϵlearning .
+
+i=1
+
+Note that at step t1 , the reverse process can be bounded using Lemma C.1. By reviewing our proof
+process, it is easy to see that we can substitute DEPn (M1 , M<1 ) for (|M1 | − 1) log |V|, where V
+stands for the vocabulary. By the definition of δi , we know that:
+Eτ ∼REVR(L,αt ,N ) (|M1 | − 1) log |V| = (δ1 L − 1) log |V|.
+Applying Lemma D.11 to DEPn (Mi , M<i ), if Lδi ≥ 1, we can obtain:
+
+N 
+X
+9
+C(n − 1)Lδi2
+DKL (q∥p) ≤ δ1 log |V| + log |V|
++
++ Lϵlearning .
+3 + Lδi
+pn−1
+i
+i=2
+By the definition of pi , we know that p2 = δ1 . For any small ϵ > 0, consider the following masking
+schedule:
+ϵn
+δ1 = ϵ, δi = δ =
+, pi = δ1 + (i − 2)δ, ∀i ≥ 2.
+C(n − 1)
+Then, for L ≥ 1δ , the KL divergence can be bounded by:
+N
+X
+ϵlearning
+DKL (q∥p)
+C(n − 1)δ 2
+9(N − 1)
++
+≤ϵ+
++
+L log |V|
+L(3 + Lδ) i=2
+log |V|
+pn−1
+i
+
+=ϵ+
+
+N
+−2
+X
+C(n − 1)δ 2
+C(n − 1)δ 2
+ϵlearning
+9(1 − δ1 )
++
++
+.
++
+n−1
+n−1
+Lδ(3 + Lδ)
+(δ1 + iδ)
+log |V|
+δ1
+i=1
+
+≤ϵ+
+
+N
+−2
+X
+9
+C(n − 1)δ 2
+C(n − 1)δ 2
+ϵlearning
++
++
++
+.
+n−1
+n
+Lδ(3 + Lδ)
+(δ
++
+iδ)
+log |V|
+δ1
+1
+i=1
+
+By simple calculations, we know that:
+9
+≤ ϵ,
+Lδ(3 + Lδ)
+
+if L ≥
+
+3
+1
+
+δϵ 2
+
+.
+
+It is clear that δ ≤ 1, so:
+
+C(n − 1)δ 2
+≤ ϵδ ≤ ϵ.
+δ1n−1
+Since x−n is convex on [0, +∞), the accumulation can be bounded by:
+N
+−2
+X
+
+N
+−2
+X
+C(n − 1)δ 2
+1
+2−n
+=
+C(n
+−
+1)δ
+δ1
+n
+(δ
++
+iδ)
+(
++
+i)n
+1
+δ
+i=1
+i=1
+N
+−2 Z +∞
+X
+1
+≤ C(n − 1)δ 2−n
+δ1
+( δ + x)n dx
+i=1 x=0
+ n−1
+1
+δ
+= C(n − 1)δ 2−n ·
+n − 1 δ1
+Cδ
+= n−1
+δ1
+≤ ϵ.
+
+27
+
+Combining the above, we have:
+DKL (q∥p)
+ϵlearning
+≤ 4ϵ +
+.
+L log |V|
+log |V|
+Meanwhile, the time step is limited by:
+N =1+
+and the lower bound for L:
+L≥
+
+1 − δ1
+=O
+δ
+3
+δϵ
+
+1
+2
+
+=
+
+
+
+n−1
+ϵn
+
+3C(n − 1)
+1
+
+ϵn+ 2
+
+
+,
+
+.
+
+Combining the above lemmas, we can prove Theorem 4.2 by breaking the expression of log TER(p)
+into two parts.
+Theorem D.13 (TER Bounds for n-Gram Language Generation). For any n-gram language q and
+any ϵ > 0, let pθ denote the reverse model and L denote the sequence
+ length. The distribution over
+n−1
+sequences generated by pθ is denoted as p. For any L > O ϵn+0.5
+, under Assumption 4.1, there
+n−1
+exists a masking schedule αt such that, with N = O ϵn sampling steps, the perplexity of the
+MDM is upper-bounded by:
+log TER(p) ≤ log TER(q) + ϵlearning + 4ϵ log |V|.
+
+n−1
+Proof. By
+Lemma D.12, for any L > O ϵn+0.5
+, there exists a masking schedule αt with N =
+
+sampling
+steps
+satisfying:
+O n−1
+ϵn
+DKL (q∥p)
+ϵlearning
+≤ 4ϵ +
+.
+L log |V|
+log |V|
+In other words:
+
+q(x)
+1
+Ex∼q log
+≤ 4ϵ log |V| + ϵlearning .
+L
+p(x)
+By the definition of TER, we have:
+
+
+log p(x)
+1
+q(x)
+log TER(p) = Ex∼q −
+= Ex∼q − log q(x) + log
+.
+|x|
+L
+p(x)
+Note that:
+log TER(q) = Ex∼q −
+
+log q(x)
+1
+= Ex∼q − log q(x).
+|x|
+L
+
+We can obtain:
+log TER(p) ≤ log TER(q) + ϵlearning + 4ϵ log |V|.
+
+E
+
+Proof for Theorem 4.3 and Theorem 4.4
+
+E.1
+
+Proof for Theorem 4.3
+
+In this section, we aim to derive the upper bound for the SER of generated sequences with sufficient
+reverse steps. First, we argue that, given a making schedule αt , with sufficient steps, the probability
+of sampling multiple locations in the sequence at the same time can be very low.
+Lemma E.1 (Low Probability of Simultaneous Sampling with Sufficient Steps). Given a sequence of
+length L and a masking schedule αt . For any ϵ > 0, there exists N0 , such that for any N ≥ N0 , with
+N reverse steps, the probability pmul of sampling multiple locations in the sequence at the same time
+satisfies:
+pmul < ϵ.
+28
+
+Proof. By Lemma D.10, we know that the probability of a location being sampled at time step
+ti = NN−i is:
+δi = αti − αti−1 = α N −i − α N −i+1 .
+N
+
+N
+
+Since all the locations are sampled independently, for two distinct locations i ̸= j in the sequence,
+the probability that i and j are sampled simultaneously is:
+pi,j =
+
+N
+X
+
+δi2 .
+
+i=1
+
+Summing up pi,j , the probability of having two locations a=sampled simultaneously can be bounded
+by:
+N
+L(L − 1) X 2
+pmul ≤
+·
+δi
+2
+i=1
+Since αt is continuous on [0, 1], we know that it is uniformly continuous. Therefore, for any ϵ > 0,
+there exists N0 > 0 that satisfies:
+2ϵ
+1
+|αx − αy | <
+, ∀x, y ∈ [0, 1], |x − y| <
+.
+L(L − 1)
+N0
+In this case, for N > N0 , we know that:
+|δi | = |α N −i − α N −i+1 | <
+N
+
+Combining with the fact that
+
+N
+
+2ϵ
+,
+L(L − 1)
+
+∀i ∈ [N ].
+
+PN
+
+i=1 δi = 1, we can obtain:
+
+N
+L(L − 1) X
+pmul ≤
+·
+δi · max δj < ϵ.
+2
+j∈[N ]
+i=1
+
+Next, we consider the SER increase due to the learning error. Specifically, we only investigate the
+case where all the locations are sampled at different steps.
+Lemma E.2 (Accurate Step-by-Step Generation with Low Learning Error). Let q denote any HMM,
+and let pθ represent the reverse model under an arbitrary masking schedule, where L is the sequence length. Let p denote the distribution over sequences generated by pθ . Under Assumption 4.1 with a learning error ϵlearning < Lδ , δ > 0, and given an instance of reverse process
+τ = (M1 , M2 , · · · , MN ) with |Mi | ≤ 1, let pacc denote the probability of generating a valid
+sequence. Then pacc satisfies:
+pacc ≥ e−δ .
+Proof. Since |Mi | ≤ 1, we only need to consider the steps where one token is sampled. Let x̃t
+denote the previously sampled tokens, and x̃t denote the token sampled at the current step. If x̃t
+is can later form a valid sequence, let Xt denote the set of valid choices for x̃t . In other words, if
+x̃t ∈ Xt , then the combination of x̃t and x̃t is can later form a valid sequence, or more intuitively:
+q0|t (x̃t | x̃t ) > 0.
+Under Assumption 4.1, we know that:
+DKL (q0|t (xt | x̃t )∥pθ (xt | x̃t )) < ϵlearning .
+Since it is assumed that 0 log 0 = 0, we have:
+X
+q0|t (xt | x̃t )
+< ϵlearning .
+q0|t (xt | x̃t ) log
+pθ (xt | x̃t )
+xt ∈Xt
+
+Equivalently, we have:
+−ϵlearning <
+
+X
+
+q0|t (xt | x̃t ) log
+
+xt ∈Xt
+
+29
+
+pθ (xt | x̃t )
+.
+q0|t (xt | x̃t )
+
+Due to the concavity of log x, by Jensen’s Inequality, we can obtain:
+X
+xt ∈Xt
+
+pθ (xt | x̃t )
+q0|t (xt | x̃t ) log
+≤ log
+q0|t (xt | x̃t )
+
+X
+xt ∈Xt
+
+pθ (xt | x̃t )
+q0|t (xt | x̃t ) ·
+q0|t (xt | x̃t )
+
+!
+= log
+
+X
+
+pθ (xt | x̃t ).
+
+xt ∈Xt
+
+Therefore, the probability that each step remains valid satisfies:
+X
+δ
+pθ (xt | x̃t ) ≥ e−ϵlearning ≥ e− L .
+xt ∈Xt
+
+Since there are L locations in the sequence, the probability of generating a valid sequence is bounded
+by:
+δ
+pacc ≥ (e− L )L = e−δ .
+
+Combining the above lemmas, we can derive the upper bound of SER by taking sufficient reverse
+steps and small learning error.
+Theorem E.3 (Accurate Generation of HMM with Sufficient Steps). Let q denote any HMM, and
+let pθ represent the reverse model under an arbitrary masking schedule, where L is the sequence
+length. Let p denote the distribution over sequences generated by pθ . Under Assumption 4.1 with a
+learning error ϵlearning < O( Lδ ), and given a sufficient number of reverse steps, the sequence error
+rate SER(p) of the generated text satisfies
+SER(p) ≤ δ.
+Proof. For δ > 0, we know that:
+1 − δ < c.
+By Lemma E.1, given the masking schedule αt , there exists N0 , for N > N0 and N reverse steps,
+the probability of sampling multiple locations in the sequence at the same time is bounded by:
+1−δ
+pmul < 1 − −δ .
+e
+In other words, the probability of sampling all the locations at different steps is at least 1−δ
+. By
+e−δ
+Lemma E.2, for each reverse process which satisfies that all the locations are sampled at different
+steps, the probability of generating a valid sequence is lower bounded by:
+pacc ≥ e−δ .
+Therefore, the sequence error rate SER satisfies:
+1−δ
+SER(p) ≤ 1 − −δ · e−δ = δ.
+e
+
+E.2
+
+Proof for Theorem 4.4
+
+In the section, we aim to find an example (Example E.7) with high sequence error rate. To present
+this example, we begin with a special class of languages defined under the interval setting:
+Definition E.4 (Interval Setting). Consider a sequence of length L, which is divided equally into
+L
+M intervals I1 , I2 , · · · , IM , each of length l = M
+≥ 2. Given a masking schedule αt , an instance
+of reverse process τ = (M1 , M2 , · · · , MN ) is defined by Definition D.1. For any two locations
+within different intervals, their corresponding tokens are independent from each other. In other words,
+(j)
+(j)
+let x̃i denote the new tokens in Mi ∩ Ij , x̃<i denote the previously sampled tokens in M<i ∩ Ij ,
+and p denote the distribution over sequences generated by the reverse model with reverse process τ ,
+then for time step ti = NN−i :
+(j)
+(j) (j)
+p(x̃i |x̃<i ) = p(x̃i |x̃<i ).
+In this case, we have:
+M
+M Y
+N
+Y
+Y
+(j) (j)
+p(x) =
+p(x(j) ) =
+p(x̃i |x̃<i ).
+j=1
+
+j=1 i=1
+
+We denote the above setting as Inter(L, l, αt ).
+30
+
+Under the interval setting defined above, we can control the probability of sampling simultaneously
+in the same interval.
+Lemma E.5 (Simultaneous Sampling Probability for an Interval). Consider the interval setting
+Inter(L, l, αt ). For each interval Ij of length l, let hj denote the probability that all the locations in
+Ij are sampled in different time steps. Then, hj can be bounded by:
+hj ≤ 1 −
+
+1
+.
+N
+
+Proof. Let δi = αti − αti−1 . Similar to Lemma D.10, we know that δi is the probability of a location
+being sampled at time step ti . Take the first location in |Ij |, denote it as X1 , and let X2 , · · · , Xl
+denote the rest l − 1 locations in Ij . If X1 is sampled at step ti , then X2 , · · · , Xl must be sampled at
+time steps other than ti . Therefore, hj can be bounded by:
+hj ≤
+
+N
+X
+
+δi (1 − δi )l−1 ≤
+
+i=1
+
+N
+X
+
+δi (1 − δi ).
+
+i=1
+
+Let f (δ) = δ(1 − δ). Note that we have:
+f ′′ (δ) = −2 ≤ 0,
+which indicates that f (δ) is concave. Using Jensen’s Inequality, we can obtain:
+ 
+N
+X
+1
+1
+hj ≤
+f (δi ) ≤ N f
+=1− .
+N
+N
+i=1
+
+Using the above lemma, if we assume that sampling simultaneously in one interval increases SER,
+then we can derive an lower bound for SER(p).
+Lemma E.6 (SER bound for Interval Setting). Consider the interval setting Inter(L, l, αt ). Assume
+that sampling simultaneously in the same interval introduces an error with probability at least p0 ,
+and other actions do not reduce error. In other words, if two locations in an interval are both sampled
+at step ti , then there is a probability of pe that the sequence will not be accurate afterwards. In this
+case, let p denote the distribution over sequences of length L generated by the reverse model with
+masking schedule αt and N reverse steps. We have the following bound for SER:
+
+pe L/l
+SER(p) ≥ 1 − 1 −
+.
+N
+(j)
+
+Proof. By Lemma E.5, we can obtain that for each interval Ij , the probability perror of generating an
+error in Ij is lower-bounded by:
+p(j)
+error ≥ pe (1 − hj ) ≥
+
+pe
+.
+N
+
+Due to the independence between different intervals, the accuracy SER(p) can be calculated as:
+SER(p) = 1 −
+
+M
+Y
+
+(1 − p(j)
+error ).
+
+j=1
+
+Therefore, we have the bound:
+
+pe L/l
+.
+SER(p) ≥ 1 − 1 −
+N
+
+To show that the above setting is reasonable and achievable, we give the following example, which is
+later shown to be the example we are looking for.
+31
+
+Example E.7. Consider a sequence of length L, which is divided equally into M intervals, each of
+length l = L/M . Denote the k-th interval as Ik = [1 + (k − 1)l, kl]. The tokens xi , 1 ≤ i ≤ L in
+the sequence satisfy the following rules:
+• Each xi takes values in the set A = {a1 , · · · , a2l−1 }. For each aj ∈ A, there corresponds a
+vector vj = (vj,1 , · · · , vj,l−1 ) ∈ {0, 1}l−1 , where (vj,1 · · · vj,l−1 )2 is the binary expression
+(i)
+(i)
+for j − 1. Thus, each random variable xi corresponds to a random vector (v1 , · · · , vl−1 ),
+(i)
+
+where vj ∈ {0, 1} for j = 1, · · · l − 1.
+• For i ∈ Ik and j ∈ Is , if k ̸= s, then xi and xj are independent.
+• For i, j ∈ Ik such that i < j, let i′ = i − (s − 1)l and j ′ = j − (s − 1)l. Then, xi and
+xj are the i′ -th and j ′ -th elements in interval Ik , respectively. The corresponding binary
+(i)
+(j)
+(s)
+components satisfy vj ′ −1 = vi′ ∼ Bernoulli( 21 ), which is independent of all other vt .
+In this setup, each interval Ik contains l(l−1)
+pairs of mutually independent random variables. Given
+2
+an arbitrary masking schedule αt , this setting is consistent with Definition E.4. Let q denote the data
+distribution described above.
+Under Assumption 4.1, we only need to examine the case where xt has no error. By Lemma C.3, we
+know that:
+q
+p
+q0|t (xi0 | xt ) − pθ (xi0 | xt ) 1 ≤ 2DKL (q0|t (xi0 | xt )∥pθ (xi0 | xt )) ≤ 2ϵlearning .
+Let M denote the set of previously sampled locations. For q and any unsampled location in interval
+I, all of the potential tokens x at this location which is consistent with xt have the same probability:
+q(x|xt ) =
+
+1
+2l−1−|M∩I|
+
+.
+
+If two locations xi , xj within the same interval I are sampled simultaneously, ignoring the possible
+inconsistency with previously sampled tokens (since error can not be reduced), the independence of
+the random variable pairs implies that the probability of generating an error is lower-bounded by:
+1
+1
+1
+1
+pe ≥ ( + e1 )( + e2 ) + ( + e3 )( + e4 )
+2
+2
+2
+2
+(j)
+
+(i)
+
+where 12 implies the probability (for q) of letting vi′ or vj ′ −1 to be 0 or 1, and e1 , e2 , e3 , e4 satisfies:
+|e1 | + |e3 | = q0|t (xi0 | xt ) − pθ (xi0 | xt ) 1
+|e2 | + |e4 | = q0|t (xj0 | xt ) − pθ (xj0 | xt )
+
+1
+
+Thus, we know that:
+pe ≥
+
+p
+1
+1
+− (|e1 | + |e2 | + |e3 | + |e4 |) ≥ − 2 2ϵlearning .
+2
+2
+
+In other
+p words, this is consistent with the setting Lemma E.6, with an error probability pe =
+1
+2 − 2 2ϵlearning .
+Although the example above seems a bit tricky, it can actually be modified into the form of an HMM,
+a commonly considered structure for generative models.
+Note E.8 (HMM Form of Example E.7). The setting described in Example E.7 can be alternatively
+modeled as a Hidden Markov Model (HMM), where the observation space is O = A, and the state
+space is S = {(i, A(i) )|A(i) ∈ R(l−1)×(l−1) , i = 1, · · · , l}. Here, i represents the current position
+within the interval, and A(i) is an upper triangular matrix with entries taking values of 0 or 1. For
+j ≤ i, the j-th row of A(i) encodes the values sampled by the variable pairs formed between the j-th
+position and all its subsequent positions in the interval. For j > i, the j-th row of A(i) is set to 0.
+Given the current state s = (i, A(i) ), the state transition and emission process can be describe as
+follows:
+32
+
+• The observation oi corresponds to the i − 1-th column and the i-th row of the matrix A(i) ,
+where the values of variable pairs relevant to the i-th position within the interval are encoded.
+Specifically, we know that oi ∈ A corresponds to a vector vi = (vi,1 , · · · , vi,l−1 ), where
+(
+(i)
+Aj,i−1 , j < i,
+vi,j =
+(i)
+Ai,j ,
+j ≥ i.
+• If i < l, the next state is s′ = (i, A(i+1) ), where the first i rows of A(i+1) is the same as
+(i+1)
+A(i) , and Ai+1,j ∼ Bernoulli( 12 ) i.i.d. for j = i + 1, · · · , l − 1, with the remaining entries
+set to 0.
+• If i = l, the next state resets to s′ = (1, A(1) ), where the entries in the first row are
+independently sampled from Bernoulli( 12 ), and other entries are set to 0.
+The size of the observation space is given by |O| = |A| = 2l−1 . The size of the state space is
+computed as:
+l
+X
+|S| =
+2(2l−i−1)i/2 ≤ l · 2l(l−1)/2 .
+i=1
+
+The above Note gives the HMM form of Example E.7. In fact, with appropriate adjustments, it can be
+further modified into an n-gram language. Using the HMM defined above, we can prove Theorem 4.4.
+Theorem E.9 (SER Bound for HMM Generation). There exists an HMM q over a vocabulary of
+size 16 that satisfies the following conditions: for any reverse model pθ under Assumption 4.1 with
+1
+ϵlearning < 128
+, and any masking schedule αt , let p denote the distribution over sequences generated
+by pθ . There exists a constant C such that if the number of sampling steps satisfies N = CL, where
+L is the sequence length, the SER of the generated text is lower-bounded by:
+SER(p) >
+
+1
+.
+2
+
+Proof. Take the HMM described in Note E.8, and set l = 5, N = CL. The vocabulary is the
+observation space O which satisfies |O| = 2l−1 . By Lemma E.6, for any masking schedule αt , we
+have:
+
+pe L/l
+SER(p) ≥ 1 − 1 −
+.
+N
+As illustrated in Example E.7:
+p
+1
+pe = − 2 2ϵlearning .
+2
+Therefore, take N = CL, and let y = CL
+pe , we have:
+
+SER(p) ≥ 1 −
+
+1
+1−
+y
+
+pe
+y  Cl
+
+.
+
+Since (1 − y1 )y is decreasing, and apparently y ≥ Cl
+pe , we know that:
+SER(p) ≥
+
+pe
+.
+Cl
+
+2pe
+Let C = l+1
+, we can get the upper bound:
+
+SER(p) >
+
+1
+.
+2
+
+In this way:
+C=
+
+p
+1
+− 2 2ϵlearning
+2pe
+1
+= 2
+≥
+= O(1).
+l+1
+6
+24
+
+33
+
+E.3
+
+Extending Theorem 4.4 to Remasking Strategies
+
+In this section, we extend the conclusion of Theorem 4.4 to masked diffusion models with remasking
+sampler (named ReMDM) proposed by (Wang et al., 2025). We begin by presenting the main
+mechanisms of the sampler, followed by the justification for analogous results.
+As is introduced in the paper, ReMDM is an MDM with remasking designs, where preciously sampled
+tokens have a chance to be remasked and resampled again in later steps. Formally, let σt be the
+s
+remasking schedule that satisfies 0 ≤ σt ≤ min{1, 1−α
+αt } for any time step s < t.
+In contrast to the conventional reverse process defined in Equation (2), the reverse process of ReMDM
+(with the original sequence x) is defined as:
+qs|t (xs |xt , x) =
+
+L−1
+Y
+
+qs|t (xis |xt , x),
+
+where
+
+i=0
+
+
+1 − σt ,
+
+
+
+
+
+σ t ,
+
+xit ̸= [m], xis = xit ,
+xit ̸= [m], xis = [m],
+1−αs −σt αt
+i
+,
+xit = [m], xis = [m],
+qs|t (xs |xt , x) =
+1−αt
+
+αs −(1−σt )αt
+
+
+q0|t (xis |xt ), xit = [m], xis ̸= [m],
+
+1−αt
+
+
+0,
+otherwise.
+
+(7)
+
+Intuitively, compared to the original reverse process, there is a probability that already generated
+tokens are remasked during the generation. Now, consider the last time t that a location is sampled.
+In other words, the location is sampled at step t, and is not remasked in later steps, thus the token
+sampled at t will stay unchanged. We will derive the probability that a location is sampled for the
+last time at time step ti = NN−i .
+Lemma E.10 (Last Sample Probability Estimate of ReMDM). Given a masking schedule αt , a
+remasking schedule σt and N reverse steps, for ReMDM, the probability δi that a location is sampled
+for the last time at time step ti = NN−i satisfies that:
+δi = (αti − (1 − σti−1 )αtt−1 )
+
+N
+−1
+Y
+
+(1 − σtj ).
+
+j=i
+
+Proof. It follows from the symmetry that we can consider any location in the sequence. First,
+we use induction to show the probability pm (i) that the token at this location is [m]at ti satisfies
+pm (i) = 1 − αti .
+For i = 0, since α1 = 0, it is direct that pm (0) = 1 = 1 − αt0 .
+For i = k + 1, assume that pm (k) = 1 − αtk . Combining with Equation (7), we know that
+pm (k + 1) = pm (k) ·
+
+1 − αtk+1 − σtk αtk
++ (1 − pm (k)) · σtk = 1 − αtk+1 .
+1 − αtk
+
+Thus, we can conclude that pm (i) = 1 − αti . Therefore, the probability δi can be decomposed into
+δi = Pr([m]at tti−1 ) · Pr(not [m]at tti | [m]at tti−1 ) · Pr(stay unmasked | not [m]at tti )
+N −1
+αti − (1 − σti−1 )αti−1 Y
+= pm (i − 1) ·
+·
+(1 − σtj )
+1 − αti−1
+j=i
+
+= (αti − (1 − σti−1 )αtt−1 )
+
+N
+−1
+Y
+
+(1 − σtj ).
+
+j=i
+
+By replacing the probability of a location being sampled at time step t with the probability of that a
+location being sampled for the last time to be at time step t (and letting δi to be the corresponding
+34
+
+probability in Lemma E.10), we can derive analogous results to those presented in Lemma E.5,
+Lemma E.6, and Theorem E.9. This substitution is justified because when two locations are sampled
+simultaneously and are not later remasked and resampled, there exists a probability of introducing
+errors. Therefore, by applying similar proof techniques, we arrive at the same conclusion as stated in
+Theorem 4.4.
+
+F
+
+Experiment Details
+
+In this section, we will present the details of the experiments.
+
+F.1
+
+Data Generation
+
+We evaluate the MDMs in a variety of formal languages, including n-gram languages and HMMs. For
+each formal language, parameters are generated through random sampling, we present the sampling
+algorithm in Algorithm 1 and Algorithm 2. It is notable that to add some deterministic to the language
+model in the evaluation of SER, we add the parameter of thres to prune the tail probabilities, making
+sure the language model only generates the correct sequence. For the evaluation of TER, we set the
+thres to be 0, for the well definition of generative perplexity. The detailed parameters to generate
+the formal languages are listed in Table 5.
+
+Table 5: Generation Parameters for Different Language Models
+Parameter
+vocabulary size
+Hidden States (n)
+Temperature
+Threshold
+
+2-gram
+8
+N/A
+2
+0.008
+
+3-gram
+8
+N/A
+2
+0.008
+
+4-gram
+8
+N/A
+2
+0.005
+
+HMM
+8
+32
+3.2
+0.003
+
+Algorithm 1 Generate n-gram Language Model
+Input:
+n: number of grams
+vocab_size: size of vocabulary
+temp: temperature (controls randomness, higher indicates more randomness)
+thres: threshold for pruning small probabilities
+Output: n-gram language model with parameters:
+T : transition probability matrix (vocab_sizen−1 × vocab_size)
+Init_dist: initial state distribution
+1: Init_dist ← rand(hidden_states_num)
+P
+2: Init_dist ← Init_dist/ (Init_dist)
+3: T ← randn(vocab_sizen−1 , vocab_size) × randomness
+4: T ← softmax(T )
+5: if thres > 0 then
+6:
+T [where(T < thres)] ← 0
+7:
+T ← T /rowsum(T )
+8: end if
+9: return T and Init_dist
+
+35
+
+Algorithm 2 Generate Hidden Markov Model
+Input:
+n: number of hidden states
+vocab_size: size of vocabulary
+randomness: temperature parameter to control probability distributions
+thres: threshold for pruning small transition probabilities
+Output: HMM with parameters:
+A: state transition matrix (n × n)
+B: emission probability matrix (n × (vocab_size + 1))
+Init_dist: initial state distribution (n-dimensional)
+1: hidden_states_num ← n
+2: Init_dist ← rand(hidden_states_num)
+P
+3: Init_dist ← Init_dist/ (Init_dist)
+4: A ← randn(hidden_states_num, hidden_states_num) × randomness
+5: A ← softmax(A)
+6: if thres > 0 then
+7:
+A[where(A < thres)] ← 0
+8:
+A ← A/rowsum(A)
+9: end if
+10: B ← randn(hidden_states_num, vocab_size) × randomness × 2.5
+11: B ← softmax(B)
+12: B[where(B < 0.05)] ← 0
+13: B ← B/rowsum(B)
+14: B ← concat(B, ones(hidden_states_num, 1)/hidden_states_num)
+15: return A, B, and Init_dist
+
+F.2
+
+Model Training and Testing
+
+In our experiments of formal languages, all training was conducted on NVIDIA A100 GPUs. The
+model architectures and train configurations are listed in Table 6 and Table 7. The training configuration of the auto-regressive model is listed in Table 8. We run the each experiment for 5 times and
+report the mean and standard deviation.
+
+Model Configuration
+Hidden Size
+768
+Sequence Length
+{512,1024,2048}
+Number of Layers
+10
+Attention Heads
+12
+Table 6: Model Configuration for the Formal Language Tasks
+
+Training Configuration for MDMs
+Epochs
+20
+Learning Rate
+3e-4
+Optimizer
+AdamW
+β1
+0.9
+β2
+0.999
+Learning Rate Scheduler
+Cosine Scheduler with Warmup
+Warmup Ratio
+0.1
+Table 7: Training Configuration for MDMs on the Formal Language Tasks
+
+36
+
+Training Configuration for Auto-regressive Models
+Epochs
+20
+Learning Rate
+3e-4
+Optimizer
+AdamW
+β1
+0.9
+β2
+0.999
+Learning Rate Scheduler
+Cosine Scheduler with Warmup
+Warmup Ratio
+0.1
+Table 8: Training Configuration for Auto-regressive Models on the Formal Language Tasks
+
+Speedup Testing Settings
+GPU
+Nvidia RTX 4090
+Batch Size
+1
+Sequence Length
+2048
+Testing Model Configuration In Table 6
+Table 9: Setting for the experiments to test the speedup of MDMs under different sampling steps
+compare to auto-regressive models.
+
+37
+
+NeurIPS Paper Checklist
+1. Claims
+Question: Do the main claims made in the abstract and introduction accurately reflect the
+paper’s contributions and scope?
+Answer: [Yes]
+Justification: The main claims made in the abstract and introduction (Section 1) accurately
+reflect the paper’s contributions and scope.
+Guidelines:
+• The answer NA means that the abstract and introduction do not include the claims
+made in the paper.
+• The abstract and/or introduction should clearly state the claims made, including the
+contributions made in the paper and important assumptions and limitations. A No or
+NA answer to this question will not be perceived well by the reviewers.
+• The claims made should match theoretical and experimental results, and reflect how
+much the results can be expected to generalize to other settings.
+• It is fine to include aspirational goals as motivation as long as it is clear that these goals
+are not attained by the paper.
+2. Limitations
+Question: Does the paper discuss the limitations of the work performed by the authors?
+Answer: [Yes]
+Justification: The paper discuss the limitations in Section 6.
+Guidelines:
+• The answer NA means that the paper has no limitation while the answer No means that
+the paper has limitations, but those are not discussed in the paper.
+• The authors are encouraged to create a separate "Limitations" section in their paper.
+• The paper should point out any strong assumptions and how robust the results are to
+violations of these assumptions (e.g., independence assumptions, noiseless settings,
+model well-specification, asymptotic approximations only holding locally). The authors
+should reflect on how these assumptions might be violated in practice and what the
+implications would be.
+• The authors should reflect on the scope of the claims made, e.g., if the approach was
+only tested on a few datasets or with a few runs. In general, empirical results often
+depend on implicit assumptions, which should be articulated.
+• The authors should reflect on the factors that influence the performance of the approach.
+For example, a facial recognition algorithm may perform poorly when image resolution
+is low or images are taken in low lighting. Or a speech-to-text system might not be
+used reliably to provide closed captions for online lectures because it fails to handle
+technical jargon.
+• The authors should discuss the computational efficiency of the proposed algorithms
+and how they scale with dataset size.
+• If applicable, the authors should discuss possible limitations of their approach to
+address problems of privacy and fairness.
+• While the authors might fear that complete honesty about limitations might be used by
+reviewers as grounds for rejection, a worse outcome might be that reviewers discover
+limitations that aren’t acknowledged in the paper. The authors should use their best
+judgment and recognize that individual actions in favor of transparency play an important role in developing norms that preserve the integrity of the community. Reviewers
+will be specifically instructed to not penalize honesty concerning limitations.
+3. Theory assumptions and proofs
+Question: For each theoretical result, does the paper provide the full set of assumptions and
+a complete (and correct) proof?
+Answer: [Yes]
+38
+
+Justification: For each theoretical result, the paper provides the full set of assumptions in
+Section 4 and a complete proof in the appendix.
+Guidelines:
+• The answer NA means that the paper does not include theoretical results.
+• All the theorems, formulas, and proofs in the paper should be numbered and crossreferenced.
+• All assumptions should be clearly stated or referenced in the statement of any theorems.
+• The proofs can either appear in the main paper or the supplemental material, but if
+they appear in the supplemental material, the authors are encouraged to provide a short
+proof sketch to provide intuition.
+• Inversely, any informal proof provided in the core of the paper should be complemented
+by formal proofs provided in appendix or supplemental material.
+• Theorems and Lemmas that the proof relies upon should be properly referenced.
+4. Experimental result reproducibility
+Question: Does the paper fully disclose all the information needed to reproduce the main experimental results of the paper to the extent that it affects the main claims and/or conclusions
+of the paper (regardless of whether the code and data are provided or not)?
+Answer: [Yes]
+Justification: The training and testing details are presented in Appendices A and F.
+Guidelines:
+• The answer NA means that the paper does not include experiments.
+• If the paper includes experiments, a No answer to this question will not be perceived
+well by the reviewers: Making the paper reproducible is important, regardless of
+whether the code and data are provided or not.
+• If the contribution is a dataset and/or model, the authors should describe the steps taken
+to make their results reproducible or verifiable.
+• Depending on the contribution, reproducibility can be accomplished in various ways.
+For example, if the contribution is a novel architecture, describing the architecture fully
+might suffice, or if the contribution is a specific model and empirical evaluation, it may
+be necessary to either make it possible for others to replicate the model with the same
+dataset, or provide access to the model. In general. releasing code and data is often
+one good way to accomplish this, but reproducibility can also be provided via detailed
+instructions for how to replicate the results, access to a hosted model (e.g., in the case
+of a large language model), releasing of a model checkpoint, or other means that are
+appropriate to the research performed.
+• While NeurIPS does not require releasing code, the conference does require all submissions to provide some reasonable avenue for reproducibility, which may depend on the
+nature of the contribution. For example
+(a) If the contribution is primarily a new algorithm, the paper should make it clear how
+to reproduce that algorithm.
+(b) If the contribution is primarily a new model architecture, the paper should describe
+the architecture clearly and fully.
+(c) If the contribution is a new model (e.g., a large language model), then there should
+either be a way to access this model for reproducing the results or a way to reproduce
+the model (e.g., with an open-source dataset or instructions for how to construct
+the dataset).
+(d) We recognize that reproducibility may be tricky in some cases, in which case
+authors are welcome to describe the particular way they provide for reproducibility.
+In the case of closed-source models, it may be that access to the model is limited in
+some way (e.g., to registered users), but it should be possible for other researchers
+to have some path to reproducing or verifying the results.
+5. Open access to data and code
+Question: Does the paper provide open access to the data and code, with sufficient instructions to faithfully reproduce the main experimental results, as described in supplemental
+material?
+39
+
+Answer: [No]
+Justification: We will open the code base and data when the paper is published.
+Guidelines:
+• The answer NA means that paper does not include experiments requiring code.
+• Please see the NeurIPS code and data submission guidelines (https://nips.cc/
+public/guides/CodeSubmissionPolicy) for more details.
+• While we encourage the release of code and data, we understand that this might not be
+possible, so “No” is an acceptable answer. Papers cannot be rejected simply for not
+including code, unless this is central to the contribution (e.g., for a new open-source
+benchmark).
+• The instructions should contain the exact command and environment needed to run to
+reproduce the results. See the NeurIPS code and data submission guidelines (https:
+//nips.cc/public/guides/CodeSubmissionPolicy) for more details.
+• The authors should provide instructions on data access and preparation, including how
+to access the raw data, preprocessed data, intermediate data, and generated data, etc.
+• The authors should provide scripts to reproduce all experimental results for the new
+proposed method and baselines. If only a subset of experiments are reproducible, they
+should state which ones are omitted from the script and why.
+• At submission time, to preserve anonymity, the authors should release anonymized
+versions (if applicable).
+• Providing as much information as possible in supplemental material (appended to the
+paper) is recommended, but including URLs to data and code is permitted.
+6. Experimental setting/details
+Question: Does the paper specify all the training and test details (e.g., data splits, hyperparameters, how they were chosen, type of optimizer, etc.) necessary to understand the
+results?
+Answer: [Yes]
+Justification: The training and testing details are presented in Appendices A and F.
+Guidelines:
+• The answer NA means that the paper does not include experiments.
+• The experimental setting should be presented in the core of the paper to a level of detail
+that is necessary to appreciate the results and make sense of them.
+• The full details can be provided either with the code, in appendix, or as supplemental
+material.
+7. Experiment statistical significance
+Question: Does the paper report error bars suitably and correctly defined or other appropriate
+information about the statistical significance of the experiments?
+Answer: [Yes]
+Justification: We run experiments for 5 times and report standard deviation.
+Guidelines:
+• The answer NA means that the paper does not include experiments.
+• The authors should answer "Yes" if the results are accompanied by error bars, confidence intervals, or statistical significance tests, at least for the experiments that support
+the main claims of the paper.
+• The factors of variability that the error bars are capturing should be clearly stated (for
+example, train/test split, initialization, random drawing of some parameter, or overall
+run with given experimental conditions).
+• The method for calculating the error bars should be explained (closed form formula,
+call to a library function, bootstrap, etc.)
+• The assumptions made should be given (e.g., Normally distributed errors).
+• It should be clear whether the error bar is the standard deviation or the standard error
+of the mean.
+40
+
+• It is OK to report 1-sigma error bars, but one should state it. The authors should
+preferably report a 2-sigma error bar than state that they have a 96% CI, if the hypothesis
+of Normality of errors is not verified.
+• For asymmetric distributions, the authors should be careful not to show in tables or
+figures symmetric error bars that would yield results that are out of range (e.g. negative
+error rates).
+• If error bars are reported in tables or plots, The authors should explain in the text how
+they were calculated and reference the corresponding figures or tables in the text.
+8. Experiments compute resources
+Question: For each experiment, does the paper provide sufficient information on the computer resources (type of compute workers, memory, time of execution) needed to reproduce
+the experiments?
+Answer: [Yes]
+Justification: The computer resources are listed in Appendix F.
+Guidelines:
+• The answer NA means that the paper does not include experiments.
+• The paper should indicate the type of compute workers CPU or GPU, internal cluster,
+or cloud provider, including relevant memory and storage.
+• The paper should provide the amount of compute required for each of the individual
+experimental runs as well as estimate the total compute.
+• The paper should disclose whether the full research project required more compute
+than the experiments reported in the paper (e.g., preliminary or failed experiments that
+didn’t make it into the paper).
+9. Code of ethics
+Question: Does the research conducted in the paper conform, in every respect, with the
+NeurIPS Code of Ethics https://neurips.cc/public/EthicsGuidelines?
+Answer: [Yes]
+Justification: The research conducted in the paper conform, in every respect, with the
+NeurIPS Code of Ethics
+Guidelines:
+• The answer NA means that the authors have not reviewed the NeurIPS Code of Ethics.
+• If the authors answer No, they should explain the special circumstances that require a
+deviation from the Code of Ethics.
+• The authors should make sure to preserve anonymity (e.g., if there is a special consideration due to laws or regulations in their jurisdiction).
+10. Broader impacts
+Question: Does the paper discuss both potential positive societal impacts and negative
+societal impacts of the work performed?
+Answer: [NA]
+Justification: This work aims for understanding diffusion language models, has no potential
+malicious or unintended use.
+Guidelines:
+• The answer NA means that there is no societal impact of the work performed.
+• If the authors answer NA or No, they should explain why their work has no societal
+impact or why the paper does not address societal impact.
+• Examples of negative societal impacts include potential malicious or unintended uses
+(e.g., disinformation, generating fake profiles, surveillance), fairness considerations
+(e.g., deployment of technologies that could make decisions that unfairly impact specific
+groups), privacy considerations, and security considerations.
+41
+
+• The conference expects that many papers will be foundational research and not tied
+to particular applications, let alone deployments. However, if there is a direct path to
+any negative applications, the authors should point it out. For example, it is legitimate
+to point out that an improvement in the quality of generative models could be used to
+generate deepfakes for disinformation. On the other hand, it is not needed to point out
+that a generic algorithm for optimizing neural networks could enable people to train
+models that generate Deepfakes faster.
+• The authors should consider possible harms that could arise when the technology is
+being used as intended and functioning correctly, harms that could arise when the
+technology is being used as intended but gives incorrect results, and harms following
+from (intentional or unintentional) misuse of the technology.
+• If there are negative societal impacts, the authors could also discuss possible mitigation
+strategies (e.g., gated release of models, providing defenses in addition to attacks,
+mechanisms for monitoring misuse, mechanisms to monitor how a system learns from
+feedback over time, improving the efficiency and accessibility of ML).
+11. Safeguards
+Question: Does the paper describe safeguards that have been put in place for responsible
+release of data or models that have a high risk for misuse (e.g., pretrained language models,
+image generators, or scraped datasets)?
+Answer: [NA]
+Justification: We only use open source data and synthetic data.
+Guidelines:
+• The answer NA means that the paper poses no such risks.
+• Released models that have a high risk for misuse or dual-use should be released with
+necessary safeguards to allow for controlled use of the model, for example by requiring
+that users adhere to usage guidelines or restrictions to access the model or implementing
+safety filters.
+• Datasets that have been scraped from the Internet could pose safety risks. The authors
+should describe how they avoided releasing unsafe images.
+• We recognize that providing effective safeguards is challenging, and many papers do
+not require this, but we encourage authors to take this into account and make a best
+faith effort.
+12. Licenses for existing assets
+Question: Are the creators or original owners of assets (e.g., code, data, models), used in
+the paper, properly credited and are the license and terms of use explicitly mentioned and
+properly respected?
+Answer: [NA]
+Justification: The paper does not use existing assets.
+Guidelines:
+• The answer NA means that the paper does not use existing assets.
+• The authors should cite the original paper that produced the code package or dataset.
+• The authors should state which version of the asset is used and, if possible, include a
+URL.
+• The name of the license (e.g., CC-BY 4.0) should be included for each asset.
+• For scraped data from a particular source (e.g., website), the copyright and terms of
+service of that source should be provided.
+• If assets are released, the license, copyright information, and terms of use in the
+package should be provided. For popular datasets, paperswithcode.com/datasets
+has curated licenses for some datasets. Their licensing guide can help determine the
+license of a dataset.
+• For existing datasets that are re-packaged, both the original license and the license of
+the derived asset (if it has changed) should be provided.
+42
+
+• If this information is not available online, the authors are encouraged to reach out to
+the asset’s creators.
+13. New assets
+Question: Are new assets introduced in the paper well documented and is the documentation
+provided alongside the assets?
+Answer: [NA]
+Justification: The paper does not release new assets.
+Guidelines:
+• The answer NA means that the paper does not release new assets.
+• Researchers should communicate the details of the dataset/code/model as part of their
+submissions via structured templates. This includes details about training, license,
+limitations, etc.
+• The paper should discuss whether and how consent was obtained from people whose
+asset is used.
+• At submission time, remember to anonymize your assets (if applicable). You can either
+create an anonymized URL or include an anonymized zip file.
+14. Crowdsourcing and research with human subjects
+Question: For crowdsourcing experiments and research with human subjects, does the paper
+include the full text of instructions given to participants and screenshots, if applicable, as
+well as details about compensation (if any)?
+Answer: [NA]
+Justification: The paper does not involve crowdsourcing nor research with human subjects.
+Guidelines:
+• The answer NA means that the paper does not involve crowdsourcing nor research with
+human subjects.
+• Including this information in the supplemental material is fine, but if the main contribution of the paper involves human subjects, then as much detail as possible should be
+included in the main paper.
+• According to the NeurIPS Code of Ethics, workers involved in data collection, curation,
+or other labor should be paid at least the minimum wage in the country of the data
+collector.
+15. Institutional review board (IRB) approvals or equivalent for research with human
+subjects
+Question: Does the paper describe potential risks incurred by study participants, whether
+such risks were disclosed to the subjects, and whether Institutional Review Board (IRB)
+approvals (or an equivalent approval/review based on the requirements of your country or
+institution) were obtained?
+Answer: [NA]
+Justification: The paper does not involve crowdsourcing nor research with human subjects.
+Guidelines:
+• The answer NA means that the paper does not involve crowdsourcing nor research with
+human subjects.
+• Depending on the country in which research is conducted, IRB approval (or equivalent)
+may be required for any human subjects research. If you obtained IRB approval, you
+should clearly state this in the paper.
+• We recognize that the procedures for this may vary significantly between institutions
+and locations, and we expect authors to adhere to the NeurIPS Code of Ethics and the
+guidelines for their institution.
+• For initial submissions, do not include any information that would break anonymity (if
+applicable), such as the institution conducting the review.
+16. Declaration of LLM usage
+43
+
+Question: Does the paper describe the usage of LLMs if it is an important, original, or
+non-standard component of the core methods in this research? Note that if the LLM is used
+only for writing, editing, or formatting purposes and does not impact the core methodology,
+scientific rigorousness, or originality of the research, declaration is not required.
+Answer: [Yes]
+Justification: We use LLM to help with paper writing.
+Guidelines:
+• The answer NA means that the core method development in this research does not
+involve LLMs as any important, original, or non-standard components.
+• Please refer to our LLM policy (https://neurips.cc/Conferences/2025/LLM)
+for what should or should not be described.
+
+44
+
+

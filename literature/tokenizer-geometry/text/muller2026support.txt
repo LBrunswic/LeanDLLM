@@ -1,0 +1,3788 @@
+Support Before Frequency in Discrete Diffusion
+Adrian Müller1
+1
+
+Antoine Gonon2
+
+Zebang Shen1
+
+Department of Computer Science, ETH Zürich, Switzerland
+3
+
+2
+
+Ya-Ping Hsieh1,3
+
+Niao He1
+
+Institute of Mathematics, EPFL, Switzerland
+
+Institute of Statistical Science, Academia Sinica, Taiwan
+
+May 15, 2026
+
+arXiv:2605.13999v1 [cs.LG] 13 May 2026
+
+Abstract
+Discrete diffusion models are increasingly competitive for language modeling, yet it remains unclear how
+their denoising objectives organize learning. Although these objectives target the full data distribution,
+we show that the exact reverse process induces a hierarchy between coarse support information and finer
+frequency information. For uniform and absorbing (a.k.a. masking) diffusion, we prove that, in the small-noise
+regime of the final denoising steps, each single-token reverse edit decomposes into a leading scale, determined
+by whether it moves toward the data support (e.g., grammatically valid sentences), and a finer coefficient,
+determining relative probabilities within the same scale. Thus, recovering validity structure only requires
+learning the correct order of magnitude of reverse probabilities, whereas recovering data frequencies requires
+coefficient-level estimation. The separation is mechanism-dependent: uniform diffusion exhibits a trichotomy
+into validity-improving, validity-preserving, and validity-worsening edits, while absorbing diffusion places
+its leading-order mass on validity-improving moves. Experiments on a masked language diffusion model
+and synthetic regular-language tasks support these predictions: support-localization emerges earlier than
+within-support frequency ranking, and the contrast between uniform and absorbing diffusion matches the
+predicted rate separation. Together, our results suggest that discrete diffusion models learn data support
+before data frequencies.
+
+1
+
+Introduction
+
+Since the influential work of Austin et al. [2021], discrete Diffusion Language Models (DLMs) have gained
+significant traction as a promising alternative to auto-regressive models due to their potential for faster inference
+through parallelization [Austin et al., 2021, Wu et al., 2025, Arriola et al., 2025, Israel et al., 2025] and improved
+controllability of generation [Li et al., 2022]. These advantages have driven rapid progress in DLM design and
+scaling, with recent models beginning to close the gap with state-of-the-art autoregressive language models
+[Google DeepMind, 2025, Inception Labs et al., 2025, Song et al., 2025]; see Li et al. [2025a] for a survey.
+Central hypothesis. Most successful DLMs rely on reversing either uniform or absorbing (masking) diffusion
+processes [Austin et al., 2021]. While a large body of work studies how to parameterize, train, and sample from
+these models, our focus is different: we ask what structure of the data distribution is exposed first by
+the reverse denoising problem. Our central thesis is the following.
+Support-before-Frequency Hypothesis: DLMs first learn where admissible sequences are, and only
+later refine the relative probabilities among admissible sequences.
+Concretely, write D := supp(pdata ) for the support of the population data distribution, i.e., the set of sequences
+with nonzero probability under pdata . Intuitively, D is the set of admissible sequences, such as context-free
+languages for programming code generation, while the frequencies are the probabilities pdata (x) assigned to
+strings x ∈ D. In these terms, our hypothesis says that DLMs first recover support information about D, in a
+sense made precise below, before they accurately calibrate the probabilities pdata (x) within D.
+Small-noise expansion of DLMs. Our hypothesis is motivated by a small-noise analysis of the exact reverse
+kernel, corresponding to the final denoising steps of the diffusion process. This kernel is the population object
+targeted by standard discrete diffusion training objectives [Austin et al., 2021]. Thus, its low-noise structure may
+expose an information hierarchy shared across training paradigms that approximate the true reverse process.
+For a string x, let d be the Hamming distance d(x, z) := |{i : xi ̸= zi }|, and let projD (x) := {z ∈ D : d(x, z) =
+d(x, D)} denote the set of nearest in-support strings to x. Let σ be the noise level, and consider the low-noise
+
+1
+
+limit σ → 0+ . For a one-token reverse edit from a current string to a candidate string, our main theorems
+(Theorems 2.1 and 2.2) show that the reverse edit probability has the schematic form (up to normalization)
+reverse edit probability ≈
+
+Γcorr (∆d) ·
+|
+{z
+}
+corruption gate
+
+σ ∆d
+| {z }
+
+scale: support signal
+
+·
+
+pdata (projD (candidate))
+,
+pdata (projD (current))
+{z
+}
+|
+
+(⋆)
+
+coefficient: frequency signal
+
+where ∆d = d(candidate, D) − d(current, D), and the factor Γcorr records the effect of the corruption mechanism:
+(
+1,
+corr = unif,
+Γcorr (∆d) :=
+1{∆d = −1}, corr = mask.
+At first sight, (⋆) appears to mix support and frequency information in a single leading expression. The key point,
+however, is that these two pieces enter at different resolutions, and that the corruption mechanism determines
+which scales are active through the gate function Γcorr . This leads to the two concrete predictions about practical
+DLMs, which we test in both synthetic and real-data experiments.
+1. Prediction 1: support before frequency. At low noise, recovering support-improving directions only
+requires the model to learn the rough order-of-magnitude in σ of the corresponding denoising proposal,
+to determine whether it moves towards the support. As σ → 0, these different orders become increasingly
+separated, making the support structure easier to detect from coarse scaling information alone. By contrast,
+recovering the frequencies of the data distribution requires accurate estimation of the coefficients within a
+fixed order of magnitude. Thus, a trained model may acquire a support-like denoising field before it matches
+fine within-support frequencies.
+We make this intuition precise in Corollary 2.1: if the learned reverse probabilities approximate the true
+reverse probabilities up to multiplicative error o(σ −1/2 ), then thresholding the scaled reverse probabilities
+exactly recovers the support-improving directions. Importantly, this condition can hold even when the learned
+transition kernel remains far from the true kernel in additive metrics such as total variation or KL; see
+Example B.1 for an illustration.
+2. Prediction 2: masking is closer to a support projector. The same expansion predicts a qualitative
+contrast between corruption mechanisms. For uniform diffusion, support-improving, support-preserving,
+and support-worsening edits appear at three distinct scales:
+σ −1 ,
+
+1,
+
+σ.
+
+For absorbing, or masked, diffusion, the structure is sharper: only support-improving unmasking moves
+contribute at leading order, while non-improving moves vanish in the small-noise limit.
+Section 3.1 tests Prediction 1 by designing probes that disentangle support localization from frequency ranking
+for a masked DLM trained on FineWeb; see Figure 1. This setting captures a widely used DLM family: an
+absorbing-mask process trained with a weighted cross-entropy objective, which coincides with several common
+formulations, including D3PM-style posterior prediction, SUBS/mean parameterizations, and the induced-score
+view; see Section A. Across seeds, the support-localization probe reaches its peak gain substantially earlier than
+the frequency-ranking probes. This temporal separation supports our hypothesis: although the training objective
+can in principle learn support identification and frequency refinement simultaneously, support identification
+emerges and stabilizes before the model refines relative probabilities within the support.
+Section 3.2 tests Prediction 2, namely the predicted contrast between uniform and absorbing diffusion. To
+isolate the projection effect, we use controlled synthetic experiments on regular languages, where membership in
+the data support can be evaluated exactly. We then apply a theory-guided inference-time thresholding procedure,
+requiring no additional training, to isolate the leading σ −1 -scale component of the learned reverse scores. As
+predicted, this intervention improves support recovery for uniform diffusion, but gives little additional benefit
+for absorbing diffusion. This matches the exact reverse-kernel expansion: absorbing diffusion already suppresses
+non-projective moves at leading order, whereas uniform diffusion retains lower-scale non-projective components
+that can be removed by isolating the dominant scale. Finally, we stress that our purpose is to highlight the
+distinct structural biases in the reverse dynamics, rather than endorsing one corruption process over the other.
+While absorbing diffusion is closer to a support projector at small noise, masking also limits sampling flexibility
+by preventing incorrectly unmasked tokens from being revised.
+Contributions.
+
+To summarize, our main contributions are threefold.
+
+2
+
+Support before frequencies
+Fraction of per-seed peak gain
+
+1.0
+
+freq (pairwise ranking)
+90% peak
+247M tokens
+
+0.8
+
+freq (top-1)
+90% peak
+234M tokens
+
+0.6
+support
+90% peak
+116M tokens
+
+0.4
+0.2
+
+Support: candidates > freq-matched negatives
+Frequency: empirical mode top-1
+Frequency: pairwise ranking
+
+0.0
+0
+
+50
+
+100
+150
+200
+250
+Training tokens processed (millions)
+
+300
+
+350
+
+Figure 1: Support before frequencies in a web-trained masked DLM. We train a masked DLM on
+FineWeb and evaluate support and frequency proxies inspired by the separation in Theorem 2.2 (Section 3.1).
+The support-localization proxy reaches its peak gain earlier than the frequency-ranking proxies. Curves show
+means over three seeds with ±1 standard-deviation bands; transition markers use the first checkpoint reaching
+90% of each seed’s peak gain.
+First, in Theorems 2.1 and 2.2, we derive small-noise expansions of the exact reverse kernels for both uniform
+and absorbing diffusion. These expansions identify a scale separation between support and frequency information,
+and reveal a sharp contrast between the two corruption mechanisms.
+Second, in Corollary 2.1, we formalize why coarse multiplicative accuracy of the reverse scores is sufficient to
+recover support-improving directions, even when the learned reverse kernel remains far from the true kernel in
+additive metrics such as total variation.
+Third, in Section 3, we design probes for support-localization and frequency-ranking inspired by the theory, and
+show that trained DLMs exhibit the predicted separations in both real-data and synthetic experiments.
+Relation to prior work. The conceptually closest perspective to our hypothesis is the recent observation
+that continuous score matching may recover geometric information about a data manifold before learning the full
+density on that manifold [Li et al., 2025b]. Our work provides a discrete analogue for discrete spaces, without
+assuming any latent manifold structure: the ambient geometry is instead the Hamming graph, and the analogue
+of the manifold is the arbitrary support set supp(pdata ).
+
+2
+
+Small-Noise Expansion of the Reverse Process Generator
+
+This section formalizes the aforementioned small-noise expansion (⋆) of the exact reverse kernel.
+
+2.1
+
+Recap of Uniform and Masking Diffusions
+
+We begin by recalling the standard discrete-time formulation of diffusion models on finite state spaces, following
+Austin et al. [2021]. Our focus is on the two corruption mechanisms most relevant to diffusion language modeling:
+uniform diffusion and absorbing (a.k.a. masking) diffusion.1
+General setup. We consider a finite token space [K] := {1, . . . , K}, a fixed sequence length (dimension) H,
+and the corresponding set of all possible sequences X := [K]H . We denote the time horizon of the diffusion
+process by T , meaning that generation is done in a T -step denoising procedure with time discretization 1/T . We
+consider forward diffusion processes that are independent across token positions, given Q
+via a starting discrete
+H
+i
+distribution q0 := pdata ∈ ∆X on the simplex and the Markov kernels qt|t−1 (xt |xt−1 ) = i=1 qt|t−1
+(xit |xit−1 ) =
+QH
+t
+t
+K
+K
+1
+H
+i=1 [Q ]xit−1 ,xit (t ∈ [T ]) for fixed transition matrices Q ∈ R ×R . For t ∈ [T ], we let Xt := (Xt , . . . , Xt ) ∈ X
+1 Similar small-noise expansions can be derived for other discrete diffusions, with the Hamming distance replaced by the
+appropriate shortest-path distance on the underlying diffusion graph. We focus on uniform and absorbing diffusion because they
+capture the main design choices used in current text diffusion models.
+
+3
+
+denote the random variable this process determines. We abbreviate qt (xt ) := P[Xt = xt ] and qt|s (xt |xs ) :=
+P[Xt = xt |Xs = xs ] for all xt , xs ∈ [K] such that P[Xs = xs ] > 0.
+Uniform diffusion.
+
+For a fixed q0 = pdata , consider the uniform forward diffusion process given by
+i
+qt|t−1
+(y|x) := (1 − βt )1 {y = x} +
+
+βt
+K
+
+(uniform)
+
+for all i ∈ [H], x, y ∈ [K].
+Absorbing (masking) diffusion. We derive analogous results for the absorbing diffusion process, which is
+similarly given by q0 = pdata and
+i
+qt|t−1
+(y|x) := (1 − βt )1 {y = x} + βt 1 {y = m}
+
+(absorbing)
+
+for all i ∈ [H], x, y ∈ [K], where m is a special masking token not contained in [K].
+When setting
+Qt the cumulative noise level at time step t (probability of being noised before or at time t) to be
+σt := 1 − s=1 (1 − βs ), we can easily view the induced marginals for token index i as
+uniform:
+
+qti =(1 − σt )pidata + σt punif ,
+
+absorbing: qti =
+
+(1 − σt )pidata + σt pmask ,
+
+Fitting the reverse kernel. The way standard DLMs work is to fit the reverse transition qt−1|t with
+a model pt−1|t by minimizing the classical variational bound on the data likelihood (see Section A). This
+⊗H
+model is then used to stepwise denoise, starting from the source distribution xT ∼ p⊗H
+unif (resp. xT ∼ pmask )
+via xt−1 ∼ pt−1|t (·|xt ). In practice, pt−1|t is virtually always modeled as independent across token positions,
+QH
+meaning that pt−1|t (y|xt ) = h=1 pht−1|t (y h |xt ) and each component on the right-hand side is parameterized by
+a neural network.
+
+2.2
+
+Main Results: Small-Noise Expansion of Reverse Kernels
+
+We now derive the small-noise expansions of the exact reverse kernels previewed in the introduction. To make
+the results applicable across different discretization schemes and noise schedules, we formulate the analysis under
+a general condition that captures the continuous-noise limit underlying discrete diffusion: any fixed target noise
+level can be approximated arbitrarily well, while each individual denoising step becomes infinitesimal. This
+condition is mild and is satisfied by standard schedules used in practice, including linear cumulative-noise and
+cosine schedules.
+Assumption 2.1 (Noise schedule). Let (σt )t∈[T ] be the cumulative noise levels induced by (βt )t∈[T ] . For every
+fixed σ ∈ (0, 1), let
+tσ (T ) ∈ arg min |σs − σ|
+(tσ )
+s∈[T ]
+
+be a time index whose noise level is closest to σ. We assume that σtσ (T ) → σ, βtσ (T ) → 0 as T → ∞.
+h
+
+For x ∈ X , a coordinate h ∈ [H], and a proposed token y h ∈ [K], write xh→y := (x−h , y h ) for the string
+obtained by replacing the h-th token of x by y h . Recall that d denotes the Hamming distance and
+X
+projD (x) := {z ∈ D : d(x, z) = d(x, D)},
+pdata (projD (x)) :=
+pdata (z).
+z∈projD (x)
+
+Small-noise expansion: Uniform diffusion. We are now ready to state the main theoretical results. The
+first result shows that, for uniform diffusion, one-token reverse edits split into three scale classes.
+Theorem 2.1 (Rate separation for uniform diffusion). Let q denote the law of the uniform diffusion process.
+Fix a state xt ∈ supp(qt ) = X , a coordinate h ∈ [H], and a proposed replacement token y h ∈ [K] \ {xht }. Define
+h
+the corresponding one-token edit by xt−1 := xh→y
+. Let σ ∈ (0, 1), and let t = tσ (T ) be the time index specified
+t
+in (tσ ). Then, under Assumption 2.1, as σ → 0,
+ 
+toward support
+σ −1 pdata (projD (xt−1 ))
+
+
++ O(1),
+
+
+
+K
+pdata (projD (xt ))
+d(xt−1 , D) < d(xt , D),
+
+
+
+
+
+h
+qt−1|t
+(y h | xt )  pdata (projD (xt−1 ))
+same distance
+lim
+=
++ O(σ),
+T →∞
+
+βt /K
+pdata (projD (xt ))
+d(xt−1 , D) = d(xt , D),
+
+
+
+
+
+
+σp
+
+away from support
+data (projD (xt−1 ))
+
+
++ O(σ 2 ),
+
+K
+pdata (projD (xt ))
+d(xt−1 , D) > d(xt , D).
+4
+
+Equivalently, up to fixed vocabulary factors and lower-order terms, the normalized one-token reverse probability
+satisfies
+!
+h
+h→y h
+h
+qt−1|t
+(y h | x)
+))
+d(xh→y ,D)−d(x,D) pdata (projD (x
+.
+=Θ σ
+βt /K
+pdata (projD (x))
+This expression separates the reverse edit probability into two conceptually different components. The exponent
+h
+
+∆d := d(xh→y , D) − d(x, D)
+is the support signal : it indicates whether the proposed edit moves the current string closer to the support D,
+keeps it at the same distance, or moves it further away. By contrast, the ratio
+h
+
+pdata (projD (xh→y ))
+pdata (projD (x))
+is a frequency-sensitive coefficient: once the noise scale σ of the edit is fixed, this coefficient determines how
+probability is distributed among edits of the same scale.
+Consequently, in the small-noise regime, the reverse kernel has a clear three-scale structure: Support-improving
+edits, for which ∆d = −1, appear at scale σ −1 ; distance-preserving edits, for which ∆d = 0, appear at scale 1;
+and support-worsening edits, for which ∆d = 1, appear at scale σ. Thus the dominant entries of the low-noise
+reverse kernel are precisely the local edits that move the string toward the data support.
+Small-noise expansion: Absorbing diffusion. Our next goal is to show that the same support-seeking
+principle takes an even sharper form for absorbing, or masking, diffusion. At a masked coordinate, a reverse
+move can only replace the mask by a clean token. Since the mask token does not appear in any string in the data
+support D, such a move can never increase the Hamming distance to D. Thus the uniform-diffusion trichotomy
+collapses: reverse moves are either support-improving or support-preserving. The next result shows that, in the
+small-noise limit, only the support-improving moves survive at leading order.
+Theorem 2.2 (Rate separation for absorbing diffusion). Let q be the law of the absorbing diffusion process. In
+the same setting as Theorem 2.1, but with xht = m a masked token, y h ∈ [K], and xt ∈ supp(qt ), we have, as
+σ → 0,
+
+support-improving
+pdata (projD (xt−1 ))
+
+
+σ −1
++ O(1),
+
+
+h
+h
+pdata (projD (xt ))
+d(xt−1 , D) < d(xt , D),
+qt−1|t (y | xt ) 
+=
+lim
+T →∞
+
+βt
+
+non-improving
+
+
+0,
+d(xt−1 , D) = d(xt , D).
+This gives the formal contrast with uniform diffusion. In uniform diffusion, the low-noise reverse kernel contains
+a dominant support-projecting component, but also retains lower-scale non-projective components. In absorbing
+diffusion, the reverse graph is sharper: after normalization, the leading-order mass is carried entirely by
+support-improving unmasking moves, while non-projective moves are suppressed in the small-noise limit.
+Connection with discrete scores. We remark that the normalizations in Theorems 2.1 and 2.2 remove the
+baseline forward proposal rate for a single-token edit: βt /K for uniform diffusion and βt for absorbing diffusion.
+This is the natural scaling in the continuous-time limit. Indeed, for uniform diffusion,
+h
+qt−1|t
+(y h | x)
+
+βt /K
+
+h
+
+qt (xh→y )
+−→
+,
+qt (x)
+
+(1)
+
+and the absorbing case has the analogous limit with βt /K replaced by βt .
+The right-hand side of (1) has a standard interpretation: it is the discrete analogue of a score, often called a
+concrete score [Meng et al., 2022, Sun et al., 2022, Lou et al., 2023]. Thus, Theorems 2.1 and 2.2 can also be
+read as small-noise expansions of the true discrete score field. In this view, the order of magnitude of the score
+identifies support-improving directions, whereas the within-order coefficients encode frequency information.
+
+2.3
+
+Implication: Support Recovery from Coarsely Trained DLMs
+
+Theorems 2.1 and 2.2 show that, after the continuous-time limit T → ∞, support information appears in the
+order of magnitude of the normalized reverse scores, whereas frequency information appears only in the coefficient
+
+5
+
+within a fixed order. We now formalize the consequence that coarse multiplicative accuracy is sufficient to
+recover support-improving directions. For uniform diffusion, define the limiting normalized scores2
+S̄qh (y h | x; σ) := lim
+
+T →∞
+
+qthσ (T )−1|tσ (T ) (y h | x)
+βtσ (T ) /K
+
+S̄ph (y h | x; σ) := lim
+
+,
+
+T →∞
+
+phtσ (T )−1|tσ (T ) (y h | x)
+βtσ (T ) /K
+
+,
+
+whenever the latter limit exists. We measure the local multiplicative discrepancy between S̄p and S̄q by the
+exponentiated Thompson distance [Thompson, 1963], or equivalently by the distortion factor
+)
+(
+S̄ph (y h | x; σ) S̄qh (y h | x; σ)
+,
+.
+C̄σ (x) := max
+max
+max
+h∈[H] y h ∈[K]\{xh }
+S̄qh (y h | x; σ) S̄ph (y h | x; σ)
+This is the natural notion of accuracy for our purpose: the small-noise expansion separates edits by powers of σ,
+so preserving the correct order of magnitude is enough to identify support-improving directions, even when the
+leading coefficients are not yet accurately calibrated. The following result makes this implication precise.
+Corollary 2.1 (Coarse score accuracy recovers support-improving edits). Fix x ∈ X and consider uniform
+diffusion in the low-noise regime of Theorem 2.1. If
+C̄σ (x) = o(σ −1/2 )
+
+as σ → 0+ ,
+h
+
+then, for all sufficiently small σ, S̄ph (y h | x; σ) > σ −1/2 ⇐⇒ d(xh→y , D) < d(x, D). Thus thresholding the
+limiting normalized learned scores recovers exactly the support-improving directions.
+Proof. By Theorem 2.1, after taking T → ∞, there exist constants ax , Ax > 0 such that, for all sufficiently small
+σ,
+h
+S̄qh (y h | x; σ) ≥ ax σ −1 if d(xh→y , D) < d(x, D),
+S̄qh (y h | x; σ) ≤ Ax otherwise.
+Therefore the multiplicative error bound gives S̄ph (y h | x; σ) ≥ C̄σ (x)−1 ax σ −1 = ω(σ −1/2 ) for support-improving
+edits, and S̄ph (y h | x; σ) ≤ C̄σ (x)Ax = o(σ −1/2 ) for all non-support-improving edits. Hence the threshold σ −1/2
+separates the two classes.
+The condition C̄σ (x) = o(σ −1/2 ) is deliberately coarse. By Theorem 2.1, after taking the continuous-time limit,
+support-improving edits have true normalized scores of order σ −1 , whereas non-improving edits have scores of
+order at most 1. Hence such a multiplicative distortion, though allowed to diverge as σ → 0+ , cannot close
+the scale gap: support-improving edits remain above the threshold σ −1/2 , while non-improving edits remain
+S̄ h (y h |x;σ)
+
+below it. This is much weaker than coefficient matching, which would require S̄ph (yh |x;σ) → 1 on the relevant
+q
+directions. The reason is that the σ-scale in the low-noise expansion depends only on how the edit changes the
+distance to D = supp(pdata ), whereas the coefficient depends on the frequencies assigned by pdata within D.
+Thus two data distributions with the same support but very different probabilities on that support induce the same
+scale hierarchy, but may have very different coefficients. Support recovery therefore only requires preserving
+the correct order of magnitude, while frequency calibration requires coefficient-level accuracy. As a simple
+illustration, Section B.1 gives a concrete example showing that this type of coarse multiplicative control can
+preserve scale information even when the corresponding probability vectors remain far apart in total variation
+and KL divergence.
+
+3
+
+Experiments
+
+The purpose of this section is to test the two predictions suggested by the small-noise theory: that support
+localization emerges before frequency ranking, and that uniform and absorbing diffusion exhibit distinct
+projector-like behaviors.
+
+3.1
+
+Test of prediction 1: support precedes frequency
+
+The first takeaway from Section 2 is a support-then-frequency separation: the reverse transitions expose
+information related to the support before distributional information. We empirically test the effect of this
+observation in two complementary settings. First, we design a synthetic regular language for which the support
+and the within-support frequencies are known, and directly monitor the corresponding metrics across training.
+Second, on FineWeb, the true linguistic support is not available in closed form, so we construct indirect held-out
+probes that mirror the exact metrics.
+2 A finite-T analogue of Corollary 2.1 below follows from the more general estimates in Theorem B.1; we state the limiting case
+for simplicity.
+
+6
+
+(a) Absorbing diffusion
+
+(b) Uniform diffusion
+
+Figure 2: Synthetic echo of support before frequency. In the regular-language setting of Section 3.2,
+direct support metrics improve before frequency ones, paralleling the FineWeb trend in Figure 1.
+Synthetic direct probes. We first construct a regular language that serves as a controlled analogue of a
+bigram language model: the next token depends only on the previous token, but with token-dependent transition
+probabilities. We sample the first token uniformly from [K]. Given xh , the next token xh+1 is sampled from the
+local neighborhood
+{xh − 1, xh , xh + 1},
+with probabilities pdown (xh ), pstay (xh ), and pup (xh ), respectively. The upward and downward probabilities are
+specified by a deterministic oscillating transform of xh , and the walk is clamped at the boundary tokens 1 and K;
+the exact construction is given in Section C.1. Thus the data support is the set of strings whose successive tokens
+obey the allowed local-transition rule. This gives exact access to both support membership and within-support
+transition probabilities, allowing us to define direct probes for support recovery and frequency learning.
+For the fixed-context transformer trained in the standard D3PM pipeline, we probe the learned reverse
+conditionals at low noise σ = 1/H. For absorbing diffusion, we draw a validation string and replace one token by
+the mask token. For uniform diffusion, we instead replace that token by 10 tokens sampled uniformly at random
+from [K], and average the resulting probe metrics over these corruptions. In both cases, we score candidate
+clean-token replacements at the corrupted position. The support probe asks whether valid replacements receive
+larger conditional probability than invalid replacements. The frequency probes restrict attention to valid
+replacements and test whether the model recovers the most likely replacement under the true transition law
+(top-1 accuracy) and whether it correctly ranks pairs of valid replacements. Each metric is averaged over 1,000
+validation samples per checkpoint.
+The results are shown in Figure 2. Both absorbing and uniform diffusion exhibit the predicted ordering: supportrecovery metrics improve before frequency-oriented metrics. These direct probes are the synthetic counterparts
+of the indirect FineWeb probes, although the metrics are not identical because the true support is available
+here but not for natural language. Additional experimental details and ablations are given in Section C, see in
+particular Figures 5 to 7.
+FineWeb indirect probes. We then ask whether the same separation appears in a masked DLM trained on
+FineWeb [Penedo et al., 2024]. We choose masked diffusion for the real-data experiment since it is popular,
+empirically strong, and the backbone of all modern discrete diffusion language models at scale, e.g., Nie et al.
+[2025], Ye et al. [2025], Bie et al. [2025, 2026], Song et al. [2025], Liu et al. [2025]. Moreover, the absorbing case is
+particularly convenient since several popular parameterizations all collapse to the same loss and parameterization,
+so that the same trained model probes many different masked-DLM formulations and parameterizations at
+the same time, including D3PM-style posterior prediction, Bayes clean-token substitution, mean/SUBS reverse
+kernels, and the normalized induced-score parameterization. Thus the experiment probes a common object
+shared by many masked-DLM formulations rather than a parameterization-specific artifact; Section A reviews
+the equivalences and the cases where they instead differ. Since the true support of natural language is unavailable,
+we use held-out FineWeb as a proxy. We scan validation text for repeated one-token restoration contexts: for a
+left token ℓ and right token r, we record which center tokens actually occurred in the slot (ℓ, [MASK], r). For
+instance, if held-out FineWeb contains the end of, then end is an empirical candidate for the [MASK] of. A
+non-candidate for this slot is a token observed elsewhere in the same context bank but not between the and of.
+The primary support curve in Figure 1 is the pairwise accuracy with which empirical candidate tokens outrank
+frequency-matched non-candidate negatives. The negatives are not necessarily ungrammatical; they simply are
+tokens that were observed elsewhere in the FineWeb context bank but not in this particular slot. Matching
+negatives to positives by global frequency prevents the probe from rewarding a model merely for preferring
+7
+
+(a) Absorbing diffusion
+
+(b) Uniform diffusion
+
+Figure 3: Projection-style edits help uniform diffusion more.
+common tokens; Figure 14 shows that other choices of negatives yield the same transition timing. We compare
+this support probe to two within-candidate frequency probes: pairwise empirical ranking accuracy among
+candidates, and top-1 empirical mode recovery. Section D.11 checks that these indirect probes mirror the
+empirical evolution of their direct equivalent in a synthetic setup where the support is known.
+FineWeb result. Across three independent training seeds, the frequency-matched support probe reaches 90%
+of its peak gain at 116.3 ± 5.7M training tokens (range 113.0–122.9M). The top-1 empirical-mode and pairwise
+empirical ranking probes reach the same criterion at 234.3 ± 22.2M and 247.4 ± 7.5M tokens, respectively. Thus
+support localization precedes frequency sharpening by roughly 118–131M tokens on average, and the ordering
+holds in each seed. The absolute token counts depend on the model, data window, and context bank; the key
+comparison is within the same matched probe. We view the separation as the real-data analogue of the rate
+separation identified in Section 2: the model learns a useful support-like projector before it learns the precise
+empirical distribution over that support.
+Generalization vs. memorization. We also ask where this separation sits relative to the usual generalization–
+memorization distinction in the FineWeb experiment. We evaluate masked-token reconstruction losses on fixed
+train and validation windows at fixed masking levels. A growing validation-minus-train gap would indicate
+train-specific memorization; a small gap while both losses improve is consistent with a generalization-like phase.
+In the measured early-token window, this diagnostic shows a small gap while training and validation improve.
+Full probe definitions, scoring details, training recipes, and supporting diagnostics are given in Section D.
+
+3.2
+
+Test of prediction 2: Comparing uniform and masked projectors in synthetic
+examples
+
+The second takeaway of Section 2 is that at low noise, the reverse dynamics can act like a local projector onto
+data support, and that absorbing diffusion more strictly separates projective from non-projective single-token
+edits. We thus train uniform and absorbing D3PMs on the aforementioned synthetic distribution (Section 3.1)
+and test the fraction of strings that are in the support of the synthetic data distribution. Notice that unlike the
+previous probes, this is a test of validity at full sequence level rather than of local edits.
+We compare the success rate of standard ancestral sampling to that of two slight modifications which, according
+to our theory, should leverage the information about projective directions more explicitly to enhance landing in
+the support. Both modified samplers, which we call “thresholding” and “hard-max” samplers respectively, first
+follow the standard denoising trajectory up until a small pre-defined noise level σ. Then, they repeatedly make
+a single-token edit among all single token edits for which the normalized reverse score (Section 2.2) is above a
+certain pre-defined threshold τ > 0 (see Section C.4 for the implementation details). Clearly, by our analysis in
+Corollary 2.1, this should explicitly single out directions along a projection onto the support if the threshold is
+well-calibrated: If the magnitudes of the reverse kernels have been learned to sufficient accuracy, theory predicts
+that the two samplers filter out all edits that do not strictly decrease the distance to the support.
+Figure 3 reports the fraction of generated sequences that land in the true support under the three samplers.
+For absorbing diffusion, the modified samplers perform nearly identically to ancestral sampling. For uniform
+diffusion, in contrast, isolating the dominant component of the learned reverse scores substantially improves
+sample validity. This behavior matches the prediction of Theorem 2.2: absorbing diffusion has a sharper
+low-noise separation than uniform diffusion (Theorem 2.1), so its permitted reverse moves are already much less
+affected by lower-order, non-projective components.
+8
+
+This comparison should not be read as saying that absorbing diffusion is a better global projector onto the
+support. The absorbing reverse process is structurally restricted: it can only fill in currently masked tokens, and
+cannot re-mask or revise tokens that have already been incorrectly decoded. Thus it may identify the projective
+directions very accurately among the permitted denoising moves, while still lacking access to other correcting
+moves needed for global support projection. This is consistent with the observation that the modified uniform
+samplers can ultimately achieve a higher support-landing rate than absorbing diffusion. Rather, the result shows
+that absorbing diffusion is already close to a projector within its restricted reverse graph, whereas uniform
+diffusion benefits from explicitly filtering its richer set of possible edits.
+
+4
+
+Limitations and Future Directions
+
+Our analysis focuses on the exact reverse process in the small-noise regime, corresponding to the final denoising
+steps. The resulting scale separation is not merely infinitesimal: since the gap scales as 1/σ, even σ ≈ 0.1 gives
+an order-of-magnitude separation between support and finer frequency information. Nevertheless, the extent
+to which trained models recover the different terms in this expansion may depend on the loss, architecture,
+parameterization, and optimization procedure. A sharper training theory, perhaps in a stylized model or through
+statistical guarantees, is needed to explain when these terms are learned in the predicted order.
+Several directions remain open. First, extending the experiments to broader DLM parameterizations and larger
+real-world datasets would clarify the scope of the phenomenon. Second, support can be brittle for natural
+language and other high-dimensional discrete data, where rare but valid strings may have extremely small
+probability. A more robust formulation could replace the hard support D = supp(pdata ) with an ϵ-effective
+support. Finally, the practical implications of support-before-frequency remain to be developed, including
+early stopping criteria, validity-improving inference-time samplers, and downstream applications that prioritize
+structural correctness over full distributional calibration.
+
+Acknowledgements
+This work was supported in part by the Swiss State Secretariat for Education, Research and Innovation (SERI)
+under contract number MB22.00027. We thank EPFL’s RCP cluster for computational resources, and the RCP
+team for their organization during periods of high demand on the cluster. Part of this research was performed
+while Adrian Müller was visiting the Institute for Mathematical and Statistical Innovation (IMSI), which is
+supported by the National Science Foundation (Grant No. DMS-2425650).
+
+References
+Marianne Arriola, Aaron Gokaslan, Justin T Chiu, Zhihan Yang, Zhixuan Qi, Jiaqi Han, Subham Sekhar Sahoo,
+and Volodymyr Kuleshov. Block diffusion: Interpolating between autoregressive and diffusion language models.
+arXiv preprint arXiv:2503.09573, 2025.
+Jacob Austin, Daniel D Johnson, Jonathan Ho, Daniel Tarlow, and Rianne Van Den Berg. Structured denoising
+diffusion models in discrete state-spaces. Advances in neural information processing systems, 34:17981–17993,
+2021.
+Tiwei Bie, Maosong Cao, Kun Chen, Lun Du, Mingliang Gong, Zhuochen Gong, Yanmei Gu, Jiaqi Hu, Zenan
+Huang, Zhenzhong Lan, Chengxi Li, Chongxuan Li, Jianguo Li, Zehuan Li, Huabin Liu, Ling Liu, Guoshan
+Lu, Xiaocheng Lu, Yuxin Ma, Jianfeng Tan, Lanning Wei, Ji-Rong Wen, Yipeng Xing, Xiaolu Zhang, Junbo
+Zhao, Da Zheng, Jun Zhou, Junlin Zhou, Zhanchao Zhou, Liwang Zhu, and Yihong Zhuang. Llada2.0: Scaling
+up diffusion language models to 100b, 2025. URL https://arxiv.org/abs/2512.15745.
+Tiwei Bie, Maosong Cao, Xiang Cao, Bingsen Chen, Fuyuan Chen, Kun Chen, Lun Du, Daozhuo Feng, Haibo
+Feng, Mingliang Gong, Zhuocheng Gong, Yanmei Gu, Jian Guan, Kaiyuan Guan, Hongliang He, Zenan
+Huang, Juyong Jiang, Zhonghui Jiang, Zhenzhong Lan, Chengxi Li, Jianguo Li, Zehuan Li, Huabin Liu,
+Lin Liu, Guoshan Lu, Yuan Lu, Yuxin Ma, Xingyu Mou, Zhenxuan Pan, Kaida Qiu, Yuji Ren, Jianfeng
+Tan, Yiding Tian, Zian Wang, Lanning Wei, Tao Wu, Yipeng Xing, Wentao Ye, Liangyu Zha, Tianze
+Zhang, Xiaolu Zhang, Junbo Zhao, Da Zheng, Hao Zhong, Wanli Zhong, Jun Zhou, Junlin Zhou, Liwang
+Zhu, Muzhi Zhu, and Yihong Zhuang. Llada2.1: Speeding up text diffusion via token editing, 2026. URL
+https://arxiv.org/abs/2602.08676.
+Tony Bonnaire, Raphaël Urfin, Giulio Biroli, and Marc Mézard. Why diffusion models don’t memorize: The
+role of implicit dynamical regularization in training. arXiv preprint arXiv:2505.17638, 2025.
+9
+
+Google DeepMind. Gemini diffusion, 2025. URL https://blog.google/technology/google-deepmind/
+gemini-diffusion/.
+Inception Labs, Samar Khanna, Siddhant Kharbanda, Shufan Li, Harshit Varma, Eric Wang, Sawyer Birnbaum,
+Ziyang Luo, Yanis Miraoui, Akash Palrecha, Stefano Ermon, Aditya Grover, and Volodymyr Kuleshov.
+Mercury: Ultra-fast language models based on diffusion, 2025. URL https://arxiv.org/abs/2506.17298.
+Daniel Israel, Guy Van den Broeck, and Aditya Grover. Accelerating diffusion llms via adaptive parallel decoding.
+arXiv preprint arXiv:2506.00413, 2025.
+Tianyi Li, Mingda Chen, Bowei Guo, and Zhiqiang Shen. A survey on diffusion language models. arXiv preprint
+arXiv:2508.10875, 2025a.
+Xiang Li, John Thickstun, Ishaan Gulrajani, Percy S Liang, and Tatsunori B Hashimoto. Diffusion-lm improves
+controllable text generation. Advances in neural information processing systems, 35:4328–4343, 2022.
+Xiang Li, Zebang Shen, Ya-Ping Hsieh, and Niao He. When scores learn geometry: Rate separations under the
+manifold hypothesis. arXiv preprint arXiv:2509.24912, 2025b.
+Jingyu Liu, Xin Dong, Zhifan Ye, Rishabh Mehta, Yonggan Fu, Vartika Singh, Jan Kautz, Ce Zhang, and Pavlo
+Molchanov. Tidar: Think in diffusion, talk in autoregression, 2025. URL https://arxiv.org/abs/2511.
+08923.
+Aaron Lou, Chenlin Meng, and Stefano Ermon. Discrete diffusion modeling by estimating the ratios of the data
+distribution. arXiv preprint arXiv:2310.16834, 2023.
+Chenlin Meng, Kristy Choi, Jiaming Song, and Stefano Ermon. Concrete score matching: Generalized score
+matching for discrete data. Advances in Neural Information Processing Systems, 35:34532–34545, 2022.
+Shen Nie, Fengqi Zhu, Zebin You, Xiaolu Zhang, Jingyang Ou, Jun Hu, Jun Zhou, Yankai Lin, Ji-Rong Wen,
+and Chongxuan Li. Large language diffusion models. arXiv preprint arXiv:2502.09992, 2025.
+Jingyang Ou, Shen Nie, Kaiwen Xue, Fengqi Zhu, Jiacheng Sun, Zhenguo Li, and Chongxuan Li. Your absorbing
+discrete diffusion secretly models the conditional distributions of clean data. arXiv preprint arXiv:2406.03736,
+2024.
+Guilherme Penedo, Hynek Kydlíček, Loubna Ben allal, Anton Lozhkov, Margaret Mitchell, Colin Raffel,
+Leandro Von Werra, and Thomas Wolf. The fineweb datasets: Decanting the web for the finest text data at
+scale. In The Thirty-eight Conference on Neural Information Processing Systems Datasets and Benchmarks
+Track, 2024. URL https://openreview.net/forum?id=n6SCkn2QaG.
+Subham Sahoo, Marianne Arriola, Yair Schiff, Aaron Gokaslan, Edgar Marroquin, Justin Chiu, Alexander
+Rush, and Volodymyr Kuleshov. Simple and effective masked diffusion language models. Advances in Neural
+Information Processing Systems, 37:130136–130184, 2024.
+Jiaxin Shi, Kehang Han, Zhe Wang, Arnaud Doucet, and Michalis Titsias. Simplified and generalized masked
+diffusion for discrete data. Advances in neural information processing systems, 37:103131–103167, 2024.
+Yuxuan Song, Zheng Zhang, Cheng Luo, Pengyang Gao, Fan Xia, Hao Luo, Zheng Li, Yuehang Yang, Hongli
+Yu, Xingwei Qu, Yuwei Fu, Jing Su, Ge Zhang, Wenhao Huang, Mingxuan Wang, Lin Yan, Xiaoying Jia,
+Jingjing Liu, Wei-Ying Ma, Ya-Qin Zhang, Yonghui Wu, and Hao Zhou. Seed diffusion: A large-scale diffusion
+language model with high-speed inference. CoRR, abs/2508.02193, 2025. doi: 10.48550/ARXIV.2508.02193.
+URL https://doi.org/10.48550/arXiv.2508.02193.
+Haoran Sun, Lijun Yu, Bo Dai, Dale Schuurmans, and Hanjun Dai. Score-based continuous-time discrete
+diffusion models. arXiv preprint arXiv:2211.16750, 2022.
+A. C. Thompson. On certain contraction mappings in a partially ordered vector space. Proceedings of the
+American Mathematical Society, 14(3):438–443, 1963. doi: 10.1090/S0002-9939-1963-0149237-7.
+Chengyue Wu, Hao Zhang, Shuchen Xue, Zhijian Liu, Shizhe Diao, Ligeng Zhu, Ping Luo, Song Han, and Enze
+Xie. Fast-dllm: Training-free acceleration of diffusion llm by enabling kv cache and parallel decoding. arXiv
+preprint arXiv:2505.22618, 2025.
+Jiacheng Ye, Zhihui Xie, Lin Zheng, Jiahui Gao, Zirui Wu, Xin Jiang, Zhenguo Li, and Lingpeng Kong. Dream
+7b: Diffusion large language models. arXiv preprint arXiv:2508.15487, 2025.
+
+10
+
+Appendix
+Contents
+A Discrete-diffusion parameterizations for masked language modeling
+A.1 The reverse step and where the neural network enters . . . . . . . . . . . . . . . . . . . . . . .
+A.2 Losses for absorbing masks . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+A.3 Scores: direct parameterization versus induced score . . . . . . . . . . . . . . . . . . . . . . . .
+A.4 Recipe used in the real-data experiment . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+12
+13
+15
+15
+17
+
+B Deferred Proofs for Section 2
+B.1 Coarse multiplicative accuracy does not imply distributional accuracy . . . . . . . . . . . . . .
+B.2 Proof of Theorem 2.1 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+B.3 Proof of Theorem 2.2 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+B.4 General Versions of Theorem 2.1 and Theorem 2.2 . . . . . . . . . . . . . . . . . . . . . . . . .
+
+17
+17
+17
+19
+21
+
+C Further Details on the Synthetic Experiments
+C.1 A simple regular language baseline . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+C.2 Further experimental details . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+C.3 Support and frequency probes . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+C.4 Modified Inference-Time Algorithms . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+C.5 Extended sampler comparison . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+C.6 Computational resources . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+25
+25
+25
+25
+26
+27
+29
+
+D Real-data masked-DLM probes on FineWeb
+D.1 Why the real-data probe is indirect . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+D.2 Model and training recipe . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+D.3 Training loss curves and samples . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+D.4 How one-token scores are read . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+D.5 Context bank . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+D.6 Support probe . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+D.7 Frequency probes . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+D.8 Transition criterion . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+D.9 Generalization and memorization diagnostic . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+D.10 Learning-rate schedule robustness . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+D.11 Synthetic counterpart . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+29
+29
+29
+30
+32
+33
+33
+34
+34
+34
+36
+36
+
+11
+
+A
+
+Discrete-diffusion parameterizations for masked language modeling
+
+This appendix summarizes the modeling choices behind the masked diffusion language model used in the
+FineWeb experiment in Section 3.1. The goal is not to survey all diffusion language models, but to make clear
+which common parameterizations are equivalent in the absorbing-mask case, which ones are not, and which
+family our experiments instantiate. An illustration is given in Figure 4.
+The clean data sequence is denoted by x0 ∈ V H , where V = [K] is the vocabulary. In absorbing diffusion the
+state space is enlarged by one mask token m ∈
+/ V. A “clean token” simply means a token in V, as opposed to the
+mask token m.
+
+The neural network outputs raw numbers nnθ (xt , t) h,v for each position h ∈ [H] and candidate clean token
+v ∈ V. When a parameterization needs a probability distribution on clean tokens, we write
+
+exp nnθ (xt , t) h,v
+ .
+nc
+nθ,h (v | xt , t) := P
+u∈V exp nnθ (xt , t) h,u
+The learned object is the raw network output nnθ ; the hat only means that we have normalized it for a
+clean-token parameterization. In particular, nc
+nθ,h is a distribution on V, not on V ∪ {m}. If one starts from
+logits over the enlarged alphabet, this corresponds to the “zero mask probability” substitution used in SUBS
+[Sahoo et al., 2024].
+We focus on this absorbing-mask SUBS/mean family for a conservative reason. Absorbing or masked diffusion
+has become the dominant route for diffusion language modeling. It connects D3PMs to masked language
+modeling [Austin et al., 2021], admits simplified objectives and parameterizations [Shi et al., 2024, Sahoo et al.,
+2024, Ou et al., 2024], and has led to increasingly competitive text models and samplers [Lou et al., 2023, Sahoo
+et al., 2024, Arriola et al., 2025, Wu et al., 2025, Israel et al., 2025, Nie et al., 2025]. This absorbing case is also
+convenient to consider as it sits at the intersection of several otherwise different views: D3PM-style posterior
+parameterization, Bayes clean-token substitution, mean/SUBS reverse kernels, and the normalized induced-score
+parameterization all collapse to the same clean-token predictor. Thus the FineWeb experiment is not tied to an
+idiosyncratic parameterization; in the mask case it probes the common object shared by these formulations.
+Away from absorbing masks, especially for uniform corruption or direct positive score models such as SEDD,
+these parameterizations separate again.
+
+12
+
+Discrete time
+generation uses one-step kernels
+q(xt−1 | xt )
+
+Continuous time
+generation uses reverse rates
+et (y → y ′ ) = Rt (y ′ → y)st (y → y ′ )
+R
+
+model the backward step by
+qθ (xt−1 | xt )
+
+model the reverse rate through
+a score parameterization sθ
+
+ELBO compares
+q(xt−1 | xt , x0 ) and qθ (xt−1 | xt )
+
+score objective compares
+the true score st and model score sθ
+
+absorbing + clean-token output
+Bayes / D3PM / mean-SUBS coincide
+and induce sind
+θ
+
+direct positive score
+parameterize sθ itself
+as in SEDD
+
+weighted masked clean-token
+n CE o
+X
+h
+h
+wt E[− log n
+c
+nθ,h (x0 | xt , t)1 xt = m ]
+
+score-entropy loss
+for a general positive score field
+
+t
+
+Figure 4: Two routes for training absorbing-mask diffusion models. In the clean-token family used by D3PMstyle and mean/SUBS parameterizations, the reverse kernel and the induced score are determined by the
+same normalized network output and lead to the same weighted masked-token cross-entropy. Direct score
+parameterizations such as SEDD remain a separate family. We use the weighted masked clean-token CE in our
+experiments, in the mask case, which is equivalent to the popular SUBS/mean and D3PM parameterizations,
+and which also coincides with a score objective for the induced score field.
+
+A.1
+
+The reverse step and where the neural network enters
+
+Generation proceeds by starting from a fully noised sequence and applying reverse steps one at a time:
+xT → xT −1 → · · · → x0 .
+The ideal reverse step is the true conditional distribution qt−1|t . This object depends on the data distribution
+and is unknown. Standard parameterized reverse kernels for DLMs are token-factorized:
+Y
+q(xt−1 | xt ) =
+q(xht−1 | xt )
+h∈[H]
+
+so it is enough to describe the token-level reverse steps q(xht−1 | xt ). For one position h, a useful Bayes
+decomposition is
+X
+q(xht−1 | xt ) =
+q(xht−1 | xt , xh0 = v) q(xh0 = v | xt ).
+(2)
+v∈V
+
+The first factor of each summand is easy to compute in practice: once the original token v and the current noised
+token xt are fixed, the probability of the previous noised token xht−1 is determined by the known corruption
+kernel. For instance, in absorbing diffusion, if xht is not masked, then xht−1 must be the same clean token; if xht
+is masked, then xht−1 is either the same mask or the original clean token, with probabilities determined by the
+noise schedule.
+The second factor is, just like the original quantity q(xht−1 | xt ), unknown. It is the posterior belief about the
+original token at position h, given the whole corrupted sequence xt . Several parameterizations in the literature
+can be read as replacing this unknown posterior q(xh0 = v | xt ) by a neural network output. Once plugged in
+the above formula, we deduce a surrogate qθ (xht−1 | xt ) to use for sampling in place of the true reverse step
+q(xht−1 | xt ).
+13
+
+Bayes substitution as a reference formula. The most direct substitution in (2) would be
+X
+qθBayes (xht−1 | xt ) =
+q(xht−1 | xt , xh0 = v) nc
+nθ,h (v | xt , t).
+
+(3)
+
+v∈V
+
+We review below the usual constructions in the literature and how they relate to this direct Bayes substitution.
+The main takeaway is that for absorbing diffusion, they all coincide with this Bayes substitution.
+D3PM posterior parameterization. D3PMs [Austin et al., 2021] use a closely related but not identical
+posterior parameterization. Note that in (2), the known factor q(xht−1 | xt , xh0 ) can be written as
+q(xht−1 | xt , xh0 ) =
+
+q(xht−1 , xht | xh0 )
+.
+q(xht | xh0 )
+
+Thus, the Bayes decomposition can be equivalently written as
+q(xht−1 | xt ) =
+
+X
+
+q(xht−1 , xht | xh0 = v)
+
+v∈V
+
+q(xh0 = v | xt )
+.
+q(xht | xh0 = v)
+
+The D3PM parameterization replaces the fraction q(xh0 = v | xt )/q(xht | xh0 = v) by the network output and
+then renormalizes over xht−1 :
+X
+qθD3PM (xht−1 | xt ) ∝
+q(xht−1 , xht | xh0 = v) nc
+nθ,h (v | xt , t).
+(4)
+v∈V
+
+This differs from the direct Bayes substitution by the extra factor q(xht | xh0 ) inside the mixture weights. For
+general corruption kernels that factor depends on xh0 , so the two substitutions are not the same. For absorbing
+diffusion, when xht = m, the known factor q(xht = m | xh0 = v) is independent of v, so the extra factor cancels in
+the normalization. When xht ̸= m, the absorbing process forces xh0 = xht and the reverse step copies the clean
+token. Hence, under the usual copy and normalization constraints, Bayes and D3PM parameterizations are the
+same for absorbing masks.
+Mean/SUBS parameterization for absorbing masks. A popular parameterization is the mean/SUBS
+parameterization used by Shi et al. [2024], Sahoo et al. [2024], and Ou et al. [2024]. This parameterization
+is designed for absorbing masks and is a special case of the Bayes substitution for that corruption kernel. In
+particular, it coincides with the Bayes, and therefore D3PM, parameterization for absorbing masks. Starting
+again from the exact Bayes formula in (2), the mean/SUBS parameterization first replaces the known factor
+q(xht−1 | xt , xh0 ) by its exact closed-form expression in the absorbing case:
+
+xht ̸= m,
+δxht (xht−1 ),
+h
+h
+q(xt−1 | xt , x0 ) = σt−1
+σt − σt−1
+
+δm (xht−1 ) +
+δxh0 (xht−1 ), xht = m.
+σt
+σt
+
+(5)
+
+The interpretation is literal. If the token at time t is not masked, it must be carried over to time t − 1, since the
+forward process never substitutes one clean token for another. If the current token is masked, then one step
+earlier it was either already masked, or it was still equal to the original clean token xh0 .
+Plugging this absorbing-mask posterior into the Bayes substitution gives a copy term for the unmasked case,
+and a mixture of the mask and clean-token posterior for the masked case:
+
+h
+
+xht ̸= m,
+δxht (xt−1 ),
+σt − σt−1 X
+q(xht−1 | xt ) = σt−1
+(6)
+h
+q(xh0 = v | xt ) δv (xht−1 ), xht = m.
+
+ σt δm (xt−1 ) +
+σt
+v∈V
+
+The mean/SUBS parameterization replaces the remaining unknown clean-token posterior by the normalized
+network output:
+
+h
+
+xht ̸= m,
+δxht (xt−1 ),
+SUBS h
+σt − σt−1 X
+qθ
+(xt−1 | xt ) = σt−1
+(7)
+h
+nc
+nθ,h (v | xt , t) δv (xht−1 ), xht = m.
+
+ σt δm (xt−1 ) +
+σt
+v∈V
+
+This is the parameterization used by the model in Section 3.1.
+14
+
+A.2
+
+Losses for absorbing masks
+
+We assume that we approximate the reverse process, which is given by qT and (qt−1|t )t∈[T ] , with a parameterized
+process given by pT ∈ ∆X and (pt−1|t (· | ·))t∈[T ] . The usual variational upper bound on the negative log-likelihood
+decomposes as
+T
+X
+
+
+E
+− log p0 (x0 ) ≤ BT (pT ) +
+Lt (p),
+x0 ∼pdata
+
+t=1
+
+h
+i
+where the terminal boundary term is BT (pT ) := Ex0 ∼pdata DKL qT |0 (· | x0 ) ∥ pT , and the denoising term at
+time t is
+h
+i
+Lt (p) := x ∼p
+E
+DKL qt−1|t,0 (· | xt , x0 ) ∥ pt−1|t (· | xt ) .
+0
+
+data
+
+xt ∼qt|0 (·|x0 )
+
+Here the case t = 1 includes the reconstruction term, since q0|1,0 (· | x1 , x0 ) = δx0 . Since the terminal term either
+vanishes or is independent of the learned reverse kernels when pT is fixed to the fully corrupted marginal, we
+focus on the normalized denoising objective
+T
+
+L(p) :=
+
+1X
+Lt (p).
+T t=1
+
+Most standard discrete diffusion models, starting from D3PM, train the reverse kernels through the empirical
+variational bound above; in the absorbing/masked case, this bound reduces to equivalent weighted clean-token
+prediction objectives used in modern masked DLMs [Austin et al., 2021, Shi et al., 2024, Ou et al., 2024, Sahoo
+et al., 2024], as we now detail, and whose formula is given in Equation (8).
+If we fix a time t and consider, as in the previous subsection, p = qθ an approximation given by a neural network
+with parameters θ, then the variational bound is expressed in terms of denoising terms
+
+
+Lt (qθ ) = x ∼p
+E
+KL qt−1|t,0 (· | xt , x0 ) qθ (· | xt ) .
+0
+
+data
+
+xt ∼qt|0 (·|x0 )
+
+The terminal term is fixed
+PT once the terminal distribution is fixed, so the model-dependent part is the sum of
+these denoising terms t=1 Lt (qθ ). In the absorbing case, the simplification above makes the loss a weighted
+clean-token prediction objective. The KL is against the posterior conditioned on the clean sample x0 , not
+directly against the marginal reverse kernel qt−1|t (· | xt ). After averaging over x0 | xt , however, the population
+minimizer over kernels qθ (· | xt ) is exactly the true marginal reverse kernel qt−1|t (· | xt ).
+Indeed, for an unmasked coordinate xht ̸= m, both the true qt−1|t,0 (· | xt , x0 ) and the SUBS/Bayes/D3PM model
+qθ (· | xt ) copy xht one step back, regardless of the network output. Hence the KL divergence for that coordinate
+is zero.
+For a masked coordinate xht = m, plugging (5) and (7) into the KL gives, up to constants independent of θ,
+
+σt − σt−1 
+− log n
+cnθ,h (xh0 | xt , t) .
+σt
+Therefore the finite-T objective reduces to
+LT (θ) =
+
+T
+X
+σt − σt−1
+t=1
+
+σt
+
+"H
+X 
+E
+1 xht = m
+
+#
+− log n
+cnθ,h (xh0 | xt , t)
+
+
+
+.
+
+(8)
+
+h=1
+
+This is the discrete-time version. Taking T → ∞ turns the sum into the continuous-time weighted maskedtoken objective used by modern masked DLMs, with weight σ̇t /σt when σt denotes the cumulative mask
+probability. Thus D3PM-style posterior training, Bayes substitution, and mean/SUBS training collapse to the
+same clean-token prediction objective in the absorbing-mask case.
+
+A.3
+
+Scores: direct parameterization versus induced score
+
+Some other parameterizations in the literature are based on a continuous time formulation of the discrete-space
+diffusion process. In continuous time, there is no one-step object qt−1|t until a time discretization is chosen. The
+primitive object is instead a rate matrix Rt that defines the infinitesimal forward transition probabilities:
+(
+Rt (y → y ′ ) δt + o(δt),
+y ′ ̸= y,
+qt+δt|t (y ′ | y) =
+1 + Rt (y → y) δt + o(δt), y ′ = y.
+15
+
+If the forward process has rate matrix Rt , then the off-diagonal reverse rates have the form
+′
+
+et (y → y ′ ) = Rt (y ′ → y) qt (y )
+R
+qt (y)
+
+(y ′ ̸= y).
+
+Here the arrow in y → y ′ always means “current token y, proposed replacement y ′ ” for the process being
+discussed. The forward rate in the reverse formula points in the opposite direction, y ′ → y, because a reverse
+move from y to y ′ undoes a forward move from y ′ to y. For a full sequence, the same convention applies to
+neighboring sequences that differ by one token replacement. The ratio
+st (y → y ′ ) :=
+
+qt (y ′ )
+qt (y)
+
+is called the discrete or concrete score in this literature.
+SEDD [Lou et al., 2023] directly parameterizes a positive score field and uses score entropy rather than a squared
+loss analogous to continuous-space score matching. In our arrow convention, the denoising score-entropy loss
+has the form
+
+X
+
+LSE
+E
+Rt (x̃ → xt ) (sθ (xt → x̃ | xt , t)
+t (θ) = x ∼p
+0
+
+data
+
+xt ∼qt|0 (·|x0 )
+
+x̸̃=xt
+
+−sxt 0 (xt → x̃) log sθ (xt → x̃ | xt , t) + Φ(sxt 0 (xt → x̃)))] .
+Here
+sxt 0 (x → x̃) :=
+
+qt (x̃ | x0 )
+qt (x | x0 )
+
+and
+
+(9)
+
+Φ(a) := a log a − a
+
+and the Φ term is independent of θ. As in denoising score matching, the loss uses the conditional score sxt 0 as a
+tractable training target, while its population optimum is the marginal score st (x → x̃) = qt (x̃)/qt (x).
+The parameterization of sθ is a modeling choice. A direct score parameterization replaces the unknown score by a
+general positive function of the proposed replacement state. Another option is to keep nc
+nθ,h as an approximation
+of q(xh0 | xt ), and then re-express the score in terms of this clean-token posterior. This gives an induced score
+parameterization. In the absorbing case, this induced score is a deterministic rescaling of the same clean-token
+posterior that appears in the Bayes/D3PM/SUBS reverse kernels, and the score-entropy loss reduces, up to
+θ-independent terms, to the same weighted cross-entropy as (8).
+Indeed, for mask diffusion, conditioning on a clean token u ∈ V,
+qt (v | xh0 = u) = (1 − σt )1 {v = u} + σt 1 {v = m} .
+Hence, for a move from mask to clean token j,
+st (m → j | xh0 = u) =
+
+1 − σt
+1 {j = u} .
+σt
+
+(10)
+
+After conditioning on the whole corrupted sequence xt , this becomes
+st (m → j | xt ) =
+
+1 − σt
+q(xh0 = j | xt ).
+σt
+
+(11)
+
+Replacing the clean-token posterior by the network output gives the induced score
+sind
+θ,t (m → j | xt ) =
+
+1 − σt
+nc
+nθ,h (j | xt , t),
+σt
+
+j ∈ V.
+
+(12)
+
+Thus, in the masked case, the relevant unmasking score is a deterministic rescaling of the same clean-token
+posterior that appeared in the reverse-kernel parameterizations. This induced score is normalized:
+X
+1 − σt
+sind
+.
+θ,t (m → j | xt ) =
+σt
+j∈V
+
+Plugging (12) into the score-entropy loss (9) leaves, up to constants independent of θ,
+
+
+σ̇t  h
+1 xt = m − log ncnθ,h (xh0 | xt , t) ,
+σt
+the continuous-time analogue of (8). In contrast, a direct score parameterization such as SEDD replaces the
+unknown score by a general positive field and optimizes score entropy directly; it is not constrained to lie on
+the normalized clean-token manifold above, although the optimum recovers the same marginal score when the
+model class is rich enough. This is summarized in Figure 4.
+16
+
+A.4
+
+Recipe used in the real-data experiment
+
+The FineWeb experiment in Section 3.1 uses the standard absorbing-mask, clean-token-prediction family
+summarized above: a DDiT-style denoiser, continuous-time log-linear mask noise, no explicit time conditioning,
+and the mean/SUBS masked-token loss. Sampling is then done with a finite discretization of the same absorbing
+reverse kernel.
+
+B
+
+Deferred Proofs for Section 2
+
+B.1
+
+Coarse multiplicative accuracy does not imply distributional accuracy
+
+The next example illustrates that the multiplicative control used in Corollary 2.1 is genuinely weaker than
+distributional closeness. In particular, a learned kernel may preserve the correct σ-scale hierarchy while remaining
+far from the true kernel in additive metrics such as total variation or KL divergence.
+Example B.1 (Scale accuracy need not imply distributional accuracy). Fix any α ∈ (0, 1/2). For σ ∈ (0, 1/4),
+define probability vectors on two points by
+
+
+ 
+
+
+
+1
+1
+1
+1
+qσ =
+− σ, + σ ,
+pσ = σ α
+− σ , 1 − σα
+−σ
+.
+2
+2
+2
+2
+Both vectors have full support for every σ > 0. Moreover, their symmetric multiplicative distortion satisfies
+
+
+pσ,i qσ,i
+max max
+,
+= Θ(σ −α ) = o(σ −1/2 ),
+i
+qσ,i pσ,i
+since α < 1/2. Thus pσ and qσ obey the same type of coarse multiplicative control required in Corollary 2.1.
+However, this control does not imply additive closeness. Indeed,
+∥pσ − qσ ∥1 = 1 + o(1),
+
+TV(pσ , qσ ) =
+
+1
++ o(1).
+2
+
+Consequently, by Pinsker’s inequality,
+KL(pσ ∥qσ ) ≥ 2 TV(pσ , qσ )2 =
+
+1
++ o(1),
+2
+
+and the same lower bound also holds for KL(qσ ∥pσ ). Hence coarse multiplicative scale accuracy can be sufficient for
+recovering the order-of-magnitude structure of the scores, while still being far too weak to guarantee distributional
+calibration.
+
+B.2
+
+Proof of Theorem 2.1
+
+We first prove the following auxiliary lemma.
+Lemma B.1. For the uniform diffusion process q, for t ∈ [T ] and x ∈ X , we have
+qt (x) =pdata (projD (x))
+
+ σ d(x,D)
+t
+
+K
+
++ O((σt /K)d(x,D)+1 )
+
+as σt → 0.
+Proof. For any x, we have
+qt (x) =
+
+X
+
+P[X0 = x0 ] · P[Xt = x|X0 = x0 ],
+
+x0 ∈D
+
+where P[X0 = x0 ] = pdata (x0 ) and, by definition of the forward process,
+H 
+Y
+
+
+σt 
+(1 − σt )1 xi = xi0 +
+K
+i=1
+
+
+
+H
+Y
+ i
+K −1
+σt  i
+i
+i
+=
+1 − σt
+1 x = x0 + 1 x ̸= x0
+K
+K
+i=1
+
+H−d(x,x0 )  
+K −1
+σt d(x,x0 )
+= 1 − σt
+.
+K
+K
+
+P[Xt = x|X0 = x0 ] =
+
+17
+
+Hence rearranging the sum by the order d(x, x0 ) of σt /K,
+H−d(x,x0 )  
+σt d(x,x0 )
+K −1
+qt (x) =
+pdata (x0 ) 1 − σt
+K
+K
+x0 ∈D
+
+
+
+H−d  
+H
+X
+ X
+
+K −1
+σt d
+
+
+=
+pdata (x0 ) 1 − σt
+
+K
+K
+
+
+X
+
+x0 ∈D :
+d(x,x0 )=d
+
+d=0
+
+
+
+
+H
+X
+
+=
+
+d=d(x,D)
+
+
+
+
+
+X
+x0 ∈D :
+d(x,x0 )=d
+
+
+H−d  
+
+K −1
+σt d
+1
+−
+σ
+pdata (x0 )
+,
+t
+
+K
+K
+
+where we used that d(x, x0 ) ≥ d(x, D) for all x0 ∈ D in the last line. Now when σt → 0, we find that the lowest
+order term is
+
+ 
+X
+σt d(x,D)
+pdata (x0 )
+K
+x0 ∈D :
+d(x,x0 )=d(x,D)
+
+and all other terms are of order at least d(x, D) + 1 and thus contribute at most O((σt /K)d(x,D)+1 ).
+We are now ready to proceed with the proof of Theorem 2.1.
+h
+Proof. (Theorem 2.1) For ease of notation, we set x := xt and z := xt−1 = (x−h
+t , y ). We have
+
+X
+
+h
+qt−1|t
+(y h |x) =
+
+X
+
+qt−1|t (y h |x) =
+
+y −h ∈[K]H−1
+
+y −h ∈[K]
+
+qt−1 (y)
+qt|t−1 (x|y)
+qt (x)
+H−1
+
+by the law of total probability and Bayes’ law. For the conditional term on the RHS we know that (since
+xht ̸= y h )
+
+qt|t−1 (x|y) =
+
+1 − βt
+
+K −1
+K
+
+H−1−d(x−h ,y−h ) 
+
+βt
+K
+
+d(x−h ,y−h )
+·
+
+βt
+.
+K
+
+Plugging this into the previous equation and rearranging by the order in terms of βt reveals
+h
+qt−1|t
+(y h |x) =
+
+X
+y −h ∈[K]
+
+=
+
+H−1
+X
+
+
+H−1−d(x−h ,y−h )  d(x−h ,y−h )+1
+qt−1 (y)
+K −1
+βt
+· 1 − βt
+q
+(x)
+K
+K
+t
+H−1
+X
+
+
+H−1−d  d+1
+K −1
+βt
+qt−1 (y)
+· 1 − βt
+.
+qt (x)
+K
+K
+H−1
+
+(13)
+
+d=0 y −h ∈[K]
+d(x−h ,y −h )=d
+
+|
+
+{z
+
+}
+
+=:Cd
+
+Now invoking Lemma B.1 and using that projD (x) = {y ∈ D | d(x, y) = d(x, D)}, we can approximate the ratio
+qt−1 (y)
+qt (x) as
+d(y,D)
+
+σ
+1 + O( σt−1
+qt−1 (y) pdata (projD (y)) t−1
+K
+K )
+=
+d(x,D)
+
+qt (x)
+pdata (projD (x)) σKt
+1 + O( σKt )
+
+d(y,D) 
+ σ 
+pdata (projD (y))  σt d(y,D)−d(x,D)
+σt−1
+t
+=
+·
+1+O
+.
+pdata (projD (x)) K
+σt
+K
+
+(14)
+
+We now consider the different terms Cd in the sum in Equation (13) by plugging in the ratio from Equation (14):
+Lowest order: d = 0. We have d(x−h , y −h ) = 0, so y = (x−h , y h ). Hence, the only term here is
+C0 =
+
+pdata (projD (y))  σt d(y,D)−d(x,D)
+·
+pdata (projD (x)) K
+
+
+
+σt−1
+σt
+
+d(y,D) 
+
+18
+
+1+O
+
+ σ  
+t
+
+K
+
+1 − βt
+
+K −1
+K
+
+H−1 
+
+βt
+K
+
+
+.
+
+→ 1 and 1 − βt K−1
+By Assumption 2.1, we have σσt−1
+K → 1, hence
+t
+ 
+
+σ d(y,D)−d(x,D)+1
+Cd
+pdata (projD (y))  σ d(y,D)−d(x,D)
++O
+→
+βt /K
+pdata (projD (x)) K
+K
+as T → ∞.
+Higher orders: d > 0. In this case, we have
+Cd
+=
+βt /K
+
+X
+
+
+H−1−d  d
+qt−1 (y)
+K −1
+βt
+→0
+· 1 − βt
+q
+(x)
+K
+K
+t
+H−1
+
+y −h ∈[K]
+d(x−h ,y −h )=d
+
+qt−1 (y)
+since (βt /K)d → 0 for d ≥ 1, while 1 − βt K−1
+K → 1 and qt (x) allows for the analogous upper bound independent
+of T as in the d = 0 case by using Equation (14).
+
+Hence, we conclude that
+lim
+
+T →∞
+
+h
+(y h |x)
+qt−1|t
+
+βt /K
+
+ 
+
+σ d(y,D)−d(x,D)+1
+pdata (projD (y))  σ d(y,D)−d(x,D)
++O
+,
+=
+pdata (projD (x)) K
+K
+
+where y = (x−h , y h ). A case distinction with respect to d(y, D) ∈ {d(x, D) − 1, d(x, D), d(x, D) + 1} now shows
+the claim.
+
+B.3
+
+Proof of Theorem 2.2
+
+We first prove the following auxiliary lemma, which transfers the expansion of the marginal at time t in
+Lemma B.1 to absorbing diffusion.
+Lemma B.2. For the absorbing diffusion process q, for t ∈ [T ] and x ∈ X , we have
+
+pdata (projD (x))σtd(x,D) + O(σtd(x,D)+1 )
+if ∃x0 ∈ D : ∀h ∈ [H] : (xh ̸= m ⇒ xh = xh0 )
+qt (x) =
+0
+else
+as σt → 0.
+Note that we are in the first of the two cases if and only if x ∈ supp(qt ).
+Proof. For any x, we have
+X
+
+qt (x) =
+
+P[X0 = x0 ] · P[Xt = x|X0 = x0 ],
+
+x0 ∈D
+
+where P[X0 = x0 ] = pdata (x0 ) and, by definition of the forward process,
+P[Xt = x|X0 = x0 ] =
+
+H
+Y
+
+
+
+
+(1 − σt )1 xi = xi0 + σt 1 xi = m
+
+i=1
+
+=
+
+H
+Y
+
+
+
+
+(1 − σt )1 xi = xi0 + σt 1 xi = m
+
+i=1
+
+= (1 − σt )
+
+H−d(x,x0 )
+
+d(x,x0 )
+
+σt
+
+1 ∀i : xi ∈ {xi0 , m} .
+
+
+Hence rearranging the sum by the order d(x, x0 ) of σt ,
+X
+H−d(x,x0 ) d(x,x0 )
+qt (x) =
+pdata (x0 ) (1 − σt )
+σt
+x0 ∈D :
+∀h : xh ∈{xh
+0 ,m}
+
+
+
+
+
+
+=
+
+
+d=0 
+H
+X
+
+X
+
+x0 ∈D :
+∀h : xh ∈{xh
+0 ,m},
+d(x,x0 )=d
+
+
+
+
+H−d d
+pdata (x0 ) (1 − σt )
+σt
+
+
+
+19
+
+Now when σt → 0, we find that the lowest order non-vanishing term is of order
+d0 := min{d(x, x0 ) | x0 ∈ D, ∀h ∈ [H] : (xh = m ∨ xh = xh0 )}
+(
+|{h ∈ [H] : xh = m}| = d(x, D)
+if ∃x0 ∈ D : ∀i : (xh ̸= m ⇒ xh = xh0 )
+=
++∞
+else
+since any x0 ∈ D has no masked tokens. Hence qt (x) = 0 in the second of the above cases. Otherwise, in the
+first case, the lowest order term is
+
+
+X
+d(x,D)
+pdata (x0 ) σt
+x0 ∈D :
+d(x,x0 )=d(x,D)
+d(x,D)+1
+
+and all other terms are of order at least d(x, D) + 1 and thus contribute at most O(σt
+
+).
+
+Proof of Theorem 2.2.
+h
+Proof. For ease of notation, we set x := xt and z := xt−1 = (x−h
+t , y ). We have
+
+X
+
+h
+qt−1|t
+(y h |x) =
+
+X
+
+qt−1|t (y h |x) =
+
+y −h ∈[K]H−1
+
+y −h ∈[K]H−1 :
+∀i : y i =xi ∨xi =m
+
+qt−1 (y)
+qt|t−1 (x|y)
+qt (x)
+
+by the law of total probability and Bayes’ law. For the conditional term on the RHS we know that (since
+xht = m, y h ̸= m and ∀i ̸= h : y i = xi ∨ xi = m)
+H−1−d(x−h ,y −h )
+
+qt|t−1 (x|y) = (1 − βt )
+
+d(x−h ,y −h )
+
+βt
+
+· βt .
+
+Plugging this into the previous equation and rearranging by the order in terms of βt reveals
+X
+
+h
+qt−1|t
+(y h |x) =
+
+y −h ∈[K]H−1 :
+∀i : y i =xi ∨xi =m
+
+=
+
+H−1
+X
+d=0
+
+qt−1 (y)
+H−1−d(x−h ,y −h ) d(x−h ,y −h )+1
+· (1 − βt )
+βt
+qt (x)
+
+X
+y −h ∈[K]H−1 :
+∀i : y i =xi ∨xi =m,
+d(x−h ,y −h )=d
+
+qt−1 (y)
+H−1−d d+1
+· (1 − βt )
+βt .
+qt (x)
+
+|
+
+{z
+
+=:Cd
+
+(15)
+
+}
+
+(y)
+Consider each term in the sum in Equation (15). Invoking Lemma B.2, we can see that qt−1
+qt (x) = 0 if there is no
+x0 ∈ D such that ∀i : y i = m ∨ y i = xi0 (second case in Lemma B.2). Else (first case in Lemma B.2), we can
+(y)
+approximate the ratio qt−1
+qt (x) as
+d(y,D)
+
+qt−1 (y) pdata (projD (y))σt−1 (1 + O(σt−1 ))
+=
+d(x,D)
+qt (x)
+pdata (projD (x))σt
+(1 + O(σt ))
+
+d(y,D)
+pdata (projD (y)) d(y,D)−d(x,D)
+σt−1
+=
+σt
+·
+(1 + O(σt )) .
+pdata (projD (x))
+σt
+
+(16)
+
+We now consider the different terms Cd in the sum in Equation (15) by plugging in the ratio from Equation (16):
+Lowest order: d = 0. We have d(x−h , y −h ) = 0, so the sum in Equation (15) is only over y = (x−h , y h ).
+Case 1: d(y, D) = d(x, D) − 1
+Since x ∈ supp(qt ), this implies y ∈ supp(qt−1 ) (i.e. ∃x0 ∈ D : ∀i : (y i = m ∨ y i = xi0 )). Thus, the only term
+here is
+
+d(y,D)
+pdata (projD (y)) d(y,D)−d(x,D)
+σt−1
+H−1
+C0 =
+σt
+·
+(1 + O(σt )) (1 − βt )
+βt .
+pdata (projD (x))
+σt
+
+20
+
+→ 1 and 1 − βt → 1, hence
+By Assumption 2.1, we have σσt−1
+t
+ p
+
+Cd
+pdata (projD (y)) d(y,D)−d(x,D)
+data (projD (y)) −1
+→
+σ
++ O σ d(y,D)−d(x,D)+1 =
+σ + O (1)
+βt
+pdata (projD (x))
+pdata (projD (x))
+as T → ∞.
+Case 2: d(y, D) ≥ d(x, D) Note that since xh = m and all x ∈ D do not contain the mask token m, we must in
+fact have d(y, D) = d(x, D). Now since xh has been unmasked to y h but the distance to D does not decrease,
+this means that there is no x0 ∈ D such that ∀i : (y i = m ∨ y i = xi0 ). Hence qt−1 (y) = 0 and thus
+Cd
+= 0.
+βt
+Higher orders: d > 0. Note that by Equation (16)
+
+d(y,D)
+σt−1
+qt−1 (y) pdata (projD (y)) d(y,D)−d(x,D)
+(1 + O(σt ))
+≤
+σ
+·
+qt (x)
+pdata (projD (x)) t
+σt
+
+
+pdata (projD (y)) d(y,D)−d(x,D)
+→
+σ
++ O σ d(y,D)−d(x,D)+1
+pdata (projD (x))
+for the fixed σ as T → ∞ like in the d = 0 case. Hence, in this case,using that βtd → 0 for d > 1 and 1 − βt → 1,
+we have
+Cd
+=
+βt
+
+X
+y −h ∈[K]H−1 :
+∀i : y i =xi ∨xi =m,
+d(x−h ,y −h )=d
+
+qt−1 (y)
+H−1−d d
+· (1 − βt )
+βt → 0
+qt (x)
+
+Hence, we conclude that
+lim
+
+T →∞
+
+B.4
+
+h
+qt−1|t
+(y h |x)
+
+βt
+
+
+ pdata (projD (y)) σ −1 + O (1)
+= pdata (projD (x))
+
+0
+
+if d(y, D) = d(x, D) − 1
+
+,
+
+else.
+
+General Versions of Theorem 2.1 and Theorem 2.2
+
+We now prove generalizations of Theorem 2.1 and Theorem 2.2 including non-vanishing discretization errors,
+which is necessary to relate the error of the learned reversed transition to the separation without actually having
+to resort to the continuous time limit.
+For both uniform and absorbing diffusion, we make the following assumption, which is stricter that
+Assumption 2.1 but is still satisfied by the common noise schedules like the cosine or the “1/(T − t + 1)”-schedule.
+Assumption B.1 (Noise Schedule; Discrete Time). The noise schedule (σt )t∈[T ] induced by (βt )t∈[T ] is such
+that for any fixed σ ∈ (0, 1) and time step t = tσ (T ) := arg mins∈[T ] |σs − σ| (approximately) corresponding to
+this, we have
+
+σt − σt−1 = O T −1 ,
+βt = O(T −1 )
+as T → ∞.
+q
+
+Uniform diffusion. The only difference to Theorem 2.1 is that we do not argue about limT →∞ βt−1|t
+but
+t /K
+q
+directly about βt−1|t
+under
+the
+additional
+assumption
+that
+the
+order
+1/T
+of
+the
+discretization
+error
+is
+sufficiently
+t /K
+small (O(σ 2 )) so as to not influence the orders of the noise level.
+Theorem B.1 (Rate Separation (Uniform); Discrete Time). Let q be the law of the uniform diffusion process.
+h
+Let xt ∈ X and y h ∈ [K] \ {xht } and set xt−1 := (x−h
+t , y ). Consider any noise level σ < 1 and the corresponding
+
+21
+
+time step t = tσ (T ) = arg mins∈[T ] |σs − σ|. Under Assumption B.1, for a sufficiently fine-grained discretization
+1
+2
+T = O(σ ), we have
+ 
+σ −1 pdata (projD (xt−1 ))
+
+
++ O(1) if d(xt−1 , D) < d(xt , D),
+
+
+K
+pdata (projD (xt ))
+
+
+
+
+
+h
+qt−1|t
+(y h |xt )  pdata (projD (xt−1 ))
++ O(σ)
+if d(xt−1 , D) = d(xt , D),
+=
+
+pdata (projD (xt ))
+βt /K
+
+
+
+
+
+σp
+
+
+data (projD (xt−1 ))
+
++ O(σ 2 )
+if d(xt−1 , D) > d(xt , D),
+
+K
+pdata (projD (xt ))
+in terms of σ → 0.
+h
+Proof. For ease of notation, we set x := xt and z := xt−1 = (x−h
+t , y ). Following first part of the proof of
+Theorem 2.1, we have (see Equation (13))
+
+h
+qt−1|t
+(y h |x) =
+
+H−1
+X
+
+X
+
+
+H−1−d  d+1
+qt−1 (y)
+K −1
+βt
+· 1 − βt
+,
+qt (x)
+K
+K
+H−1
+
+(17)
+
+d=0 y −h ∈[K]
+d(x−h ,y −h )=d
+
+|
+
+{z
+
+}
+
+=:Cd
+
+where (see Equation (14))
+qt−1 (y) pdata (projD (y))  σt d(y,D)−d(x,D)
+·
+=
+qt (x)
+pdata (projD (x)) K
+
+
+
+σt−1
+σt
+
+d(y,D) 
+
+1+O
+
+ σ 
+t
+
+K
+
+(18)
+
+.
+
+We now consider the different terms Cd in the sum in Equation (17) by plugging in the ratio from Equation (18):
+Lowest order: d = 0. We have d(x−h , y −h ) = 0, so y = (x−h , y h ). Hence, the only term here is
+pdata (projD (y))  σt d(y,D)−d(x,D)
+C0 =
+·
+pdata (projD (x)) K
+
+
+
+σt−1
+σt
+
+d(y,D) 
+
+1+O
+
+ σ  
+t
+
+K
+
+K −1
+1 − βt
+K
+
+H−1 
+
+βt
+K
+
+
+.
+
+Now recall that we assumed T1 = O(σ 2 ). Thus by Assumption B.1, we have |σt − σ| ≤ max{|σt − σt−1 |, |σt −
+−1
+
+O(T )
+t−1
+−1 −1
+−1
+= 1 − σt −σ
+= 1+ = σ+O(T
+T ) and 1 − βt K−1
+),
+σt+1 |} = O(T −1 ), as well as σσt−1
+−1 ) = O(σ
+σt
+K = 1 + O(T
+t
+hence
+
+C0
+pdata (projD (y))  σ d(y,D)−d(x,D)
+1 + O(σ −1 T −1 )
+=
+βt /K pdata (projD (x)) K
+pdata (projD (y))  σ d(y,D)−d(x,D)
+=
+(1 + O(σ)) .
+pdata (projD (x)) K
+
+Higher orders: d > 0. In this case, we have
+Cd
+=
+βt /K
+
+X
+
+pdata (projD (y))  σt d(y,D)−d(x,D)
+·
+pdata (projD (x)) K
+H−1
+
+y −h ∈[K]
+d(x−h ,y −h )=d
+
+
+
+σt−1
+σt
+
+d(y,D) 
+H−1−d  d
+K −1
+βt
+· 1 − βt
+,
+K
+K
+
+−1
+Once more, 1 − βt K−1
+) and σt−1 /σt = 1 + O(σ −1 T −1 ) = 1 + O(σ) since we assumed T −1 = O(σ 2 ).
+K = 1 + O(T
+d
+−d
+Now (βt /K) = O((T K) ). Hence, the above simplifies to
+
+d !
+X
+pdata (projD (y))  σ d(y,D)−d(x,D)
+1
+Cd
+=
+·O
+(1 + O(σ))
+βt /K
+pdata (projD (x)) K
+TK
+−h
+H−1
+y ∈[K]
+d(x−h ,y −h )=d
+
+We consider each term separately and distinguish cases according to d(z, D) where z := (x−h , y h ). In each case
+we will make use of the fact that by the triangle inequality,
+d(z, D) = d((x−h , y h ), D) ≤ d((x−h , y h ), y) + d(y, D) = d(x−h , y −h ) + d(y, D) = d + d(y, D).
+
+22
+
+(19)
+
+Case 1: d(z, D) = d(x, D) − 1.
+Then by Equation (19), d(y, D) − d(x, D) = d(y, D) − d(z, D) − 1 ≥ −d − 1, and thus (σ/K)d(y,D)−d(x,D) ≤
+(σ/K)−(d+1) . Hence,
+Cd
+≤O(σ −(d+1) T −d K(1 + σ −1 T −1 )) ≤ O(σ 2d−d−1 (1 + σ))) ≤ O(1),
+βt /K
+since we assumed T1 = O(σ 2 ) and d ≥ 1.
+Case 2: d(z, D) = d(x, D).
+Then by Equation (19), d(y, D) − d(x, D) = d(y, D) − d(z, D) ≥ −d, and thus (σ/K)d(y,D)−d(x,D) ≤ (σ/K)−d .
+Hence,
+Cd
+≤O(σ −d T −d (1 + σ −1 T −1 )) ≤ O(σ 2d−d (1 + σ))) ≤ O(σ),
+βt /K
+since we assumed T1 = O(σ 2 ) and d ≥ 1.
+Case 3: d(z, D) = d(x, D) + 1.
+Then by Equation (19), d(y, D) − d(x, D) = d(y, D) − d(z, D) + 1 ≥ −d + 1, and thus (σ/K)d(y,D)−d(x,D) ≤
+(σ/K)−d+1 . Hence,
+Cd
+≤O(σ −d+1 T −d (1 + σ −1 T −1 )) ≤ O(σ 2d−d+1 (1 + σ))) ≤ O(σ 2 ),
+βt /K
+since we assumed T1 = O(σ 2 ) and d ≥ 1.
+PH
+h
+Hence, distinguishing these cases for the overall value qt−1|t
+(y h |x) = C0 + d=1 Cd and summing up yields, for
+z = (x−h , y h )
+ 
+σ −1 pdata (projD (z))
+
+
++ O(1) if d(z, D) = d(x, D) − 1,
+
+
+K
+pdata (projD (x))
+
+
+
+
+
+h
+qt−1|t
+(y h |x)  pdata (projD (z))
++ O(σ)
+if d(z, D) = d(x, D),
+=
+
+pdata (projD (x))
+βt /K
+
+
+
+
+
+σp
+
+
+data (projD (z))
+
++ O(σ 2 )
+if d(z, D) > d(x, D).
+
+K pdata (projD (x))
+
+The statement and proof for absorbing diffusion only differ slightly.
+
+Absorbing diffusion.
+
+Theorem B.2 (Rate Separation (Absorbing); Discrete Time). Let q be the law of the absorbing diffusion process.
+h
+Let xt ∈ supp(qt ) with xh = m and y h ∈ [K] and set xt−1 := (x−h
+t , y ). Consider any noise level σ < 1 and the
+corresponding time step t = tσ (T ) = arg mins∈[T ] |σs − σ|. Under Assumption B.1, for a sufficiently fine-grained
+discretization T1 = O(σ 2 ), we have
+h
+qt−1|t
+(y h |xt )
+
+βt
+
+
+p
+(projD (xt−1 ))
+
+σ −1 data
++ O(1)
+p
+data (projD (xt ))
+=
+
+
+O(σ)
+
+if d(xt−1 , D) < d(xt , D),
+if d(xt−1 , D) = d(xt , D),
+
+in terms of σ → 0.
+h
+Proof. For ease of notation, we set x := xt and z := xt−1 = (x−h
+t , y ). Following first part of the proof of
+Theorem 2.2, we have (see Equation (15))
+
+h
+qt−1|t
+(y h |x) =
+
+H−1
+X
+d=0
+
+X
+y −h ∈[K]H−1 :
+∀i : y i =xi ∨xi =m,
+d(x−h ,y −h )=d
+
+|
+
+qt−1 (y)
+H−1−d d+1
+· (1 − βt )
+βt .
+qt (x)
+
+{z
+
+=:Cd
+
+23
+
+}
+
+(20)
+
+where (see Equation (16))
+qt−1 (y) pdata (projD (y)) d(y,D)−d(x,D)
+=
+σ
+·
+qt (x)
+pdata (projD (x)) t
+
+
+
+σt−1
+σt
+
+d(y,D)
+
+(21)
+
+(1 + O(σt )) .
+
+if y ∈ supp(qt−1 ) and 0 otherwise.
+We now consider the different terms Cd in the sum in Equation (20) by plugging in the ratio from Equation (21):
+Lowest order: d = 0.
+We have d(x−h , y −h ) = 0, so the sum in Equation (15) is only over y = (x−h , y h ).
+Case 1: d(y, D) = d(x, D) − 1 Since x ∈ supp(qt ), this implies y ∈ supp(qt−1 ) (i.e. ∃x0 ∈ D : ∀i : (y i = m ∨ y i =
+xi0 )). Thus, the only term here is
+
+d(y,D)
+pdata (projD (y)) d(y,D)−d(x,D)
+σt−1
+H−1
+(1 + O(σt )) (1 − βt )
+βt .
+C0 =
+σt
+·
+pdata (projD (x))
+σt
+Now recall that we assumed T1 = O(σ 2 ). Thus by Assumption B.1, we have |σt − σ| ≤ max{|σt − σt−1 |, |σt −
+−1
+
+O(T )
+t−1
+−1 −1
+σt+1 |} = O(T −1 ), as well as σσt−1
+= 1 − σt −σ
+= 1 + σ+O(T
+T ) and 1 − βt = 1 + O(T −1 ), hence
+−1 ) = O(σ
+σt
+t
+
+
+C0
+pdata (projD (y)) d(y,D)−d(x,D)
+=
+σ
+1 + O(σ −1 T −1 )
+βt /K pdata (projD (x))
+pdata (projD (y)) d(y,D)−d(x,D)
+σ
+(1 + O(σ))
+=
+pdata (projD (x))
+pdata (projD (y)) −1
+σ + O(1).
+=
+pdata (projD (x))
+Case 2: d(y, D) ≥ d(x, D)
+Note that since xh = m and all x ∈ D do not contain the mask token m, we must in fact have d(y, D) = d(x, D).
+Now since xh has been unmasked to y h but the distance to D does not decrease, this means that there is no
+x0 ∈ D such that ∀i : (y i = m ∨ y i = xi0 ). Hence qt−1 (y) = 0 and thus
+Cd
+= 0.
+βt
+Higher orders: d > 0. In this case, we have
+Cd
+≤
+βt
+
+X
+y −h ∈[K]H−1 :
+∀i : y i =xi ∨xi =m,
+d(x−h ,y −h )=d
+
+pdata (projD (y)) d(y,D)−d(x,D)
+σ
+·
+pdata (projD (x)) t
+
+
+
+σt−1
+σt
+
+d(y,D)
+
+H−1−d
+
+· (1 − βt )
+
+βtd ,
+
+Once more, 1 − βt = 1 + O(T −1 ) and σt−1 /σt = 1 + O(σ −1 T −1 ) = 1 + O(σ) since we assumed T −1 = O(σ 2 ).
+Now βtd = O(T −d ). Hence, the above simplifies to
+Cd
+≤
+βt
+
+X
+y −h ∈[K]H−1 :
+∀i : y i =xi ∨xi =m,
+d(x−h ,y −h )=d
+
+pdata (projD (y)) d(y,D)−d(x,D)
+σ
+· O(T −d )(1 + O(σ))
+pdata (projD (x))
+
+We consider each term separately and distinguish cases according to d(z, D) where z := (x−h , y h ). In each case
+we will make use of the fact that by the triangle inequality,
+d(z, D) = d((x−h , y h ), D) ≤ d((x−h , y h ), y) + d(y, D) = d(x−h , y −h ) + d(y, D) = d + d(y, D).
+
+(22)
+
+Note that since y h ̸= m and xh = m, we can only have d(z, D) = d(x, D) − 1 or d(z, D) = d(x, D).
+Case 1: d(z, D) = d(x, D) − 1.
+Then by Equation (22), d(y, D) − d(x, D) = d(y, D) − d(z, D) − 1 ≥ −d − 1, and thus σ d(y,D)−d(x,D) ≤ σ −(d+1) .
+Hence,
+Cd
+≤O(σ −(d+1) T −d (1 + σ −1 T −1 )) ≤ O(σ 2d−d−1 (1 + σ))) ≤ O(1),
+βt
+24
+
+since we assumed T1 = O(σ 2 ) and d ≥ 1.
+Case 2: d(z, D) = d(x, D).
+Then by Equation (22), d(y, D) − d(x, D) = d(y, D) − d(z, D) ≥ −d, and thus σ d(y,D)−d(x,D) ≤ σ −d . Hence,
+Cd
+≤O(σ −d T −d (1 + σ −1 T −1 )) ≤ O(σ 2d−d (1 + σ))) ≤ O(σ),
+βt
+since we assumed T1 = O(σ 2 ) and d ≥ 1.
+h
+Hence, distinguishing these cases for the overall value qt−1|t
+(y h |x) = C0 +
+−h h
+z = (x , y )
+
+PH
+
+d=1 Cd and summing up yields, for
+
+
+p
+(projD (z))
+
+ −1 data
+h
+qt−1|t
+(y h |x) σ pdata (projD (x)) + O(1) if d(z, D) = d(x, D) − 1,
+=
+
+βt /K
+
+O(σ)
+if d(z, D) = d(x, D).
+
+C
+
+Further Details on the Synthetic Experiments
+
+C.1
+
+A simple regular language baseline
+
+We first describe the underlying synthetic data distribution. We consider a vocabulary of size K indexed by the
+natural numbers from 1 to K and sequences of length H. We randomly sample a string of this length by rolling
+out the following random walk: The first token X 1 is sampled uniformly at random from [K]. Next, for any
+1 ≤ h ≤ H − 1, given X h = xh we sample X h+1 according to an xh -dependent probability distribution as
+
+
+w.p. pup (xh )
+x h + 1
+xh+1 = xh
+w.p. pstay (xh )
+
+
+xh − 1
+w.p. pdown (xh )
+for xh ∈ {2, . . . , K − 1}, where
+
+ 
+
+pup (x)
+0.45 exp(1.0 · sin(0.61(x − 1) + 1.37))
+ pstay (x)  ∝  0.2 exp(1.0 · sin(0.37(x − 1) + 0.11)) 
+pdown (x)
+0.35 exp(1.0 · cos(0.53 · (x − 1) − 0.29)),
+simply meaning that the transitions vary in an oscillating way from the biased random walk (pup , pstay , pdown ) =
+(0.45, 0.2, 0.35). Whenever the above random walk would leave [K], we clamp it to 1 or K, respectively. Deciding
+whether a string is in the support of this distribution can trivially be done by checking the range of neighboring
+tokens for each token position. Computing the exact Hamming distance can be done via a simple and standard
+dynamic programming subroutine.
+
+C.2
+
+Further experimental details
+
+As for Figures 2 and 3, we consider learning the distribution of the above section with n = 100, 000 samples
+by training standard discrete denoising diffusion models [Austin et al., 2021]. We equip this model with a
+conventional bidirectional transformer architecture with 108, 256 trainable parameters (two layers, four heads,
+and feedforward dimension 64) and train for 50, 000 steps with a batch size of 512. As for the distribution,
+we vary sequence length H ∈ {32, 64} and vocabulary size K ∈ {32, 64}. On the model side, we modify the
+number of diffusion steps and consider T ∈ {H, 2H}. We use a “linear” noise schedule σt = t/T (corresponding
+to βt = (T − t + 1)−1 ) throughout. We use the AdamW optimizer with learning rate 0.0003 and set the hybrid
+loss coefficient in D3PM to 0.001. The validation set size is 1, 000 for all runs and all listed metrics. All runs are
+averaged across five independent training runs.
+
+C.3
+
+Support and frequency probes
+
+We report the additional support versus frequency results for the synthetic setup.
+
+25
+
+(a) Absorbing diffusion
+
+(b) Uniform diffusion
+
+Figure 5: Results for H = 32, K = 64, T = 32.
+
+(a) Absorbing diffusion
+
+(b) Uniform diffusion
+
+Figure 6: Results for H = 64, K = 32, T = 64.
+
+(a) Absorbing diffusion
+
+(b) Uniform diffusion
+
+Figure 7: Results for H = 64, K = 32, T = 128.
+
+C.4
+
+Modified Inference-Time Algorithms
+
+As motivated by our theory, we split the inference-time procedure into two phases:
+• Phase 1: Standard decoding up to a small noise level σ,
+• Phase 2: Modified sampling based on the derived rate separation.
+The role of the first phase is that of the standard sampler—it denoises the initial sample x0 ∼ punif , but only up
+until a certain point. Since our theory suggests that pht−1|t implicitly learns a classifier for the distance to the
+support D = supp(pdata ), we explicitly make use of this fact by emulating such a projection.
+Corollary 2.1 directly motivates the following algorithm, which assumes that there is a threshold separating the
+26
+
+direction, but the pdata -dependent coefficient in the expansion in Theorem 2.1 is not well-estimated. (We write
+the algorithms for the uniform case; in the absorbing case, the only difference is that we should replace K by 1).
+Algorithm 1 Threshold sampling
+ph
+
+Require: Initial distribution p̂σ , normalized s := βt−1|t
+(where t = tσ (T )), threshold τ
+t /K
+Sample X0 ∼ p̂σ .
+for t = 1, 2, . . . do
+Set Sproj := {(h, y h ) ∈ [H] × [K] | (σ/K)s(Xt )h,yh > τ }
+if Sproj ̸= ∅ then
+Sample (h, y h ) ∈ Sproj u.a.r.
+Xt+1 = (Xt−h , y h )
+else
+return Xt
+A simple variant that is more robust to the error assumption but produces samples with worse diversity is the
+following greedy algorithm.
+Algorithm 2 Hard-max sampling
+ph
+
+(where t = tσ (T )), threshold τ
+Require: Initial distribution p̂σ , effective score s := βt−1|t
+t /K
+Sample X0 ∼ p̂σ .
+for t = 1, 2, . . . do
+
+Sample (h, y h ) ∈ arg max (σ/K)s(Xt )h,yh
+if (σ/K)s(Xt )h,yh > τ then
+Xt+1 = (Xt−h , y h )
+else
+return Xt
+For all our experiments, we choose a noise level of σ = 0.1 and threshold of 0.05. We have also observed the
+same effects robustly across a range of other noise levels and thresholds for both uniform and masked diffusion,
+which we omit here for the sake of clarity of presentation.
+
+C.5
+
+Extended sampler comparison
+
+We provide extended details about the evaluation of masked and uniform diffusion with the modified samplers.
+Throughout, (a) and (b) measure the fraction of samples in the support and the average distance to the support
+of the samples across training checkpoints, respectively. In (c), we evaluate the final checkpoint with and without
+the modified samplers, and measure the fraction of their samples landing in the support. In (d), we directly
+compare the distance of these samples, displaying the fraction of samples in which the modified sampler wins
+(green), draws (gray), or loses against the standard sampler in terms of getting closer to the support in Hamming
+distance.
+
+27
+
+Masked diffusion
+
+Uniform diffusion
+
+(a)
+
+(b)
+
+(c)
+
+(d)
+
+Figure 8: Results for H = 32, K = 64, T = 64 (see Figure 3): (a) Fraction in support across training; (b)
+Distance to support across training; (c) Fraction in support (final checkpoint); (d) Win rate: Distance to support
+(final checkpoint)
+Masked diffusion
+
+Uniform diffusion
+
+(a)
+
+(b)
+
+(c)
+
+(d)
+
+Figure 9: Results for H = 32, K = 64, T = 32: (a) Fraction in support across training; (b) Distance to support
+across training; (c) Fraction in support (final checkpoint); (d) Win rate: Distance to support (final checkpoint)
+Masked diffusion
+
+Uniform diffusion
+
+(a)
+
+(b)
+
+(c)
+
+(d)
+
+Figure 10: Results for H = 64, K = 32, T = 64: (a) Fraction in support across training; (b) Distance to support
+across training; (c) Fraction in support (final checkpoint); (d) Win rate: Distance to support (final checkpoint)
+28
+
+Masked diffusion
+
+Uniform diffusion
+
+(a)
+
+(b)
+
+(c)
+
+(d)
+
+Figure 11: Results for H = 64, K = 32, T = 128: (a) Fraction in support across training; (b) Distance to
+support across training; (c) Fraction in support (final checkpoint); (d) Win rate: Distance to support (final
+checkpoint)
+
+C.6
+
+Computational resources
+
+All runs in this section were performed on a single NVIDIA H100 Tensor Core GPU with 96GB available GPU
+memory (which was never used to completion by our experiments). Each run and evaluation was performed in
+under one hour on one such machine. The total compute to reproduce the experiment is thus this, multiplied by
+the number of seeds (five) and the number of setups (eight in total). Any additional compute was spent on
+developing and testing these training runs.
+
+D
+
+Real-data masked-DLM probes on FineWeb
+
+This appendix makes the FineWeb experiment in Section 3.1 self-contained. The experiment asks whether
+the support–frequency separation predicted by our small-noise analysis is visible in a diffusion language model
+trained on ordinary web text.
+
+D.1
+
+Why the real-data probe is indirect
+
+In the synthetic experiments, the support D = supp(pdata ) is known: we can directly test whether a sample lies
+in D, estimate its distance to D, and identify local moves that decrease this distance. For web text, no such
+oracle exists. There is no tractable list of all valid strings.
+We therefore use a held-out one-token restoration proxy. From held-out FineWeb text, we collect local contexts
+c = (ℓ, r) and the set of center tokens that occur between ℓ and r. For each context, this gives an empirical
+candidate set Cc . A token in Cc is not guaranteed to be the full linguistic support for the context, but it is a
+concrete support-like object measured from held-out data. The real-data question is whether the model first
+learns to separate Cc from non-candidates, and only later learns the empirical frequency ordering inside Cc .
+For instance, suppose the local context is the [MASK] of. We scan held-out FineWeb and count every center
+token that appears between the left token the and the right token of. If the held-out text contains the end
+of, then end is an empirical candidate for this context. A non-candidate is a token that appears elsewhere in
+the same context bank but was not observed between the and of. The support probe asks whether the model
+scores attested fillers above such slot-specific non-candidates. The frequency probe asks a different question:
+among attested fillers such as end, rest, and state, does the model rank the more frequent fillers above the
+rarer ones? The implementation uses GPT-2 tokens rather than word-level strings, but the logic is exactly this
+slot-filling comparison.
+
+D.2
+
+Model and training recipe
+
+We train a masked diffusion language model on FineWeb. The model belongs to the absorbing-mask, cleantoken-prediction family reviewed in Section A.
+
+29
+
+The model uses the GPT-2 tokenizer vocabulary of size K = 50,257 and appends one absorbing mask token. The
+context length is H = 1024. The denoiser is a DDiT transformer with 12 layers, 12 attention heads, hidden width
+768, RoPE position embeddings, AdaLN conditioning layers with conditioning dimension 128, dropout 0.1, no
+time conditioning, and untied input/output embeddings. The resulting model has 169.6M trainable parameters,
+of which 131.0M are non-embedding parameters. In the pseudocode below we keep σ in the notation to identify
+the standard MDLM mask probability, but this particular network’s logits depend only on the corrupted token
+sequence.
+Algorithm 3 FineWeb masked-DLM training update
+Require: Clean token batch x ∈ [K]B×H , mask token m, noise floor εnoise = 10−6
+1: Draw ui ∈ [0, 1] and set ti = εnoise + (1 − εnoise )ui
+2: Set mask probability σi = (1 − εnoise )ti and keep probability αi = 1 − σi
+3: Form x̃ by replacing each token xh
+i by m independently with probability σi
+4: Compute logits nnθ (x̃) and clean-token probabilities n
+c
+nθ,h (· | x̃i ) for all positions h
+5: Minimize the token-mean SUBS loss
+
+1 − εnoise 
+1 X
+1{x̃hi = m}
+− log nc
+nθ,h (xhi | x̃i ) .
+BH
+σi
+i,h
+
+6: Apply one AdamW step with learning rate 3 · 10−4 , betas (0.9, 0.999), and εAdam = 10−8
+
+FineWeb training runs use 8 H100 80GB GPUs with a total batch size of 409,600 tokens (50 sequences of length
+1024 per GPU). Each run (170M parameters, 354M tokens) takes about 4 minutes of training time (∼7 minutes
+wall-clock) per seed. Probe jobs are run separately on a single GPU and take about 1h44 in total.
+Note that the support and frequency probes in Figure 1 do not depend on a sampler choice: they score one-token
+masked contexts with the clean-token predictor described in Section A. However, we had to choose a sampler to
+check the sampling capabilities of the trained models, as reported in Section D.3. The sampler chosen for this
+auxiliary diagnostic will be detailed then.
+For reference, we use the cached GPT-2-token shard stream from kjj0/fineweb10B-gpt2. This is under MIT
+license, while the underlying text remains FineWeb and is covered by the Open Data Commons Attribution
+License (ODC-By) v1.0 and is also subject to the CommonCrawl terms of use.
+
+D.3
+
+Training loss curves and samples
+
+Figure 12 shows the denoising loss logged during the FineWeb masked-diffusion runs used in Figure 1. Each run
+logs a stochastic training loss at every optimizer step. To make the trend readable, we smooth each seed with a
+trailing 25-step average, meaning that each plotted training point averages the current logged loss with the
+previous 24 logged losses when available, and then we average the resulting traces across seeds on the shared
+training window. They show a smooth optimization trajectory over the 0.354B-token window used in Figure 1.
+Diamonds mark the validation evaluations at the initial and final steps.
+
+30
+
+logged training objective
+
+11
+
+training loss (25-step moving avg.)
+validation loss
+
+10
+9
+8
+7
+6
+5
+
+0
+
+50
+
+100
+150
+200
+250
+Training tokens processed (millions)
+
+300
+
+350
+
+Figure 12: Logged denoising losses for the FineWeb masked-diffusion runs. The training line is the seed mean
+after a trailing 25-step moving average. Diamonds mark the validation evaluations available in the logs.
+We also extend training to 3.93B-token for one of the seeds to give an illustrative example of how losses
+continue to evolve past the window used in Figure 1. For this extended run, we also logged validation every 120
+optimization steps. This gives a denser single-seed view of the same quantity over the longer trajectory, see
+Figure 13.
+
+11
+
+training loss (25-step moving avg.)
+validation loss
+
+logged training objective
+
+10
+9
+8
+7
+6
+5
+4
+0
+
+500
+
+1000 1500 2000 2500 3000
+Training tokens processed (millions)
+
+3500
+
+4000
+
+Figure 13: Logged denoising losses for the 3.93B-token training run. The training curve uses the same trailing
+25-step moving average as Figure 12; diamonds mark the validation evaluations from that continuation.
+We also sampled at different stages during the extended run on 3.9B tokens. The sampler (Algorithm 4) is basic
+ancestral sampling, as per Eq. 7 in Sahoo et al. [2024], specialized to the log-linear mask schedule.
+
+31
+
+Algorithm 4 Default absorbing-mask ancestral sampler
+Require: Number of reverse steps T , sampling endpoint εsample = 10−5 , target length H
+1: Initialize x as the all-mask sequence of length H
+2: for t = 0, . . . , T − 1 do
+3:
+Set mask probabilities σt = 1 − t(1 − εsample )/T and σs = σt − (1 − εsample )/T
+4:
+Evaluate nc
+nθ,h (· | x) for all positions h; positions already unmasked are forced to keep their current
+token
+5:
+for each still-masked position h do
+6:
+Sample from the unnormalized distribution with mass (σt − σs n
+)c
+nθ,h (a | x) on each vocabulary token
+a ∈ [K]
+7:
+Assign mass σs to staying masked
+8: Fill any remaining mask at position h by arg maxa∈[K] n
+c
+nθ,h (a | x)
+While strong generation quality is not expected—given the model’s small size (under 200M parameters vs.
+billions for models like LlaDA [Nie et al., 2025]) and limited training data (a few billion tokens vs. trillions
+for LlaDA)—our goal is simply to assess qualitative improvements over training. We observe that samples do
+improve over time and report representative examples below.
+At 4.9M tokens, outputs are mostly token soup. By the support peak at 265M tokens and the frequency peaks
+at 334M and 452M tokens, the model can already produce short spans with recognizable local syntax or
+domain templates, but many generations still collapse into repetitions, malformed entities, or abrupt topic shifts.
+Extending the run to 3.93B tokens, some samples start sustaining a longer topic for several sentences, yet the
+outputs remain clearly below high-quality web text.
+Illustrative samples. 4.9M tokens.
+
+best) arise classification companies him community first...
+mechanism game P weuner didnall Amenweb years Justice emailf willing childen active run designedty!
+York your options bit Gods allSized Matthew alerts’ institutions.
+
+265.4M
+
+tokens (support peak).
+The Pulitzer award was the award for sponsoring Workstanding
+Department of Kids Walk for a free attendance performed in one of the upcoming family time. She
+currently previously include the Basketball Line Scholarship and the National Theater Heritage Center
+of Year’s members of The International Park.
+
+334.2M tokens (pairwise-frequency peak).
+
+A reputable or company cannot claim protection in the
+neighbourhood that give your loan to a real estate. Yes, you will currently re-dating a reasonable
+e-gor claim.
+
+452.2M tokens (top-1-frequency peak).
+
+To locate that language corresponds very very quickly, so
+it is difficult to accomplish effective representations. In fact, the analogy is simplified so allows
+the language in the subject.
+
+3.93B tokens.
+
+As a freelance writing editor, it have been important to consider precisely what it
+may be if you’re working on writing for a New York agency. You usually need someone as you might to
+manage this project in place and work to work with someone who will ultimately help your clients.
+
+D.4
+
+How one-token scores are read
+
+The notation follows Section A. The denoiser produces one logit for each vocabulary token at each position.
+After a softmax, these logits define the clean-token predictor
+nc
+nθ,h (a | x̃),
+where x̃ is the corrupted sequence given to the model, h is the queried position, and a ∈ [K] is a candidate
+clean token. In the real-data model used here, the network is not explicitly time-conditioned, so we suppress the
+time argument that appears in the more general notation n
+cnθ,h (a | xt , t).
+For a one-token context c = (ℓ, r), we form the corrupted sequence
+x̃(c) = (ℓ, [MASK], r)
+and read the score at the masked center position hc :
+sθ (a | c) = log n
+c
+nθ,hc (a | x̃(c) )
+for each possible center token a. Equivalently, one may use the raw logits, since softmax and logarithm preserve
+the ranking. Candidates and negatives for the same context are always compared using the same corrupted
+input x̃(c) , so all probe metrics depend only on the relative denoiser scores of alternative fillers for that slot.
+32
+
+D.5
+
+Context bank
+
+The held-out context bank is built from FineWeb validation token shards. We use one left token and one right
+token around the center token,
+c = (xh−1 , xh+1 ).
+We keep contexts with at least 8 observed center-token occurrences, evaluate up to 8192 contexts, and cap each
+empirical candidate set at 32 tokens. The cap keeps evaluation tractable while retaining the repeated-context
+structure needed to estimate empirical within-context frequencies.
+In the context bank used for the FineWeb figures, the median context has 22 observed center-token occurrences
+and 12 distinct observed center tokens. The mean context has 54 observed occurrences and 23 distinct observed
+center tokens. Because candidate sets are capped at 32 tokens, extremely broad contexts are truncated to their
+most frequent fillers; this cap retains 96.7% of the empirical center-token mass on average and 100% at the
+median context.
+
+D.6
+
+Support probe
+
+For each context c, let Cc be its empirical candidate set and let Nc be a set of non-candidate negatives. A
+non-candidate is not claimed to be ungrammatical in English. It is simply a token that was not observed as
+a center filler for this particular held-out context. The support probe is the candidate-vs-negative pairwise
+accuracy
+S(θ) =
+
+X X
+1 X
+1
+1 {sθ (a | c) > sθ (b | c)} .
+|C|
+|Cc ||Nc |
+c∈C
+
+(23)
+
+a∈Cc b∈Nc
+
+The primary version uses 128 bank frequency-matched negatives per context. The matching is by global token
+frequency in the held-out context bank, not by syntax or semantics. Concretely, define
+X
+g(a) =
+nc (a),
+c∈C
+
+the total number of times token a appears as an empirical center candidate anywhere in the context bank. For a
+context c, we select negatives b ∈
+/ Cc from the same context bank with log(1+g(b)) close to the log(1+g(a)) values
+of the positive candidates a ∈ Cc . The logarithm is intentional: context-bank token counts are heavy-tailed, and
+matching in log-count space matches candidates and negatives by frequency scale rather than by raw absolute
+count. In words, if a positive filler is a common token in the context bank, its negative competitor is also chosen
+to be common; if the positive is rare, its negative competitor is chosen to be rare. This prevents the model from
+passing the support probe by simply assigning high scores to globally frequent words. We also test other types
+of negative examples, such as random ones and very frequent tokens from the whole bank. The support signal
+appears at the same stage under all choices, see Figure 14. We therefore use frequency-matched negatives in the
+main text, as a balanced choice: they are neither too hard (like separating against the most frequent negative
+tokens) nor too easy (like separating against random negative tokens).
+
+33
+
+Support probe under negative controls
+
+Candidate > negative accuracy
+
+1.0
+0.9
+0.8
+0.7
+0.6
+0.5
+
+chance
+Uniform negatives
+Bank-unigram negatives
+Bank-top negatives
+Freq-matched negatives
+
+0.4
+0.3
+0.2
+
+0
+
+50
+
+100
+150
+200
+250
+Training tokens processed (millions)
+
+300
+
+350
+
+Figure 14: Support probe under different choices of non-candidate negatives. Uniform negatives are easiest;
+negatives drawn from frequent tokens in the context bank are harder; frequency-matched negatives are the
+primary curve used in the main text because they compare candidates against non-candidates with similar
+global frequency. The support signal rises at the same time under all choices.
+
+D.7
+
+Frequency probes
+
+The frequency probes are evaluated only inside the empirical candidate set Cc . Returning to the example above,
+after we know that end, rest, and state are attested fillers for the [MASK] of, the frequency probes ignore all
+non-candidates and ask whether the model orders those attested fillers according to their held-out counts. Let
+nc (a) be the held-out count of candidate a in context c. The pairwise frequency probe is
+Fpair (θ) =
+
+1 X 1
+|C|
+|Pc |
+c∈C
+
+1 {sθ (a | c) > sθ (b | c)} , Pc = {(a, b) : nc (a) > nc (b)}.
+
+X
+
+(24)
+
+(a,b)∈Pc
+
+The top-1 frequency probe asks whether the highest-scored candidate is the empirical mode:
+
+
+1 X
+Ftop1 (θ) =
+1 arg max sθ (a | c) = arg max nc (a) .
+a∈Cc
+a∈Cc
+|C|
+
+(25)
+
+c∈C
+
+Thus the support probe asks whether the model has localized the right set of plausible center tokens, while the
+frequency probes ask whether it has learned their relative empirical probabilities.
+
+D.8
+
+Transition criterion
+
+For a trajectory metric Mt , we report the first checkpoint reaching a fixed fraction of its peak gain:
+τq (M ) = min{t : Mt ≥ M0 + q(max
+Mt′ − M0 )},
+′
+t
+
+q = 0.9.
+
+(26)
+
+This criterion compares the onset of support localization and frequency sharpening without requiring either
+curve to saturate at exactly one.
+For the main learning-rate schedule, averaged over three independent seeds, the frequency-matched support
+metric reaches τ0.9 at 116.3 ± 5.7M tokens, while top-1 and pairwise frequency reach it at 234.3 ± 22.2M and
+247.4 ± 7.5M tokens. The seed-wise ranges are 113.0–122.9M, 211.4–255.6M, and 240.8–255.6M, respectively.
+The absolute token counts are specific to this model, data window, context bank, and transition criterion. Their
+role is to compare support and frequency under matched conditions.
+
+D.9
+
+Generalization and memorization diagnostic
+
+Several recent works study whether diffusion models generalize or memorize training samples. In particular,
+Bonnaire et al. [2025] identify two training timescales in continuous diffusion models: an early time at which
+high-quality samples appear, and a later time at which memorization can emerge. Our real-DLM experiment
+34
+
+chance
+
+0
+
+100
+200
+300
+Training tokens (millions)
+
+0.50
+0.45
+0.40
+0.35
+0.30
+0.25
+0.20
+0.15
+0.10
+0.05
+
+Top-1 frequency accuracy
+
+chance
+
+0
+
+100
+200
+300
+Training tokens (millions)
+
+More frequent candidate ranked higher
+
+Support accuracy
+Most frequent candidate chosen
+
+Candidate > matched negative
+
+0.90
+0.85
+0.80
+0.75
+0.70
+0.65
+0.60
+0.55
+0.50
+0.45
+
+Pairwise frequency accuracy
+
+0.80
+0.75
+0.70
+0.65
+0.60
+0.55
+
+chance
+
+0.50
+0.45
+
+0
+
+100
+200
+300
+Training tokens (millions)
+
+Figure 15: Raw metric levels for the FineWeb masked-DLM probes. The support probe rises from 0.624 to a
+peak of 0.873 candidate-vs-negative accuracy, with chance at 0.5. Top-1 frequency recovery rises from 0.362 to
+0.464, compared with a random-candidate baseline of 0.115. Pairwise frequency recovery rises from 0.695 to
+0.756, with chance at 0.5. Dotted vertical lines mark the 90% peak-gain transition times.
+targets this earlier generalization window. Within that window, we identify a substructure: support localization
+and within-support frequency matching can be temporally decoupled.
+To see that, we include here a train/validation diagnostic to locate the observed support–frequency separation
+relative to train-specific memorization.
+For each checkpoint, we evaluate the same clean-token predictor on fixed train and validation windows using
+fixed masking levels. Let x be a clean token window, let x̃ρ be the same window after masking a fraction
+approximately ρ of positions, and let Mρ be the masked positions. We compute the masked-token denoising
+cross-entropy
+1 X
+Lρ (θ; x) =
+− log nc
+nθ,h (xh | x̃ρ ).
+|Mρ |
+h∈Mρ
+
+This is the clean-token prediction loss family used by the masked-DLM objective, evaluated at fixed masking
+levels. We use three masking levels, masking approximately 15%, 50%, or almost all tokens in each window. For
+a masking level ρ, we track
+(27)
+
+Gρ (t) = Lval,ρ (t) − Ltrain,ρ (t).
+
+A growing positive gap would indicate train-specific memorization. In the early-token window used for the
+support and frequency probes, both train and validation losses improve while the gap remains small. We do
+not see the widening positive train advantage expected from train-specific memorization in the window where
+support and frequency separate. See Figure 16 for this gap, and Figure 17 for the corresponding absolute train
+and validation masked-token denoising cross-entropies, averaged over the three seeds.
+Train/val gap, mask~15%
+
+Train/val gap, mask~50%
+0.06
+
+0.06
+0.04
+0.02
+0.00
+0.02
+0.04
+0
+
+100
+200
+300
+Training tokens processed (millions)
+
+Train/val gap, mask~100%
+
+Main schedule
+384-step warmup
+
+0.04
+0.02
+0.00
+0.02
+
+Main schedule
+384-step warmup
+
+0.005
+val denoising CE - train
+
+Main schedule
+384-step warmup
+val denoising CE - train
+
+val denoising CE - train
+
+0.08
+
+0.000
+0.005
+0.010
+0.015
+0.020
+0.025
+
+0
+
+100
+200
+300
+Training tokens processed (millions)
+
+0.030
+
+0
+
+100
+200
+300
+Training tokens processed (millions)
+
+Figure 16: Train/validation diagnostic for the FineWeb masked-DLM trajectory. In the support–frequency
+transition window, train and validation masked-token denoising losses improve together and the validationminus-train gap remains small across masking levels.
+
+35
+
+8
+7
+6
+5
+4
+
+Denoising CE, mask~50%
+
+8.5
+
+train
+validation
+
+8.0
+7.5
+7.0
+6.5
+6.0
+5.5
+
+Denoising CE, mask~100%
+masked-token cross-entropy
+
+train
+validation
+
+masked-token cross-entropy
+
+masked-token cross-entropy
+
+Denoising CE, mask~15%
+
+5.0
+0
+
+50 100 150 200 250 300 350
+Training tokens processed (millions)
+
+0
+
+50 100 150 200 250 300 350
+Training tokens processed (millions)
+
+8.4
+8.3
+8.2
+8.1
+8.0
+7.9
+7.8
+7.7
+7.6
+
+train
+validation
+
+0
+
+50 100 150 200 250 300 350
+Training tokens processed (millions)
+
+Figure 17: Absolute train and validation masked-token denoising cross-entropies for the FineWeb masked-DLM
+trajectory. Curves are averages over the three seeds at three masking levels.
+
+D.10
+
+Learning-rate schedule robustness
+
+Because these transitions occur early in training, we check that the conclusion is not tied to a single learning-rate
+schedule. We repeat the probe suite with the same data, context bank, model, and token window, but insert a
+384-step learning-rate warmup. The support transition moves later under this schedule, while the frequency
+transitions do not move by the same amount. In this single-seed control, the frequency-matched support
+transition occurs at 186.8M tokens, top-1 mode recovery at 191.7M tokens, and pairwise frequency ranking
+at 255.6M tokens. Thus the exact margin between support and top-1 frequency is schedule-sensitive, but the
+ordering is not reversed and the pairwise frequency ranking remains later.
+Frequency: top-1
+empirical mode recovered
+Main schedule
+384-step warmup
+
+1.0
+
+0.8
+
+384-step warmup
+90% peak
+187M tokens
+
+0.6
+0.4
+
+Main schedule
+90% peak
+116M tokens
+
+0.2
+Main schedule
+384-step warmup
+
+0.0
+0
+
+Fraction of per-seed peak gain
+
+Fraction of per-seed peak gain
+
+1.0
+
+50 100 150 200 250 300 350
+Training tokens processed (millions)
+
+0.8
+
+0.4
+
+Main schedule
+384-step warmup
+
+1.0
+384-step warmup
+90% peak
+192M tokens
+
+0.6
+
+Frequency: pairwise ranking
+more frequent ranked higher
+
+Main schedule
+90% peak
+234M tokens
+
+0.2
+0.0
+
+Fraction of per-seed peak gain
+
+Support
+candidate > matched negative
+
+0.8
+
+384-step warmup
+90% peak
+256M tokens
+
+0.6
+0.4
+
+Main schedule
+90% peak
+247M tokens
+
+0.2
+0.0
+
+0
+
+50 100 150 200 250 300 350
+Training tokens processed (millions)
+
+0
+
+50 100 150 200 250 300 350
+Training tokens processed (millions)
+
+Figure 18: Learning-rate schedule robustness. Labeled dotted lines show the 90% peak-gain transition for each
+curve. Adding a 384-step learning-rate warmup delays the support transition and brings the top-1 frequency
+transition close to it, while pairwise frequency ranking remains later.
+
+D.11
+
+Synthetic counterpart
+
+As a check on the interpretation of the probes used on FineWeb, we also run the same experiment in a synthetic
+setting where the true distribution pdata is known. In this setting, direct versions of the probes considered
+before are available, so we can check whether the indirect versions used on FineWeb track their exact oracle
+counterpart in this synthetic case. Figure 19 shows that they do. We now detail the setup below.
+
+36
+
+accuracy
+
+Synthetic counterpart: baseline n/L=32, T/L=2
+baseline
+n/L=32, T/L=2
+
+1.00
+0.75
+0.50
+
+n/L=16, T/L=2
+
+n/L=64, T/L=2
+
+n/L=32, T/L=1
+
+n/L=32, T/L=3
+
+indirect support
+indirect frequency
+direct support
+direct frequency
+
+0
+
+5000 10000 15000
+step
+
+0
+
+5000 10000 15000
+step
+
+0
+
+5000 10000 15000
+step
+
+0
+
+5000 10000 15000
+step
+
+0
+
+5000 10000 15000
+step
+
+Figure 19: Synthetic counterpart to the FineWeb probes in Equations (23) and (24). Each panel uses
+length-64 sequences over 32 symbols and changes either the number of training sequences relative to sequence
+length (n/L) or the diffusion horizon relative to sequence length (T /L). Solid curves use held-out empirical
+context counts, as in FineWeb, dashed curves use the exact random-walk oracle and are almost everywhere
+coinciding with the indirect versions.
+Instead of defining candidate center tokens by held-out counts as in Equation (23), we define the support probe
+from the exact conditional support {a : p(a | ℓ, r) > 0}, and instead of ranking candidates by empirical held-out
+frequencies as in Equation (24), we rank them by the exact conditional probabilities p(a | ℓ, r).
+For a local context c = (ℓ, r), let
+P (a | ℓ)P (r | a)
+,
+qc (a) := pdata (X h = a | X h−1 = ℓ, X h+1 = r) = P
+b P (b | ℓ)P (r | b)
+
+(28)
+
+where P (· | ·) is the known random-walk transition matrix. Let Cc⋆ = {a : qc (a) > 0} be the exact candidate set,
+and let Nc⋆ be the frequency-matched non-candidate set obtained by the same global-frequency matching rule as
+in the FineWeb support probe, but excluding Cc⋆ . We use the comparison (with 1/2 in case of tie)
+ψθc (a, b) = 1 {sθ (a | c) > sθ (b | c)} +
+
+1
+1 {sθ (a | c) = sθ (b | c)} .
+2
+
+The direct support probe computed here is
+Sdirect (θ) =
+
+X X
+1 X
+1
+ψθc (a, b).
+⋆
+⋆
+|C|
+|Cc ||Nc |
+⋆
+⋆
+c∈C
+
+(29)
+
+a∈Cc b∈Nc
+
+The plotted direct frequency probe is the pairwise ranking accuracy
+Fdirect (θ) =
+
+1 X 1
+|C|
+|Pc⋆ |
+c∈C
+
+X
+
+ψθc (a, b),
+
+Pc⋆ = {(a, b) ∈ Cc⋆ × Cc⋆ : qc (a) > qc (b)}.
+
+(30)
+
+(a,b)∈Pc⋆
+
+Figure 19 shows the mean ± one standard deviation over seeds. The indirect probes based on held-out counts
+and the direct oracle probes have the same qualitative behavior. For the support metric, they coincide on these
+runs. For the pairwise frequency metric, their mean absolute difference across checkpoints is about 0.02 in
+accuracy. Support saturates early, and frequency ranking improves later and remains noisier. In this synthetic
+case the support probe is particularly easy and saturates much earlier than frequency.
+This synthetic result is only a sanity check in a synthetic case: it shows that, in a case where the true distribution
+is known, the held-out-count probes do track the exact support and frequency versions of the metrics in
+Equations (23) and (24).
+The data are sequences of length H = 64 over the vocabulary {0, . . . , K − 1} with K = 32. The first token is
+uniform. If the current token is v, the next token is drawn from the three-token set {v − 1, v, v + 1}, clipped
+at the vocabulary boundaries. The baseline transition probabilities favor upward moves: p(v + 1 | v) = 0.45,
+p(v | v) = 0.35, and p(v − 1 | v) = 0.20, with a deterministic token-dependent renormalization that changes
+the probabilities across positions while leaving the three-token support unchanged. The baseline setting uses
+n = 2048 training sequences (n/H = 32) and diffusion horizon T = 128 (T /H = 2). We also evaluate n/H = 16
+and n/H = 64 at fixed T /H = 2, and T /H = 1 and T /H = 3 at fixed n/H = 32. Lower n/H means fewer
+distinct training sequences under the same optimizer-step budget; changing T /H changes the number of discrete
+mask-noise levels.
+
+37
+
+

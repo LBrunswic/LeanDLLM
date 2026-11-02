@@ -1,0 +1,2032 @@
+Scaling Beyond Masked Diffusion Language Models
+
+Subham Sekhar Sahoo 1 2 Jean-Marie Lemercier † 1 Zhihan Yang † 3 Justin Deschenaux † 4 Jingyu Liu 5 1
+John Thickstun 3 Ante Jukić 1
+
+Abstract
+
+arXiv:2602.15014v1 [cs.LG] 16 Feb 2026
+
+Diffusion language models are a promising
+alternative to autoregressive models due to their
+potential for faster generation. Among discrete
+diffusion approaches, Masked diffusion currently
+dominates, largely driven by strong perplexity on
+language modeling benchmarks. In this work, we
+present the first scaling law study of uniform-state
+and interpolating discrete diffusion methods. We
+also show that Masked diffusion models can be
+made approximately 12% more FLOPs-efficient
+when trained with a simple cross-entropy objective. We find that perplexity is informative within
+a diffusion family but can be misleading across
+families, where models with worse likelihood
+scaling may be preferable due to faster and more
+practical sampling, as reflected by the speedquality Pareto frontier. These results challenge
+the view that Masked diffusion is categorically
+the future of diffusion language modeling and
+that perplexity alone suffices for cross-algorithm
+comparison. Scaling all methods to 1.7B parameters, we show that uniform-state diffusion remains
+competitive on likelihood-based benchmarks and
+outperforms autoregressive and Masked diffusion
+models on GSM8K, despite worse validation perplexity. We provide the code, model checkpoints,
+and video tutorials on the project page:
+https://s-sahoo.com/scaling-dllms
+
+Figure 1. Speed-Quality Pareto Frontier. We report the highest
+throughput achieved by compute-optimal models across a range of
+training FLOPs budgets. AR produces the highest-quality samples
+but is slow. Sample diversity (measured by entropy) remains
+broadly similar across algorithms, with Duo exhibiting slightly
+reduced diversity; see Fig. 5. Duo dominates in the throughput
+ranges [200, 400] ∪ [600, ∞], while Eso-LM dominates in the
+range [400, 600].
+
+ing and evaluation ecosystem. Recently, diffusion language
+models have emerged as credible alternatives for standard
+generation tasks (Song et al., 2025; Labs et al., 2025). Crucially, unlike AR models that decode strictly left-to-right,
+diffusion models generate by iteratively refining an entire sequence in parallel, which supports a favorable speed-quality
+trade-off and can enable faster decoding than token-by-token
+generation. In particular, discrete diffusion models, especially Masked Diffusion Language Models (MDLM)Unlike
+block diffusion, have closed much of the perplexity gap to
+AR models at small scales (Sahoo et al., 2024a; Shi et al.,
+2025; Ou et al., 2025; Arriola et al., 2025). At larger scales,
+e.g., 8B parameters, MDLM can match strong AR baselines on challenging math and science datasets, while also
+mitigating AR-specific failure modes such as the reversal
+curse (Nie et al., 2025b). Overall, these findings position
+diffusion models as a distinct and competitive paradigm, offering complementary advantages over AR models, particularly parallel decoding and flexible inference-time compute.
+
+1. Introduction
+Autoregressive (AR) language models have long dominated
+text generation due to strong likelihoods and a mature train†
+1
+Joint second authors
+NVIDIA, Santa Clara, USA
+Department of Computer Science, Cornell Tech, NYC, USA
+3
+Department of Computer Science, Cornell University, Ithaca,
+USA 4 School of Computer and Communication Sciences, EPFL
+Lausanne, Switzerland 5 Department of Computer Science, University of Chicago, Illinois. Correspondence to: Subham Sekhar
+Sahoo <ssahoo@cs.cornell.edu>.
+2
+
+Diffusion-based large language models (d-LLMs) are typically optimized and compared using likelihood-based metrics such as validation perplexity. This is natural: perplexity
+
+Preprint. February 17, 2026.
+
+1
+
+Scaling Beyond Masked Diffusion Language Models
+AR
+
+3.4
+
+2.8
+
+3.3
+
+6e18
+1e19
+3e19
+6e19
+1e20
+
+2.9
+M
+
+2.8
+19
+
+M
+19
+
+6M
+
+2.4
+
+6e18
+1e19
+3e19
+6e19
+1e20
+
+3.0
+
+6M
+
+2.5
+
+3.1
+
+Non-embedding Params
+(a) AR
+Duo
+
+(b) MDLM w/ low var. training objective (8)
+Eso-LM
+
+3.7
+
+3.5
+
+3.6
+
+3.4
+
+3.5
+
+Validation Loss
+
+3.6
+
+3.3
+6e18
+1e19
+3e19
+6e19
+1e20
+19
+M
+
+6M
+
+3.0
+
+6e18
+1e19
+3e19
+6e19
+1e20
+
+3.2
+3.1
+3.0
+
+34
+M
+48
+M
+66
+M
+85
+M
+11
+3
+14 M
+172M
+200M
+236M
+1M
+33
+6M
+47
+2M
+66
+6M
+94
+4
+12 M
+1433M
+76
+M
+21
+21
+M
+
+3.1
+
+3.3
+
+6M
+
+3.2
+
+3.4
+
+Non-embedding Params
+
+19
+M
+
+3.7
+
+Validation Loss
+
+Non-embedding Params
+
+34
+M
+48
+M
+66
+M
+85
+M
+11
+3
+14 M
+172M
+200M
+236M
+261M
+38
+3032MM
+6M
+47
+572M
+661M
+6
+83 M
+941M
+4
+12 M
+1433M
+76
+M
+21
+21
+M
+
+2.6
+
+3.2
+
+34
+M
+48
+M
+66
+M
+85
+M
+11
+3
+14 M
+172M
+200M
+236M
+261M
+38
+3032MM
+6M
+47
+2M
+66
+6
+83 M
+941M
+4
+12 M
+1433M
+76
+M
+21
+21
+M
+
+Validation Loss
+
+2.9
+
+2.7
+
+MDLM
+
+3.5
+
+34
+M
+48
+M
+66
+M
+85
+M
+11
+3
+14 M
+172M
+200M
+236M
+1M
+33
+6M
+47
+2M
+66
+6M
+94
+4
+12 M
+1433M
+76
+M
+21
+21
+M
+
+Validation Loss
+
+3.0
+
+Non-embedding Params
+
+(c) Duo
+
+(d) Eso-LM
+
+Figure 2. IsoFLOP Analysis under fixed computation budgets.
+
+is the canonical language modeling metric and underpins
+scaling-law analyses that guide compute-optimal allocation
+between parameters and data (Kaplan et al., 2020; Hoffmann et al., 2022). For d-LLMs, however, this perspective
+is incomplete. Perplexity does not reflect inference-time
+behavior. For example, MDLMs can excel at inferencetime scaling, where additional sampling compute reliably
+improves sample quality (Wang et al., 2025), whereas
+Uniform-state diffusion models (USDMs) can excel in the
+few-step regime (Sahoo et al., 2025a). Moreover, the true
+perplexity of d-LLMs is generally intractable, so we rely
+on bounds. Because different diffusion formulations (as we
+discuss later) use different forward noising processes and
+reverse sampling procedures, they induce different likelihood bounds. Consequently, perplexities across diffusion
+
+families aren’t comparable; hence, the diffusion family with
+the best perplexity may not be the most effective in practice. For example, USDMs trail MDLMs in perplexity;
+however, recent results suggest that improved samplers can
+substantially change the picture: with stronger sampling procedures, Uniform-state diffusion can outperform Masked
+diffusion on controllable generation and even on unconditional language generation (Sahoo et al., 2025a; Deschenaux
+et al., 2026; Schiff et al., 2025). This motivates the question: Is Masked diffusion the dominant paradigm for
+non-autoregressive discrete generation, or merely the
+current front-runner in a larger design space?
+In this paper, we address this question through a systematic
+study of three representative families of discrete diffusion
+LLMs: Masked diffusion, Uniform-state diffusion, and inter2
+
+Scaling Beyond Masked Diffusion Language Models
+
+AR
+MDLM
+Eso-LMs
+Duo
+
+3.6
+
+690M
+
+Non-embedding Params
+
+Validation Loss
+
+3.4
+3.2
+3.0
+2.8
+2.6
+
+AR
+MDLM
+Eso-LMs
+Duo
+
+860M
+
+2.4
+
+457M
+
+251M
+177M
+
+88M
+6e18
+
+1e19
+
+3e19
+
+Non Embedding Flops
+
+6e19
+
+1e20
+
+6e18
+
+(a) Likelihood-vs-Flops
+
+1e19
+
+3e19
+
+6e19
+
+Non-Embedding Flops
+
+1e20
+
+(b) Optimal params-vs-Flops
+
+Figure 3. Scaling Laws. Diffusion models exhibit similar scaling behavior wrt AR models.
+
+polating diffusion. These families capture distinct strengths.
+Masked diffusion is the strongest in terms of perplexity (Sahoo et al., 2024a). Uniform-state diffusion, despite worse
+perplexity, often produces higher-quality samples in the
+few-step regime (Sahoo et al., 2025a) and is particularly
+well-suited to guidance (Schiff et al., 2025). Interpolating diffusion methods (Arriola et al., 2025; Sahoo et al.,
+2025b) support KV caching during inference, enabling substantially faster decoding than other diffusion families. We
+focus on the state-of-the-art representative from each category: MDLM (Sahoo et al., 2024a) (Masked diffusion),
+Duo (Sahoo et al., 2025a) (Uniform-state diffusion), and
+Eso-LM (Sahoo et al., 2025b) (interpolating diffusion).
+
+strongest likelihood scaling, we show that (i) its scaling can
+be improved with a low-variance training objective, reducing the compute multiplier to within about 12% of AR while
+shifting compute-optimal checkpoints toward smaller models, and (ii) diffusion families with worse perplexity scaling,
+notably Duo and Eso-LM, can dominate the speed-quality
+Pareto frontier due to more efficient sampling. At 1.7B parameters, these trade-offs persist: Duo remains competitive
+on likelihood-based downstream evaluations despite worse
+validation perplexity and, notably, outperforms AR, MDLM,
+and Eso-LM on GSM8K after supervised fine-tuning (SFT).
+Our contributions are as follows:
+1. We present the first systematic IsoFLOP scaling study
+for a state-of-the-art Uniform-state diffusion model
+(Duo) and an interpolating diffusion model (Eso-LM)
+(Sec. 3).
+
+First, we perform compute-matched scaling studies for all
+three model families (Sec. 3). Prior work largely focuses on
+MDLMs (Nie et al., 2025a), leaving other diffusion families
+underexplored. We fit scaling laws for compute-optimal
+validation loss and model size, enabling direct comparisons
+of scaling exponents and constant-factor gaps. Because likelihood alone does not capture inference-time advantages, we
+also evaluate speed-quality trade-offs by measuring throughput and sample quality across sampling steps, using Gen
+PPL computed under a strong AR evaluator, and constructing Pareto frontiers (Sec. 3.3; Fig. 1). Finally, we validate
+these trends at larger scale by training 1.7B-parameter models and evaluating them on likelihood-based benchmarks as
+well as a math and reasoning dataset (GSM8K; Cobbe et al.,
+2021).
+
+2. We show that a low-variance training objective
+improves MDLM’s compute efficiency and shifts
+compute-optimal checkpoints toward smaller models,
+which reduces inference cost (Sec. 3.2.2).
+3. We demonstrate that perplexity is informative within a
+family but can be misleading across diffusion families,
+where models with worse likelihood scaling may be
+preferable due to faster and more practical sampling, as
+captured by the speed-quality Pareto frontier (Sec. 3.3;
+Fig. 1).
+4. We scale all methods to 1.7B parameters and show
+that uniform-state diffusion remains competitive
+on likelihood-based benchmarks and achieves the
+strongest math and reasoning performance after finetuning, despite worse validation perplexity (Sec. 4.2).
+
+Our results challenge the view that Masked diffusion
+is categorically the future of diffusion language modeling and, more broadly, that perplexity suffices for
+cross-algorithm comparison. While MDLM exhibits the
+3
+
+Scaling Beyond Masked Diffusion Language Models
+
+2. Background
+
+Here αt ∈ [0, 1] decreases monotonically with t and serves
+as the noise schedule: α0 ≈ 1 corresponds to (nearly) clean
+data, and α1 ≈ 0 corresponds to the prior. The learning
+objective is to fit a reverse-time model pθ parameterized by
+a neural network with parameters θ that inverts this corruption, turning samples from the prior back into samples from
+qdata . Training is commonly phrased in terms of a negative
+variational bound on log pθ (x). A key design choice is the
+prior π, which yields two widely used families discussed
+next.
+
+Notation. We denote scalar discrete random variables
+with K categories as ‘one-hot’ column vectors and define
+V ∈ {v ∈ {0, 1}K ∶ ∑K
+i=1 vi = 1} as the set of all such vectors. Define Cat(⋅; π) as the categorical distribution over K
+classes with probabilities given by π ∈ ∆K , where ∆K denotes the K-simplex. We also assume that the K-th category
+corresponds to a special [MASK] token and let m ∈ V be
+the one-hot vector for this mask, i.e., mK = 1. Additionally,
+let 1 = {1}K and ⟨a, b⟩ and a ⊙ b respectively denote the
+dot and Hadamard products between two vectors a and b.
+We use x ∈ V L to represent clean data which is a length-L
+sequence containing no mask tokens, and let xℓ denote its
+ℓth element where ℓ refers to the token index. Under our
+notation, each xℓ is a one-hot vector.
+
+2.2.1. M ASKED D IFFUSION M ODELS
+Pro: Best perplexity among discrete diffusion models.
+Con: Bidirectional attention prevents KV caching.
+Forward process Masked Diffusion Models (Austin et al.,
+2021; Lou et al., 2024; Sahoo et al., 2024b; Shi et al., 2025;
+Ou et al., 2025) instantiate (3) with a mask prior, i.e., π = m:
+
+2.1. Autoregressive Models
+Pro: Best perplexity among all language models.
+Con: Sequential nature prevents parallel generation.
+
+qt (zℓt ∣xℓ ) = Cat(zℓt ; αt xℓ + (1 − αt )m).
+
+Intuitively, as t increases from 0 and 1, the forward process
+progressively replaces tokens with [MASK] while leaving
+unmasked tokens unchanged. A common noise schedule is
+αt = 1 − t, though other monotonically decreasing schedules
+(e.g., cosine) are also possible.
+
+Autoregressive (AR) sequence models define a left-to-right
+factorization of the data likelihood. For x ∼ qdata ,
+L
+
+log pθ (x) = ∑ log pθ (xℓ ∣ x<ℓ ),
+
+(4)
+
+(1)
+
+ℓ=1
+
+where pθ (xℓ ∣ x<ℓ ) is typically implemented by a causal
+Transformer (Vaswani et al., 2017). Generation proceeds
+sequentially, so producing a length-L sample requires L
+model evaluations (often counted as NFEs). A practical
+advantage of causal attention is that one can cache key/value
+states from earlier positions, substantially reducing the cost
+of decoding during inference (KV caching).
+
+Reverse process For s < t, the exact reverse posterior
+qs∣t (zℓs ∣ zℓt , xℓ ) has a convenient form due to the absorbing
+nature of the mask: if zℓt ≠ m, the token must remain fixed;
+if zℓt = m, the posterior mixes between the clean token and
+the mask distribution (Sahoo et al., 2024a):
+
+2.2. Discrete Diffusion Models
+
+Training Let xθ ∶ V L → (∆K )L be a denoiser (typically
+a bidirectional Transformer) that outputs a categorical distribution for each position. A standard parameterization of the
+learned reverse transition replaces the unknown clean token
+xℓ in (5) with a model prediction xℓθ (zt ):
+
+ℓ
+ℓ
+⎧
+⎪
+⎪ Cat(zs ; zt )
+ℓ
+qs∣t (zℓs ∣zℓt , xℓ ) = ⎨
+ℓ (1−αs )m+(αs −αt )x
+⎪
+Cat (zs ;
+)
+⎪
+1−αt
+⎩
+
+Discrete diffusion models construct a forward noising process that gradually transforms clean data into a simple prior,
+and then learn a reverse generative process to map the
+samples from the prior distribution to data (Sohl-Dickstein
+et al., 2015; Austin et al., 2021; Campbell et al., 2022). Let
+x ∼ qdata be a clean sequence and let zt ∈ V L denote the
+latent sequence at time t ∈ [0, 1] produced by the forward
+process. Typically, the corruption is independent across
+positions, i.e.,
+
+ℓ
+
+ℓ
+
+(5)
+
+The resulting Negative Evidence Lower Bound (NELBO) is
+⎡
+⎤
+⎢ αt′
+ℓ
+ℓ ⎥
+⎢
+LNELBO
+∑ log⟨xθ (zt ), x ⟩⎥
+MDLM (x) = Eqt ,t∼[0,1] ⎢
+⎥ . (7)
+⎢ 1 − αt ℓ∈M(zt )
+⎥
+⎣
+⎦
+
+Sahoo et al. (2025b) made a very crucial observation
+about (7): under the linear schedule αt = 1 − t, the ratio αt′ /(1 − αt ) approaches ∞ as t → 0. Therefore, Sahoo
+et al. (2025b) propose to replace this ratio in (7) with −1
+only during training, which reduces the training variance:
+
+(2)
+
+ℓ=1
+
+In this work we consider “interpolating” forward kernels,
+where each token marginal is a linear combination of the
+clean one-hot token and a fixed categorical prior:
+zℓt ∼ qt (⋅ ∣ xℓ ; αt ) = Cat(⋅; αt xℓ + (1 − αt )π).
+
+L
+
+zℓt = m.
+
+pθs∣t (zs ∣zt ) = ∏ pθs∣t (zℓs ∣zt ) = ∏ qs∣t (zℓs ∣zℓt , xℓ = xℓθ (zt )). (6)
+
+L
+
+qt (zt ∣ x) = ∏ qt (zℓt ∣ xℓ ).
+
+L
+
+zℓt ≠ m,
+
+⎡
+⎤
+⎢
+ℓ
+ℓ ⎥
+⎥.
+LMDLM (x) = −Eqt ,t∼[0,1] ⎢
+log⟨x
+(z
+),
+x
+⟩
+∑
+t
+θ
+⎢
+⎥
+⎢ℓ∈M(zt )
+⎥
+⎣
+⎦
+
+(3)
+4
+
+(8)
+
+Scaling Beyond Masked Diffusion Language Models
+
+2.3. Esoteric Language Models
+
+While using (8) was explored in prior work (Chang et al.,
+2022; Gat et al., 2024), only Sahoo et al. (2025b) identified
+the practical benefits of training with this loss.
+
+Pro: Supports KV caching.
+Con:Worse perplexity than MDMs in full diffusion mode.
+
+2.2.2. U NIFORM - STATE D IFFUSION M ODELS
+Esoteric Language Model (Eso-LM) (Sahoo et al., 2025b)
+is a hybrid model of AR and MDLM. It closes the perplexity between AR and MDLM by smoothly interpolating
+between their perplexities. Unlike block diffusion (Arriola
+et al., 2025), it supports KV caching without sacrificing
+parallel generation. The marginal likelihood of this hybrid
+generative process is:
+
+Pro: Self-correction and few-step sampling.
+Con: Worse perplexity than MDMs.
+Forward Process Uniform-state Diffusion Models (USDMs) (Lou et al., 2024; Schiff et al., 2025; Sahoo et al.,
+2025a) instantiate (3) with a uniform prior π = 1/K:
+qt (zℓt ∣ xℓ ) = Cat(zℓt ; αt xℓ + (1 − αt )1/K).
+
+MDLM
+pθ (x) = ∑ pAR
+(z0 ),
+θ (x ∣ z0 )pθ
+
+(9)
+
+In contrast to Masked diffusion, the forward process does
+not involve transitions to the mask token. Instead, it diffuses
+each token toward the uniform categorical distribution. As
+a result, the reverse process can revise token values multiple
+times, enabling “self-correction” and improving few-step
+sampling and guided generation.
+Reverse Process
+closed form:
+
+⎝
++
+
+where pMDLM
+is the MDLM component that generates a
+θ
+partially masked sequence z0 ∈ V L in parallel, and pAR
+θ is
+the AR component that unmasks the remaining mask tokens
+sequentially in a left-to-right manner. The exact likelihood
+log pθ (x) is intractable, but Sahoo et al. (2025b) derives a
+variational bound:
+⎡
+⎤
+⎢
+ℓ
+<ℓ
+≥ℓ
+ℓ ⎥
+⎥
+− log pθ (x) ≤ Ez0 ∼q0 ⎢
+⎢ − ∑ log⟨xθ (x ∥z0 ), x ⟩ ⎥
+⎢ ℓ∈M(z0 )
+⎥
+⎣
+⎦
+´¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¸ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹¶
+
+USDM
+The reverse posterior qs∣t
+also has a
+
+⎛
+qs∣t (⋅ ∣ zℓt , xℓ ) = Cat ⋅;
+
+AR loss
+
+⎤ (13)
+⎡
+⎥
+⎢ αt′
+ℓ
+ℓ
++ Eqt ,t∈[0,1] ⎢
+∑ log⟨xθ (zt ), x ⟩⎥
+⎥,
+⎢1 − α
+⎥
+⎢
+t ℓ∈M(zt )
+⎦
+⎣
+´¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¸ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹ ¹¶
+
+Kαt zℓt ⊙ xℓ + (αt∣s − αt )zℓt
+Kαt ⟨zℓt , xℓ ⟩ + 1 − αt
+
+(αs − αt )xℓ + (1 − αt∣s )(1 − αs )1/K ⎞
+, (10)
+Kαt ⟨zℓt , xℓ ⟩ + 1 − αt
+⎠
+
+MDLM loss
+
+L
+
+K L
+
+where xθ ∶ V → (∆ ) is the shared denoising model
+MDLM
+used by both pAR
+, and q0 is the posterior distriθ and pθ
+bution over masked sequences z0 . This posterior is approximated by MDLM and is set to q0 (z0 ∣x) as defined in (4).
+The hyperparameter α0 ∈ [0, 1] denotes the expected fraction of tokens in x generated by pMDLM
+. The AR term in (13)
+θ
+computes the autoregressive loss over the masked positions
+M(z0 ) in z0 . We write x<ℓ ∥z≥ℓ
+0 for the concatenation of
+the sequences x<ℓ and z≥ℓ
+.
+This
+construction ensures that,
+0
+when computing the autoregressive loss for the mask token
+at position ℓ, all mask tokens in its left context are replaced
+with clean tokens. Equivalently, x<ℓ ∥z≥ℓ
+0 corresponds to z0
+with all mask tokens to the left of position ℓ replaced by
+their clean counterparts.
+
+and the approximate reverse posterior factorizes as per (6).
+Training Sahoo et al. (2025a) derives a lower-variance
+NELBO which decomposes into a sum of token-level
+losses:
+LNELBO
+(q, pθ ; x)
+Duo
+⎡
+αt ′ ⎢⎢ K
+K
+⎢ x̄ℓ − (x̄ℓ )
+Kα
+⎢
+t
+i
+ℓ=1
+θ i
+⎣
+ℓ
+L
+(x̄ )i
+− (κt 1zℓt =xℓ + 1zℓt ≠xℓ ) ∑ log ℓθ
+(x̄
+j=1
+θ )j
+L
+
+= Et∼U [0,1],qt ∑ −
+
+−K
+
+(12)
+
+z0 ∈V L
+
+(x̄ℓ )i
+αt
+log ℓθ 1zℓt ≠xℓ
+1 − αt
+(x̄θ )m
+
+Eso-LM interpolates between AR and MDLM by modulating α0 : when α0 = 1, z0 has no mask tokens and LNELBO
+reduces to the MDLM’s NELBO in (7); when α0 = 0, z0
+is fully masked and LNELBO reduces to the AR loss in (1).
+Sahoo et al. (2025b) show empirically that α0 = 1 is the
+best choice during training, since the resulting model generalizes well to a wide range of α0 values at inference time.
+Therefore, we only consider Eso-LM in its full diffusion
+mode (α0 = 1) in this paper.
+
+⎤
+⎥
+1
+− ((K − 1)κt 1zℓt =xℓ − 1zℓt ≠xℓ ) log κt ⎥⎥,
+(11)
+κt
+⎥
+⎦
+where m and i denote the indices in x and zt respectively
+s.t. xm = 1 and (zt )i = 1 , κt = (1 − αt )/(Kαt + 1 − αt ),
+x̄ℓ = Kαt x + (1 − αt )1, x̄ℓθ = Kαt xθ (zt , t) + (1 − αt )1 and
+xθ ∶ V L × [0, 1] → (∆K )L is a shorthand for the denoising
+model xθ (zt , t) that uses bidirectional attention. Unlike
+MDMs, conditioning the USDM backbone on the diffusion
+time t improves the validation perplexity and sample quality
+(Lou et al., 2024; Sahoo et al., 2025a).
+
+Forward and Reverse Processes Eso-LM uses the same
+forward and reverse processes as that of MDLM as described
+5
+
+Scaling Beyond Masked Diffusion Language Models
+
+in Sec. 2.2.1.
+
+attention with causal self-attention and is trained with the
+standard next-token negative log-likelihood (1). To match
+parameter counts with diffusion models, we retain the timeconditioning mechanism but set the diffusion-time input to
+zero for AR. For MDMs, we use bidirectional attention and
+likewise set the diffusion-time input to zero. USDMs also
+use bidirectional attention, but their reverse dynamics depend more explicitly on the noise level because tokens can
+transition among all vocabulary states rather than through
+an absorbing mask, consistent with prior work (Sahoo et al.,
+2025a; Lou et al., 2024; Schiff et al., 2025). As described
+in Sec. 2.3, we train Eso-LM in the full-diffusion setting using (8) with the denoising transformer using causal attention
+on the randomly shuffled input.
+
+Training Eso-LM is trained using the low-variance objective in (8) and evaluated using the exact NELBO in (7).
+Rather than a bidirectional denoiser, it exploits the connection between MDMs and AO-ARMs (Ou et al., 2025) to
+use a decoder-only denoiser with causal attention applied
+to a shuffled zt . During training, zt is shuffled so that
+clean tokens appear before mask tokens, with both subsets
+randomly permuted; positional embeddings and the corresponding ground-truth tokens are permuted in the same
+way. At inference time, the model fixes a generation order,
+which for the ancestral sampler is a random permutation of
+token positions. This order determines which positions are
+unmasked at each step, and the model iteratively unmasks
+tokens until the full sequence is generated. Because the
+denoiser uses causal attention, previously denoised tokens
+are independent of future tokens. This property enables
+KV caching while retaining parallel generation, leading to
+fast sampling. The downside is that replacing bidirectional
+attention with sparser causal attention degrades modeling
+capacity. As a result, in full diffusion mode, Eso-LM attains
+worse perplexity than MDLM.
+
+Data, Tokenizer, and Context Length Scaling-law estimation can be distorted by data scarcity, so we follow the
+large-data regime advocated by compute-optimal training
+(Hoffmann et al., 2022). All models are trained on SlimPajama (Soboleva et al., 2023), which is sufficiently large for
+the compute ranges we study. We use the same tokenizer
+across models, specifically the Llama-2 tokenizer (Touvron
+et al., 2023), and a fixed context length of 2048 tokens
+to eliminate confounding effects from preprocessing or sequence length. We extend the vocabulary with a special
+mask token for all models, resulting in a total vocabulary
+size of 32,001. The batch size is 256.
+
+Block Sampler Sahoo et al. (2025b) found that BD3LMs (Arriola et al., 2025) produce degenerate samples at
+low sampling steps due to decoding consecutive tokens in
+parallel. Inspired by the discovery, Sahoo et al. (2025b)
+proposes a sampler for Eso-LM that improves upon the
+ancestral sampler in MDLM, called the Block sampler, that
+only decodes far-apart tokens in parallel and significantly
+improves sample quality at low sampling steps. Essentially,
+at every denoising step i, the model predicts all tokens that
+are L′ apart, i.e., tokens at {i, i+L′ , . . . , i+(k−1)L′ } where
+k = L′ /L and L′ is assumed to perfectly divide the context
+length L. Here, k denotes the number of tokens denoised at
+each denoising step.
+
+Compute budget We compute exact training compute
+(combined forward and backward FLOPs) using the
+calflops Python package (xiaoju ye, 2023). This contrasts with prior work (Nie et al., 2025a; Kaplan et al., 2020;
+Hoffmann et al., 2022), which commonly approximates
+training compute using C ≈ 6N D, where N is the number of non-embedding parameters and D is the number of
+training tokens.
+Optimizer We use AdamW (Loshchilov & Hutter, 2019)
+with β1 = 0.9, β2 = 0.95, and weight decay 0.1. We apply
+a cosine learning-rate schedule with peak learning rate 4 ×
+10−4 and minimum learning rate 2 × 10−5 .
+
+3. Scaling Laws
+In this section, we establish scaling laws for state-of-theart discrete diffusion models, including the Masked diffusion language model (MDLM; Sahoo et al. (2024a)), the
+uniform-state diffusion model (Duo; Sahoo et al. (2025a)),
+and the interpolating diffusion model (Eso-LM; Sahoo et al.
+(2025b)). All comparisons are conducted under matched
+training FLOPs, enabling direct and fair evaluation across
+model families.
+
+3.1. IsoFLOP Analysis
+We perform an IsoFLOP study (Hoffmann et al., 2022) over
+compute budgets C ∈ {6 × 1018 , 1 × 1019 , 3 × 1019 , 6 ×
+1019 , 1 × 1020 }. For each target budget C, we train a grid
+of models spanning parameter counts N (as in Table 4)
+and training-token counts D, producing validation losses
+L(N, D) at approximately fixed compute.
+
+Model Architecture All models use the Diffusion Transformer (DiT) backbone (Peebles & Xie, 2023), with rotary
+positional embeddings (Su et al., 2023) and adaptive layer
+normalization for conditioning on diffusion time (with learnable parameters). Our AR baseline replaces bidirectional
+
+At fixed C, we fit a second-order model in log N to estimate
+the compute-optimal parameter scale:
+log L(N ; C) ≈ aC (log N )2 + bC log N + cC ,
+6
+
+(14)
+
+Scaling Beyond Masked Diffusion Language Models
+Table 1. Likelihood Evaluation. SMDM-1B was trained on slim-pajama, while LLaDa-8B-Base was trained on proprietary data
+comprising 2.3T tokens. † Models were trained for approximately 2.1T tokens on Nemotron-Pre-Training-Dataset. Because prior work
+uses models of different sizes, training data, and token budgets, the results are not directly comparable to ours and are included only for
+reference. Underline denotes the best accuracy (↑) across all models and the bolded numbers denote the best diffusion accuracy.
+
+ARC-e
+
+BoolQ
+
+OBQA
+
+PIQA
+
+RACE
+
+SIQA
+
+24.7
+
+50.4
+
+26.6
+
+51.6
+
+24.2
+
+32.2
+
+Prior Work
+SMDM-1B∗ (Nie et al., 2025a)
+LLaDa-8B-Base (Nie et al., 2025b)
+
+37.4
+-
+
+61.5
+-
+
+27.0
+-
+
+60.3
+74.4
+
+29.3
+-
+
+37.9
+-
+
+Ours
+AR-1.7B† (Autoregressive)
+MDLM-1.7B† (Masked Diffusion)
+Eso-LM-1.7B† (Interpolating Diffusion)
+Duo-1.7B† (Uniform-state Diffusion)
+
+72.7
+50.5
+46.0
+53.4
+
+71.9
+62.8
+53.4
+59.6
+
+40.4
+32.0
+29.6
+33.0
+
+78.1
+62.2
+55.6
+62.7
+
+36.2
+34.7
+26.1
+35.0
+
+41.9
+39.2
+36.1
+39.0
+
+Chance
+
+as shown in dotted lines in Fig. 2 and define
+NC∗ ≜ arg min L(N ; C),
+N
+
+in compute, with a slope in log-log space comparable to AR.
+When trained with the true ELBO (7), we reproduce the
+findings of Nie et al. (2025a): MDLM requires ≈ 16× more
+compute to match AR validation loss (Fig. 6a) and the best
+MDM checkpoints typically require ≈ 2× fewer parameters
+than the AR counterparts (Fig. 6b).
+
+L∗C ≜ L(NC∗ ; C). (15)
+
+Here, NC∗ is the compute-optimal parameter count at budget
+C, and L∗C is the corresponding optimal validation loss. We
+apply this procedure identically to AR, MDLM, USDM, and
+Eso-LM training. As shown in Fig. 2, the diffusion models
+exhibit well-behaved IsoFLOP curves, comparable to those
+of AR models.
+
+Low Variance Training Loss We find that training
+MDMs with the low-variance loss (8) (while evaluating with
+the correct likelihood (7)) improves scaling: MDLM then
+requires ≈ 14× (instead of ≈ 16×) more compute than AR to
+match validation loss, an approximately 12% improvement
+in compute efficiency. A further benefit is that the computeoptimal model size decreases relative to MDLM trained
+with the true NELBO. We compare compute-optimal model
+sizes for the low-variance objective versus the true ELBO
+in Fig. 6c. This is notable because smaller models reduce
+sampling cost at inference time.
+
+3.2. Fitting Scaling Laws
+We study how (i) the compute-optimal validation loss (L∗C )
+and (ii) the compute-optimal model size (NC∗ ) vary with
+training compute. From the IsoFLOP sweep we extract
+pairs (Ci , L∗Ci ) and fit a log-linear power law
+n
+
+2
+
+(α∗ , β ∗ ) = arg min ∑ (log L∗Ci − α log Ci − β) , (16)
+α,β i=1
+
+3.2.3. U NIFORM - STATE DIFFUSION MODELS
+
+which corresponds to L∗C ≈ exp(β ∗ ) C α . Fig. 3a plots
+L∗C versus C. Similarly, we fit a power law for the computeoptimal model size, log NC∗ ≈ γ log C + δ, and plot NC∗
+versus C in Fig. 3b.
+∗
+
+Duo shares the same bidirectional denoising backbone
+as MDLM. Under identical compute-budgeted IsoFLOP
+sweeps and scaling fits, we find that Duo requires ≈ 23×
+more compute to match the AR model’s perplexity. Despite
+weaker likelihood scaling, Duo can offer faster inference
+via few-step generation enabled by self-correction; we analyze this in Sec. 3.3. The compute-optimal Duo models
+are also ≈ 2× smaller than their AR counterparts at matched
+compute budget C.
+
+3.2.1. AUTOREGRESSIVE M ODELS
+The AR baseline recovers the familiar compute-optimal behavior: both L∗ (C) and N ∗ (C) follow approximate power
+laws over the explored budgets (Kaplan et al., 2020; Hoffmann et al., 2022). We use AR as the reference curve when
+comparing exponents and constant-factor gaps.
+
+3.2.4. E SOTERIC L ANGUAGE M ODELS
+Eso-LM interpolates between MDLM and AR behavior
+via α0 ∈ [0, 1], where α0 = 0 is fully autoregressive and
+α0 = 1 is fully diffusion. As described in Sec. 2.3, we train
+Eso-LM in the full-diffusion mode (α0 = 1). Fig. 3 shows
+
+3.2.2. M ASKED D IFFUSION M ODELS
+Applying the same IsoFLOP protocol to MDMs shows that
+their validation loss decreases approximately as a power law
+7
+
+Scaling Beyond Masked Diffusion Language Models
+
+that full-diffusion Eso-LM requires ≈ 32× more compute
+than AR to match perplexity. Although this gap is large,
+Eso-LM offers a practical advantage over AR, MDLM, and
+Duo by supporting KV caching. The compute-optimal EsoLM models are ≈ 2× smaller than AR at matched compute
+budget C.
+
+put < 200, AR dominates. Duo dominates in throughput
+ranges [200, 400] ∪ [600, ∞] due to few-step generation.
+Eso-LM dominates in the intermediate range [400, 600]
+as they uniquely support KV caching among the diffusion
+LLMs studied here.
+
+Key takeaway: Perplexity alone can be misleading
+when comparing diffusion language models. Although
+Masked diffusion exhibits the best likelihood scaling,
+Uniform-state and interpolating diffusion models can be
+preferable in practice due to more efficient sampling.
+
+3.3. Speed-Quality Tradeoff
+Scaling laws based on likelihood do not capture practical
+advantages at sampling time. For example, Duo supports
+few-step generation, and Eso-LM support KV caching capabilities not reflected in validation perplexity alone. We
+therefore study the speed–quality tradeoff across methods.
+For each compute budget C ∈ {6 × 1018 , 1 × 1019 , 3 ×
+1019 , 6 × 1019 , 1 × 1020 }, we select the compute-optimal
+model. We sample autoregressively from the AR model; for
+MDLM and Duo we use the ancestral sampler and vary the
+number of sampling steps via T ; and for Eso-LM we use
+the Block sampler described in Sec. 2 and vary L′ . For evaluation, we draw 1000 unconditional samples and compute
+Generative Perplexity (Gen PPL) under a pretrained Llama2 (7B) model. Lower Gen PPL indicates higher-quality
+samples. We also report throughput (tokens/sec; higher is
+better). To measure throughput, we use the largest powerof-two batch size that fits on a single 80GB H100 GPU for
+each model size.
+
+4. Scaling to the Billion-Parameter Regime
+We scale AR, MDLM, Duo, and Eso-LM to 1.7B parameters with a context length of 2048. All models are pretrained on 2.1T tokens using a data protocol that closely
+matches modern LLM training pipelines (Nie et al., 2025b;
+Yang et al., 2025), without introducing any specialized techniques. The corpus is drawn from large-scale online text,
+with low-quality content filtered via a combination of manually designed heuristics and LLM-based filtering. We
+train our models on the phase 1 and phase 2 mixes of the
+Nemotron-Pre-Training-Dataset (Basant et al., 2025) that
+contains general-domain text and high-quality math data.
+Each model is trained on 64 H100 GPUs. To improve robustness to variable-length inputs, we follow Gulrajani &
+Hashimoto (2024); Nie et al. (2025b) and set 1% of pretraining sequences to a random length sampled uniformly
+from U[1, 2048]. We use AdamW as in Sec. 3, with a peak
+learning rate of 3 × 10−4 and a minimum learning rate of
+4 × 10−5 . We linearly warm up the learning rate from 0 to
+3 × 10−4 over the first 2000 iterations, then keep it constant
+at 3 × 10−4 . After processing 1.4T tokens, we decay the
+learning rate to 4 × 10−5 over the remaining 0.7T tokens to
+promote stable training. We use a global batch size of 256
+and a vocabulary size of 128,000.
+
+Relating Throughput and Quality Sample quality in
+diffusion LLMs can be improved by either increasing the
+denoiser size or increasing the number of sampling steps T .
+To compare these tradeoffs, we fit Gen PPL and throughput
+as functions of T :
+γ
+Gen PPL(T ; αC , βC , γC ) = αC + βC T C
+
+(17)
+
+′
+′
+′
+′
+′
+′
+Throughput(T ; αC
+, βC
+, γC
+) = αC
++ βC
+T γC
+
+(18)
+
+′
+′
+′
+where αC , αC
+, βC , βC
+, γC , γC
+∈ R. Fig. 4 shows throughput curves and fits, while Fig. 5b reports Gen PPL and
+average sequence entropy as a measure of diversity (Zheng
+et al., 2024; Sahoo et al., 2025a). Following Zheng et al.
+(2024), we perform all sampling in float64 precision to
+avoid artificially low diversity and Gen PPL. Under highprecision sampling, sequence entropy remains stable across
+diffusion steps.
+
+4.1. Likelihood-Based Benchmarks
+We evaluate the 1.7B models in the zero-shot setting on
+a standard suite of likelihood-based downstream benchmarks spanning commonsense reasoning and reading comprehension: ARC-e (Clark et al., 2018), BoolQ (Clark et al.,
+2019), PIQA (Bisk et al., 2020), SIQA (Sap et al., 2019),
+OBQA (Mihaylov et al., 2018), and RACE (Lai et al., 2017).
+
+Speed-Quality Pareto Frontier To construct a speedquality Pareto frontier, we proceed as follows. For each
+method and model size, we (i) use the fitted Gen PPL
+curve (17) to compute the number of steps T required to
+reach a target Gen PPL, (ii) evaluate the corresponding
+throughput using (18), and (iii) take the maximum throughput across model sizes. We repeat this for target Gen
+PPL values in {40, . . . , 200} and plot the resulting frontier in Fig. 1. We observe that AR models produce the
+highest-quality samples but are the slowest. For through-
+
+Results As shown in Table 1, the AR model achieves the
+best overall performance. Among diffusion models, MDLM
+performs best on ARC-e, BoolQ, and SIQA, while Duo
+leads on OBQA, PIQA, and RACE.
+8
+
+Scaling Beyond Masked Diffusion Language Models
+
+4.2. Maths and Reasoning Benchmark
+
+competitive diffusion language models. Through computematched IsoFLOP scaling across three diffusion families
+(Masked, Uniform-state, and interpolating), and by combining likelihood-based and sampling-centric evaluations,
+we show that this view is incomplete. d-LLMs can exhibit scaling exponents comparable to autoregressive models (ARMs), but with large constant-factor gaps that depend
+strongly on the diffusion family. MDLM shows the strongest
+likelihood scaling, while Duo and Eso-LM require substantially more compute to match AR perplexity. Notably, our
+work is the first to study the scaling laws of Uniform-state
+diffusion (concurrently with von Rütte et al. (2025)) and
+AR-MDLM interpolating diffusion. We further show that
+training MDLM with a low-variance objective improves
+compute efficiency over standard ELBO training, yielding
+smaller compute-optimal models and lower sampling cost.
+
+We also assess mathematical reasoning on GSM8K (Cobbe
+et al., 2021). Following Nie et al. (2025a), we perform supervised fine-tuning (SFT) on the augmented GSM8K dataset
+from Deng et al. (2024), which expands the original GSM8K
+training set to 385K samples using GPT-4-generated augmentations. For all models, we use AdamW with a cosine
+schedule (as above) and conduct a grid search over learningrate pairs (ηmax , ηmin ) (see Table 3), reporting the best
+setting for each method. We fine-tune each model for 5
+epochs with a context length of 256.
+Results Prior diffusion LLM work often uses confidencebased sampling (Nie et al., 2025a;b), which effectively collapses to left-to-right generation (Nie et al., 2025b). We
+therefore generate left-to-right one token at a time from
+all models. As shown in Table 2, Duo outperforms AR,
+MDLM, and Eso-LM on this math-and-reasoning evaluation. We additionally report throughput (↑), measured
+in tokens per second, evaluated on the full GSM8K test
+set (1319 examples) using a batch size of 1. Throughput
+is computed using generated tokens only (including EOS),
+excluding the prompt and any tokens following EOS. In
+this memory-bound setting, it is expected that AR models achieve comparable latency to diffusion models despite
+using KV caching; see (Liu et al., 2025).
+
+Crucially, perplexity alone is insufficient for comparing
+diffusion methods across families. While it is meaningful
+within a family, where NELBO bounds are shared, it can
+be misleading across families with fundamentally different diffusion processes. Uniform-state and interpolating
+models may scale worse in likelihood yet be preferable in
+practice due to more efficient sampling, such as few-step
+generation in Duo and KV caching in Eso-LM. This motivates evaluation standards that jointly consider likelihood,
+sampling efficiency, and downstream performance. Scaling all methods to 1.7B parameters shows these tradeoffs
+persist. AR models remain strongest on likelihood-based
+metrics, while uniform-state diffusion (Duo) can outperform
+AR and other diffusion models on math and reasoning after
+supervised fine-tuning, despite weaker perplexity scaling.
+
+Key Takeaway: Although Uniform-state diffusion
+(Duo) exhibits worse likelihood scaling than Autoregressive and Masked diffusion, it surpasses them on
+math and reasoning after SFT.
+
+Looking ahead, scaling diffusion LLMs to much larger sizes
+may enable deeper study of emergent behaviors (Wei et al.,
+2022a) and long-range reasoning (Wei et al., 2022b), and
+clarify whether their distinct generative mechanisms yield
+consistent real-world advantages. More broadly, this line
+of work may clarify how model capabilities arise and the
+extent to which autoregressive factorization itself underpins
+the strengths of modern LLMs.
+
+Table 2. GSM8K benchmark. SMDM-1B is trained on
+slim-pajama while LLaDa-8B-Base on proprietary data. †
+Models are trained for 2.1T tokens on the Nemotron-Pre-TrainingDataset. Throughput (tokens/sec) is measured using a batch size
+of 1. In this memory-bound setting, AR models are expected to
+match the latency of diffusion models despite using KV caching.
+Acc. (↑)
+
+Throughput (↑)
+
+Prior work
+SMDM-1B∗†
+LLaDa-8B
+
+58.5
+70.7
+
+-
+
+Ours
+AR-1.7B†
+MDLM-1.7B†
+Eso-LM-1.7B†
+Duo-1.7B†
+
+62.9
+58.8
+33.4
+65.8
+
+25.6
+24.6
+25.6
+24.6
+
+Impact Statement
+This paper presents work whose goal is to advance the field
+of Machine Learning. There are many potential societal
+consequences of our work, specifically those related to the
+generation of synthetic text. Our work can also be applied
+to the design of biological sequences, which carries both
+potential benefits and risks.
+
+5. Discussion and Conclusion
+
+References
+
+We revisit a common assumption in discrete diffusion: that
+Masked diffusion models (MDMs), and perplexity-based
+scaling analyses in particular, provide a definitive recipe for
+
+Arriola, M., Sahoo, S. S., Gokaslan, A., Yang, Z., Qi, Z.,
+Han, J., Chiu, J. T., and Kuleshov, V. Block diffusion:
+9
+
+Scaling Beyond Masked Diffusion Language Models
+
+Interpolating between autoregressive and diffusion language models. In The Thirteenth International Conference on Learning Representations, 2025. URL https:
+//openreview.net/forum?id=tyEyYT267x.
+
+matching, 2024. URL https://arxiv.org/abs/
+2407.15595.
+Gulrajani, I. and Hashimoto, T. B. Likelihood-based diffusion language models. Advances in Neural Information
+Processing Systems, 36, 2024.
+
+Austin, J., Johnson, D. D., Ho, J., Tarlow, D., and Van
+Den Berg, R. Structured denoising diffusion models in
+discrete state-spaces. Advances in Neural Information
+Processing Systems, 34:17981–17993, 2021.
+
+Hoffmann, J., Borgeaud, S., Mensch, A., Buchatskaya, E.,
+Cai, T., Rutherford, E., Casas, D. d. L., Hendricks, L. A.,
+Welbl, J., Clark, A., et al. Training compute-optimal
+large language models. arXiv preprint arXiv:2203.15556,
+2022.
+
+Basant, A., Khairnar, A., Paithankar, A., Khattar, A., Renduchintala, A., Malte, A., Bercovich, A., Hazare, A.,
+Rico, A., Ficek, A., et al. Nvidia nemotron nano 2: An accurate and efficient hybrid mamba-transformer reasoning
+model. arXiv preprint arXiv:2508.14444, 2025.
+
+Kaplan, J., McCandlish, S., Henighan, T., Brown, T. B.,
+Chess, B., Child, R., Gray, S., Radford, A., Wu, J., and
+Amodei, D. Scaling laws for neural language models.
+arXiv preprint arXiv:2001.08361, 2020.
+
+Bisk, Y., Zellers, R., Gao, J., Choi, Y., et al. Piqa: Reasoning
+about physical commonsense in natural language. In Proceedings of the AAAI conference on artificial intelligence,
+volume 34, pp. 7432–7439, 2020.
+
+Labs, I., Khanna, S., Kharbanda, S., Li, S., Varma, H., Wang,
+E., Birnbaum, S., Luo, Z., Miraoui, Y., Palrecha, A., et al.
+Mercury: Ultra-fast language models based on diffusion.
+arXiv preprint arXiv:2506.17298, 2025.
+
+Campbell, A., Benton, J., De Bortoli, V., Rainforth, T., Deligiannidis, G., and Doucet, A. A continuous time framework for discrete denoising models. Advances in Neural
+Information Processing Systems, 35:28266–28279, 2022.
+
+Lai, G., Xie, Q., Liu, H., Yang, Y., and Hovy, E. Race:
+Large-scale reading comprehension dataset from examinations. arXiv preprint arXiv:1704.04683, 2017.
+
+Chang, H., Zhang, H., Jiang, L., Liu, C., and Freeman,
+W. T. Maskgit: Masked generative image transformer. In
+Proceedings of the IEEE/CVF conference on computer
+vision and pattern recognition, pp. 11315–11325, 2022.
+
+Liu, J., Dong, X., Ye, Z., Mehta, R., Fu, Y., Singh, V., Kautz,
+J., Zhang, C., and Molchanov, P. Tidar: Think in diffusion,
+talk in autoregression. arXiv preprint arXiv:2511.08923,
+2025.
+
+Clark, C., Lee, K., Chang, M.-W., Kwiatkowski, T., Collins,
+M., and Toutanova, K. Boolq: Exploring the surprising
+difficulty of natural yes/no questions. arXiv preprint
+arXiv:1905.10044, 2019.
+
+Loshchilov, I. and Hutter, F. Decoupled weight decay regularization. In International Conference on Learning
+Representations, 2019. URL https://openreview.
+net/forum?id=Bkg6RiCqY7.
+
+Clark, P., Cowhey, I., Etzioni, O., Khot, T., Sabharwal, A.,
+Schoenick, C., and Tafjord, O. Think you have solved
+question answering? try arc, the ai2 reasoning challenge.
+arXiv preprint arXiv:1803.05457, 2018.
+
+Lou, A., Meng, C., and Ermon, S. Discrete diffusion modeling by estimating the ratios of the data distribution. arXiv
+preprint arXiv:2310.16834, 2024.
+
+Cobbe, K., Kosaraju, V., Bavarian, M., Chen, M., Jun, H.,
+Kaiser, L., Plappert, M., Tworek, J., Hilton, J., Nakano,
+R., et al. Training verifiers to solve math word problems.
+arXiv preprint arXiv:2110.14168, 2021.
+
+Mihaylov, T., Clark, P., Khot, T., and Sabharwal, A. Can
+a suit of armor conduct electricity? a new dataset
+for open book question answering. arXiv preprint
+arXiv:1809.02789, 2018.
+
+Deng, Y., Choi, Y., and Shieber, S. From explicit cot to
+implicit cot: Learning to internalize cot step by step.
+arXiv preprint arXiv:2405.14838, 2024.
+
+Nie, S., Zhu, F., Du, C., Pang, T., Liu, Q., Zeng, G., Lin,
+M., and Li, C. Scaling up masked diffusion models
+on text. In The Thirteenth International Conference
+on Learning Representations, 2025a. URL https:
+//openreview.net/forum?id=WNvvwK0tut.
+
+Deschenaux, J., Gulcehre, C., and Sahoo, S. S. The diffusion duality, chapter II: $\psi$-samplers and efficient
+curriculum. In The Fourteenth International Conference on Learning Representations, 2026. URL https:
+//openreview.net/forum?id=RSIoYWIzaP.
+
+Nie, S., Zhu, F., You, Z., Zhang, X., Ou, J., Hu, J., ZHOU, J.,
+Lin, Y., Wen, J.-R., and Li, C. Large language diffusion
+models. In The Thirty-ninth Annual Conference on Neural
+Information Processing Systems, 2025b. URL https:
+//openreview.net/forum?id=KnqiC0znVF.
+
+Gat, I., Remez, T., Shaul, N., Kreuk, F., Chen, R. T. Q.,
+Synnaeve, G., Adi, Y., and Lipman, Y. Discrete flow
+10
+
+Scaling Beyond Masked Diffusion Language Models
+
+Ou, J., Nie, S., Xue, K., Zhu, F., Sun, J., Li, Z., and Li,
+C. Your absorbing discrete diffusion secretly models the
+conditional distributions of clean data. In The Thirteenth
+International Conference on Learning Representations,
+2025. URL https://openreview.net/forum?
+id=sMyXP8Tanm.
+
+token cleaned and deduplicated version of RedPajama, 2023. URL https://huggingface.co/
+datasets/cerebras/SlimPajama-627B.
+Sohl-Dickstein, J., Weiss, E., Maheswaranathan, N., and
+Ganguli, S. Deep unsupervised learning using nonequilibrium thermodynamics. In International conference on
+machine learning, pp. 2256–2265. PMLR, 2015.
+
+Peebles, W. and Xie, S. Scalable diffusion models with
+transformers. In Proceedings of the IEEE/CVF International Conference on Computer Vision, pp. 4195–4205,
+2023.
+
+Song, Y., Zhang, Z., Luo, C., Gao, P., Xia, F., Luo, H.,
+Li, Z., Yang, Y., Yu, H., Qu, X., et al. Seed diffusion:
+A large-scale diffusion language model with high-speed
+inference. arXiv preprint arXiv:2508.02193, 2025.
+
+Sahoo, S. S., Arriola, M., Gokaslan, A., Marroquin, E. M.,
+Rush, A. M., Schiff, Y., Chiu, J. T., and Kuleshov, V.
+Simple and effective masked diffusion language models. In The Thirty-eighth Annual Conference on Neural
+Information Processing Systems, 2024a. URL https:
+//openreview.net/forum?id=L4uaAR4ArM.
+
+Su, J., Lu, Y., Pan, S., Murtadha, A., Wen, B., and Liu,
+Y. Roformer: Enhanced transformer with rotary position
+embedding, 2023.
+Touvron, H., Martin, L., Stone, K., Albert, P., Almahairi,
+A., Babaei, Y., Bashlykov, N., Batra, S., Bhargava, P.,
+Bhosale, S., et al. Llama 2: Open foundation and finetuned chat models. arXiv preprint arXiv:2307.09288,
+2023.
+
+Sahoo, S. S., Gokaslan, A., Sa, C. D., and Kuleshov,
+V. Diffusion models with learned adaptive noise. In
+The Thirty-eighth Annual Conference on Neural Information Processing Systems, 2024b. URL https://
+openreview.net/forum?id=loMa99A4p8.
+
+Vaswani, A., Shazeer, N., Parmar, N., Uszkoreit, J., Jones,
+L., Gomez, A. N., Kaiser, Ł., and Polosukhin, I. Attention is all you need. Advances in neural information
+processing systems, 30, 2017.
+
+Sahoo, S. S., Deschenaux, J., Gokaslan, A., Wang, G.,
+Chiu, J. T., and Kuleshov, V. The diffusion duality.
+In ICLR 2025 Workshop on Deep Generative Model
+in Machine Learning: Theory, Principle and Efficacy,
+2025a. URL https://openreview.net/forum?
+id=CB0Ub2yXjC.
+
+von Rütte, D., Fluri, J., Pooladzandi, O., Schölkopf, B.,
+Hofmann, T., and Orvieto, A. Scaling behavior of
+discrete diffusion language models. arXiv preprint
+arXiv:2512.10858, 2025.
+
+Sahoo, S. S., Yang, Z., Akhauri, Y., Liu, J., Singh, D.,
+Cheng, Z., Liu, Z., Xing, E., Thickstun, J., and Vahdat, A. Esoteric language models. arXiv preprint
+arXiv:2506.01928, 2025b.
+
+Wang, G., Schiff, Y., Sahoo, S., and Kuleshov, V. Remasking discrete diffusion models with inference-time scaling.
+arXiv preprint arXiv:2503.00307, 2025.
+
+Sap, M., Rashkin, H., Chen, D., LeBras, R., and Choi, Y.
+Socialiqa: Commonsense reasoning about social interactions. arXiv preprint arXiv:1904.09728, 2019.
+
+Wei, J., Tay, Y., Bommasani, R., Raffel, C., Zoph, B.,
+Borgeaud, S., Yogatama, D., Bosma, M., Zhou, D., Metzler, D., et al. Emergent abilities of large language models.
+arXiv preprint arXiv:2206.07682, 2022a.
+
+Schiff, Y., Sahoo, S. S., Phung, H., Wang, G., Boshar, S.,
+Dalla-torre, H., de Almeida, B. P., Rush, A. M., PIERROT, T., and Kuleshov, V. Simple guidance mechanisms for discrete diffusion models. In The Thirteenth
+International Conference on Learning Representations,
+2025. URL https://openreview.net/forum?
+id=i5MrJ6g5G1.
+
+Wei, J., Wang, X., Schuurmans, D., Bosma, M., Xia, F., Chi,
+E., Le, Q. V., Zhou, D., et al. Chain-of-thought prompting
+elicits reasoning in large language models. Advances in
+neural information processing systems, 35:24824–24837,
+2022b.
+
+Shi, J., Han, K., Wang, Z., Doucet, A., and Titsias, M. K.
+Simplified and generalized masked diffusion for discrete
+data, 2025. URL https://arxiv.org/abs/2406.
+04329.
+
+xiaoju ye.
+calflops: a flops and params calculate tool for neural networks in pytorch framework, 2023. URL https://github.com/MrYxJ/
+calculate-flops.pytorch.
+Yang, A., Li, A., Yang, B., Zhang, B., Hui, B., Zheng, B.,
+Yu, B., Gao, C., Huang, C., Lv, C., et al. Qwen3 technical
+report. arXiv preprint arXiv:2505.09388, 2025.
+
+Soboleva, D., Al-Khateeb, F., Myers, R., Steeves, J. R.,
+Hestness, J., and Dey, N. SlimPajama: A 627B
+11
+
+Scaling Beyond Masked Diffusion Language Models
+
+Zheng, K., Chen, Y., Mao, H., Liu, M.-Y., Zhu, J., and
+Zhang, Q. Masked diffusion models are secretly timeagnostic masked models and exploit inaccurate categorical sampling. arXiv preprint arXiv:2409.02908, 2024.
+
+12
+
+Scaling Beyond Masked Diffusion Language Models
+
+Contents
+1
+
+Introduction
+
+1
+
+2
+
+Background
+
+4
+
+2.1
+
+Autoregressive Models . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+4
+
+2.2
+
+Discrete Diffusion Models . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+4
+
+2.3
+
+Esoteric Language Models . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+5
+
+3
+
+4
+
+5
+
+Scaling Laws
+
+6
+
+3.1
+
+IsoFLOP Analysis . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+6
+
+3.2
+
+Fitting Scaling Laws . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+7
+
+3.3
+
+Speed-Quality Tradeoff . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+8
+
+Scaling to the Billion-Parameter Regime
+
+8
+
+4.1
+
+Likelihood-Based Benchmarks . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+8
+
+4.2
+
+Maths and Reasoning Benchmark . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+9
+
+Discussion and Conclusion
+
+9
+
+Appendices
+
+13
+
+Appendix A Additional Experiments
+
+13
+
+Appendices
+A. Additional Experiments
+
+13
+
+Scaling Beyond Masked Diffusion Language Models
+
+Eso-LMs (Ancestral)
+
+Eso-LMs (Block)
+
+Duo
+
+MDLM
+
+Figure 4. Throughput (toks / sec; ↑) vs time discretization T for various diffusion models.
+
+14
+
+Scaling Beyond Masked Diffusion Language Models
+
+(a) MDLM w/ ancestral sampler.
+
+(b) Eso-LM w/ block sampler.
+
+(c) Duo w/ ancestral sampler.
+Figure 5. Gen. PPL (sample quality; ↓) and entropy (sample diversity; ↑) vs time discretization (T ) for (a) MDLM w/ ancestral sampler,
+(b) Eso-LM w/ block sampler, and (c) Duo w/ ancestral sampler.
+
+15
+
+Scaling Beyond Masked Diffusion Language Models
+
+AR
+MDLM (ELBO)
+MDLM (Low Var.)
+
+3.4
+
+690M
+
+Non-embedding Params
+
+Validation Loss
+
+3.2
+3.0
+2.8
+2.6
+
+AR
+MDLM (ELBO)
+MDLM
+
+860M
+
+457M
+
+251M
+177M
+
+2.4
+6e18
+
+1e19
+
+3e19
+
+Non Embedding Flops
+
+6e19
+
+88M
+
+1e20
+
+(a) Likelihood vs. FLOPs
+
+6e18
+
+1e19
+
+3e19
+
+6e19
+
+Non-Embedding Flops
+
+1e20
+
+(b) Optimal parameters vs. FLOPs
+
+Relative size
+
+0%
+-5%
+-10%
+-15%
+6e18
+
+1e19
+
+3e19
+
+6e19
+
+Non-Embedding Flops
+
+1e20
+
+(c) Fractional difference in model sizes of MDLM trained with the low-variance training loss (8)
+relative to MDLM trained with the ELBO (7).
+Figure 6. Scaling law comparison between MDLM trained with the low-variance training loss (8) and MDLM trained with the ELBO (7).
+MDLM trained with the low variance training loss yields compute optimal models with fewer parameters.
+
+16
+
+Scaling Beyond Masked Diffusion Language Models
+
+Table 3. Accuracy after SFT on GSM8K with a cosine schedule, with maximal and minimial learning rates ηmax and ηmin .
+Hyperparams
+
+Accuracy (↑)
+
+ηmax
+
+ηmin
+
+5 ep 10 ep 20 ep
+
+AR
+1e-5
+2e-5
+2e-5
+2e-5
+4e-5
+5e-5
+
+2e-6
+5e-8
+5e-7
+2e-6
+2e-6
+5e-6
+
+62.9
+59.0
+61.6
+59.1
+55.0
+50.7
+
+–
+–
+–
+–
+–
+–
+
+–
+–
+–
+–
+–
+–
+
+MDLM
+1e-5 2e-6
+2e-5 5e-8
+2e-5 5e-7
+2e-5 2e-6
+4e-5 2e-6
+5e-5 5e-6
+
+58.4
+56.6
+58.8
+61.7
+57.9
+55.3
+
+54.7
+59.7
+59.2
+–
+56.0
+53.4
+
+53.1
+54.0
+54.9
+54.1
+51.2
+49.6
+
+Eso-LM
+2e-5 2e-6
+
+33.4
+
+–
+
+–
+
+Duo
+1e-5
+2e-5
+2e-5
+2e-5
+4e-5
+5e-5
+
+64.6
+66.0
+65.8
+65.0
+62.9
+60.5
+
+64.8
+65.4
+64.4
+63.0
+59.0
+54.8
+
+61.8
+60.2
+59.8
+58.4
+53.2
+51.2
+
+2e-6
+5e-8
+5e-7
+2e-6
+2e-6
+5e-6
+
+17
+
+Scaling Beyond Masked Diffusion Language Models
+
+Table 4. Transformer configurations of AR, MDLM, Duo, and Eso-LM used in the scaling law study.
+
+Non-Embedding Parameters (M )
+
+n_embed
+
+n_layers
+
+n_heads
+
+14
+29
+44
+58
+74
+91
+107
+116
+140
+163
+173
+194
+214
+247
+274
+300
+413
+475
+493
+537
+568
+642
+698
+787
+1016
+1208
+1364
+1708
+
+256
+384
+512
+576
+640
+640
+640
+768
+768
+768
+896
+896
+896
+1024
+1024
+1024
+1280
+1280
+1408
+1280
+1408
+1408
+1536
+1536
+1792
+2048
+2048
+2176
+
+6
+8
+8
+9
+10
+13
+16
+12
+15
+18
+14
+16
+18
+16
+18
+20
+18
+21
+18
+24
+21
+24
+22
+25
+24
+22
+25
+28
+
+4
+6
+8
+9
+10
+10
+8
+12
+12
+12
+14
+14
+14
+16
+16
+16
+10
+10
+11
+10
+11
+11
+12
+12
+14
+16
+16
+17
+
+18
+
+

@@ -1,0 +1,2390 @@
+ActionPiece: Contextually Tokenizing Action Sequences for
+Generative Recommendation
+Yupeng Hou 1 * Jianmo Ni 2 Zhankui He 2 Noveen Sachdeva 2 Wang-Cheng Kang 2
+Ed H. Chi 2 Julian McAuley 1 Derek Zhiyuan Cheng 2
+
+arXiv:2502.13581v3 [cs.IR] 15 Aug 2025
+
+Abstract
+Action
+Sequence of
+Feature Sets
+
+Generative recommendation (GR) is an emerging paradigm where user actions are tokenized
+into discrete token patterns and autoregressively
+generated as predictions. However, existing GR
+models tokenize each action independently, assigning the same fixed tokens to identical actions across all sequences without considering
+contextual relationships. This lack of contextawareness can lead to suboptimal performance,
+as the same action may hold different meanings
+depending on its surrounding context. To address
+this issue, we propose ActionPiece to explicitly
+incorporate context when tokenizing action sequences. In ActionPiece, each action is represented as a set of item features. Given the action
+sequence corpora, we construct the vocabulary
+by merging feature patterns as new tokens, based
+on their co-occurrence frequency both within individual sets and across adjacent sets. Considering the unordered nature of feature sets, we
+further introduce set permutation regularization,
+which produces multiple segmentations of action sequences with the same semantics. Our
+code is available at: https://github.com/
+google-deepmind/action_piece.
+
+245
+284
+747
+923
+1067
+
+Segment 1 1 747
+923
+
+76
+362
+679
+941
+1100
+
+245
+1067
+
+284
+
+2
+
+Token
+Sequence 1 14844 21063 284
+Segment 2
+Token
+Sequence 2
+
+4
+
+92
+276
+560
+943
+1131
+
+245
+291
+635
+799
+1123
+
+76
+
+679
+
+362
+941
+
+76
+
+679
+
+20155 1100
+
+747
+
+284
+
+245
+1067
+
+923
+679
+
+941
+
+76
+
+747
+
+284
+
+21063 8316
+
+941
+
+76
+
+1100
+
+92
+3 276
+
+560
+943
+1131
+
+7995
+
+4 1100
+
+291
+635
+
+245
+799
+1123
+
+1734 6784
+
+92
+560 1131
+943
+362 19895 24364
+362
+
+feature set:
+unordered
+
+276
+
+245
+799
+1123
+
+291
+635
+
+276
+
+6784
+
+1734
+
+Figure 1. Illustration of the tokenization process of ActionPiece.
+Each action is represented as an unordered feature set. This figure
+presents two possible tokenized sequences, where features are
+grouped into different segments. The same action can be tokenized
+into different tokens depending on the surrounding context. A
+detailed case study can be found in Section 4.5.
+
+interacted items) into discrete tokens, GR models learn to
+autoregressively generate tokens, which are then parsed into
+recommended items. These tokens share a compact vocabulary that does not scale with the item pool size, improving
+model scalability, memory efficiency, and recommendation
+performance. The input action sequence is vital in understanding user intentions (Hidasi et al., 2016; Li et al., 2017;
+Kang & McAuley, 2018), which organizes a user’s historical
+interactions in chronological order. The same action (e.g.,
+purchasing the same item) may have different meanings in
+different action sequences. Evidence of taking a certain
+action can be found in the context, such as whether other
+items in the sequence share the same brand, color tone, or
+price range (Zhang et al., 2019; Zhou et al., 2020; Hou et al.,
+2022; 2023; Yuan et al., 2023).
+
+1. Introduction
+Generative recommendation (GR) (Tay et al., 2022; Rajput et al., 2023; Zheng et al., 2024; Zhai et al., 2024) is
+an emerging paradigm for the sequential recommendation
+task (Hidasi et al., 2016; Kang & McAuley, 2018). By
+tokenizing the user actions (typically represented by the
+
+Despite the importance of contextual relations among actions, existing methods tokenize each action independently
+of its context (summarized in Table 1). The typical pipeline
+for tokenizing action sequences involves two steps: (1) Tokenizing each action/item individually into a pattern of tokens; (2) Replacing each action in the input sequence with
+its corresponding token pattern. In this way, the tokens do
+not explicitly contain the context. Instead, they solely rely
+on the autoregressive model’s parameters being well-trained
+to generalize effectively in understanding the context, which
+challenges the capabilities of GR models. As a compari-
+
+*
+Work done as a student researcher at Google DeepMind.
+University of California, San Diego 2 Google DeepMind. Correspondence to: Yupeng Hou and Jianmo Ni <yphou@ucsd.edu,
+jianmon@google.com>.
+
+1
+
+Proceedings of the 42 nd International Conference on Machine
+Learning, Vancouver, Canada. PMLR 267, 2025. Copyright 2025
+by the author(s).
+
+1
+
+ActionPiece: Contextually Tokenizing Action Sequences for Generative Recommendation
+
+son, tokenization in language modeling also originates from
+context-independent methods, such as word-level tokenization (Sutskever et al., 2014; Bahdanau et al., 2015). A
+decade of progress has led to most tokenization methods
+for modern large language models (LLMs) (OpenAI, 2022;
+Anil et al., 2023; Touvron et al., 2023; Zhao et al., 2023)
+adopting context-aware approaches, including BPE (Sennrich et al., 2016) and Unigram tokenization (Kudo, 2018),
+which tokenize the same word roots along with their adjacent context into different tokens.
+
+Table 1. Comparison of different action tokenization methods for
+generative recommendation. “Contextual” denotes whether the
+same actions can be tokenized into different tokens based on the
+surrounding context. “Unordered” denotes whether the item features or semantic IDs are used in an order-agnostic manner.
+Action Tokenization
+
+Example
+
+Product Quantization
+VQ-Rec (Hou et al., 2023)
+Hierarchical Clustering P5-CID (Hua et al., 2023)
+Residual Quantization TIGER (Rajput et al., 2023)
+Text Tokenization
+LMIndexer (Jin et al., 2024)
+Raw Features
+HSTU (Zhai et al., 2024)
+SentencePiece
+SPM-SID (Singh et al., 2024)
+
+In this work, we aim to make the first step towards contextaware tokenization for modeling action sequences. In analogy to how characters or bytes serve as the basic units in
+language modeling, we consider the associated features of
+an item as initial tokens. The idea is to iteratively find the
+most commonly co-occurring pairs of tokens among the
+training action sequences, then merge them into new tokens
+to represent segments of context. However, it’s non-trivial
+to achieve this. Unlike text, where characters naturally form
+a sequence, the features associated with an action form an
+unordered set (Zhang et al., 2019; Zhou et al., 2020). Thus,
+the proposed tokenization algorithm should be applied on sequences of token sets. We need to carefully consider which
+pairs of tokens should be counted, whether within a single
+set or between two adjacent sets, and how much weight
+should be given to these different types of relationships.
+
+ActionPiece
+
+Ours
+
+Contextual Unordered
+%
+%
+%
+%
+%
+%
+
+"
+%
+%
+%
+%
+%
+
+"
+
+"
+
+icant engineering and optimization challenges (Hidasi et al.,
+2016; Li et al., 2017; Kang & McAuley, 2018). Generative
+recommendation (Rajput et al., 2023; Zheng et al., 2024;
+Zhai et al., 2024; Deldjoo et al., 2024; Hou et al., 2025) addresses these issues by tokenizing each item as tokens from
+a shared vocabulary. By autoregressively generating the
+next tokens as recommendations, this generative paradigm
+offers benefits such as memory efficiency (Rajput et al.,
+2023; Yang et al., 2024; Ding et al., 2024), scalability (Zhai
+et al., 2024; Liu et al., 2024b), and easier alignment with
+LLMs (Zheng et al., 2024; Jin et al., 2024; Tan et al., 2024;
+Li et al., 2025). Existing research has developed different
+action tokenization techniques, such as hierarchical clustering (Hua et al., 2023; Si et al., 2024), quantization (Rajput
+et al., 2023; Wang et al., 2024a; Zhu et al., 2024a), or jointly
+training with recommendation models (Liu et al., 2025).
+Other works incorporate additional modalities like collaborative filtering (Petrov & Macdonald, 2023; Wang et al.,
+2024c;b; Liu et al., 2024b;a) and natural language (Zheng
+et al., 2024; Jin et al., 2024; Hou et al., 2024b; Zhang et al.,
+2025a). However, current methods tokenize each action
+independently, ignoring the surrounding context. In this
+work, we propose the first context-aware action tokenization
+method, where the same actions are tokenized differently in
+different action sequences.
+
+To this end, we propose ActionPiece, which enables the
+same actions to be tokenized into different tokens based
+on their surrounding context. (1) Vocabulary construction begins by initializing the vocabulary to include every
+unique feature as initial tokens. The vocabulary is then constructed by iteratively learning merge rules. Each merge
+rule specifies that a pair of tokens can be merged into a new
+token. In each iteration, we enumerate the training corpus
+to count the co-occurrence of existing tokens. Considering
+the structural differences between token pairs, e.g., whether
+they occur within a single set or between two adjacent sets,
+we assign different weights to different pairs. (2) Segmentation refers to dividing raw features in action sequences into
+groups that can be replaced by tokens from the vocabulary.
+To fully exploit the unordered nature of the feature set of
+each action, we introduce set permutation regularization.
+By randomly permuting the features within each set, we
+can produce multiple token sequences of a single action
+sequence that preserve the same semantics. These variations
+act as natural augmentations for training data and enable
+inherent ensembling during model inference.
+
+Tokenization for language modeling. Tokenization is the
+process of transforming raw text into discrete token sequences (Kudo & Richardson, 2018). Early word-level
+methods are context-independent and struggle to tokenize
+out-of-vocabulary words (Sutskever et al., 2014; Bahdanau
+et al., 2015). Consequently, subword-level tokenization has
+gradually become the more mainstream choice. The vocabularies of these subword-level tokenizers are constructed
+iteratively, either bottom-up (starting with a small vocabulary and merging commonly occurring token pairs as new
+tokens) (Wu et al., 2016; Sennrich et al., 2016), or top-down
+(starting with a large vocabulary and pruning tokens to minimize likelihood decrease) (Kudo, 2018; Yehezkel & Pinter,
+2023). Once the vocabulary is built, the text can be seg-
+
+2. Related Work
+Generative recommendation. Conventional sequential
+recommendation models often relies on large embedding
+tables to store representations for all items, leading to signif2
+
+ActionPiece: Contextually Tokenizing Action Sequences for Generative Recommendation
+
+Algorithm 1 ActionPiece Vocabulary Construction
+
+Action sequence as a sequence of sets. Representing each
+item as an unordered set, the input action sequence can be
+written as S ′ = {A1 , A2 , . . . , At }, which is a chronologically ordered sequence of sets. There is no order within each
+set, but there are orders between the features from different
+sets. The tokenizer design should account for the ordered
+and unordered relationships among features.
+
+input Sequence corpus S ′ , initial tokens V0 , target size Q
+output Merge rules R, constructed vocabulary V
+1: Initialize vocabulary V ← V0 # Each initial token corresponds
+to one unique item feature
+2: R ← ∅
+3: while |V| < Q do
+4:
+# Count: accumulate weighted token co-occurrences
+5:
+count(·, ·) ← Count(S ′ , V) # Algorithm 2
+6:
+# Update: merge a frequent token pair into a new token
+7:
+Select (cu , cv ) ← arg max(ci ,cj ) count(ci , cj )
+8: S ′ ← Update(S ′ , {(cu , cv ) → cnew }) # Algorithm 3
+9: R ← R ∪ {(cu , cv ) → cnew } # New merge rule
+10:
+V ← V ∪ {cnew } # Add new token to the vocabulary
+11: end while
+return R, V
+
+Generative recommendation task. In this work, we aim to
+design a tokenizer that maps an input action sequence S ′ to
+a token sequence C = {c1 , c2 , . . . , cl }, where l denotes the
+number of tokens in the sequence. Note that l is typically
+greater than the number of actions t. Next, we train a GR
+model to autoregressively generate tokens {cl+1 , . . . , cq },
+which can be parsed as next-item predictions ît+1 .
+3.2. Contextual Action Sequence Tokenizer
+
+mented either using the same method employed during vocabulary construction or based on additional objectives (He
+et al., 2020; Provilkov et al., 2020; Hofmann et al., 2022;
+Schmidt et al., 2024). As an analogy, existing action tokenizers are context-independent and function like “word-level”
+language tokenizers. In this work, we take the first step
+toward context-aware subaction-level action tokenizer.
+
+The proposed tokenizer is designed to transform action sequences (represented as sequences of feature sets) into token
+sequences. In the ActionPiece-tokenized sequences, each
+token corresponds to a set containing varying numbers of
+features. For example, a token can represent: (1) a subset of
+features from one item; (2) a single feature; (3) all features
+of one item; or (4) features from multiple items. We also
+label these four types of tokens in Figure 1. Below, we first
+describe how to construct the ActionPiece tokenizer’s vocabulary given a corpus of action sequences (Section 3.2.1).
+Then, we introduce how to segment action sequences into a
+new sequence of sets, where each set corresponds to a token
+from the constructed vocabulary (Section 3.2.2).
+
+3. Method
+In this section, we present ActionPiece, a context-aware
+method for tokenizing action sequences for generative recommendation. First, we formulate the task in Section 3.1.
+Then, we introduce the proposed tokenizer, covering vocabulary construction and segmentation, in Section 3.2. Finally,
+we describe the model training and inference process using
+ActionPiece-tokenized sequences in Section 3.3.
+
+3.2.1. VOCABULARY C ONSTRUCTION ON ACTION
+S EQUENCE C ORPUS
+Given a corpus of action sequences S ′ , the goal of vocabulary construction is to create a vocabulary V of Q tokens.
+Each token represents a combination of features that frequently occur in the corpus. Similar to BPE (Sennrich et al.,
+2016), we construct the vocabulary using a bottom-up approach. The process starts with an initial vocabulary of
+tokens V0 . The construction proceeds iteratively, adding one
+new token to the vocabulary at each iteration until the predefined target size is reached. Each iteration consists of two
+consecutive steps: count, where the most frequently occurring token pair is identified, and update, where the corpus
+is modified by merging the selected pair into a new token.
+An algorithmic workflow is illustrated in Algorithm 1.
+
+3.1. Problem Formulation
+Given a user’s historical actions S = {i1 , i2 , . . . , it }, organized sequentially by their timestamps, the task is to predict
+the next item it+1 the user will interact with.
+Action as an unordered feature set. In the development
+of modern recommender systems, each item ij is usually
+associated with a set of features Aj (Zhang et al., 2019;
+Zhou et al., 2020; Cheng et al., 2016). Assuming there are
+m features per item, the k-th feature of item ij is denoted
+as fj,k ∈ Fk , where Fk is the collection of all possible
+choices for the k-th feature. Compared to representing
+actions using ordered semantic IDs (e.g., those produced
+by RQ-VAE (Rajput et al., 2023; Singh et al., 2024)), the
+unordered set setting offers two key advantages: (1) It does
+not require a specific order among features, which aligns
+better with how items or actions are represented in most
+recommender systems; (2) It enables the inclusion of more
+general discrete and numeric features, such as category,
+brand, and price (Pazzani & Billsus, 2007; Juan et al., 2016).
+
+Vocabulary initialization. In BPE, each token represents
+a sequence of bytes. Thus, the most fundamental units–
+the initial tokens–are single bytes, which form the initial
+vocabulary of BPE. Similarly, each token in ActionPiece
+represents a set of features. Therefore, we initialize ActionPiece with a vocabulary in which each token represents a set
+containing one unique item feature. Formally, we denote the
+3
+
+ActionPiece: Contextually Tokenizing Action Sequences for Generative Recommendation
+sequence of token sets
+
+token
+tokens in the same set: Eqn. (1)
+
+···
+
+···
+
+tokens from adjacent sets: Eqn. (2)
+
+flattening
+
+···
+
+tokens in the same set: Eqn. (1)
+
+···
+
+Figure 2. Illustration of how weights of co-occurring token pairs are counted during vocabulary construction. In this example, two adjacent
+sets in the sequence are considered: one with 4 tokens (represented as ⃝) and another with 3 tokens (represented as □). Token pairs are
+counted within a single set (< ⃝, ⃝ > and < □, □ >) and across the two adjacent sets (< ⃝, □ >).
+
+initial vocabulary as V0 = {c = {f }|f ∈ F1 ∪ . . . ∪ Fm }.
+After initializing the vocabulary, each action sequence (of
+feature sets) can be represented as a sequence of token sets.
+
+cj might appear in the same set in one sequence but in two
+adjacent sets in another sequence. By iterating through the
+corpus, we sum up the weights for each token pair whenever
+they appear together multiple times.
+
+Count: context-aware token co-occurrence counting. In
+each iteration of vocabulary construction, the first step is to
+count the co-occurrence of token pairs in the corpus. These
+pairs capture important feature combinations, which are encoded by creating new tokens. There are two types of token
+co-occurrence within a sequence of sets: (1) two tokens
+exist within the same set, or (2) two tokens exist in adjacent sets in the sequence. Notably, the second type allows
+ActionPiece to explicitly include context information.
+
+Update: corpus updating with action-intermediate
+nodes. The next step in each iteration is to merge the token
+pair with the highest accumulated co-occurrence weight.
+Since token merging may change the set size, we use a
+double-ended linked list (Zouhar et al., 2023) to maintain
+each action sequence, where each node represents a set of tokens. Merging tokens within the same set is straightforward,
+i.e., replacing the two tokens with a new one. However,
+merging tokens from two adjacent sets is more complex,
+e.g., determining which set should include the new token.
+
+Weighted co-occurrence counting. In one-dimensional token
+sequences (e.g., text), all token pairs are typically treated
+equally. However, in sequences of token sets, token pairs
+vary based on their types and the sizes of their respective
+sets. To account for these differences, we propose assigning
+different weights to token pairs. To determine the weight for
+each token pair, we relate sequences of token sets to token
+sequences by randomly permuting the tokens within each
+set and flattening them into a single token sequence. Let
+P (c, c′ ) represent the expected probability that tokens c and
+c′ are adjacent in the flattened sequence. For two tokens
+from the same set, we have:
+P (c1 , c2 ) = P (c2 , c1 ) =
+
+2
+|Ai | − 1
+,
+ =
+|Ai |
+|Ai |
+
+Intermediate Node. We introduce the concept of “intermediate node” to handle tokens that combine features from
+multiple sets. Initially, all nodes in the maintained linked
+lists contain features specific to their corresponding actions.
+These nodes are referred to as “action nodes.”
+(1) When tokens from two adjacent action nodes are being merged, we insert a new intermediate node between the
+two action nodes. The new token is stored in the intermediate node, and the merged tokens are removed from their
+respective action nodes;
+(2) When merging tokens from an action node and an
+intermediate node, the new token replaces the original token
+in the intermediate node. The reason is that this new token
+also combines features from multiple actions. After the
+merge, the token from the action node is removed.
+Following the above update rules ensures that there is at
+most one intermediate node between any two action nodes,
+and each intermediate node contains no more than one token. When calculating co-occurrence weights involving an
+intermediate node, it can simply be treated as a set of size 1.
+
+c1 , c2 ∈ Ai ,
+
+2
+
+(1)
+
+and for two tokens from adjacent sets, we have:
+P (c1 , c3 ) =
+
+1
+,
+|Ai | × |Ai+1 |
+
+c1 ∈ Ai , c3 ∈ Ai+1 . (2)
+
+By considering the probabilities of all adjacent token pairs
+in the flattened sequence as 1, the weights for token pairs
+in the original sequence of token sets correspond to the
+probabilities given in Equations (1) and (2). An illustration
+is shown in Figure 2.
+
+Efficient implementation. Naively counting and updating
+the corpus requires a total time complexity of O(QN Lm2 ),
+where Q is the target vocabulary size, N is the number of
+action sequences in the training corpus, and L is the average
+length of these sequences. However, it is unnecessary to
+count co-occurrences from scratch in each iteration. This is
+
+Accumulating co-occurrence weights. The weights described above are calculated based solely on the cooccurrence type and the set size. They do not take into
+account the specific tokens being analyzed. Tokens ci and
+4
+
+ActionPiece: Contextually Tokenizing Action Sequences for Generative Recommendation
+Merge tokens in
+one action node
+
+Merge tokens in
+two adjacent action nodes
+
+Merge tokens in
+action & intermediate nodes
+Linked List
+Action Node
+Intermediate Node
+Original Token
+New Token
+
+New token in the
+original action node
+
+Insert a new
+intermediate node
+
+New token in the
+intermediate node
+
+Figure 3. Illustration of how the linked list, which maintains the action sequence, is updated when merging two tokens into a new token.
+Three cases are considered: (1) both tokens are in the same action node; (2) the tokens are in two adjacent action nodes; (3) one token is in
+an action node, while the other is in an intermediate node.
+
+because only a small portion of the maintained linked lists
+is modified compared to the previous iteration.
+
+to a bias, where only a subset of tokens in the vocabulary is
+frequently used (as shown empirically in Section 4.4.2).
+
+Data structures. To address this, we propose creating inverted indices to map token pairs to all the linked lists that
+contain them. A global heap is maintained to return the
+token pair with the highest accumulated co-occurrence. The
+key challenge lies in updating these data structures. We carefully compute the changes in accumulated co-occurrences
+and update the inverted indices. For the heap, we employ a
+lazy-update strategy. We insert the latest weights with a tag.
+When fetching a value from the heap, we check the tag to
+verify if the value is up-to-date. If it is not, we discard the
+value and fetch the next one.
+
+Set permutation regularization (SPR). To address this issue and account for the unordered nature of sets, we propose
+set permutation regularization, which generates multiple
+segmentations for each action sequence. The key idea is to
+avoid enumerating all possible pairs between tokens in a set
+or adjacent sets. Instead, we generate a random permutation
+of each set and treat it as a one-dimensional sequence. By
+concatenating all the permutations, we create a long token
+sequence. This sequence can then be segmented using traditional BPE segmentation methods (Sennrich et al., 2016). In
+this approach, different permutations can produce distinct
+segmented token sequences with the same semantics. These
+sequences serve as natural augmentations for model training (Section 3.3.1) and enable inherent ensembling during
+model inference (Section 3.3.2).
+
+Time complexity. Let H = O(N Lm) represent the maximal heap size. Using the proposed algorithm, we successfully reduce the original time complexity to O(log Q log H ·
+N Lm2 ), achieving efficient vocabulary construction. In
+practice, the later iterations take significantly less time than
+the initial ones. This is expected and because tokens with
+higher accumulated co-occurrence weights typically appear
+frequently in the early stages. However, the overall construction time benefits from the reduced amortized complexity.
+Further details about the vocabulary construction algorithm
+are provided in Appendix C.
+
+3.3. Generative Recommendation Models
+3.3.1. T RAINING ON AUGMENTED T OKEN S EQUENCES
+For an action sequence and its ground-truth next action in
+the training corpus, we tokenize them into token sequences
+Cin and Cout , respectively. Taking Cin as input, we train a
+Transformer encoder-decoder module (Raffel et al., 2020) to
+autoregressively generate Cout (e.g., next-token prediction
+objective (Rajput et al., 2023)). During training, we tokenize
+the action sequence using the set permutation regularization
+described in Section 3.2.2 in each epoch. This approach naturally augments the training sequences, which empirically
+improves model performance, as shown in Section 4.3.
+
+3.2.2. S EGMENTATION BY S ET P ERMUTATION
+R EGULARIZATION
+Segmentation is to convert original action sequences into a
+sequence of feature sets. Each set in the segmented sequence
+corresponds to a token in the vocabulary.
+Naive segmentation. One segmentation strategy in ActionPiece involves applying the same technique used to construct the vocabulary. Specifically, this technique iteratively
+identifies token pairs with high priorities (represented by the
+IDs of tokens, where tokens added earlier may have higher
+priority). However, we observed that this strategy can lead
+
+3.3.2. I NFERENCE -T IME E NSEMBLING
+During model inference, we tokenize each action sequence
+q times using set permutation regularization. By passing
+these q tokenized sequences through the model, we obtain q
+output ranking lists (e.g., using beam search for inference
+5
+
+ActionPiece: Contextually Tokenizing Action Sequences for Generative Recommendation
+Table 2. Comparison between the widely used text tokenization method, byte-pair encoding (BPE) (Sennrich et al., 2016), and the
+proposed context-aware action sequence tokenization method, ActionPiece.
+Aspect
+
+BPE
+
+ActionPiece
+
+Data Type
+Token
+Initial Vocabulary
+Merging Unit
+Co-occurrence Weighting
+Segmentation Strategy
+Intermediate Structures
+
+text sequences
+a byte sequence
+single bytes
+adjacent byte pairs
+raw frequency counting
+greedy fixed-order merging
+N/A
+
+action (unordered feature set) sequences
+a feature set
+single-feature sets
+feature pairs within one set or between adjacent sets
+probabilistic weighting (Figure 2)
+set permutation regularization (Algorithm 4)
+intermediate nodes for cross-action merges
+
+when TIGER (Rajput et al., 2023) is the GR backbone). We
+then combine these ranking lists by averaging the scores
+of each predicted item. This approach applies data-level
+ensembling, which has been shown to enhance recommendation performance, as discussed in Section 4.4.3.
+
+Table 3. Statistics of the processed datasets. “Avg. t” denotes the
+average number of actions in an action sequence.
+
+3.4. Discussion
+Orders in action sequences. In recommender systems, user
+actions are typically represented as sets of features, such
+as the title and price of the associated item. These features
+typically have no inherent order within a single action. However, in sequential recommendation tasks, a user’s historical
+actions are usually ordered by timestamp to capture temporal behavioral dynamics. Building on this, we model action
+sequences as sequences of feature sets: while the features
+within each action remain unordered, the temporal ordering of actions is preserved. This evolving composition of
+features over time captures meaningful sequential patterns.
+
+Datasets
+
+#Users
+
+#Items
+
+#Actions
+
+Avg. t
+
+Sports
+Beauty
+CDs
+
+35,598
+22,363
+75,258
+
+18,357
+12,101
+64,443
+
+260,739
+176,139
+1,022,334
+
+8.32
+8.87
+14.58
+
+4. Experiments
+4.1. Experimental Setup
+Datasets. We use three categories from the Amazon Reviews dataset (McAuley et al., 2015) for our experiments:
+“Sports and Outdoors” (Sports), “Beauty” (Beauty), and
+“CDs and Vinyl” (CDs). Each user’s historical reviews are
+considered “actions” and are sorted chronologically as action sequences, with earlier reviews appearing first. To
+evaluate the models, we adopt the widely used leave-lastout protocol (Kang & McAuley, 2018; Zhao et al., 2022;
+Rajput et al., 2023), where the last item and second-to-last
+item in each action sequence are used for testing and validation, respectively. The statistics of the processed datasets
+are shown in Table 3. More details about the datasets can
+be found in Appendix F.
+
+ActionPiece vs. BPE. While ActionPiece follows a similar
+algorithmic framework as BPE, the key distinction lies in
+the data formats they are designed to model. BPE operates
+on one-dimensional byte sequences, whereas ActionPiece is
+tailored for tokenizing sequences of feature sets. Modeling
+each action as an unordered set aligns better with the inherent structure of action sequences. For clarity, we summarize
+the key differences in Table 2.
+
+Compared methods. We compare the performance of ActionPiece with the following methods: (1) ID-based sequential recommendation methods, including BERT4Rec (Sun
+et al., 2019), and SASRec (Kang & McAuley, 2018);
+(2) feature-enhanced sequential recommendation methods,
+such as FDSA (Zhang et al., 2019), S3 -Rec (Zhou et al.,
+2020), and VQ-Rec (Hou et al., 2023); and (3) generative
+recommendation methods, including P5-CID (Hua et al.,
+2023), TIGER (Rajput et al., 2023), LMIndexer (Jin et al.,
+2024), HSTU (Zhai et al., 2024), and SPM-SID (Singh
+et al., 2024), each representing a different action tokenization method (Table 1). A detailed description of these baselines is provided in Appendix G.
+
+Efficiency impact of SPR. Despite introducing set permutation regularization, the training efficiency remains comparable to existing methods such as TIGER. Feature permutation
+is performed on the CPU and runs asynchronously alongside
+TPU/GPU-based model updates, resulting in no noticeable
+degradation in training speed. At inference time, SPR introduces additional FLOPs due to the ensemble of augmented
+test cases. However, the overall latency remains comparable
+to baseline methods, as the augmented versions can be processed in parallel across multiple computing devices (e.g.,
+TPUs or GPUs). This parallelism offsets the added computation, enabling our method to maintain efficient inference
+despite the use of inference-time ensembling.
+
+Evaluation settings. Following Rajput et al. (2023), we use
+Recall@K and NDCG@K as metrics to evaluate the meth6
+
+ActionPiece: Contextually Tokenizing Action Sequences for Generative Recommendation
+Table 4. Performance comparison of different methods on the Amazon Reviews dataset (McAuley et al., 2015). The best and second-best
+performance is denoted in bold and underlined fonts. “R@K” and “N@K” are short for “Recall@K” and “NDCG@K”, respectively.
+“Improv.” denotes the percentage improvement of our method compared to the strongest baseline method.
+Datasets Metric
+
+ID-based
+BERT4Rec SASRec
+
+Feature + ID
+
+Generative
+
+FDSA
+
+S3 -Rec VQ-Rec P5-CID TIGER LMIndexer HSTU SPM-SID ActionPiece
+
+Improv.
+
+Sports
+
+R@5
+N@5
+R@10
+N@10
+
+0.0115
+0.0075
+0.0191
+0.0099
+
+0.0233
+0.0154
+0.0350
+0.0192
+
+0.0182
+0.0122
+0.0288
+0.0156
+
+0.0251
+0.0161
+0.0385
+0.0204
+
+0.0181
+0.0132
+0.0251
+0.0154
+
+0.0287
+0.0179
+0.0426
+0.0224
+
+0.0264
+0.0181
+0.0400
+0.0225
+
+0.0222
+0.0142
+—
+—
+
+0.0258
+0.0165
+0.0414
+0.0215
+
+0.0280
+0.0180
+0.0446
+0.0234
+
+0.0316 ± 0.0005 +12.86%
+0.0205 ± 0.0002 +11.71%
+0.0500 ± 0.0007 +12.11%
+0.0264 ± 0.0003 +12.82%
+
+Beauty
+
+R@5
+N@5
+R@10
+N@10
+
+0.0203
+0.0124
+0.0347
+0.0170
+
+0.0387
+0.0249
+0.0605
+0.0318
+
+0.0267
+0.0163
+0.0407
+0.0208
+
+0.0387
+0.0244
+0.0647
+0.0327
+
+0.0434
+0.0311
+0.0741
+0.0372
+
+0.0468
+0.0315
+0.0701
+0.0400
+
+0.0454
+0.0321
+0.0648
+0.0384
+
+0.0415
+0.0262
+—
+—
+
+0.0469
+0.0314
+0.0704
+0.0389
+
+0.0475
+0.0321
+0.0714
+0.0399
+
+0.0511 ± 0.0014
+0.0340 ± 0.0011
+0.0775 ± 0.0017
+0.0424 ± 0.0011
+
++7.58%
++5.92%
++4.59%
++6.00%
+
+CDs
+
+R@5
+N@5
+R@10
+N@10
+
+0.0326
+0.0201
+0.0547
+0.0271
+
+0.0351
+0.0177
+0.0619
+0.0263
+
+0.0226
+0.0137
+0.0378
+0.0186
+
+0.0213
+0.0130
+0.0375
+0.0182
+
+0.0314
+0.0209
+0.0485
+0.0264
+
+0.0505
+0.0326
+0.0785
+0.0416
+
+0.0492
+0.0329
+0.0748
+0.0411
+
+—
+—
+—
+—
+
+0.0417
+0.0275
+0.0638
+0.0346
+
+0.0509
+0.0337
+0.0778
+0.0424
+
+0.0544 ± 0.0005
+0.0359 ± 0.0004
+0.0830 ± 0.0008
+0.0451 ± 0.0005
+
++6.88%
++6.53%
++5.73%
++6.37%
+
+ods, where K ∈ {5, 10}. Model checkpoints with the best
+performance on the validation set are used for evaluation on
+the test set. We run the experiments with five random seeds
+and report the average metrics.
+
+Table 5. Ablation analysis of ActionPiece. The recommendation
+performance is measured using NDCG@10. The best performance
+is denoted in bold fonts.
+Variants
+
+Implementation details. Please refer to Appendix H for
+detailed implementation and hyperparameter settings.
+
+Sports
+
+Beauty
+
+CDs
+
+TIGER with varying vocabulary sizes
+(1.1) TIGER - 192 (4 × 48)
+(1.2) TIGER - 768 (3 × 28 )
+(1.3) TIGER - 1k (4 × 28 )
+(1.4) TIGER-49k (6 × 213 )
+(1.5) TIGER-66k (4 × 214 )
+
+4.2. Overall Performance
+We compare ActionPiece with sequential recommendation and generative recommendation baselines, which use
+various action tokenization methods, across three public
+datasets. The results are shown in Table 4.
+
+0.0231
+0.0220
+0.0225
+0.0162
+0.0194
+
+0.0362
+0.0378
+0.0384
+0.0317
+N/A‡
+
+N/A†
+0.0331
+0.0411
+0.0338
+0.0319
+
+0.0389
+0.0416
+0.0412
+
+0.0346
+0.0429
+0.0435
+
+Vocabulary construction
+(2.1) w/o tokenization
+(2.2) w/o context-aware
+(2.3) w/o weighted counting
+
+For the compared methods, we observe that those using
+item features generally outperform item ID-only methods.
+This indicates that incorporating features enhances recommendation performance. Among the methods leveraging
+item features (“Feature + ID” and “Generative”), generative
+recommendation models achieve better performance. These
+results further confirm that injecting semantics into item
+indexing and optimizing at a sub-item level enables generative models to better use semantic information and improve
+recommendation performance. Among all the baselines,
+SPM-SID achieves the best results. By incorporating the
+SentencePiece model (Kudo & Richardson, 2018), SPMSID replaces popular semantic ID patterns within each item
+with new tokens, benefiting from a larger vocabulary.
+
+0.0215
+0.0258
+0.0257
+
+Set permutation regularization
+(3.1) only for inference
+(3.2) only for training
+(3.3) TIGER + SPR
+
+0.0192
+0.0244
+0.0202
+
+0.0316
+0.0387
+0.0330
+
+0.0329
+0.0422
+0.0351
+
+ActionPiece (40k)
+
+0.0264
+
+0.0424
+
+0.0451
+
+†
+
+not applicable because the number of conflicts among semantic
+ID prefixes (the first three tokens) in CDs exceeds 48.
+‡
+not applicable because 214 is larger than #items in Beauty.
+
+patterns that enhance recommendation performance.
+4.3. Ablation Study
+
+Our proposed ActionPiece consistently outperforms all baselines across three datasets, achieving a significant improvement in NDCG@10. It surpasses the best-performing baseline method by 6.00% to 12.82%. Unlike existing methods,
+ActionPiece is the first context-aware action sequence tokenizer, i.e., the same action can be tokenized into different
+tokens depending on its surrounding context. This allows
+ActionPiece to capture important sequence-level feature
+
+We conduct ablation analyses in Table 5 to study how each
+proposed technique contributes to ActionPiece.
+(1) To examine whether the performance gain of ActionPiece stems from the choice of vocabulary size, we
+conduct an ablation study by varying the vocabulary size of
+TIGER. We increase the number of semantic ID digits per
+item (4 → 6) and the number of candidate semantic IDs per
+digit (28 → 213 or 214 ), resulting in two TIGER variants
+7
+
+ActionPiece: Contextually Tokenizing Action Sequences for Generative Recommendation
+
+0.8
+0.7
+N/A5k 10k
+
+20k
+
+30k
+
+Vocabulary Size
+
+40k
+
+0.9
+
+NSL
+NDCG@10
+
+0.9
+
+1.0
+
+0.042
+0.040
+
+0.8
+
+0.038
+
+0.7
+
+0.036
+N/A5k 10k
+
+20k
+
+30k
+
+Vocabulary Size
+
+NDCG@10
+
+CDs
+
+1.00
+
+0.044
+0.042
+0.040
+0.038
+0.036
+
+40k
+
+0.95
+0.90
+
+NSL
+
+Beauty
+
+1.0
+
+NSL
+NDCG@10
+
+NDCG@10
+
+Sports
+0.026
+0.025
+0.024
+0.023
+0.022
+
+0.85
+0.80
+N/A5k 10k
+
+20k
+
+30k
+
+Vocabulary Size
+
+40k
+
+NSL
+
+Figure 4. Analysis of recommendation performance (NDCG@10, ↑) and average tokenized sequence length (NSL, ↓) w.r.t. vocabulary
+size across three datasets. “N/A” indicates that ActionPiece is not applied, i.e., action sequences are represented solely by initial tokens.
+
+56.89%
+
+87.01%
+95.33%
+
+Naive
+SPR (#epochs=1)
+SPR (#epochs=5)
+
+ken order within RQ-VAE-based semantic IDs. In contrast,
+ActionPiece derives different tokens for the same item based
+on its neighboring context, improving token utilization and
+serving as an effective form of data augmentation.
+
+Token Utilization Rate (%)
+Figure 5. Analysis of token utilization rate (%) during model training w.r.t. segmentation strategy.
+
+4.4. Further Analysis
+4.4.1. P ERFORMANCE AND E FFICIENCY W. R . T.
+VOCABULARY S IZE
+
+with vocabularies larger than ActionPiece. We also include
+two variants with reduced vocabulary sizes by decreasing
+the number of digits or candidates per digit. Despite the
+broader range of vocabulary sizes, all TIGER variants perform worse than ActionPiece, and in some cases, even worse
+than the original TIGER with 1,024 tokens. These results
+suggest that the performance improvement of ActionPiece
+is not simply due to scaling the vocabulary size up or down.
+Instead, they highlight the difficulty of effectively scaling
+vocabulary size in generative recommendation models, consistent with the observations from Zhang et al. (2024).
+(2) To evaluate the effectiveness of the proposed vocabulary construction techniques, we introduce the following
+variants: (2.1) w/o tokenization, which skips vocabulary construction, using item features directly as tokens; (2.2) w/o
+context-aware, which only considers co-occurrences and
+merges tokens within each action during vocabulary construction and segmentation; and (2.3) w/o weighted counting, which treats all token pairs equally rather than using
+the weights defined in Equations (1) and (2). The results
+indicate that removing any of these techniques reduces performance, demonstrating the importance of these methods
+for building a context-aware tokenizer.
+(3) To evaluate the effectiveness of SPR, we revert to
+naive segmentation, as described in Section 3.2.2, during
+model training and inference, respectively. The results show
+that replacing SPR with naive segmentation in either training
+or inference degrades performance. We also introduce an
+ablation variant that applies SPR to the existing GR model
+TIGER. The results indicate that SPR alone is insufficient to
+improve the GR model. When applied to action sequences
+tokenized by context-independent methods, SPR does not
+change token frequencies and merely disrupts the internal to-
+
+Vocabulary size is a key hyperparameter for language tokenizers (Meta AI, 2024; Dagan et al., 2024). In this study,
+we investigate how adjusting vocabulary size affects the
+generative recommendation models. We use the normalized
+sequence length (NSL) (Dagan et al., 2024) to measure the
+length of tokenized sequences, where a smaller NSL indicates fewer tokens per tokenized sequence. We experiment
+with vocabulary sizes in {N/A, 5k, 10k, 20k, 30k, 40k},
+where “N/A” represents the direct use of item features as
+tokens. As shown in Figure 4, increasing the vocabulary
+size improves recommendation performance and reduces
+the tokenized sequence length. Conversely, reducing the
+vocabulary size lowers the number of model parameters, improving memory efficiency. This analysis demonstrates that
+adjusting vocabulary size enables a trade-off between model
+performance, sequence length, and memory efficiency.
+4.4.2. T OKEN U TILIZATION R ATE W. R . T.
+S EGMENTATION S TRATEGY
+As described in Section 3.3.1, applying SPR augments the
+training corpus by producing multiple token sequences that
+share the same semantics. In Table 5, we observe that
+incorporating SPR significantly improves recommendation
+performance. One possible reason is that SPR increases
+token utilization rates. To validate this assumption, we
+segment the action sequences in each training epoch using
+two strategies: naive segmentation and SPR. As shown
+in Figure 5, naive segmentation uses only 56.89% of tokens
+for model training, limiting the model’s ability to generalize
+to unseen action sequences. In contrast, SPR achieves a
+
+8
+
+ActionPiece: Contextually Tokenizing Action Sequences for Generative Recommendation
+
+NDCG@10
+
+Sports
+
+Beauty
+
+0.026
+
+0.042
+
+0.025
+
+0.040
+
+CDs
+
+shirt and feature 679 from the socks, while token 19895
+includes feature 1100 from the socks as well as features
+560 and 943 from the shorts). Notably, the fourth type of
+token demonstrates that the features of one action can be
+segmented and grouped with features from adjacent actions.
+This results in different tokens for the same action depending
+on the surrounding context, showcasing the context-aware
+tokenization process of ActionPiece.
+
+0.045
+0.044
+
+N/A 1 3 5 7
+
+0.043
+N/A 1 3 5 7
+
+N/A 1 3 5 7
+
+Model Inference Ensemble Times (q)
+
+Figure 6. Analysis of performance (NDCG@10, ↑) w.r.t. the number of ensembled segments q during model inference.
+
+5. Conclusion
+
+token utilization rate of 87.01% after the first training epoch,
+with further increases as training progresses. These results
+demonstrate that the proposed SPR segmentation strategy
+improves the utilization of ActionPiece tokens, enabling
+better generalization and enhanced performance.
+
+In this paper, we introduce ActionPiece, the first contextaware action sequence tokenizer for generative recommendation. By considering the surrounding context, the same
+action can be tokenized into different tokens in different
+sequences. We formulate generative recommendation as
+a task on sequences of feature sets and merge important
+feature patterns into tokens. During vocabulary construction, we propose assigning weights to token pairs based on
+their structures, such as those within a single set or across
+adjacent sets. To enable efficient vocabulary construction,
+we use double-ended linked lists to maintain the corpus and
+introduce intermediate nodes to store tokens that combine
+features across adjacent sets. Additionally, we propose set
+permutation regularization, which segments a single action
+sequence into multiple token sequences with the same semantics. These segments serve as natural augmentations for
+training and as ensemble instances for inference.
+
+4.4.3. P ERFORMANCE W. R . T. I NFERENCE -T IME
+E NSEMBLES
+As described in Section 3.3.2, ActionPiece supports
+inference-time ensembling by using SPR segmentation. We
+vary the number of ensembled segments, q, in {N/A, 1, 3, 5,
+7}, where “N/A” indicates using naive segmentation during
+model inference. As shown in Figure 6, ensembling more tokenized sequences improves ActionPiece’s recommendation
+performance. However, the performance gains slow down
+as q increases to 5 and 7. Since a higher q also increases
+the computational cost of inference, this creates a trade-off
+between performance and computational budget in practice.
+
+In the future, we plan to align user actions with other modalities by constructing instructions that combine ActionPiece
+tokens and other types of tokens. We also aim to extend
+the proposed tokenizer to other tasks that can be framed as
+set sequence modeling problems, including audio modeling,
+sequential decision-making, and time series forecasting.
+
+4.5. Case Study
+To understand how GR models benefit from the unordered
+feature setting and context-aware action sequence tokenization, we present an illustrative example in Figure 1.
+Each item in the action sequence is represented as a feature
+set, with each item consisting of five features. The features
+within an item do not require a specific order. The first
+step of tokenization leverages the unordered nature of the
+feature set and applies set permutation regularization (Section 3.2.2). This process arranges each feature set into a
+specific permutation and iteratively groups features based
+on the constructed vocabulary (Section 3.2.1). This results
+in different segments that convey the same semantics. Each
+segment is represented as a sequence of sets, where each set
+corresponds to a token in the vocabulary.
+
+Acknowledgements
+This work was conducted while Yupeng Hou was a student researcher at Google DeepMind. We thank Yichen
+Zhou for helpful discussions and Nikhil Mehta for valuable
+suggestions on the draft.
+
+Impact Statement
+This paper introduces ActionPiece, a context-aware action
+sequence tokenizer to enhance generative recommendation.
+This work aims to advance personalized recommender systems, enabling more accurate understanding of user preferences. We argue that this work is not directly correlated
+to certain society or ethical concerns. The impact of this
+work is primarily tied to the broader implications of recommender systems in various domains, such as e-commerce,
+entertainment, and social platforms.
+
+By examining the segments and their corresponding token
+sequences, we identify four types of tokens, as annotated
+in Figure 1: (1) a subset of features from a single item (token
+14844 corresponds to features 747 and 923 of the T-shirt);
+(2) a set containing a single feature (feature 76 of the socks);
+(3) all features of a single item (token 7995 corresponds to
+all features of the shorts); and (4) features from multiple
+items (e.g., token 8316 includes feature 923 from the T9
+
+ActionPiece: Contextually Tokenizing Action Sequences for Generative Recommendation
+
+References
+
+Geng, S., Liu, S., Fu, Z., Ge, Y., and Zhang, Y. Recommendation as language processing (rlp): A unified pretrain,
+personalized prompt & predict paradigm (p5). In RecSys,
+pp. 299–315, 2022.
+
+Anil, R., Borgeaud, S., Wu, Y., Alayrac, J., Yu, J., Soricut, R., Schalkwyk, J., Dai, A. M., Hauth, A., Millican,
+K., Silver, D., Petrov, S., Johnson, M., Antonoglou, I.,
+Schrittwieser, J., Glaese, A., Chen, J., Pitler, E., Lillicrap, T. P., Lazaridou, A., Firat, O., Molloy, J., Isard, M.,
+Barham, P. R., Hennigan, T., Lee, B., Viola, F., Reynolds,
+M., Xu, Y., Doherty, R., Collins, E., Meyer, C., Rutherford, E., Moreira, E., Ayoub, K., Goel, M., Tucker, G.,
+Piqueras, E., Krikun, M., Barr, I., Savinov, N., Danihelka,
+I., Roelofs, B., White, A., Andreassen, A., von Glehn,
+T., Yagati, L., Kazemi, M., Gonzalez, L., Khalman, M.,
+Sygnowski, J., and et al. Gemini: A family of highly
+capable multimodal models. arxiv:2312.11805, 2023.
+
+He, X., Haffari, G., and Norouzi, M. Dynamic programming
+encoding for subword segmentation in neural machine
+translation. In ACL, pp. 3042–3051, 2020.
+Hidasi, B., Karatzoglou, A., Baltrunas, L., and Tikk, D.
+Session-based recommendations with recurrent neural
+networks. In ICLR, 2016.
+Hofmann, V., Schuetze, H., and Pierrehumbert, J. An embarrassingly simple method to mitigate undesirable properties of pretrained language model tokenizers. In ACL,
+2022.
+
+Bahdanau, D., Cho, K., and Bengio, Y. Neural machine
+translation by jointly learning to align and translate. In
+ICLR, 2015.
+
+Hou, Y., Mu, S., Zhao, W. X., Li, Y., Ding, B., and Wen,
+J.-R. Towards universal sequence representation learning
+for recommender systems. In KDD, pp. 585–593, 2022.
+
+Bao, K., Zhang, J., Zhang, Y., Wang, W., Feng, F., and He, X.
+TALLRec: An effective and efficient tuning framework
+to align large language model with recommendation. In
+RecSys, 2023.
+
+Hou, Y., He, Z., McAuley, J., and Zhao, W. X. Learning
+vector-quantized item representation for transferable sequential recommenders. In WWW, pp. 1162–1171, 2023.
+
+Bian, W., Wu, K., Ren, L., Pi, Q., Zhang, Y., Xiao, C.,
+Sheng, X.-R., Zhu, Y.-N., Chan, Z., Mou, N., et al. CAN:
+feature co-action network for click-through rate prediction. In WSDM, pp. 57–65, 2022.
+
+Hou, Y., Li, J., He, Z., Yan, A., Chen, X., and McAuley, J.
+Bridging language and items for retrieval and recommendation. arXiv preprint arXiv:2403.03952, 2024a.
+Hou, Y., Zhang, J., Lin, Z., Lu, H., Xie, R., McAuley, J.,
+and Zhao, W. X. Large language models are zero-shot
+rankers for recommender systems. In ECIR, 2024b.
+
+Cheng, H.-T., Koc, L., Harmsen, J., Shaked, T., Chandra,
+T., Aradhye, H., Anderson, G., Corrado, G., Chai, W.,
+Ispir, M., Anil, R., Haque, Z., Hong, L., Jain, V., Liu, X.,
+and Shah, H. Wide & deep learning for recommender
+systems. In Proceedings of the 1st Workshop on Deep
+Learning for Recommender Systems, pp. 7–10, 2016.
+
+Hou, Y., Zhang, A., Sheng, L., Yang, Z., Wang, X., Chua, T.S., and McAuley, J. Generative recommendation models:
+Progress and directions. In Companion Proceedings of
+the ACM on Web Conference 2025, pp. 13–16, 2025.
+
+Dagan, G., Synnaeve, G., and Roziere, B. Getting the
+most out of your tokenizer for pre-training and domain
+adaptation. In ICML, 2024.
+
+Hua, W., Xu, S., Ge, Y., and Zhang, Y. How to index item
+ids for recommendation foundation models. In SIGIR-AP,
+pp. 195–204, 2023.
+
+Deldjoo, Y., He, Z., McAuley, J., Korikov, A., Sanner, S.,
+Ramisa, A., Vidal, R., Sathiamoorthy, M., Kasirzadeh,
+A., and Milano, S. A review of modern recommender
+systems using generative models (gen-recsys). In KDD,
+pp. 6448–6458, 2024.
+
+Jin, B., Zeng, H., Wang, G., Chen, X., Wei, T., Li, R., Wang,
+Z., Li, Z., Li, Y., Lu, H., Wang, S., Han, J., and Tang, X.
+Language models as semantic indexers. In ICML, 2024.
+Juan, Y., Zhuang, Y., Chin, W.-S., and Lin, C.-J. Field-aware
+factorization machines for ctr prediction. In RecSys, pp.
+43–50, 2016.
+
+Ding, Y., Hou, Y., Li, J., and McAuley, J. Inductive generative recommendation via retrieval-based speculation.
+arXiv preprint arXiv:2410.02939, 2024.
+
+Kang, W.-C. and McAuley, J. Self-attentive sequential
+recommendation. In ICDM, pp. 197–206, 2018.
+
+Douze, M., Guzhva, A., Deng, C., Johnson, J., Szilvasy, G.,
+Mazaré, P.-E., Lomeli, M., Hosseini, L., and Jégou, H.
+The faiss library. arXiv preprint arXiv:2401.08281, 2024.
+
+Kim, S., Kang, H., Choi, S., Kim, D., Yang, M., and Park,
+C. Large language models meet collaborative filtering:
+An efficient all-round llm-based recommender system. In
+KDD, pp. 1395–1406, 2024.
+
+Ge, T., He, K., Ke, Q., and Sun, J. Optimized product
+quantization for approximate nearest neighbor search. In
+CVPR, pp. 2946–2953, 2013.
+10
+
+ActionPiece: Contextually Tokenizing Action Sequences for Generative Recommendation
+
+Kudo, T. Subword regularization: Improving neural network
+translation models with multiple subword candidates. In
+ACL, pp. 66–75, 2018.
+
+Petrov, A. V. and Macdonald, C. Generative sequential recommendation with gptrec.
+arXiv preprint
+arXiv:2306.11114, 2023.
+
+Kudo, T. and Richardson, J. SentencePiece: A simple and
+language independent subword tokenizer and detokenizer
+for neural text processing. In EMNLP, 2018.
+
+Provilkov, I., Emelianenko, D., and Voita, E. Bpe-dropout:
+Simple and effective subword regularization. In ACL, pp.
+1882–1892, 2020.
+
+Li, G., Zhang, X., Zhang, Y., Yin, Y., Yin, G., and Lin,
+W. Semantic convergence: Harmonizing recommender
+systems via two-stage alignment and behavioral semantic
+tokenization. In AAAI, 2025.
+
+Raffel, C., Shazeer, N., Roberts, A., Lee, K., Narang, S.,
+Matena, M., Zhou, Y., Li, W., and Liu, P. J. Exploring
+the limits of transfer learning with a unified text-to-text
+transformer. Journal of machine learning research, 21
+(140):1–67, 2020.
+
+Li, J., Ren, P., Chen, Z., Ren, Z., Lian, T., and Ma, J. Neural
+attentive session-based recommendation. In CIKM, pp.
+1419–1428, 2017.
+
+Rajput, S., Mehta, N., Singh, A., Keshavan, R. H., Vu, T.,
+Heldt, L., Hong, L., Tay, Y., Tran, V. Q., Samost, J., Kula,
+M., Chi, E. H., and Sathiamoorthy, M. Recommender
+systems with generative retrieval. In NeurIPS, 2023.
+
+Liao, J., Li, S., Yang, Z., Wu, J., Yuan, Y., Wang, X., and He,
+X. LLaRA: Large language-recommendation assistant.
+In SIGIR, 2024.
+
+Schmidt, C. W., Reddy, V., Zhang, H., Alameddine, A.,
+Uzan, O., Pinter, Y., and Tanner, C. Tokenization is more
+than compression. In EMNLP, 2024.
+
+Liu, E., Zheng, B., Ling, C., Hu, L., Li, H., and Zhao, W. X.
+End-to-end learnable item tokenization for generative
+recommendation. In SIGIR, 2025.
+
+Sennrich, R., Haddow, B., and Birch, A. Neural machine
+translation of rare words with subword units. In ACL, pp.
+1715–1725, 2016.
+
+Liu, H., Wei, Y., Song, X., Guan, W., Li, Y.-F., and Nie, L.
+Mmgrec: Multimodal generative recommendation with
+transformer model. arXiv preprint arXiv:2404.16555,
+2024a.
+
+Shan, Y., Hoens, T. R., Jiao, J., Wang, H., Yu, D., and Mao,
+J. Deep crossing: Web-scale modeling without manually
+crafted combinatorial features. In KDD, pp. 255–262,
+2016.
+
+Liu, Z., Hou, Y., and McAuley, J. Multi-behavior generative
+recommendation. In CIKM, 2024b.
+
+Sheng, L., Zhang, A., Zhang, Y., Chen, Y., Wang, X., and
+Chua, T.-S. Language representations can be what recommenders need: Findings and potentials. In ICLR, 2025.
+
+McAuley, J., Targett, C., Shi, Q., and Van Den Hengel, A.
+Image-based recommendations on styles and substitutes.
+In SIGIR, pp. 43–52, 2015.
+
+Si, Z., Sun, Z., Chen, J., Chen, G., Zang, X., Zheng, K.,
+Song, Y., Zhang, X., Xu, J., and Gai, K. Generative
+retrieval with semantic tree-structured item identifiers via
+contrastive learning. In SIGIR-AP, 2024.
+
+Meta AI. Introducing Meta Llama 3: The most capable
+openly available LLM to date, 2024. URL https://
+ai.meta.com/blog/meta-llama-3/.
+Ni, J., Abrego, G. H., Constant, N., Ma, J., Hall, K., Cer, D.,
+and Yang, Y. Sentence-t5: Scalable sentence encoders
+from pre-trained text-to-text models. In Findings of ACL,
+pp. 1864–1874, 2022.
+
+Singh, A., Vu, T., Mehta, N., Keshavan, R., Sathiamoorthy,
+M., Zheng, Y., Hong, L., Heldt, L., Wei, L., Tandon, D.,
+Chi, E. H., and Yi, X. Better generalization with semantic
+ids: A case study in ranking for recommendations. In
+RecSys, 2024.
+
+OpenAI. Introducing ChatGPT, 2022. URL https://
+openai.com/index/chatgpt/.
+
+Sun, F., Liu, J., Wu, J., Pei, C., Lin, X., Ou, W., and Jiang, P.
+Bert4rec: Sequential recommendation with bidirectional
+encoder representations from transformer. In CIKM, pp.
+1441–1450, 2019.
+
+Paszke, A., Gross, S., Massa, F., Lerer, A., Bradbury, J.,
+Chanan, G., Killeen, T., Lin, Z., Gimelshein, N., Antiga,
+L., et al. Pytorch: An imperative style, high-performance
+deep learning library. NeurIPS, 32, 2019.
+
+Sutskever, I., Vinyals, O., and Le, Q. V. Sequence to sequence learning with neural networks. In NIPS, 2014.
+
+Pazzani, M. J. and Billsus, D. Content-based recommendation systems. In The adaptive web: methods and strategies of web personalization, pp. 325–341. Springer, 2007.
+
+Tan, J., Xu, S., Hua, W., Ge, Y., Li, Z., and Zhang, Y.
+Idgenrec: Llm-recsys alignment with textual id learning.
+In SIGIR, 2024.
+11
+
+ActionPiece: Contextually Tokenizing Action Sequences for Generative Recommendation
+
+Tay, Y., Tran, V., Dehghani, M., Ni, J., Bahri, D., Mehta,
+H., Qin, Z., Hui, K., Zhao, Z., Gupta, J. P., Schuster, T.,
+Cohen, W. W., and Metzler, D. Transformer memory as a
+differentiable search index. In NeurIPS, 2022.
+
+Yehezkel, S. and Pinter, Y. Incorporating context into subword vocabularies. In EACL, pp. 623–635, 2023.
+Yuan, Z., Yuan, F., Song, Y., Li, Y., Fu, J., Yang, F., Pan, Y.,
+and Ni, Y. Where to go next for recommender systems?
+id-vs. modality-based recommender models revisited. In
+SIGIR, pp. 2639–2649, 2023.
+
+Touvron, H., Lavril, T., Izacard, G., Martinet, X., Lachaux,
+M., Lacroix, T., Rozière, B., Goyal, N., Hambro, E.,
+Azhar, F., Rodriguez, A., Joulin, A., Grave, E., and Lample, G. Llama: Open and efficient foundation language
+models. arXiv:2302.13971, 2023.
+
+Zeghidour, N., Luebs, A., Omran, A., Skoglund, J., and
+Tagliasacchi, M. Soundstream: An end-to-end neural
+audio codec. IEEE/ACM Transactions on Audio, Speech,
+and Language Processing, 30:495–507, 2021.
+
+Wang, R., Fu, B., Fu, G., and Wang, M. Deep & cross
+network for ad click predictions. In Proceedings of the
+ADKDD’17, pp. 1–7. 2017.
+
+Zhai, J., Liao, L., Liu, X., Wang, Y., Li, R., Cao, X., Gao,
+L., Gong, Z., Gu, F., He, M., Lu, Y., and Shi, Y. Actions
+speak louder than words: Trillion-parameter sequential
+transducers for generative recommendations. In ICML,
+2024.
+
+Wang, R., Shivanna, R., Cheng, D., Jain, S., Lin, D., Hong,
+L., and Chi, E. Dcn v2: Improved deep & cross network and practical lessons for web-scale learning to rank
+systems. In WWW, pp. 1785–1797, 2021.
+Wang, W., Bao, H., Lin, X., Zhang, J., Li, Y., Feng, F., Ng,
+S.-K., and Chua, T.-S. Learnable tokenizer for llm-based
+generative recommendation. In CIKM, 2024a.
+
+Zhang, J., Xie, R., Hou, Y., Zhao, W. X., Lin, L., and Wen,
+J.-R. Recommendation as instruction following: A large
+language model empowered recommendation approach.
+ACM Trans. Inf. Syst., 2025a.
+
+Wang, Y., Ren, Z., Sun, W., Yang, J., Liang, Z., Chen, X.,
+Xie, R., Yan, S., Zhang, X., Ren, P., Chen, Z., and Xin, X.
+Content-based collaborative generation for recommender
+systems. In CIKM, 2024b.
+
+Zhang, T., Zhao, P., Liu, Y., Sheng, V. S., Xu, J., Wang, D.,
+Liu, G., and Zhou, X. Feature-level deeper self-attention
+network for sequential recommendation. In IJCAI, pp.
+4320–4326, 2019.
+
+Wang, Y., Xun, J., Hong, M., Zhu, J., Jin, T., Lin, W., Li,
+H., Li, L., Xia, Y., Zhao, Z., and Dong, Z. Eager: Twostream generative recommender with behavior-semantic
+collaboration. In KDD, pp. 3245–3254, 2024c.
+
+Zhang, T., Pan, J., Wang, J., Zha, Y., Dai, T., Chen, B., Luo,
+R., Deng, X., Wang, Y., Yue, M., et al. Towards scalable semantic representation for recommendation. arXiv
+preprint arXiv:2410.09560, 2024.
+
+Wolf, T., Debut, L., Sanh, V., Chaumond, J., Delangue, C.,
+Moi, A., Cistac, P., Rault, T., Louf, R., Funtowicz, M.,
+Davison, J., Shleifer, S., von Platen, P., Ma, C., Jernite,
+Y., Plu, J., Xu, C., Le Scao, T., Gugger, S., Drame, M.,
+Lhoest, Q., and Rush, A. Transformers: State-of-the-art
+natural language processing. In EMNLP, 2020.
+
+Zhang, Y., Feng, F., Zhang, J., Bao, K., Wang, Q., and
+He, X. CoLLM: Integrating collaborative embeddings
+into large language models for recommendation. IEEE
+Transactions on Knowledge and Data Engineering, 37
+(5), 2025b.
+Zhao, W. X., Mu, S., Hou, Y., Lin, Z., Chen, Y., Pan, X., Li,
+K., Lu, Y., Wang, H., Tian, C., Min, Y., Feng, Z., Fan, X.,
+Chen, X., Wang, P., Ji, W., Li, Y., Wang, X., and Wen,
+J.-R. Recbole: Towards a unified, comprehensive and
+efficient framework for recommendation algorithms. In
+CIKM, 2021.
+
+Wu, Y., Schuster, M., Chen, Z., Le, Q. V., Norouzi, M.,
+Macherey, W., Krikun, M., Cao, Y., Gao, Q., Macherey,
+K., Klingner, J., Shah, A., Johnson, M., Liu, X., Łukasz
+Kaiser, Gouws, S., Kato, Y., Kudo, T., Kazawa, H.,
+Stevens, K., Kurian, G., Patil, N., Wang, W., Young,
+C., Smith, J., Riesa, J., Rudnick, A., Vinyals, O., Corrado,
+G., Hughes, M., and Dean, J. Google’s neural machine
+translation system: Bridging the gap between human and
+machine translation. arXiv preprint arXiv:1609.08144,
+2016.
+
+Zhao, W. X., Lin, Z., Feng, Z., Wang, P., and Wen, J.-R.
+A revisiting study of appropriate offline evaluation for
+top-n recommendation algorithms. ACM Transactions on
+Information Systems, 41(2):1–41, 2022.
+Zhao, W. X., Zhou, K., Li, J., Tang, T., Wang, X., Hou, Y.,
+Min, Y., Zhang, B., Zhang, J., Dong, Z., Du, Y., Yang, C.,
+Chen, Y., Chen, Z., Jiang, J., Ren, R., Li, Y., Tang, X.,
+Liu, Z., Liu, P., Nie, J., and Wen, J. A survey of large
+language models. arXiv:2303.18223, 2023.
+
+Yang, L., Paischer, F., Hassani, K., Li, J., Shao, S., Li, Z. G.,
+He, Y., Feng, X., Noorshams, N., Park, S., Long, B.,
+Nowak, R. D., Gao, X., and Eghbalzadeh, H. Unifying
+generative and dense retrieval for sequential recommendation. arXiv preprint arXiv:2411.18814, 2024.
+12
+
+ActionPiece: Contextually Tokenizing Action Sequences for Generative Recommendation
+
+Zheng, B., Hou, Y., Lu, H., Chen, Y., Zhao, W. X., Chen,
+M., and Wen, J.-R. Adapting large language models by
+integrating collaborative semantics for recommendation.
+In ICDE, pp. 1435–1448, 2024.
+
+Zhu, J., Jin, M., Liu, Q., Qiu, Z., Dong, Z., and Li, X. Cost:
+Contrastive quantization based semantic tokenization for
+generative recommendation. In RecSys, 2024a.
+Zhu, Y., Wu, L., Guo, Q., Hong, L., and Li, J. Collaborative large language model for recommender systems. In
+WWW, pp. 3162–3172, 2024b.
+
+Zheng, B., Zhang, J., Lu, H., Chen, Y., Chen, M., Zhao,
+W. X., and Wen, J.-R. Enhancing graph contrastive learning with reliable and informative augmentation for recommendation. In KDD, 2025.
+
+Zouhar, V., Meister, C., Gastaldi, J., Du, L., Vieira, T.,
+Sachan, M., and Cotterell, R. A formal perspective on
+byte-pair encoding. In Findings of ACL, pp. 598–614,
+2023.
+
+Zhou, K., Wang, H., Zhao, W. X., Zhu, Y., Wang, S., Zhang,
+F., Wang, Z., and Wen, J.-R. S3-rec: Self-supervised
+learning for sequential recommendation with mutual information maximization. In CIKM, pp. 1893–1902, 2020.
+
+13
+
+ActionPiece: Contextually Tokenizing Action Sequences for Generative Recommendation
+Table 6. Notations and explanations.
+Notation
+i, i1 , ij
+t
+it+1
+ît+1
+S = {i1 , i2 , . . . , it }
+A, A1 , Aj
+m = |Aj |
+fj,k
+Fk
+S ′ = {A1 , A2 , . . . , At }
+c, c1 , cj
+l
+C = {c1 , c2 , . . . , cl }
+{cl+1 , . . . , cq }
+V
+R
+{(cu , cv ) → cnew }
+Q = |V|
+P (c, c′ )
+N
+L
+H
+q
+
+Explaination
+Item, item identifier, item ID
+The number of actions in the input action sequence; the timestamp when the model makes a prediction
+The ground-truth next item
+The predicted next item
+The action sequence where each action is represented with the interacted item ID
+A set of item features or tokens
+The number of features associated with each item
+The k-th feature of item ij
+The collection of all possible choices for the k-th feature
+The action sequence where each action is represented with a set of item features
+Input & generated tokens
+The number of tokens in the token sequence
+The token sequence tokenized from the input action sequence S ′
+The tokens generated by the GR model
+The vocabulary of ActionPiece tokenizer
+The merge rules of ActionPiece tokenizer
+One merge rule indicating two adjacent tokens cu and cv can be replaced by a token cnew
+The size of ActionPiece vocabulary
+The probability that tokens c and c′ are adjacent when flattening a sequence of sets into a token sequence
+The number of action sequences in the training corpus
+The average length of action sequences in the training corpus
+Maximal heap size, O(N Lm)
+The number of segmentations produced using set permutation regularization during inference
+
+Appendices
+
+A. Notations
+We summarize the notations used in this paper in Table 6.
+
+B. Algorithmic Details
+In this section, we provide detailed algorithms for vocabulary construction and segmentation.
+B.1. Vocabulary Construction Algorithm
+The overall procedure for vocabulary construction is illustrated in Algorithm 1. As described in Section 3.2.1, this process
+involves iterative Count (Algorithm 2) and Update (Algorithm 3) operations.
+B.2. Segmentation with Set Permutation Regularization Algorithm
+The detailed algorithm for segmenting action sequences into token sequences using set permutation regularization (SPR) is
+shown in Algorithm 4. In practice, we often run Algorithm 4 multiple times to augment the training corpus or ensemble
+recommendation outputs, as described in Sections 3.3.1 and 3.3.2.
+
+C. Efficient Vocabulary Construction Implementation
+To efficiently construct the ActionPiece vocabulary, we propose using data structures such as heaps with a lazy update trick,
+linked lists, and inverted indices to speed up each iteration of the construction process. The key idea is to avoid recalculating
+token co-occurrences in every iteration and instead update the data structures. The pseudocode is shown in Figure 7.
+14
+
+ActionPiece: Contextually Tokenizing Action Sequences for Generative Recommendation
+
+Algorithm 2 ActionPiece Vocabulary Construction – Count (Figure 2)
+input Action sequence corpus S ′ , current vocabulary V
+output Accumulated weighted token co-occurrences count(·, ·)
+1: for i ← 0 to |V|, j ← 0 to |V| do
+2:
+count(ci , cj ) ← 0
+3: end for
+4: for all sequence S ′ ∈ S ′ do
+5:
+t ← length(S ′ ) # Number of action nodes in sequence
+6:
+for k ← 0 to t − 1 do
+7:
+Ak ← S ′ [k] # Current action node
+8:
+# Process all unordered token pairs within Ak
+9:
+for all ci , cj ∈ Ak , i ̸= j do
+10:
+count(ci , cj ) ← count(ci , cj ) + 2/|Ak | # Weight of tokens within a single set (Equation (1))
+11:
+count(cj , ci ) ← count(cj , ci ) + 2/|Ak | # Symmetric update
+12:
+end for
+13:
+# Process all ordered token pairs between Ak and Ak+1
+14:
+if k < t − 1 then
+15:
+Ak+1 ← S ′ [k + 1]
+16:
+for all ci ∈ Ak , cj ∈ Ak+1 do
+17:
+count(ci , cj ) ← count(ci , cj ) + 1/(|Ak | × |Ak+1 |) # Weight of tokens from two adjacent sets (Equation (2))
+18:
+end for
+19:
+end if
+20:
+end for
+21: end for
+return count(·, ·)
+
+C.1. Data Structures
+The data structures used in the proposed algorithm are carefully designed to optimize the efficiency of vocabulary construction.
+Here is a detailed discussion of their roles and implementations:
+• Linked list: Each action sequence in the training corpus is stored as a linked list. This allows efficient local updates
+during token merging. When a token pair (cu , cv ) is replaced by a new token cnew , only the affected nodes and their
+neighbors in the linked list need to be modified (as shown in Algorithm 3 and Figure 3).
+• Heap with lazy update trick: A max-heap prioritizes token pairs by their co-occurrences. Instead of recalculating the
+heap entirely in each iteration, a “lazy update” strategy is employed: outdated entries (with mismatched co-occurrence
+counts) are retained but skipped during extraction. In the pseudocode, the loop checks if the top element is outdated via
+is outdated. Invalid entries are discarded, and only valid ones are processed. Updated co-occurrences are pushed
+as new entries (with negative counts for max-heap emulation).
+• Inverted indices: The pair2head dictionary maps token pairs to the sequences containing them. When a pair
+(cu , cv ) is merged, the algorithm directly retrieves affected sequence IDs via pair2head[(c u, c v)], avoiding a
+full corpus scan. After merging, the inverted indices are incrementally updated: new token pairs (e.g., (cprev , cnew )
+and (cnew , cnext )) are added to pair2head, while obsolete pairs are removed. This enables targeted updates and
+ensures subsequent iterations efficiently access relevant sequences.
+These structures collectively reduce time complexity by focusing computation on dynamically changing parts of the corpus
+and avoiding redundant global operations. The linked list enables localized edits, the heap minimizes priority recalculation,
+and the inverted indices eliminate brute-force searches, making the algorithm scalable to large corpora.
+C.2. Time Complexity
+The time complexity of the efficient vocabulary construction algorithm can be analyzed through two main components:
+initialization and iterative merging.
+15
+
+ActionPiece: Contextually Tokenizing Action Sequences for Generative Recommendation
+
+Algorithm 3 ActionPiece Vocabulary Construction – Update (Figure 3)
+input Action sequence corpus S ′ before updating, current merge rule {(cu , cv ) → cnew }
+output Updated action sequence corpus S ′
+1: for all sequence S ′ ∈ S ′ do
+2:
+t ← length(S ′ )
+3:
+for k ← 0 to t − 1 do
+4:
+Ak ← S ′ [k]
+5:
+# Merge tokens in one action node
+6:
+if cu ∈ Ak and cv ∈ Ak then
+7:
+Replace cu and cv in Ak with cnew
+8:
+end if
+9:
+# Merge tokens from two adjacent nodes
+10:
+if k < t − 1 then
+11:
+Ak+1 ← S ′ [k + 1]
+12:
+if cu ∈ Ak and cv ∈ Ak+1 then
+13:
+if Ak , Ak+1 are both action nodes then
+14:
+Create intermediate node M between Ak and Ak+1
+15:
+M ← {cnew } # Linked list: Ak → M → Ak+1
+16:
+Ak ← Ak \ cu
+17:
+Ak+1 ← Ak+1 \ cv
+18:
+else if Ak is intermediate node then
+19:
+Ak ← {cnew }
+20:
+Ak+1 ← Ak+1 \ cv
+21:
+else if Ak+1 is intermediate node then
+22:
+Ak ← Ak \ cu
+23:
+Ak+1 ← {cnew }
+24:
+end if
+25:
+end if
+26:
+end if
+27:
+end for
+28: end for
+return S ′
+
+• Initialization phase involves building the initial max-heap to track co-occurrence frequencies. Given N input
+sequences (each with an average length of L), we count co-occurrences for all O(m2 ) token pairs within each set of
+size m. This requires O(N Lm2 ) time.
+• Iterative merging phase dynamically processes the involved sequences. The total number of such sequences across all
+iterations is approximately
+
+O
+
+N
+|V0 |
+
+
+
+
++O
+
+N
+|V0 | + 1
+
+
+
+
++ ··· + O
+
+N
+Q
+
+
+≃ O(log QN ).
+
+For each sequence, updating the linked list requires O(Lm) time, counting co-occurrences takes O(Lm2 ) time, and
+inserting co-occurrences into the max-heap requires at most O(Lm2 log H) time. Here, H represents the heap size,
+which is at most O(N Lm). Thus, the overall time complexity for iterative merging is
+O(log QN (Lm + Lm2 + Lm2 log H)) = O(log Q log H · N Lm2 ).
+Therefore, the overall time complexity of our proposed vocabulary construction algorithm is O(log Q log H · N Lm2 ),
+where the iterative merging phase dominates. This complexity is significantly better than the naive vocabulary construction
+complexity of O(QN Lm2 ).
+16
+
+ActionPiece: Contextually Tokenizing Action Sequences for Generative Recommendation
+
+Algorithm 4 Segmentation via Set Permutation Regularization (SPR) (Section 3.2.2)
+input Action sequence S, merge rules R
+output Segmented token sequences C
+1: C ← [ ] # Initialize permuted initial token sequence
+2: for all token set Ai ∈ S do
+3:
+Generate random permutation of Ai as [c1 , c2 , . . . , c|Ai | ]
+4:
+Extend C with [c1 , c2 , . . . , c|Ai | ] # Concatenate permutations
+5: end for
+6:
+7: # Apply BPE (Sennrich et al., 2016) segmentation on permuted sequence
+8: repeat
+9:
+R′ ← ∅ # Candidate merge rules
+10:
+for i ← 0 to |C| − 1 do
+11:
+if {(ci , ci+1 ) → c′ } ∈ R then
+12:
+R′ ← R′ ∪ {(ci , ci+1 ) → c′ }
+13:
+end if
+14:
+end for
+15:
+Select {(ck , ck+1 ) → c′ } ∈ R′ with the smallest index among all merge rules R
+16:
+C ← [c1 , . . . , ck−1 , c′ , ck+2 , . . . ] # Replace (ck , ck+1 ) with a new token c′
+17: until R′ is ∅
+
+return C
+
+D. Additional Related Work
+Aligning LLMs with user actions. A key motivation for developing action tokenization methods is to provide an efficient
+and effective way of aligning pretrained generative models (e.g., LLMs (OpenAI, 2022; Anil et al., 2023; Touvron et al.,
+2023; Zhao et al., 2023)) with user action data (Geng et al., 2022; Zheng et al., 2024; Hou et al., 2025). A typical pipeline
+involves tokenizing action sequences into action tokens and then performing instruction tuning on inputs that combine both
+language and action tokens. The choice of tokenization strategy plays a critical role. We identify three main paradigms:
+• One token per item: Each action is represented by a single token, resulting in a dense vector that is typically derived
+from a pretrained semantic encoder or a learnable embedding table (Hou et al., 2022; Liao et al., 2024; Zhu et al.,
+2024b; Zhang et al., 2025b; Kim et al., 2024). While this approach is efficient in terms of sequence length, it suffers
+from memory and scalability issues, particularly since the number of unique items often exceeds the typical vocabulary
+size of LLMs. Aligning LLMs with such large vocabularies introduces both engineering and optimization challenges.
+• Text-based tokenization: Each action is expressed as a textual string, which naturally aligns with the LLMs’ native
+modality (Geng et al., 2022; Zhang et al., 2025a; Bao et al., 2023). However, this leads to substantially longer token
+sequences, resulting in inefficiencies during tokenization and increased inference latency.
+• Discrete tokens: Actions are tokenized into a small number of discrete tokens drawn from a compact, shared vocabulary (Zheng et al., 2024; Tan et al., 2024; Jin et al., 2024). This approach balances sequence length and memory
+efficiency, making it a practical choice for building LLM-based recommender systems.
+
+E. Additional Discussions
+E.1. Benefits of Set Permutation Regularization
+SPR benefits the model from multiple perspectives:
+• Token utilization perspective. SPR effectively prevents the features of a single action from being consistently merged
+into the most compressed (high-level) tokens. Instead, it allows the action to be tokenized into both high-level and
+low-level tokens, depending on the permutation and token merge rules. This increases the number of tokens actively
+involved during both training and inference. As shown in Figure 5 and discussed in Section 4.4.2, SPR significantly
+17
+
+ActionPiece: Contextually Tokenizing Action Sequences for Generative Recommendation
+1
+2
+
+def vocab_construction_iteration(max_heap, vocab, rules, pair2head):
+"""Performs one iteration of efficient vocabulary construction.
+
+3
+4
+5
+6
+7
+8
+9
+10
+11
+12
+13
+14
+15
+16
+
+Args:
+max_heap (PriorityQueue): Max-heap storing (co_occurrence, (c_u, c_v)) pairs.
+vocab (List[Tuple]): Current vocabulary with merge rules.
+rules (Dict): Merge rule {(c_u, c_v): c_new} mapping.
+pair2head (Dict): Inverted indices that store mappings from the token pair to
+all sequences that contain this token pair.
+"""
+# Get most frequent valid pair (c_u, c_v) from max-heap
+# Efficient version of "Count" in Algorithm 1
+# Avoid recalculating co-occurrences for each iteration, by maintaining them in a
+max-heap with the lazy update trick
+while not max_heap.empty():
+co_occurrence, (c_u, c_v) = max_heap.get()
+if not is_outdated((c_u, c_v), co_occurrence): # Outdated values are lazily
+removed.
+break
+
+17
+18
+19
+20
+21
+
+# Create new token and update vocabulary
+c_new = len(vocab)
+vocab.append((c_u, c_v))
+rules[(c_u, c_v)] = c_new
+
+22
+23
+24
+25
+
+# Update sequences containing (c_u, c_v)
+seq_ids = pair2head[(c_u, c_v)].copy() # IDs of affected sequences
+delta_counts = defaultdict(int)
+
+26
+27
+28
+29
+30
+
+for sid in seq_ids:
+# Merge all (c_u, c_v) pairs in sequence
+new_seq = merge_sequence(seqs[sid], c_u, c_v, c_new)
+seqs[sid] = new_seq
+
+# Replace pairs
+
+31
+32
+33
+34
+35
+36
+
+# Calculate pair co-occurrence changes
+new_freqs = count_pairs(new_seq) # Get token co-occurrences of the updated
+sequence
+delta = diff_counts(new_freqs, old_freqs[sid]) # Compute co-occurrence
+differences
+update_index(pair2head, delta, sid) # Update inverted index
+old_counts[sid] = new_freqs
+
+37
+38
+39
+40
+
+# Accumulate global co-occurrence changes
+for p, cnt in delta.items():
+delta_counts[p] += cnt
+
+41
+42
+43
+44
+45
+46
+
+# Lazy update max-heap with new co-occurrences
+for (c_u, c_v), delta in delta_counts.items():
+if abs(delta) < eps: continue # eps: minimum update threshold
+all_pair_freqs[(c_u, c_v)] += delta # Global co-occurrences
+max_heap.put( (-all_pair_freqs[(c_u, c_v)], (c_u, c_v)) )
+
+Figure 7. Pseudocode for a single iteration of the efficient vocabulary construction algorithm, illustrating how a max-heap with lazy
+updates is used to track and merge frequent token pairs.
+
+improves token utilization - from 56.89% to 95.33% by the 5th epoch - indicating that a greater proportion of tokens
+are trained after applying SPR.
+• Data augmentation perspective. From the perspective of data augmentation, SPR enriches the token sequences available
+for model training. Without SPR, each action sequence can only be tokenized into a single, fixed token sequence.
+In contrast, SPR allows each action sequence to be tokenized in multiple ways (as shown in Figure 1). While these
+augmented sequences preserve the same semantic information, they expose the model to richer token patterns. Training
+on these diverse token sequences helps the model generalize better, as evidenced by the performance of variant (3.1)
+18
+
+ActionPiece: Contextually Tokenizing Action Sequences for Generative Recommendation
+
+in Table 5.
+• Ensemble perspective. SPR also enables inference-time augmentation. A given input action sequence can be augmented
+into multiple token sequences during inference. Each sequence may yield a different ranking of the next possible items.
+By ensembling these recommendation results, overall performance can be enhanced, as demonstrated by variant (3.2)
+in Table 5 and further illustrated in Figure 6.
+E.2. Connections Between ActionPiece and Feature Crossing
+A core component of ranking models is automatically capturing feature-crossing patterns that are helpful for recommendation
+performance (Shan et al., 2016; Wang et al., 2017; 2021; Bian et al., 2022), which is conceptually related to ActionPiece.
+The key difference lies in the level at which interactions are modeled. Prior works typically perform automatic feature
+crossing at the model level, learning interactions implicitly through the network architecture. In contrast, ActionPiece
+merges features at the data level.
+Although we do not directly compare against these specific feature-crossing models, we include several baselines that
+follow a similar design philosophy. For example, HSTU in Table 4 and variant (2.1) in Table 5 use the same underlying
+item features as ActionPiece but input them in a flattened form, without merging. In these setups, feature interactions are
+expected to be learned by the autoregressive model via self-attention and feed-forward layers, i.e., at the model level.
+Our results demonstrate that ActionPiece, which performs data-level feature merging, consistently outperforms these methods
+in both recommendation quality (Tables 4 and 5) and efficiency (Figure 4). This is particularly evident in normalized
+sequence length (NSL): both HSTU and variant (2.1) yield NSL values of 1, reflecting longer sequences compared to the
+more compact sequences tokenized by ActionPiece.
+
+F. Datasets
+Categories. Among all the datasets, “Sports” and “Beauty” are two widely used benchmarks for evaluating generative
+recommendation models (Rajput et al., 2023; Jin et al., 2024; Hua et al., 2023). We conduct experiments on these
+benchmarks to ensure fair comparisons with existing results. Additionally, we introduce “CDs”, which contains about
+4× more interactions than “Sports”, making it a larger dataset for evaluating the scalability of GR models. For “CDs”,
+since there are no publicly available results from generative recommendation methods to date, we closely followed the
+experimental settings used in public benchmarks like “Sports” and “Beauty” to ensure fair comparisons.
+Sequence truncation length. Following Rajput et al. (2023), we filter out users with fewer than 5 reviews and truncate
+action sequences to a maximum length of 20 for “Generative” methods, including ActionPiece. For “ID-based” and “Feature
++ ID” baselines, we set the maximum length to 50, as suggested in their original papers.
+Item text features. Following Rajput et al. (2023); Zheng et al. (2024); Hou et al. (2024a); Sheng et al. (2025), the first
+step for feature engineering is to combine multiple raw text features into a single sentence for each item. Then, we use a
+pretrained sentence embedding model to encode this sentence into a vector representation. In all our implementations, we
+concatenate title, price, brand, feature, categories, and description, and use sentence-t5-base (Ni et al., 2022) as the
+sentence embedding model.
+• The encoded sentence embeddings of 768 dimension are directly used as textual item representations for UniSRec.
+• We quantize the sentence embeddings using residual quantization (RQ) (Rajput et al., 2023; Zeghidour et al., 2021;
+Zheng et al., 2025) into three codes, each with 256 candidates. To prevent conflicts, we add an extra identification code.
+These four codes together serve as the RQ-based semantic IDs for TIGER and SPM-SID.
+• For other baselines that require item features, such as FDSA, S3 -Rec, VQ-Rec, HSTU, and our method, we follow Hou
+et al. (2023) and quantize the sentence embeddings using optimized product quantization (OPQ) (Ge et al., 2013).
+Except for VQ-Rec, where the sentence embeddings are quantized into 32 codes as suggested in the original paper, we
+quantize the sentence embeddings into 4 codes for all other methods to ensure a fair comparison. The codebook size is
+256 for each digit of code. For generative methods HSTU and ActionPiece, we also include an additional identification
+code to prevent conflicts. Note that, unlike RQ-based semantic IDs, features produced by product/vector quantization
+do not require a specific order.
+19
+
+ActionPiece: Contextually Tokenizing Action Sequences for Generative Recommendation
+
+G. Baselines
+We compare ActionPiece with the following representative baselines:
+G.1. ID-Based Sequential Recommendation Methods
+• SASRec (Kang & McAuley, 2018) represents each item using its unique item ID. It encodes item ID sequences with a
+self-attentive Transformer decoder. The model is trained by optimizing a binary cross-entropy objective.
+• BERT4Rec (Sun et al., 2019) also represents each item using its unique item ID. Unlike SASRec, it encodes sequences
+of item IDs with a bidirectional Transformer encoder. The model is trained using a masked prediction objective.
+G.2. Feature-Enhanced Sequential Recommendation Methods
+• FDSA (Zhang et al., 2019) integrates item feature embeddings with vanilla attention layers to obtain feature representations. It then processes item ID sequences and feature sequences separately through self-attention blocks.
+• S3 -Rec (Zhou et al., 2020) first employs self-supervised pre-training to capture the correlations between item features
+and item IDs. Then the checkpoints are loaded and fine-tuned for next-item prediction, using only item IDs.
+• VQ-Rec (Hou et al., 2023) encodes text features into dense vectors using pre-trained language models. It then applies
+product quantization to convert these dense vectors into semantic IDs. The semantic ID embeddings are pooled together
+to represent each item. Since the experiments are not performed in a transfer learning setting, we omit the two-stage
+training strategy outlined in the original paper. Instead, we reuse the model architecture and train it from scratch using
+an in-batch contrastive loss with a batch size of 256.
+G.3. Generative Recommendation Methods
+Each generative recommendation baseline corresponds to an action tokenization method described in Table 1.
+• P5-CID (Hua et al., 2023) is an extension of P5 (Geng et al., 2022), which formulates recommendation tasks in
+a text-to-text format. Building on P5, the authors explored several tokenization methods to index items for better
+recommendations. In this study, we use P5-CID as a representative hierarchical clustering-based action tokenization
+method. It organizes the eigenvectors of the Laplacian matrix of user-item interactions into a hierarchy and assigns
+cluster IDs at each level as item indices. When implementing this baseline method, we adopt the same model backbone
+as ActionPiece (encoder-decoder Transformers trained from scratch) and use the indices produced by P5-CID.
+• TIGER (Rajput et al., 2023) encodes text features similarly to VQ-Rec but quantizes them into semantic IDs using
+RQ-VAE. The model is then trained to autoregressively predict the next semantic ID and employs beam search for
+inference. We use a beam size of 50 in beam search to generate the top-K recommendations.
+• LMIndexer (Jin et al., 2024) takes text as input and predicts semantic IDs. The text description of each item is first
+tokenized using a text tokenizer. The resulting text tokens are then concatenated to form input action sequences. The
+model is trained with self-supervised objectives to learn the semantic IDs of target items. The reported results in Table 4
+are taken from the original paper. We do not report the results of LMIndexer on the large dataset “CDs” because it does
+not converge under similar computing budget as the other methods.
+• HSTU (Zhai et al., 2024) discretizes raw item features into tokens, treating them as input tokens for generative
+recommendation. The authors also propose a lightweight Transformer layer that improves both performance and
+efficiency. For action tokenization, we use the same item features as our method and arrange them in a specific order to
+form the tokenized tokens of each item.
+• SPM-SID (Singh et al., 2024) first tokenizes each item into semantic IDs. It then uses the SentencePiece model
+(SPM) (Kudo & Richardson, 2018) to merge important semantic ID patterns within each item into new tokens in
+the vocabulary. While the original paper introduces this method for ranking models, we adapt it for the generative
+recommendation task. Specifically, we concatenate the SPM tokens as inputs, feed them into the T5 model, and
+autoregressively generate SPM tokens as recommendations.
+
+20
+
+ActionPiece: Contextually Tokenizing Action Sequences for Generative Recommendation
+Table 7. Hyperparameter settings of ActionPiece for each dataset.
+Hyperparameter
+
+Sports
+
+Beauty
+
+CDs
+
+learning rate
+warmup steps
+dropout rate
+weight decay
+vocabulary size
+n inference segments
+beam size
+num layers
+d model
+d ff
+num heads
+d kv
+optimizer
+lr scheduler
+train batch size
+max epochs
+early stop patience
+
+0.005
+10,000
+0.1
+0.15
+40,000
+5
+50
+4
+128
+1,024
+6
+64
+adamw
+cosine
+256
+200
+20
+
+0.001
+10,000
+0.1
+0.15
+40,000
+5
+50
+4
+128
+1,024
+6
+64
+adamw
+cosine
+256
+200
+20
+
+0.001
+10,000
+0.1
+0.07
+40,000
+5
+50
+4
+256
+2,048
+6
+64
+adamw
+cosine
+256
+200
+20
+
+H. Implementation Details
+Baselines. The results of BERT4Rec, SASRec, FDSA, S3 -Rec, TIGER, and LMIndexer on the “Sports” and “Beauty”
+benchmarks are taken directly from existing papers (Zhou et al., 2020; Rajput et al., 2023; Jin et al., 2024). For other
+results, we carefully implement the baselines and tune hyperparameters according to the suggestions in their original papers.
+We implement BERT4Rec, SASRec, FDSA, and S3 -Rec using the open-source recommendation library RecBole (Zhao
+et al., 2021). For other methods, we implement them ourselves with HuggingFace Transformers (Wolf et al., 2020) and
+PyTorch (Paszke et al., 2019). We use FAISS (Douze et al., 2024) to quantize sentence representations.
+ActionPiece. We use an encoder-decoder Transformer architecture similar to T5 (Raffel et al., 2020). We use four layers
+for both the encoder and decoder. The multi-head attention module has six heads, each with a dimension of 64. For the
+public benchmarks “Sports” and “Beauty”, we follow Rajput et al. (2023) and set the token embedding dimension to 128
+and the intermediate feed-forward layer dimension to 1024. This results in a total of 4.46M non-embedding parameters. For
+the larger “CDs” dataset, we use a token embedding dimension of 256 and an intermediate feed-forward layer dimension
+of 2048, leading to 13.11M non-embedding parameters. For model inference, we use beam search with a beam size of
+50. Note that the baselines P5-CID, TIGER, and SPM-SID use the same model architecture, differing only in their action
+tokenization methods. For ActionPiece-specific hyperparameters, we set the number of segmentations produced using set
+permutation regularization during inference to q = 5. We tune the vocabulary size in {5k, 10k, 20k, 30k, 40k}.
+Training. We train the GR models from scratch for up to 200 epochs, using early stopping if the model does not achieve a
+better NDCG@10 on the validation set for 20 consecutive epochs. The training batch size is set to 256. The learning rate is
+selected from {1 × 10−3 , 3 × 10−3 , 5 × 10−3 } with a warmup step of 10,000. We use a dropout rate of 0.1 and tune the
+weight decay from {0.07, 0.1, 0.15, 0.2}. For all methods implemented by us, we conduct five repeated experiments using
+random seeds {2024, 2025, 2026, 2027, 2028}. The model checkpoints with the best average NDCG@10 on the validation
+set are selected for evaluation on the test set, and we report these results. Each model is trained on a single 40G NVIDIA
+A100 GPU.
+Inference. The inference process of ActionPiece follows the same procedure as TIGER. The decoder autoregressively
+generates token sequences representing the target items. During training, we use the original item features as labels, without
+any augmentation or token merging. At inference time, for each augmented version of a test case, we apply beam search to
+generate top-ranked token sequences. The most probable sequences (i.e., prefixes) are retained in the beam (with beam size
+specified in Table 7), and the model continues generating tokens one at a time until the target sequence length is reached.
+
+21
+
+

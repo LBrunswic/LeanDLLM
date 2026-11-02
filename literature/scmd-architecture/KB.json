@@ -1,0 +1,13 @@
+{
+  "topic": "Architecture and geometry for a small set-conditioned masked-diffusion prover (SCMD): faster training, better accuracy",
+  "questions": [
+    "Q1 Uneven lengths: how do masked-diffusion/denoising models train and generate on heavy-tailed sequence lengths (bucketing, packing, flexible-length diffusion, block/semi-autoregressive diffusion)?",
+    "Q2 Reading a set of premises: measured trade-offs between cross-attending to every premise token (Fusion-in-Decoder), latent bottlenecks, and select-then-read; where to put layers (encoder vs decoder)?",
+    "Q3 Small model, small data: which architecture choices speed convergence or raise accuracy at 50-100M params (depth vs width, weight sharing/looping, encoder-decoder vs decoder-only diffusion, normalisation/position encodings)?",
+    "Q4 Cheaper denoising steps: designs where the network processes only unmasked or only masked positions (encoder-decoder diffusion, partition models, MAE-style)?",
+    "Q5 Pointer and action outputs in non-autoregressive models: copy mechanisms, typed/grammar-masked heads, structure-aware position encodings?"
+  ],
+  "created": "2026-09-27",
+  "inclusion": "Empirical or theoretical work on transformer architecture/geometry for masked or discrete diffusion LMs, denoising encoder-decoders, retrieval-conditioned generators, small-model efficiency; code/formal domains welcome",
+  "exclusion": "Already in the curated references/ library (cite, do not re-read); continuous image diffusion unless the mechanism transfers; pure optimiser/LR work (curated Tier G.4/K)"
+}

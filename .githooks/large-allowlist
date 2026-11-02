@@ -93,3 +93,12 @@ config/sources/web-*.json
 # The review answers which encoder/decoder split the v5e pilot ladder should test
 # (doc/v5e-review-2026-10-05.md §7); its quotes must re-derive offline, as the main library's do.
 literature/enc-dec-depth/pdf/*.pdf
+
+# ── literature/{tokenizer-geometry,scmd-architecture}: two lit-review KBs (2026-09-23..27) ─────────
+# Written in a bridge session and never committed; cited by doc/vocab-2k-conclusions-2026-09-28.md,
+# doc/v5d-tokenizer-proposal and doc/v5d-nameless-types. Committed 2026-11-02 at the worktree cleanup
+# on the enc-dec-depth precedent above: each KB's block quotes are checked against text/<key>.txt,
+# extracted from these PDFs (tokenizer-geometry 52 PDFs ~87 MB, scmd-architecture 16 PDFs ~31 MB).
+# The regenerable measure/out (197 MB) and the search logs are at /data/scmd/archive/literature-kbs-2026-11-02.
+literature/tokenizer-geometry/pdf/*.pdf
+literature/scmd-architecture/pdf/*.pdf

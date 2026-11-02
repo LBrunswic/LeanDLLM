@@ -1,0 +1,3134 @@
+Finding the Optimal Vocabulary Size for Neural Machine Translation
+Thamme Gowda and Jonathan May
+Information Sciences Institute
+University of Southern California
+{tg, jonmay}@isi.edu
+
+arXiv:2004.02334v2 [cs.CL] 5 Oct 2020
+
+Abstract
+We cast neural machine translation (NMT)
+as a classification task in an autoregressive
+setting and analyze the limitations of both
+classification and autoregression components.
+Classifiers are known to perform better with
+balanced class distributions during training.
+Since the Zipfian nature of languages causes
+imbalanced classes, we explore its effect on
+NMT. We analyze the effect of various vocabulary sizes on NMT performance on multiple
+languages with many data sizes, and reveal an
+explanation for why certain vocabulary sizes
+are better than others.1
+
+1
+
+Introduction
+
+Natural language processing (NLP) tasks such as
+sentiment analysis (Maas et al., 2011; Zhang et al.,
+2015) and spam detection are modeled as classification tasks, where instances are independently
+labeled. Tasks such as part-of-speech tagging (Zeman et al., 2017) and named entity recognition
+(Tjong Kim Sang and De Meulder, 2003) are examples of structured classification tasks, where instance classification is decomposed into a sequence
+of per-token contextualized labels. We can similarly cast neural machine translation (NMT), an
+example of a natural language generation (NLG)
+task, as a form of structured classification, where
+an instance label (a translation) is generated as a
+sequence of contextualized labels, here by an autoregressor (see Section 2).
+Since the parameters of modern machine learning (ML) classification models are estimated from
+training data, whatever biases exist in the training
+data will affect model performance. Among those
+biases, class imbalance is a topic of our interest.
+Class imbalance is said to exist when one or more
+1
+Tools, configurations, system outputs, and analyses are at
+https://github.com/thammegowda/005-nmt-imbalance
+
+classes are not of approximately equal frequency
+in data. The effect of class imbalance has been
+extensively studied in several domains where classifiers are used (see Section 6.3). With neural networks, the imbalanced learning problem is mostly
+targeted to computer vision tasks; NLP tasks are
+under-explored (Johnson and Khoshgoftaar, 2019).
+Word types in natural language models resemble
+a Zipfian distribution, i.e. in any natural language
+corpus, we observe that a type’s rank is roughly
+inversely proportional to its frequency. Thus, a
+few types are extremely frequent, while most of
+the rest lie on the long tail of infrequency. Zipfian
+distributions cause two problems in classifier-based
+NLG systems:
+1. Unseen Vocabulary: Any hidden data set
+may contain types not seen in the finite set
+used for training. A sequence drawn from a
+Zipfian distribution is likely to have a large
+number of rare types, and these are likely to
+have not been seen in training.
+2. Imbalanced Classes: There are a few extremely frequent types and many infrequent
+types, causing an extreme imbalance. Such an
+imbalance, in other domains where classifiers
+are used, has been known to cause undesired
+biases and severe performance degradation
+(Johnson and Khoshgoftaar, 2019).
+The use of subwords, that is, decomposition of
+word types into pieces, such as the widely used
+Byte Pair Encoding (BPE) (Sennrich et al., 2016)
+addresses the open-ended vocabulary problem by
+ultimately allowing a word to be represented as
+a sequence of characters if necessary. BPE has
+a single hyperparameter named merge operations
+that governs the vocabulary size. The effect of this
+hyperparameter is not well understood. In practice,
+it is either chosen arbitrarily or via trial-and-error
+(Salesky et al., 2018).
+
+Regarding the problem of imbalanced classes,
+Steedman (2008) states that “the machine learning
+techniques that we rely on are actually very bad at
+inducing systems for which the crucial information
+is in rare events.” However, to the best of our
+knowledge, this problem has not yet been directly
+addressed in the NLG setting.
+In this work, we attempt to find answers to these
+questions: ‘What value of BPE vocabulary size is
+best for NMT?’, and more crucially an explanation
+for ‘Why that value?’. As we will see, the answers
+and explanations for those are an immediate consequence of a broader question, namely ‘What is
+the impact of Zipfian imbalance on classifier-based
+NLG?’
+The contributions of this paper are as follows:
+We offer a simplified view of NMT architectures by
+re-envisioning them as two high-level components:
+a classifier and an autoregressor (Section 2). We
+describe some of the desired settings for the classifier (Section 2.1) and autoregressor (Section 2.2)
+components. In Section 2.3, we describe how vocabulary size choice relates to the desired settings
+for the two components. Our experimental setup is
+described in Section 3, followed by an analysis of
+results in Section 4 that offers an explanation with
+evidence for why some vocabulary sizes are better
+than others. Section 5 uncovers the impact of class
+imbalance, particularly frequency based discrimination on classes.2 Section 6 provides an overview
+of related work, and in Section 7 we recommend a
+heuristic for choosing the BPE hyperparameter.
+
+2
+
+Classifier based NLG
+
+Machine translation is commonly defined as the
+task of transforming sequences from the form
+x = x1 x2 x3 ...xm to y = y1 y2 y3 ...yn , where x
+is in source language X and y is in target language
+Y . There are many variations of NMT architectures
+(Section 6.1), however,
+Qn all share the common objective of maximizing t=1 P (yt |y<t , x1:m ) for pairs
+(x1:m , y1:n ) sampled from a parallel dataset. NMT
+architectures are commonly viewed as encoderdecoder networks. We instead re-envision the NMT
+architecture as two higher level components: an autoregressor (R) and a token classifier (C), as shown
+in Figure 1.
+Autoregressor R, (Box et al., 2015) being the
+most complex component of the NMT model,
+has many implementations based on various neu2
+
+In this work, ‘type’ and ‘class’ are used interchangeably.
+
+y'1
+
+y'2
+
+…
+
+y't
+
+…
+
+</s>
+
+TOKENCLASSIFIER
+
+h1
+
+ATTENTION
+
+…
+
+ht
+
+…
+
+hn+1
+
+AUTOREGRESSOR
+
+ENCODER
+
+x1 x2 … xm
+
+h2
+
+<s>
+
+y1
+
+…
+
+yt-1
+
+…
+
+yn
+
+Figure 1: The NMT model re-envisioned as a token
+classifier with an autoregressive feature extractor.
+
+ral network architectures: recurrent neural networks (RNN) such as long short-term memory
+(LSTM) and gated recurrent unit (GRU), convolutional neural networks (CNN), and Transformer
+(Section 6.1). At time step t, R transforms the
+input context y<t , x1:m into hidden state vector
+ht = R(y<t , x1:m ).
+Classifier C is the same across all architectures.
+It maps ht to a distribution P (yj |ht )∀yj ∈ VY ,
+where VY is the vocabulary of Y . In machine learning, input to classifiers such as C is generally described as features that are either hand-engineered
+or automatically extracted. In our high-level view
+of NMT architectures, R is a neural network that
+serves as an automatic feature extractor for C.
+2.1
+
+Balanced Classes for Token Classifier
+
+Untreated, class imbalance leads to bias based on
+class frequencies. Specifically, classification learning algorithms focus on frequent classes while paying relatively less importance to infrequent classes.
+Frequency-based bias leads to poor recall of infrequent classes (Johnson and Khoshgoftaar, 2019).
+When a model is used in a domain mismatch
+scenario, i.e. where test and training set distributions do not match, model performance generally
+degrades. It is not surprising that frequency-biased
+classifiers show particular degradation in domain
+mismatch scenarios, as types that were infrequent
+in the training distribution and were ignored by the
+learning algorithm may appear with high frequency
+in the new domain. Koehn and Knowles (2017)
+showed empirical evidence of poor generalization
+of NMT to out-of-domain datasets.
+
+In other classification tasks, where each instance
+is classified independently, methods such as upsampling infrequent classes and down-sampling
+frequent classes are used. In NMT, since classification is done within the context of sequences, it is
+possible to accomplish the objective of balancing
+by altering sequence lengths. This can be done by
+choosing the level of subword segmentation (Sennrich et al., 2016).
+Quantification of Zipfian Imbalance: We use
+two statistics to quantify the imbalance of a training
+distribution:
+The first statistic relies on a measure of Divergence (D) from a balanced (uniform) distribution.
+We use a simplified version of Earth Mover Distance, in which the total cost for moving a probability mass between any two classes is the sum of
+the total mass moved. Since any mass moved out
+of one class is moved into another, we divide the
+total per-class mass moves in half to avoid double
+counting. Therefore, the imbalance measure D on
+K class distributions where pi is the observed probability of class i in the training data is computed
+as:
+K
+
+D=
+
+1X
+1
+|pi − |;
+2
+K
+
+0≤D≤1
+
+i=1
+
+A lower value of D is the desired setting for C,
+since the lower value results from a balanced class
+distribution. When classes are balanced, they have
+approximately equal frequencies; C is thus less
+likely to make errors due to class bias.
+The second statistic is Frequency at 95th%
+Class Rank (F95% ), defined as the least frequency
+in the 95th percentile of most frequent classes.
+More generally, FP % is a simple way of quantifying the minimum number of training examples
+for at least theP th percentile of classes. The bottom (1 − P ) percentile of classes are overlooked
+to avoid the noise that is inherent in the real-world
+natural-language datasets.
+A higher value for F95% is the desired setting
+for C, as a higher value indicates the presence of
+many training examples per class, and ML methods
+are known to perform better when there are many
+examples for each class.
+2.2
+
+Shorter Sequences for Autoregressor
+
+Every autoregressive model is an approximation;
+some may be better than others, but no model is
+
+perfect. The total error accumulated grows in proportion to the length of the sequence. These accumulated errors alter the prediction of subsequent
+tokens in the sequence. Even though beam search
+attempts to mitigate this, it does not completely
+resolve it. These challenges with respect to long
+sentences and beam size are examined by Koehn
+and Knowles (2017).
+We summarize sequence lengths using Mean Sequence Length, µ, computed trivially as the arithmetic mean of the lengths of target language
+se1 PN
+(i)
+quences after encoding them: µ = N i=1 |y |
+where y (i) is the ith sequence in the training corpus of N sequences. Since shorter sequences have
+relatively fewer places where an imperfectly approximated autoregressor model can make errors,
+a smaller µ is a desired setting for R.
+2.3
+
+Choosing the Vocabulary Size
+Systematically
+
+BPE (Sennrich et al., 2016) is a greedy iterative
+algorithm often used to segment a vocabulary into
+useful subwords. The algorithm starts with characters as its initial vocabulary. In each iteration,
+it greedily selects the most frequent type bigram
+in the training corpus, and replaces the sequence
+with a newly created compound type. Once the
+subword vocabulary is learned, it can be applied
+to a corpus by greedily segmenting words with the
+longest available subword type. These operations
+have an effect on D, F95% , and µ.
+Effect of BPE on µ: BPE expands rare words
+into two or more subwords, lengthening a sequence
+(and raising µ) relative to simple white-space segmentation. BPE merges frequent-character sequences into one subword piece, shortening a sequence (and lowering µ) relative to character segmentation. Hence, the sequence length of BPE
+segmentation lies in between the sequence lengths
+obtained by white-space and character-only segmentation methods (Morishita et al., 2018).
+Effect of BPE on F95% and D: Whether BPE
+is viewed as a merging of frequent subwords into
+a relatively less frequent compound, or a splitting
+of rare words into relatively frequent subwords,
+BPE alters the class distribution by moving the
+probability mass of classes. Hence, by altering the
+class distribution, BPE also alters both F95% and
+D. The BPE hyperparameter controls the amount
+of probability mass moved between subwords and
+compounds.
+
+Figure 2 shows the relation between number
+of BPE merges (i.e. the BPE hyperparameter),
+and both D and µ. When few BPE merge operations are performed, we observe the lowest value
+of D, which is a desired setting for C, but at the
+same point µ is large and undesired for R (Section 2). When a large number of BPE merges are
+performed, the effect is reversed, i.e. we observe
+that D is large and unfavorable to C while µ is
+small and favorable to R. In the following sections
+we describe our experiments and analysis to locate
+the optimal number of BPE merges that achieves
+the right trade-off for both C and R.
+1.0
+0.8
+120
+100
+
+0.6
+
+80
+
+0.4
+
+60
+
+Imbalance (D)
+
+Mean Seq Length (μ)
+
+140
+
+0.2
+
+40
+0
+
+10,000 20,000 30,000 40,000 50,000 60,000
+
+0.0
+
+BPE Merge Operations
+Mean Seq Length
+
+Class Imbalance
+
+Figure 2: Effect of BPE merge operations on mean sequence length (µ) and class imbalance (D).
+
+3
+
+Experimental Setup
+
+Our NMT experiments use the base Transformer
+model (Vaswani et al., 2017) on four different target
+languages at various training data sizes, described
+in the following subsections.
+3.1
+
+Datasets
+
+We use the following four language pairs for our
+analysis: English→German, German→English,
+English→Hindi, and English→Lithuanian. To analyze the impact of different training data sizes, we
+randomly sub-select smaller training corpora for
+English↔German and English→Hindi languages.
+Statistics regarding the corpora used for validation,
+testing, and training are in Table 1. The datasets
+for English↔German, and English→Lithuanian
+are retrieved from the News Translation task
+of WMT2019 (Barrault et al., 2019).3 For
+English→Hindi, we use the IIT Bombay HindiEnglish parallel corpus v1.5 (Kunchukuttan et al.,
+3
+
+http://www.statmt.org/wmt19/translation-task.html
+
+2018). English, German, and Lithuanian sentences
+are tokenized using S ACRE M OSES.4 Hindi sentences are tokenized using I NDIC N LP L IBRARY.5
+The training datasets are trivially cleaned: we exclude sentences with length in excess of five times
+the length of their parallel counterparts. Since the
+vocabulary is a crucial part of this analysis, we
+exclude all sentence pairs containing URLs.
+3.2
+
+Hyperparameters
+
+Our model is a 6 layer Transformer encoderdecoder that has 8 attention heads, 512 hidden vector units, and a feed forward intermediate size of
+2048, with GELU activation. We use label smoothing at 0.1, and a dropout rate of 0.1. We use the
+Adam optimizer (Kingma and Ba, 2015) with a
+controlled learning rate that warms up for 16K
+steps followed by the decay rate recommended
+for training Transformer models (Popel and Bojar,
+2018). To improve performance at different data
+sizes we set the mini-batch size to 6K tokens for
+the 30K-sentence datasets, 12K tokens for 0.5Msentence datasets, and 24K for the remaining larger
+datasets (Popel and Bojar, 2018). All models are
+trained until no improvement in validation loss is
+observed, with a patience of 10 validations, each
+done at 1,000 update steps apart. Our model is
+implemented using PyTorch and run on NVIDIA
+P100 and V100 GPUs. To reduce padding tokens
+per batch, mini-batches are made of sentences having similar lengths (Vaswani et al., 2017). We trim
+longer sequences to a maximum of 512 tokens after BPE. To decode, we average the last 10 checkpoints, and use a beam size of 4 with length penalty
+of 0.6, similar to Vaswani et al. (2017).
+Since the vocabulary size hyperparameter is the
+focus of this analysis, we use a range of vocabulary
+sizes that include character vocabulary and BPE
+operations that yield vocabulary sizes between 500
+and 64K types. A common practice, as seen in
+Vaswani et al. (2017)’s setup, is to jointly learn
+BPE for both source and target languages, which
+facilitates three-way weight sharing between the
+encoder’s input, the decoder’s input, and the output
+(i.e. classifier’s class) embeddings (Press and Wolf,
+2017). However, to facilitate fine-grained analysis
+of vocabulary sizes and their effect on class imbalance, our models separately learn source and target
+vocabularies; weight sharing between the encoder’s
+4
+5
+
+https://github.com/alvations/sacremoses
+https://github.com/anoopkunchukuttan/indic nlp library
+
+Languages
+DE→EN
+EN→DE
+EN→HI
+EN→LT
+
+Training
+
+Sentences
+30K
+Europarl v10
+0.5M
+WMT13CommonCrawl
+1M
+NewsCommentary v14
+4.5M
+0.5M
+IITB Training
+1.3M
+Europarl v10
+0.6M
+
+EN Toks
+0.8M
+12.9M
+25.7M
+116M
+8M
+21M
+17M
+
+XX Toks
+0.8M
+12.2M
+24.3M
+109.8M
+8.6M
+22.5M
+13.4M
+
+Validation
+
+Test
+
+NewsTest18
+
+NewsTest19
+
+IITB Dev
+
+IITB Test
+
+NewsDev19
+
+NewsTest19
+
+Table 1: Training, validation, and testing datsets, along with sentence and token counts in training sets. We
+generally refer to dataset’s sentence size in this work.
+
+and decoder’s embeddings is thus not possible. For
+the target language, however, we share weights between the decoder’s input and the classifier’s class
+embeddings.
+
+EN→HI (IITB Test) and EN→LT (NewsTest2019)
+BLEU vs Vocabulary Size
+0.5M EN-HI
+
+22
+20
+
+Results and Analysis
+
+BLEU
+
+4
+
+30K
+
+40
+33.4
+
+35
+
+31.2
+
+30 31
+29.7
+
+33.7
+
+1M
+
+34.9
+
+33.9
+33
+
+32.8
+
+32.2
+30.4
+
+0.5M
+
+35.1
+
+33.5
+
+31
+
+30.8
+
+31.1
+
+16.2
+
+15.7
+
+15.5
+
+4.5M
+
+31.1
+
+36.2
+
+33
+
+BLEU
+
+15
+
+13.6
+
+12.9
+
+20.2
+
+20.5
+
+20.3
+
+16.8
+
+17.5
+
+18
+
+17.9
+
+19.8
+
+19.4
+
+18.1
+
+17.2
+
+16
+15.4
+
+15.8
+
+15.6
+
+15.7
+
+15.7
+
+15.7
+
+18.4
+
+18.2
+
+17.3
+
+16.9
+
+16.7
+
+13.9
+
+13.8
+
+48K
+
+64K
+
+17.5
+17.7
+
+15.4
+14.5
+
+36.2
+
+31.1
+
+32.2
+
+30.3
+
+30
+
+25
+20
+
+20.4
+19.2
+
+10
+
+33
+
+33.6
+
+0.6M EN-LT
+
+12
+
+35.9
+
+35.6
+
+18
+
+14
+
+DE→EN (NewsTest2019) BLEU vs Vocabulary Size
+
+1.3M EN-HI
+
+24
+
+32.7
+
+10.9
+
+16K
+
+32K
+
+500
+
+1K
+
+2K
+
+4K
+
+8K
+
+16K
+
+32K
+
+Vocabulary Size
+
+29.3
+
+Figure 4: BLEU on EN→HI IITB Test and EN→LT
+NewsTest2019 as a function of vocabulary size. These
+language pairs observed the best BLEU scores in the
+range of 500 to 8K vocabulary size.
+
+14.2
+11.3
+
+Chars
+
+10
+5
+0
+
+Chars
+
+500
+
+1K
+
+2K
+
+4K
+
+8K
+
+48K
+
+64K
+
+36.9
+
+36.5
+
+Vocabulary Size
+
+(a) DE→EN BLEU on NewsTest2019
+EN→DE (NewsTest2019) BLEU vs Vocabulary Size
+30K
+
+40
+35
+30
+
+32.3
+28.2
+28.2
+
+BLEU
+
+25
+
+33.3
+
+32.7
+
+30
+
+30.4
+
+7.5
+
+8.2
+
+1K
+
+2K
+
+1M
+
+34.4
+
+33.9
+
+32.2
+
+31.1
+29.4
+
+0.5M
+
+35.1
+
+32.9
+30.2
+
+4.5M
+35.9
+32.8
+
+33
+30.2
+
+29.3
+
+36.8
+32.5
+
+32
+
+29.4
+
+31.4
+
+29
+
+28.3
+
+48K
+
+64K
+
+26.8
+
+20
+15
+10
+5
+0
+
+6.3
+
+9.1
+
+9.3
+
+8
+
+6.7
+
+1.5
+
+Chars
+
+500
+
+4K
+
+8K
+
+16K
+
+32K
+
+Vocabulary Size
+
+(b) EN→DE BLEU on NewsTest2019
+
+Figure 3: EN↔DE NewsTest2019 BLEU as a function
+of vocabulary size at various training set sizes. Only
+the large dataset with 4.5M sentences has its best performance at a large vocabulary; all others peak at an 8K
+or smaller vocabulary size.
+
+BLEU scores for DE→EN and EN→DE experiments are reported in Figures 3a and 3b respectively. Results from EN→HI, and EN→LT are
+
+combined in Figure 4. All the reported BLEU
+scores are obtained using S ACRE BLEU (Post,
+2018).6
+We make the following observations: smaller
+vocabulary such as characters have not produced
+the best BLEU for any of our language pairs or
+dataset sizes. A vocabulary of 32K or larger is
+unlikely to produce optimal results unless the data
+set is large e.g. the 4.5M DE↔EN sets. The BLEU
+curves as a function of vocabulary sizes have a
+shape resembling a hill. The position of the peak of
+the hill seems to shift towards a larger vocabulary
+when the datasets are large. However, there is a lot
+of variance in the position of the peak: one extreme
+is at 500 types on 0.5M EN→HI, and the other
+extreme is at 64K types in 4.5M DE→EN.
+Although Figures 3 and 4 indicate where the optimal vocabulary size is for these chosen language
+pairs and datasets, the question of why the peak is
+where it is remains unanswered. We visualize µ,
+D, and F95% in Figure 5 to answer that question,
+6
+BLEU+case.mixed+numrefs.1+smooth.exp+
+tok.13a+version.1.4.6
+
+and report these observations:
+1. Small vocabularies have a relatively larger
+F95% (favorable to classifier), yet they are suboptimal. We reason that this is due to the presence of a larger µ, which is unfavorable to the
+autoregressor.
+2. Larger vocabularies such as 32K and beyond
+have a smaller µ which favors the autoregressor, yet rarely achieved the best BLEU. We
+reason this is due to the presence of a lower
+F95% and a higher D being unfavorable to the
+classifier. Since the larger datasets have many
+training examples for each class, as indicated
+by a generally larger F95% , we conclude that
+bigger vocabularies tend to yield optimal results compared to smaller datasets in the same
+language.
+3. On small (30K) to medium (1.3M) data sizes,
+the vocabulary size of 8K seems to find a good
+trade-off between µ and D, as well as between
+µ and F95% .
+There is a simple heuristic to locate the peak:
+the near-optimal vocabulary size is where sentence
+length µ is small, while F95% is approximately 100
+or higher.
+BLEU scores are often lower at larger vocabulary sizes—where µ is (favorably) low but D is
+(unfavorably) high (Figure 5). This calls for a further investigation that is reported in the following
+section.
+
+5
+
+Measuring Classifier Bias Due to
+Imbalance
+
+In a typical classification setting with imbalanced
+classes, the classifier learns an undesired bias based
+on frequencies.
+A balanced class distribution debiases in this
+regard, leading to improvement in the precision
+of frequent classes as well as recall of infrequent
+classes. However, BLEU focuses only on the precision of classes; except for adding a global brevity
+penalty, it is ignorant of the poor recall of infrequent classes.
+Therefore, the BLEU scores shown in Figures 3a,
+3b and 4 capture only a part of the improvements
+and biases. In this section we perform a detailed
+analysis of the impact of class balancing by considering both precision and recall of classes.
+We accomplish this in two stages: First, we define a method to measure the bias of the model
+
+for classes based on their frequencies. Second,
+we track the bias in relation to vocabulary size
+and class imbalance, and report DE→EN, as it has
+many data points.
+5.1
+
+Frequency Based Bias
+
+We measure frequency bias using the Pearson correlation coefficient, ρ, between class rank and class
+performance, where for performance measures we
+use precision and recall. Classes are ranked based
+on descending order of frequencies in the training
+data encoded with the same encoding schemes used
+for reported NMT experiments. With this setup, the
+class with rank 1, say F1 , is the one with the highest frequency, rank 2 is the next highest, and so on.
+More generally, Fk is an index in the class rank list
+which has an inverse relation to class frequencies.
+We define precision as Pk for class k similar to
+the unigram precision in BLEU and extend its definition to the unigram recall as Rk (See Appendix
+A for detail). The Pearson correlation coefficients
+between class rank and precision (ρF,P ), and class
+rank and recall (ρF,R ) are reported in Figure 6. In
+datasets where D is high, the performance of classifier correlates with class rank. Such correlations
+are undesired for a classifier.
+5.2
+
+Analysis of Class Frequency Bias
+
+An ideal classifier is one that does not discriminate classes based on their frequencies, i.e. one
+that exhibits no correlation between ρF,P , andρF,R .
+However, we see in Figure 6 that:
+1. ρF,P is positive when the dataset has high
+D; i.e if the class rank increases (frequency
+decreases), precision increases in relation
+to it. This indicates that frequent classes
+have relatively less precision than infrequent
+classes. The bias is strongly positive on
+smaller datasets such as 30K DE→EN, which
+gradually diminishes if the training data size
+is increased or a vocabulary setting is chosen
+to reduce D.
+2. ρF,R is negative, i.e., if the class rank increases, recall decreases in relation to it. This
+is an indication that infrequent classes have
+relatively lower recall than frequent classes.
+Figure 6 shows a trend that frequency based bias
+measured by correlation coefficient is lower in settings that have lower D. However, since D is nonzero, there still exists non-zero correlation between
+
+101
+100
+
+50
+
+10
+
+25
+
+5
+
+0
+
+Char 500 1K 2K 4K 8K 16K 32K 48K 64K
+
+0
+
+0.2
+0.0
+
+Vocabulary Size
+
+100
+20
+102 0.475
+15
+
+100
+20
+102 0.475
+15
+
+20
+
+10 1 50
+10 0.2
+5
+25
+
+10 1 50
+10 0.2
+25
+5
+
+10
+
+50
+25
+
+100
+
+0
+
+Char 500 1K
+
+2K
+
+4K
+
+8K 16K 32K
+
+Vocabulary Size
+Imbalance(D)
+ENBLEU
+DE 30K NewsTest2019
+
+Freq@95%
+Length
+( )
+200 Best: 2K types, 30.4 BLEU
+105 1.0
+40
+Heuristic: 8K types, 30.2 BLEU
+175
+35104
+0.8
+150
+30
+3 125
+2510 0.6
+
+Heuristic: 1K types, 7.5 BLEU
+
+175
+
+102
+
+75
+
+0
+
+Char 500 1K
+
+2K
+
+4K
+
+Heuristic: 8K types, 15.7 BLEU
+
+175
+
+0
+
+Length ( )
+
+BLEU
+
+Imbalance(D)
+
+Length
+( )
+Freq@95%
+200 Best: 2K types, 20.5 BLEU
+105 1.0
+24
+Heuristic: 8K types, 19.8 BLEU
+175
+22104 0.8
+150
+20
+3 125
+10 0.6
+18
+100
+
+Freq@95%
+1.0
+24
+22
+
+14
+50
+101 0.2
+12
+25
+
+14
+50
+101 0.2
+12
+25
+
+14
+
+10100 0.0 0
+
+Char 500 1K 2K 4K 8K 16K 32K 48K 64K
+
+Freq@95%
+Length
+( )
+
+Vocabulary Size
+
+BLEU
+
+Imbalance(D)
+
+0.8
+
+20
+
+16
+
+Char 500 1K 2K 4K 8K 16K 32K 48K 64K
+
+Vocabulary Size
+
+0.0
+
+Vocabulary Size
+Imbalance(D)
+EN BLEU
+LT 0.6M NewsTest2019
+
+16102 0.475
+
+25
+100
+
+0 10 0.0 0 Char 500 1K 2K 4K 8K 16K 32K 48K 64K 0
+
+16102 0.475
+
+50
+
+0.2
+
+5
+
+Freq@95%
+BLEU
+Length ( )
+Imbalance(D)
+
+101
+
+Freq@95%
+Length
+( )
+200 Best: 8K types, 18.1 BLEU
+105 1.0
+Heuristic: 16K types, 17.7 BLEU
+24
+175
+4
+2210 0.8
+150
+20
+3 125
+10 0.6
+18
+100
+
+0.6
+0.4
+
+15
+
+Freq@95%
+BLEU
+Length ( )
+Imbalance(D)
+
+Length ( )
+
+Freq@95%
+
+150
+
+25
+
+0
+
+Char 500 1K 2K 4K 8K 16K 32K 48K 64K
+
+Vocabulary Size
+BLEUHI 1.3M IITB Test
+Imbalance(D)
+EN
+
+4
+
+75
+
+BLEU
+
+10
+
+0 100 0.0 0
+
+0.8
+
+30
+
+10 1 50
+10 0.2
+25
+5
+
+Length ( )
+105 200 Best: 500 types, 15.8 BLEU
+
+102
+
+35
+
+10 1 50
+10 0.2
+5
+25
+8K 16K 32K
+
+103 125
+100
+
+Freq@95%
+1.0
+
+40
+
+20
+
+Vocabulary Size
+BLEU
+Imbalance(D)
+EN
+HI 0.5M IITB
+Test
+
+10
+
+Length
+( )
+Freq@95%
+200 Best: 48K types, 36.9 BLEU
+105 1.0
+40
+Heuristic: 48K types, 36.9 BLEU
+175
+35 4
+0.8
+10
+150
+30
+3 125
+2510 0.6
+100
+20
+102 0.475
+15
+
+25
+100
+
+0.0
+
+Vocabulary Size
+Imbalance(D)
+EN BLEU
+DE 4.5M NewsTest2019
+
+100
+20
+102 0.475
+15
+
+50
+
+101
+
+0 10 0.0 0 Char 500 1K 2K 4K 8K 16K 32K 48K 64K 0
+
+Freq@95%
+BLEU
+Length ( )
+Imbalance(D)
+
+103 125
+100
+
+0.2
+
+5
+
+Freq@95%
+BLEU
+Length ( )
+Imbalance(D)
+
+150
+
+Length ( )
+
+Freq@95%
+
+4
+
+0.6
+0.4
+
+15
+
+0
+
+Char 500 1K 2K 4K 8K 16K 32K 48K 64K
+
+Vocabulary Size
+Imbalance(D)
+EN BLEU
+DE 0.5M NewsTest2019
+
+Length ( )
+105 200 Best: 8K types, 9.3 BLEU
+10
+
+0 100 0.0 0
+
+25
+
+BLEU
+
+101
+
+0.8
+
+30
+
+BLEU
+
+75
+
+35
+
+Freq@95%
+BLEU
+Length ( )
+Imbalance(D)
+
+102
+
+1.0
+
+40
+
+Freq@95%
+BLEU
+Length ( )
+Imbalance(D)
+
+Length ( )
+
+Freq@95%
+
+150
+
+DE EN 4.5M NewsTest2019
+
+200 Best: 48K, 64K types, 36.2 BLEU
+105 1.0
+40
+Heuristic: 32K types, 35.9 BLEU
+175
+35 4
+0.8
+10
+150
+30
+3 125
+2510 0.6
+
+Imbalance(D)
+
+175
+
+Freq@95%
+
+Imbalance(D)
+
+200 Best: 4K, 8K, 16K types, 31.1 BLEU
+105 1.0
+40
+Heuristic: 8K types, 31.1 BLEU
+175
+35104
+0.8
+150
+30
+3 125
+2510 0.6
+
+Heuristic: 1K types, 16.2 BLEU
+
+103 125
+100
+
+Imbalance(D)
+
+DE EN 0.5M NewsTest2019
+
+DE EN 30K NewsTest2019
+
+105 200 Best: 1K types, 16.2 BLEU
+104
+
+BLEU
+
+18
+
+Imbalance(D)
+
+Length ( )
+
+0.6
+0.4
+0.2
+
+12
+
+0
+1010 0.0 0 Char 500 1K 2K 4K 8K 16K 32K 48K 64K 10
+
+0.0
+
+Vocabulary Size
+
+Length
+( )
+Freq@95%
+
+BLEU
+
+Imbalance(D)
+
+Freq@95%
+
+Figure 5: Visualization of sequence length (µ) (lower is better), class imbalance (D) (lower is better), frequency of
+95th percentile class (F95% ) (higher is better; plotted in logarithmic scale), and test set BLEU (higher is better) on
+all language pairs and training data sizes. DE↔EN of 1M resembles resembles DE↔EN of 0.5M and is provided
+in Appendix B along with visualizations on validation sets. The vocabulary sizes that achieved highest BLEU are
+indicated with dashed vertical lines, and the vocabulary our heuristic selects is indicated by dotted vertical lines.
+
+recall and class rank (ρF,R ), indicating the poorer
+recall of low-frequency classes.
+
+6
+
+Related Work
+
+6.1
+
+NMT Architectures
+
+Several variations of NMT models have been proposed and refined: Sutskever et al. (2014) and Cho
+et al. (2014b) introduce the RNN-based encoderdecoder model. Bahdanau et al. (2015) introduce
+the attention mechanism and Luong et al. (2015)
+propose several variations that became essential
+components of many future models. RNN modules, either LSTM (Hochreiter and Schmidhuber,
+1997) or GRU (Cho et al., 2014a), have been pop-
+
+ular choices for composing NMT encoders and
+decoders. The encoder uses bidirectional information, but the decoder is unidirectional, typically
+left-to-right, to facilitate autoregressive generation.
+Gehring et al. (2017) use a CNN architecture that
+outperforms RNN models. Vaswani et al. (2017)
+propose the Transformer, whose main components are feed-forward and attention networks.
+There are only a few models that perform nonautoregressive NMT (Libovický and Helcl, 2018;
+Gu et al., 2018). These are focused on improving the speed of inference; generation quality is
+currently sub-par compared to autoregressive models. These non-autoregressive models can also be
+
+Pearson Correlation Coefficient with Class Rank
+
+Class Frequency Bias DE→EN NewsTest19
+0.4
+
+Precision 30K
+Recall 30K
+
+Precision 0.5M
+Recall 0.5M
+
+Precision 1M
+Recall 1M
+
+various loss functions. Johnson and Khoshgoftaar
+(2019) survey imbalance learning and report that
+the effort is mostly targeted to computer vision
+tasks. Buda et al. (2018) provide a definition and
+quantification method for two types of class imbalance: step imbalance and linear imbalance. Since
+the imbalance in Zipfian distribution of classes is
+neither single-stepped nor linear, we use a divergence based measure to quantify the imbalance.
+
+Precision 4.5M
+Recall 4.5M
+
+0.3
+0.2
+0.1
+0
+-0.1
+-0.2
+-0.3
+
+7
+
+-0.4
+0.35
+
+0.45
+
+0.55
+
+0.65
+
+Class Imbalance (D)
+
+0.75
+
+0.85
+
+Figure 6: Correlation analysis on DE→EN shows that
+NMT models suffer from frequency based class bias,
+indicated by non-zero correlation of both precision and
+recall with class rank. Reduction in class imbalance
+(D), as shown by the horizontal axis, generally reduces
+the bias as indicated by the reduction in magnitude of
+correlation.
+
+viewed as token classifiers with a different kind of
+feature extractor, whose strengths and limitations
+are yet to be theoretically understood.
+6.2
+
+BPE Subwords
+
+Sennrich et al. (2016) introduce BPE as a simplified
+way to solve out-of-vocabulary (OOV) words without having to use a back-off dictionary for OOV
+words. They note that BPE improves the translation
+of not only the OOV words, but also some rare invocabulary words. The analysis by Morishita et al.
+(2018) is different than ours in that they view various vocabulary sizes as hierarchical features that
+are used in addition to a fixed vocabulary. Salesky
+et al. (2018) offer an efficient way to search BPE
+vocabulary size for NMT. Kudo (2018) use BPE as
+a regularization technique by introducing sampling
+based randomness to the BPE segmentation. To
+the best of our knowledge, no previous work exists
+that analyzes BPE’s effect on class imbalance.
+6.3
+
+Conclusion
+
+Class Imbalance
+
+The class imbalance problem has been extensively
+studied in classical ML (Japkowicz and Stephen,
+2002). In the medical domain Mazurowski et al.
+(2008) find that classifier performance deteriorates
+with even modest imbalance in the training data.
+Untreated class imbalance has been known to deteriorate the performance of image segmentation.
+Sudre et al. (2017) investigate the sensitivity of
+
+Envisioning NMT as a token classifier with an autoregressor helps in analysing its weaknesses. Our
+analysis provides an explanation of why text generation using BPE vocabulary is more effective
+compared to word and character vocabularies, and
+why certain BPE hyperparameters are better than
+others. We show that the number of BPE merges is
+not an arbitrary hyperparameter, and that it can be
+tuned to address the class imbalance and sequence
+length problems. Our recommendation for Transformer NMT is to use the largest possible BPE
+vocabulary such that at least 95% of classes have
+100 or more examples in training. Even though
+certain BPE vocabulary sizes indirectly reduce the
+class imbalance, they do not completely eliminate
+it. The class distributions after applying BPE contain sufficient imbalance for inducing the frequency
+based bias, especially affecting the recall of rare
+classes. Hence more effort in the future is needed
+to directly address the Zipfian imbalance.
+
+Acknowledgments
+This research is based upon work supported in part
+by the Office of the Director of National Intelligence (ODNI), Intelligence Advanced Research
+Projects Activity (IARPA), via contract # FA865017-C-9116, and by research sponsored by Air Force
+Research Laboratory (AFRL) under agreement
+number FA8750-19-1-1000. The views and conclusions contained herein are those of the authors and
+should not be interpreted as necessarily representing the official policies, either expressed or implied,
+of ODNI, IARPA, Air Force Laboratory, DARPA,
+or the U.S. Government. The U.S. Government is
+authorized to reproduce and distribute reprints for
+governmental purposes notwithstanding any copyright annotation therein.
+
+References
+Dzmitry Bahdanau, Kyunghyun Cho, and Yoshua Bengio. 2015. Neural machine translation by jointly
+learning to align and translate.
+In 3rd International Conference on Learning Representations,
+ICLR 2015, San Diego, CA, USA, May 7-9, 2015,
+Conference Track Proceedings.
+Loı̈c Barrault, Ondřej Bojar, Marta R. Costa-jussà,
+Christian Federmann, Mark Fishel, Yvette Graham, Barry Haddow, Matthias Huck, Philipp Koehn,
+Shervin Malmasi, Christof Monz, Mathias Müller,
+Santanu Pal, Matt Post, and Marcos Zampieri. 2019.
+Findings of the 2019 conference on machine translation (WMT19). In Proceedings of the Fourth Conference on Machine Translation (Volume 2: Shared
+Task Papers, Day 1), pages 1–61, Florence, Italy. Association for Computational Linguistics.
+George EP Box, Gwilym M Jenkins, Gregory C Reinsel, and Greta M Ljung. 2015. Time series analysis:
+forecasting and control. John Wiley & Sons.
+Mateusz Buda, Atsuto Maki, and Maciej A.
+Mazurowski. 2018. A systematic study of the
+class imbalance problem in convolutional neural
+networks. Neural Networks, 106:249 – 259.
+Kyunghyun Cho, Bart van Merriënboer, Dzmitry Bahdanau, and Yoshua Bengio. 2014a. On the properties of neural machine translation: Encoder–decoder
+approaches. In Proceedings of SSST-8, Eighth Workshop on Syntax, Semantics and Structure in Statistical Translation, pages 103–111, Doha, Qatar. Association for Computational Linguistics.
+Kyunghyun Cho, Bart van Merriënboer, Caglar Gulcehre, Dzmitry Bahdanau, Fethi Bougares, Holger
+Schwenk, and Yoshua Bengio. 2014b. Learning
+phrase representations using RNN encoder–decoder
+for statistical machine translation. In Proceedings of
+the 2014 Conference on Empirical Methods in Natural Language Processing (EMNLP), pages 1724–
+1734, Doha, Qatar. Association for Computational
+Linguistics.
+Jonas Gehring, Michael Auli, David Grangier, Denis
+Yarats, and Yann N Dauphin. 2017. Convolutional
+sequence to sequence learning. In Proceedings
+of the 34th International Conference on Machine
+Learning-Volume 70, pages 1243–1252. JMLR. org.
+Jiatao Gu, James Bradbury, Caiming Xiong, Victor O. K. Li, and Richard Socher. 2018. Nonautoregressive neural machine translation. In 6th
+International Conference on Learning Representations, ICLR 2018, Vancouver, BC, Canada, April 30
+- May 3, 2018, Conference Track Proceedings. OpenReview.net.
+Sepp Hochreiter and Jürgen Schmidhuber. 1997.
+Long short-term memory. Neural computation,
+9(8):1735–1780.
+
+Nathalie Japkowicz and Shaju Stephen. 2002. The
+class imbalance problem: A systematic study. Intelligent Data Analysis, 6(5):429–449.
+Justin M. Johnson and Taghi M. Khoshgoftaar. 2019.
+Survey on deep learning with class imbalance. Journal of Big Data, 6(1):27.
+Diederik P. Kingma and Jimmy Ba. 2015. Adam: A
+method for stochastic optimization. In 3rd International Conference on Learning Representations,
+ICLR 2015, San Diego, CA, USA, May 7-9, 2015,
+Conference Track Proceedings.
+Philipp Koehn and Rebecca Knowles. 2017. Six challenges for neural machine translation. In Proceedings of the First Workshop on Neural Machine Translation, pages 28–39, Vancouver. Association for
+Computational Linguistics.
+Taku Kudo. 2018. Subword regularization: Improving
+neural network translation models with multiple subword candidates. In Proceedings of the 56th Annual
+Meeting of the Association for Computational Linguistics (Volume 1: Long Papers), pages 66–75, Melbourne, Australia. Association for Computational
+Linguistics.
+Anoop Kunchukuttan, Pratik Mehta, and Pushpak Bhattacharyya. 2018. The IIT Bombay English-Hindi
+parallel corpus. In Proceedings of the Eleventh International Conference on Language Resources and
+Evaluation (LREC 2018), Miyazaki, Japan. European Language Resources Association (ELRA).
+Jindřich Libovický and Jindřich Helcl. 2018. End-toend non-autoregressive neural machine translation
+with connectionist temporal classification. In Proceedings of the 2018 Conference on Empirical Methods in Natural Language Processing, pages 3016–
+3021, Brussels, Belgium. Association for Computational Linguistics.
+Thang Luong, Hieu Pham, and Christopher D. Manning. 2015. Effective approaches to attention-based
+neural machine translation. In Proceedings of the
+2015 Conference on Empirical Methods in Natural Language Processing, pages 1412–1421, Lisbon, Portugal. Association for Computational Linguistics.
+Andrew L. Maas, Raymond E. Daly, Peter T. Pham,
+Dan Huang, Andrew Y. Ng, and Christopher Potts.
+2011. Learning word vectors for sentiment analysis. In Proceedings of the 49th Annual Meeting of
+the Association for Computational Linguistics: Human Language Technologies, pages 142–150, Portland, Oregon, USA. Association for Computational
+Linguistics.
+Maciej A. Mazurowski, Piotr A. Habas, Jacek M. Zurada, Joseph Y. Lo, Jay A. Baker, and Georgia D.
+Tourassi. 2008. Training neural network classifiers
+for medical decision making: The effects of imbalanced datasets on classification performance. Neural Networks, 21(2):427 – 436. Advances in Neural
+Networks Research: IJCNN ’07.
+
+Makoto Morishita, Jun Suzuki, and Masaaki Nagata.
+2018. Improving neural machine translation by incorporating hierarchical subword features. In Proceedings of the 27th International Conference on
+Computational Linguistics, pages 618–629, Santa
+Fe, New Mexico, USA. Association for Computational Linguistics.
+Martin Popel and Ondřej Bojar. 2018. Training tips
+for the transformer model. The Prague Bulletin of
+Mathematical Linguistics, 110(1):43–70.
+Matt Post. 2018. A call for clarity in reporting BLEU
+scores. In Proceedings of the Third Conference on
+Machine Translation: Research Papers, pages 186–
+191, Belgium, Brussels. Association for Computational Linguistics.
+Ofir Press and Lior Wolf. 2017. Using the output embedding to improve language models. In Proceedings of the 15th Conference of the European Chapter of the Association for Computational Linguistics:
+Volume 2, Short Papers, pages 157–163, Valencia,
+Spain. Association for Computational Linguistics.
+Elizabeth Salesky, Andrew Runge, Alex Coda, Jan
+Niehues, and Graham Neubig. 2018. Optimizing
+segmentation granularity for neural machine translation. CoRR, abs/1810.08641.
+Rico Sennrich, Barry Haddow, and Alexandra Birch.
+2016. Neural machine translation of rare words
+with subword units. In Proceedings of the 54th Annual Meeting of the Association for Computational
+Linguistics (Volume 1: Long Papers), pages 1715–
+1725, Berlin, Germany. Association for Computational Linguistics.
+Mark Steedman. 2008. On becoming a discipline.
+Computational Linguistics, 34(1):137–144.
+Carole H. Sudre, Wenqi Li, Tom Vercauteren, Sebastien Ourselin, and M. Jorge Cardoso. 2017.
+Generalised dice overlap as a deep learning loss
+function for highly unbalanced segmentations. In
+Deep Learning in Medical Image Analysis and Multimodal Learning for Clinical Decision Support,
+pages 240–248, Cham. Springer International Publishing.
+Ilya Sutskever, Oriol Vinyals, and Quoc V Le. 2014.
+Sequence to sequence learning with neural networks.
+In Advances in neural information processing systems, pages 3104–3112.
+Erik F. Tjong Kim Sang and Fien De Meulder.
+2003. Introduction to the CoNLL-2003 shared task:
+Language-independent named entity recognition. In
+Proceedings of the Seventh Conference on Natural Language Learning at HLT-NAACL 2003, pages
+142–147.
+Ashish Vaswani, Noam Shazeer, Niki Parmar, Jakob
+Uszkoreit, Llion Jones, Aidan N Gomez, Łukasz
+Kaiser, and Illia Polosukhin. 2017. Attention is all
+you need. In Advances in Neural Information Processing Systems, pages 5998–6008.
+
+Daniel Zeman, Martin Popel, Milan Straka, Jan Hajic, Joakim Nivre, Filip Ginter, Juhani Luotolahti,
+Sampo Pyysalo, Slav Petrov, Martin Potthast, Francis Tyers, Elena Badmaeva, Memduh Gokirmak,
+Anna Nedoluzhko, Silvie Cinkova, Jan Hajic jr.,
+Jaroslava Hlavacova, Václava Kettnerová, Zdenka
+Uresova, Jenna Kanerva, Stina Ojala, Anna Missilä, Christopher D. Manning, Sebastian Schuster,
+Siva Reddy, Dima Taji, Nizar Habash, Herman Leung, Marie-Catherine de Marneffe, Manuela Sanguinetti, Maria Simi, Hiroshi Kanayama, Valeria
+dePaiva, Kira Droganova, Héctor Martı́nez Alonso,
+Çağrı Çöltekin, Umut Sulubacak, Hans Uszkoreit,
+Vivien Macketanz, Aljoscha Burchardt, Kim Harris,
+Katrin Marheinecke, Georg Rehm, Tolga Kayadelen,
+Mohammed Attia, Ali Elkahky, Zhuoran Yu, Emily
+Pitler, Saran Lertpradit, Michael Mandl, Jesse Kirchner, Hector Fernandez Alcalde, Jana Strnadová,
+Esha Banerjee, Ruli Manurung, Antonio Stella, Atsuko Shimada, Sookyoung Kwak, Gustavo Mendonca, Tatiana Lando, Rattima Nitisaroj, and Josie
+Li. 2017. Conll 2017 shared task: Multilingual parsing from raw text to universal dependencies. In Proceedings of the CoNLL 2017 Shared Task: Multilingual Parsing from Raw Text to Universal Dependencies, pages 1–19, Vancouver, Canada. Association
+for Computational Linguistics.
+Xiang Zhang, Junbo Zhao, and Yann LeCun. 2015.
+Character-level convolutional networks for text classification. In Proceedings of the 28th International
+Conference on Neural Information Processing Systems - Volume 1, NIPS’15, pages 649–657, Cambridge, MA, USA. MIT Press.
+
+Unigram Precision and Recall
+
+For the sake of clarity, consider a test dataset T of
+N pairs of parallel sentences, (x(i) , y (i) ) where x(i)
+and y (i) are the ith source and reference sequences,
+respectively. We use single reference y (i) translations for this analysis. For each x(i) , let h(i) be the
+translation hypothesis from an MT model.
+Let the indicator 1ak have value 1 iff type ck
+exists in sequence a, where a can be either hypothesis h(i) or reference y (i) . The function
+count(ck , a) counts the times token ck exists in
+sequence a; match(ck , y (i) , h(i) ) returns the times
+ck is matched between hypothesis and reference,
+given by min{count(ck , y (i) ), count(ck , h(i) )}
+(i)
+(i)
+Let Pk and Rk be precision and recall of ck
+on a specific record i ∈ T , given by:
+match(ck , y (i) , h(i) )
+(i)
+Pk =
+, defined iff
+count(ck , h(i) )
+
+DE→EN (NewsTest2018) BLEU vs Vocabulary Size
+30K
+
+45
+40
+35
+30
+BLEU
+
+A
+
+34.3
+
+32.1
+
+Pk = E
+
+Rk = Ei∈T [Rk ] =
+(i)
+
+33.6
+
+33.9
+
+39.2
+
+35
+
+32.6
+
+34.9
+
+31.8
+
+31.5
+
+17.1
+14.4
+
+16.5
+
+16.4
+
+48K
+
+64K
+
+14.9
+
+13.3
+
+12.3
+
+11.3
+
+0
+Chars
+
+500
+
+1K
+
+2K
+
+4K
+
+8K
+
+16K
+
+32K
+
+Vocabulary Size
+
+(a)
+EN→DE (NewsTest2018) BLEU vs Vocabulary Size
+
+1
+
+30K
+
+45
+
+35
+30
+
+37.4
+
+36.2
+32
+
+33.9
+
+1M
+39.1
+
+38.7
+
+38.2
+
+36.7
+
+34.4
+
+33.9
+
+4.5M
+39.6
+
+37
+33.8
+
+33.4
+
+31
+
+40.4
+
+40.1
+
+36.8
+
+36.9
+
+36.3
+
+35.2
+33.8
+
+31.8
+
+0.5M
+
+36.1
+
+32.6
+
+40.3
+
+35.7
+
+35.1
+
+31.9
+
+31.5
+
+48K
+
+64K
+
+25
+20
+15
+
+1
+
+h(i) (i)
+i=1 k Pk
+PN h(i)
+i=1 k
+
+1
+
+10
+
+y (i) (i)
+i=1 k Rk
+PN y(i)
+i=1 k
+
+0
+
+PN
+
+33.7
+
+36
+
+35.5
+
+36
+
+39.1
+
+5
+
+h(i)
+k
+
+Let Pk , Rk be the expected precision and recall
+for ck over the whole T , given by:
+(i)
+i∈T [Pk ] =
+
+36
+
+39.2
+
+39
+
+38.5
+
+10
+
+(i)
+match(ck , y (i) , h(i) )
+, defined iff 1yk
+(i)
+count(ck , y )
+
+PN
+
+33.9
+
+33.5
+
+20
+15
+
+BLEU
+
+(i)
+
+33.4
+
+35.6
+
+4.5M
+
+25
+
+40
+
+Rk =
+
+35.9
+
+35.4
+
+1M
+
+38.4
+
+38
+
+37.8
+
+37
+33.8
+
+0.5M
+
+5
+
+1
+
+6.9
+
+8.4
+
+9.2
+
+1K
+
+2K
+
+9.9
+
+10.1
+
+8.9
+
+7.4
+
+1.5
+
+Chars
+
+500
+
+4K
+
+8K
+
+16K
+
+32K
+
+Vocabulary Size
+
+1
+
+(b)
+
+More Visualizations
+
+We provide BLEU scores on validation datasets in
+Figure 7.
+Figure 8 contains visualization of µ, D, F95% for
+BLEU on test set for EN→DE 1M and DE→EN
+1M.
+Figure 9 contains visualization of frequency bias
+on EN→DE and EN→HI languages test sets.
+Figure 10 contains visualization of µ, D, F95%
+for BLEU on validation sets.
+
+EN→HI (IITB Dev) and EN→LT (NewsDev2019)
+BLEU vs Vocabulary Size
+0.5M EN-HI
+
+1.3M EN-HI
+
+0.6M EN-LT
+
+20
+19
+
+18.4
+
+17
+16
+
+17.3
+
+17.3
+16.2
+
+16.3
+15.8
+15.5
+
+15.4
+
+17
+
+16.1
+15.6
+
+15.8
+
+15
+14
+
+17.8
+
+17.8
+
+18
+
+BLEU
+
+B
+
+15.7
+
+15.3
+
+15.3
+
+15.5
+
+15.3
+
+14.8
+
+16.8
+16.3
+
+16.3
+
+14.1
+14.6
+
+14.3
+
+13
+
+13.6
+
+13.2
+
+13.4
+13
+
+12
+11
+10
+
+Chars
+
+500
+
+1K
+
+2K
+
+4K
+
+8K
+
+16K
+
+32K
+
+48K
+
+64K
+
+Vocabulary Size
+
+(c)
+
+Figure 7: BLEU on all validation sets as a function of
+vocabulary size at various training set sizes.
+
+DE EN 1M NewsTest2019
+
+105 200 Best: 8K types, 33.6 BLEU
+175
+
+35
+
+150
+
+101
+
+20
+
+75
+
+15
+
+50
+
+10
+
+25
+
+5
+
+100
+
+0
+
+0.6
+
+25
+
+BLEU
+
+Length ( )
+
+Freq@95%
+
+103 125
+100
+102
+
+0.8
+
+30
+
+Imbalance(D)
+
+104
+
+1.0
+
+40
+
+Heuristic: 16K types, 33.0 BLEU
+
+Char 500 1K 2K 4K 8K 16K 32K 48K 64K
+
+0.4
+0.2
+
+0
+
+0.0
+
+Vocabulary Size
+
+Imbalance(D)
+
+Freq@95%
+
+DE EN 1M NewsTest2019
+
+105 200 Best: 8K types, 33.6 BLEU
+
+40
+
+Heuristic: 16K types, 33.0 BLEU
+
+175
+
+35
+
+150
+
+20
+
+75
+
+15
+
+1
+
+50
+
+10
+
+25
+
+5
+
+0
+
+Char 500 1K 2K 4K 8K 16K 32K 48K 64K
+
+Length ( )
+5
+
+175
+
+100
+
+0.0
+
+20
+
+75
+
+15
+
+50
+
+10
+
+25
+
+5
+
+0
+
+Char 500 1K 2K 4K 8K 16K 32K 48K 64K
+
+0
+
+0.8
+0.6
+0.4
+0.2
+0.0
+
+Vocabulary Size
+
+Length ( )
+
+BLEU
+
+Imbalance(D)
+
+Precision 0.5M
+Recall 0.5M
+
+Precision 1M
+Recall 1M
+
+Precision 4.5M
+Recall 4.5M
+
+0.45
+
+0.55
+
+0.65
+
+0.3
+0.2
+0.1
+0
+-0.1
+-0.2
+-0.3
+-0.4
+0.35
+
+Freq@95%
+
+Figure 8: Visualization of sequence length (µ) (lower is
+better), class imbalance (D) (lower is better), frequency
+of 95th percentile class (F95% ) (higher is better; plotted
+in logarithmic scale), and test set BLEU (higher is better) on DE↔EN of 1M. This is a continuation of Figure
+5.
+
+Class Imbalance (D)
+
+0.75
+
+Class Frequency Bias EN→HI IITB Test
+Precision 0.5M
+
+30
+25
+
+0.4
+
+Precision 30K
+Recall 30K
+
+Freq@95%
+1.0
+
+BLEU
+
+Length ( )
+
+Freq@95%
+
+150
+
+10 125
+100
+
+101
+
+0
+
+35
+
+3
+
+102
+
+0.2
+
+40
+
+Heuristic: 16K types, 32.8 BLEU
+
+104
+
+0.4
+
+Vocabulary Size
+Imbalance(D)
+ENBLEU
+DE 1M NewsTest2019
+
+10 200 Best: 8K types, 33.0 BLEU
+
+0.6
+
+Imbalance(D)
+
+100
+
+Imbalance(D)
+
+BLEU
+
+25
+
+102
+10
+
+0.8
+
+30
+
+103 125
+100
+
+Length ( )
+
+Freq@95%
+
+104
+
+Class Frequency Bias EN→DE NewsTest19
+
+1.0
+Pearson Correlation Coefficient with Class Rank
+
+BLEU
+
+Pearson Correlation Coefficient with Class Rank
+
+Length ( )
+
+Precision 1.3M
+
+Recall 0.5M
+
+Recall 1.3M
+
+0.4
+0.3
+0.2
+0.1
+0
+-0.1
+-0.2
+-0.3
+-0.4
+-0.5
+-0.6
+0.35
+
+0.45
+
+0.55
+
+0.65
+
+Class Imbalance (D)
+
+0.75
+
+0.85
+
+Figure 9: Correlation analysis on EN→DE, and
+EN→HI test sets. The non-zero correlation of precision
+and recall with class rank indicate the class frequency
+bias in NMT models.
+
+101
+
+BLEU
+
+2
+
+25
+
+100
+
+20
+
+75
+
+15
+
+50
+
+10
+
+25
+
+5
+
+100
+
+0
+
+Char 500 1K 2K 4K 8K 16K 32K 48K 64K
+
+0
+
+0.6
+
+Imbalance(
+
+10
+
+Length (
+
+Freq@95
+
+10
+
+0.4
+0.2
+0.0
+
+Vocabulary Size
+
+10 1 50
+10 0.2
+5
+25
+
+10 1 50
+10 0.2
+25
+5
+
+10
+
+8K 16K 32K
+
+Freq@95%
+Length
+(
+)
+200 Best: 4K types, 34.4 BLEU
+105 1.0
+40
+Heuristic: 8K types, 33.8 BLEU
+175
+35104
+0.8
+150
+30
+3 125
+2510 0.6
+
+Heuristic: 1K types, 8.4 BLEU
+
+175
+
+Char 500 1K
+
+2K
+
+4K
+
+10 1 50
+10 0.2
+25
+5
+
+10
+
+8K 16K 32K
+
+175
+
+Freq@95%
+BLEU
+Length ( )
+Imbalance(D)
+
+103 125
+100
+
+Length ( )
+
+Freq@95%
+
+150
+
+16102 0.475
+
+75
+
+14
+50
+101 0.2
+12
+25
+
+50
+
+101
+
+25
+100
+
+0
+
+Char 500 1K 2K 4K 8K 16K 32K 48K 64K
+
+Vocabulary Size
+Imbalance(D)
+ENBLEU
+DE 1M NewsTest2018
+
+10
+40
+
+Heuristic: 8K types, 37.0 BLEU
+
+175
+
+101
+
+75
+
+Length
+BLEU( )
+
+Freq@95%
+
+Length ( )
+
+Freq@95%
+
+102
+
+20 100
+
+50
+
+0
+
+Vocabulary Size
+
+Length ( )
+
+BLEU
+
+Imbalance(D)
+
+100 0
+
+Length (
+)
+Freq@95%
+200 Best: 2K types, 15.7 BLEU
+105 1.0
+24
+Heuristic: 4K types, 15.3 BLEU
+175
+4
+2210 0.8
+150
+20
+125
+103 0.6
+18
+100
+
+Freq@95%
+1.0
+24
+22
+
+0.8
+
+20
+18
+
+16102 0.475
+
+16
+
+14
+50
+101 0.2
+12
+25
+
+14
+
+0.6
+0.4
+0.2
+
+12
+
+0
+1010 0.0 0 Char 500 1K 2K 4K 8K 16K 32K 48K 64K 10
+
+0.0
+
+Vocabulary Size
+
+Length (
+)
+Freq@95%
+1.0
+
+40
+
+25
+20
+15
+10
+
+BLEU
+
+Imbalance(D)
+
+Freq@95%
+
+0.8
+0.6
+0.4
+0.2
+
+5
+
+0.0
+0
+Char 500 1K 2K 4K 8K 16K 32K 48K 64K
+
+Length ( )
+Freq@95%
+
+0.0
+
+Vocabulary Size
+Imbalance(D)
+EN BLEU
+LT 0.6M NewsDev2019
+
+30
+
+10 50
+101 0.2
+5 25
+Char 500 1K 2K 4K 8K 16K 32K 48K 64K
+
+0.2
+
+5
+
+0 10 0.0 0 Char 500 1K 2K 4K 8K 16K 32K 48K 64K 0
+
+35
+
+102 750.4
+15
+
+25
+100
+
+Best: 4K, 8K, 32K types, 36.0 BLEU
+Heuristic: 8K types, 36.0 BLEU
+
+175
+35
+104 0.8
+150
+30
+10253 1250.6
+
+150
+
+103 125
+100
+
+Char 500 1K 2K 4K 8K 16K 32K 48K 64K
+
+Vocabulary Size
+Freq@95% DE BLEU
+Imbalance(D)
+EN
+1M NewsTest2018
+5Length ( )
+2001.0
+
+Length
+( )
+105 200 Best: 8K types, 37.0 BLEU
+104
+
+10100 0.0 0
+
+0.6
+0.4
+
+15
+
+0
+
+Char 500 1K 2K 4K 8K 16K 32K 48K 64K
+
+Freq@95%
+Length
+(
+)
+200 Best: 2K types, 18.4 BLEU
+105 1.0
+Heuristic: 8K types, 17.3 BLEU
+24
+175
+4
+2210 0.8
+150
+20
+125
+103 0.6
+18
+100
+
+Heuristic: 4K types, 15.6 BLEU
+
+102
+
+0 100 0.0 0
+
+25
+
+100
+
+Vocabulary Size
+BLEUHI 1.3M IITB
+Imbalance(D)
+EN
+Dev
+
+Length ( )
+105 200 Best: 1K types, 16.3 BLEU
+104
+
+BLEU
+
+Freq@95%
+BLEU
+Length ( )
+Imbalance(D)
+
+10 1 50
+10 0.2
+5
+25
+
+Vocabulary Size
+BLEU
+Imbalance(D)
+EN
+HI 0.5M IITB
+Dev
+
+0.8
+
+30
+
+Freq@95%
+BLEU
+Length ( )
+Imbalance(D)
+
+0
+
+35
+
+20
+
+25
+100
+
+Freq@95%
+1.0
+
+40
+
+20
+102 0.475
+15
+
+50
+
+101
+
+Length (
+)
+Freq@95%
+200 Best: 48K types, 40.4 BLEU
+105 1.0
+40
+Heuristic: 32K types, 40.1 BLEU
+175
+35 4
+10 0.8
+150
+30
+125
+25103 0.6
+
+20
+102 0.475
+15
+
+100
+
+75
+
+0.0
+
+Vocabulary Size
+Imbalance(D)
+EN BLEU
+DE 4.5M NewsTest2018
+
+BLEU
+
+102
+
+0 10 0.0 0 Char 500 1K 2K 4K 8K 16K 32K 48K 64K 0
+
+Freq@95%
+BLEU
+Length ( )
+Imbalance(D)
+
+Length ( )
+
+Freq@95%
+
+150
+
+103 125
+100
+
+0
+
+Char 500 1K 2K 4K 8K 16K 32K 48K 64K
+
+Vocabulary Size
+Imbalance(D)
+EN BLEU
+DE 0.5M NewsTest2018
+
+Length ( )
+105 200 Best: 8K types, 10.1 BLEU
+104
+
+0 100 0.0 0
+
+0.2
+
+5
+
+BLEU
+
+4K
+
+0.4
+
+15
+
+BLEU
+
+2K
+
+Vocabulary Size
+Imbalance(D)
+ENBLEU
+DE 30K NewsTest2018
+
+0.6
+
+Imbalance(D)
+
+Char 500 1K
+
+Imbalance(D)
+
+20
+
+25
+
+100
+
+Imbalance(D)
+
+0
+
+0.8
+
+30
+
+20
+102 0.475
+15
+
+25
+100
+
+35
+
+Freq@95%
+BLEU
+Length ( )
+Imbalance(D)
+
+75
+
+1.0
+
+40
+
+20
+102 0.475
+15
+
+100
+
+50
+
+101
+
+200 Best: 32K, 64K types, 39.2 BLEU
+105 1.0
+40
+Heuristic: 16K types, 39.0 BLEU
+175
+35 4
+10 0.8
+150
+30
+125
+25103 0.6
+
+Freq@95%
+BLEU
+Length ( )
+Imbalance(D)
+
+Length ( )
+
+Freq@95%
+
+150
+
+102
+
+DE EN 4.5M NewsTest2018
+
+200 Best: 2K, 16K types, 33.9 BLEU
+105 1.0
+40
+Heuristic: 8K types, 33.6 BLEU
+175
+35104
+0.8
+150
+30
+3 125
+2510 0.6
+
+175
+
+Freq@95%
+
+Imbalance(D)
+
+DE EN 30K NewsTest2018
+
+Heuristic: 1K types, 17.1 BLEU
+
+103 125
+100
+
+Imbalance(D)
+
+DE EN 0.5M NewsTest2018
+
+105 200 Best: 1K types, 17.1 BLEU
+104
+
+BLEU
+
+Imbalance(D)
+
+Length ( )
+
+0.0
+
+Vocabulary Size
+
+BLEU
+
+Imbalance(D)
+
+Freq@95%
+
+Figure 10: Visualization of sequence length (µ) (lower is better), class imbalance (D) (lower is better), frequency
+of 95th percentile class (F95% ) (higher is better; plotted in logarithmic scale), and validation set BLEU (higher is
+better) on all language pairs and training data sizes. The vocabulary sizes that achieved highest BLEU are indicated
+with dashed vertical lines.
+
+

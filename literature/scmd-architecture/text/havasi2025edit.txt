@@ -1,0 +1,2961 @@
+Edit Flows: Flow Matching with Edit Operations
+Marton Havasi1 , Brian Karrer1 , Itai Gat1 , Ricky T. Q. Chen1
+
+arXiv:2506.09018v3 [cs.LG] 12 Nov 2025
+
+1
+
+FAIR at Meta
+
+Autoregressive generative models naturally generate variable-length sequences, while non-autoregressive
+models struggle, often imposing rigid, token-wise structures. We propose Edit Flows, a nonautoregressive model that overcomes these limitations by defining a discrete flow over sequences
+through edit operations—insertions, deletions, and substitutions. By modeling these operations within
+a Continuous-time Markov Chain over the sequence space, Edit Flows enable flexible, position-relative
+generation that aligns more closely with the structure of sequence data. Our training method leverages
+an expanded state space with auxiliary variables, making the learning process efficient and tractable.
+Empirical results show that Edit Flows outperforms both autoregressive and mask models on image
+captioning and significantly outperforms the mask construction in text and code generation.
+
+1
+
+Introduction
+
+Non-autoregressive models have become the standard across high-dimensional modalities, thanks to their
+ability to produce coherent and globally consistent outputs. Recent advances include MovieGen (Polyak
+et al., 2025) for video, Audiobox (Vyas et al., 2023) for audio, and Stable Diffusion 3 (Esser et al., 2024) for
+images. This trend extends to discrete code and text generation as well: recent diffusion-based models such as
+LLaDa (Nie et al., 2025), DREAM (Ye et al., 2025), and Mercury (Ermon et al., 2025) show that fully parallel
+generation can match or even surpass strong autoregressive baselines on certain open-ended language tasks.
+Despite these advances, current non-autoregressive models rely on rigid, factorized representations with fixed
+token positions. They work by iteratively unmasking or replacing tokens in the target sequence. Critically,
+they cannot add or remove tokens: two fundamental operations for modeling sequential data.
+In this paper, we propose Edit Flows, a novel non-autoregressive framework that models generation as a
+discrete flow over the space of sequences via edit operations—insertions, deletions, and substitutions. We
+frame sequence generation as a stochastic process governed by a Continuous-time Markov Chain (CTMC)
+over full sequences, in contrast to the usual factorized representation with absolute token positions (Figure 1).
+The model learns to estimate the rate of each possible edit operation conditioned on the current sequence
+(Figure 2). This enables modeling based on relative token positions and eliminates the need for masking or
+padding tokens during training or inference. Moreover, Edit Flows naturally accommodate variable-length
+sequences. In contrast to existing non-autoregressive models that generate tokens in fixed lengths or rely on
+heuristic semi-autoregressive sampling (Nie et al., 2025), Edit Flows can produce longer or shorter outputs
+adaptively, depending on the context.
+Despite the conceptual simplicity of modeling sequence transitions through edits, training such models is nontrivial. A direct optimization of full sequence-level stochastic processes typically demands costly computations.
+To address this, we introduce a Flow Matching-based (Lipman et al., 2024) training procedure that augments
+the state space with auxiliary variables that determine one possible chain of edits that leads to the target
+sequence. By sampling these auxiliary variables in each training iteration (without exposing them to the model),
+we obtain a tractable training objective and the model automatically learns to infer these auxiliary variables.
+Empirically, Edit Flows show a strong and consistent improvement over fixed-length discrete flow and diffusion
+models (Campbell et al., 2024b; Gat et al., 2024; Shi et al., 2024) across several benchmarks, including
+image-to-text generation at 280M parameter scale (MS-COCO, Image Captioning 3M), code generation
+at 1.3B parameter scale (HumanEval, MBPP), and open-ended text benchmarks at 1.3B parameter scale
+
+1
+
+Inputs
+
+Sub
+
+xt=0
+
+<BOS>
+
+sentence
+
+avocado
+
+the
+
+xt=0.21
+
+<BOS>
+
+sentence
+
+avocado
+through
+
+the
+
+t=0.75
+
+Outputs
+
+Ins
+
+xt=0.35
+
+<BOS>
+
+A
+
+sentence
+
+through
+
+the
+
+Del
+
+xt=0.49
+
+<BOS>
+
+A
+
+sentence
+
+through
+
+the
+
+Ins
+
+xt=0.75
+
+<BOS>
+
+A
+
+sentence
+
+through
+
+revision
+
+Ins
+
+xt=0.95
+
+<BOS>
+
+A
+
+sentence
+
+evolves
+
+through
+
+sentence
+
+evolves
+
+xt=1
+
+<BOS>
+
+A
+
+through
+
+revision
+
+<BOS>
+
++
+
+Ins.
+
+A
+
+Ins.
+
+sentence
+
+through
+
+Insert
+
+rate
+
+evolves:
+evolves
+
+15.7
+
+adapts:
+adapts
+
+5.6
+
+…
+
+…
+
+…
+
+Sub.
+
+Sub.
+
+Substitute
+
+rate
+
+thought:
+thought
+
+0.5
+
+…
+
+…
+
+…
+
+Del.
+
+Del.
+
+Delete
+
+rate
+
+∅:
+
+0.0
+
+revision
+
+revision.
+
+Ins.
+
+Ins.
+
+…
+
+…
+
+Sub.
+
+Sub.
+
+…
+
+…
+
+Del.
+
+Del.
+
+Figure 1 Edit Flow sampling process. Starting with x0 containing
+
+Figure 2 Edit Flow model inputs and outputs. Given xt ,
+
+random tokens or an empty sequence, the model applies edits to
+xt and reaches a cohesive sentence at time t = 1.
+
+the model predicts the rate of each possible edit.
+
+(HellaSwag, ARC, PIQA, OBQA, WinoGrande). On image-to-text generation, Edit Flows outperformed all
+baselines, including the autoregressive model, and on code generation, it has a relative improvement of 138%
+over the mask model. We summarize our contributions:
+▷ We introduce Edit Flows, a non-autoregressive generation framework expanding upon the Discrete
+Flow Matching recipe, with native support for variable-length sequences via edit operations—insertions,
+substitutions, and deletions.
+▷ We construct a sequence-level probability path, enabling CTMC-based modeling directly over sequences
+of varying lengths, unlike prior work focused on token-level transitions.
+▷ We demonstrate the effectiveness of Edit Flows on large-scale benchmarks in image captioning, openended text benchmarks, and code generation.
+
+2
+
+Preliminaries
+
+2.1
+
+Continuous-time Markov Chains
+
+To form the basis of our discrete generative model (Campbell et al., 2024b; Gat et al., 2024; Holderrieth
+et al.; Shaul et al.), we make use of Continuous-time Markov Chains (CTMC) over a discrete space X . These
+are Markov processes that generate trajectories (Xt )t∈[0,1] and is characterized by a rate ut denoting the
+infinitesimal transition probabilities between states
+P(Xt+h = x|Xt = xt ) = δxt (x) + hut (x|xt ) + o(h)
+
+(1)
+
+where o(h) satisfies limh→0 o(h)
+h = 0n. Sampling from a CTMC can be done by iteratively applying the update
+formula (1). The rate ut (x|xt ) denotes the infinitesimal probabilities of transitioning from a state xt to any
+other state x at time t, and for (1) to be a proper probability mass function, we need both sides to sum to
+one. Hence, ut needs to satisfy
+P
+(2)
+ut (x|xt ) ≥ 0 for all x ̸= xt ,
+x ut (x|xt ) = 0,
+P
+typically referred to as the rate conditions. Note this enforces ut (xt |xt ) = − x̸=xt ut (x|xt ).
+We say a rate ut “generates” a probability path pt if the time marginals of the associated CTMC are samples
+
+2
+
+from pt , i.e., Xt ∼ pt . Concretely, they should satisfy the Kolmogorov forward equation,
+X
+X
+X
+∂
+pt (x) =
+ut (x|y)pt (y) =
+ut (x|y)pt (y) −
+ut (y|x)pt (x) .
+∂t
+y
+y̸=x
+y̸=x
+|
+{z
+} |
+{z
+}
+flow into x
+
+(3)
+
+flow out of x
+
+That is, the change in probability of being in state x is the total infinitesimal probability flowing into x from
+other states minus the total infinitesimal probability flowing out of x, determined by the rate.
+
+2.2
+
+Discrete Flow Matching
+
+Discrete Flow Matching (DFM; Campbell et al. 2024b; Gat et al. 2024) is a conceptually simple framework for
+learning a CTMC-based generative model to transport from a source (e.g. noise) distribution p(x) to a target
+(e.g. data) distribution q(x) over a discrete space x ∈ X . For now, consider a discrete space over sequences of
+fixed length N , so X = T N where T = {1, . . . , M } denotes a vocabulary of size M containing a discrete set
+of token values.
+Discrete FM training relies on prescribing a coupling distribution π(x0 , x1 ) that samples pairs (x0 , x1 ) where
+the marginals are p and q, i.e.,
+P
+P
+(4)
+x0 π(x0 , x1 ) = q(x1 ),
+x1 π(x0 , x1 ) = p(x0 ).
+The simplest case is of course the independent coupling π(x0 , x1 ) = p(x0 )q(x1 ). Further, we would also
+prescribe a conditional CTMC characterized by a conditional rate
+ut (x|xt , x0 , x1 ) generating pt (x|x0 , x1 ), s.t. p0 (x|x0 , x1 ) = δx0 (x), p1 (x|x0 , x1 ) = δx1 (x)
+
+(5)
+
+where δ denotes Kronecker’s delta function. That is, the conditional probability path pt (x|x0 , x1 ) interpolates
+between two points from the source and target. DFM then trains a generative model that transports according
+to the marginal probability path pt (x), which interpolates between the source and target distributions.
+P
+pt (x) = x0 ,x1 pt (x|x0 , x1 )π(x0 , x1 ) implying p0 (x) = p(x), p1 (x) = q(x).
+(6)
+It can be shown that the marginal rate
+ut (x|xt ) = Ept (x0 ,x1 |xt ) ut (x|xt , x0 , x1 )
+
+(7)
+
+generates the marginal probability path pt (x), i.e. ut (x|xt ) characterizes a CTMC that transports from the
+source p to the target data distribution q. In order to train a model to approximate (7), prior works have
+used cross-entropy (Gat et al., 2024; Campbell et al., 2024b) and evidence lower bounds (Lou et al., 2024;
+Sahoo et al., 2024; Shi et al., 2024; Shaul et al.) as training objectives, all of which are captured by the family
+of Bregman divergences (Holderrieth et al.).
+The prescription of (4) and (5) is then left as a design choice. Most existing works
+have focused on the factorized token-wise conditional path (Gat et al., 2024)
+
+
+i
+i
+κ̇t
+i (x ) − δxi (x )
+pt (xi |xi0 , xi1 ) = (1 − κt )δxi0 (xi ) + κt δxi1 (xi ), ut (xi |xit , xi0 , xi1 ) = 1−κ
+δ
+,
+(8)
+x
+t
+t
+1
+
+Token-wise mixture paths.
+
+where κt is a scheduler that satisfies κ0 = 0, κ1 = 1. The multi-dimensional case is to consider only states
+that differ by one token, expressed concisely as
+QN
+P
+pt (x|x0 , x1 ) = i=1 pt (xi |xi0 , xi1 ), ut (x|xt , x0 , x1 ) = i δxt (x¬i )ut (xi |xit , xi0 , xi1 ),
+(9)
+Q
+where δxt (x¬i ) = j̸=i δxj (xj ) is a shorthand for denoting that all dimensions except i are the same. That
+t
+is, this rate is factorized in that it only describes token-wise changes, though sampling can be done in
+parallel (1). This is a particular advantage of using a continuous-time framework, requiring only a perdimension parameterization of the model, at the cost of using an iterative procedure for sampling. It has
+been difficult to generalize beyond the token-wise paths as it can quickly become intractable to prescribe a
+conditional CTMC (5) for training that has more general transitions over sequence space (Shaul et al.).
+3
+
+z0 z1
+
+sample
+
+zt
+
+xt
+
+z0
+
+<BOS>
+
+zt
+
+<BOS>
+
+A
+
+sentence
+
+𝜀
+
+through
+
+the
+
+revision
+
+z1
+
+<BOS>
+
+A
+
+sentence
+
+evolves
+
+through
+
+𝜀
+
+revision
+
+𝜀
+
+sentence
+
+𝜀
+
+avocado
+
+the
+
+<BOS>
+
+sentence
+
+A
+
+through
+
+the
+
+revision
+
+𝜀
+
+remove 𝜀
+Ins
+
+Ins
+
+Ins
+
+Sub
+
+Sub
+
+Sub
+
+Del
+
+Del
+
+Del
+
+Model (𝜃)
+
+Ins
+
+evolves
+
+Del
+
+the
+
+Figure 3 Computing the loss starts with the two aligned sequences z0 and z1 . Locations where z0i = ε require an
+
+insertion operation, locations where z1i = ε require a deletion and locations where z0i ̸= z1i require a substitution. zt is
+sampled by applying a subset of the operations to z0 depending on the scheduler. Then, xt is obtained by removing all
+ε tokens from zt . The Monte-Carlo estimate of the loss contains the model output uθt (x|xt ) in two terms: the negated
+sum of all the edit rates and the logarithms of the remaining edits between zt and z1 .
+Mask construction. As noted by many existing works (Austin et al., 2021; Lou et al., 2024; Campbell et al.,
+2024b), the simplifying case of considering the source distribution to be a mask distribution has significant
+theoretical and practical benefits. That is, setting p0 (x) = δm (x), where m is a special mask token not
+found in the original vocabulary. Theoretically, this drastically simplifies the construction (Sahoo et al., 2024;
+Shi et al., 2024) and practically has been shown to scale (Nie et al., 2025; Ye et al., 2025; Ermon et al.,
+2025). The main benefits come from requiring only learning transitions between the mask token and the
+other tokens, with no transitions between tokens from the original vocabulary. However, this construction
+still has multiple downsides, as it does not make full use of the CTMC framework and is equivalent to an
+any-order autoregressive model (Hoogeboom et al., 2022; Pannatier et al., 2024) though usually implemented
+with non-causal attention. As with all token-wise path constructions, the most glaring downside is the lack of
+inherent support for variable-length generation. To handle variable length outside of the modeling framework,
+padding can be done during training but the excessive padding makes the model over-confident in predicting
+padding tokens, an issue that currently relies on semi-autoregressive sampling to get around (Nie et al., 2025).
+
+3
+
+Edit Flows
+
+3.1
+
+Edit Flows: a continuous-time Markov chain using edit operations
+
+We design a new CTMC-based generative model through the Discrete Flow Matching framework using edit
+operations to enable variable length generation, while encompassing existing constructions as special cases.
+Let T be as defined previously to be a vocabulary of size M . Then
+SN our state space is defined as the set of all
+possible sequences up to some maximum length N , i.e., X = n=0 T n .
+We will now describe the Edit Flow model which is a CTMC that operates directly on the space of sequences,
+and discuss tractable training using a generalization of the DFM recipe later in Section 3.2. Specifically, we
+parameterize the rate of a CTMC uθt . For two sequences x, xt ∈ X , uθt (x|xt ) is allowed non-zero only if x and
+xt differ by one edit operation. An edit operation is one of either insertion, deletion, or substitution, which we
+use to transition between sequences in our generative model. Specifically, given a sequence x with variable
+length n(x), we define the edit operations that can be performed on x concretely as follows.
+▶ Let ins(x, i, a), x ∈ X , i ∈ {1, . . . , n(x)}, a ∈ T , be the sequence resulting from inserting the token value
+a to the right side of position i of the sequence x, resulting in
+ins(x, i, a) = (x1 , . . . , xi , a, xi+1 , . . . , xn(x) ).
+
+(10)
+
+▶ Let del(x, i), x ∈ X , i ∈ {1, . . . , n(x)}, be the sequence resulting from deleting the i-th token from the
+4
+
+Generated tokens:
+
+t=0
+
+t=1
+
+def is_prime(n: int) -> bool:
+
+"""Check if a number is prime or not.
+"""
+if n < 2: return False
+for i in range(2, n):
+if n % i == 0: return False
+return True
+
+A small white dog wearing a black hat
+on top of its head.
+
+Figure 4 Edit Flow generation examples with X0 = ∅ (i.e. insert-only model). The tokens are color coded to denote
+
+the timestep that they were generated in. Left: Coding model conditioned on the function signature. Right: Image
+captioning model conditioned on the image.
+
+sequence x, resulting in
+
+del(x, i) = (x1 , . . . , xi−1 , xi+1 , . . . , xn(x) ).
+
+(11)
+
+▶ Let sub(x, i, a), x ∈ X , i ∈ {1, . . . , n(x)}, a ∈ T , be the sequence resulting from substituting the token
+value a into position i of the sequence x, resulting in
+sub(x, i, a) = (x1 , . . . , xi−1 , a, xi+1 , . . . , xn(x) ).
+
+(12)
+
+These edit operations define the support of the rate uθt (·|xt ). Figure 1 shows an example of a CTMC
+transitioning through sequences using edit operations. Since insertions, deletions, and substitutions result in
+sequences that are mutually exclusive, we can parameterize each separately.
+ins
+uθt (ins(x, i, a)|x) = λins
+t,i (x)Qt,i (a|x)
+
+for i ∈ {1, . . . , n(x)}
+
+(13)
+
+uθt (del(x, i)|x) = λdel
+t,i (x)
+θ
+sub
+ut (sub(x, i, a)|x) = λsub
+t,i (x)Qt,i (a|x)
+
+for i ∈ {1, . . . , n(x)}
+
+(14)
+
+for i ∈ {1, . . . , n(x)}
+
+(15)
+
+With this parameterization, the λt,i ≥ 0 are the total rates of inserting, deleting, or substituting any token at
+sub
+position i and determines the chances of each operation occurring; Qins
+t,i (a|x) and Qt,i (a|x) are the (normalized)
+distributions over token values if an insertion or substitution occurs at position i. Equations (13)-(15) ensure
+rates are non-negative and the summation to satisfy (2) is more tractable:
+uθt (xt |xt ) = −
+
+Pn(xt )
+i=1
+
+λins
+t,i (xt ) −
+
+Pn(xt )
+i=1
+
+λdel
+t,i (xt ) −
+
+Pn(xt )
+i=1
+
+λsub
+t,i (xt ).
+
+(16)
+
+Figure 2 shows the model outputs corresponding to (13)-(15).
+Special cases. The framework of Edit Flows actually generalizes many existing constructions, as one can
+restrict the rates to recover existing discrete generative models. For instance, the token-wise probability paths
+del
+(8) are substitution-only, i.e. λins
+t,i = λt,i = 0, with the mask construction having an additional constraint
+sub
+i
+λt,i (x) = 0 if x ̸= m. As such, the token-wise CTMCs are incapable of increasing or decreasing sequence
+length. An autoregressive model can also be recovered by only allowing insertions to occur at the rightmost
+location, i.e., all rates are zero except λins
+t,n(x) . As such, the model is incapable of making corrections to the
+existing sequence other than inserting new tokens in a prescribed order. It can be seen that Edit Flows is a
+simple yet natural generalization of these existing discrete generative modeling constructions.
+
+3.2
+
+Training Edit Flows
+
+Since Edit Flows generalizes beyond the token-wise paths that have been previously explored, it cannot easily
+make use of existing cross-entropy or evidence lower bound objectives for training, as these are difficult or
+intractable to derive. The main difficulty in deriving a conditional rate (5) that lies in X is the need to
+5
+
+account for all possible transitions that can transport from one sequence to another, such as multiple possible
+insertions that transition to the equivalent sequence. Instead, we propose an extension of the DFM training
+recipe to include an auxiliary Markov process, and in doing so, resulting in allowing Bregman divergences for
+training Edit Flows.
+Suppose we wish to train a CTMC that lies in a
+space X and it follows the marginals of a CTMC that lies in an augmented space (x, z) ∈ X × Z with a
+probability path pt (x, z). We show that it is possible to recover the CTMC that transports directly in X ,
+automatically inferring the auxiliary process in Z. This is concisely formalized in the following Theorem 3.1.
+Further details and proofs are provided in Appendix B. We note that in contrast to the original Flow Matching
+derivation (Lipman et al., 2024), this result shows that we can marginalize over time-dependent processes,
+not just time-independent variables. Finally, this result is more generally applicable than just training Edit
+Flows; we showcase another application of Theorem 3.1 in Section C.1 to train with localized propagation
+rates which incentivizes localized edits, going beyond existing independent probability paths.
+Discrete Flow Matching with auxiliary Markov processes.
+
+Theorem 3.1 (Flow Matching with Auxiliary Processes). Let ut (x, z|xt , zt ) be a rate over the augmented
+space of X × Z that generates pt (x, z), then
+P
+P
+ut (x|xt ) ≜ z Ept (zt |xt ) ut (x, z|xt , zt )
+generates
+pt (x) ≜ z pt (x, z),
+(17)
+d
+and furthermore, for any Bregman divergence Dϕ (a, b) = ϕ(a) − ϕ(b) − ⟨a − b, db
+ϕ(b)⟩ defined by a convex
+function ϕ, we have that
+
+
+P
+
+d
+d
+θ
+θ
+Ext ,zt ∼pt (x,z) Dϕ
+z ut (·, z|xt , zt ), ut (·|xt ) = dθ Ext ∼pt (x) Dϕ ut (·|xt ), ut (·|xt ) .
+dθ
+
+(18)
+
+As previously mentioned, it is difficult to directly construct a
+conditional rate (5) for Edit Flows, even if given points x0 and x1 , as there can be multiple sets of edit
+operations that transitions from x0 to x1 . Instead, we can consider an augmented space where a simpler
+construction exists. In particular, we will define an auxiliary process using alignments.
+
+Training with an auxiliary alignment process.
+
+Given two sequences x0 and x1 , an alignment can be used to define a precise set of edit operations that
+transform x0 to x1 . In general, there are many possible alignments for every pair of sequences. For example,
+below are illustrations of three example alignments between the words ‘kitten’ and ‘smitten’ (the most optimal,
+a sub-optimal padding-to-the-right strategy, and the least optimal):
+K ε I T T E N
+K I T T E N ε ε ε ε ε ε ε
+K I T T E N ε ε ε ε ε ε ε
+↓ ↓
+↓ ↓ ↓ ↓ ↓ ↓
+↓ ↓ ↓ ↓ ↓ ↓ ↓ ↓ ↓ ↓ ↓ ↓ ↓
+S M I T T E N
+S M I T T E N ε ε ε ε ε ε
+ε ε ε ε ε ε S M I T T E N
+The special token ε is a blank token that is not added to the vocabulary, i.e., it is not part of the input or
+output of the model. Instead, we will only use it to define an auxiliary process that will provide a training
+signal for Edit Flows via Theorem 3.1. As can be seen, given an alignment, we can recover edit operations as
+tuples (a → b) with a, b ∈ T ∪ {ε}, interpreted as an insertion if a = ε, a deletion if b = ε, or a substitution if
+a ̸= ε and b ̸= ε.
+Formally, let us define the space of aligned sequences as Z = (T ∪ {ε})N . Furthermore, we define the function
+frm-blanks : Z → X as the operation of stripping away all the ε tokens. Note that since this is a many-to-one
+function, this implies |X | < |Z|. Following the DFM recipe, we would need to prescribe a coupling π and a
+conditional CTMC that transports from point to point. Given samples from the source x0 ∼ p(x) and target
+x1 ∼ q(x) in X , we can directly construct aligned sequences z0 and z1 in Z, e.g., by randomly padding the
+sequences, or by solving for the optimal alignment that corresponds to the minimal edit distance. This defines
+a coupling π(z0 , z1 ) over the auxiliary variables satisfying the correct marginal distributions
+P P
+P P
+p(x) = z0 z1 π(z0 , z1 )δfrm-blanks (z0 ) (x),
+q(x) = z0 z1 π(z0 , z1 )δfrm-blanks (z1 ) (x).
+(19)
+Then, given z0 , z1 ∼ π, we define a conditional probability path over the augmented space of X × Z
+pt (x, z|x0 , z0 , x1 , z1 ) = pt (x, z|z0 , z1 ) = pt (z|z0 , z1 )δfrm-blanks (z) (x),
+6
+
+(20)
+
+where pt (z|z0 , z1 ) is a token-wise mixture probability path (8). A conditional rate that transports along the
+augmented probability path is then given by (see Lemma B.2)
+ut (x, z|xt , zt , z0 , z1 ) = δfrm-blanks (z) (x)
+
+PN
+
+κ̇t
+i
+¬i
+i
+i=1 1−κt (δz1i (z ) − δzti (z ))δzt (z )
+
+(21)
+
+Note that this rate only transports between sequences xt → x that differ by one edit operation, perfectly
+mapping to Edit Flow’s transitions (13)-(15). Applying Theorem 3.1, the marginal rate that transports from
+p(x) to q(x) can be expressed as
+P
+ut (x|xt ) = z Ept (z0 ,z1 ,zt |xt ) ut (x, z|xt , zt , z0 , z1 ),
+(22)
+which we learn using a Bregman divergence as the training loss (see Section B.1)(Holderrieth et al.), simplifying
+to
+
+
+N
+X
+X
+κ̇
+
+uθt (x|xt ) −
+1[z1i ̸=zti ] t log uθt (x(zt , i, z1i )|xt )
+L(θ) = E
+(23)
+π(z0 ,z1 )
+1 − κt
+t,pt (xt ,zt |z0 ,z1 )
+i=1
+x̸=xt
+
+where x(zt , i, z1i ) = frm-blanks (zt1 , . . . , zti−1 , z1i , zti+1 , . . . , ztN ), which directly corresponds to one of the edit
+operations in (13)-(15). This loss can be interpreted as minimizing all the output rates of the model, while
+having a weighted cross-entropy over edit operations that bring xt closer to x1 .
+Interestingly, even when trained with the least optimal alignment, which deletes all tokens from x0 and
+inserts all tokens in x1 , the trained model has a preference towards minimizing the number of edits during its
+generation process (see Section F), learning a non-trivial coupling between x0 and x1 . This is analogous to
+the kinetic energy minimization that is observed for Flow Matching in continuous space (Shaul et al., 2023).
+
+3.3
+
+Algorithms and advanced techniques for Edit Flows
+
+In this section, we provide details on the sampling procedure and advanced techniques that make use of
+the Edit Flows framework. We only provide a summary of each technique here, focusing on the resulting
+algorithmic procedures and high-level intuition; complete details are in Section C.
+Sampling from the model requires transporting a source sample X0 ∼ p to time t = 1, simulating
+the CTMC defined with the learned rate uθt . Following previous works (Campbell et al., 2022; Gat et al.,
+2024), we leverage the first-order approximation in (1). Sampling thus iterates: with current state Xt and step
+size h, independently determine whether each insertion, deletion and substitution, occurs with probability
+hλt,i (Xt ), then perform all edit operations simultaneously.
+Sampling.
+
+We considered a few approaches to add classifier-free guidance (CFG; Ho and
+Salimans 2022) to Edit Flows. The scheme that we found to be the most reliable, and which we use throughout
+all experiments, is to apply CFG independently to λ and Q.
+Classifier-free guidance.
+
+We also explored ad-hoc adjustments to the Q distributions, such as temperature, top-p and
+top-k sampling, generally intended to sharpen the distribution over the most likely values.
+Sharpening Q.
+
+We can also formulate and learn a CTMC that transports from q to p. We call this a reverse
+rate u⃗θt as we apply it in reverse time, from t = 1 to t = 0. Combining the forward and reverse rates allows us
+to introduce a stationary component that corrects the samples but does not modify the distribution of the
+samples, introducing extra inference-time computation for the ability to self-correct during sampling. When
+applied in practice, we take a step forwards in time with uθt to t + h(1 + αt ) for αt > 0 followed by a step in
+reverse time with u⃗θt+h(1+αt ) back to t + h.
+Reverse rates.
+
+Localized edit operations. The default rates that we use for the alignments zt have been factorized per token
+(21), resulting in independent edit operations. While this allows the use of conditional rates from prior work
+(8), this could be problematic for Edit Flows as when the sequence length becomes large, noisy sequences xt
+will consist of non-neighboring tokens. Instead, we propose a non-factorized locality-based construction in
+which if an edit operation has occurred, it incites nearby edit operations to occur, thereby encouraging locally
+consistent subsequences in xt . We construct this by creating a novel auxiliary CTMC that locally propagates
+
+7
+
+the occurrence of edit operations in Z space, and applying Theorem 3.1 to easily obtain a tractable training
+objective. All details can be found in Section C.1. We find localized Edit Flow models to be especially more
+performant at generating long sequences, leading to a 48% increase in Pass@1 on code generation.
+
+4
+
+Related work
+
+Generative models based on iterative refinement such
+as diffusion (Sohl-Dickstein et al., 2015; Ho et al., 2020) and flow models (Lipman et al., 2024) have seen
+their fair share of discrete adaptations. Both aim to learn a CTMC-based generative model but approach
+the construction differently. Discrete diffusion models typically start with a corruption process which is then
+reversed (Austin et al., 2021; Lou et al., 2024). Discrete flow models, in contrast, aim to transport between
+two distributions with an interpolating scheme (Campbell et al., 2024b; Gat et al., 2024). With the DFM
+framework, Shaul et al. also proposed new ways of constructing general discrete token-wise paths. However,
+despite the large design space, none have been able to reliably surpass the simple mask construction, which
+has been the core focus of many recent works (Sahoo et al., 2024; Shi et al., 2024; Ou et al.; Zheng et al.),
+motivated by the success of masked language modeling (Devlin et al., 2019; Ghazvininejad et al., 2019; Yang
+et al., 2019; Chang et al., 2022). In particular, the mask construction has shown to perform well at scale,
+though it is currently still shy of autoregressive models on code generation tasks and requires heuristic or
+semi-autoregressive sampling schemes (Nie et al., 2025; Ye et al., 2025; Ermon et al., 2025). In stark contrast,
+we explored in the opposite direction, making full use of the CTMC-based construction instead of simplifying
+it. This allowed us to generalize the existing DFM construction to enable variable-length generation and
+construct a model using position-relative edits as a generative process.
+Discrete diffusion and flows for language modeling.
+
+When the generative modeling framework does not inherently
+allow variable length generation, such as many non-autoregressive approaches, the stereotypical method of
+handling it is to utilize a separate length prediction model (e.g. Lee et al. 2018). More integrated approaches
+have considered edit operations, though many of the existing constructions are heuristic-based and do not
+show that they properly sample from the target distribution. Levenshtein Transformer (Gu et al., 2019b)
+and DiffusER (Reid et al., 2022) are edit-based sequence generation models. They consider a sequential
+expert policy that performs a series of edits at each step, and the model is trained through imitation learning.
+Unlike Edit Flows, DiffusER uses a causal masked model (Aghajanyan et al., 2022) to fill in insertions and
+substitutions autoregressively and is trained to match a discrete-time corruption process that is sequentially
+simulated. Chan et al. (2020) considers sequence alignments using only deletion operations and leverages
+marginalization over latent alignments. Gu et al. (2019a) and Stern et al. (2019) propose insertion-only models
+that sequentially predict what and where to insert tokens. The most similar work to ours is perhaps Campbell
+et al. (2024a), who proposed modeling inserts in a jump diffusion framework, relying on generator theory
+and evidence lower bounds for training. However, extending this direct derivation approach to more than a
+singular insertion, and to introduce deletions and substitutions, is very challenging and arguably intractable;
+an issue that we got around by making simple use of Theorem 3.1.
+Non-autoregressive variable length generation.
+
+There is a growing trend to incorporate only relative positional
+information into neural network architectures (Liutkus et al., 2021; Press et al.; Peebles and Xie, 2023;
+Su et al., 2024; Ding et al., 2024). However, on the methods side, there has not yet been a shift due to
+non-autoregressive models mainly using a token-wise construction. As such, every token generated must also
+account for the exact position (e.g., exact number of neighboring mask tokens) when deciding on a token value.
+Edit Flows is one of the first models to use only relative and localized operations in the method construction,
+sample generation time, and in the architecture. Beyond the capability of variable length generation, enabling
+the use of position-relative generation may be a key advancement and could be the underlying reason that
+allows Edit Flows to outperform methods based on absolute positioning.
+Relative positions for language modeling.
+
+Several prior works on constrained generation employ iterative editing or sampling
+procedures. Welleck et al. decouple an existing language generator from a learned iterative corrector that
+refines its outputs, whereas Edit Flows uses a single model to begin from a random or null sequence and directly
+generate outputs through a sequence of discrete token edits. Miao et al. (2019) employ Metropolis–Hastings
+sampling over insertion/deletion/replacement operations to satisfy lexical constraints; by contrast, Edit Flows
+deterministically takes a fixed number of flow-matching steps from noise to data without an acceptance
+Iterative editing models.
+
+8
+
+Method
+
+MS COCO
+
+Image Captioning 3M
+
+METEOR
+
+CIDEr
+
+SPICE
+
+ROUGE-L
+
+CIDEr
+
+SPICE
+
+VLP§ (Zhou et al., 2020)
+ClipCap§ (Mokady et al., 2021)
+
+28.4
+27.1
+
+117.7
+108.3
+
+21.3
+20.1
+
+24.3
+26.7
+
+77.5
+87.2
+
+16.5
+18.5
+
+Llama3 Autoregressive
+Mask DFM
+Edit Flow (Ours)
+Localized Edit Flow (Ours)
+
+25.7
+25.3
+27.4
+27.4
+
+95.5
+95.6
+108.1
+105.1
+
+19.6
+19.2
+21.1
+22.1
+
+25.2
+27.4
+29.0
+28.3
+
+85.8
+96.2
+101.9
+99.7
+
+17.8
+20.3
+21.7
+20.8
+
+Table 1 Image captioning benchmarks using Llama3 280M models. § These works used pretrained models that were
+
+trained on larger amount of data and cannot be directly compared; they are shown for reference only. Colors show the
+best and second best among each metric.
+
+criterion. Qin et al. (2022) propose COLD decoding, an energy-based approach that iteratively refines whole
+sequences via Langevin dynamics under constraints, whereas Edit Flows incrementally edits tokens rather than
+resampling full sequences. Finally, Sha (2020) formulates lexically-constrained generation as a gradient-guided
+optimization problem using a differentiable fluency objective to guide edits, but Edit Flows requires no
+external objective or backpropagation at test time. These contrasts underscore that Edit Flows integrates
+generation and editing within a single flow-matching model, rather than relying on separate generation and
+correction modules or auxiliary sampling schemes.
+
+5
+
+Experiments
+
+We experimentally validate the performance of Edit Flows on multiple text generation tasks, including
+image-to-text generation using 280M models, text and code generation benchmarks with 1.3B models.
+Baselines. We primarily compare against a state-of-the-art Autoregressive model (Vaswani et al., 2017;
+Touvron et al., 2023) with standard left-to-right generation, and Mask DFM (Gat et al., 2024) which is the
+most relevant and best performing non-autoregressive framework currently for text generation, equivalent to
+discrete mask diffusion models.
+Models. We test two variants of our models with different p(X0 ). For the default Edit Flow we use p = δ∅
+so that the flow generates using a combination of insertions and deletions, with the forward and reverse
+rates, respectively. A variant Uniform X0 + Edit Flow use X0 = (X 1 , X 2 , . . . , X 100 ) where X i ∼ pemp , with
+pemp being the (marginalized) empirical distribution of the tokens in the training set. When constructing the
+alignment between z0 and z1 , 50 of the initial tokens are deleted and the other 50 are substituted, with the
+remaining tokens inserted. Finally, a Localized Edit Flow that makes use of a localized propagation process
+Section C.1, which encourages localized edits during generation.
+Architecture and hyperparameters. We use 280M and 1.3B parameter variants of the Llama architecture
+(Grattafiori et al., 2024; Touvron et al., 2023) for all of our models and baselines. The maximum sequence
+length during training is set to 1024 tokens for all models. The Autogressive baseline uses causal attention,
+while the Mask DFM and Edit Flow models use full self-attention, including an additional token encoding
+the value of t. For Edit Flow, we use FlexAttention (Dong et al., 2024) to handle batches of variable lengths,
+allowing us to not require special padding tokens and significantly increasing token efficiency during training.
+In our experiments, Edit Flows are able ingest 3× more training data per iteration while using the same
+compute and memory as Mask DFM. We train all models and baselines using the same compute budget for fair
+comparison. We use a cubic scheduler κt = t3 for Edit Flows and Mask DFM, which we found to perform better
+than the linear scheduler as also observed by Gat et al. (2024). Further hyperparameter details are in Section E.
+We train on the task of image to text generation, using image captioning datasets for
+training and validation. Specifically, we train from scratch on the MS COCO dataset (Lin et al. 2014; CC-BY
+4.0) and an image captioning dataset containing 3M image-caption pairs. Results are shown in Table 1, where
+Image captioning.
+
+9
+
+Method
+Llama3 Autoregressive
+Mask DFM
+Edit Flow (Ours)
+
+HellaSwag
+
+ARC-E
+
+ARC-C
+
+PIQA
+
+OBQA
+
+WinoGrande
+
+49.5
+38.3
+49.0
+
+71.0
+55.4
+63.1
+
+36.3
+27.8
+33.0
+
+76.0
+65.3
+68.8
+
+30.4
+22.6
+28.6
+
+62.1
+52.3
+53.6
+
+Table 2 Zero-shot text benchmarks using Llama3 1.3B parameter models trained on DCLM-baseline 1.0 (Li et al.,
+
+2024).
+
+Non-AR
+
+Method
+
+HumanEval
+Pass@1
+
+Pass@10
+
+Autoregressive (Gat et al., 2024)
+Llama3 Autoregressive†
+
+14.3
+17.0
+
+21.3
+34.7
+
+Mask DFM (Gat et al., 2024)
+Mask DFM (Oracle Length) (Gat et al., 2024)
+Mask DFM†
+Uniform X0 + Edit Flow (Ours)
+Edit Flow (Ours)
+Localized Edit Flow (Ours)
+
+6.7
+11.6
+9.1
+9.7
+12.8
+14.0
+
+13.4
+18.3
+17.6
+24.3
+24.3
+22.6
+
+HumanEval+
+Pass@1
+14.0
+
+7.9
+9.7
+10.4
+10.4
+
+MBPP
+
+Pass@10
+
+Pass@1
+
+Pass@10
+
+28.6
+
+17.0
+25.6
+
+34.3
+45.4
+
+13.4
+19.5
+20.7
+18.9
+
+6.7
+13.1
+6.2
+9.4
+10.0
+14.8
+
+20.6
+28.4
+25.0
+33.4
+36.4
+34.0
+
+Table 3 Code generation benchmarks using Llama3 1.3B parameter models trained on the CodeLlama (Roziere et al.,
+
+2023) datamix. † Superscript denotes our own implementation. We highlight the best non-autoregressive models, where
+colors show the best and second best among each metric.
+
+we also provide prior works as references that used large pretrained models. By training on the larger Image
+Captioning 3M dataset, our models can match the performance of these references. We see that for generation
+of short sequences such as captions, non-autoregressive models can be better than autoregressive models.
+Furthermore, we see a sizeable improvement in performance from using our Edit Flow models. We attribute
+this improvement to the native capabilities of handling variable lengths. We see that the Localized Edit Flow
+performs on par but does not outperform the default Edit Flow, which is expected for short length generation.
+Examples of the generation process are shown in Figure 5.
+For text benchmarks, we trained our models using the DCLM baseline 1.0 (Li et al. 2024;
+CC-BY 4.0) dataset. We show the results for common text benchmarks in Table 2. Following (Nie et al.,
+2025), we perform CFG during evaluation, which has multiple ways to be extended when applied to general
+CTMC processes. The Edit Flow model is significantly better than the Mask DFM model, but it is slightly
+behind Autoregressive.
+
+Text benchmarks.
+
+Code benchmarks. For the code generation benchmarks, we used the CodeLlama datamix (Roziere et al.,
+2023). Results are shown in Table 3. As additional baselines, we compare against the results reported by Gat
+et al. (2024), which includes an oracle where the ground truth length is provided to the model. Interestingly,
+we see that Edit Flows can outperform even the model with oracle length provided. We note that on such
+large scale data sets, the lengths of the sequence seen during training are not very informative and we need
+to crop sequences to a maximum length anyhow (see Figures 9,10); however, the ability of Edit Flows to
+generate and process using only relative positions still gives Edit Flow a superior edge. Furthermore, our
+Edit Flow models are competitive with the Autoregressive model reported by Gat et al. (2024), though it
+still falls short compared to our own implementation. An interesting result is that the Localized Edit Flow
+model significantly outperforms the other non-autoregressive models on MBPP, which is known to require
+generating long sequences of code, with a relative improvement of 48% at Pass@1 over the non-localized Edit
+Flow and a 138% relative improvement over Mask DFM.
+
+10
+
+6
+
+Limitations
+
+We identify two key limitations in our empirical results.
+The pre-training configuration we employed favors autoregressive models. During autoregressive training, the
+model is exposed to all possible conditioning contexts within the input sequence. In contrast, we selected a
+random subset of the input to serve as conditioning. If this randomly chosen subset does not closely align
+with the evaluation scenario, the resulting learning signal may be diminished.
+The text benchmarks used in our study focus on likelihood estimation rather than text generation. Since nonautoregressive models lack a closed-form expression for likelihood, we relied on the best available alternative—a
+noisy estimate of the ELBO. Although this provides a reasonable approximation, these benchmarks do not
+directly assess the quality of the generated text produced by the models.
+
+7
+
+Conclusion
+
+Edit Flows operate using position-relative edit operations and naturally support variable-length generation.
+By modeling sequence generation as a CTMC, our approach captures expressive sequence-level transition
+dynamics without relying on rigid, factorized processes. Empirically, Edit Flows show consistent improvement
+over the mask construction across a range of large scale benchmarks. In our initial results, they surpass
+autoregressive models in image captioning and but fall slightly behind them in text-benchmarks and code
+generation. However, many training pipelines and benchmarks are designed for autoregressive models, and we
+believe that further efforts can significantly boost performance.
+
+References
+Armen Aghajanyan, Bernie Huang, Candace Ross, Vladimir Karpukhin, Hu Xu, Naman Goyal, Dmytro Okhonko,
+Mandar Joshi, Gargi Ghosh, Mike Lewis, et al. Cm3: A causal masked multimodal model of the internet. arXiv
+preprint arXiv:2201.07520, 2022.
+Jacob Austin, Daniel D Johnson, Jonathan Ho, Daniel Tarlow, and Rianne Van Den Berg. Structured denoising
+diffusion models in discrete state-spaces. Advances in neural information processing systems, 34:17981–17993, 2021.
+Andrew Campbell, Joe Benton, Valentin De Bortoli, Thomas Rainforth, George Deligiannidis, and Arnaud Doucet. A
+continuous time framework for discrete denoising models. Advances in Neural Information Processing Systems, 35:
+28266–28279, 2022.
+Andrew Campbell, William Harvey, Christian Weilbach, Valentin De Bortoli, Thomas Rainforth, and Arnaud Doucet.
+Trans-dimensional generative modeling via jump diffusion models. Advances in Neural Information Processing
+Systems, 36, 2024a.
+Andrew Campbell, Jason Yim, Regina Barzilay, Tom Rainforth, and Tommi Jaakkola. Generative flows on discrete
+state-spaces: Enabling multimodal flows with applications to protein co-design. In International Conference on
+Machine Learning, pages 5453–5512. PMLR, 2024b.
+William Chan, Chitwan Saharia, Geoffrey Hinton, Mohammad Norouzi, and Navdeep Jaitly. Imputer: Sequence
+modelling via imputation and dynamic programming. In International Conference on Machine Learning, pages
+1403–1413. PMLR, 2020.
+Huiwen Chang, Han Zhang, Lu Jiang, Ce Liu, and William T Freeman. Maskgit: Masked generative image transformer.
+In Proceedings of the IEEE/CVF conference on computer vision and pattern recognition, pages 11315–11325, 2022.
+Jacob Devlin, Ming-Wei Chang, Kenton Lee, and Kristina Toutanova. Bert: Pre-training of deep bidirectional
+transformers for language understanding. In Proceedings of the 2019 conference of the North American chapter of
+the association for computational linguistics: human language technologies, volume 1 (long and short papers), pages
+4171–4186, 2019.
+Yiran Ding, Li Lyna Zhang, Chengruidong Zhang, Yuanyuan Xu, Ning Shang, Jiahang Xu, Fan Yang, and Mao
+Yang. Longrope: Extending llm context window beyond 2 million tokens. In International Conference on Machine
+Learning, pages 11091–11104. PMLR, 2024.
+
+11
+
+Juechu Dong, Boyuan Feng, Driss Guessous, Yanbo Liang, and Horace He. Flex attention: A programming model for
+generating optimized attention kernels. arXiv preprint arXiv:2412.05496, 2024.
+Stefano Ermon, Aditya Grover, Volodymyr Kuleshov, and other Inception Labs employees. Introducing mercury, 2025.
+Patrick Esser, Sumith Kulal, Andreas Blattmann, Rahim Entezari, Jonas Müller, Harry Saini, Yam Levi, Dominik
+Lorenz, Axel Sauer, Frederic Boesel, et al. Scaling rectified flow transformers for high-resolution image synthesis. In
+Forty-first international conference on machine learning, 2024.
+Itai Gat, Tal Remez, Neta Shaul, Felix Kreuk, Ricky T. Q. Chen, Gabriel Synnaeve, Yossi Adi, and Yaron Lipman.
+Discrete flow matching. Advances in Neural Information Processing Systems, 37:133345–133385, 2024.
+Marjan Ghazvininejad, Omer Levy, Yinhan Liu, and Luke Zettlemoyer. Mask-predict: Parallel decoding of conditional
+masked language models. arXiv preprint arXiv:1904.09324, 2019.
+Daniel T Gillespie. A general method for numerically simulating the stochastic time evolution of coupled chemical
+reactions. Journal of computational physics, 22(4):403–434, 1976.
+Daniel T Gillespie. Exact stochastic simulation of coupled chemical reactions. The journal of physical chemistry, 81
+(25):2340–2361, 1977.
+Aaron Grattafiori, Abhimanyu Dubey, Abhinav Jauhri, Abhinav Pandey, Abhishek Kadian, Ahmad Al-Dahle, Aiesha
+Letman, Akhil Mathur, Alan Schelten, Alex Vaughan, et al. The llama 3 herd of models. arXiv preprint
+arXiv:2407.21783, 2024.
+Jiatao Gu, Qi Liu, and Kyunghyun Cho. Insertion-based decoding with automatically inferred generation order.
+Transactions of the Association for Computational Linguistics, 7:661–676, 2019a.
+Jiatao Gu, Changhan Wang, and Junbo Zhao. Levenshtein transformer. Advances in neural information processing
+systems, 32, 2019b.
+Jonathan Ho and Tim Salimans. Classifier-free diffusion guidance. arXiv preprint arXiv:2207.12598, 2022.
+Jonathan Ho, Ajay Jain, and Pieter Abbeel. Denoising diffusion probabilistic models. Advances in neural information
+processing systems, 33:6840–6851, 2020.
+Peter Holderrieth, Marton Havasi, Jason Yim, Neta Shaul, Itai Gat, Tommi Jaakkola, Brian Karrer, Ricky TQ Chen,
+and Yaron Lipman. Generator matching: Generative modeling with arbitrary markov processes. In The Thirteenth
+International Conference on Learning Representations.
+Emiel Hoogeboom, Alexey A. Gritsenko, Jasmijn Bastings, Ben Poole, Rianne van den Berg, and Tim Salimans.
+Autoregressive diffusion models. In International Conference on Learning Representations, 2022.
+Jason Lee, Elman Mansimov, and Kyunghyun Cho. Deterministic non-autoregressive neural sequence modeling by
+iterative refinement. arXiv preprint arXiv:1802.06901, 2018.
+Jeffrey Li, Alex Fang, Georgios Smyrnis, Maor Ivgi, Matt Jordan, Samir Gadre, Hritik Bansal, Etash Guha, Sedrick
+Keh, Kushal Arora, Saurabh Garg, Rui Xin, Niklas Muennighoff, Reinhard Heckel, Jean Mercat, Mayee Chen, Suchin
+Gururangan, Mitchell Wortsman, Alon Albalak, Yonatan Bitton, Marianna Nezhurina, Amro Abbas, Cheng-Yu
+Hsieh, Dhruba Ghosh, Josh Gardner, Maciej Kilian, Hanlin Zhang, Rulin Shao, Sarah Pratt, Sunny Sanyal, Gabriel
+Ilharco, Giannis Daras, Kalyani Marathe, Aaron Gokaslan, Jieyu Zhang, Khyathi Chandu, Thao Nguyen, Igor
+Vasiljevic, Sham Kakade, Shuran Song, Sujay Sanghavi, Fartash Faghri, Sewoong Oh, Luke Zettlemoyer, Kyle
+Lo, Alaaeldin El-Nouby, Hadi Pouransari, Alexander Toshev, Stephanie Wang, Dirk Groeneveld, Luca Soldaini,
+Pang Wei Koh, Jenia Jitsev, Thomas Kollar, Alexandros G. Dimakis, Yair Carmon, Achal Dave, Ludwig Schmidt,
+and Vaishaal Shankar. Datacomp-lm: In search of the next generation of training sets for language models, 2024.
+Tsung-Yi Lin, Michael Maire, Serge Belongie, James Hays, Pietro Perona, Deva Ramanan, Piotr Dollár, and C Lawrence
+Zitnick. Microsoft coco: Common objects in context. In Computer vision–ECCV 2014: 13th European conference,
+zurich, Switzerland, September 6-12, 2014, proceedings, part v 13, pages 740–755. Springer, 2014.
+Yaron Lipman, Marton Havasi, Peter Holderrieth, Neta Shaul, Matt Le, Brian Karrer, Ricky T. Q. Chen, David
+Lopez-Paz, Heli Ben-Hamu, and Itai Gat. Flow matching guide and code. arXiv preprint arXiv:2412.06264, 2024.
+Haotian Liu, Chunyuan Li, Yuheng Li, and Yong Jae Lee. Improved baselines with visual instruction tuning. In
+Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition, pages 26296–26306, 2024.
+
+12
+
+Antoine Liutkus, Ondřej Cıfka, Shih-Lun Wu, Umut Simsekli, Yi-Hsuan Yang, and Gael Richard. Relative positional
+encoding for transformers with linear complexity. In International Conference on Machine Learning, pages 7067–7079.
+PMLR, 2021.
+Aaron Lou, Chenlin Meng, and Stefano Ermon. Discrete diffusion modeling by estimating the ratios of the data
+distribution. In Proceedings of the 41st International Conference on Machine Learning, pages 32819–32848, 2024.
+Ning Miao, Hao Zhou, Lili Mou, Rui Yan, and Lei Li. Cgmh: Constrained sentence generation by metropolis-hastings
+sampling. In Proceedings of the AAAI Conference on Artificial Intelligence, volume 33, pages 6834–6842, 2019.
+Ron Mokady, Amir Hertz, and Amit H Bermano. Clipcap: Clip prefix for image captioning. arXiv preprint
+arXiv:2111.09734, 2021.
+Shen Nie, Fengqi Zhu, Zebin You, Xiaolu Zhang, Jingyang Ou, Jun Hu, JUN ZHOU, Yankai Lin, Ji-Rong Wen, and
+Chongxuan Li. Large language diffusion models. In ICLR 2025 Workshop on Deep Generative Model in Machine
+Learning: Theory, Principle and Efficacy, 2025.
+Hunter Nisonoff, Junhao Xiong, Stephan Allenspach, and Jennifer Listgarten. Unlocking guidance for discrete
+state-space diffusion and flow models. In The Thirteenth International Conference on Learning Representations.
+Jingyang Ou, Shen Nie, Kaiwen Xue, Fengqi Zhu, Jiacheng Sun, Zhenguo Li, and Chongxuan Li. Your absorbing
+discrete diffusion secretly models the conditional distributions of clean data. In The Thirteenth International
+Conference on Learning Representations.
+Arnaud Pannatier, Evann Courdier, and François Fleuret. σ-gpts: A new approach to autoregressive models. In Joint
+European Conference on Machine Learning and Knowledge Discovery in Databases, pages 143–159. Springer, 2024.
+William Peebles and Saining Xie. Scalable diffusion models with transformers. In Proceedings of the IEEE/CVF
+international conference on computer vision, pages 4195–4205, 2023.
+Adam Polyak, Amit Zohar, Andrew Brown, Andros Tjandra, Animesh Sinha, Ann Lee, Apoorv Vyas, Bowen Shi,
+Chih-Yao Ma, Ching-Yao Chuang, David Yan, Dhruv Choudhary, Dingkang Wang, Geet Sethi, Guan Pang, Haoyu
+Ma, Ishan Misra, Ji Hou, Jialiang Wang, Kiran Jagadeesh, Kunpeng Li, Luxin Zhang, Mannat Singh, Mary
+Williamson, Matt Le, Matthew Yu, Mitesh Kumar Singh, Peizhao Zhang, Peter Vajda, Quentin Duval, Rohit
+Girdhar, Roshan Sumbaly, Sai Saketh Rambhatla, Sam Tsai, Samaneh Azadi, Samyak Datta, Sanyuan Chen, Sean
+Bell, Sharadh Ramaswamy, Shelly Sheynin, Siddharth Bhattacharya, Simran Motwani, Tao Xu, Tianhe Li, Tingbo
+Hou, Wei-Ning Hsu, Xi Yin, Xiaoliang Dai, Yaniv Taigman, Yaqiao Luo, Yen-Cheng Liu, Yi-Chiao Wu, Yue Zhao,
+Yuval Kirstain, Zecheng He, Zijian He, Albert Pumarola, Ali Thabet, Artsiom Sanakoyeu, Arun Mallya, Baishan
+Guo, Boris Araya, Breena Kerr, Carleigh Wood, Ce Liu, Cen Peng, Dimitry Vengertsev, Edgar Schonfeld, Elliot
+Blanchard, Felix Juefei-Xu, Fraylie Nord, Jeff Liang, John Hoffman, Jonas Kohler, Kaolin Fire, Karthik Sivakumar,
+Lawrence Chen, Licheng Yu, Luya Gao, Markos Georgopoulos, Rashel Moritz, Sara K. Sampson, Shikai Li, Simone
+Parmeggiani, Steve Fine, Tara Fowler, Vladan Petrovic, and Yuming Du. Movie gen: A cast of media foundation
+models, 2025.
+Ofir Press, Noah Smith, and Mike Lewis. Train short, test long: Attention with linear biases enables input length
+extrapolation. In International Conference on Learning Representations.
+Lianhui Qin, Sean Welleck, Daniel Khashabi, and Yejin Choi. Cold decoding: Energy-based constrained text generation
+with langevin dynamics. Advances in Neural Information Processing Systems, 35:9538–9551, 2022.
+Alec Radford, Jong Wook Kim, Chris Hallacy, Aditya Ramesh, Gabriel Goh, Sandhini Agarwal, Girish Sastry, Amanda
+Askell, Pamela Mishkin, Jack Clark, et al. Learning transferable visual models from natural language supervision.
+In International conference on machine learning, pages 8748–8763. PmLR, 2021.
+Jakob Gulddahl Rasmussen. Lecture notes: Temporal point processes and the conditional intensity function. arXiv
+preprint arXiv:1806.00221, 2018.
+Machel Reid, Vincent J Hellendoorn, and Graham Neubig. Diffuser: Discrete diffusion via edit-based reconstruction.
+arXiv preprint arXiv:2210.16886, 2022.
+Baptiste Roziere, Jonas Gehring, Fabian Gloeckle, Sten Sootla, Itai Gat, Xiaoqing Ellen Tan, Yossi Adi, Jingyu Liu,
+Romain Sauvestre, Tal Remez, et al. Code llama: Open foundation models for code. arXiv preprint arXiv:2308.12950,
+2023.
+Subham Sahoo, Marianne Arriola, Yair Schiff, Aaron Gokaslan, Edgar Marroquin, Justin Chiu, Alexander Rush, and
+Volodymyr Kuleshov. Simple and effective masked diffusion language models. Advances in Neural Information
+Processing Systems, 37:130136–130184, 2024.
+
+13
+
+Lei Sha. Gradient-guided unsupervised lexically constrained text generation. In Proceedings of the 2020 Conference on
+Empirical Methods in Natural Language Processing (EMNLP), pages 8692–8703, 2020.
+Neta Shaul, Itai Gat, Marton Havasi, Daniel Severo, Anuroop Sriram, Peter Holderrieth, Brian Karrer, Yaron Lipman,
+and Ricky TQ Chen. Flow matching with general discrete paths: A kinetic-optimal perspective. In The Thirteenth
+International Conference on Learning Representations.
+Neta Shaul, Ricky TQ Chen, Maximilian Nickel, Matthew Le, and Yaron Lipman. On kinetic optimal probability
+paths for generative models. In International Conference on Machine Learning, pages 30883–30907. PMLR, 2023.
+Jiaxin Shi, Kehang Han, Zhe Wang, Arnaud Doucet, and Michalis Titsias. Simplified and generalized masked diffusion
+for discrete data. Advances in neural information processing systems, 37:103131–103167, 2024.
+Jascha Sohl-Dickstein, Eric Weiss, Niru Maheswaranathan, and Surya Ganguli. Deep unsupervised learning using
+nonequilibrium thermodynamics. In International conference on machine learning, pages 2256–2265. pmlr, 2015.
+Mitchell Stern, William Chan, Jamie Kiros, and Jakob Uszkoreit. Insertion transformer: Flexible sequence generation
+via insertion operations. In International Conference on Machine Learning, pages 5976–5985. PMLR, 2019.
+Jianlin Su, Murtadha Ahmed, Yu Lu, Shengfeng Pan, Wen Bo, and Yunfeng Liu. Roformer: Enhanced transformer
+with rotary position embedding. Neurocomputing, 568:127063, 2024.
+Hugo Touvron, Louis Martin, Kevin Stone, Peter Albert, Amjad Almahairi, Yasmine Babaei, Nikolay Bashlykov,
+Soumya Batra, Prajjwal Bhargava, Shruti Bhosale, et al. Llama 2: Open foundation and fine-tuned chat models.
+arXiv preprint arXiv:2307.09288, 2023.
+Ashish Vaswani, Noam Shazeer, Niki Parmar, Jakob Uszkoreit, Llion Jones, Aidan N Gomez, Łukasz Kaiser, and Illia
+Polosukhin. Attention is all you need. Advances in neural information processing systems, 30, 2017.
+Apoorv Vyas, Bowen Shi, Matthew Le, Andros Tjandra, Yi-Chiao Wu, Baishan Guo, Jiemin Zhang, Xinyue Zhang,
+Robert Adkins, William Ngan, Jeff Wang, Ivan Cruz, Bapi Akula, Akinniyi Akinyemi, Brian Ellis, Rashel Moritz,
+Yael Yungster, Alice Rakotoarison, Liang Tan, Chris Summers, Carleigh Wood, Joshua Lane, Mary Williamson, and
+Wei-Ning Hsu. Audiobox: Unified audio generation with natural language prompts, 2023.
+Sean Welleck, Ximing Lu, Peter West, Faeze Brahman, Tianxiao Shen, Daniel Khashabi, and Yejin Choi. Generating
+sequences by learning to self-correct. In The Eleventh International Conference on Learning Representations.
+Zhilin Yang, Zihang Dai, Yiming Yang, Jaime Carbonell, Russ R Salakhutdinov, and Quoc V Le. Xlnet: Generalized
+autoregressive pretraining for language understanding. Advances in neural information processing systems, 32, 2019.
+Jiacheng Ye, Zhihui Xie, Lin Zheng, Jiahui Gao, Zirui Wu, Xin Jiang, Zhenguo Li, and Lingpeng Kong. Dream 7b,
+2025.
+Kaiwen Zheng, Yongxin Chen, Hanzi Mao, Ming-Yu Liu, Jun Zhu, and Qinsheng Zhang. Masked diffusion models are
+secretly time-agnostic masked models and exploit inaccurate categorical sampling. In The Thirteenth International
+Conference on Learning Representations.
+Luowei Zhou, Hamid Palangi, Lei Zhang, Houdong Hu, Jason Corso, and Jianfeng Gao. Unified vision-language
+pre-training for image captioning and vqa. In Proceedings of the AAAI conference on artificial intelligence, volume 34,
+pages 13041–13049, 2020.
+
+14
+
+A
+
+Qualitative Examples
+Input Image
+
+Edit Flow caption generation process
+
+dog
+dog.
+dog television.
+dog a television.
+doges an animal a television.
+A doges of an animal a television.
+A brown and doges of an animal a television.
+A brown and dog watches of an animal a television.
+A brown and white dog watches of an on a television.
+A brown and white dog watches an image of an animal on a television.
+black
+black hat
+aring black hat
+dogaring black hat head.
+dogaring black hat on head.
+A dogaring black hat on top head.
+A dog wearing black hat on top head.
+A white dog wearing black hat on top of head.
+A white dog wearing a black hat on top of head.
+A small white dog wearing a black hat on top of its head.
+a
+a tree
+a tree a
+a a tree a
+a of a tree a
+a close of on a tree a
+a close up of birds on a tree branch a
+a close up of birds on a tree branch a pot
+a close up of birds on a tree branch with a pot
+over
+over.
+lies over a.
+lies over a street.
+Anlies over a street.
+Anlies over a street cars.
+Anlies over street with cars.
+An flies over street with cars.
+An air flies over street with cars.
+An airplane flies over street with cars.
+An airplane flies over a street with cars.
+Figure 5 Example input images and the stochastic sequential generation of captions from an Edit Flows model.
+
+15
+
+Generated tokens:
+
+t=0
+
+t=1
+
+def truncate_number(number: float) -> float:
+""" Given a positive floating point number, it can be decomposed into
+and integer part (largest integer smaller than given number) and decimals
+(leftover part always smaller than 1).
+Return the decimal part of the number.
+>>> truncate_number(3.5)
+0.5
+"""
+return number - int(number - 0.0)
+from typing import List, Tuple
+def sum_product(numbers: List[int]) -> Tuple[int, int]:
+""" For a given list of integers, return a tuple consisting of a sum and a product of all the integers in a list.
+Empty sum should be equal to 0 and empty product should be equal to 1.
+>>> sum_product([])
+(0, 1)
+>>> sum_product([1, 2, 3, 4])
+(10, 24)
+"""
+sum = 0
+product = 1
+if not numbers:
+return sum, product
+for index, number in enumerate(numbers):
+sum += index
+product *= number
+return sum, product
+def sum_product_empty(numbers: List[int]) -> Tuple[int, int]:
+"""
+>>> sum_product([])
+(0, 1)
+>>> sum_product([1, 2, 3, 4])
+(10, 24)
+"""
+if __name__ == ’__main__’:
+print(sum_product()
+print(sum_product_empty([6]))
+def string_sequence(n: int) -> str:
+""" Return a string containing space-delimited numbers starting from 0 upto n inclusive.
+>>> string_sequence(0)
+’0’
+>>> string_sequence(5)
+’0 1 2 3 4 5’
+"""
+numbers = []
+# add numbers to sequence
+numbers += [str(value) for value in range(n+1)]
+# space delimited
+return str(’ ’.join(numbers))
+Figure 6 Edit Flow generation examples with X0 = ∅ (i.e. insert-only model) without a divergence-free component.
+100 sampling steps. The function signature and the docstring serve as prompts.
+
+16
+
+Initial State (Step 0):
+
+def is_prime ( n : int ) −> bool :
+i f n <= 1 :
+return True
+f o r i in range ( 2 , n ) :
+i f i % n == 0 :
+return True
+return F a l s e
+Intermediate State (Step 150):
+
+def is_prime ( n : int ) −> bool :
+i f n <= 1 :
+return F a l s e
+f o r i in range ( 2 , n ) :
+i f . % n == 0 :
+return F a l s e
+True
+,
+6
+Final State (Step 300):
+
+def is_prime ( n : int ) −> bool :
+i f n <= 1 :
+return F a l s e
+f o r i in range ( 2 , n ) :
+i f n % i == 0 :
+return F a l s e
+return True
+Figure 7 Edit Flow error correction example for correcting the is_prime function. The initial implementation is
+
+incorrect, because the three return statement are negated. The model starts from an incorrect implementation, makes
+117 edits over 300 steps, and reaches the correct final state. Note that intermediate states may contain extra tokens
+that are later deleted.
+
+B
+
+Theorems and proofs
+
+Theorem 3.1 (Flow Matching with Auxiliary Processes). Let ut (x, z|xt , zt ) be a rate over the augmented
+space of X × Z that generates pt (x, z), then
+P
+P
+ut (x|xt ) ≜ z Ept (zt |xt ) ut (x, z|xt , zt )
+generates
+pt (x) ≜ z pt (x, z),
+(17)
+d
+ϕ(b)⟩ defined by a convex
+and furthermore, for any Bregman divergence Dϕ (a, b) = ϕ(a) − ϕ(b) − ⟨a − b, db
+function ϕ, we have that
+
+P
+
+
+d
+d
+θ
+Ext ,zt ∼pt (x,z) Dϕ
+u
+(·,
+z|x
+,
+z
+),
+u
+(·|x
+)
+= dθ
+Ext ∼pt (x) Dϕ ut (·|xt ), uθt (·|xt ) .
+t
+t
+t
+t
+t
+z
+dθ
+
+(18)
+
+Proof. For the first part of the theorem (17), since ut (x, z|xt , zt ) generates pt (x, z), they satisfy the Kolmogorov
+forward equation
+XX
+∂
+pt (x, z) =
+pt (xt , zt )ut (x, z|xt , zt ),
+∂t
+x
+z
+t
+
+t
+
+17
+
+then we can show ut (x|xt ) and pt (x) also satisfy the Kolmogorov forward equation
+X ∂
+XXX
+∂
+pt (x) =
+pt (x, z) =
+pt (xt , zt )ut (x, z|xt , zt )
+∂t
+∂t
+z
+z x
+z
+t
+
+=
+
+xt
+
+z
+
+|
+=
+
+t
+
+pt (xt , zt )
+pt (xt )
+ut (x, z|xt , zt )
+pt (xt )
+zt
+{z
+}
+
+XXX
+
+X
+
+ut (x|xt )
+
+pt (xt )ut (x|xt ).
+
+xt
+
+P
+Additionally, ut (x, z|xt , zt ) satisfies the rate conditions by assumption. Assume pt (xt ) > 0. Then x ut (x|xt ) =
+P P P
+pt (xt ,zt )
+zt (
+x
+z ut (x, z|xt , zt )1(pt (xt , zt ) > 0)) pt (xt ) = 0. Further, ut (x|xt ) ≥ 0 when x ̸= xt and pt (xt ) > 0
+because ut (x, z|xt , zt ) ≥ 0 when (x, z) ̸= (xt , zt ) and pt (xt , zt ) > 0. Terms with pt (xt , zt ) = 0 do not contribute
+in the sum. So ut (x|xt ) satisfies the rate conditions.
+For the second part of the theorem (18), note that
+Ext ,zt ∼pt (x,z)
+
+XX
+x
+
+=
+
+z
+
+X X X X pt (xt , zt )
+xt
+
+=
+
+ut (x, z|xt , zt )
+
+zt
+
+XX
+xt
+
+x
+
+z
+
+pt (xt )
+
+pt (xt )ut (x|xt )
+
+x
+
+= Ext ∼pt (x)
+
+X
+x
+
+ut (x|xt )
+
+d
+ϕ(uθt (x|xt ))
+du
+
+pt (xt )ut (x, z|xt , zt )
+
+d
+ϕ(uθt (x|xt ))
+du
+
+d
+ϕ(uθt (x|xt ))
+du
+d
+ϕ(uθt (x|xt ))
+du
+
+then we can directly prove the result
+d
+Ex ,z ∼p (x,z) Dϕ
+dθ t t t
+
+!
+X
+
+ut (·, z|xt , zt ), uθt (·|xt )
+
+z
+
+ P
+
+P
+d
+d
+=
+Ext ,zt ∼pt (x,z) ϕ( z ut (·, z|xt , zt )) − ϕ(uθt (·|xt )) − ⟨ z ut (·, z|xt , zt ) − uθt (·|xt ), du
+ϕ(uθt (·|xt ))
+dθ
+
+
+P P
+P
+d
+d
+d
+=
+Ext ,zt ∼pt (x,z) −ϕ(uθt (·|xt )) − x z ut (x, z|xt , zt ) du
+ϕ(uθt (x|xt )) + x uθt (x|xt ) du
+ϕ(uθt (x|xt ))
+dθ
+
+
+P
+P
+d
+d
+d
+Ext ∼pt (x) ϕ(ut (·|xt )) − ϕ(uθt (·|xt )) − x ut (x|xt ) du
+=
+ϕ(uθt (x|xt )) + x uθt (x|xt ) du
+ϕ(uθt (x|xt ))
+dθ
+
+
+d
+d
+=
+Ext ∼pt (x) ϕ(ut (·|xt )) − ϕ(uθt (·|xt )) − ⟨ut (x|xt ) − uθt (x|xt ),
+ϕ(uθt (x|xt ))⟩
+dθ
+du
+d
+=
+Ex ∼p (x) Dϕ (ut (·|xt ), uθt (·|xt ))
+dθ t t
+
+To apply theorem 3.1, we require a rate ut (x, z|xt , zt ) in the augmented space of X × Z that generates pt (x, z).
+The following lemma can simplify this construction.
+Lemma B.1 (Rates that generate pt (x, z) = p(x|z)pt (z)). Let pt (x, z) be a distribution over augmented space
+of X × Z where pt (x|z) = p(x|z) is time-independent. Let ut (z|zt ) be a rate over Z that generates pt (z). Then
+ut (x, z|xt , zt ) = (1 − δzt (z))p(x|z)ut (z|zt ) + δxt (x)δzt (z)ut (z, zt )
+is a rate over augmented space of X × Z that generates pt (x, z).
+
+18
+
+(24)
+
+Proof. We first check rate conditions (2) for ut (x, z|xt , zt ). When (x, z) ̸= (xt , zt ) and pt (xt , zt ) > 0,
+ut (x, z|xt , zt ) = (1 − δzt (z))p(x|z)ut (z|zt ) ≥ 0 because pt (zt ) > 0. Then
+X
+X
+ut (x, z|xt , zt ) =
+(1 − δzt (z))p(x|z)ut (z|zt ) + δxt (x)δzt (z)ut (z, zt )
+x,z
+
+x,z
+
+=
+
+X
+
+ut (z|zt ) − ut (zt |zt ) + ut (zt |zt )
+
+z
+
+=
+
+X
+
+ut (z|zt )
+
+z
+
+= 0.
+where the last equality uses that ut (z|zt ) is a rate over Z and again pt (xt , zt ) > 0 =⇒ pt (zt ) > 0.
+Now we show ut (x, z|x, zt ) also satisfies the Kolmogorov forward equation (3) for pt (x, z) which proves the
+result
+X
+ut (x, z|xt , zt )pt (xt , zt )
+xt ,zt
+
+=
+
+
+X
+(1 − δzt (z))p(x|z)ut (z|zt ) + δxt (x)δzt (z)ut (z, zt ) pt (xt , zt )
+xt ,zt
+
+= p(x|z)
+
+X
+
+ut (z|zt )pt (zt ) − ut (z|z)pt (x, z) + ut (z|z)pt (x, z)
+
+zt
+
+= p(x|z)
+=
+
+∂
+pt (z)
+∂t
+
+∂
+pt (x, z).
+∂t
+
+When the relationship between x given auxiliary z is not only time-independent, but also deterministic, this
+Lemma B.1 leads to the following Lemma stated inline in the main text
+Lemma B.2 (Rates that generate pt (x, z) = δf (z) (x)pt (z)). Let pt (x, z) = δf (z) (x)pt (z) be a distribution over
+augmented space of X × Z where pt (x|z) = δf (z) (x) is time-independent and deterministic. Let ut (z|zt ) be a
+rate over Z that generates pt (z). Then
+ut (x, z|xt , zt ) = δf (z) (x)ut (z|zt )
+
+(25)
+
+is a rate over augmented space of X × Z that generates pt (x, z).
+Proof. From Lemma B.1, the rate in equation (24) generates this pt (x, z) using ut (z|zt ). Because we only use
+this rate when pt (xt , zt ) > 0, this rate will always be evaluated at xt = f (zt ) giving
+ut (x, z, f (zt ), zt ) = (1 − δzt (z))p(x|z)ut (z|zt ) + δf (zt ) (x)δzt (z)ut (z, zt )
+
+= δf (z) (x)ut (z|zt ) + δzt (z) −δf (z) (x) + δf (zt ) (x) ut (z|zt )
+= δf (z) (x)ut (z|zt ).
+
+B.1
+
+A Bregman divergence as the training loss for Edit Flows
+
+Given velocities ut (·, z|xt , zt ) and uθt (·|xt ) that satisfy the rate conditions, we define
+X
+ϕ(ut (·|xt )) =
+ut (x|xt ) log ut (x|xt ).
+x̸=xt
+
+19
+
+(26)
+
+The Bregman divergence corresponding to this ϕ is:
+Dϕ (f (·|xt ), g(·|xt )) = ϕ(f (·|xt )) − ϕ(g(·|xt )) −
+
+X
+
+(f (x|xt ) − g(x|xt ))(1 + ln g(x|xt ))
+
+x̸=xt
+
+X
+
+=
+
+x̸=xt
+
+
+g(x|xt )
+−f (x|xt ) − f (x|xt ) ln
++ g(x|xt )
+f (x|xt )
+
+(27)
+
+Therefore the training loss for Edit Flows with this ϕ can be written
+!
+X
+L(θ) = Et,π(z0 ,z1 ),pt (xt ,zt |z0 ,z1 ) Dϕ
+ut (·, z|xt , zt ), uθt (·|xt )
+z
+
+"
+= Et,π(z0 ,z1 ),pt (xt ,zt |z0 ,z1 ) −
+
+X
+
+ut (x, z|xt , zt , z0 , z1 ) +
+
+−
+
+uθt (x|xt )
+
+x̸=xt
+
+z,x̸=xt
+
+X
+
+X
+
+ut (x, z|xt , zt , z0 , z1 ) log
+
+z,x̸=xt
+
+#
+
+uθt (x|xt )
+ut (x, z|xt , zt , z0 , z1 )
+
+"
+
+#
+
+= −Et,π(z0 ,z1 ),pt (xt ,zt |z0 ,z1 ) uθt (xt |xt ) +
+
+XX
+z
+
+C
+
+ut (x, z|xt , zt , z0 , z1 ) log uθt (x|xt )
+
++ const.
+
+(28)
+
+x̸=xt
+
+Advanced techniques for Edit Flows
+
+Sampling. Sampling from the model requires transporting a source sample X0 ∼ p to time t = 1, simulating
+the CTMC defined with the learned rate uθt . Exact simulation (Gillespie, 1976, 1977) is intractable as it
+requires integration of uθt . With the Edit Flow parameterization (13)-(15), the exact probability of an edit
+operation characterized by the rate λt,i occurring within an interval (t, t + h) is
+R t+h
+
+1 − e− t
+
+λt,i (Xt )dt
+
+(29)
+
+≈ hλt,i (Xt ).
+
+Following previous works (Campbell et al., 2022; Gat et al., 2024), we leverage the first-order approximation.
+Sampling thus iterates the following procedure: with current state Xt and step size h, independently determine
+the probability of each insertion, deletion and substitution, then perform all edit operations simultaneously.
+1. For each position i, sample whether to insert with probability hλins
+t,i (Xt ) and whether to delete or
+del
+substitute with probability h(λins
+(X
+)
++
+λ
+(X
+)).
+Since
+deletions
+and
+substitutions at the same position
+t
+t
+t,i
+t,i
+del
+sub
+are exclusive, if either occurs, select deletion with probability λdel
+(X
+)/(λ
+t
+t,i
+t,i (Xt ) + λt,i (Xt )), otherwise
+substitution.
+ins/sub
+
+2. If insertion or substitution at i, sample the new token value from Qt,i
+
+(·|Xt ).
+
+3. t ← t + h
+Classifier-free guidance. We considered three approaches to add classifier-free guidance to Edit Flows.
+Classifier-free guidance (CFG) considers training a model with and without conditioning c and combining
+those two models at sampling time using a weighting hyperparameter w.
+Our first approach is weighted rate CFG which follows Nisonoff et al. and uses (for x ̸= xt and within one
+edit operation)
+ũt (x|xt , c) ≜ ut (x|xt )1−w ut (x|xt , c)w = λ̂t,i (xt , c)Q̃t,i (a|xt , c)
+P
+λ̂t,i (xt , c) = λt,i (xt )1−w λt,i (xt |c)w a Qt,i (a|xt )1−w Qt,i (a|xt , c)w
+with
+Q̃t,i (a|xt , c) ∝ Qt,i (a|xt )1−w Qt,i (a|xt , c)w
+where λt,i and Qt,i are for the specific edit operation taking xt → x.
+20
+
+(30)
+(31)
+
+Our second fixed rate CFG which uses ũt (x|xt , c) ≜ λt (xt , c)Q̃t (a|xt , c).
+Our third approach is naïve rate CFG which uses ũt (x|xt , c) ≜ λ̃t,i (xt , c)Q̃t (a|xt , c) where λ̃t (xt , c) =
+λt,i (xt |c)1+w λt,i (xt )−w .
+Note that these CFG methods only differ in how the modified λt,i is constructed, impacting the probability
+of an edit operation. For all of our benchmarks, the naïve rate CFG consistently performed the best, with
+fixed rate CFG very close in performance; however, the weighted rate CFG was consistently worse than either
+options. When CFG is applied in conjunction with reverse rates, we applied CFG to both the forward and
+reverse rates.
+Reverse rates.
+using rates u⃗t
+
+A CTMC Markov process can also be defined via reverse time simulation from t = 1 to t = 0
+P(Xt−h = x|Xt = xt ) = δxt (x) + hu⃗t (x|xt ) + o(h)
+
+(32)
+
+where o(h) satisfies limh→0 o(h)
+h = 0. This equation is identical to forward-time simulation (1) except that
+the transition is from t to t − h instead of t to t + h. Like (1), in order for (32) to define a valid probability
+distribution, reverse rates u⃗t must obey the rate conditions in (2).
+A rate u⃗t "generates" a probability path pt if the time marginals of the associated reverse-time simulation are
+samples from pt , i.e., Xt ∼ pt . Concretely, they should satisfy the Kolmogorov forward equation in reverse
+(i.e., with a minus sign)
+X
+X
+X
+∂
+u⃗t (x|y)pt (y) =
+u⃗t (x|y)pt (y) −
+u⃗t (y|x)pt (x) .
+− pt (x) =
+(33)
+∂t
+y
+y̸=x
+y̸=x
+|
+{z
+} |
+{z
+}
+reverse flow into x
+
+reverse flow out of x
+
+We can construct u⃗t that generates pt (and in fact is a CTMC with the same joint distribution) from ut that
+generates pt via the following procedure. Assume ut generates pt . For x ̸= x′ , consider that the probability
+flux from x in forward time towards x′ equals the probability flux from x′ to x in reverse time as follows
+u⃗t (x|x′ )pt (x′ )
+|
+{z
+}
+
+reverse flux from x′ into x
+
+= ut (x′ |x)pt (x) .
+|
+{z
+}
+
+(34)
+
+flux from x into x′
+
+Inserting into the Kolmogorov forward equation satisfied by ut
+X
+X
+∂
+pt (x) =
+ut (x|y)pt (y) −
+ut (y|x)pt (x)
+∂t
+y̸=x
+y̸=x
+X
+X
+=
+u⃗t (y|x)pt (x) −
+u⃗t (x|y)pt (y)
+y̸=x
+
+=−
+
+X
+
+y̸=x
+
+u⃗t (x|y)pt (y),
+
+(35)
+
+y
+
+so u⃗t generates pt .
+P
+Now consider ut + u⃗t , which satisfies (2) and is probability-preserving such that xt (ut (x|xt )+ u⃗t (x|xt ))pt (xt ) =
+0. If we perform forward simulation with this rate using (1) starting from x ∼ pt (x) and sampling x′ , we
+maintain that x′ ∼ pt (x). This allows corrector steps that can correct errors in the marginal distribution via
+repeatedly applying such a step without updating time.
+We also have that (1 + α)ut + αu⃗t for α ≥ 0 generates pt in forward time. This combination rate can be
+simulated via stepping forward from xt to xt+h(1+α) using ut and then backwards to xt+h using u⃗t+h(1+α) . To
+see this is equivalent for small h, let y = xt+h(1+α) and consider the distribution of xt+h after the combination
+of these two steps
+X
+
+δy (xt+h ) + hαu⃗t+h(1+α) (xt+h |y) + o(h) (δy (x) + h(1 + α)ut (y|xt ) + o(h))
+y
+
+= δxt (xt+h ) + h (αu⃗t (xt+h |xt ) + (1 + α)ut (xt+h |xt )) + o(h).
+21
+
+(36)
+
+t=0
+
+t=1
+
+C
+B
+
+C
+
+D
+
+A
+
+B
+
+C
+
+D
+
+A
+
+B
+
+C
+
+D
+
+E
+
+A
+
+B
+
+C
+
+D
+
+E
+
+F
+
+A
+
+B
+
+C
+
+D
+
+E
+
+F
+
+I
+
+G
+
+I
+
+J
+
+H
+
+I
+
+J
+
+K
+
+H
+
+I
+
+J
+
+K
+
+L
+
+Figure 8 Illustration of the localized generation path. Tokens that are neighboring to existing tokens have a much
+higher likelihood of getting inserted next. Tokens that are not next to already inserted tokens (e.g. token I) have a
+
+small, but non-zero likelihood of getting inserted in the current timestep.
+
+C.1
+
+Localized propagation paths
+
+Edit Flows leverage an underlying conditional probability path pt (z|z0 , z1 ) and associated rates ut (z|zt ), so
+far given by the factorized token-wise mixture. Let us further generalize this probability path and associated
+rate to be non-factorized, applying auxiliary variables again. We first re-express this probability path through
+an auxiliary boolean variable m ∈ {false, true}N :
+X
+pt (z|z0 , z1 ) =
+pt (m|z0 , z1 )pt (z|m, z0 , z1 ),
+(37)
+m
+
+where pt (z|m, z0 , z1 ) =
+
+N
+Y
+
+1[¬mi ] δz0i (z i ) + 1[mi ] δz1i (z i ),
+
+(38)
+
+i=1
+
+where 1[·] is the indicator function and returns one if the input is true, zero otherwise. That is, mi indicates
+whether z i is equal to z0i or z1i . In the case of pt (m|z0 , z1 ) being be a factorized distribution, this would recover
+the factorized probability path (8).
+pt (m|z0 , z1 ) =
+
+N
+Y
+
+pt (mi |z0 , z1 ),
+
+pt (mi |z0 , z1 ) = 1[¬mi ] (1 − κt ) + 1[mi ] κt
+
+(39)
+
+i=1
+
+This helps ensure that the conditional rates can be constructed easily. However, this could be problematic for
+Edit Flows as when the sequence length becomes large, noisy sequences xt will consist of non-neighboring
+tokens. Instead, we will propose a non-factorized locality-based construction in which if mj is true, it incites
+nearby values (mj−1 and mj+1 ) to transition their value to true, thereby encouraging nearby neighbors to
+have similar values.
+Let us consider an extended space of boolean variables denoted by M ∈ {true, false}N ×N and consider N
+independent CTMC processes, starting at all values being false. For each row Mi , we create a process where
+Mi,i first switches to true according to a time-dependent rate λindep
+and this then propagates to neighboring
+t
+values according to a propagation rate λprop . This can be concisely expressed as the following CTMC process
+for each Mi .
+
+
+ut (Mi,j |Mit ) = λindep
+δij + 1[Mi,j−1 ∨Mi,j+1 ] λprop (1[Mi,j ] − δMi,j (Mi,j )),
+Mi0 = false,
+(40)
+t
+t
+
+t
+
+t
+
+where δij = 1 if i = j and δij = 0 otherwise. Breaking this down, λindep
+is an independent rate for switching
+t
+Mi,i to true regardless of the value of Mt at other positions—if we only have this independent part, then
+prop
+i,j
+
+this formulation will be equivalent to the factorized case—and λ
+is the rate for the off-diagonals M if
+a neighbor is true, responsible for propagating along local neighborhoods—for simplicity, this part is time
+independent. We then map from this extended space to the space of m by the mapping:
+2,j
+N,j
+mjt = M1,j
+t ∨ Mt ∨ · · · ∨ Mt
+
+That is, mjt is true if any value in the column of M:,j
+t is true.
+22
+
+(41)
+
+Augmented rate. We now have a rate ut (M|Mt , z0 , z1 ) that generates pt (M|z0 , z1 ) and can apply Lemma B.2
+twice to determine rate ut (z, m, M|zt , mt , Mt , z0 , z1 ) that generates pt (z, m, M|z0 , z1 ). The target summed rate
+we need for training a localized path model (where we consider z as observed and (m, M) as auxiliary) is for
+z ̸= zt
+X
+ut (z, m, M|zt , mt , Mt , z0 , z1 )
+(42)
+m,M
+
+(
+=
+
+
+
+P
+prop
+i,j−1
+i,j+1 λ
+δzj (z j ) λindep
++
+1
+t
+i [M
+∨M
+]
+
+if z and zt differ only in j-th token
+
+0
+
+otherwise
+
+1
+
+t
+
+t
+
+(43)
+
+To utilize specifically for localized edit flows, we extend our rates again to generate pt (x, z, m, M|z0 , z1 ) and
+the rate needed for training localized edit flows, prior to the sum over additional auxiliary z, is simply (42)
+multiplied by δfrm-blanks (z) (x). Following the same steps as before, the edit flow training loss using localized
+rates is:
+"
+#
+N
+X
+θ
+L(θ, λ) = −Et,π(z0 ,z1 ),pt (xt ,zt ,mt ,Mt |z0 ,z1 ) uθt (xt |xt ) +
+1[z1i ̸=zti ] λeff
+(44)
+i,t log ut (x(zt , z1 , i), xt )
+i=1
+indep
+where x(zt , z1 , i) = frm-blanks (zt1 , . . . , zti−1 , z1i , zti+1 , . . . , ztN ) and λeff
++
+i,t = λt
+
+P
+
+l
+
+prop
+.
+1[Ml,i−1
+∨Ml,i+1
+]λ
+t
+t
+
+Parameterization. For λindep
+, we can reuse the same form from the factorized case defined by a scheduler κt ,
+t
+λindep
+=
+t
+
+κ̇t
+,
+1 − κt
+
+κ0 = 0, κ1 = 1
+
+(45)
+
+which allows us to ensure that mi1 = true for all i and whose integral can be obtained easily. For λprop , we
+choose an appropriate constant, the value of which corresponds to the expected number of propagations
+within a unit interval of time.
+Sampling. In order to allow efficient training, we need to sample (mt , Mt ) for a given t without simulating
+the CTMC (40). The construction of (40) is designed explicitly to allow efficient sampling. Since the CTMC
+processes are independent for each Mi , we can simulate them independently. Furthermore, for every Mi,j the
+source of the propagation can only be from Mi,i . Thus, we can make use of the following 2-step sampling
+algorithm given t:
+1. For each i, independently sample the time t∗i ∈ [0, 1] that each Mi,i would switch to true based on the
+independent rate λindep
+. If t∗i ≤ t, then Mi,i
+t
+t is set to true.
+2. For each i such that t∗i ≤ t, sample the number of neighbors to the left and right that are switched to
+true due to propagation with rate λprop from Mi,i during the time interval [t∗i , t].
+2,j
+N,j
+Afterwards, we can set mjt = M1,j
+t ∨ Mt ∨ · · · ∨ Mt .
+
+Step 1 of this sampling algorithm requires determining the time of the switch t∗ . This is equivalent to finding
+the occurrence time of an inhomogeneous Poisson process with intensity function λindep
+. This can be done via
+t
+the inverse method (Rasmussen, 2018) as follows.
+1. Sample u ∼ Unif(0, 1)
+R t∗
+2. Compute t∗ s.t. u = exp{− 0 λindep
+dt}
+t
+For the parameterization in (45), we can analytically derive this.
+t∗ = κ−1 (u)
+
+where
+
+u ∼ Unif(0, 1)
+
+(46)
+
+Step 2 of the sampling algorithm consists of determining how many neighbors get propagated from each
+source Mi,i within a certain time interval [t∗i , t]. Since neighbors on the same side can only get propagated
+23
+
+sequentially, this is equivalent to determining the number of occurrences from a homogeneous Poisson process
+with intensity λprop . The formula for this is
+Ni ∼ Pois(· ; λprop ∆ti ),
+
+where
+
+∆ti = t − t∗i
+
+(47)
+
+We would sample two variables i.i.d. Nli and Nri for the number of neighbors propagated to the left and to the
+right of Mi,i , respectively. The logic for Mi,j
+t can be concisely expressed as
+h
+i
+
+i,i
+Mi,j
+(j < i) ∧ (j ≥ i − Nli ) ∨ ((j > i) ∧ (j ≤ i + Nri )) .
+(48)
+t = Mt ∧
+All computations within each step of the sampling algorithm can be completely parallelized, resulting in fast
+sampling of mt .
+
+24
+
+HumanEval+ pass@10
+
+HumanEval+ pass@10
+
+20
+19
+18
+17
+16
+
+20
+15
+10
+
+0.00 0.25 0.50 0.75 1.00 1.25
+
+CFG scale
+
+5
+0
+
+101
+
+102
+
+Sampling steps
+
+103
+
+Figure 11 Effect of CFG scale at sampling time on the code
+
+Figure 12 Effect of the number of sampling steps on the
+
+generation benchmark using the 1.3B parameter Edit Flow
+model.
+
+code generation benchmark using the 1.3B parameter Edit
+Flow model.
+
+D
+
+Training data analysis
+
+0.4
+
+0.5
+
+Beginning of sequence
+Continuation of a cropped sequence
+
+Portion of training data
+
+Portion of training data
+
+DCLM Baseline 1.0
+
+0.3
+0.2
+0.1
+0.0
+
+1-255
+
+256-511 512-767 768-1023
+Sequence length
+
+0.4
+
+Beginning of sequence
+Continuation of a cropped sequence
+
+0.3
+0.2
+0.1
+0.0
+
+1024
+
+CodeLlama datamix
+
+1-255
+
+256-511 512-767 768-1023
+Sequence length
+
+1024
+
+Figure 9 54% of the training data consists of sequences of
+
+Figure 10 50% of the training data consists of sequences of
+length < 1024 and 57% of these are self contained sequences length < 1024 and 72% of these are self contained sequences
+(meaning that they start with a <BOS> token and have (meaning that they start with a <BOS> token and have
+< 1024 tokens in total).
+< 1024 tokens in total).
+
+E
+
+Further experimental details
+
+Training: All models were trained of 500,000 steps with batch size of 4096 distributed across 16 × 8 H100
+GPUs, which resulted in 2T tokens used for the Autoregressive and Mask DFM models. Since the Edit
+models do not use compute for tokens that are missing from the sequence, they are considerably more compute
+efficient. They were able to ingest 6T tokens during the same 500,000 training steps.
+Architecture:
+
+Table 4 shows the details of the architecture and optimizer used in our experiments.
+
+Conditioning: A beginning of each sequence in the training set is designated to be conditioning. The portion
+of the sequence used as conditioning is randomly chosen to be c3 where c ∼ U [0, 1]. For 10% of the sequences,
+25
+
+Hyperparameter
+
+280M configuration
+
+1.3B configuration
+
+32k
+1024
+32
+12
+16
+8
+1740
+6963
+
+32k
+2048
+64
+16
+32
+8
+3072
+12288
+
+500k
+4096
+AdamW
+3e-4
+0.9
+0.95
+2000
+cosine
+
+500k
+4096
+AdamW
+3e-4
+0.9
+0.95
+2000
+cosine
+
+Vocabulary size
+Model dimension
+Conditioning dimension
+Number of layers
+Number of heads
+Number of KV heads
+Feed-forward dimension
+Feed-forward hidden dimension
+Training steps
+Batch size
+Optimizer
+Learning rate
+Beta 1
+Beta 2
+Warmup steps
+Learning rate schedule
+
+Table 4 Details of the Llama3 architecture and optimizer used in our experiments. Conditioning dimension is used in
+
+the text and code experiments: it denotes the dimensionality of an the embedding carrying the binary signal whether
+a given token is part of the conditioning or not.
+
+we drop the conditioning to allow for unconditional prediction and CFG scaling at inference time.
+Image conditioning: To condition our model on an image input, we follow Liu et al. (2024) and use an early
+fusion approach of appending image embeddings as prompts to our sequence models. We use frozen CLIP
+embeddings (Radford et al., 2021) for computing image embeddings and then map it to the same dimension
+as the sequence model with a 1-layer MLP projector.
+Sampling: For the pass@1 and pass@10 benchmarks, we tuned the sampling parameters (temperature, top_p,
+sampling steps, CFG, divergence-free component) for each model separately with the goal of maximizing
+performance. Figures 11 and 12 show the impact of CFG scale and the number of sampling steps on generation
+quality. Table 5 shows the sampling parameters used for evaluation in the code benchmarks.
+Mask DFM: The Mask DFM baseline is trained using the ELBO objective (Shaul et al.) in the image
+captioning experiments and using the cross-entropy objective (Gat et al., 2024) in the code and text experiments.
+Training data that does not meet the sequence length 1024 used by the model is padded using a padding
+token. This padding token, if generated by the model, is removed at inference time.
+Text benchmarks:
+
+F
+
+Table 6 shows the CFG scales tuned for the text benchmarks.
+
+Model preference for minimal edits
+
+Similar to continuous flow matching, the generated coupling p1 (x1 |x0 ) may differ from the coupling used
+during training, denoted as π(x1 |x0 ). The model learns a coupling that involves fewer edits than the average
+observed training. To illustrate this, we applied edit flows to a toy dataset that includes only insert and
+delete operations, with no substitutions. The distributions of π(x0 ) and π(x1 ) are both uniform over strings
+of length 4 containing only the characters A and B (as shown in Figure 14). The probability path is defined
+
+26
+
+Sampler Hyperparameter
+Sampling steps
+Classifier-free guidance
+Temperature
+Divergence-free component
+Top p
+Top k
+Reverse CFG
+Reverse temperature
+Reverse top p
+
+Autoregressive
+Pass@1
+
+Mask DFM
+
+Pass@10
+
+0.0
+
+1.0
+
+0.0
+1
+
+0.7
+-
+
+Edit Flow
+
+Uniform X0 + Edit Flow
+
+Pass@1
+
+Pass@10
+
+Pass@1
+
+Pass@10
+
+Pass@1
+
+Pass@10
+
+1000
+1.5
+0.8
+0.25
+5t (1 − t)0.5
+2
+
+1000
+1.5
+0.8
+0.25
+10t (1 − t)0.5
+2
+
+10000
+0.5
+0.8
+1.5
+60t (1 − t)0.5
+0.5
+-
+
+5000
+0.5
+0.8t + 1.0(1 − t)
+1.0
+150t (1 − t)0.25
+0.3
+-
+
+5000
+0.5
+0.8t + 1.0(1 − t)
+0.25
+10.0t (1 − t)0.25
+0.7
+-0.5
+0.5
+0.8
+
+5000
+1.0
+0.8
+0.5
+10.0t (1 − t)1.0
+0.9
+-1.0
+0.2
+0.8
+
+Table 5 Sampling parameters used in the code experiments. The parameters were tuned by running random search
+(N=200 runs for pass@1 and N=20 runs for pass@10) on the HumanEval benchmark. The HumanEval results were
+then re-computed using a new random seed to avoid evaluation set leakage.
+
+Method
+Mask DFM
+Edit Flow
+
+HellaSwag
+
+ARC-E
+
+ARC-C
+
+PIQA
+
+OBQA
+
+WinoGrande
+
+0.0
+1.0
+
+0.5
+0.5
+
+0.0
+0.5
+
+0.5
+0.5
+
+0.0
+1.0
+
+0.0
+0.5
+
+Table 6 CFG scales used in the text benchmarks. We only tuned CFG scale: we swept the values 0.0, 0.5, 1.0, 2.0, 5.0
+
+and 10.0 on every benchmark and report the best results.
+
+such that every character in x0 gets deleted and every character in x1 gets inserted (least optimal alignment).
+The coupling at training time is uniform.
+However, the model does not retain the uniform coupling from training. Figure 14 demonstrates that it
+prioritizes x0 , x1 pairings that require the fewest edits. For example, x0 = AAAA is 20× more likely to
+generate x1 = AAAA (requiring no edits) than x1 = BBBB (requiring 4 insertions and 4 deletions). Generally,
+the cells with the highest values of p1 (x1 |x0 ) correspond to pairings that require only a few edits, while the
+lowest values correspond to pairings that require many edits.
+
+p (x1|x0)
+0.23 0.11 0.11 0.04 0.10 0.05 0.04 0.02 0.10 0.05 0.04 0.02 0.05 0.02 0.01 0.01
+
+AAAA
+AAAB
+AABA
+AABB
+ABAA
+ABAB
+ABBA
+ABBB
+BAAA
+BAAB
+BABA
+BABB
+BBAA
+BBAB
+BBBA
+BBBB
+
+AAAA
+AAAB
+AABA
+AABB
+ABAA
+ABAB
+ABBA
+ABBB
+BAAA
+BAAB
+BABA
+BABB
+BBAA
+BBAB
+BBBA
+BBBB
+
+x0
+
+(x1|x0)
+
+AAAA 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06
+AAAB 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06
+AABA 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06
+AABB 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06
+ABAA 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06
+ABAB 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06
+ABBA 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06
+ABBB 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06
+BAAA 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06
+BAAB 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06
+BABA 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06
+BABB 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06
+BBAA 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06
+BBAB 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06
+BBBA 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06
+BBBB 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06 0.06
+
+0.12 0.13 0.08 0.10 0.07 0.08 0.05 0.05 0.06 0.07 0.05 0.04 0.03 0.04 0.02 0.02
+0.11 0.10 0.11 0.07 0.09 0.06 0.06 0.04 0.06 0.06 0.05 0.04 0.05 0.03 0.04 0.02
+0.05 0.11 0.07 0.11 0.04 0.09 0.06 0.10 0.02 0.06 0.04 0.07 0.03 0.04 0.04 0.05
+0.13 0.07 0.09 0.05 0.10 0.06 0.07 0.03 0.09 0.06 0.07 0.04 0.07 0.03 0.04 0.01
+0.05 0.08 0.07 0.10 0.05 0.09 0.07 0.07 0.04 0.06 0.05 0.07 0.05 0.06 0.05 0.04
+0.06 0.06 0.08 0.07 0.07 0.06 0.09 0.06 0.06 0.06 0.07 0.05 0.06 0.05 0.07 0.04
+0.03 0.06 0.05 0.10 0.04 0.08 0.07 0.13 0.02 0.05 0.04 0.09 0.05 0.07 0.06 0.09
+0.10 0.06 0.07 0.03 0.09 0.05 0.05 0.02 0.16 0.07 0.07 0.03 0.09 0.05 0.04 0.02
+0.06 0.08 0.05 0.06 0.05 0.06 0.05 0.06 0.07 0.10 0.06 0.06 0.07 0.07 0.05 0.04
+0.06 0.04 0.07 0.04 0.07 0.05 0.05 0.03 0.09 0.08 0.09 0.06 0.09 0.07 0.06 0.05
+0.02 0.05 0.04 0.07 0.05 0.07 0.05 0.08 0.03 0.07 0.07 0.10 0.04 0.08 0.07 0.10
+0.05 0.04 0.05 0.03 0.08 0.04 0.07 0.03 0.11 0.06 0.07 0.05 0.11 0.07 0.10 0.05
+0.02 0.03 0.04 0.05 0.04 0.06 0.05 0.06 0.04 0.08 0.06 0.10 0.07 0.10 0.08 0.11
+0.03 0.03 0.03 0.04 0.04 0.04 0.07 0.06 0.05 0.05 0.08 0.07 0.10 0.10 0.12 0.09
+0.01 0.02 0.03 0.04 0.02 0.05 0.06 0.09 0.02 0.05 0.05 0.11 0.04 0.10 0.10 0.21
+
+x1
+
+0.200
+0.175
+0.150
+0.125
+0.100
+0.075
+0.050
+0.025
+0.000
+
+x1
+
+Figure 14 Comparison of the training time coupling (π(x1 |x0 )) with the coupling learned by the edit flow (pθ (x1 |x0 )).
+
+The model prioritizes pairings that require few edits.
+
+27
+
+def get_z ( ids : list [ int ]) -> tuple [ list [ int ] , list [ int ]]:
+num_substitutions = min ( len ( ids ) , target_num_substitutions )
+num_deletions = target_num_deletions + target_num_substitutions - num_substitutions
+x_0 = x_0 = np . random . randint ( low =0 , high = vocab_size , size = num_deletions + num_substitutions ). tolist ()
+sub_id = 0
+z = (
+[ epsilon_0_id ] * ( len ( ids ) - num_substitutions )
++ [ epsilon_1_id ] * num_deletions
++ [ sub_id ] * num_substitutions
+)
+random . shuffle ( z )
+z_0 : list [ int ] = []
+z_1 : list [ int ] = []
+ids_index = 0
+x_0_index = 0
+for token in z :
+if token == epsilon_1_id :
+z_0 . append ( x_0 [ x_0_index ])
+z_1 . append ( epsilon_1_id )
+x_0_index += 1
+elif token == epsilon_0_id :
+z_0 . append ( epsilon_0_id )
+z_1 . append ( ids [ ids_index ])
+ids_index += 1
+elif token == sub_id :
+z_0 . append ( x_0 [ x_0_index ])
+z_1 . append ( ids [ ids_index ])
+x_0_index += 1
+ids_index += 1
+return z_0 , z_1
+def get_z_t ( z_0 : list [ int ] , z_1 : list [ int ] , kappa : float ) -> list [ int ]:
+return [
+token_0 if np . random . uniform () > kappa else token_1
+for token_0 , token_1 in zip ( z_0 , z_1 )
+]
+# Training loop
+for sample in training_samples :
+tokens : list [ int ] = encode ( sample , bos = False )
+z_0 , z_1 = get_z ( tokens )
+z_0 = [ bos_id ] + z_0
+z_1 = [ bos_id ] + z_1
+t : float = np . random . uniform ()
+kappa : float = t # Using a linear schedule
+dkappa : float = 1.0
+z_t : list [ int ] = get_z_t ( z_0 , z_1 , kappa )
+x_t : list [ int ] = remove_epsilon ( z_t )
+x_t_tensor : torch . Tensor = torch . tensor ( x_t ). to ( device )
+# Forward pass
+insert_lambda , insert_q , delete_lambda , substitute_lambda , substitute_q = model (
+x_t_tensor , t
+)
+# Calculate loss
+loss_term_1 : torch . Tensor = torch . sum (
+insert_lambda + delete_lambda + substitute_lambda
+)
+loss_term_2 : torch . Tensor = torch . tensor (0.0 , device = device )
+x_t_index : int = -1 # Corresponding index in x_t
+for token_t , token_1 in zip ( z_t , z_1 ):
+if token_t != epsilon_0_id and token_t != epsilon_1_id :
+x_t_index += 1
+if token_t == epsilon_0_id and token_1 != epsilon_1_id :
+# Missing token must be inserted
+loss_term_2 = loss_term_2 - ( dkappa / (1 - kappa )) * torch . log (
+insert_lambda [ x_t_index ] * insert_q [ x_t_index , token_1 ]
+)
+elif token_t != epsilon_0_id and token_1 == epsilon_1_id :
+# Extra token must be deleted
+loss_term_2 = loss_term_2 - ( dkappa / (1 - kappa )) * torch . log (
+delete_lambda [ x_t_index ]
+)
+elif (
+token_t != epsilon_0_id
+and token_1 != epsilon_1_id
+and token_t != token_1
+):
+# Incorrect token must be substituted
+loss_term_2 = loss_term_2 - ( dkappa / (1 - kappa )) * torch . log (
+substitute_lambda [ x_t_index ] * substitute_q [ x_t_index ]
+)
+loss : torch . Tensor = loss_term_1 + loss_term_2
+optimizer . zero_grad ()
+loss . backward ()
+optimizer . step ()
+
+Figure 13 Simplified training code for Edit Flows. The helper functions get_z and get_z_t generate noisy and target
+
+token sequences, while the training loop computes the loss and updates the model parameters. For brevity, we did not
+include features such as batching, conditioning on a random portion of the sequence and scaling the model outputs by
+the rate.
+
+28
+
+
