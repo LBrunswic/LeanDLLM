@@ -211,6 +211,14 @@ def test_the_emitter_reads_the_speed_pins_from_the_stanza():
     assert Q._speed_flags(_gate("S50b")) == ["--abort-after-step", "256", "--precision", "bf16"]
     with pytest.raises(SystemExit, match="early_exit"):
         Q._speed_flags({"sampler_abort_after_step": 256})
+    # X-043: each pin combination draws its durations from its own MEASURED node1 rate
+    assert Q._l1seq_rate(_gate("S50")) == "l1seq"
+    assert Q._l1seq_rate(_gate("S50b")) == "l1seq_bf16_abort"
+    assert Q._l1seq_rate({"draw_precision": "bf16"}) == "l1seq_bf16"
+    assert Q._l1seq_rate({"sampler_abort_after_step": 256}) == "l1seq_abort"
+    for k in ("l1seq_bf16", "l1seq_abort", "l1seq_bf16_abort"):
+        assert k in Q.GPU_RATES and "node1" in Q.RATES[k].source
+        assert Q.RATES[k].seconds < Q.RATES["l1seq"].seconds
     assert SamplerConfig(steps=512, temperature=0.7, max_take_per_step=1, early_exit=True,
                          abort_after_step=256).abort_after_step == 256
 

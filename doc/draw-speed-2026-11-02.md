@@ -145,19 +145,41 @@ weighted by the per-operation costs above) gives these speed-ups [d]:
   - each sampler's early exit and the cap with a CUDA generator;
   - a bf16 draw with every draw flag;
   - `--oom-halve` under bf16.
-- **Owed, and scheduled with the orchestrator:**
-  - **Byte identity on the production build.** On a torch-2.11 rental, with the exact fixes,
-    l1seq, A1 1x, 8 targets × 160: `a1_identity_compare.py` against the V6b specialist's t211
-    reference must read 1,280/1,280. If it does not, the fixes default off.
-  - **Throughput rows on node1** (OLD / NEW fp32 / bf16 / cap / both), feeding the X-043 `RATES`.
-  - **The bf16 control.** A1 1x, mathlib × 160, bf16, uncapped, `--record-ids`, torch 2.11, node1,
-    against the A1 [S50] headline at the same build. Precision term: paired pass@k with CI, pad,
-    `<eos>` and M4 counters. Cap effect: read exactly from `done_step ≤ 256`. It runs before any
-    `[S50b]` draw.
+- **On node1, real checkpoint, torch 2.11** (queue `2026-11-03-node1-perf-draw-check`, 09:10–10:20Z
+  2026-11-03, all 10 jobs ok; outputs under `/data/scmd/scratch/v6/perf-draw/`) [m]:
+  - **Byte identity of the exact fixes, A1 1x, 8 targets × 160:** NEW (cc6e919) against the V6b
+    specialist's node1 reference (ab54e6e), 1,280 of 1,280 records identical. Both
+    `draw_speed_check.py` and the specialist's `a1_identity_compare.py` agree
+    (`identity8-specialist-compare.json`).
+  - **Byte identity, 40 stratified targets × 32:** OLD vs NEW fp32, 1,280 of 1,280.
+  - **Censoring on real draws:** bf16 + cap 256 against bf16 uncapped. 924 kept rows identical,
+    356 aborted, 0 mismatches.
+  - **Throughput**, same 40 targets × 32 (runaway share 0.266 against the population's 0.257; K 16–118):
+
+    | job | s / candidate | vs OLD |
+    |---|---|---|
+    | OLD (ab54e6e, fp32) | 0.8522 | 1.00× |
+    | NEW fp32 (the exact fixes alone) | 0.8165 | 1.04× |
+    | NEW `--precision bf16` | 0.2836 | **3.01×** |
+    | NEW `--abort-after-step 256` | 0.4774 | **1.79×** (359 of 1,280 aborted) |
+    | NEW bf16 + cap 256 ([S50b]'s pins) | 0.1807 | **4.72×** (356 aborted) |
+
+    The cap alone matches the model (1.79× against 1.8× [d]), and so does bf16 (3.0× against 3.2×).
+    Together they fall short of the modelled 6.0×, because the per-step sampling work is fixed and
+    weighs more once the decoder is 3× faster. These are the `RATES` entries `l1seq_bf16`,
+    `l1seq_abort` and `l1seq_bf16_abort` in `tools/v6_draw_queue.py`. They err long for a full
+    read: this sample drew one batch per target, and its OLD rate is 1.39× the campaign-scale l1seq
+    source.
+- **Running:** the bf16 control (A1 1x, mathlib × 160, bf16, uncapped, `--record-ids`, torch 2.11,
+  node1), started 10:19Z 2026-11-03, then its verify. It is read against the A1 [S50] headline. That
+  headline's records are byte-identical at torch 2.10 and 2.11 (draft note (18), 4632b28), so either
+  build's file is the same reference. Precision term: paired pass@k with CI, pad, `<eos>` and M4
+  counters. Cap effect: read exactly from `done_step ≤ 256`. It runs before any `[S50b]` draw.
 
 ## 5 · What is not claimed
 
-- **No speed-up on node1 is measured yet.** The ratios above are a laptop part's.
+- **The node1 speed-ups are a 40-target × 32 sample's**, one batch per target. A full read's ratios
+  may differ; the bf16 control's own wall time will be the first full-slice bf16 figure.
 - **The AR and DV paths are proven bit-identical at unit level only.** Neither arm has a real draw to
   byte-compare against; the tree sampler is untouched.
 - **bf16's effect on pass@k is unknown until the control reads.** `config/gates.toml` records that

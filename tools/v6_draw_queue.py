@@ -171,6 +171,21 @@ RATES: Mapping[str, Rate] = {
     "l1seq": Rate(0.6112, "candidate", "/data/scmd/data/tt_v1/draws/flat_ctl/seed1/epoch100/manifest.json "
                   "s_per_candidate 0.6112 (x066-ctl-s1, l1seq steps 512 + early exit, 1,000 x 160, wall "
                   "97,786 s; node1, ada-24g)", 120.0),
+    # perf/draw-speed (doc/draw-speed-2026-11-02.md; queue 2026-11-03-node1-perf-draw-check, cc6e919): the
+    # [S50b] pins' rates, each MEASURED on the same 40 stratified mathlib targets x 32 of A1's 1x checkpoint
+    # (node1, torch 2.11). That sample read 0.8522 s/cand at the OLD code (tput-old) against l1seq's
+    # campaign-scale 0.6112, so these rates are CONSERVATIVE for a full read (one batch per target there).
+    "l1seq_bf16": Rate(0.2836, "candidate", "/data/scmd/scratch/v6/perf-draw/tput-new-bf16/manifest.json "
+                       "s_per_candidate 0.2836 (l1seq --precision bf16, A1 1x, 40 stratified mathlib x 32, "
+                       "torch 2.11, node1, ada-24g; the old code read 0.8522 on the same sample)", 120.0),
+    "l1seq_abort": Rate(0.4774, "candidate", "/data/scmd/scratch/v6/perf-draw/tput-new-cap/manifest.json "
+                        "s_per_candidate 0.4774 (l1seq --abort-after-step 256, fp32, A1 1x, 40 stratified "
+                        "mathlib x 32, torch 2.11, node1, ada-24g; the old code read 0.8522 on the same "
+                        "sample)", 120.0),
+    "l1seq_bf16_abort": Rate(0.1807, "candidate", "/data/scmd/scratch/v6/perf-draw/tput-new-bf16-cap/"
+                             "manifest.json s_per_candidate 0.1807 (l1seq bf16 + --abort-after-step 256, "
+                             "[S50b]'s pins; A1 1x, 40 stratified mathlib x 32, torch 2.11, node1, ada-24g; "
+                             "the old code read 0.8522 on the same sample)", 120.0),
     "parallel": Rate(0.151, "candidate", "/data/scmd/data/s43f_v1/draws/none/seed1/epoch100/manifest.json "
                      "s_per_candidate 0.151 (confidence steps 32, 1,000 x 160; node1, ada-24g)", 120.0),
     "tree": Rate(0.5689, "candidate", "/data/scmd/data/tt_v1/draws/tree/seed1/epoch100/manifest.json "
@@ -222,7 +237,8 @@ CARD_FACTOR: Mapping[str, tuple[float, str]] = {
     "blackwell-16g": (1.61, "x 1.61 [d]: s43f_v1/draws/top100/seed1/epoch50 0.2427 s/cand (ws-rtx5080-top) "
                             "over s43f_v1/draws/none/seed1/epoch100 0.151 (node1), the parallel sampler"),
 }
-GPU_RATES = ("l1seq", "parallel", "tree", "ar", "dv", "ptr")
+GPU_RATES = ("l1seq", "l1seq_bf16", "l1seq_abort", "l1seq_bf16_abort", "parallel", "tree", "ar", "dv",
+             "ptr")
 
 
 def _die(msg: str) -> SystemExit:
@@ -787,7 +803,7 @@ def resolve(a: argparse.Namespace) -> Plan:
         notes.append(f"perf/draw-speed (Leo's ruling 2026-11-02): the stanza pins "
                      f"{' '.join(_speed_flags(th))} on the l1seq jobs — a capped draw's aborted rows "
                      "are counted failures (decode_error aborted_at_step_P, never verified), and M4 "
-                     "reports them as `aborted`; durations are the fp32 uncapped rate as an UPPER BOUND")
+                     f"reports them as `aborted`; durations use the measured `{_l1seq_rate(th)}` rate")
     ptr_out = campaign / "ptr" / f"{label}.seed{int(a.seed)}.json"
     ptr16 = once(a.ptr16, ptr_out, ptr_out)
     bridge = None
@@ -855,9 +871,9 @@ def _job(p: Plan, jid: str, title: str, argv: list[str], *, gpu: bool, rate: str
     mins = max(0.1, r.minutes(units, f))
     src = f"{r.source}; {units:g} {r.unit}(s) x {r.seconds:g} s" + (f" {why}" if f != 1.0 else "") + \
         (f" + {r.load_s:g} s load" if r.load_s else "")
-    if "--precision" in argv or "--abort-after-step" in argv:
-        # X-043: no bf16 / capped rate is measured yet, so the fp32 uncapped rate stands as a stated
-        # UPPER BOUND (both knobs only shorten a draw); replace it once node1's throughput rows exist
+    if rate == "l1seq" and ("--precision" in argv or "--abort-after-step" in argv):
+        # X-043: a bf16 / capped job on the plain l1seq rate (its stanza's pins were not read): that rate
+        # is an UPPER BOUND, since both knobs only shorten a draw
         src += " — UPPER BOUND: the fp32 uncapped l1seq rate; this job draws bf16 and/or capped"
     env = ("/usr/bin/env", "PYTHONNOUSERSITE=1", *(GPU_ENV if gpu else ()),
            # a rented card's hostname resolves no config: the job names its host config itself
@@ -915,6 +931,14 @@ def _sampler_flags(p: Plan, variant: str) -> list[str]:
     if bool(th.get("sampler_early_exit")):
         flags.append("--early-exit")
     return [*flags, *_speed_flags(th), *PERF_FLAGS]
+
+
+def _l1seq_rate(th: dict[str, Any]) -> str:
+    """The `RATES` key of an l1seq job under the stanza's speed pins (`_speed_flags`): `l1seq` without
+    either, else the measured `l1seq_bf16` / `l1seq_abort` / `l1seq_bf16_abort`."""
+    bf16 = str(th.get("draw_precision") or "fp32") == "bf16"
+    cap = bool(int(th.get("sampler_abort_after_step") or 0))
+    return "l1seq" + ("_bf16" if bf16 else "") + ("_abort" if cap else "")
 
 
 def _speed_flags(th: dict[str, Any]) -> list[str]:
@@ -980,7 +1004,7 @@ def build_jobs(p: Plan) -> tuple[list[dict], list[dict]]:
                         argv, gpu=True, rate="ptr", units=1, guard=_ckpt_done(p, p.trunk_run, p.sched.stop16)))
 
     draws: list[DrawSpec] = []
-    rate = {"l1seq": "l1seq", "tree": "tree", "ar": "ar", "dv": "dv"}[p.kind]
+    rate = {"l1seq": _l1seq_rate(p.th), "tree": "tree", "ar": "ar", "dv": "dv"}[p.kind]
     root = "trees" if p.kind == "tree" else "draws"
     for sl, n in p.slices:
         draws.append(DrawSpec(f"{tag}-{sl}", root, p.label, "verdicts", "head", [], n, sl, rate, True))
