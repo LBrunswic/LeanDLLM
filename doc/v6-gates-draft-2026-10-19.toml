@@ -224,6 +224,20 @@
 #       now keys a term by class AND build ("ada-24g|2.11.0+cu128"), which the row states for a
 #       same-build pair; a pair across builds (node1's `scmd` env is torch 2.10.0) still reads the
 #       class term, with both builds named.
+#       2026-11-02/03, measured, and it CORRECTS the line above that GAP-M7-008 "names the build":
+#       for v5e-draw's fp32 records, neither the build nor the card moved a byte.
+#         - node1 at torch 2.10.0+cu128 (code f9b7eae) and at 2.11.0+cu128 (code ab54e6e, two separate
+#           processes) drew A1's whole 1x headline identically: 153,760 of 153,760 records, both files
+#           sha256 6b3b58df32fdba54…
+#         - node1 at 2.11 vs a rented 4090: 1,280 of 1,280.
+#         - A0's assembled 1x headline spans three rented 4090s at 2.11 in eight pieces: every
+#           boundary is identical (959 + 7 x 160 records).
+#         - A4's TREE sampler on two rentals: its probe target, 160 of 160.
+#       So the 2026-11-01 reading that the host effect "follows the build" is withdrawn for this
+#       path. The class term (+0.00388) stands as what it measured: sampler_screen's 32-step sampler
+#       on node1 vs ws-rtx4090, 2026-08-25.
+#       No [S50] pair reads the class term: every [S50] draw, the assembled jobs' pieces included,
+#       ran at 2.11.0+cu128.
 # THE MAINTAINER'S RULING OF 2026-11-02 (perf/draw-speed, in session with Leo): faster draws for the reads
 # that are not yet drawn — NO THRESHOLD VALUE MOVED, two SAMPLER pins added to [S50b] only:
 #   (19) `draw_precision = "bf16"` and `sampler_abort_after_step = 256` in [S50b] (v5e_score.
