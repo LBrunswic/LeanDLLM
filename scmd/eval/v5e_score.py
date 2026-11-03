@@ -1353,6 +1353,39 @@ def _row(key: str, measured: Any, target: Any, tol: Any, source: str,
     return row(key, measured, target, tol, source, ok)
 
 
+def ptr16_rows(ptr: Mapping[Any, Mapping[str, Any]], pmin: float) -> list[dict[str, Any]]:
+    """The epoch-16 stop clause's rows, one per `(arm label, seed)` record of `v5e-ptr` — factored
+    out (2026-11-03) so the tree/flat-path refusal is tested on the shipped path."""
+    rows: list[dict[str, Any]] = []
+    for (a, s), p in sorted(ptr.items()):
+        r = p.get("ratio")
+        path = str(p.get("arm_path") or "mdlm_corruption")
+        # A code-tree checkpoint read through the FLAT path (every record before 2026-11-03: `v5e-ptr`
+        # had no tree path) scored the tree model on text positions at the flat V_out — not its output
+        # space. Such a record is INVALID, never a reading: the row names it and fails, so the stop
+        # clause neither fires nor passes on it. Re-measure with the tree path.
+        tier = str((p.get("checkpoint") or {}).get("model_tier") or "")
+        tree_model = bool(p["model_tree"]) if "model_tree" in p else "tree" in tier
+        if tree_model and not path.startswith("tree_"):
+            rows.append(_row(f"eval.s43f_pointer_emission_ratio_epoch16.{a}.seed{s}",
+                             "invalid: tree checkpoint read through the flat path", pmin, ">=",
+                             f"[m] the epoch-16 record for {a} seed {s} scored a code-tree checkpoint "
+                             f"(tier {tier}) under the FLAT corruption (arm_path {path}, ratio {r}) — "
+                             f"not its output space. Re-measure with `v5e-ptr --tree-sidecar` on code "
+                             f"with the tree path (2026-11-03).", False))
+            continue
+        where = ("scored tree holes (after the legality mask)" if path.startswith("tree_")
+                 else "masked REAL proof positions")
+        rows.append(_row(f"eval.s43f_pointer_emission_ratio_epoch16.{a}.seed{s}",
+                         None if r is None else round(float(r), 6), pmin, ">=",
+                         f"[m] epoch-16 EMA ({path}): predicted pointer share {p.get('pred_share')} "
+                         f"over gold pointer share {p.get('gold_share')} on {p.get('n_real_masked')} "
+                         f"{where} of {p.get('n_rows')} held-out rows. Below the bound the "
+                         f"arms STOP and return to the maintainer (a review trigger).",
+                         r is not None and float(r) >= pmin))
+    return rows
+
+
 # ══ WP-S1: the measurement contract's rows (scmd-science-audit-2026-10-24 §3.1) ═══════════════════
 #: The stanza key that turns the contract on (its value names the contract's version, `"s1/1"`); absent
 #: on every stanza before v6, which then emits none of these rows and reads no new input.
@@ -1782,15 +1815,7 @@ def s43f_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any], *,
     # ── the stop clause at epoch 16 (a review trigger) ──────────────────────────────────────────
     ptr = detail.get("ptr16") or {}
     pmin = float(gate["pointer_emission_ratio_epoch16_min"])
-    for (a, s), p in sorted(ptr.items()):
-        r = p.get("ratio")
-        rows.append(_row(f"eval.s43f_pointer_emission_ratio_epoch16.{a}.seed{s}",
-                         None if r is None else round(float(r), 6), pmin, ">=",
-                         f"[m] epoch-16 EMA: predicted pointer share {p.get('pred_share')} over gold "
-                         f"pointer share {p.get('gold_share')} on {p.get('n_real_masked')} masked REAL "
-                         f"proof positions of {p.get('n_rows')} held-out rows. Below the bound the "
-                         f"arms STOP and return to the maintainer (a review trigger).",
-                         r is not None and float(r) >= pmin))
+    rows.extend(ptr16_rows(ptr, pmin))
 
     # ── the floor and the headline on its complement ────────────────────────────────────────────
     if floor is not None and names:
@@ -2153,7 +2178,7 @@ def s43f_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any], *,
 
 
 __all__ = ["ACCEPTED", "ACCEPT_RULE_KEY", "CONTRACT_KEY", "contract_rows", "CITATIONS_ON", "accept_rule_row", "BETTER", "BRIDGE_TOLERANCE_DECK", "DECODE_ERROR", "Job", "K_HEADLINE",
-           "PTR_EPOCH", "ROW_STAGE", "SAMPLER_CLASS_ARMS", "ptr16_by_label", "stage_key",
+           "PTR_EPOCH", "ROW_STAGE", "SAMPLER_CLASS_ARMS", "ptr16_by_label", "ptr16_rows", "stage_key",
            "MIN_ABS_GAIN_DECK", "NONE_ARM", "REPORT_KS", "SAMPLER_PERF_KNOBS", "SHA256_SIDECAR_SUFFIX",
            "ScoreError", "TEXT_LAYER_KEY", "TIE_ARM", "TREE_ARMS_KEY", "TREE_CONTROL_SOURCE",
            "TREE_SAMPLER", "UNDECIDED", "UNVERIFIED", "WORSE", "bootstrap_ci", "bridge_check",

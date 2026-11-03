@@ -913,6 +913,21 @@ def pointer_emission(model: Any, ema: Any, src: Any, rows: Sequence[int], *, see
     if dv_model:
         return _pointer_emission_dv(model, ema, src, rows, seed=seed, micro=micro,
                                     load_seed=load_seed, load_epoch=load_epoch, device=device)
+    # A CODE-TREE checkpoint (A4) is read through its `TreeSource`, never the flat path: the flat
+    # corruption scores the tree model on the view's TEXT positions at the flat V_out, which is not
+    # its output space. That reading is what [S50]'s first pre-read recorded for A4 (2026-11-03:
+    # ratio 0.000345, with gold share and position count identical to A0's) while A4's 1x tree draws
+    # emitted pointer leaves at 0.13-0.17 of nodes. Refused both ways, as the DV mismatch is.
+    tree_model = bool(getattr(model.cfg, "tree", False))
+    tree_src = bool(getattr(src, "is_tree", False))
+    if tree_model != tree_src:
+        raise DrawError(f"v5e-ptr: a {'TREE' if tree_model else 'flat'} model on a "
+                        f"{'tree' if tree_src else 'flat'} source — a code-tree checkpoint is read "
+                        "through its TreeSource (`v5e-ptr --tree-sidecar`), and a flat one through "
+                        "its view")
+    if tree_model:
+        return _pointer_emission_tree(model, ema, src, rows, seed=seed, micro=micro,
+                                      load_seed=load_seed, load_epoch=load_epoch, device=device)
     causal = bool(getattr(model.cfg, "causal", False))
     obj = ArObjective(scoring=str(ar_scoring)) if causal else MdlmObjective(p_tac=0.0, seed=int(seed))
     v_out = int(output_vocab(model.cfg))
@@ -949,6 +964,58 @@ def pointer_emission(model: Any, ema: Any, src: Any, rows: Sequence[int], *, see
             "arm_path": "ar_teacher_forced" if causal else "mdlm_corruption",
             **({"ar_scoring": str(ar_scoring)} if causal else {}),
             "rule": rule}
+
+
+def _pointer_emission_tree(model: Any, ema: Any, src: Any, rows: Sequence[int], *, seed: int,
+                           micro: int, load_seed: int, load_epoch: int,
+                           device: str) -> dict[str, Any]:
+    """`pointer_emission` on a CODE-TREE checkpoint (2026-11-03), through its `TreeSource`.
+
+    Each held-out row is assembled at the eval load (`load_seed`, `load_epoch`, as the flat path) and
+    collated with its state drawn under `canvas.state_rng(seed, load_epoch, row)` — a pure function of
+    the row, so the micro-batching cannot move it. The arm's own tree objective scores it under EMA
+    (`TreeMdlmObjective(policy)`, or `TreeArObjective` for the TreeAr control) with
+    `illegal_gold="unmask"` (held-out scoring, D10), and its R9 counts are summed: `ptr_pred_n` /
+    `ptr_gold_n` over the scored holes AFTER the legality mask (D18 — the unmasked argmax is ~5x
+    wrong in tree mode). That is the pointer-emission ratio training logs for a tree run, on the
+    stop clause's held-out rows; pointers are the ids in `[V_out, V_out + K)` of the tree output
+    space. `n_real_masked` carries the scored-hole count so the scorer's row reads one field for
+    every path; `rule` and `arm_path` say which ran."""
+    import torch
+
+    from scmd.model.tree_objective import TreeArObjective, TreeMdlmObjective
+
+    lay = src.layout
+    if src.ar:
+        obj = TreeArObjective(layout=lay, tables=src.tables, illegal_gold="unmask")
+    else:
+        obj = TreeMdlmObjective(layout=lay, tables=src.tables, policy=src.policy, seed=int(seed),
+                                illegal_gold="unmask")
+    pred = gold = scored = 0
+    with ema.average_parameters(model), torch.no_grad():
+        for lo in range(0, len(rows), micro):
+            loads = [src.asm.assemble(int(r), seed=load_seed, epoch=load_epoch)
+                     for r in rows[lo:lo + micro]]
+            b = src.device_batch(src.collate(loads, epoch=load_epoch, seed=int(seed)), device)
+            t = obj.terms(model, b)
+            if t.ptr_pred_n is None or t.ptr_gold_n is None:
+                raise DrawError("v5e-ptr: the tree objective returned no R9 counts — an objective "
+                                "that never counted would read as R9 firing")
+            pred += int(t.ptr_pred_n)
+            gold += int(t.ptr_gold_n)
+            scored += int(t.n_masked)
+    path = "tree_ar_teacher_forced" if src.ar else "tree_frontier_holes"
+    rule = (f"{'TreeArObjective (full gold canvas, pre-order, causal)' if src.ar else f'TreeMdlmObjective(policy={src.policy!r}) state at state_rng(seed, load_epoch, row)'}"
+            "; scored holes after the legality mask (D18), illegal_gold='unmask'; ratio = "
+            "#(scored holes whose masked argmax is a pointer id in [V_out, V_out+K)) / #(scored holes "
+            "whose gold is a pointer); EMA weights")
+    return {"n_rows": len(rows), "n_real_masked": scored, "n_scored_holes": scored,
+            "n_pred_pointer": pred, "n_gold_pointer": gold,
+            "pred_share": pred / scored if scored else None,
+            "gold_share": gold / scored if scored else None,
+            "ratio": (pred / gold) if gold else None, "corruption_seed": int(seed),
+            "load_seed": load_seed, "load_epoch": load_epoch, "v_out": int(lay.v_out),
+            "tree_policy": str(src.policy), "arm_path": path, "rule": rule}
 
 
 def _pointer_emission_dv(model: Any, ema: Any, src: Any, rows: Sequence[int], *, seed: int,

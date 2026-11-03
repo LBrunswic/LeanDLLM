@@ -192,6 +192,10 @@ def id_classes(layout: Any, *, self_id: int) -> tuple[list[bool], list[bool]]:
 class TreeSource:
     """Index list -> one collated tree batch on the device. Pure in `(seed, epoch, row)`."""
 
+    #: what `scmd.eval.v5e_draw.pointer_emission` dispatches on (as `DvSource.is_dv`): a tree model
+    #: is read through this source, and through nothing flat
+    is_tree = True
+
     def __init__(self, inner: Any, tree: Any, *, model_cfg: Any, policy: str, ar: bool,
                  device: str = "cpu", sidecar: str | Path = "") -> None:
         from scmd.data.tree.assemble import TreeAssembler
@@ -317,13 +321,19 @@ class TreeSource:
         """The view load's K bucket — the inner source's rule, run on the inner assembly."""
         return self.inner.final_k(epoch, row)
 
-    def collate(self, loads: Sequence[Any], *, epoch: int | None = None) -> dict[str, Any]:
+    def collate(self, loads: Sequence[Any], *, epoch: int | None = None,
+                seed: int | None = None) -> dict[str, Any]:
         """`collate_tree` at the MODEL's geometry, then the inner source's length buckets on the
-        encoder axes (`V5eSource._bucket`; the flat proof axis it also trims is not sent)."""
+        encoder axes (`V5eSource._bucket`; the flat proof axis it also trims is not sent).
+
+        `seed` is the seed each example's state is drawn under (`canvas.state_rng(seed, epoch, i)`);
+        None — training — is the run seed, as it always was. An evaluation names its own (`v5e-ptr`'s
+        `--corruption-seed`, as the flat path's `MdlmObjective(seed=…)`)."""
         from scmd.data.tree.assemble import collate_tree
 
         c = self.cfg
-        out = collate_tree(loads, layout=self.layout, policy=self.policy, seed=self.seed,
+        out = collate_tree(loads, layout=self.layout, policy=self.policy,
+                           seed=self.seed if seed is None else int(seed),
                            epoch=self.epoch if epoch is None else int(epoch), lt=int(c.lt),
                            ly=int(c.ly), lp=int(c.lp),
                            k=None if self.inner.k_bucket else int(c.k_max),

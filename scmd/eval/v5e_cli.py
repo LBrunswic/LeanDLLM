@@ -1451,15 +1451,26 @@ def cmd_v5e_ptr(args: argparse.Namespace) -> int:
         (src.shard.dir / "splits.json").read_text("utf-8")), keys)]
     # A TREE checkpoint's embedding table is sized by its sidecar vocabulary (D25), so the sidecar
     # must reach `load_eval_model` exactly as `v5e-draw --sampler tree` passes it (X-074 fix (ii)).
-    tree_vocab = None
+    tree_vocab = tree_shard = None
     if str(getattr(args, "tree_sidecar", "") or ""):
         from scmd.data.tree.shard import TreeShard
-        tree_vocab = TreeShard(args.tree_sidecar, view=src.shard,
-                               population_sha=None if pinfo.get("development") else pinfo["population_sha"]).vocab
+        tree_shard = TreeShard(args.tree_sidecar, view=src.shard,
+                               population_sha=None if pinfo.get("development") else pinfo["population_sha"])
+        tree_vocab = tree_shard.vocab
     model, ema, meta, ck = _checkpoint(cfg, args, spec, device, tree_vocab=tree_vocab)
+    if tree_shard is not None:
+        # ...and READ through its TreeSource (2026-11-03): sizing the embedding was not enough — the
+        # flat path scored the tree model on text positions (`pointer_emission`'s refusal says how).
+        from scmd.train.tree import TreeError, TreeSource
+        try:
+            src = TreeSource(src, tree_shard, model_cfg=model.cfg, policy=str(spec.tree_policy),
+                             ar=(spec.arm == "ar"), device=device, sidecar=str(args.tree_sidecar))
+        except TreeError as exc:
+            raise SystemExit(f"v5e-ptr: {exc}") from exc
     rec = D.pointer_emission(model, ema, src, rows, seed=int(args.corruption_seed),
                              micro=int(args.micro), device=device, ar_scoring=str(spec.ar_scoring))
     rec.update({"arm": src.info.get("arm"), "seed": int(spec.seed), "checkpoint": ck,
+                "model_tree": bool(getattr(model.cfg, "tree", False)),
                 "run_tier": spec.tier, "run_arm": spec.arm, **pinfo})
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)

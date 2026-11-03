@@ -591,10 +591,13 @@ def _draft_campaign(tmp_path, *, ref_sampler="l1seq/steps=512/T=0.7", ref_a1_off
         # what `cmd_v5e_ptr` writes — the VIEW's arm (`none` for every flat v6 arm) and the run tier
         (camp / "ptr").mkdir()
         for arm in solved_of:
+            ck = _checkpoint_record(arm, "16")
+            tree = "tree" in str(ck.get("model_tier") or "")      # a tree arm is read on its tree path
             (camp / "ptr" / f"{arm}.seed1.json").write_text(json.dumps(
                 {"arm": "none", "seed": 1, "run_tier": _tier_of(arm), "ratio": 0.8, "pred_share": 0.08,
-                 "gold_share": 0.1, "n_rows": 10, "n_real_masked": 100,
-                 "checkpoint": _checkpoint_record(arm, "16")}))
+                 "gold_share": 0.1, "n_rows": 10, "n_real_masked": 100, "model_tree": tree,
+                 "arm_path": "tree_frontier_holes" if tree else "mdlm_corruption",
+                 "checkpoint": ck}))
     if contract:
         _contract_inputs(camp, names, sha, slice_key, rule=rule, reads=reads)
     argv = ["v5e-score", "--campaign", str(camp), "--gates", str(gates), "--stage", stage,
