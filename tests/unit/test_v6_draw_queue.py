@@ -494,7 +494,7 @@ def test_a_rented_card_is_emitted_by_role_with_its_host_config_named_in_every_jo
     needs its checkout and interpreter named (no fleet entry knows them)."""
     base = ["--config", str(_cfg(tmp_path, "a0", "pilot40m-v6-none.toml")), "--run", "v6-a0-s1", "--endpoint",
             "1x", "--host", "vast-4090", "--release", "/data/scmd-bench/releases-v6b/x", "--scmd-bench", "/b",
-            "--spec", "/b/s.toml", "--campaign", "/data/scmd/data/s50_v1", "--gates", str(DRAFT), "--stage",
+            "--spec", "/b/s.toml", "--campaign", str(tmp_path / "camp"), "--gates", str(DRAFT), "--stage",
             "S50", "--draw-stage", "S43f", "--out-dir", str(tmp_path / "q"), "--created-at",
             "2026-11-01T12:00:00.000Z", "--until", "2026-11-20T00:00:00.000Z", "--no-bridge", "--draws-only"]
     with pytest.raises(SystemExit, match="rented card"):
@@ -606,10 +606,18 @@ def test_every_emitted_command_parses_under_the_real_cli_and_its_sampler_knobs_c
     assert ("tree_gold_control" in seen) is (arm == "a4")
 
 
-def test_a6_defaults_to_the_main_campaign_beside_a0(tmp_path):
+def test_a6_defaults_to_the_main_campaign_beside_a0(tmp_path, monkeypatch):
     """WP-P6: the scorer pairs arms inside ONE campaign, so A6 — a member of the S50 Holm family —
     draws into `s50_v1` beside A0 (WP-P5 had put it in `s50_v1-dv`, where nothing could pair it); its
-    view's controls live beside the text view's, in `controls/<slice>/dv_{gold,corrupt}/` (R11)."""
+    view's controls live beside the text view's, in `controls/<slice>/dv_{gold,corrupt}/` (R11).
+    The default campaign is `<data_root>/data/s50_v1`, so data_root is a tmp dir here: the LIVE campaign
+    holds real 1x jobs (A0's landed 2026-11-03) that the emitter rightly refuses to draw beside."""
+    real = DQ.load_host_config
+
+    def tmp_root(name=None):
+        from dataclasses import replace
+        return replace(real(name), data_root=tmp_path / "data_root")
+    monkeypatch.setattr(DQ, "load_host_config", tmp_root)
     def camp(cfg, label):
         argv = ["--config", str(cfg), "--run", f"v6-{label}-s1", "--endpoint", "1x", "--host", "node1",
                 "--release", "/r", "--scmd-bench", "/b", "--spec", "/b/s.toml", "--gates", str(DRAFT),
