@@ -211,6 +211,9 @@ def test_the_emitter_reads_the_speed_pins_from_the_stanza():
     assert Q._speed_flags(_gate("S50b")) == ["--abort-after-step", "256", "--precision", "bf16"]
     with pytest.raises(SystemExit, match="early_exit"):
         Q._speed_flags({"sampler_abort_after_step": 256})
+    # Leo's 2026-11-04 ruling: [S50b]'s bridge reads the reference re-drawn under its own pins
+    assert Q._bridge_default(_gate("S50")) == Q.BRIDGE_REFERENCE
+    assert Q._bridge_default(_gate("S50b")) == Q.BRIDGE_REFERENCE_FAST != Q.BRIDGE_REFERENCE
     # X-043: each pin combination draws its durations from its own MEASURED node1 rate
     assert Q._l1seq_rate(_gate("S50")) == "l1seq"
     assert Q._l1seq_rate(_gate("S50b")) == "l1seq_bf16_abort"

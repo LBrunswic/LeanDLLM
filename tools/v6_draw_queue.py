@@ -128,6 +128,10 @@ DEFAULT_STAGE = {"1x": "S50", "3x": "S50b"}
 CAMPAIGN_DIR = "s50_v1"
 #: WP-H's like-for-like bridge reference for an l1seq a1 (`tools/measure/bridge_reference.py`)
 BRIDGE_REFERENCE = "/data/scmd/scratch/v6/bridge-ref/none-l1seq-s1-e100.per_target.jsonl"
+#: perf/draw-speed: the SAME reference job (v5e `none` seed 1, epoch 100, the 1,000) re-drawn under [S50b]'s
+#: pins (bf16 + cap 256) — Leo's ruling of 2026-11-04 (re-draw, not --no-bridge). The bridge pairs like with
+#: like by sampler signature, so a stanza pinning the speed knobs defaults to this file (`_bridge_default`).
+BRIDGE_REFERENCE_FAST = "/data/scmd/scratch/v6/bridge-ref/none-l1seq-bf16cap256-s1-e100.per_target.jsonl"
 #: V10-g01 (WP-M, filed): a v6a draw holds every ok text row of the release (`bare_resolvers`); a
 #: 4-target `--gold` job was OOM-killed at 14 GB, so a host must have MORE than this
 MIN_HOST_RAM_GB = 16.0
@@ -808,7 +812,7 @@ def resolve(a: argparse.Namespace) -> Plan:
     ptr16 = once(a.ptr16, ptr_out, ptr_out)
     bridge = None
     if not a.no_bridge:
-        bp = Path(a.bridge_reference)
+        bp = Path(a.bridge_reference or _bridge_default(th))
         if not bp.is_file():
             raise _die(f"--bridge-reference {bp}: no such file (pass --no-bridge to score without the "
                        "bridge rows, which leaves every arm UNREAD under the stanza's bridge rule)")
@@ -931,6 +935,11 @@ def _sampler_flags(p: Plan, variant: str) -> list[str]:
     if bool(th.get("sampler_early_exit")):
         flags.append("--early-exit")
     return [*flags, *_speed_flags(th), *PERF_FLAGS]
+
+
+def _bridge_default(th: dict[str, Any]) -> str:
+    """The bridge reference a stanza reads by default: the one drawn under its own l1seq pins."""
+    return BRIDGE_REFERENCE_FAST if _speed_flags(th) else BRIDGE_REFERENCE
 
 
 def _l1seq_rate(th: dict[str, Any]) -> str:
@@ -1312,7 +1321,9 @@ def build_parser() -> argparse.ArgumentParser:
                     help="WP-S1: the view's v5e-strata job (auto: once per campaign and view)")
     ap.add_argument("--ptr-temperature", type=float, default=PTR_TEMPERATURE)
     ap.add_argument("--ptr-slots-min", type=int, default=PTR_SLOTS_MIN)
-    ap.add_argument("--bridge-reference", default=BRIDGE_REFERENCE)
+    ap.add_argument("--bridge-reference", default="",
+                    help="default: the stanza's like-for-like reference (_bridge_default) — the fp32 l1seq "
+                         "file, or its bf16 + cap re-draw for a stanza pinning those knobs ([S50b])")
     ap.add_argument("--bridge-reference-sampler", default="")
     ap.add_argument("--no-bridge", action="store_true")
     ap.add_argument("--r9", default="", help="v5e-score --r9 {arm: bool} (R9 at construction)")
