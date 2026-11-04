@@ -9,7 +9,7 @@ cuda_visible_devices = ""
 
 note = """
 After the ws-rtx4090 re-draw is pulled to /data/scmd/scratch/v6/bridge-ref/draws-bf16cap256/none-s1-e100 (manifest.json last): verify it on node1 (CPU, the v5e verifier the fp32
-reference's verdicts came from — kernel mode, no --citations; verdicts are a function of (target, text)), then build
+reference's verdicts came from — kernel mode, --citations off (the pre-S50 rule; v5e-verify's default is on); verdicts are a function of (target, text)), then build
 /data/scmd/scratch/v6/bridge-ref/none-l1seq-bf16cap256-s1-e100.per_target.jsonl with tools/measure/bridge_reference.py, whose
 .meta.json records the job's sampler signature (l1seq/steps=512/T=0.7/abort_after_step=256/precision=bf16). That path is
 tools/v6_draw_queue.py's BRIDGE_REFERENCE_FAST, [S50b]'s default bridge (f66fed1).
@@ -17,7 +17,7 @@ tools/v6_draw_queue.py's BRIDGE_REFERENCE_FAST, [S50b]'s default bridge (f66fed1
 
 [[job]]
 id = "bridge-ref-bf16cap256-verify"
-title = "verify the bf16 + cap bridge reference (v5e release-b5, the v5e-mathlibonly spec — the original reference's verifier family; no --citations)"
+title = "verify the bf16 + cap bridge reference (v5e release-b5, the v5e-mathlibonly spec — the original reference's verifier family; --citations off (the pre-S50 rule; v5e-verify's default is on))"
 needs_gpu = false
 timeout_s = 75648
 expected_minutes = 420.3
@@ -25,7 +25,7 @@ expected_minutes_source = "RATES verify: /data/scmd/pm/orch-s43h-verify-all.log,
 on_fail = "continue"
 cwd = "/home/maxbrain/LeanDLLM-perf-draw-f66fed1"
 guard = "file_exists:/data/scmd/scratch/v6/bridge-ref/draws-bf16cap256/none-s1-e100/manifest.json"
-argv = ["/usr/bin/env", "PYTHONNOUSERSITE=1", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "-m", "scmd.eval.cli", "v5e-verify", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--database-id", "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a", "--scmd-bench", "/home/maxbrain/scmd-bench-probe", "--spec", "/home/maxbrain/scmd-bench-probe/corpora/v5e-mathlibonly.toml", "--python", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "--cap-gb", "8", "--heavy-cap-gb", "16", "--slice-cap-gb", "24", "--jobs", "6", "--draws", "/data/scmd/scratch/v6/bridge-ref/draws-bf16cap256/none-s1-e100", "--out", "/data/scmd/scratch/v6/bridge-ref/verdicts-bf16cap256/none-s1-e100.jsonl"]
+argv = ["/usr/bin/env", "PYTHONNOUSERSITE=1", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "-m", "scmd.eval.cli", "v5e-verify", "--citations", "off", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--database-id", "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a", "--scmd-bench", "/home/maxbrain/scmd-bench-probe", "--spec", "/home/maxbrain/scmd-bench-probe/corpora/v5e-mathlibonly.toml", "--python", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "--cap-gb", "8", "--heavy-cap-gb", "16", "--slice-cap-gb", "24", "--jobs", "6", "--draws", "/data/scmd/scratch/v6/bridge-ref/draws-bf16cap256/none-s1-e100", "--out", "/data/scmd/scratch/v6/bridge-ref/verdicts-bf16cap256/none-s1-e100.jsonl"]
 
 [[job]]
 id = "bridge-ref-bf16cap256-build"
