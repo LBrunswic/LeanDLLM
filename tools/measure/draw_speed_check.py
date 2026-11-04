@@ -10,6 +10,10 @@
                                  canvas past the first <eos>), every other row of U is an aborted
                                  failure in C
   rates     MANIFEST...          s_per_candidate per job, and each against the first
+  verdicts  --a A.jsonl --b B.jsonl
+                                 two verifiers' verdicts on the (target, proof_sha) keys they share:
+                                 agreement, and a confusion table of the disagreements (a verifier-drift
+                                 control: the same draws, today's verifier against an older one's file)
 
 Each check prints one JSON line and exits 1 on any mismatch. A job argument is a directory holding
 `draws.jsonl` (and `manifest.json`), or the `draws.jsonl` itself.
@@ -91,6 +95,27 @@ def rates(manifests: list[str]) -> dict:
     return {"check": "rates", "jobs": rows, "ok": True}
 
 
+def verdicts(a: str, b: str) -> dict:
+    def load(p: str) -> dict[tuple[str, str], str]:
+        out: dict[tuple[str, str], str] = {}
+        for line in Path(p).open(encoding="utf-8"):
+            r = json.loads(line)
+            out[(str(r["target"]), str(r["proof_sha"]))] = str(r.get("verdict"))
+        return out
+    va, vb = load(a), load(b)
+    shared = sorted(set(va) & set(vb))
+    conf: dict[str, int] = {}
+    for k in shared:
+        if va[k] != vb[k]:
+            key = f"{va[k]} -> {vb[k]}"
+            conf[key] = conf.get(key, 0) + 1
+    acc = lambda v: v == "accepted"
+    flips = sum(1 for k in shared if acc(va[k]) != acc(vb[k]))
+    return {"check": "verdicts", "a": a, "b": b, "n_a": len(va), "n_b": len(vb), "shared": len(shared),
+            "agree": len(shared) - sum(conf.values()), "disagreements": dict(sorted(conf.items())),
+            "accepted_flips": flips, "ok": flips == 0}
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -103,9 +128,13 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--cap", type=int, required=True)
     p = sub.add_parser("rates")
     p.add_argument("manifests", nargs="+")
+    p = sub.add_parser("verdicts")
+    p.add_argument("--a", required=True)
+    p.add_argument("--b", required=True)
     a = ap.parse_args(argv)
     out = (identity(a.a, a.b) if a.cmd == "identity" else
-           censor(a.uncapped, a.capped, a.cap) if a.cmd == "censor" else rates(a.manifests))
+           censor(a.uncapped, a.capped, a.cap) if a.cmd == "censor" else
+           verdicts(a.a, a.b) if a.cmd == "verdicts" else rates(a.manifests))
     print(json.dumps(out, sort_keys=True))
     return 0 if out["ok"] else 1
 

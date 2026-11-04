@@ -251,3 +251,21 @@ def test_the_real_draw_checker_reads_identity_and_censoring(tmp_path):
     assert r["ok"] and (r["kept"], r["aborted"]) == (1, 2)
     wrong = [{**u[0], "text": "z"}, {**u[1], **ab}, u[2]]
     assert X.censor(a, job("g", wrong), 256)["n_bad"] == 2
+
+
+def test_the_verdict_drift_check_counts_accepted_flips(tmp_path):
+    sys.path.insert(0, str(REPO / "tools" / "measure"))
+    import draw_speed_check as X
+
+    def vf(name, rows):
+        f = tmp_path / name
+        f.write_text("".join(json.dumps({"target": t, "proof_sha": s, "verdict": v}) + "\n" for t, s, v in rows))
+        return str(f)
+
+    a = vf("a.jsonl", [("t", "1", "accepted"), ("t", "2", "rejected"), ("u", "3", "rejected"), ("u", "9", "accepted")])
+    b = vf("b.jsonl", [("t", "1", "accepted"), ("t", "2", "unverified"), ("u", "3", "rejected")])
+    r = X.verdicts(a, b)
+    assert (r["shared"], r["agree"], r["accepted_flips"], r["ok"]) == (3, 2, 0, True)
+    assert r["disagreements"] == {"rejected -> unverified": 1}
+    c = vf("c.jsonl", [("t", "1", "rejected")])
+    assert X.verdicts(a, c)["accepted_flips"] == 1 and not X.verdicts(a, c)["ok"]
