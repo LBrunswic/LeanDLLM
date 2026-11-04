@@ -1,0 +1,29 @@
+# 2026-11-04-jiaming-US-Desktop-Infinite-RS-bridge-ref-bf16cap256 — Leo's 2026-11-04 ruling: [S50b]'s bridge reference RE-DRAWN under bf16 + cap 256 (not --no-bridge).
+# launch: SCMD_HOST=jiaming-US-Desktop-Infinite-RS /home/jiaming/anaconda3/envs/scmd-t211/bin/python -m scmd.pm.supervisor run --queue <this> --log <data_root>/pm/queue-log-2026-11-04-jiaming-US-Desktop-Infinite-RS-bridge-ref-bf16cap256.jsonl
+schema = 2
+name = "2026-11-04-jiaming-US-Desktop-Infinite-RS-bridge-ref-bf16cap256"
+created_at = "2026-11-04T09:30:00.000Z"
+until = "2026-11-18T00:00:00.000Z"
+host_id = "jiaming-US-Desktop-Infinite-RS"
+cuda_visible_devices = ""
+
+note = """
+The SAME job as the fp32 bridge reference (BRIDGE_REFERENCE: v5e `none`, run s43f-none-s1 step 252,300 = epoch 100,
+the 1,000 test1000 targets, sha 6d09b412…, x 160, l1seq steps 512 / T 0.7 / early exit) with [S50b]'s two pins added:
+--precision bf16 --abort-after-step 256 (perf/draw-speed, frozen checkout /home/jiaming/LeanDLLM-perf-draw-f66fed1 = f66fed1, git archive). torch 2.11
+(scmd-t211), ada-24g like node1 (same-build host term measured zero, draft note (18)). --record-ids records done_step.
+Checkpoint staged from node1 (sha256 112a2899… on both). AFTER: pull /home/jiaming/scmd/scratch/v6/bridge-ref/draws-bf16cap256/none-s1-e100 to /data/scmd/scratch/v6/bridge-ref/draws-bf16cap256/none-s1-e100 on node1, manifest.json
+LAST — the node1 queue's verify is guarded on it.
+"""
+
+[[job]]
+id = "bridge-ref-bf16cap256-draw"
+title = "[S50b] bridge reference RE-DRAWN under bf16 + cap 256: v5e none seed 1 epoch 100 (s43f-none-s1 step 252,300), test1000 x 160, l1seq"
+needs_gpu = true
+timeout_s = 87101
+expected_minutes = 483.9
+expected_minutes_source = "RATES l1seq_bf16_abort: /data/scmd/scratch/v6/perf-draw/tput-new-bf16-cap/manifest.json s_per_candidate 0.1807 (node1, ada-24g; this card is ada-24g); 160,000 candidates x 0.1807 s + 120 s load"
+on_fail = "continue"
+cwd = "/home/jiaming/LeanDLLM-perf-draw-f66fed1"
+guard = "file_exists:/home/jiaming/scmd/runs/s43f-none-s1/ckpt/step_00252300.done"
+argv = ["/usr/bin/env", "PYTHONNOUSERSITE=1", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/jiaming/anaconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-none.toml", "--set", "seed=1", "--run", "s43f-none-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--population-key", "test1000", "--release", "/home/jiaming/scmd/scratch/v5e/ml/release-b5", "--n", "160", "--batch", "32", "--device", "cuda", "--steps", "512", "--max-take-per-step", "1", "--syntax", "l1", "--temperature", "0.7", "--early-exit", "--compact", "--shared-memory", "--oom-halve", "--precision", "bf16", "--abort-after-step", "256", "--record-ids", "--out", "/home/jiaming/scmd/scratch/v6/bridge-ref/draws-bf16cap256/none-s1-e100"]
