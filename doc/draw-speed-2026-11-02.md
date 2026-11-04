@@ -184,6 +184,12 @@ weighted by the per-operation costs above) gives these speed-ups [d]:
   | 32 | 0.28331 | 0.28286 | −0.00045 [−0.00314, +0.00221] | 0.74 |
   | 128 | 0.32536 | 0.32431 | −0.00105 [−0.00651, +0.00433] | 0.71 |
 
+  - **Independently reproduced** by the V6b specialist's from-scratch
+    `/data/scmd/scratch/v6/science/bf16-xcheck/xcheck.py`, which shares no code with this read or
+    with `v5e_score`'s bootstrap. It joins on (target, proof_sha, base) with 0 unmatched draws, and its
+    point estimates are identical. Its CIs (own RNG) differ by bootstrap noise only: pass@32
+    [−0.00312, +0.00224], pass@128 [−0.00670, +0.00447]. This is equivalence of the distribution, not
+    identity of the draws: at the same seeds, bf16 changes the trajectories.
   - **The precision term is indistinguishable from zero at every k.** At pass@32 its CI half-width is
     0.0027, a seventh of `[S50b]`'s `min_abs_gain` (0.02).
   - Solved targets: 319 fp32 against 317 bf16 (313 both, 6 fp32 only, 4 bf16 only).
