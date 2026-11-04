@@ -1,0 +1,30 @@
+# 2026-11-04-node1-v6-a0-s1-1x-verify-ptr_first-r2 — the V6b specialist, 2026-11-04: re-run of a timed-out verify, same argv, longer timeout.
+# launch (node1): cd ~/LeanDLLM-v6-read1x-rented && PYTHONNOUSERSITE=1 ~/miniconda3/envs/scmd/bin/python -m scmd.pm.supervisor run --queue plan/queue/2026-11-04-node1-v6-a0-s1-1x-verify-ptr_first-r2.toml --log /data/scmd/pm/queue-log-2026-11-04-node1-v6-a0-s1-1x-verify-ptr_first-r2.jsonl
+schema = 2
+name = "2026-11-04-node1-v6-a0-s1-1x-verify-ptr_first-r2"
+created_at = "2026-11-04T18:30:00.000Z"
+until = "2026-11-12T00:00:00.000Z"
+host_id = "node1"
+cuda_visible_devices = ""
+
+note = """
+A0's ptr_first (X-087 ii) verify, re-run. The original (A0's verify queue, ca8ba08's
+2026-10-31-node1-v6-a0-s1-1x-verify.toml) was killed at timeout_s = 29,088 on 2026-11-04 06:50Z. Its log
+reached `rowcheck call 2/3: 20000 requests, 304 modules (mathlib) [heavy]` and never finished it. The SAME argv
+runs here with timeout_s = 86,400; nothing was written to its --out.
+For scale, A0's headline verify (87,679 unique) took 2,209 s and ptr_slots_min (35,145 unique) 881 s. So if rowcheck
+call 2/3 is still running 2 h in, call it a STALL, not volume: tell the V6b specialist rather than letting
+it ride, and note which call it is stuck on (the log line).
+"""
+
+[[job]]
+id = "verify-a0-s1-1x-mathlib-ptr_first-r2"
+title = "verify a0-s1-1x-mathlib-ptr_first (mathlib) (re-run, 24 h timeout)"
+needs_gpu = false
+timeout_s = 86400
+expected_minutes = 161.6
+expected_minutes_source = "/data/scmd/pm/orch-s43h-verify-all.log: [S43h] init_shown seed 2 epoch 100, 160,000 draws in 25,213 s, the slowest [S43h] verify (6 REPL workers; node1); 61504 drawn candidate(s) x 0.1576 s — the first run exceeded 29,088 s (see note)"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-v6-read-f9b7eae"
+guard = "file_exists:/data/scmd/data/s50_v1/aux/ptr_first/draws/a0/seed1/epoch30/mathlib/manifest.json"
+argv = ["/usr/bin/env", "PYTHONNOUSERSITE=1", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "-m", "scmd.eval.cli", "v5e-verify", "--release", "/data/scmd-bench/releases-v6b/v6a-2a5b22d52b99f0da", "--scmd-bench", "/home/maxbrain/scmd-bench-lead/v6-wpd", "--spec", "/home/maxbrain/scmd-bench-lead/v6-wpd/corpora/v6a.toml", "--python", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "--cap-gb", "8", "--heavy-cap-gb", "16", "--slice-cap-gb", "24", "--jobs", "6", "--packing", "heavy", "--bisect", "shared", "--bisect-arity", "16", "--citations", "on", "--draws", "/data/scmd/data/s50_v1/aux/ptr_first/draws/a0/seed1/epoch30/mathlib", "--out", "/data/scmd/data/s50_v1/aux/ptr_first/verdicts/a0/seed1/epoch30/mathlib.jsonl"]
