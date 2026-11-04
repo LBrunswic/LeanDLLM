@@ -170,21 +170,54 @@ weighted by the per-operation costs above) gives these speed-ups [d]:
     `l1seq_abort` and `l1seq_bf16_abort` in `tools/v6_draw_queue.py`. They err long for a full
     read: this sample drew one batch per target, and its OLD rate is 1.39× the campaign-scale l1seq
     source.
-- **Running:** the bf16 control (A1 1x, mathlib × 160, bf16, uncapped, `--record-ids`, torch 2.11,
-  node1), started 10:19Z 2026-11-03, then its verify. It is read against the A1 [S50] headline. That
-  headline's records are byte-identical at torch 2.10 and 2.11 (draft note (18), 4632b28), so either
-  build's file is the same reference. Precision term: paired pass@k with CI, pad, `<eos>` and M4
-  counters. Cap effect: read exactly from `done_step ≤ 256`. It runs before any `[S50b]` draw.
+- **The bf16 control, read 2026-11-04** (REPORT-ONLY; queue `2026-11-03-node1-perf-draw-bf16-control`:
+  drawn 10:19–19:25Z, verified by 23:19Z; read by `/data/scmd/scratch/v6/perf-draw/control-read/control_read.json`)
+  [m]. A1 1x, mathlib × 160 (961 targets), bf16, UNcapped, torch 2.11, node1, cc6e919. The reference
+  is the A1 [S50] 1x headline in fp32 (`s50_v1/draws/a1/…`, sha256 6b3b58df…, the same bytes at torch
+  2.10 and 2.11) with its campaign verdicts. The CIs are paired target bootstraps by the scorer's own
+  `bootstrap_means` / `ci_of` / `p_two_sided`: 10,000 resamples, seed 20261004, 95%.
+
+  | pass@k (Codex estimator, n = 160) | fp32 | bf16 | bf16 − fp32 [CI95] | p |
+  |---|---|---|---|---|
+  | 1 | 0.18308 | 0.18293 | −0.00015 [−0.00137, +0.00092] | 0.84 |
+  | 8 | 0.24329 | 0.24280 | −0.00049 [−0.00252, +0.00131] | 0.63 |
+  | 32 | 0.28331 | 0.28286 | −0.00045 [−0.00314, +0.00221] | 0.74 |
+  | 128 | 0.32536 | 0.32431 | −0.00105 [−0.00651, +0.00433] | 0.71 |
+
+  - **The precision term is indistinguishable from zero at every k.** At pass@32 its CI half-width is
+    0.0027, a seventh of `[S50b]`'s `min_abs_gain` (0.02).
+  - Solved targets: 319 fp32 against 317 bf16 (313 both, 6 fp32 only, 4 bf16 only).
+  - Per-draw rates match:
+
+    | | fp32 | bf16 |
+    |---|---|---|
+    | accepted draws | 28,150 | 28,127 |
+    | `<eos>` rate | 0.9014 | 0.9027 |
+    | non-termination | 0.0986 | 0.0973 |
+    | draws with an interior `<pad>` | 0.21% | 0.20% |
+    | mean `n_real` | 140.6 | 140.5 |
+    | unverified | 6 | 5 |
+    | decode errors | 0 | 0 |
+
+  - **The cap at 256, read exactly from `done_step` on these bf16 draws:**
+    - 26.2% of draws aborted (40,242, of which 14,967 never finished at all).
+    - 11 of 28,127 accepted draws lost (0.04%), all on one target, `Turing.ListBlank.append_mk`. Its
+      only accepted bf16 draws are the long ones, so it is lost: 317 → 316 solved targets.
+    - pass@k cost: pass@1 −0.00007, pass@8 −0.00046, pass@32 −0.00096 [−0.00288, 0], pass@128 −0.00104.
+  - **Speed on the full slice:** 0.2129 s/candidate (wall 32,733 s) against the old code's fp32
+    0.7444 on the same 153,760 candidates: **3.50×** uncapped. With the cap, the 40 × 32 ratio
+    (bf16 + cap / bf16 = 0.637) puts a full `[S50b]`-style read at ~0.136 s/candidate, ~5.5× [d].
 
 ## 5 · What is not claimed
 
-- **The node1 speed-ups are a 40-target × 32 sample's**, one batch per target. A full read's ratios
-  may differ; the bf16 control's own wall time will be the first full-slice bf16 figure.
+- **The bf16 + cap speed-up on a full read is derived, not measured** (~5.5× [d]): the full slice was
+  drawn uncapped (3.50× [m]), and the cap's ratio comes from the 40 × 32 sample.
 - **The AR and DV paths are proven bit-identical at unit level only.** Neither arm has a real draw to
   byte-compare against; the tree sampler is untouched.
-- **bf16's effect on pass@k is unknown until the control reads.** `config/gates.toml` records that
-  bf16 vs fp32 argmax agreement was not exact on an earlier pilot (`bf16_argmax_agree` 0.995469,
-  GAP-M3-003).
+- **bf16's effect is measured on ONE checkpoint and slice** (A1 1x, mathlib): indistinguishable from
+  zero there. Another arm or epoch is not covered. `config/gates.toml` records that argmax agreement
+  is not exact in general (`bf16_argmax_agree` 0.995469, GAP-M3-003), so bf16 draws remain a different
+  sample, never paired with fp32 ones.
 - **The cap makes gold proofs longer than 256 tokens undrawable** (~1–3% of the v5e fit).
 - **The cap cannot be applied exactly to already-drawn arms.** Records before this branch keep only
   the batch's `steps_taken`, not each row's done step. At P = 128, 15.6% of A1's rows are ambiguous,
