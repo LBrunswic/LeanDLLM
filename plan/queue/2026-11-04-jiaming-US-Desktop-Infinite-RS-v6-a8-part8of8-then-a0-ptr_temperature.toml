@@ -1,0 +1,48 @@
+# 2026-11-04-jiaming-US-Desktop-Infinite-RS-v6-a8-part8of8-then-a0-ptr_temperature — ported by the V6b specialist from v6/read-1x-rented's rented queues; re-emit, do not edit by hand.
+# from /home/jiaming/LeanDLLM-v6-xhost-d13cbfb:
+# launch: /home/jiaming/anaconda3/envs/scmd-t211/bin/python -m scmd.pm.supervisor run --queue <this file> --log /home/jiaming/scmd/pm/queue-log-2026-11-04-jiaming-US-Desktop-Infinite-RS-v6-a8-part8of8-then-a0-ptr_temperature.jsonl
+schema = 2
+name = "2026-11-04-jiaming-US-Desktop-Infinite-RS-v6-a8-part8of8-then-a0-ptr_temperature"
+created_at = "2026-11-04T00:30:00.000Z"
+until = "2026-11-18T00:00:00.000Z"
+host_id = "jiaming-US-Desktop-Infinite-RS"
+cuda_visible_devices = ""
+
+note = """
+A8 part 8 of 8 (its rented queue 2026-11-02-vast-4090-v6-a8-s1-1x-draws-draw-a8-s1-1x-mathlib-part8of8.toml, held for this card by the orchestrator, 2026-11-04) and then A0's
+deferred X-087 knob ptr_temperature (2026-11-01-vast-4090-v6-a0-s1-1x-draws-draw-a0-s1-1x-mathlib-ptr_temperature.toml), ported to ws-rtx4090: the same argv, with the python, checkout and
+$data_root moved to this host. Python /home/jiaming/anaconda3/envs/scmd-t211/bin/python (torch 2.11.0+cu128, the build of every [S50] draw); code d13cbfb (v5e-draw identical
+to 6260f82, the A0 knob jobs' code); data root /home/jiaming/scmd.
+- A8 part 8 writes /home/jiaming/scmd/scratch/v6/chunks/a8/seed1/epoch30/mathlib/part8of8, NEVER the campaign path; it draws population target 0
+  (the PROBE) first, so ~3 min in its draws can be compared with part 1's (a rental) by probe_check.py — the first ws-rtx4090-vs-
+  rental check on A8's checkpoint. assemble_multi.py (sha a1354ba1...) admits this piece as a FLEET host listed in [S50]'s
+  draw_hosts; a rented piece still needs its own admission.
+- A0 ptr_temperature (--ptr-temperature 1.5, n 64: WP-J's example value, NOT pre-registered) writes /home/jiaming/scmd/data/s50_v1/aux/ptr_temperature/
+  draws/a0/seed1/epoch30/mathlib, pulled to node1's same campaign path (manifest last); A0's node1 verify queue keys on it.
+One card per draw job (draw_card_unit 'job'); ws-rtx4090 vs the rentals at 2.11 measured record-for-record identical (1,280/1,280).
+Pull both to node1 under the usual paths, manifest LAST.
+"""
+
+[[job]]
+id = "draw-a8-s1-1x-mathlib-part8of8"
+title = "a8 seed 1 1x (epoch 30, step 248,460) mathlib x 160: headline [l1seq] — part8of8, targets [841, 961) — on ws-rtx4090 (torch 2.11, scmd-t211)"
+needs_gpu = true
+timeout_s = 35856
+expected_minutes = 199.2
+expected_minutes_source = "node1's measured l1seq rate 0.6112 s/candidate (x066-ctl-s1, ada-24g; ws-rtx4090 is the same desktop 4090 class); 19360 candidate(s) x 0.6112 s + 120 s load"
+on_fail = "continue"
+cwd = "/home/jiaming/LeanDLLM-v6-xhost-d13cbfb"
+guard = "file_exists:/home/jiaming/scmd/runs/pilot40m-v6-curriculum-s1-cd1x/ckpt/step_00248460.done"
+argv = ["/usr/bin/env", "PYTHONNOUSERSITE=1", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/jiaming/anaconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v6-curriculum.toml", "--set", "seed=1", "--set", "run.epochs=30", "--set", "optim.schedule_total_steps=248460", "--run", "pilot40m-v6-curriculum-s1-cd1x", "--step", "248460", "--population", "tests/fixtures/eval_populations_v6.json", "--population-key", "mathlib", "--release", "/home/jiaming/scmd/scratch/v6/release-v6a-2a5b22d52b99f0da", "--n", "160", "--batch", "32", "--device", "cuda", "--stage", "S43f", "--sampler", "confidence", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "512", "--temperature", "0.7", "--early-exit", "--compact", "--shared-memory", "--oom-halve", "--record-ids", "--targets-file", "/home/jiaming/scmd/scratch/v6/chunks/a8/seed1/epoch30/mathlib/part8of8-targets.txt", "--out", "/home/jiaming/scmd/scratch/v6/chunks/a8/seed1/epoch30/mathlib/part8of8"]
+
+[[job]]
+id = "draw-a0-s1-1x-mathlib-ptr_temperature"
+title = "a0 seed 1 1x (epoch 30, step 248,460) mathlib x 64: --ptr-temperature 1.5 [l1seq] — on ws-rtx4090 (torch 2.11, scmd-t211)"
+needs_gpu = true
+timeout_s = 113130
+expected_minutes = 628.5
+expected_minutes_source = "node1's measured l1seq rate 0.6112 s/candidate (x066-ctl-s1, ada-24g; ws-rtx4090 is the same desktop 4090 class); 61504 candidate(s) x 0.6112 s + 120 s load"
+on_fail = "continue"
+cwd = "/home/jiaming/LeanDLLM-v6-xhost-d13cbfb"
+guard = "file_exists:/home/jiaming/scmd/runs/pilot40m-v6-none-s1-cd1x/ckpt/step_00248460.done"
+argv = ["/usr/bin/env", "PYTHONNOUSERSITE=1", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/jiaming/anaconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v6-none.toml", "--set", "seed=1", "--set", "run.epochs=30", "--set", "optim.schedule_total_steps=248460", "--run", "pilot40m-v6-none-s1-cd1x", "--step", "248460", "--population", "tests/fixtures/eval_populations_v6.json", "--population-key", "mathlib", "--release", "/home/jiaming/scmd/scratch/v6/release-v6a-2a5b22d52b99f0da", "--n", "64", "--batch", "32", "--device", "cuda", "--stage", "S43f", "--sampler", "confidence", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "512", "--temperature", "0.7", "--early-exit", "--compact", "--shared-memory", "--oom-halve", "--ptr-temperature", "1.5", "--record-ids", "--out", "/home/jiaming/scmd/data/s50_v1/aux/ptr_temperature/draws/a0/seed1/epoch30/mathlib"]
