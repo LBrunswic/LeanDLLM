@@ -214,6 +214,44 @@ weighted by the per-operation costs above) gives these speed-ups [d]:
     0.7444 on the same 153,760 candidates: **3.50×** uncapped. With the cap, the 40 × 32 ratio
     (bf16 + cap / bf16 = 0.637) puts a full `[S50b]`-style read at ~0.136 s/candidate, ~5.5× [d].
 
+- **`[S50b]`'s bridge reference, re-drawn under bf16 + cap 256** (Leo's ruling 2026-11-04: re-draw, not
+  `--no-bridge`) [m].
+  - **The job.** The fp32 reference's own job: v5e `none`, s43f-none-s1 step 252,300 = epoch 100, test1000
+    (sha 6d09b412…) × 160, l1seq 512 / T 0.7, plus `--precision bf16 --abort-after-step 256
+    --record-ids`.
+  - **Where and when.** ws-rtx4090, torch 2.11, frozen archive of f66fed1. The manifest's
+    `code_git_sha` reads `unknown` because the archive has no `.git`; its `CODE_SHA` file says f66fed1.
+    Drawn 21:35Z 4 Nov – ~01:36Z 5 Nov.
+  - **Speed:** 0.0904 s/candidate. The same card drew fp32 l1seq jobs at 0.428 (SCHEDULE.toml), so
+    ~4.7× [d, different jobs].
+  - **Aborted by the cap:** 26,392 (16.5%).
+  - **Verification.** node1, `--citations off` like the fp32 reference: 133,608 verified candidates,
+    43,257 distinct, 731 accepted, 0 decode errors.
+  - **Output:** `/data/scmd/scratch/v6/bridge-ref/none-l1seq-bf16cap256-s1-e100.per_target.jsonl`.
+    Its sampler signature is `l1seq/steps=512/T=0.7/abort_after_step=256/precision=bf16`, 119 floor
+    targets as before. This is `BRIDGE_REFERENCE_FAST`, `[S50b]`'s default bridge, and the emitter
+    resolves it.
+  - **Verifier drift, the V6b specialist's control:** today's v5e-verify (`--citations off`, the
+    re-draw's argv and checkout) on a seeded 100-target subset of the fp32 reference's own draws
+    agrees with its original verdicts on 6,672 of 6,672 distinct keys. That is 64 accepted, 0
+    disagreements of any class, 0 accepted flips. So the two references differ ONLY by precision and
+    cap.
+  - **The paired read** (REPORT-ONLY; `tools/measure/bridge_pair_read.py`,
+    `/data/scmd/scratch/v6/bridge-ref/pair-read/bridge_pair.json`). bf16 + cap minus fp32 on v5e
+    `none`, 1,000 targets, the scorer's bootstrap:
+
+    | pass@k | fp32 | bf16 + cap | delta [CI95] | p |
+    |---|---|---|---|---|
+    | 1 | 0.21037 | 0.21026 | −0.00011 [−0.00101, +0.00077] | 0.83 |
+    | 8 | 0.25796 | 0.25740 | −0.00055 [−0.00234, +0.00122] | 0.56 |
+    | 32 | 0.29263 | 0.29198 | −0.00065 [−0.00374, +0.00250] | 0.69 |
+    | 128 | 0.33149 | 0.33014 | −0.00135 [−0.00708, +0.00432] | 0.65 |
+
+    Solved targets 338 vs 336 (7 fp32-only, 5 bf16 + cap-only); accepted draws 33,659 vs 33,641.
+  - **What it means.** This is a second checkpoint (v5e `none`, epoch 100) on the full test1000,
+    beside A1's control. It shows the two pins together, at the read's own metric, indistinguishable
+    from zero. At pass@32 the shift is −0.0007, against the bridge's 0.02 tolerance.
+
 ## 5 · What is not claimed
 
 - **The bf16 + cap speed-up on a full read is derived, not measured** (~5.5× [d]): the full slice was
@@ -228,5 +266,5 @@ weighted by the per-operation costs above) gives these speed-ups [d]:
 - **The cap cannot be applied exactly to already-drawn arms.** Records before this branch keep only
   the batch's `steps_taken`, not each row's done step. At P = 128, 15.6% of A1's rows are ambiguous,
   including 439 accepted draws. That is why the ruling adopts both knobs at a read boundary, `[S50b]`.
-- **Open, Leo's call:** `[S50b]`'s bridge reference is fp32 uncapped. Re-draw it under the new pins
-  (the V6b specialist's recommendation) or rule `--no-bridge`.
+- **The bridge question is settled** (Leo, 2026-11-04: re-draw). `[S50b]`'s reference is the bf16 + cap re-draw
+  above. Its pairing keeps `[S50]`'s disclosed citations asymmetry: arm on, reference off.
