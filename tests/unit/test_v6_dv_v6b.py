@@ -39,8 +39,11 @@ def test_the_v6b_dv_specs_are_the_v6a_dv_specs_on_v6b_with_a0s_design_a_assignme
     a0b = tomllib.loads((V / "v6b-ml-cst2k-encode.toml").read_text())
     assert a6b["view"] == {"name": f"v6b-ml-cst2k-dv{stage}", "database_id": V6B_DB}
     for t in set(a6a) | set(a6b):
-        if t not in ("view", "splits"):
+        if t not in ("view", "splits", "fields"):
             assert a6a.get(t) == a6b.get(t), t
+    # [fields] is v6a's but for `local_links`, which moved to v6b's own sidecar (2026-11-05: v6a's refused at links-check)
+    assert {k: v for k, v in a6a["fields"].items() if k != "local_links"} == \
+        {k: v for k, v in a6b["fields"].items() if k != "local_links"}
     # A6's held-out is A0's: the same design-A assignment keys, and not A0's tokenizer exception
     want = {k: v for k, v in a0b["splits"].items() if k != "tokenizer_fit_exception"}
     assert a6b["splits"] == want
@@ -48,9 +51,11 @@ def test_the_v6b_dv_specs_are_the_v6a_dv_specs_on_v6b_with_a0s_design_a_assignme
     spec = ViewSpec2.load(V / f"v6b-ml-cst2k-dv{stage}.toml")
     assert spec.database_id == V6B_DB and spec.tokenizer_artifact == "scmd/tok/artifacts/cst2k_v6dv"
     assert S.design_a_params(spec.splits)["v5e_view_id"].startswith("545a1e67")
-    # the links sidecar named is the v6a one (whose transfer the pipeline checks), unchanged
-    assert a6b["fields"]["local_links"] == a6a["fields"]["local_links"]
-    assert "-links/links.jsonl" in a6b["fields"]["local_links"]["path"]
+    # the links sidecar named is v6b's OWN (scmd-bench, 627f392, over the v6b release): the v6a one did not transfer
+    assert a6b["fields"]["local_links"] == {
+        "path": "/data/scmd-bench/releases-v6b/v6a-2a5b22d52b99f0da-links/links.jsonl",
+        "sha256": "14a7d7e77bf07e659d11d2f8c74a232d61433eafcc43a00d038b6965a830d927"}
+    assert a6a["fields"]["local_links"]["path"].startswith("/data/scmd-bench/releases/v6a-59a84fd0825ec6e1-links/")
     text = (V / f"v6b-ml-cst2k-dv{stage}.toml").read_text()
     assert "NO `tokenizer_fit_exception`, deliberately" in text
 

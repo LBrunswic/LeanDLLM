@@ -51,7 +51,8 @@ A0_LOG=${DV_PIPELINE_A0_LOG:-$W/logs-v6b/pipeline.log}
 # WP-O's post-build commit (before that commit it is v6a's, and the check refuses: run it after)
 FIXTURE=${POPULATION_FIXTURE:-$REPO/tests/fixtures/eval_populations_v6.json}
 # the V-3/V-4 sidecar the specs name (released over v6a only): `links-check` proves it holds for $R
-LINKS=/data/scmd-bench/releases/v6a-59a84fd0825ec6e1-links
+# 2026-11-05: v6b's own sidecar (the v6a one refused at links-check; config/views/v6b-ml-cst2k-dv*.toml say why)
+LINKS=/data/scmd-bench/releases-v6b/v6a-2a5b22d52b99f0da-links
 TOK=/data/scmd/scratch/lead-scmd/keywords/v6a/tokens.json
 # how $TOK was made (its run.log / run-min.sh beside it), stamped as the artifact's token_table.made_by
 TOK_MADE_BY="scmd-probe tokens (scmd-bench v6a/builder 4ab6c3a), imports-min.txt (Mathlib + v6a FLT/NS modules), v4.34.0 293d5d0c"

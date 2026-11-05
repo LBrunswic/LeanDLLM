@@ -40,7 +40,11 @@ binder_links = true
 # checked at load and folded into the view_id with this table.
 view_links = true
 stmt_term_links = true
-local_links = { path = "/data/scmd-bench/releases/v6a-59a84fd0825ec6e1-links/links.jsonl", sha256 = "fc5beff944b1a04ba688a9b927a6218ef8cb090b735ee6f1568e085f451cf12f" }
+# 2026-11-05: v6b's OWN sidecar. The v6a one (59a84fd0825ec6e1, fc5beff9…) did NOT transfer — links-check refused:
+# 119 keyed rows have another served proof on v6b (/data/scmd/scratch/v6/dv-v6b/links_check.json; one P2M.Sol
+# module elaborated past its wall-clock on v6b) — so scmd-bench built this one (tools/links_sidecar.py @ 627f392,
+# clean, over the v6b release, inputs hashed against its MANIFEST; 120,419 rows).
+local_links = { path = "/data/scmd-bench/releases-v6b/v6a-2a5b22d52b99f0da-links/links.jsonl", sha256 = "14a7d7e77bf07e659d11d2f8c74a232d61433eafcc43a00d038b6965a830d927" }
 
 [geometry]
 # the symbols stage measures lengths in base symbols and refuses no row for length; the pins are
