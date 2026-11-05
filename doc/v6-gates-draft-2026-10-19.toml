@@ -238,6 +238,24 @@
 #       on node1 vs ws-rtx4090, 2026-08-25.
 #       No [S50] pair reads the class term: every [S50] draw, the assembled jobs' pieces included,
 #       ran at 2.11.0+cu128.
+#
+# THE MAINTAINER'S RULING OF 2026-11-05 (via the orchestrator; an AskUserQuestion). NO THRESHOLD VALUE MOVED.
+# It narrows X3-g01's strict rule (B11, approved 2026-10-23) for the TREE corrupt control only. (19) is
+# perf/draw-speed's draw-precision note on that branch.
+#   (20) A tree near miss that FAILED TO PRINT counts as NOT ACCEPTED, and its count is stated beside
+#       `eval.s50_tree_corrupt_accepted.<slice>`.
+#       - The question, verbatim: "A4's tree negative control: 3,540 near-miss proofs reached Lean and all
+#         were rejected; 12 (0.34%) failed to print and never reached Lean. How should those 12 count?"
+#       - The answer, verbatim: "(A) Count as not accepted (Recommended)".
+#       Why: a print failure is how the pipeline treats ANY tree it cannot render. On an arm's own draw it
+#       counts as a failure, so on a near miss it is a non-acceptance, not a skipped judgement. X3-g01's
+#       strict refusal stays for what it was written against, the VACUOUS pass: a near miss that never
+#       reached Lean for any other reason (a render error, an unverified or too-heavy verdict) still refuses
+#       the row and leaves the tree arms UNREAD. A print-failure count above `unanswered` refuses as
+#       inconsistent. The case it decided: A4 on mathlib, 12 of 3,552 near misses unprinted (4 escape-parse,
+#       8 parse-back, printer v2), 0 of 3,540 accepted (controls/mathlib/tree_corrupt/control.json).
+#       Scorer: v5e_score.tree_corrupt_rows. Text and DV corrupt controls are unchanged: they have no print
+#       stage.
 schema_version = 1
 
 [S50]

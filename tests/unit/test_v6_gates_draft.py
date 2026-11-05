@@ -900,6 +900,30 @@ def test_a4_without_a_passing_tree_corrupt_control_is_unread_and_the_text_arms_a
                                tmp_path / "m2" / "o")[1]["eval.s50_tree_corrupt_accepted.mathlib"]["source"]
 
 
+def test_a_tree_near_miss_that_failed_to_print_counts_as_not_accepted_and_nothing_else_does(tmp_path):
+    """The maintainer's ruling of 2026-11-05, (A): on A4's mathlib control 12 of 3,552 near misses failed
+    to PRINT (printer v2) and 0 of the 3,540 that reached Lean were accepted. A print failure counts as
+    NOT ACCEPTED (as on an arm's own draw) and is stated beside the row; X3-g01's strict refusal stays for
+    every other unanswered near miss (render errors, unverified), and an inconsistent count refuses."""
+    win = {"a8": 4}
+    names = [f"t{i:03d}" for i in range(40)]
+    cases = {"printed_fail_only": (_tree_corrupt_control(names, unanswered=3, tree_print_failed=3), "pass"),
+             "printed_fail_and_unverified": (_tree_corrupt_control(names, unanswered=4, tree_print_failed=3,
+                                                                    unverified=1), "fail"),
+             "inconsistent": (_tree_corrupt_control(names, unanswered=1, tree_print_failed=3), "fail"),
+             "printed_fail_but_accepted": (_tree_corrupt_control(names, unanswered=3, tree_print_failed=3,
+                                                                  accepted=1), "fail")}
+    for why, (doc, want) in cases.items():
+        d = tmp_path / why
+        argv, _ = _draft_campaign(d, tree_corrupt=doc, solved=win)
+        rc, rows = _score(argv, d / "o")
+        tr = rows["eval.s50_tree_corrupt_accepted.mathlib"]
+        assert tr["verdict"] == want, (why, tr["source"])
+        assert "3 failed to print and count as not accepted" in tr["source"] or why == "inconsistent", why
+        v4 = rows["eval.s50_single_verdict.a4"]
+        assert ("tree_corrupt.mathlib" in v4["source"]) == (want == "fail"), why
+
+
 def test_a6_is_read_against_a0_inside_the_campaign_only_through_its_own_views_controls(tmp_path):
     """WP-P6: a6 sits in the main campaign beside a0 (WP-P5 had put it in its own, where nothing could
     pair it) and is decided by the single-run rule against a0 — but only on a slice whose A6 gold AND

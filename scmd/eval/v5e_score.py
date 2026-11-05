@@ -986,8 +986,11 @@ def tree_corrupt_rows(tc: Mapping[str, Any] | None, slice_key: str, names: Seque
     is absent or the stanza pre-registers no `corrupt_accepted_max`; is not `kind = "corrupt"`; is
     of another slice, source, view, population or accept rule, or a `--limit` sample, or short of
     the population (as the gold control, `tree_control_rows`); scored no near miss at all; or left a
-    near miss UNANSWERED (a render error, a print failure, an unverified verdict): `accepted <= 0` is
-    evidence only over near misses the verifier judged (WP-M X3-g01's rule for the flat control)."""
+    near miss UNANSWERED for any reason but a print failure (a render error, an unverified or too-heavy
+    verdict): `accepted <= 0` is evidence only over near misses the pipeline judged (WP-M X3-g01's rule
+    for the flat control). A near miss that FAILED TO PRINT counts as not accepted, as a print failure on
+    an arm's own draw counts as a failure, and its count is stated (the maintainer's ruling of
+    2026-11-05, (A): A4's mathlib control left 12 of 3,552 unprinted and 0 of 3,540 accepted)."""
     key = f"eval.s43f_tree_corrupt_accepted.{slice_key}"
     cmax = gate.get("corrupt_accepted_max")
     arms_s = ", ".join(tree_arms)
@@ -1011,16 +1014,26 @@ def tree_corrupt_rows(tc: Mapping[str, Any] | None, slice_key: str, names: Seque
     if nm == 0:
         problems.append("zero scored near misses (every target excluded: nothing to move)")
     una = int(tc.get("unanswered") or 0)
-    if una:
-        problems.append(f"{una} near misses never reached a verdict (render errors, print failures, "
-                        "unverified): every scored near miss must be judged")
+    # THE MAINTAINER'S RULING OF 2026-11-05 ((A), via the orchestrator; the draft header's note (20)): a
+    # near miss that FAILED TO PRINT counts as NOT ACCEPTED — exactly as a print failure on any arm's own
+    # draw counts as a failure — and is reported here, not refused. X3-g01's strict refusal (B11, approved
+    # 2026-10-23) stays for what it was written against, the VACUOUS pass: a near miss that never reached
+    # Lean for any other reason (a render error, an unverified or too-heavy verdict) refuses the row.
+    printed_fail = int(tc.get("tree_print_failed") or 0)
+    if printed_fail > una:
+        problems.append(f"{printed_fail} print failures against {una} unanswered near misses: the control's "
+                        "counts are inconsistent")
+    elif una - printed_fail:
+        problems.append(f"{una - printed_fail} near misses never reached a verdict for a reason other than a "
+                        "print failure (render errors, unverified): every scored near miss must be judged")
     more, unchecked = _tree_control_identity(tc, pop, gate)
     problems += more
     acc = int(tc.get("accepted") or 0)
     ok = not problems and acc <= cmax
     src = (f"[m] R11, the TREE view's negative control on slice {slice_key!r}: {acc} of {nm} near misses "
            f"accepted ({tc.get('corrupt_k')} per target, a gold pointer leaf moved to another slot; "
-           f"{tc.get('n_excluded_no_pointer', 0)} targets excluded, no pointer to move; {una} unanswered; "
+           f"{tc.get('n_excluded_no_pointer', 0)} targets excluded, no pointer to move; {una} unanswered, of "
+           f"which {printed_fail} failed to print and count as not accepted (the maintainer, 2026-11-05); "
            f"view {str(tc.get('view_id'))[:12]}; {tc.get('path')}). Gates tree arm(s) {arms_s} only.")
     if unchecked:
         src += (" Population identity checked by population_key and n_targets only; NOT checked: "

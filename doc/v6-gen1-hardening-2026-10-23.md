@@ -451,6 +451,11 @@ X:6: pytest skips that hide on this host
 control_rows' docstring says an empty corrupt control is a validity failure, never a silent pass, and it fails n == 0. But n counts decode_error and unverified records: when D.corrupted_gold raises for a target, v5e_cli.py:542 writes ONE decode_error record (discarding the other K-1 variants), and the corrupt row compares only accepted <= corrupt_accepted_max. If every corruption raises while the gold decodes (e.g. a distractor slot's name parts fail to decode -- the gold never decodes distractor names, a near miss does), or the corrupt verdict file is empty, the negative control passes and the slice is read with no evidence that the verifier rejects a near miss.
 
 - **Fixed in** batch B11, commit `f4c1219`: Strict rule: any decode error or unverified near miss refuses the corrupt row, so the slice is UNREAD. No bound moves.
+- **Amended 2026-11-05 (the maintainer, via the orchestrator; [S50] draft header note (20)), TREE corrupt control only:**
+  - Question, verbatim: "A4's tree negative control: 3,540 near-miss proofs reached Lean and all were rejected; 12 (0.34%) failed to print and never reached Lean. How should those 12 count?"
+  - Answer, verbatim: "(A) Count as not accepted (Recommended)".
+  - Effect: a near miss that FAILED TO PRINT counts as not accepted, as a print failure on an arm's own draw does, and its count is stated beside the row. The strict refusal above stays for render errors and unverified or too-heavy near misses, the vacuity cases this finding targets.
+  - Text and DV corrupt controls are unchanged. No bound moves.
 - **Verify:** `python -m pytest tests/unit/test_eval_v5e_score_v6.py::test_a_corrupt_control_with_no_verified_near_miss_is_invalid` (unit tier unless marked) — red at BASE for the stated reason, green here.
 - **Close by:** O2 on node1 running the measure-tier half named above; until then the unit half is the evidence.
 
