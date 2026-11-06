@@ -1,0 +1,52 @@
+schema = 2
+name = "2026-11-06-node1-v6-a2-train"
+created_at = "2026-11-06T12:45:00.000Z"
+until = "2026-11-20T00:00:00.000Z"
+host_id = "node1"
+cuda_visible_devices = "0"
+
+note = """
+v6 generation 1 (S50), emitted by tools/v6_arm_queue.py.
+
+Emitted by `tools/v6_arm_queue.py emit` (configs resolved from the checkout /home/maxbrain/LeanDLLM-v6-place-node1); every step number is scmd.train.loop.epoch_schedule's over the resolved data.n_examples and micro_batch x accum_steps (R19). Do not hand-edit a number: re-emit.
+cwd = /home/maxbrain/LeanDLLM-v6-place-node1 for every job
+STOP: touch /data/scmd/pm/v6-train.STOP. run_until stops a running job at 2026-11-20T00:00:00.000Z (exit 75): a training job's same argv continues it (--resume / --branch-from resume their own checkpoint); a pre-flight has no --resume, so a cut one is re-run only after `tools/rollback_run.py --run <id> --to-step 0` (its VRAM high-water mark is per process).
+needs_gpu = false on every job: the trainer takes its own GpuLease.
+pilot40m-v6-contentnorm-s1: epoch_schedule(529986, 64) = spe 8,282, E1 30, E3 90, c1 2; branch source 231,896, 1x 248,460, 3x 745,380, epoch 16 = 132,512
+"""
+
+[[job]]
+id = "pilot40m-v6-contentnorm-s1-trunk"
+title = "v6 pilot40m-v6-contentnorm seed 1: trunk to the 1x branch source, step 231,896 (epoch 28 of 90; resumable)"
+needs_gpu = false
+timeout_s = 559920
+expected_minutes = 3732.8
+expected_minutes_source = "956.5 ms/step [pilot40m-v6-contentnorm-s1-preflight median steps 201-400 [m] node1 (NVIDIA GeForce RTX 4090)] x 231,896 steps (0 -> 231,896) + 47 in-loop reads x 20.39 s + 20 min start-up"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-v6-place-node1"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "tools/run_until.py", "--deadline", "2026-11-20T00:00:00.000Z", "--stop-file", "/data/scmd/pm/v6-train.STOP", "--rss-log", "/data/scmd/pm/pilot40m-v6-contentnorm-s1-trunk.rss.json", "--", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.train.run", "--config", "configs/pilot40m-v6-contentnorm.toml", "--run-id", "pilot40m-v6-contentnorm-s1", "--set", "seed=1", "--resume", "--stop-at-step", "231896"]
+
+[[job]]
+id = "pilot40m-v6-contentnorm-s1-cd1x"
+title = "v6 pilot40m-v6-contentnorm seed 1: the 1x read — cooldown branch 231,896 -> 248,460 (epoch 30; resumable, same argv)"
+after = ["pilot40m-v6-contentnorm-s1-trunk"]
+needs_gpu = false
+timeout_s = 42765
+expected_minutes = 285.1
+expected_minutes_source = "956.5 ms/step [pilot40m-v6-contentnorm-s1-preflight median steps 201-400 [m] node1 (NVIDIA GeForce RTX 4090)] x 16,564 steps (231,896 -> 248,460) + 3 in-loop reads x 20.39 s + 20 min start-up"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-v6-place-node1"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "tools/run_until.py", "--deadline", "2026-11-20T00:00:00.000Z", "--stop-file", "/data/scmd/pm/v6-train.STOP", "--rss-log", "/data/scmd/pm/pilot40m-v6-contentnorm-s1-cd1x.rss.json", "--", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.train.run", "--config", "configs/pilot40m-v6-contentnorm.toml", "--run-id", "pilot40m-v6-contentnorm-s1-cd1x", "--set", "seed=1", "--set", "run.epochs=30", "--set", "optim.schedule_total_steps=248460", "--branch-from", "/data/scmd/runs/pilot40m-v6-contentnorm-s1/ckpt/step_00231896", "--stop-at-step", "248460"]
+
+[[job]]
+id = "pilot40m-v6-contentnorm-s1-trunk-rest"
+title = "v6 pilot40m-v6-contentnorm seed 1: the trunk resumed to the 3x read, step 745,380 (epoch 90; resumable)"
+after = ["pilot40m-v6-contentnorm-s1-cd1x"]
+needs_gpu = false
+timeout_s = 1236120
+expected_minutes = 8240.8
+expected_minutes_source = "956.5 ms/step [pilot40m-v6-contentnorm-s1-preflight median steps 201-400 [m] node1 (NVIDIA GeForce RTX 4090)] x 513,484 steps (231,896 -> 745,380) + 103 in-loop reads x 20.39 s + 20 min start-up"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-v6-place-node1"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "tools/run_until.py", "--deadline", "2026-11-20T00:00:00.000Z", "--stop-file", "/data/scmd/pm/v6-train.STOP", "--rss-log", "/data/scmd/pm/pilot40m-v6-contentnorm-s1-trunk-rest.rss.json", "--", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.train.run", "--config", "configs/pilot40m-v6-contentnorm.toml", "--run-id", "pilot40m-v6-contentnorm-s1", "--set", "seed=1", "--resume", "--stop-at-step", "745380"]
+
