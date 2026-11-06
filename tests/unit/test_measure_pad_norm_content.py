@@ -130,11 +130,14 @@ def _record(**over) -> dict:
 
 @pytest.fixture()
 def tree(tmp_path):
-    """A throwaway repo shape: every committed config copied (the include chain resolves), the
-    S50 draft copied, and an empty `config/measurements/`."""
+    """A throwaway repo shape: every committed config copied (the include chain resolves) but A2's own,
+    which `--write-config` writes — the shape before R8's record existed — the S50 draft copied, and an
+    empty `config/measurements/`."""
     import shutil
     (tmp_path / "configs").mkdir()
     for p in (REPO / "configs").glob("*.toml"):
+        if p.name == "pilot40m-v6-contentnorm.toml":   # the COMMITTED A2 (2026-11-06): the tree is pre-write
+            continue
         shutil.copy(p, tmp_path / "configs" / p.name)
     (tmp_path / "doc").mkdir()
     shutil.copy(REPO / "doc" / "v6-gates-draft-2026-10-19.toml", tmp_path / "doc")
