@@ -4,7 +4,7 @@
 [meta]
 generated_at = "2026-11-06T13:00:00Z"
 horizon_start = "2026-10-27T00:00:00Z"
-horizon_end   = "2026-11-14T00:00:00Z"
+horizon_end   = "2026-11-16T00:00:00Z"
 now           = "2026-11-06T13:00:00Z"
 
 [[campaign]]
@@ -131,7 +131,7 @@ what = "A2 (contentnorm): pre-flight, trunk -> 1x (~Mon 9 07:30Z) -> epoch 90"
 exp = "A2"
 state = "running"
 start = "2026-11-06T12:17:00Z"
-end = "2026-11-13T00:00:00Z"
+end = "2026-11-14T21:00:00Z"
 basis = "measured 956.5 ms/step (pre-flight) [d]"
 
 [[block]]
@@ -172,7 +172,7 @@ what = "A5 (ar40m-v6): pre-flight, trunk -> 1x (~Sun 8 01:40Z) -> epoch 90"
 exp = "A5"
 state = "running"
 start = "2026-11-05T09:23:00Z"
-end = "2026-11-13T12:00:00Z"
+end = "2026-11-13T10:00:00Z"
 basis = "measured 914.9 ms/step (pre-flight) [d]"
 
 [[block]]

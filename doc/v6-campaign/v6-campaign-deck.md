@@ -207,7 +207,7 @@ encoder over the BASE slots and a decoder with cross-attention and a pointer hea
 - **Question.** Is the proof-length ceiling partly a pad-diluted denominator? Prediction: the 9–16 and 17+ length
   bins move, and 1–8 does not.
 - **Params** 47,744,513. Pre-flight measured 956.5 ms/step.
-- **Training on node1 since 6 Nov 12:35Z**: 1× ~Mon 9 Nov 07:30Z, epoch 90 ~Fri 13 Nov [d].
+- **Training on node1 since 6 Nov 12:35Z**: 1× ~Mon 9 Nov 07:30Z, epoch 90 ~Sat 14 Nov [d] (956.5 ms/step).
 
 ---
 
@@ -234,7 +234,7 @@ tree sidecar, with a frontier policy. It uses pad_weight 1.0 and no eos.
 - **Context.** On v5e, every flat AR arm beat flat diffusion on pass@32 (X-074 +0.053), and tree-AR beat tree
   diffusion (K8). See the results slide.
 - **Params** 47,744,513 (equal to A0). Pre-flight measured 914.9 ms/step on ws-rtx4090, peak PSS 12.9 GB.
-- **Training on ws-rtx4090 since 5 Nov 09:41Z**: 1× ~Sun 8 Nov 01:40Z, epoch 90 ~Thu 13 Nov [d].
+- **Training on ws-rtx4090 since 5 Nov 09:41Z**: 1× ~Sun 8 Nov 01:40Z, epoch 90 ~Fri 13 Nov [d] (914.9 ms/step).
 
 ---
 
@@ -385,7 +385,7 @@ The bridge reference has been re-drawn under bf16 + cap (maintainer, 4 Nov), and
 
 ---
 
-## 21 · Timetable — every GPU, 27 Oct → 14 Nov
+## 21 · Timetable — every GPU, 27 Oct → 16 Nov
 
 <!--GANTT-->
 
