@@ -11,7 +11,8 @@ this file only draws it, so a pass re-plans by editing the data rather than by r
 ENCODING, fixed so a reader learns it once:
   colour  = campaign (categorical slots 1..3 of the dataviz reference palette, fixed order, validated
             light and dark with `validate_palette.js --pairs all`)
-  fill    = state: solid = running, tint = committed (starts by itself), outline = proposed (needs OK)
+  fill    = state: solid = running, tint = committed (starts by itself), outline = proposed (needs OK),
+            faded solid = done (past blocks, for history timetables)
   text    = every bar carries its job name when it fits; the table view below carries every bar always,
             because light-mode aqua sits under 3:1 contrast and the palette's relief rule requires it.
 Stdlib only. NOT A GATE: nothing here reads or writes gates.toml, reports/, or an [m] figure.
@@ -161,7 +162,8 @@ def render(data: dict) -> tuple[str, str]:
 {"".join(f".gantt .s{i}.running .mark{{fill:var(--s{i})}} .gantt .s{i}.running text{{fill:#fff}}"
          f".gantt .s{i}.committed .mark{{fill:var(--s{i});fill-opacity:.38}} .gantt .s{i}.committed text{{fill:var(--ink)}}"
          f".gantt .s{i}.proposed .mark{{fill:var(--s{i});fill-opacity:.08;stroke:var(--s{i});stroke-width:1.5}}"
-         f".gantt .s{i}.proposed text{{fill:var(--ink)}}" for i in (1, 2, 3))}
+         f".gantt .s{i}.proposed text{{fill:var(--ink)}}"
+         f".gantt .s{i}.done .mark{{fill:var(--s{i});fill-opacity:.62}} .gantt .s{i}.done text{{fill:#fff}}" for i in (1, 2, 3, 4))}
 .gantt .bar:hover .mark,.gantt .bar:focus .mark{{filter:brightness(1.12)}}
 .gantt .gap rect{{fill:var(--gapfill);stroke:var(--axis);stroke-width:1}}
 .gantt .gap text{{fill:var(--muted);font-size:11px;font-style:italic}}

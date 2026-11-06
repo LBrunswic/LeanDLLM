@@ -1,0 +1,809 @@
+<!doctype html><html lang="en" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SCMD corpus v6 campaign — status 2026-11-06</title><style>
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:#0d1117;color:#e6edf3;
+ font:15px/1.55 system-ui,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif}
+#deck{max-width:1280px;margin:0 auto;padding:16px}
+header.top{padding:8px 4px 2px}
+h1{font-size:28px;line-height:1.25;margin:4px 0 10px;color:#fff;letter-spacing:-.3px}
+section.level2{background:#161b22;border:1px solid #30363d;border-radius:10px;margin:0 0 18px;padding:26px 34px 24px}
+h2{font-size:21px;line-height:1.3;margin:0 0 14px;color:#fff;border-bottom:2px solid #30363d;padding-bottom:8px}
+h3{font-size:16px;margin:18px 0 8px;color:#7ee787}
+p{margin:0 0 10px} ul,ol{margin:0 0 12px;padding-left:22px} li{margin:0 0 5px}
+code{background:#21262d;border:1px solid #30363d;border-radius:4px;padding:.05em .32em;
+ font:12.5px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#ffa657}
+strong{color:#fff;font-weight:650} em{color:#c9d1d9} a{color:#58a6ff}
+blockquote{margin:12px 0;padding:10px 16px;background:#1c2128;border-left:4px solid #d29922;border-radius:0 7px 7px 0;color:#c9d1d9}
+blockquote p{margin:0}
+table{border-collapse:collapse;width:100%;margin:10px 0 14px;font-size:13.2px}
+th,td{border:1px solid #30363d;padding:6px 10px;text-align:left;vertical-align:top}
+th{background:#21262d;color:#fff;font-weight:650} tbody tr:nth-child(even){background:#1b2129}
+td code{white-space:normal}
+hr{display:none}
+p.part{display:grid;grid-template-columns:190px 1fr;gap:14px;margin:0;padding:8px 0;border-top:1px solid #262c36}
+p.part:first-of-type{border-top:none}
+p.part > .k{color:#8b949e;font-size:12px;font-weight:650;text-transform:uppercase;letter-spacing:.06em;padding-top:2px}
+p.part.result{background:#0f2417;margin:4px -12px;padding:10px 12px;border-radius:7px;border-top:none}
+p.part.result > .k{color:#7ee787}
+p.part.status > span:last-child{color:#d2a8ff;font-weight:600}
+nav.toc{columns:3;font-size:13px;margin:8px 0 0} nav.toc a{color:#9ecbff;text-decoration:none}
+.gantt-wrap{margin:6px -10px 4px}
+</style></head><body><div id="deck"><section id="corpus-v6-campaign--status--2026-11-06" class="level1">
+<h1>Corpus v6 campaign — status · 2026-11-06</h1><nav class="toc"><div><a href="#0--the-campaign-in-one-slide">0 · The campaign in one slide</a></div><div><a href="#1--corpus-v6b--how-it-is-built">1 · Corpus v6b — how it is built</a></div><div><a href="#2--corpus-v6b--what-a-row-is-release">2 · Corpus v6b — what a row is (release)</a></div><div><a href="#3--corpus-v6b--what-a-training-example-is-view">3 · Corpus v6b — what a training example is (view)</a></div><div><a href="#4--view-v6b-ml-cst2k-encode-text">4 · View: v6b-ml-cst2k-encode (text)</a></div><div><a href="#5--view-tree-sidecar-sidecar-v6b-a4">5 · View: tree sidecar sidecar-v6b (A4)</a></div><div><a href="#6--view-v6b-ml-cst2k-dv-encode-a6-building">6 · View: v6b-ml-cst2k-dv-encode (A6, building)</a></div><div><a href="#7--architecture-a0--control-pilot40m-v6-none-x-081">7 · Architecture: A0 — control (pilot40m-v6-none, X-081)</a></div><div><a href="#8--architecture-a1--composition--bridge-pilot40m-v6-a1-x-080">8 · Architecture: A1 — composition / bridge (pilot40m-v6-a1, X-080)</a></div><div><a href="#9--architecture-a2--content-normalised-loss-pilot40m-v6-contentnorm-x-086">9 · Architecture: A2 — content-normalised loss (pilot40m-v6-contentnorm, X-086)</a></div><div><a href="#10--architecture-a4--tree-diffusion-pilot40m-v6-tree-x-082">10 · Architecture: A4 — tree diffusion (pilot40m-v6-tree, X-082)</a></div><div><a href="#11--architecture-a5--matched-autoregressive-ar40m-v6-x-085">11 · Architecture: A5 — matched autoregressive (ar40m-v6, X-085)</a></div><div><a href="#12--architecture-a6--dynamic-vocabulary-pilot40m-v6-dv-x-083">12 · Architecture: A6 — dynamic vocabulary (pilot40m-v6-dv, X-083)</a></div><div><a href="#13--architecture-a8--dependency-curriculum-pilot40m-v6-curriculum-x-084">13 · Architecture: A8 — dependency curriculum (pilot40m-v6-curriculum, X-084)</a></div><div><a href="#14--experiments-of-the-campaign--index">14 · Experiments of the campaign — index</a></div><div><a href="#15--experiment-the-s50--s50b-read-the-campaigns-decision">15 · Experiment: the [S50] / [S50b] read (the campaign's decision)</a></div><div><a href="#16--experiment-x-093--grpo-commit-policy-on-frozen-tree-diffusion">16 · Experiment: X-093 — GRPO commit policy on frozen tree diffusion</a></div><div><a href="#17--experiment-x-096--full-grpo-fine-tune-of-tree-diffusion">17 · Experiment: X-096 — full GRPO fine-tune of tree diffusion</a></div><div><a href="#18--experiments-x-094--x-095--competitor-benchmark">18 · Experiments: X-094 / X-095 — competitor benchmark</a></div><div><a href="#19--experiment-perfdraw-speed--bf16-and-step-cap-for-s50b">19 · Experiment: perf/draw-speed — bf16 and step cap for [S50b]</a></div><div><a href="#20--experiments-x-087--x-088--x-089--x-090x-092">20 · Experiments: X-087 / X-088 / X-089 / X-090–X-092</a></div><div><a href="#21--timetable--every-gpu-27-oct--14-nov">21 · Timetable — every GPU, 27 Oct → 14 Nov</a></div><div><a href="#22--passk-results">22 · pass@k results</a></div></nav>
+<blockquote>
+<p><em>Analysis deck. Nothing here moves a <code>config/gates.toml</code> threshold, edits an <code>[m]</code> figure, or emits a report. Every figure names the artifact it was reduced from; results are QUOTED from their owners' write-ups. The [S50] read is unread and unsigned, and no figure from it appears here.</em></p>
+</blockquote>
+<hr />
+<section id="0--the-campaign-in-one-slide" class="level2">
+<h2>0 · The campaign in one slide</h2>
+<p><strong>Goal.</strong> Re-run the gen-1 pilot (47M) on the v6b corpus, then read the arms against the control A0 on verified pass@32 at 1× (epoch 30, [S50]) and at 3× (epoch 90, [S50b]).</p>
+<p><strong>Where it stands.</strong></p>
+<table>
+<thead>
+<tr>
+<th>item</th>
+<th>state</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>corpus v6b</td>
+<td>built, certified, frozen (981,826 rows)</td>
+</tr>
+<tr>
+<td>views</td>
+<td>text ✅ · tree sidecar ✅ · DV view building (~45 h, ends ~Sat)</td>
+</tr>
+<tr>
+<td>gen-1 arms trained to 1×</td>
+<td>A0, A1, A4, A8 ✅</td>
+</tr>
+<tr>
+<td>arms still training</td>
+<td>A2 (node1) and A5 (ws-rtx4090) since 5–6 Nov; A6 waits on its view</td>
+</tr>
+<tr>
+<td>1× draws</td>
+<td>A0, A1, A4, A8 drawn, assembled, verified</td>
+</tr>
+<tr>
+<td>[S50] read</td>
+<td>not run. It waits on six arms (maintainer, 5 Nov) and on its signature</td>
+</tr>
+<tr>
+<td>3× (epoch 90)</td>
+<td>blocked: <strong>top and third have been unreachable since ~3–4 Nov</strong></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Measured on the way.</strong></p>
+<ul>
+<li>A v6 fp32 draw is byte-identical across torch 2.10/2.11 and across 4090s.</li>
+<li>The verifier is deterministic.</li>
+<li>bf16 + step cap 256 draws <strong>~3.5–5.5× faster</strong> at no measurable pass@k cost.</li>
+</ul>
+<hr />
+</section>
+<section id="1--corpus-v6b--how-it-is-built" class="level2">
+<h2>1 · Corpus v6b — how it is built</h2>
+<p><strong>Source.</strong> mathlib, FLT (<code>flt_e2e</code>, <code>P2M.Sol.*</code>) and NavierStokesAndEuler, all at one pin: Lean <strong>v4.34.0</strong>, mathlib <code>5ed2965</code>. Lean core <code>Init</code>/<code>Std</code> is included as train-only targets (ruling D-8). <em>Source: scmd-bench <code>docs/V6A-PLAN.md</code>, release <code>MANIFEST.json</code>.</em></p>
+<p><strong>Pipeline (scmd-bench).</strong></p>
+<ol type="1">
+<li><strong>Extract.</strong> A linter plugin runs inside each library's own compile, so no file is elaborated twice.</li>
+<li><strong>Merge, close and compact in Lean.</strong> Merge, closure, text, binders and examples are all Lean executables. The result is a SQLite database (leansqlite) holding every constant, its expression DAG (<strong>803.7 M nodes</strong>) and the rendered text.</li>
+<li><strong>Certify.</strong> Lean checkers issue a corpus-rule certificate per release, and the Rust <code>lc</code> checker corroborates it. Both agree on every article they both decide; for example DB07 covers 1,724,549 theorems.</li>
+<li><strong>Validate and release.</strong> Every <code>VALIDATE.json</code> check is green. On the round trip, 30 of 981,826 rows are unjudged; they sit within the 0.1% tolerance and are kept, uncertified.</li>
+</ol>
+<p><strong>v6a → v6b.</strong> The content is the same (parity accepted 2026-10-23, D-B5). The builder changed from Python to <code>scmd-build</code> in Lean. Release ids: v6a <code>59a84fd0825ec6e1</code>, v6b <code>2a5b22d52b99f0da</code>. Run 2 took 20–23 Oct; elaboration alone was 144,493 s at 16 jobs.</p>
+<table>
+<thead>
+<tr>
+<th>quantity</th>
+<th>value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>rows</td>
+<td><strong>981,826</strong> (742,723 excluded constants: auxiliary or generated)</td>
+</tr>
+<tr>
+<td>target theorems</td>
+<td>1,724,549</td>
+</tr>
+<tr>
+<td>constants</td>
+<td>2,195,742 (500 ambient · 111,863 boundary · 2,083,379 target)</td>
+</tr>
+<tr>
+<td>modules</td>
+<td>74,396 in the closure; 72,794 target</td>
+</tr>
+<tr>
+<td>ambient theory A</td>
+<td>500 Lean-core constants, no theorems (D-9)</td>
+</tr>
+</tbody>
+</table>
+<hr />
+</section>
+<section id="2--corpus-v6b--what-a-row-is-release" class="level2">
+<h2>2 · Corpus v6b — what a row is (release)</h2>
+<p><strong>Every constant is a reference, never a spelled name.</strong> <code>every_const_node_is_a_reference</code> passes, with 20,218,853 proof references mapped (<code>VALIDATE.json</code>).</p>
+<p>A release row (<code>rows.jsonl</code>) carries:</p>
+<ul>
+<li>the constant, its name and module;</li>
+<li>the <strong>statement</strong> and <strong>proof</strong> as DAG ids, plus rendered text;</li>
+<li>its <strong>premises</strong> (premise rule v3);</li>
+<li><strong>references</strong>, each a (constant id, role) pair, where the role is premise, definition, instance or projection;</li>
+<li>its ambient constants, equations, unfolds and axioms.</li>
+</ul>
+<p>Local variables are renamed to canonical dense names (<code>x₀</code>, <code>h₀</code>, …). Each render span ties a head or notation to its constant id.</p>
+<p><strong>Example: <code>ADEInequality.admissible_E'3</code></strong> (row 3).</p>
+<pre><code>statement: ADEInequality.Admissible (ADEInequality.E&#39; 3)       -- Admissible = const 5, E&#39; = const 11
+proof:     Or.inr &lt;| Or.inr &lt;| Or.inl rfl                       -- 0 premises; refs: defs 5,11,2,8 + 14 ambient (Or…)
+in the view: Admissible, E&#39; → index tokens pointing at BASE slots holding their signatures,
+             e.g. (x₀ : Multiset ℕ+) : Prop</code></pre>
+<p><strong>Splits ("design A", pre-registered 2026-10-24).</strong> Splits are assigned over 683,231 candidates:</p>
+<table>
+<thead>
+<tr>
+<th>side</th>
+<th>rows</th>
+<th>notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>trainable</td>
+<td><strong>529,986</strong></td>
+<td></td>
+</tr>
+<tr>
+<td>evaluated</td>
+<td>4,098</td>
+<td>mathlib 961 (by name: test1000 carried), p2m 702 (38 families), init 1,011, std 1,157, ns_euler 267 (whole modules)</td>
+</tr>
+<tr>
+<td>held</td>
+<td>21,958</td>
+<td>excluded from training, evaluated nowhere</td>
+</tr>
+</tbody>
+</table>
+<p>Every leakage count is <strong>0</strong>: alpha twins, same-module siblings, held premises appearing as gold in train.</p>
+<hr />
+</section>
+<section id="3--corpus-v6b--what-a-training-example-is-view" class="level2">
+<h2>3 · Corpus v6b — what a training example is (view)</h2>
+<p>The model is trained on examples encoded from the release by a <strong>view</strong>: the tokenized TARGET, PROOF and BASE. <em>Source: <code>config/views/v6b-ml-cst2k-encode.toml</code>, <code>audit.json</code>.</em></p>
+<table>
+<thead>
+<tr>
+<th>field</th>
+<th>budget</th>
+<th>q50</th>
+<th>q90</th>
+<th>q99</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TARGET</td>
+<td>Lt = 1,024</td>
+<td>65</td>
+<td>322</td>
+<td>880</td>
+</tr>
+<tr>
+<td>PROOF (+ <code>&lt;eos&gt;</code>)</td>
+<td>Ly = 512</td>
+<td>24</td>
+<td>173</td>
+<td>435</td>
+</tr>
+<tr>
+<td>BASE slot</td>
+<td>Lp = 256</td>
+<td>79</td>
+<td>512</td>
+<td>1,798</td>
+</tr>
+<tr>
+<td>slots / example</td>
+<td>k_max = 128</td>
+<td>65</td>
+<td>93</td>
+<td>126</td>
+</tr>
+<tr>
+<td>gold slots</td>
+<td>—</td>
+<td>3</td>
+<td>15</td>
+<td>31</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Tokenizer: cst2k_v6, V = 2,560</strong> (2,257 base entries + 303 merges). It uses Lean's own lexer, and names are holes. Disclosed: 2,405 evaluated rows were in its fit text, which was not refit.</li>
+<li><strong>The 500-constant ambient core is shown to the model</strong> (n_core 500, V_out 3,060). 21% of slots exceed Lp and are cut.</li>
+</ul>
+<p><strong>From 981,826 rows to 556,042 examples.</strong> The largest refusals:</p>
+<table>
+<thead>
+<tr>
+<th>refusal</th>
+<th>rows</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>private</td>
+<td>155,341</td>
+</tr>
+<tr>
+<td>status <code>not_written</code></td>
+<td>95,279</td>
+</tr>
+<tr>
+<td>alpha duplicate</td>
+<td>48,225</td>
+</tr>
+<tr>
+<td>target &gt; Lt</td>
+<td>38,488</td>
+</tr>
+<tr>
+<td><code>Theorems.*</code> family</td>
+<td>29,512</td>
+</tr>
+<tr>
+<td>proof &gt; Ly</td>
+<td>20,627</td>
+</tr>
+<tr>
+<td>uncertified skip list</td>
+<td>14,601</td>
+</tr>
+<tr>
+<td>tokenizer refusals</td>
+<td>15,376</td>
+</tr>
+</tbody>
+</table>
+<hr />
+</section>
+<section id="4--view-v6b-ml-cst2k-encode-text" class="level2">
+<h2>4 · View: <code>v6b-ml-cst2k-encode</code> (text)</h2>
+<p><strong>Purpose.</strong> The flat token view every text arm trains and draws on.</p>
+<table>
+<tbody>
+<tr>
+<td>view_id</td>
+<td><code>6e3dd3e5…</code> (splits sha <code>687e80a6…</code>)</td>
+</tr>
+<tr>
+<td>size</td>
+<td>556,042 examples, 526,399 universe constants, 1.9 GB</td>
+</tr>
+<tr>
+<td>build</td>
+<td>11 h 21 min (r2, finished 26 Oct 03:55Z), peak RSS 33.9 GB. r1 crashed (SIGSEGV at row ~580k)</td>
+</tr>
+<tr>
+<td>used by</td>
+<td>A0, A1, A1b, A2, A5, A8; A4 through the tree sidecar</td>
+</tr>
+<tr>
+<td>path</td>
+<td><code>/data/scmd/shards/corpus_v6b_ml_view</code></td>
+</tr>
+<tr>
+<td>status</td>
+<td><strong>built, pinned in every v6 config</strong></td>
+</tr>
+</tbody>
+</table>
+<hr />
+</section>
+<section id="5--view-tree-sidecar-sidecar-v6b-a4" class="level2">
+<h2>5 · View: tree sidecar <code>sidecar-v6b</code> (A4)</h2>
+<p><strong>Purpose.</strong> It gives each proof as a <strong>syntax tree</strong>, so the tree decoder can denoise constructors and slots instead of tokens. It carries X-067's v5e tree representation over to v6.</p>
+<table>
+<tbody>
+<tr>
+<td>contents</td>
+<td>K = 500 kinds, 587 constructors, 7,324 slots, 45.2 M nodes, 1.4 GB</td>
+</tr>
+<tr>
+<td>coverage</td>
+<td>555,882 of 556,042 rows (104 with no syntax, 56 with no tree row); all five eval populations complete</td>
+</tr>
+<tr>
+<td>build</td>
+<td>32 min at 4 workers (<code>b2a92f0</code>), after a first build died with a RecursionError</td>
+</tr>
+<tr>
+<td>status</td>
+<td><strong>built</strong>; used by A4's training and its 1× draws (printed back to text, then verified)</td>
+</tr>
+</tbody>
+</table>
+<hr />
+</section>
+<section id="6--view-v6b-ml-cst2k-dv-encode-a6-building" class="level2">
+<h2>6 · View: <code>v6b-ml-cst2k-dv-encode</code> (A6, building)</h2>
+<p><strong>Purpose.</strong> A <strong>dynamic vocabulary</strong>: each entity in a row gets per-row dynamic ids (|D| = 2,048, provisional R7), plus explicit statement, term and local <strong>links</strong>. Premises are then presented by identity, not by handle.</p>
+<table>
+<tbody>
+<tr>
+<td>tokenizer</td>
+<td>cst2k_v6dv, V = 2,560</td>
+</tr>
+<tr>
+<td>prerequisite</td>
+<td>the v6b <strong>links sidecar</strong>, built by scmd-bench on 5 Nov (120,419 rows, sha <code>14a7d7e7…</code>). The v6a sidecar did not transfer: 119 rows had a different served proof</td>
+</tr>
+<tr>
+<td>progress</td>
+<td>links-check, census, base (<code>60e2cc58…</code>, 620,260 examples), fit and measure ✅. <strong>build-encode running since 6 Nov 00:13Z</strong></td>
+</tr>
+<tr>
+<td>ETA</td>
+<td>~45 h total, so the view lands ~Sat 7 Nov [d], then A6's config re-pin and pre-flight</td>
+</tr>
+<tr>
+<td>status</td>
+<td><strong>building</strong>; A6 cannot train before it lands</td>
+</tr>
+</tbody>
+</table>
+<hr />
+</section>
+<section id="7--architecture-a0--control-pilot40m-v6-none-x-081" class="level2">
+<h2>7 · Architecture: A0 — control (<code>pilot40m-v6-none</code>, X-081)</h2>
+<p><strong>What it is.</strong> The v5e <code>none</code> recipe on v6b: a 47.7 M-parameter set-conditioned masked-diffusion model. It has an encoder over the BASE slots and a decoder with cross-attention and a pointer head into the slots.</p>
+<table>
+<tbody>
+<tr>
+<td>recipe</td>
+<td>WSD schedule, peak LR 3e-4, 8×8 micro-batch, bf16, compile + flex, pad_weight 0.1, eos terminator</td>
+</tr>
+<tr>
+<td>schedule</td>
+<td>8,282 steps/epoch; 1× = epoch 30 (248,460 steps); 3× = epoch 90 (745,380 steps)</td>
+</tr>
+<tr>
+<td>params</td>
+<td>47,744,513</td>
+</tr>
+<tr>
+<td>question</td>
+<td>What does <code>none</code> do on v6, at 1× and 3×, with the 500-constant core shown?</td>
+</tr>
+<tr>
+<td>state</td>
+<td>1× ✅ drawn and verified. Trunk to epoch 90 <strong>stopped by the top outage</strong></td>
+</tr>
+</tbody>
+</table>
+<hr />
+</section>
+<section id="8--architecture-a1--composition--bridge-pilot40m-v6-a1-x-080" class="level2">
+<h2>8 · Architecture: A1 — composition / bridge (<code>pilot40m-v6-a1</code>, X-080)</h2>
+<p><strong>Differs from A0 in data only.</strong> It trains on mathlib + init + std (201,912 rows) with the index stream only.</p>
+<ul>
+<li><strong>Role: the BRIDGE.</strong> No arm is read unless A1 matches v5e's <code>none e100</code> on the 805 carried mathlib rows (|Δ pass@32| ≤ 0.02).</li>
+<li><strong>A1b</strong> (X-088) is its filler control: A0's mixture subsampled to 201,912 rows. It is reported only and has not been placed.</li>
+<li>Params 47,744,513. 1× ✅ drawn (at torch 2.11) and verified. Epoch 90 <strong>stopped by the outage</strong>.</li>
+</ul>
+<hr />
+</section>
+<section id="9--architecture-a2--content-normalised-loss-pilot40m-v6-contentnorm-x-086" class="level2">
+<h2>9 · Architecture: A2 — content-normalised loss (<code>pilot40m-v6-contentnorm</code>, X-086)</h2>
+<p><strong>Differs from A0 in the loss.</strong> <code>pad_norm = content</code>: the loss is normalised by content tokens, not padded length. <code>clip_norm</code> is <strong>4.929</strong>, measured on A0's checkpoint (R8, run on node1's GPU under deterministic CUDA, 6 Nov).</p>
+<ul>
+<li><strong>Question.</strong> Is the proof-length ceiling partly a pad-diluted denominator? Prediction: the 9–16 and 17+ length bins move, and 1–8 does not.</li>
+<li><strong>Params</strong> 47,744,513. Pre-flight measured 956.5 ms/step.</li>
+<li><strong>Training on node1 since 6 Nov 12:35Z</strong>: 1× ~Mon 9 Nov 07:30Z, epoch 90 ~Fri 13 Nov [d].</li>
+</ul>
+<hr />
+</section>
+<section id="10--architecture-a4--tree-diffusion-pilot40m-v6-tree-x-082" class="level2">
+<h2>10 · Architecture: A4 — tree diffusion (<code>pilot40m-v6-tree</code>, X-082)</h2>
+<p><strong>Differs in the decoder.</strong> The tree decoder (<code>pilot_v6_tree</code>) denoises syntax-tree constructors and slots on the tree sidecar, with a frontier policy. It uses pad_weight 1.0 and no eos.</p>
+<ul>
+<li><strong>Question.</strong> Does X-067's tree representation carry to v6? Read as pass@32 by gold-length bin.</li>
+<li><strong>Params</strong> 51,934,721 (587 constructors, 7,324 slots).</li>
+<li><strong>Controls.</strong> Its tree negative control drew 3,552 near misses: 0 accepted, 12 failed to print. Those 12 count as not accepted (maintainer, 5 Nov, ruling A). Its epoch-16 pointer check passes at 0.964 once read on the tree path.</li>
+<li><strong>State.</strong> 1× ✅ drawn (8 parts) and verified. Epoch 90 <strong>stopped by the outage</strong>.</li>
+</ul>
+<hr />
+</section>
+<section id="11--architecture-a5--matched-autoregressive-ar40m-v6-x-085" class="level2">
+<h2>11 · Architecture: A5 — matched autoregressive (<code>ar40m-v6</code>, X-085)</h2>
+<p><strong>Differs in the generation order.</strong> It is a causal, left-to-right model of equal parameter count (<code>matched_ar</code>, natural scoring), with pad_weight 1.0 and no eos.</p>
+<ul>
+<li><strong>Question.</strong> Does masked diffusion beat a matched autoregressive model on v6? The pass@k curve from 1 to 128 answers it.</li>
+<li><strong>Context.</strong> On v5e, every flat AR arm beat flat diffusion on pass@32 (X-074 +0.053), and tree-AR beat tree diffusion (K8). See the results slide.</li>
+<li><strong>Params</strong> 47,744,513 (equal to A0). Pre-flight measured 914.9 ms/step on ws-rtx4090, peak PSS 12.9 GB.</li>
+<li><strong>Training on ws-rtx4090 since 5 Nov 09:41Z</strong>: 1× ~Sun 8 Nov 01:40Z, epoch 90 ~Thu 13 Nov [d].</li>
+</ul>
+<hr />
+</section>
+<section id="12--architecture-a6--dynamic-vocabulary-pilot40m-v6-dv-x-083" class="level2">
+<h2>12 · Architecture: A6 — dynamic vocabulary (<code>pilot40m-v6-dv</code>, X-083)</h2>
+<p><strong>Differs in how premises are presented.</strong> It uses the DV tier (<code>pilot_v6_dv</code>) on the DV view, with dynamic ids per row and links, and cross-attention initialised at 0.1 (R21).</p>
+<ul>
+<li><strong>Question.</strong> Do dynamic ids beat handles on pass@32 and on the pointer rows?</li>
+<li><strong>Params</strong> 47,488,005.</li>
+<li><strong>State.</strong> Waiting for its view (~Sat), then the config re-pin and pre-flight, then a free card. It will be the last arm to reach 1×.</li>
+</ul>
+<hr />
+</section>
+<section id="13--architecture-a8--dependency-curriculum-pilot40m-v6-curriculum-x-084" class="level2">
+<h2>13 · Architecture: A8 — dependency curriculum (<code>pilot40m-v6-curriculum</code>, X-084)</h2>
+<p><strong>Differs in the data order.</strong> Training moves through three phases: init + std → + mathlib → + FLT + NS-Euler. It advances when the union held-out loss changes by less than 0.75% relative over 3 reads, with phase caps of 4,969/24,846 and 49,692/124,230 steps.</p>
+<ul>
+<li><strong>Question.</strong> Does a dependency-ordered curriculum beat the full mixture at matched compute?</li>
+<li><strong>Params</strong> 47,744,513. Phase 2 advanced at step 53,000; ms/step rose 31% with the full mixture.</li>
+<li><strong>State.</strong> 1× ✅ drawn (8 parts) and verified. Epoch 90 <strong>stopped by the outage</strong>.</li>
+</ul>
+<hr />
+</section>
+<section id="14--experiments-of-the-campaign--index" class="level2">
+<h2>14 · Experiments of the campaign — index</h2>
+<table>
+<thead>
+<tr>
+<th>id</th>
+<th>what</th>
+<th>state (6 Nov)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>X-080</td>
+<td>A1 composition / bridge</td>
+<td>trained to 1×, drawn, verified; epoch 90 paused (outage)</td>
+</tr>
+<tr>
+<td>X-081</td>
+<td>A0 control</td>
+<td>same as X-080</td>
+</tr>
+<tr>
+<td>X-082</td>
+<td>A4 tree</td>
+<td>same as X-080</td>
+</tr>
+<tr>
+<td>X-083</td>
+<td>A6 dynamic vocabulary</td>
+<td>blocked on the DV view</td>
+</tr>
+<tr>
+<td>X-084</td>
+<td>A8 curriculum</td>
+<td>same as X-080</td>
+</tr>
+<tr>
+<td>X-085</td>
+<td>A5 matched AR</td>
+<td>training (ws-rtx4090)</td>
+</tr>
+<tr>
+<td>X-086</td>
+<td>A2 content-norm loss</td>
+<td>training (node1)</td>
+</tr>
+<tr>
+<td>X-087</td>
+<td>eval-only reads on A0 (deps_removed, length bins, pointer knobs)</td>
+<td>1× draws done and verified</td>
+</tr>
+<tr>
+<td>X-088</td>
+<td>A1b filler control</td>
+<td>not placed</td>
+</tr>
+<tr>
+<td>X-089</td>
+<td>A0's second seed (the only variance estimate)</td>
+<td>after the arms</td>
+</tr>
+<tr>
+<td>X-090</td>
+<td>Stage B probes on v5e checkpoints</td>
+<td>done</td>
+</tr>
+<tr>
+<td>X-091</td>
+<td>mention graph as an encoder bias</td>
+<td>CODE PARTIAL, unsigned</td>
+</tr>
+<tr>
+<td>X-092</td>
+<td>A6 entry-pointer escape (DV toy)</td>
+<td>CODE READY, CPU</td>
+</tr>
+<tr>
+<td>X-093</td>
+<td>GRPO commit policy on frozen tree diffusion</td>
+<td><strong>READ</strong>: prediction not met</td>
+</tr>
+<tr>
+<td>X-094</td>
+<td>competitor benchmark (Hammer, open provers)</td>
+<td>pilots done; main round pending</td>
+</tr>
+<tr>
+<td>X-095</td>
+<td>Claude arms via <code>claude -p</code></td>
+<td>CODE READY</td>
+</tr>
+<tr>
+<td>X-096</td>
+<td>full GRPO fine-tune of tree diffusion</td>
+<td><strong>READ</strong>: H2 (sharpening, narrowing)</td>
+</tr>
+<tr>
+<td>perf/draw-speed</td>
+<td>bf16 + step cap for [S50b] draws</td>
+<td><strong>measured</strong>: no pass@k cost, 3.5× faster</td>
+</tr>
+<tr>
+<td>[S50] / [S50b]</td>
+<td>the gen-1 reads at 1× / 3×</td>
+<td>unsigned; waiting on six arms</td>
+</tr>
+</tbody>
+</table>
+<hr />
+</section>
+<section id="15--experiment-the-s50--s50b-read-the-campaigns-decision" class="level2">
+<h2>15 · Experiment: the [S50] / [S50b] read (the campaign's decision)</h2>
+<p class="part"><span class="k">Question</span><span>Does each arm beat A0 on verified pass@32 on the mathlib complement?</span></p>
+<p><strong>Design</strong> (<code>doc/v6-gates-draft-2026-10-19.toml</code>, unsigned):</p>
+<ul>
+<li><strong>What is drawn.</strong> Mathlib draws 160 per target and the other slices 64, with the l1seq sampler at T 0.7, 512 steps. [S50b] adds bf16 and abort-after-256.</li>
+<li><strong>Decision rule.</strong> The paired target bootstrap's 95% CI must exclude 0, <strong>and</strong> |gain| ≥ 0.02. Holm correction runs over a1, a2, a4, a5, a6 and a8 vs a0.</li>
+<li><strong>Bridge.</strong> No arm is read unless A1 bridges to v5e within 0.02.</li>
+<li><strong>Controls.</strong> Gold acceptance ≥ 0.99 and corrupt acceptance 0, per view and slice. At most 1% of draws unverified.</li>
+</ul>
+<p><strong>How the 1× draws were made.</strong></p>
+<ul>
+<li>Draws ran on node1, ws-rtx4090 and up to 7 rented 4090s, split into parts and <strong>assembled byte-checked</strong>.</li>
+<li>Cross-card identity was measured: 1,280/1,280 records ×3, plus node1 against itself 959/959.</li>
+<li>Build identity: torch 2.10 = 2.11 on the whole A1 file, and the verifier gave identical verdicts.</li>
+</ul>
+<p><strong>State.</strong> Not scored. The read waits on A2, A5 and A6, the population <code>--final</code>, and the signature.</p>
+<hr />
+</section>
+<section id="16--experiment-x-093--grpo-commit-policy-on-frozen-tree-diffusion" class="level2">
+<h2>16 · Experiment: X-093 — GRPO commit policy on frozen tree diffusion</h2>
+<p class="part"><span class="k">Question</span><span>Can a small learned commit policy (~8k params, 200 GRPO steps) turn tree diffusion's large-k mass into pass@1, without changing the model's weights?</span></p>
+<p><strong>Result (owner's read, 31 Oct).</strong> pass@1 <strong>+0.009</strong> [+0.006, +0.013] against a predicted ≥ +0.05; pass@32 −0.022; pass@160 −0.030. Coverage was traded away, and the training pool gained ~6× the test gain.</p>
+<p class="part"><span class="k">What it adds</span><span>A policy that only re-orders commits doesn't convert coverage into pass@1. That motivated X-096.</span></p>
+<hr />
+</section>
+<section id="17--experiment-x-096--full-grpo-fine-tune-of-tree-diffusion" class="level2">
+<h2>17 · Experiment: X-096 — full GRPO fine-tune of tree diffusion</h2>
+<p><strong>Question (maintainer's H1).</strong> Does tree diffusion's steep pass@k slope convert into pass@1 under RL fine-tuning of the denoiser's own weights?</p>
+<p><strong>Design.</strong> GRPO on X-067's weights, using the sampler's exact per-step law. Prompts are 417 held-out rows. A coverage guard on dev pass@32 fired at step 100, so step 50 was evaluated.</p>
+<p><strong>Result (owner's read, 6 Nov).</strong> <strong>H2, sharpening with narrowing</strong>; H1 is not supported.</p>
+<ul>
+<li>pass@1 0.047 → 0.068, <strong>+0.021</strong> [+0.015, +0.028];</li>
+<li>pass@32 −0.017; pass@160 −0.026;</li>
+<li>conversion ratio 0.096 (X-093: 0.04);</li>
+<li>the gain sits in 1–7-token proofs (+0.164); 8+-token proofs don't move;</li>
+<li>the training pool gained 8× the test gain.</li>
+</ul>
+<p><strong>Next (maintainer's choice).</strong> KL-to-base, expert iteration (arm B, designed), or frontier-random rollouts.</p>
+<hr />
+</section>
+<section id="18--experiments-x-094--x-095--competitor-benchmark" class="level2">
+<h2>18 · Experiments: X-094 / X-095 — competitor benchmark</h2>
+<p class="part"><span class="k">Question</span><span>Where does SCMD stand against existing provers on the v5e and v6b test sets? The arms are a tactic floor, LeanHammer, open-weight provers (DeepSeek-Prover, Kimina, Goedel, …) and Claude models.</span></p>
+<p class="part status"><span class="k">Status</span><span></span></p>
+<ul>
+<li>Hammer groups 1–2 are done.</li>
+<li>The GPU pilots (r2) are done for all five open-weight arms.</li>
+<li>The Claude pilots ran on the default account (<code>claude -p</code>).</li>
+<li>The main round and Hammer groups 3–4 are waiting for a free node1. Designed and owned by the V6b specialist.</li>
+</ul>
+<hr />
+</section>
+<section id="19--experiment-perfdraw-speed--bf16-and-step-cap-for-s50b" class="level2">
+<h2>19 · Experiment: perf/draw-speed — bf16 and step cap for [S50b]</h2>
+<p class="part"><span class="k">Question</span><span>Can [S50b]'s draws use bf16 and stop rows still unfinished at step 256 without changing what is read?</span></p>
+<p><strong>Findings (bridge session, measured on node1 / ws-rtx4090).</strong></p>
+<table>
+<thead>
+<tr>
+<th>check</th>
+<th>result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>exact sampler fixes vs old code</td>
+<td>byte-identical, 1,280/1,280 (×2)</td>
+</tr>
+<tr>
+<td>step-256 cap</td>
+<td>exact censoring: kept rows identical; 26% of rows aborted; 1 of 317 solved targets lost</td>
+</tr>
+<tr>
+<td>bf16 − fp32, A1 1× (961 × 160)</td>
+<td>pass@1 −0.0002, pass@32 −0.0005 [−0.003, +0.002], pass@128 −0.001</td>
+</tr>
+<tr>
+<td>bf16 + cap − fp32, v5e <code>none</code> (bridge reference)</td>
+<td>pass@32 −0.0007 [−0.004, +0.003]; 338 vs 336 solved</td>
+</tr>
+<tr>
+<td>speed</td>
+<td>bf16 3.5× (measured); bf16 + cap ~5.5× [d]</td>
+</tr>
+</tbody>
+</table>
+<p>The bridge reference has been re-drawn under bf16 + cap (maintainer, 4 Nov), and verifier drift is 0 flips.</p>
+<hr />
+</section>
+<section id="20--experiments-x-087--x-088--x-089--x-090x-092" class="level2">
+<h2>20 · Experiments: X-087 / X-088 / X-089 / X-090–X-092</h2>
+<ul>
+<li><strong>X-087: eval-only reads on A0.</strong> deps_removed (are BASE premises used?), gold-length bins, the foundation stratum, and three pointer knobs (ptr_first, ptr_slots_min, ptr_temperature). All are drawn and verified. ptr_first's verify took 21 h: pointer-first sampling makes ~12× more degenerate repeated-dot proofs, and 6 hung Lean.</li>
+<li><strong>X-088: A1b filler control.</strong> Not placed.</li>
+<li><strong>X-089: A0's second seed.</strong> Runs after the arms; it is the generation's only seed-to-seed variance estimate.</li>
+<li><strong>X-090: Stage B.</strong> Training-free probes on v5e checkpoints. Done.</li>
+<li><strong>X-091: mention graph as an encoder bias.</strong> +132k params, with a graph-blind twin. CODE PARTIAL, unsigned.</li>
+<li><strong>X-092: A6's entry-pointer escape</strong> on the DV toy. CODE READY, CPU.</li>
+</ul>
+<hr />
+</section>
+<section id="21--timetable--every-gpu-27-oct--14-nov" class="level2">
+<h2>21 · Timetable — every GPU, 27 Oct → 14 Nov</h2>
+<div class="gantt-wrap"><style>
+.viz-root{color-scheme:light;--surface:#fcfcfb;--ink:#0b0b0b;--ink2:#52514e;--muted:#898781;--grid:#e1e0d9;
+ --axis:#c3c2b7;--gapfill:rgba(11,11,11,.04);--s0:#52514e;--s1:#2a78d6;--s2:#eb6834;--s3:#1baf7a;--s4:#eda100}
+@media (prefers-color-scheme:dark){:root:where(:not([data-theme="light"])) .viz-root{color-scheme:dark;
+ --surface:#1a1a19;--ink:#fff;--ink2:#c3c2b7;--muted:#898781;--grid:#2c2c2a;--axis:#383835;
+ --gapfill:rgba(255,255,255,.04);--s0:#c3c2b7;--s1:#3987e5;--s2:#d95926;--s3:#199e70;--s4:#c98500}}
+:root[data-theme="dark"] .viz-root{color-scheme:dark;--surface:#1a1a19;--ink:#fff;--ink2:#c3c2b7;--muted:#898781;
+ --grid:#2c2c2a;--axis:#383835;--gapfill:rgba(255,255,255,.04);--s0:#c3c2b7;--s1:#3987e5;--s2:#d95926;--s3:#199e70;--s4:#c98500}
+.viz-root{background:var(--surface);color:var(--ink);font:13px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;
+ border-radius:10px;padding:14px 16px;position:relative}
+.gantt{width:100%;height:auto;display:block}
+.gantt .grid{stroke:var(--grid);stroke-width:1} .gantt .lane{stroke:var(--grid);stroke-width:1}
+.gantt .day{fill:var(--ink2);font-size:12px;text-anchor:middle}
+.gantt .lane-label{fill:var(--ink);font-size:12.5px;font-weight:600}
+.gantt .lane-note{fill:var(--muted);font-size:10.5px}
+.gantt .now{stroke:var(--ink);stroke-width:2} .gantt .now-label{fill:var(--ink);font-size:11px;font-weight:600}
+.gantt .bar .hit{fill:transparent} .gantt .bar text{font-size:11.5px;font-weight:600;pointer-events:none}
+.gantt .s1.running .mark{fill:var(--s1)} .gantt .s1.running text{fill:#fff}.gantt .s1.committed .mark{fill:var(--s1);fill-opacity:.38} .gantt .s1.committed text{fill:var(--ink)}.gantt .s1.proposed .mark{fill:var(--s1);fill-opacity:.08;stroke:var(--s1);stroke-width:1.5}.gantt .s1.proposed text{fill:var(--ink)}.gantt .s1.done .mark{fill:var(--s1);fill-opacity:.62} .gantt .s1.done text{fill:#fff}.gantt .s2.running .mark{fill:var(--s2)} .gantt .s2.running text{fill:#fff}.gantt .s2.committed .mark{fill:var(--s2);fill-opacity:.38} .gantt .s2.committed text{fill:var(--ink)}.gantt .s2.proposed .mark{fill:var(--s2);fill-opacity:.08;stroke:var(--s2);stroke-width:1.5}.gantt .s2.proposed text{fill:var(--ink)}.gantt .s2.done .mark{fill:var(--s2);fill-opacity:.62} .gantt .s2.done text{fill:#fff}.gantt .s3.running .mark{fill:var(--s3)} .gantt .s3.running text{fill:#fff}.gantt .s3.committed .mark{fill:var(--s3);fill-opacity:.38} .gantt .s3.committed text{fill:var(--ink)}.gantt .s3.proposed .mark{fill:var(--s3);fill-opacity:.08;stroke:var(--s3);stroke-width:1.5}.gantt .s3.proposed text{fill:var(--ink)}.gantt .s3.done .mark{fill:var(--s3);fill-opacity:.62} .gantt .s3.done text{fill:#fff}.gantt .s4.running .mark{fill:var(--s4)} .gantt .s4.running text{fill:#fff}.gantt .s4.committed .mark{fill:var(--s4);fill-opacity:.38} .gantt .s4.committed text{fill:var(--ink)}.gantt .s4.proposed .mark{fill:var(--s4);fill-opacity:.08;stroke:var(--s4);stroke-width:1.5}.gantt .s4.proposed text{fill:var(--ink)}.gantt .s4.done .mark{fill:var(--s4);fill-opacity:.62} .gantt .s4.done text{fill:#fff}
+.gantt .bar:hover .mark,.gantt .bar:focus .mark{filter:brightness(1.12)}
+.gantt .gap rect{fill:var(--gapfill);stroke:var(--axis);stroke-width:1}
+.gantt .gap text{fill:var(--muted);font-size:11px;font-style:italic}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0 0 8px;color:var(--ink2);font-size:12px;align-items:center}
+.legend .sep{width:1px;height:14px;background:var(--axis)}
+.legend .sw{display:inline-block;width:18px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.legend .sw.s0.running{background:var(--s0)}.legend .sw.s1.running{background:var(--s1)}.legend .sw.s2.running{background:var(--s2)}.legend .sw.s3.running{background:var(--s3)}
+.legend .sw.s0.committed{background:var(--s0);opacity:.38}
+.legend .sw.s0.proposed{border:1.5px solid var(--s0)} .legend .sw.gapsw{border:1px solid var(--axis);background:var(--gapfill)}
+.tip{position:fixed;pointer-events:none;max-width:420px;background:var(--surface);color:var(--ink);border:1px solid var(--axis);
+ border-radius:6px;padding:8px 10px;font-size:12px;line-height:1.4;box-shadow:0 4px 18px rgba(0,0,0,.25);display:none;z-index:9}
+.tableview{margin-top:10px;color:var(--ink2)} .tableview summary{cursor:pointer;font-size:12px}
+.tableview table{border-collapse:collapse;width:100%;font-size:11.5px;margin-top:6px;font-variant-numeric:tabular-nums}
+.tableview th,.tableview td{border-bottom:1px solid var(--grid);padding:4px 6px;text-align:left;vertical-align:top;color:var(--ink)}
+.tableview th{color:var(--ink2);font-weight:600}
+</style><div class="viz-root"><div class="gtitle"><b>Fleet schedule — Tue 27 00:00Z to Sat 14 00:00Z</b> <span style="color:var(--muted)">· planned Fri 06 13:00Z · source <code>plan/SCHEDULE.toml</code></span></div><div class="legend"><span><i class="sw s1 running"></i>v6 gen-1 training (A0, A1, A4, A8; then A2, A5)</span><span><i class="sw s2 running"></i>[S50] 1x read draws + controls (and the [S50b] bridge reference)</span><span><i class="sw s3 running"></i>Side experiments on v5e checkpoints (Stage B, X-093, X-094, flat variants, X-096, perf/draw-speed)</span><span><i class="sw s4 running"></i>Host down (outage / reboot)</span><span class="sep"></span><span><i class="sw s0 running"></i>running</span><span><i class="sw s0 committed"></i>committed — starts by itself</span><span><i class="sw s0 proposed"></i>proposed — needs your OK</span><span><i class="sw gapsw"></i>unfilled</span></div><svg class="gantt" viewBox="0 0 1240 388" role="img" aria-label="Fleet schedule, 7 GPUs, Tue 27 00:00Z to Sat 14 00:00Z"><line class="grid" x1="236.0" y1="44" x2="236.0" y2="374"/><text class="day" x="263.4" y="36">Tue 27 Oct</text><line class="grid" x1="290.9" y1="44" x2="290.9" y2="374"/><text class="day" x="318.3" y="36">Wed 28 Oct</text><line class="grid" x1="345.8" y1="44" x2="345.8" y2="374"/><text class="day" x="373.2" y="36">Thu 29 Oct</text><line class="grid" x1="400.7" y1="44" x2="400.7" y2="374"/><text class="day" x="428.1" y="36">Fri 30 Oct</text><line class="grid" x1="455.6" y1="44" x2="455.6" y2="374"/><text class="day" x="483.0" y="36">Sat 31 Oct</text><line class="grid" x1="510.4" y1="44" x2="510.4" y2="374"/><text class="day" x="537.9" y="36">Sun 01 Nov</text><line class="grid" x1="565.3" y1="44" x2="565.3" y2="374"/><text class="day" x="592.8" y="36">Mon 02 Nov</text><line class="grid" x1="620.2" y1="44" x2="620.2" y2="374"/><text class="day" x="647.7" y="36">Tue 03 Nov</text><line class="grid" x1="675.1" y1="44" x2="675.1" y2="374"/><text class="day" x="702.6" y="36">Wed 04 Nov</text><line class="grid" x1="730.0" y1="44" x2="730.0" y2="374"/><text class="day" x="757.4" y="36">Thu 05 Nov</text><line class="grid" x1="784.9" y1="44" x2="784.9" y2="374"/><text class="day" x="812.3" y="36">Fri 06 Nov</text><line class="grid" x1="839.8" y1="44" x2="839.8" y2="374"/><text class="day" x="867.2" y="36">Sat 07 Nov</text><line class="grid" x1="894.7" y1="44" x2="894.7" y2="374"/><text class="day" x="922.1" y="36">Sun 08 Nov</text><line class="grid" x1="949.6" y1="44" x2="949.6" y2="374"/><text class="day" x="977.0" y="36">Mon 09 Nov</text><line class="grid" x1="1004.4" y1="44" x2="1004.4" y2="374"/><text class="day" x="1031.9" y="36">Tue 10 Nov</text><line class="grid" x1="1059.3" y1="44" x2="1059.3" y2="374"/><text class="day" x="1086.8" y="36">Wed 11 Nov</text><line class="grid" x1="1114.2" y1="44" x2="1114.2" y2="374"/><text class="day" x="1141.7" y="36">Thu 12 Nov</text><line class="grid" x1="1169.1" y1="44" x2="1169.1" y2="374"/><text class="day" x="1196.6" y="36">Fri 13 Nov</text><line class="grid" x1="1224.0" y1="44" x2="1224.0" y2="374"/><line class="lane" x1="0" y1="98.0" x2="1240" y2="98.0"/><text class="lane-label" x="8" y="73.0">node1 · RTX 4090</text><text class="lane-note" x="8" y="87.0">reads, side experiments, then A2</text><line class="lane" x1="0" y1="144.0" x2="1240" y2="144.0"/><text class="lane-label" x="8" y="119.0">ws-rtx4090 · RTX 4090</text><text class="lane-note" x="8" y="133.0">flat-variant draws, read parts, then A5</text><line class="lane" x1="0" y1="190.0" x2="1240" y2="190.0"/><text class="lane-label" x="8" y="165.0">top · 5080 GPU0</text><text class="lane-note" x="8" y="179.0">A0 (none)</text><line class="lane" x1="0" y1="236.0" x2="1240" y2="236.0"/><text class="lane-label" x="8" y="211.0">top · 5080 GPU1</text><text class="lane-note" x="8" y="225.0">A1 (bridge)</text><line class="lane" x1="0" y1="282.0" x2="1240" y2="282.0"/><text class="lane-label" x="8" y="257.0">third · 5080 GPU0</text><text class="lane-note" x="8" y="271.0">A8 (curriculum)</text><line class="lane" x1="0" y1="328.0" x2="1240" y2="328.0"/><text class="lane-label" x="8" y="303.0">third · 5080 GPU1</text><text class="lane-note" x="8" y="317.0">A4 (tree)</text><line class="lane" x1="0" y1="374.0" x2="1240" y2="374.0"/><text class="lane-label" x="8" y="349.0">rented 4090s (Vast, up to 7)</text><text class="lane-note" x="8" y="363.0">1x read draws, split by part</text><g class="gap" data-tip="UNFILLED Fri 06 13:00Z → end of horizon — A0 trunk-rest to epoch 90 resumes when top is back (~5 days left at 1.17 s/step), then its 3x read"><rect x="815.6" y="154.0" width="407.4" height="26" rx="4"/><text x="822.6" y="171.0">unfilled — needs a decision</text></g><g class="gap" data-tip="UNFILLED Fri 06 13:00Z → end of horizon — A1 trunk-rest to epoch 90 resumes when top is back (~3 days left), then its 3x read"><rect x="815.6" y="200.0" width="407.4" height="26" rx="4"/><text x="822.6" y="217.0">unfilled — needs a decision</text></g><g class="gap" data-tip="UNFILLED Fri 06 13:00Z → end of horizon — A8 trunk-rest resumes when third is back (~7 days left), then its 3x read"><rect x="815.6" y="246.0" width="407.4" height="26" rx="4"/><text x="822.6" y="263.0">unfilled — needs a decision</text></g><g class="gap" data-tip="UNFILLED Fri 06 13:00Z → end of horizon — A4 trunk-rest resumes when third is back (~6 days left), then its 3x read"><rect x="815.6" y="292.0" width="407.4" height="26" rx="4"/><text x="822.6" y="309.0">unfilled — needs a decision</text></g><g class="gap" data-tip="UNFILLED Wed 04 13:00Z → end of horizon — no rentals (maintainer, 2026-11-05: use what we have)"><rect x="705.8" y="338.0" width="517.2" height="26" rx="4"/><text x="712.8" y="355.0">unfilled — needs a decision</text></g><g class="bar s3 done" data-tip="Stage B probes (X-090) + vb2 re-run (X-090) · Side experiments on v5e checkpoints (Stage B, X-093, X-094, flat variants, X-096, perf/draw-speed) · DONE · Tue 27 01:41Z → Fri 30 09:49Z (3.3 d) · Stage B probes (X-090) + vb2 re-run · basis: orchestrator logs" tabindex="0"><rect class="hit" x="239.8" y="56.0" width="183.3" height="38"/><rect class="mark" x="240.8" y="62.0" width="181.3" height="26" rx="4"/><text x="247.8" y="79.0">Stage B probes (X-090) …</text></g><g class="bar s3 done" data-tip="X-093 run1 (GRPO commit policy on frozen tree diffusion) (X-093) · Side experiments on v5e checkpoints (Stage B, X-093, X-094, flat variants, X-096, perf/draw-speed) · DONE · Fri 30 09:49Z → Sat 31 09:45Z (23.9 h) · X-093 run1 (GRPO commit policy on frozen tree diffusion) · basis: measured" tabindex="0"><rect class="hit" x="423.1" y="56.0" width="54.7" height="38"/><rect class="mark" x="424.1" y="62.0" width="52.7" height="26" rx="4"/></g><g class="bar s3 done" data-tip="X-094 GPU pilots r2 (competitor benchmark) (X-094) · Side experiments on v5e checkpoints (Stage B, X-093, X-094, flat variants, X-096, perf/draw-speed) · DONE · Sat 31 09:45Z → Sat 31 15:38Z (5.9 h) · X-094 GPU pilots r2 (competitor benchmark) · basis: measured" tabindex="0"><rect class="hit" x="477.9" y="56.0" width="13.5" height="38"/><rect class="mark" x="478.9" y="62.0" width="11.5" height="26" rx="4"/></g><g class="bar s2 done" data-tip="A1 1x draws at torch 2.10 (became the build-term measurement) (X-080) · [S50] 1x read draws + controls (and the [S50b] bridge reference) · DONE · Sat 31 15:38Z → Sun 01 23:27Z (31.8 h) · A1 1x draws at torch 2.10 (became the build-term measurement) · basis: measured" tabindex="0"><rect class="hit" x="491.3" y="56.0" width="72.8" height="38"/><rect class="mark" x="492.3" y="62.0" width="70.8" height="26" rx="4"/><text x="499.3" y="79.0">A1 1x d…</text></g><g class="bar s2 done" data-tip="A1 1x headline at torch 2.11 (prefix + 849-target tail), assembled (X-080) · [S50] 1x read draws + controls (and the [S50b] bridge reference) · DONE · Mon 02 01:02Z → Tue 03 09:08Z (32.1 h) · A1 1x headline at torch 2.11 (prefix + 849-target tail), assembled · basis: measured" tabindex="0"><rect class="hit" x="567.7" y="56.0" width="73.4" height="38"/><rect class="mark" x="568.7" y="62.0" width="71.4" height="26" rx="4"/><text x="575.7" y="79.0">A1 1x h…</text></g><g class="bar s3 done" data-tip="perf/draw-speed: identity + throughput, then bf16 control (perf) · Side experiments on v5e checkpoints (Stage B, X-093, X-094, flat variants, X-096, perf/draw-speed) · DONE · Tue 03 09:10Z → Tue 03 19:25Z (10.2 h) · perf/draw-speed: identity + throughput, then bf16 control · basis: measured" tabindex="0"><rect class="hit" x="641.2" y="56.0" width="23.4" height="38"/><rect class="mark" x="642.2" y="62.0" width="21.4" height="26" rx="4"/></g><g class="bar s3 done" data-tip="X-096 run1: full GRPO fine-tune of tree diffusion (guard fired at step 100) + eval (X-096) · Side experiments on v5e checkpoints (Stage B, X-093, X-094, flat variants, X-096, perf/draw-speed) · DONE · Wed 04 09:17Z → Thu 05 22:40Z (37.4 h) · X-096 run1: full GRPO fine-tune of tree diffusion (guard fired at step 100) + eval · basis: measured" tabindex="0"><rect class="hit" x="696.3" y="56.0" width="85.5" height="38"/><rect class="mark" x="697.3" y="62.0" width="83.5" height="26" rx="4"/><text x="704.3" y="79.0">X-096 run…</text></g><g class="bar s1 running" data-tip="A2 (contentnorm): pre-flight, trunk -&gt; 1x (~Mon 9 07:30Z) -&gt; epoch 90 (A2) · v6 gen-1 training (A0, A1, A4, A8; then A2, A5) · RUNNING · Fri 06 12:17Z → Fri 13 00:00Z (6.5 d) · A2 (contentnorm): pre-flight, trunk -&gt; 1x (~Mon 9 07:30Z) -&gt; epoch 90 · basis: measured 956.5 ms/step (pre-flight) [d]" tabindex="0"><rect class="hit" x="813.0" y="56.0" width="356.1" height="38"/><rect class="mark" x="814.0" y="62.0" width="354.1" height="26" rx="4"/><text x="821.0" y="79.0">A2 (contentnorm): pre-flight, trunk -&gt; 1x (~Mon …</text></g><g class="bar s3 done" data-tip="flat-variant e100 draws: X-074, X-071, X-072 (2 seeds each) (X-071/2/4) · Side experiments on v5e checkpoints (Stage B, X-093, X-094, flat variants, X-096, perf/draw-speed) · DONE · Thu 29 03:21Z → Wed 04 00:33Z (5.9 d) · flat-variant e100 draws: X-074, X-071, X-072 (2 seeds each) · basis: measured" tabindex="0"><rect class="hit" x="353.4" y="102.0" width="322.9" height="38"/><rect class="mark" x="354.4" y="108.0" width="320.9" height="26" rx="4"/><text x="361.4" y="125.0">flat-variant e100 draws: X-074, X-071, X-07…</text></g><g class="bar s2 done" data-tip="A8 part 8 + A0 ptr_temperature (1x read) (X-084) · [S50] 1x read draws + controls (and the [S50b] bridge reference) · DONE · Wed 04 00:40Z → Wed 04 14:30Z (13.8 h) · A8 part 8 + A0 ptr_temperature (1x read) · basis: measured" tabindex="0"><rect class="hit" x="676.6" y="102.0" width="31.6" height="38"/><rect class="mark" x="677.6" y="108.0" width="29.6" height="26" rx="4"/></g><g class="bar s2 done" data-tip="[S50b] bridge reference re-draw (bf16 + cap) (S50b) · [S50] 1x read draws + controls (and the [S50b] bridge reference) · DONE · Wed 04 21:35Z → Thu 05 01:36Z (4.0 h) · [S50b] bridge reference re-draw (bf16 + cap) · basis: measured" tabindex="0"><rect class="hit" x="724.5" y="102.0" width="9.2" height="38"/><rect class="mark" x="725.5" y="108.0" width="7.2" height="26" rx="4"/></g><g class="bar s1 running" data-tip="A5 (ar40m-v6): pre-flight, trunk -&gt; 1x (~Sun 8 01:40Z) -&gt; epoch 90 (A5) · v6 gen-1 training (A0, A1, A4, A8; then A2, A5) · RUNNING · Thu 05 09:23Z → Fri 13 12:00Z (8.1 d) · A5 (ar40m-v6): pre-flight, trunk -&gt; 1x (~Sun 8 01:40Z) -&gt; epoch 90 · basis: measured 914.9 ms/step (pre-flight) [d]" tabindex="0"><rect class="hit" x="751.5" y="102.0" width="445.1" height="38"/><rect class="mark" x="752.5" y="108.0" width="443.1" height="26" rx="4"/><text x="759.5" y="125.0">A5 (ar40m-v6): pre-flight, trunk -&gt; 1x (~Sun 8 01:40Z) -&gt; ep…</text></g><g class="bar s1 done" data-tip="A0 trunk -&gt; 1x (31 Oct) -&gt; trunk-rest (stopped by the outage at ~41% of epoch 90) (A0) · v6 gen-1 training (A0, A1, A4, A8; then A2, A5) · DONE · Wed 28 15:00Z → Tue 03 21:00Z (6.2 d) · A0 trunk -&gt; 1x (31 Oct) -&gt; trunk-rest (stopped by the outage at ~41% of epoch 90) · basis: launch log; stop time unknown (last seen 3 Nov 09:34Z, unreachable 4 Nov 17:47Z)" tabindex="0"><rect class="hit" x="325.2" y="148.0" width="343.1" height="38"/><rect class="mark" x="326.2" y="154.0" width="341.1" height="26" rx="4"/><text x="333.2" y="171.0">A0 trunk -&gt; 1x (31 Oct) -&gt; trunk-rest (stopped…</text></g><g class="bar s1 done" data-tip="A1 trunk -&gt; 1x (31 Oct) -&gt; trunk-rest (stopped by the outage) (A1) · v6 gen-1 training (A0, A1, A4, A8; then A2, A5) · DONE · Wed 28 15:00Z → Tue 03 21:00Z (6.2 d) · A1 trunk -&gt; 1x (31 Oct) -&gt; trunk-rest (stopped by the outage) · basis: launch log; stop time unknown" tabindex="0"><rect class="hit" x="325.2" y="194.0" width="343.1" height="38"/><rect class="mark" x="326.2" y="200.0" width="341.1" height="26" rx="4"/><text x="333.2" y="217.0">A1 trunk -&gt; 1x (31 Oct) -&gt; trunk-rest (stopped…</text></g><g class="bar s1 done" data-tip="A8 trunk -&gt; 1x (2 Nov) -&gt; trunk-rest (stopped by the outage) (A8) · v6 gen-1 training (A0, A1, A4, A8; then A2, A5) · DONE · Fri 30 01:15Z → Tue 03 21:00Z (4.8 d) · A8 trunk -&gt; 1x (2 Nov) -&gt; trunk-rest (stopped by the outage) · basis: launch log; reboot 31 Oct 13:25Z -&gt; 1 Nov 00:38Z" tabindex="0"><rect class="hit" x="403.5" y="240.0" width="264.7" height="38"/><rect class="mark" x="404.5" y="246.0" width="262.7" height="26" rx="4"/><text x="411.5" y="263.0">A8 trunk -&gt; 1x (2 Nov) -&gt; trunk-re…</text></g><g class="bar s1 done" data-tip="A4 trunk -&gt; 1x (2 Nov) -&gt; trunk-rest (stopped by the outage) (A4) · v6 gen-1 training (A0, A1, A4, A8; then A2, A5) · DONE · Fri 30 01:15Z → Tue 03 21:00Z (4.8 d) · A4 trunk -&gt; 1x (2 Nov) -&gt; trunk-rest (stopped by the outage) · basis: launch log" tabindex="0"><rect class="hit" x="403.5" y="286.0" width="264.7" height="38"/><rect class="mark" x="404.5" y="292.0" width="262.7" height="26" rx="4"/><text x="411.5" y="309.0">A4 trunk -&gt; 1x (2 Nov) -&gt; trunk-re…</text></g><g class="bar s4 done" data-tip="third rebooted (no shutdown record) (-) · Host down (outage / reboot) · DONE · Sat 31 13:25Z → Sun 01 00:38Z (11.2 h) · third rebooted (no shutdown record) · basis: measured" tabindex="0"><rect class="hit" x="486.2" y="240.0" width="25.7" height="38"/><rect class="mark" x="487.2" y="246.0" width="23.7" height="26" rx="4"/></g><g class="bar s4 done" data-tip="third rebooted (-) · Host down (outage / reboot) · DONE · Sat 31 13:25Z → Sun 01 00:38Z (11.2 h) · third rebooted · basis: measured" tabindex="0"><rect class="hit" x="486.2" y="286.0" width="25.7" height="38"/><rect class="mark" x="487.2" y="292.0" width="23.7" height="26" rx="4"/></g><g class="bar s4 running" data-tip="top + third unreachable (no route to host) (-) · Host down (outage / reboot) · RUNNING · Tue 03 21:00Z → Fri 06 13:00Z (2.7 d) · top + third unreachable (no route to host) · basis: unreachable since at least 4 Nov 17:47Z" tabindex="0"><rect class="hit" x="668.2" y="148.0" width="146.4" height="38"/><rect class="mark" x="669.2" y="154.0" width="144.4" height="26" rx="4"/><text x="676.2" y="171.0">top + third unreac…</text></g><g class="bar s4 running" data-tip="unreachable (-) · Host down (outage / reboot) · RUNNING · Tue 03 21:00Z → Fri 06 13:00Z (2.7 d) · unreachable · basis: unreachable since at least 4 Nov 17:47Z" tabindex="0"><rect class="hit" x="668.2" y="194.0" width="146.4" height="38"/><rect class="mark" x="669.2" y="200.0" width="144.4" height="26" rx="4"/><text x="676.2" y="217.0">unreachable</text></g><g class="bar s4 running" data-tip="unreachable (-) · Host down (outage / reboot) · RUNNING · Tue 03 21:00Z → Fri 06 13:00Z (2.7 d) · unreachable · basis: unreachable since at least 4 Nov 17:47Z" tabindex="0"><rect class="hit" x="668.2" y="240.0" width="146.4" height="38"/><rect class="mark" x="669.2" y="246.0" width="144.4" height="26" rx="4"/><text x="676.2" y="263.0">unreachable</text></g><g class="bar s4 running" data-tip="unreachable (-) · Host down (outage / reboot) · RUNNING · Tue 03 21:00Z → Fri 06 13:00Z (2.7 d) · unreachable · basis: unreachable since at least 4 Nov 17:47Z" tabindex="0"><rect class="hit" x="668.2" y="286.0" width="146.4" height="38"/><rect class="mark" x="669.2" y="292.0" width="144.4" height="26" rx="4"/><text x="676.2" y="309.0">unreachable</text></g><g class="bar s2 done" data-tip="1x read draws: A0 (split 8 ways), A1, A4 + A8 (split 8 ways) (S50) · [S50] 1x read draws + controls (and the [S50b] bridge reference) · DONE · Sun 01 18:56Z → Wed 04 13:00Z (2.8 d) · 1x read draws: A0 (split 8 ways), A1, A4 + A8 (split 8 ways) · basis: measured; credit ran out as the last part finished" tabindex="0"><rect class="hit" x="553.7" y="332.0" width="151.1" height="38"/><rect class="mark" x="554.7" y="338.0" width="149.1" height="26" rx="4"/><text x="561.7" y="355.0">1x read draws: A0 …</text></g><line class="now" x1="814.6" y1="22" x2="814.6" y2="374"/><text class="now-label" x="818.6" y="22">now 13:00Z</text></svg><details class="tableview"><summary>Table view — every block, with the basis of its times</summary><table><thead><tr><th>card</th><th>job</th><th>experiment</th><th>state</th><th>start (UTC)</th><th>end (UTC)</th><th>length</th><th>basis</th></tr></thead><tbody><tr><td>node1 · RTX 4090</td><td>Stage B probes (X-090) + vb2 re-run</td><td>X-090</td><td>done</td><td>Tue 27 01:41Z</td><td>Fri 30 09:49Z</td><td>3.3 d</td><td>orchestrator logs</td></tr><tr><td>node1 · RTX 4090</td><td>X-093 run1 (GRPO commit policy on frozen tree diffusion)</td><td>X-093</td><td>done</td><td>Fri 30 09:49Z</td><td>Sat 31 09:45Z</td><td>23.9 h</td><td>measured</td></tr><tr><td>node1 · RTX 4090</td><td>X-094 GPU pilots r2 (competitor benchmark)</td><td>X-094</td><td>done</td><td>Sat 31 09:45Z</td><td>Sat 31 15:38Z</td><td>5.9 h</td><td>measured</td></tr><tr><td>node1 · RTX 4090</td><td>A1 1x draws at torch 2.10 (became the build-term measurement)</td><td>X-080</td><td>done</td><td>Sat 31 15:38Z</td><td>Sun 01 23:27Z</td><td>31.8 h</td><td>measured</td></tr><tr><td>node1 · RTX 4090</td><td>A1 1x headline at torch 2.11 (prefix + 849-target tail), assembled</td><td>X-080</td><td>done</td><td>Mon 02 01:02Z</td><td>Tue 03 09:08Z</td><td>32.1 h</td><td>measured</td></tr><tr><td>node1 · RTX 4090</td><td>perf/draw-speed: identity + throughput, then bf16 control</td><td>perf</td><td>done</td><td>Tue 03 09:10Z</td><td>Tue 03 19:25Z</td><td>10.2 h</td><td>measured</td></tr><tr><td>node1 · RTX 4090</td><td>X-096 run1: full GRPO fine-tune of tree diffusion (guard fired at step 100) + eval</td><td>X-096</td><td>done</td><td>Wed 04 09:17Z</td><td>Thu 05 22:40Z</td><td>37.4 h</td><td>measured</td></tr><tr><td>node1 · RTX 4090</td><td>A2 (contentnorm): pre-flight, trunk -&gt; 1x (~Mon 9 07:30Z) -&gt; epoch 90</td><td>A2</td><td>running</td><td>Fri 06 12:17Z</td><td>Fri 13 00:00Z</td><td>6.5 d</td><td>measured 956.5 ms/step (pre-flight) [d]</td></tr><tr><td>ws-rtx4090 · RTX 4090</td><td>flat-variant e100 draws: X-074, X-071, X-072 (2 seeds each)</td><td>X-071/2/4</td><td>done</td><td>Thu 29 03:21Z</td><td>Wed 04 00:33Z</td><td>5.9 d</td><td>measured</td></tr><tr><td>ws-rtx4090 · RTX 4090</td><td>A8 part 8 + A0 ptr_temperature (1x read)</td><td>X-084</td><td>done</td><td>Wed 04 00:40Z</td><td>Wed 04 14:30Z</td><td>13.8 h</td><td>measured</td></tr><tr><td>ws-rtx4090 · RTX 4090</td><td>[S50b] bridge reference re-draw (bf16 + cap)</td><td>S50b</td><td>done</td><td>Wed 04 21:35Z</td><td>Thu 05 01:36Z</td><td>4.0 h</td><td>measured</td></tr><tr><td>ws-rtx4090 · RTX 4090</td><td>A5 (ar40m-v6): pre-flight, trunk -&gt; 1x (~Sun 8 01:40Z) -&gt; epoch 90</td><td>A5</td><td>running</td><td>Thu 05 09:23Z</td><td>Fri 13 12:00Z</td><td>8.1 d</td><td>measured 914.9 ms/step (pre-flight) [d]</td></tr><tr><td>top · 5080 GPU0</td><td>A0 trunk -&gt; 1x (31 Oct) -&gt; trunk-rest (stopped by the outage at ~41% of epoch 90)</td><td>A0</td><td>done</td><td>Wed 28 15:00Z</td><td>Tue 03 21:00Z</td><td>6.2 d</td><td>launch log; stop time unknown (last seen 3 Nov 09:34Z, unreachable 4 Nov 17:47Z)</td></tr><tr><td>top · 5080 GPU0</td><td>top + third unreachable (no route to host)</td><td>-</td><td>running</td><td>Tue 03 21:00Z</td><td>Fri 06 13:00Z</td><td>2.7 d</td><td>unreachable since at least 4 Nov 17:47Z</td></tr><tr><td>top · 5080 GPU1</td><td>A1 trunk -&gt; 1x (31 Oct) -&gt; trunk-rest (stopped by the outage)</td><td>A1</td><td>done</td><td>Wed 28 15:00Z</td><td>Tue 03 21:00Z</td><td>6.2 d</td><td>launch log; stop time unknown</td></tr><tr><td>top · 5080 GPU1</td><td>unreachable</td><td>-</td><td>running</td><td>Tue 03 21:00Z</td><td>Fri 06 13:00Z</td><td>2.7 d</td><td>unreachable since at least 4 Nov 17:47Z</td></tr><tr><td>third · 5080 GPU0</td><td>A8 trunk -&gt; 1x (2 Nov) -&gt; trunk-rest (stopped by the outage)</td><td>A8</td><td>done</td><td>Fri 30 01:15Z</td><td>Tue 03 21:00Z</td><td>4.8 d</td><td>launch log; reboot 31 Oct 13:25Z -&gt; 1 Nov 00:38Z</td></tr><tr><td>third · 5080 GPU0</td><td>third rebooted (no shutdown record)</td><td>-</td><td>done</td><td>Sat 31 13:25Z</td><td>Sun 01 00:38Z</td><td>11.2 h</td><td>measured</td></tr><tr><td>third · 5080 GPU0</td><td>unreachable</td><td>-</td><td>running</td><td>Tue 03 21:00Z</td><td>Fri 06 13:00Z</td><td>2.7 d</td><td>unreachable since at least 4 Nov 17:47Z</td></tr><tr><td>third · 5080 GPU1</td><td>A4 trunk -&gt; 1x (2 Nov) -&gt; trunk-rest (stopped by the outage)</td><td>A4</td><td>done</td><td>Fri 30 01:15Z</td><td>Tue 03 21:00Z</td><td>4.8 d</td><td>launch log</td></tr><tr><td>third · 5080 GPU1</td><td>third rebooted</td><td>-</td><td>done</td><td>Sat 31 13:25Z</td><td>Sun 01 00:38Z</td><td>11.2 h</td><td>measured</td></tr><tr><td>third · 5080 GPU1</td><td>unreachable</td><td>-</td><td>running</td><td>Tue 03 21:00Z</td><td>Fri 06 13:00Z</td><td>2.7 d</td><td>unreachable since at least 4 Nov 17:47Z</td></tr><tr><td>rented 4090s (Vast, up to 7)</td><td>1x read draws: A0 (split 8 ways), A1, A4 + A8 (split 8 ways)</td><td>S50</td><td>done</td><td>Sun 01 18:56Z</td><td>Wed 04 13:00Z</td><td>2.8 d</td><td>measured; credit ran out as the last part finished</td></tr><tr><td>top · 5080 GPU0</td><td colspan="3"><em>unfilled</em></td><td>Fri 06 13:00Z</td><td>horizon</td><td>—</td><td>A0 trunk-rest to epoch 90 resumes when top is back (~5 days left at 1.17 s/step), then its 3x read</td></tr><tr><td>top · 5080 GPU1</td><td colspan="3"><em>unfilled</em></td><td>Fri 06 13:00Z</td><td>horizon</td><td>—</td><td>A1 trunk-rest to epoch 90 resumes when top is back (~3 days left), then its 3x read</td></tr><tr><td>third · 5080 GPU0</td><td colspan="3"><em>unfilled</em></td><td>Fri 06 13:00Z</td><td>horizon</td><td>—</td><td>A8 trunk-rest resumes when third is back (~7 days left), then its 3x read</td></tr><tr><td>third · 5080 GPU1</td><td colspan="3"><em>unfilled</em></td><td>Fri 06 13:00Z</td><td>horizon</td><td>—</td><td>A4 trunk-rest resumes when third is back (~6 days left), then its 3x read</td></tr><tr><td>rented 4090s (Vast, up to 7)</td><td colspan="3"><em>unfilled</em></td><td>Wed 04 13:00Z</td><td>horizon</td><td>—</td><td>no rentals (maintainer, 2026-11-05: use what we have)</td></tr></tbody></table></details><script>
+(()=>{const tip=document.createElement('div');tip.className='tip';document.currentScript.parentElement.appendChild(tip);
+document.querySelectorAll('.gantt [data-tip]').forEach(g=>{
+ const show=e=>{tip.innerHTML=g.dataset.tip.split(' · ').map((p,i)=>i==0?'<b>'+p+'</b>':p).join('<br>');tip.style.display='block';
+  const r=e.clientX!==undefined?{x:e.clientX,y:e.clientY}:g.getBoundingClientRect();
+  tip.style.left=Math.min((r.x||r.left)+14,innerWidth-440)+'px';tip.style.top=((r.y||r.top)+14)+'px'};
+ g.addEventListener('mousemove',show);g.addEventListener('focus',show);
+ ['mouseleave','blur'].forEach(ev=>g.addEventListener(ev,()=>tip.style.display='none'));});})();
+</script></div></div>
+
+<p><strong>Reading it.</strong></p>
+<ul>
+<li><strong>Faded bars</strong> are history.</li>
+<li><strong>Solid bars</strong> are running now.</li>
+<li><strong>Grey</strong> means nothing is placed, with the reason on hover.</li>
+<li><strong>Gold</strong> marks host outages: third's reboot (31 Oct), then <strong>top + third unreachable since ~3–4 Nov</strong>. All four gen-1 trainings have been stopped since then.</li>
+<li><strong>Rented 4090s</strong> (Vast, up to 7 at once) carried most of the 1× read draws, 1–4 Nov.</li>
+<li><strong>No rentals since 5 Nov</strong> (maintainer: "use what we have").</li>
+</ul>
+<hr />
+</section>
+<section id="22--passk-results" class="level2">
+<h2>22 · pass@k results</h2>
+<p><strong>v6 ([S50] / [S50b]): not read.</strong> No v6 arm-versus-control figure exists yet. The tables below are the campaign's side results, on the v5e 881-target test complement, quoted from each owner's read.</p>
+<p><strong>Representation × order (v5e, epoch 100, 2-seed mean; the 2×2 table is WP-M's K7/K8 read; the k-curve values are the orchestrator's post-hoc reduction of the verified verdicts).</strong></p>
+<table>
+<thead>
+<tr>
+<th>arm</th>
+<th>pass@1</th>
+<th>pass@32</th>
+<th>pass@128</th>
+<th>pass@159</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>flat diffusion (X-066)</td>
+<td>0.142</td>
+<td>0.231</td>
+<td>0.262</td>
+<td>0.267</td>
+</tr>
+<tr>
+<td>tree diffusion (X-067)</td>
+<td>0.048</td>
+<td>0.199</td>
+<td>0.258</td>
+<td>0.268</td>
+</tr>
+<tr>
+<td>tree AR (X-068)</td>
+<td>0.222</td>
+<td>0.300</td>
+<td>0.325</td>
+<td>0.329</td>
+</tr>
+<tr>
+<td>flat AR (X-074)</td>
+<td>0.203</td>
+<td><strong>0.284</strong> (+0.053 vs X-066)</td>
+<td>0.314</td>
+<td>0.318</td>
+</tr>
+<tr>
+<td>flat block-AR (X-071)</td>
+<td>0.122</td>
+<td>0.189 (−0.041)</td>
+<td>0.219</td>
+<td>0.223</td>
+</tr>
+<tr>
+<td>flat tactic-span (X-072)</td>
+<td>0.121</td>
+<td>≈0.201 (−0.030)</td>
+<td>0.237</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p><strong>RL on tree diffusion (vs X-067 tree, seed 1, 881 × 160).</strong></p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>pass@1</th>
+<th>pass@32</th>
+<th>pass@160</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>X-093 commit policy</td>
+<td>+0.009</td>
+<td>−0.022</td>
+<td>−0.030</td>
+</tr>
+<tr>
+<td>X-096 full fine-tune (step 50)</td>
+<td>0.068 (<strong>+0.021</strong>)</td>
+<td>0.180 (−0.017)</td>
+<td>0.242 (−0.026)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Draw-precision controls (Δ vs fp32).</strong> A1 1×: pass@32 −0.0005. v5e <code>none</code> + cap: pass@32 −0.0007. Both are indistinguishable from 0.</p>
+</section>
+</section>
+</div></body></html>
