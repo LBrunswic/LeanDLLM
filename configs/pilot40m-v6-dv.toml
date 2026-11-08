@@ -16,7 +16,9 @@
 #   * the objective is `DvObjective` (R14's coupled draw over the joint columns) at A0's two P17 knobs
 #     (`eos_terminator`, `pad_weight = 0.1`), selected by the tier.
 #
-# PLACEHOLDERS THAT REFUSE. `data.view_id` until A6's view is built (`check_view_id`); `data.n_examples`
+# PINNED 2026-11-08 (the [data] table below says from what). What this paragraph described as placeholders —
+# kept as the record of why they were refused — moved together, in one commit, as it prescribed:
+# PLACEHOLDERS THAT REFUSED. `data.view_id` until A6's view was built (`check_view_id`); `data.n_examples`
 # is A0's inherited figure — the v6b view's 529,986 since the v6b re-pin (WP-P7, 2026-10-26) — and is
 # refused against A6's trainable count at launch (A6's build refuses more rows than A0's: the sidecar's
 # `aux_used_before_decl`, and the allocator's per-load refusals are counted at training, not at build);
@@ -29,7 +31,7 @@
 # same commit (`tests/unit/test_train_v6_configs.py` holds every v6 trunk to its own count;
 # `test_train_v6_dv_configs.py` the inheritance). The in-loop eval inherits A0's pinned quotas (235 / 171
 # / 65 / 247 / 282), refused at design time if one exceeds A6's own evaluated pool. No host admits the
-# tier (placement is the orchestrator's).
+# tier yet (placement is the orchestrator's).
 include = "pilot40m-v6.toml"
 
 [run]
@@ -38,4 +40,19 @@ model_tier = "pilot_v6_dv"
 
 [data]
 shard = "corpus_v6_ml_view_dv"
-view_id = "placeholder:the-a6-dv-view-is-not-built-yet"
+# PINNED 2026-11-08 to A6's BUILT v6b view (dv_pipeline.sh from the frozen b538775: build-encode 2026-11-07
+# 10:01Z, /data/scmd/scratch/v6/dv-v6b/v6b-ml-cst2k-dv-encode, which <shard_root>/corpus_v6_ml_view_dv links):
+# every number below is derived, not typed — `scmd.train.run.shard_identity` against that view refused the
+# inherited 529,986 with "yields 534139 trainable examples (the view ships 560342; ... holds out 26203)", and
+# refused A0's split sha against A6's own splits.json (A0's design-A document restricted to A6's rows);
+# `epoch_schedule(534139, 64)` gives spe 8,346, E1 30, E3 90, c1 2: the 1x read 250,380 (epoch 30), branched
+# from 233,688, trunk 751,140, the epoch-16 stop clause at 133,536.
+view_id = "a47c185b2d18eb54ef5c9093b8d9d8329558589187a7ad67d142b1b73c9c06ad"
+n_examples = 534139
+splits_sha256 = "781d85095c07033f8b44399de2649fdee0ee3d7a9d5e718e27680c3723e8b44d"
+
+[optim]
+schedule_total_steps = 751140
+
+[ckpt]
+every_steps = 8346

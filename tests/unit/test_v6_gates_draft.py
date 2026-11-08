@@ -29,6 +29,18 @@ STAGES = ("S50", "S50b")
 READ_KEYS = {"title", "thresholds.epochs", "thresholds.checkpoint_epochs"}
 
 
+def _arm_schedule(arm: str):
+    """R19's schedule of `arm`'s own config (its tier's file, or A0's base for a PENDING tier, as
+    `_checkpoint_record_json` builds the record): `epoch_schedule` over that config's `data.n_examples`."""
+    from scmd.train.loop import epoch_schedule
+    from scmd.train.run import RunSpec
+
+    tiers = _config_tiers()
+    name = tiers.get(_tier_of(arm), "pilot40m-v6.toml")
+    spec = RunSpec.load(REPO / "configs" / name, ["seed=1"])
+    return epoch_schedule(spec.n_examples, spec.micro_batch * spec.accum_steps)
+
+
 def _a0_schedule():
     """R19's schedule of A0's base config (`configs/pilot40m-v6.toml`): `epoch_schedule` over its OWN
     `data.n_examples` at its micro x accum, so a re-pin of the view moves every step read here with
@@ -749,9 +761,11 @@ def test_both_reads_score_complete_from_records_the_real_checkpoint_logic_builds
     campaign read `runs_complete` 0 of 4."""
     import json
 
-    s = _a0_schedule()
     t1, t3 = draft["S50"]["thresholds"], draft["S50b"]["thresholds"]
     for arm in SOLVED:
+        # each arm's OWN R19 schedule: A6 trains on its own view (534,139 rows since its 2026-11-08 pin), so its
+        # 1x/3x steps are not A0's — the reads are matched by EPOCH (30, 90), never by step
+        s = _arm_schedule(arm)
         r1, r3 = _checkpoint_record(arm, "1x"), _checkpoint_record(arm, "3x")
         assert (r1["step"], r1["epochs_completed"], r1["run_epochs"]) == (s.read_1x, t1["epochs"], t1["epochs"]), arm
         assert (r3["step"], r3["epochs_completed"], r3["run_epochs"]) == (s.read_3x, t3["epochs"], t3["epochs"]), arm

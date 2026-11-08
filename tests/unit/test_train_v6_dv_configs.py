@@ -20,6 +20,11 @@ PAIRS = (("pilot40m-v6-dv", "pilot40m-v6-none", "pilot_v6_dv"), ("micro-v6-dv", 
 #: not the config, so it all rides on the one `run.model_tier` key. No config key carries an init
 #: (`test_the_a6_tier_is_the_dv_tier_at_the_views_capacity` asserts both halves).
 A6_DIFF = ["data.shard", "data.view_id", "run.model_tier", "run.tier"]
+#: the PILOT rung's view is BUILT and pinned (2026-11-08): it also differs in the four pins that view's OWN count
+#: and split derive (R19: `epoch_schedule(534139, 64)`; WPM-069's split sha). The micro rung's view is not built.
+PINNED = {"pilot40m-v6-dv"}
+A6_DIFF_PINNED = sorted(A6_DIFF + ["ckpt.every_steps", "data.n_examples", "data.splits_sha256",
+                                   "optim.schedule_total_steps"])
 
 
 def _spec(name: str) -> R.RunSpec:
@@ -39,7 +44,7 @@ def _flat(d, pre=""):
 @pytest.mark.parametrize("a6, a0, tier", PAIRS)
 def test_a6_differs_from_a0_in_the_model_tier_the_shard_and_the_view_only(a6, a0, tier):
     x, y = _flat(_spec(a0).resolved), _flat(_spec(a6).resolved)
-    assert sorted(k for k in set(x) | set(y) if x.get(k) != y.get(k)) == A6_DIFF
+    assert sorted(k for k in set(x) | set(y) if x.get(k) != y.get(k)) == (A6_DIFF_PINNED if a6 in PINNED else A6_DIFF)
     s = _spec(a6)
     assert (s.model_tier, s.shard) == (tier, "corpus_v6_ml_view_dv")
     assert s.tokenizer == "cst2k", "the A6 tokenizer is the VIEW's artifact (cst2k_v6dv), under the same key"
@@ -79,7 +84,13 @@ def test_a6_inherits_its_a0_rungs_v6b_pins_and_schedule_until_its_own_view_is_bu
     `n_examples` (with its schedule, `test_train_v6_configs.py`) and `splits_sha256` together."""
     from scmd.train.loop import epoch_schedule
     s, r = _spec(a6), _spec(a0)
-    assert (s.n_examples, s.splits_sha256, s.eval_spec) == (r.n_examples, r.splits_sha256, r.eval_spec)
+    if a6 in PINNED:
+        # BUILT (2026-11-08): its own count and split, the in-loop table still A0's (refused at design time if a
+        # quota exceeds A6's own pool), and R19's trunk re-derived at its own count, below
+        assert s.eval_spec == r.eval_spec and (s.n_examples, s.splits_sha256) != (r.n_examples, r.splits_sha256)
+        assert (s.n_examples, s.splits_sha256[:16]) == (534139, "781d85095c07033f")
+    else:
+        assert (s.n_examples, s.splits_sha256, s.eval_spec) == (r.n_examples, r.splits_sha256, r.eval_spec)
     assert s.splits_sha256 and len(s.splits_sha256) == 64
     if s.schedule_shape == "wsd":                        # the pilot trunk (micro-v6 is a one-epoch rung)
         e = epoch_schedule(s.n_examples, s.micro_batch * s.accum_steps)
@@ -90,6 +101,13 @@ def test_a6_inherits_its_a0_rungs_v6b_pins_and_schedule_until_its_own_view_is_bu
 def test_the_a6_view_id_placeholder_refuses(a6):
     from scmd.train.v5e import V5eError, check_view_id
     s = _spec(a6)
+    if a6 in PINNED:
+        # the built view's id (2026-11-08): it matches that view and refuses any other
+        assert s.view_id == "a47c185b2d18eb54ef5c9093b8d9d8329558589187a7ad67d142b1b73c9c06ad"
+        check_view_id(s.view_id, {"view": {"view_id": s.view_id}}, shard=s.shard)
+        with pytest.raises(V5eError):
+            check_view_id(s.view_id, {"view": {"view_id": "a" * 64}}, shard=s.shard)
+        return
     assert s.view_id == "placeholder:the-a6-dv-view-is-not-built-yet"
     with pytest.raises(V5eError, match="is not a view_id"):
         check_view_id(s.view_id, {"view": {"view_id": "a" * 64}}, shard=s.shard)

@@ -51,12 +51,24 @@ every_steps = {S.spe}
 """
 
 
+def _r19_of(include: str) -> str:
+    """R19's schedule overlay for the INCLUDED config's own `data.n_examples` (A6 trains on its own view since
+    its 2026-11-08 pin, 534,139 rows; every other arm is A0's count, so this is `R19` for them)."""
+    from scmd.train.loop import epoch_schedule
+    from scmd.train.run import RunSpec
+
+    spec = RunSpec.load(REPO / "configs" / include, ["seed=1"])
+    e = epoch_schedule(spec.n_examples, spec.micro_batch * spec.accum_steps)
+    return (f"\n[run]\nepochs = {e.e3}\n[optim]\nschedule_total_steps = {e.read_3x}\n"
+            f"decay_frac = {e.decay_frac!r}\n[ckpt]\nevery_steps = {e.spe}\n")
+
+
 def _cfg(tmp_path: Path, name: str, include: str, extra: str = "") -> Path:
     """The committed arm config + R19's schedule, and `extra` on top of that (a third file, so a table
     `extra` names is never declared twice in one TOML file)."""
     tmp_path.mkdir(parents=True, exist_ok=True)
     r19 = tmp_path / f"{name}-r19.toml"
-    r19.write_text(f'include = "{REPO / "configs" / include}"\n{R19}', "utf-8")
+    r19.write_text(f'include = "{REPO / "configs" / include}"\n{_r19_of(include)}', "utf-8")
     if not extra:
         return r19
     p = tmp_path / f"{name}.toml"
