@@ -1980,6 +1980,19 @@ def s43f_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any], *,
                           f" Every arm is UNREAD."), passed))
         valid["bridge"] = passed
 
+    # the maintainer's ruling of 2026-11-09 (A) (`scmd.eval.known_refusals`): a target an arm's VIEW cannot
+    # hold is scored as a FAILURE (`v5e_cli.load_job` gives it the job's n draws, none accepted) and STATED
+    # here, beside the slice's rows — never dropped from the arm's population
+    for (a, s), j in sorted(headline.items()):
+        kr = (j.manifest or {}).get("known_refusals")
+        if kr:
+            n_kr = len(j.per_target.get(kr["keys"][0], [])) if kr.get("keys") else 0
+            rows.append(_row(f"eval.s43f_known_refusals.{a}.seed{s}", list(kr["keys"]), None, "report-only",
+                             f"[m] {len(kr['keys'])} target(s) of slice {kr.get('slice')!r} that arm {a}'s view "
+                             f"{str(kr.get('view_id'))[:16]} cannot hold ({kr.get('record')}, sha "
+                             f"{str(kr.get('record_sha256'))[:16]}), scored as FAILURES — {n_kr} draws each, none "
+                             f"accepted — under the maintainer's ruling of 2026-11-09: {kr.get('ruling')}"))
+
     tables: dict[tuple[str, int], dict[str, float]] = {}
     for (a, s), j in sorted(headline.items()):
         if not comp or any(len(j.per_target.get(t, [])) <= K_HEADLINE for t in comp):

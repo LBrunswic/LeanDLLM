@@ -1,0 +1,25 @@
+{
+ "format": "scmd-known-refusals/1",
+ "arm_tier": "pilot40m-v6-dv",
+ "view_id": "a47c185b2d18eb54ef5c9093b8d9d8329558589187a7ad67d142b1b73c9c06ad",
+ "view": "v6b-ml-cst2k-dv-encode (/data/scmd/scratch/v6/dv-v6b/v6b-ml-cst2k-dv-encode)",
+ "population_fixture": "tests/fixtures/eval_populations_v6.json",
+ "population_fixture_sha256": "ac03ae786eb8518be7d01343896a886dd853b6db935c000b65a23bf98a4f8ad5",
+ "ruling": {
+  "date": "2026-11-09",
+  "by": "the maintainer, relayed by the orchestrator [b86975] (~09:30Z)",
+  "question": "How is A6 read on 4 held-out targets its tokenizer cannot encode? (A) score them as FAILURES for A6, stated beside each slice's row; (B) read A6 against A0 on the targets both hold; (C) refit A6's tokenizer under another word rule",
+  "answer": "(A): score them as FAILURES for A6, stated beside each slice's row. No population change, no rebuild."
+ },
+ "evidence": ["/data/scmd/scratch/v6/dv-v6b/population_check.json", "/data/scmd/scratch/v6/science/a6-view/why_missing2.json"],
+ "slices": {
+  "init": [
+   {"key": "List.getElem_take", "const_id": 456367, "refusal": "tokenizer:undeclared_word", "word": "xs", "class": "named_arg"},
+   {"key": "Std.IsLinearOrder.of_lt", "const_id": 1577308, "refusal": "tokenizer:undeclared_word", "word": "le_antisymm", "class": "label"}
+  ],
+  "std": [
+   {"key": "Array.toArray_iterFromIdxM", "const_id": 61544, "refusal": "tokenizer:undeclared_word", "word": "xs", "class": "named_arg"},
+   {"key": "Std.Iter.toList_intermediateZip_of_finite", "const_id": 1578027, "refusal": "tokenizer:undeclared_word", "word": "yield", "class": "label"}
+  ]
+ }
+}

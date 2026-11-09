@@ -1170,3 +1170,46 @@ def test_switching_the_decision_stratum_to_8plus_moves_only_the_decision_rows(tm
     assert moved and all(any(d in k for d in decision) for k in moved), moved
     assert "30 8+-token complement targets" in b["eval.s50_single_gain.a4"][1]
     assert b["eval.s50_single_verdict.a4"][0] == a["eval.s50_single_verdict.a4"][0] == "better"
+
+
+def test_a_known_refused_target_is_scored_as_a6_failures_and_stated_beside_the_slice(tmp_path, monkeypatch):
+    """The maintainer's ruling of 2026-11-09 (A) (`scmd.eval.known_refusals`), end to end: a6's job does not
+    draw one population key (its view cannot hold it), the job says so, the committed-record stand-in backs the
+    stamp, and the scorer counts that target as a6's MISS — its paired gain falls by exactly that target, never
+    re-normalised — and states the key in `eval.s50_known_refusals.a6.seed1`, report-only."""
+    import json
+
+    from scmd.eval import known_refusals as KR
+    win = {"a6": 4, "a8": 4}
+    argv0, names = _draft_campaign(tmp_path / "base", solved=win)
+    rc0, rows0 = _score(argv0, tmp_path / "base" / "o")
+    g0 = rows0["eval.s50_paired_gain.a6.seed1"]["measured"]
+    d = tmp_path / "kr"
+    argv, _ = _draft_campaign(d, solved=win)
+    job = next((d / "c" / "draws" / "a6").rglob("manifest.json")).parent
+    man = json.loads((job / "manifest.json").read_text())
+    recs = [json.loads(x) for x in (job / "draws.jsonl").read_text().splitlines() if x.strip()]
+    # a target the headline READS (not ambient-floor-closed) that a6 solves, from the unmodified run's per-target file
+    per0 = [json.loads(x) for x in (tmp_path / "base" / "o" / "per_target.jsonl").read_text().splitlines() if x.strip()]
+    solved_by_a6 = next(o["target"] for o in per0 if not o["floor"] and o["a6.seed1.e30"][1] > 0)
+    (job / "draws.jsonl").write_text("".join(json.dumps(r) + "\n" for r in recs if r["target"] != solved_by_a6))
+    side = job / "draws.jsonl.sha256"
+    if side.exists():
+        import hashlib
+        side.write_text(hashlib.sha256((job / "draws.jsonl").read_bytes()).hexdigest() + "  draws.jsonl\n")
+    rec = {"format": KR.FORMAT, "view_id": man["view_id"], "ruling": {"answer": "(A): score them as FAILURES"},
+           "slices": {"mathlib": [{"key": solved_by_a6, "refusal": "tokenizer:undeclared_word"}]}}
+    (tmp_path / "rec.json").write_text(json.dumps(rec))
+    monkeypatch.setattr(KR, "REPO", tmp_path)
+    monkeypatch.setattr(KR, "RECORDS", ("rec.json",))
+    _keys, prov = KR.for_view(man["view_id"], "mathlib")
+    man["known_refusals"] = prov
+    n_per = sum(1 for r in recs if r["target"] == solved_by_a6)       # a real manifest records draw.n
+    man.setdefault("draw", {})["n"] = man.get("draw", {}).get("n") or n_per
+    (job / "manifest.json").write_text(json.dumps(man))
+    rc, rows = _score(argv, d / "o")
+    kr = rows["eval.s50_known_refusals.a6.seed1"]
+    assert kr["measured"] == [solved_by_a6] and "FAILURES" in kr["source"] and "none accepted" in kr["source"]
+    g = rows["eval.s50_paired_gain.a6.seed1"]["measured"]
+    assert g < g0, "the refused target counts as a6's miss: its gain falls"
+    assert "eval.s50_known_refusals.a0.seed1" not in rows, "only the arm whose view cannot hold it"

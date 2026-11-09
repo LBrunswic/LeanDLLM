@@ -190,6 +190,17 @@ def _carry_by_name(entry: Mapping[str, Any], shard: Any, *, population: str = ""
     dup = Counter(nm)
     index = {(n if dup[n] == 1 else f"{n}@{consts[c]['module']}"): c for c, n in zip(cids, nm)}
     side = json.loads((Path(shard.dir) / "splits.json").read_text("utf-8"))["assignment_by_id"]
+    # the maintainer's ruling of 2026-11-09 (A) (`scmd.eval.known_refusals`): a key the committed record
+    # lists for THIS view and slice is excused from being a row — and only if it is NOT one (a stale record
+    # refuses); every other missing key still refuses
+    from scmd.eval import known_refusals as KR
+    known, _prov = KR.for_view(man["view_id"], sl)
+    stale = [k for k in known if k in index]
+    if stale:
+        raise SystemExit(f"--population {population} ({sl}): {len(stale)} key(s) the known-refusal record "
+                         f"lists for view {man['view_id'][:16]} ARE rows of it, e.g. {stale[:3]}: the record "
+                         "is stale (config/measurements/)")
+    names = [k for k in names if k not in set(known)]
     missing = [k for k in names if k not in index]
     if missing:
         raise SystemExit(f"--population {population} ({sl}): {len(missing)} keys are not rows of this A6 "
@@ -222,6 +233,13 @@ def _keys(args: argparse.Namespace, src: Any) -> tuple[list[str], dict[str, Any]
             info["population_carried_from"] = carried
             if dv:
                 info["population_carry_rule"] = DV_CARRY_RULE
+        # the ruling of 2026-11-09 (A): keys this VIEW cannot hold are not drawn, and the job says so —
+        # `load_job` scores each as `n` draws, none accepted (`scmd.eval.known_refusals`)
+        from scmd.eval import known_refusals as KR
+        known, prov = KR.for_view(str(src.shard.manifest["view"]["view_id"]), pkey)
+        if known:
+            keys = [k for k in keys if k not in set(known)]
+            info["known_refusals"] = prov
     elif args.dev_n:
         d = P.draw_population(src.shard.dir, n=int(args.dev_n), seed=int(args.dev_seed))
         keys = list(d["test1000"]["names"])
@@ -1521,6 +1539,25 @@ def load_job(job_dir: Path, verdicts: dict, *, manifest: dict | None = None) -> 
         per, _cnt = join(draws, verdicts)
     except ScoreError as exc:
         raise SystemExit(f"{man_p.parent}: {exc}") from exc
+    kr = man.get("known_refusals")
+    if kr:
+        # the ruling of 2026-11-09 (A): each key the job did not draw because its VIEW cannot hold it is
+        # scored as `n` draws, none accepted — and only a key the COMMITTED record lists for this view and
+        # slice (a stamp the record does not back is refused, never trusted)
+        from scmd.eval import known_refusals as KR
+        want, prov = KR.for_view(str(man.get("view_id")), str(kr.get("slice")))
+        if not prov or want != list(kr.get("keys") or []) or prov["record_sha256"] != kr.get("record_sha256"):
+            raise SystemExit(f"{man_p.parent}: the job's known_refusals {kr.get('keys')} are not the committed "
+                             f"record's for view {str(man.get('view_id'))[:16]} / {kr.get('slice')!r} "
+                             f"({want}): re-draw, or restore the record")
+        drawn = sorted(set(want) & set(per))
+        if drawn:
+            raise SystemExit(f"{man_p.parent}: known-refused key(s) {drawn} were drawn")
+        n = int((man.get("draw") or {}).get("n") or 0)
+        if n <= 0:
+            raise SystemExit(f"{man_p.parent}: known_refusals with no draw n to score them over")
+        for k in want:
+            per[k] = [KR.VERDICT] * n
     ck = man.get("checkpoint") or {}
     seed = man.get("seed")
     # the code-tree scorer's fields (`Job`): defaulted when a manifest predates them, and read by
