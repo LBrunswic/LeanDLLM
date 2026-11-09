@@ -33,7 +33,7 @@ proposed. **Grey** = unfilled, reason on hover. Faded = past.
 | ~~D1 — pause A2 at 1× to draw its read~~ **RULED 9 Nov: keep training**; the read goes to the first free card | — | — | — |
 | ~~D2 — A6's 4 refused init/std keys~~ **RULED 9 Nov: (A) failures for A6**, stated beside each slice | — | — | — |
 | **D3 — the remote site** (ws-rtx4090, top, third): power or network restored on site | 5 cards | — | physical access |
-| **D4 — what node1 takes after A2's epoch 90** (Sat 14): A6's trunk (starts its 1× clock, ~2.9 days) or A2's 1× read draws (≥2 days) | node1 · Sat 14 → | either holds node1 2–3 days | an ordering of arms on the only card; only matters if the site is still down |
+| **D4 — what node1 takes after A2's epoch 90** (Sat 14): A6's trunk (starts its 1× clock, ~2.9 days) or A2's 1× read draws (**queues ready**: d6cafa0 on v6/gen1b, 32.7 card-h design estimate + 13.5 CPU-h verify) | node1 · Sat 14 → | A6 ~2.9 days; A2 draws ~1.4 days | an ordering of arms on the only card; only matters if the site is still down |
 | Owed from before: the [S50] signature and population `--final`; a successor to X-096 if wanted | — | — | design calls |
 
 **Recommendation:** D4 — A6's trunk first if the site is still down on Sat 14, because it is the longest
@@ -47,6 +47,7 @@ pole (no training yet), and A2's draws can follow on any card.
   (`xs`, `le_antisymm`, `yield`) under the pre-registered word floor — as designed. **Ruled (A).**
 - **A2 reached its 1× checkpoint**: trunk ok 00:28Z, cooldown branch ok 04:49Z, trunk resumed to epoch 90.
 - **D1 ruled: keep training.**
+- **Ruling (A) implemented** by the V6b specialist (91f5bce draw/score side, dd00678 population check, record `config/measurements/a6_population_refusals.json`); A6's population check re-run: rc 0. New integration branch **v6/gen1b** (64651f4) carries every arm's config for the second-wave draws and the [S50] re-score; **A2's 1× draw + verify queues emitted** (d6cafa0). All unpushed.
 - No reboot on node1 (up 22 days).
 
 ## 4 · What is not claimed
