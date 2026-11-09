@@ -151,7 +151,8 @@ def test_the_thresholds_are_the_decks_and_nothing_else_moved(draft, stage):
 #: is the brief's, the file does not exist yet. EMPTY THIS when they land — the test below fails as
 #: soon as a listed tier's config exists, naming the entry to remove.
 PENDING_TIERS: dict[str, tuple[str, str]] = {
-    "pilot40m-v6-contentnorm": ("a2", "WP-P2: configs/pilot40m-v6-contentnorm.toml, written by its tool after R8's ratio"),
+    # WP-P2's `pilot40m-v6-contentnorm` (a2) LANDED with configs/pilot40m-v6-contentnorm.toml, written from R8's
+    # measurement (2026-11-06) and is gone
     # WP-P3's `pilot40m-v6-tree` (a4) LANDED with configs/pilot40m-v6-tree.toml (2026-10-25) and is gone
 }
 
@@ -185,7 +186,8 @@ def test_arms_by_tier_keys_are_real_tiers(draft, stage):
     assert {real[k]: tiers[k] for k in real} == {
         "a0": "pilot40m-v6-none.toml", "a1": "pilot40m-v6-a1.toml", "a1b": "pilot40m-v6-a1b.toml",
         "a5": "ar40m-v6.toml", "a6": "pilot40m-v6-dv.toml", "a8": "pilot40m-v6-curriculum.toml",
-        "a4": "pilot40m-v6-tree.toml"}                   # WP-P3 (2026-10-25): A4's config landed
+        "a4": "pilot40m-v6-tree.toml",                   # WP-P3 (2026-10-25): A4's config landed
+        "a2": "pilot40m-v6-contentnorm.toml"}            # WP-P2 (2026-11-06): A2's, written from R8's record
     assert {abt[k] for k in PENDING_TIERS if k in abt} == {v[0] for v in PENDING_TIERS.values()}
     assert "a4" in t["tree_arms"] and set(t["tree_arms"]) <= set(t["arms"])
 

@@ -36,7 +36,6 @@ PENDING = {
     "micro-v6-dv": "A6's micro rung: the same unbuilt view",
     "micro-v6": "the CPU smoke rung (tools/smoke/v6_micro.py); no GPU placement is planned for it",
     "micro-v6-a4": "A4's micro rung: tools/smoke/v6_micro.py --arm a4 writes it (micro_v6_tree, CPU smoke; no committed config)",
-    "pilot40m-v6-contentnorm": "A2 (X-086): its config is written from R8's measurement on A0's trunk",
     "pilot40m-v6-mgraph": "V-C3a (X-091, WP-S2): CPU-smoked; its GPU pre-flight and host admission are the "
                           "orchestrator's, after the pre-registration is signed",
     "pilot40m-v6-mgraph-attend": "V-C3a's graph-blind twin (X-091): placed with the arm",
@@ -46,6 +45,9 @@ PENDING = {
 }
 #: The committed v6 pre-flight queue this package placed (WP-P2 item 6).
 PREFLIGHTS = ROOT / "plan" / "queue" / "2026-10-27-node1-v6-preflights.toml"
+#: node1's later single-arm pre-flights, one per arm placed after 2026-10-27 (A2, 2026-11-06). A queue that
+#: has run is never re-emitted to add a tier, so node1's admitted set is covered by the UNION of these.
+NODE1_PREFLIGHTS = sorted({PREFLIGHTS, *(ROOT / "plan" / "queue").glob("*-node1-v6-*-preflight.toml")})
 
 
 def v6_tiers() -> dict[str, str]:
@@ -126,13 +128,16 @@ def test_the_committed_preflight_queue_is_the_kits_output():
     spec = importlib.util.spec_from_file_location("_kit_placement", ROOT / "tools" / "v6_arm_queue.py")
     kit = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(kit)
-    q = Q.load_queue(PREFLIGHTS)
-    assert q.schema == 2 and q.host_id == "node1" and q.cuda_visible_devices == "0" and not q.warnings
-    assert len({j.cwd for j in q.jobs}) == 1
-    for j in q.jobs:
-        inner = list(j.argv[j.argv.index("--") + 1:])
-        assert not j.needs_gpu and j.expected_minutes and j.timeout_s >= Q.TIMEOUT_FACTOR * j.expected_minutes * 60
-        assert inner[inner.index("--stop-at-step") + 1] == str(kit.PREFLIGHT_STEPS)
-        sets = [inner[i + 1] for i, a in enumerate(inner) if a == "--set"]
-        assert set(kit.PREFLIGHT_SETS) <= set(sets) and "--resume" not in inner
-    assert _preflight_tiers(q) == _admitted()["node1"]
+    covered: set[str] = set()
+    for path in NODE1_PREFLIGHTS:
+        q = Q.load_queue(path)
+        assert q.schema == 2 and q.host_id == "node1" and q.cuda_visible_devices == "0" and not q.warnings, path
+        assert len({j.cwd for j in q.jobs}) == 1, path
+        for j in q.jobs:
+            inner = list(j.argv[j.argv.index("--") + 1:])
+            assert not j.needs_gpu and j.expected_minutes and j.timeout_s >= Q.TIMEOUT_FACTOR * j.expected_minutes * 60
+            assert inner[inner.index("--stop-at-step") + 1] == str(kit.PREFLIGHT_STEPS)
+            sets = [inner[i + 1] for i, a in enumerate(inner) if a == "--set"]
+            assert set(kit.PREFLIGHT_SETS) <= set(sets) and "--resume" not in inner
+        covered |= _preflight_tiers(q)
+    assert covered == _admitted()["node1"]

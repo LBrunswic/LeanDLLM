@@ -1,0 +1,25 @@
+# X-086, arm A2 — `pad_norm = "content"` on A0 (`doc/v6beta-arms-2026-10-19.md` r4; ruling R8).
+# WRITTEN by `tools/measure/pad_norm_content.py --write-config`, never by hand: to change it,
+# re-measure and re-write. A0 (`pilot40m-v6-none.toml`, included) with the loss denominator over
+# content and pointer positions only, and the gradient clip rescaled so it bites where A0's does:
+#     clip_norm = a2_clip_norm_base  1.0  ([S50.thresholds], doc/v6-gates-draft-2026-10-19.toml)
+#               x median D_base / D_content  4.9291125112599214  (train.a2_clip_ratio_median)
+#               = 4.9291125112599214
+# Measured on run pilot40m-v6-none-s1 step 132512 (epoch 15) on node1:
+# 32 sampled steps at 8 x 8, pad_weight 0.1, seed 20261019.
+# The ratio reads the labels and the noise draw, not the weights (the tool's docstring).
+# The record is committed beside this file, byte for byte:
+# a2-record: config/measurements/a2_clip_ratio.json sha256=330871818194c56441c9da9b3743c6647fa6a8d638c3835440cd45f5292976ba run=pilot40m-v6-none-s1 step=132512
+# The resolved diff against A0 is exactly objective.pad_norm, optim.clip_norm, run.tier
+# (`check_contentnorm_config`, `tests/unit/test_measure_pad_norm_content.py`).
+
+include = "pilot40m-v6-none.toml"
+
+[run]
+tier = "pilot40m-v6-contentnorm"
+
+[objective]
+pad_norm = "content"
+
+[optim]
+clip_norm = 4.9291125112599214

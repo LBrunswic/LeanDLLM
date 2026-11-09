@@ -1,0 +1,286 @@
+{
+ "run": "pilot40m-v6-none-s1",
+ "step": 132512,
+ "epoch": 15,
+ "config": "configs/pilot40m-v6-none.toml",
+ "host": "node1",
+ "micro": 8,
+ "accum": 8,
+ "clip_norm": 1.0,
+ "seed": 20261019,
+ "wall_s": 127.6,
+ "clip_norm_rescaled_by_median_ratio": 4.9291125112599214,
+ "pad_weight": 0.1,
+ "n_steps": 32,
+ "n_steps_zero_content": 0,
+ "tail_only_micro": 0,
+ "median_ratio_d_base_over_d_content": 4.9291125112599214,
+ "median_grad_norm_preclip": {
+  "base": 0.17712740148879047,
+  "content": 0.8683441134789804
+ },
+ "per_step": [
+  {
+   "d_base": 22824.41665315628,
+   "d_content": 4812.411758780479,
+   "n_micro": 8,
+   "ratio": 4.742822891559938,
+   "grad_norm_preclip_base": 0.18417053251998003,
+   "grad_norm_preclip_content": 0.8734882175865453
+  },
+  {
+   "d_base": 16165.503787279129,
+   "d_content": 3025.219156384468,
+   "n_micro": 8,
+   "ratio": 5.343581060288874,
+   "grad_norm_preclip_base": 0.17039207250755242,
+   "grad_norm_preclip_content": 0.9105038514747257
+  },
+  {
+   "d_base": 13487.664785027504,
+   "d_content": 2803.8655487298965,
+   "n_micro": 8,
+   "ratio": 4.8103821494355135,
+   "grad_norm_preclip_base": 0.22277714491833098,
+   "grad_norm_preclip_content": 1.0716432012173478
+  },
+  {
+   "d_base": 15628.663425326347,
+   "d_content": 3272.063338279724,
+   "n_micro": 8,
+   "ratio": 4.776393917100353,
+   "grad_norm_preclip_base": 0.1941709926528784,
+   "grad_norm_preclip_content": 0.9274371481845457
+  },
+  {
+   "d_base": 21575.737412929535,
+   "d_content": 4502.154312849045,
+   "n_micro": 8,
+   "ratio": 4.792314059816404,
+   "grad_norm_preclip_base": 0.17690092395654633,
+   "grad_norm_preclip_content": 0.8477647850714694
+  },
+  {
+   "d_base": 13303.30597448349,
+   "d_content": 3174.0741314888,
+   "n_micro": 8,
+   "ratio": 4.191239846135406,
+   "grad_norm_preclip_base": 0.18002135325885654,
+   "grad_norm_preclip_content": 0.7545126689337375
+  },
+  {
+   "d_base": 17797.50963497162,
+   "d_content": 3526.682621359825,
+   "n_micro": 8,
+   "ratio": 5.046529995973729,
+   "grad_norm_preclip_base": 0.17739272998253566,
+   "grad_norm_preclip_content": 0.8952177329245344
+  },
+  {
+   "d_base": 18698.355354070663,
+   "d_content": 4640.545214891434,
+   "n_micro": 8,
+   "ratio": 4.029344503328606,
+   "grad_norm_preclip_base": 0.18685531436059802,
+   "grad_norm_preclip_content": 0.7529044338366144
+  },
+  {
+   "d_base": 18404.30211186409,
+   "d_content": 3676.4162155389786,
+   "n_micro": 8,
+   "ratio": 5.00604421068411,
+   "grad_norm_preclip_base": 0.16515360662779094,
+   "grad_norm_preclip_content": 0.8267662563326538
+  },
+  {
+   "d_base": 19568.414401054382,
+   "d_content": 3641.463724255562,
+   "n_micro": 8,
+   "ratio": 5.373777108010276,
+   "grad_norm_preclip_base": 0.1366687253182438,
+   "grad_norm_preclip_content": 0.7344272674961231
+  },
+  {
+   "d_base": 14594.338996171951,
+   "d_content": 4079.417618393898,
+   "n_micro": 8,
+   "ratio": 3.577554533854729,
+   "grad_norm_preclip_base": 0.2307549819706679,
+   "grad_norm_preclip_content": 0.8255385319587293
+  },
+  {
+   "d_base": 20707.193021178246,
+   "d_content": 4229.073386669159,
+   "n_micro": 8,
+   "ratio": 4.896390090191209,
+   "grad_norm_preclip_base": 0.21172071382658988,
+   "grad_norm_preclip_content": 1.0366672050687236
+  },
+  {
+   "d_base": 13407.262686133385,
+   "d_content": 2531.838275074959,
+   "n_micro": 8,
+   "ratio": 5.295465677299804,
+   "grad_norm_preclip_base": 0.17735387902103458,
+   "grad_norm_preclip_content": 0.9391713790918704
+  },
+  {
+   "d_base": 19186.52825140953,
+   "d_content": 3078.0048347711563,
+   "n_micro": 8,
+   "ratio": 6.233430186550052,
+   "grad_norm_preclip_base": 0.13599961193400545,
+   "grad_norm_preclip_content": 0.8477440863885222
+  },
+  {
+   "d_base": 24970.829332351685,
+   "d_content": 4997.1510952711105,
+   "n_micro": 8,
+   "ratio": 4.997013069303029,
+   "grad_norm_preclip_base": 0.16755221439635698,
+   "grad_norm_preclip_content": 0.8372606051292589
+  },
+  {
+   "d_base": 21922.74291217327,
+   "d_content": 4517.048583984375,
+   "n_micro": 8,
+   "ratio": 4.853333433229485,
+   "grad_norm_preclip_base": 0.19812537830410226,
+   "grad_norm_preclip_content": 0.9615685224945392
+  },
+  {
+   "d_base": 22953.327863931656,
+   "d_content": 4740.685140013695,
+   "n_micro": 8,
+   "ratio": 4.841774381975798,
+   "grad_norm_preclip_base": 0.22370637588919584,
+   "grad_norm_preclip_content": 1.0831357998649567
+  },
+  {
+   "d_base": 14969.574921011925,
+   "d_content": 3016.943353652954,
+   "n_micro": 8,
+   "ratio": 4.9618349323286335,
+   "grad_norm_preclip_base": 0.2226927832944914,
+   "grad_norm_preclip_content": 1.1049648313280978
+  },
+  {
+   "d_base": 21769.6429322958,
+   "d_content": 3736.063544154167,
+   "n_micro": 8,
+   "ratio": 5.826893112232751,
+   "grad_norm_preclip_base": 0.14736844418881795,
+   "grad_norm_preclip_content": 0.85870017240428
+  },
+  {
+   "d_base": 12506.21025967598,
+   "d_content": 2716.1996262073517,
+   "n_micro": 8,
+   "ratio": 4.6043045360176595,
+   "grad_norm_preclip_base": 0.16820709173846482,
+   "grad_norm_preclip_content": 0.7744766754817521
+  },
+  {
+   "d_base": 22312.437317967415,
+   "d_content": 3864.4672796726227,
+   "n_micro": 8,
+   "ratio": 5.7737420718587655,
+   "grad_norm_preclip_base": 0.13254054971650953,
+   "grad_norm_preclip_content": 0.7652549481254993
+  },
+  {
+   "d_base": 20840.835028767586,
+   "d_content": 3245.94197678566,
+   "n_micro": 8,
+   "ratio": 6.420581506945333,
+   "grad_norm_preclip_base": 0.158468665776816,
+   "grad_norm_preclip_content": 1.0174609849169256
+  },
+  {
+   "d_base": 16996.86419892311,
+   "d_content": 3477.1415677070618,
+   "n_micro": 8,
+   "ratio": 4.888171467269705,
+   "grad_norm_preclip_base": 0.1714604888439243,
+   "grad_norm_preclip_content": 0.8381282693309865
+  },
+  {
+   "d_base": 25564.867072343826,
+   "d_content": 4036.397373318672,
+   "n_micro": 8,
+   "ratio": 6.3335853009251,
+   "grad_norm_preclip_base": 0.12180748380561404,
+   "grad_norm_preclip_content": 0.7714780889739093
+  },
+  {
+   "d_base": 11980.168137431145,
+   "d_content": 2647.0543208122253,
+   "n_micro": 8,
+   "ratio": 4.525848994951919,
+   "grad_norm_preclip_base": 0.25483522188998714,
+   "grad_norm_preclip_content": 1.1533457328691474
+  },
+  {
+   "d_base": 17656.914009332657,
+   "d_content": 3236.0669469833374,
+   "n_micro": 8,
+   "ratio": 5.456288234640027,
+   "grad_norm_preclip_base": 0.17869105144816122,
+   "grad_norm_preclip_content": 0.9749898816520579
+  },
+  {
+   "d_base": 19342.56022119522,
+   "d_content": 4416.844073057175,
+   "n_micro": 8,
+   "ratio": 4.379271692923274,
+   "grad_norm_preclip_base": 0.25265591736211923,
+   "grad_norm_preclip_content": 1.1064489069534906
+  },
+  {
+   "d_base": 15878.771454453468,
+   "d_content": 2766.5362173318863,
+   "n_micro": 8,
+   "ratio": 5.7395856070763225,
+   "grad_norm_preclip_base": 0.15039413443144362,
+   "grad_norm_preclip_content": 0.8632000093714155
+  },
+  {
+   "d_base": 24234.598220348358,
+   "d_content": 5699.457288146019,
+   "n_micro": 8,
+   "ratio": 4.252088750757469,
+   "grad_norm_preclip_base": 0.19717200005668853,
+   "grad_norm_preclip_content": 0.8383928434053963
+  },
+  {
+   "d_base": 24770.522570610046,
+   "d_content": 4609.098499536514,
+   "n_micro": 8,
+   "ratio": 5.374266263370362,
+   "grad_norm_preclip_base": 0.16333984686495265,
+   "grad_norm_preclip_content": 0.8778318284703962
+  },
+  {
+   "d_base": 17775.309809684753,
+   "d_content": 3211.3844935894012,
+   "n_micro": 8,
+   "ratio": 5.535092370648239,
+   "grad_norm_preclip_base": 0.1601770077357408,
+   "grad_norm_preclip_content": 0.886594533471363
+  },
+  {
+   "d_base": 20606.33153283596,
+   "d_content": 4659.265391588211,
+   "n_micro": 8,
+   "ratio": 4.422656749718189,
+   "grad_norm_preclip_base": 0.15332525641785744,
+   "grad_norm_preclip_content": 0.6781049801987091
+  }
+ ],
+ "gate_row": {
+  "key": "train.a2_clip_ratio_median",
+  "measured": 4.9291125112599214,
+  "verdict": "report",
+  "source": "[m] tools/measure/pad_norm_content.py on run pilot40m-v6-none-s1 step 132512 (node1): median D_base/D_content over 32 sampled steps; A2's clip_norm = 1.0 x this = 4.9291125112599214 (ruling R8)"
+ }
+}
