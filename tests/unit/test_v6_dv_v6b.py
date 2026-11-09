@@ -193,3 +193,50 @@ def test_a_missing_key_or_a_key_off_its_test_side_is_refused_with_the_keys_on_re
     r = PC.check(view, fx2)
     assert not r["ok"] and sum(len(s["not_evaluated"]) for s in r["slices"].values()) == 1
     assert re.match(r"[0-9a-f]{64}", r["fixture_sha256"])
+
+
+def _known(path: Path, view: Path, fx: Path, slice_keys: dict, *, view_id=None, fx_sha=None) -> Path:
+    import hashlib
+    vid = view_id or json.loads((view / "manifest.json").read_text())["view"]["view_id"]
+    rec = {"format": "scmd-known-refusals/1", "view_id": vid,
+           "population_fixture_sha256": fx_sha or hashlib.sha256(fx.read_bytes()).hexdigest(),
+           "ruling": {"answer": "(A): score them as FAILURES for A6"},
+           "slices": {sl: [{"key": k, "refusal": "tokenizer:undeclared_word"} for k in ks] for sl, ks in slice_keys.items()}}
+    path.write_text(json.dumps(rec))
+    return path
+
+
+def test_a_known_refusal_record_excuses_exactly_its_keys_for_this_view_and_fixture(view, tmp_path, capsys):
+    """The maintainer's ruling of 2026-11-09 (A): keys A6's view cannot hold are scored as A6 failures. The check
+    excuses a missing key ONLY when the record names it for THIS view, fixture and slice; it still refuses an
+    unlisted missing key, a listed key that IS a row (stale), a listed key outside the population, and a record of
+    another view or fixture."""
+    fx = _fixture(view, tmp_path / "fx.json", add="Nope.not_a_row")
+    sl = sorted(json.loads(fx.read_text())["populations"])[0]
+    ok = _known(tmp_path / "kr.json", view, fx, {sl: ["Nope.not_a_row"]})
+    out = tmp_path / "o.json"
+    assert PC.main(["--view", str(view), "--fixture", str(fx), "--out", str(out), "--known-refusals", str(ok)]) == 0
+    doc = json.loads(out.read_text())
+    assert doc["ok"] and doc["slices"][sl]["known_refusals"] == ["Nope.not_a_row"] and not doc["slices"][sl]["missing"]
+    assert doc["known_refusals"]["ruling"].startswith("(A)") and "A6 failures" in capsys.readouterr().out
+    # a key the record does not list still refuses
+    fx2 = _fixture(view, tmp_path / "fx2.json", add="Also.not_a_row")
+    assert not PC.check(view, fx2, known=_known(tmp_path / "kr2.json", view, fx2, {sl: ["Nope.not_a_row"]}))["ok"]
+    # a listed key that IS a row: the record is stale
+    row = json.loads(fx.read_text())["populations"][sl]["names"][0]
+    r = PC.check(view, fx, known=_known(tmp_path / "kr3.json", view, fx, {sl: ["Nope.not_a_row", row]}))
+    assert not r["ok"] and r["slices"][sl]["known_refusals_stale"] == [row]
+    # another view's or another fixture's record is refused outright
+    with pytest.raises(SystemExit, match="view"):
+        PC.check(view, fx, known=_known(tmp_path / "kr4.json", view, fx, {sl: ["Nope.not_a_row"]}, view_id="f" * 64))
+    with pytest.raises(SystemExit, match="fixture"):
+        PC.check(view, fx, known=_known(tmp_path / "kr5.json", view, fx, {sl: ["Nope.not_a_row"]}, fx_sha="0" * 64))
+
+
+def test_the_committed_a6_record_is_this_views_and_the_committed_fixtures():
+    import hashlib
+    rec = json.loads((REPO / "config" / "measurements" / "a6_population_refusals.json").read_text())
+    assert rec["format"] == "scmd-known-refusals/1" and rec["view_id"].startswith("a47c185b2d18eb54")
+    fx = REPO / "tests" / "fixtures" / "eval_populations_v6.json"
+    assert rec["population_fixture_sha256"] == hashlib.sha256(fx.read_bytes()).hexdigest()
+    assert sorted(rec["slices"]) == ["init", "std"] and sum(len(v) for v in rec["slices"].values()) == 4

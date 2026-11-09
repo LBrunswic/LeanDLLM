@@ -125,9 +125,12 @@ run measure $P tools/measure/cst2k_release.py measure --db $R --artifact $ART --
 want build-encode && rm -rf $VE
 run build-encode $P -m scmd.data.view.cli2 build --spec $CE --database $R --out $VE --every 20000
 run splits-encode $P -m scmd.data.view.cli2 splits --spec $CE --view $VE --reuse $A0_SPLITS
-# every population key A6 is read on is a row of its view, test-side in its slice (else a named refusal)
+# every population key A6 is read on is a row of its view, test-side in its slice (else a named refusal) —
+# but the keys the committed known-refusal record names for THIS view (the maintainer's ruling of 2026-11-09,
+# (A): scored as A6 failures; config/measurements/a6_population_refusals.json), which must be ABSENT from it
+KNOWN=$REPO/config/measurements/a6_population_refusals.json
 run population-check $P tools/measure/dv_population_check.py --view $VE --fixture $FIXTURE \
-    --out $DV/population_check.json
+    --out $DV/population_check.json $( [ -f $KNOWN ] && echo --known-refusals $KNOWN )
 # ---- R7's |D| on the rebuilt view (the dynamic tokenizer numbers its FITTED ids exactly) ----
 run capacity $P tools/measure/dv_capacity.py --view $VE --artifact $ART --out $DV/cap-dv-encode-100k \
     --rows 100000 --closure-rows 0 --variants refuse_cut,stub_cut --workers 12
