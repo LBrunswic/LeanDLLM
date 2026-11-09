@@ -51,12 +51,36 @@ def view_index(view: Path) -> tuple[dict[str, int], dict[str, int], dict[str, An
     return index, qualified, man
 
 
-def check(view: str | Path, fixture: str | Path, *, slices: list[str] | None = None) -> dict[str, Any]:
+def known_refusals(path: str | Path | None, view_id: str, fixture_sha256: str) -> tuple[dict[str, list[str]], dict | None]:
+    """`--known-refusals`: the maintainer's ruling of 2026-11-09 (A) — keys this VIEW cannot hold, scored as A6
+    failures (`scmd.eval.known_refusals`, which the draw and the scorer read). The record must be
+    `scmd-known-refusals/1`, name THIS view_id and THIS fixture's sha256; it excuses exactly its keys."""
+    if not path:
+        return {}, None
+    p = Path(path)
+    raw = p.read_bytes()
+    rec = json.loads(raw)
+    if rec.get("format") != "scmd-known-refusals/1":
+        raise SystemExit(f"--known-refusals {p}: format {rec.get('format')!r} is not scmd-known-refusals/1")
+    if rec.get("view_id") != view_id:
+        raise SystemExit(f"--known-refusals {p} is view {str(rec.get('view_id'))[:16]}'s, not {view_id[:16]}'s")
+    if rec.get("population_fixture_sha256") != fixture_sha256:
+        raise SystemExit(f"--known-refusals {p} was measured on fixture "
+                         f"{str(rec.get('population_fixture_sha256'))[:16]}, not {fixture_sha256[:16]}")
+    keys = {sl: [str(e["key"]) for e in v] for sl, v in rec["slices"].items()}
+    return keys, {"record": str(p), "record_sha256": hashlib.sha256(raw).hexdigest(),
+                  "ruling": (rec.get("ruling") or {}).get("answer")}
+
+
+def check(view: str | Path, fixture: str | Path, *, slices: list[str] | None = None,
+          known: str | Path | None = None) -> dict[str, Any]:
     view, fixture = Path(view), Path(fixture)
     raw = fixture.read_bytes()
     fx = json.loads(raw)
     side = json.loads((view / "splits.json").read_text(encoding="utf-8"))["assignment_by_id"]
     index, qualified, man = view_index(view)
+    kr, kr_prov = known_refusals(known, str((man.get("view") or {}).get("view_id")),
+                                 hashlib.sha256(raw).hexdigest())
     pops = fx["populations"]
     want = slices or sorted(pops)
     unknown = sorted(set(want) - set(pops))
@@ -69,8 +93,14 @@ def check(view: str | Path, fixture: str | Path, *, slices: list[str] | None = N
         names = [str(n) for n in e["names"]]
         cids = list(e.get("const_ids") or [None] * len(names))
         missing, other_spelling, not_eval, moved = [], [], [], 0
+        excused = set(kr.get(sl, []))
+        stale = sorted(k for k in excused if k in index)
+        known_ok = []
         for nm, cid in zip(names, cids):
             c = index.get(nm)
+            if c is None and nm in excused:
+                known_ok.append(nm)                     # scored as an A6 failure (the record), never missing
+                continue
             if c is None:
                 missing.append(nm)
                 # a hint, never a match: the draw path resolves by the view's own spelling only
@@ -85,17 +115,19 @@ def check(view: str | Path, fixture: str | Path, *, slices: list[str] | None = N
                 not_eval.append([nm, s])
             if cid is not None and int(cid) != int(c):
                 moved += 1
-        bad = bool(missing or not_eval)
+        bad = bool(missing or not_eval or stale or (excused - set(names)))
         ok = ok and not bad
         out[sl] = {"n": len(names), "names_sha256": e.get("names_sha256"), "missing": missing,
                    "missing_resolvable_as": other_spelling, "not_evaluated": not_eval,
-                   "const_id_moved": moved, "ok": not bad}
+                   "const_id_moved": moved, "known_refusals": known_ok,
+                   "known_refusals_stale": stale, "known_refusals_not_in_population": sorted(excused - set(names)),
+                   "ok": not bad}
     v = man.get("view") or {}
     return {"rule": "every population key resolves under scmd.eval.v5e_draw.rows_for's rule (name, or "
                     "name@module when not unique in the view) and is `test` in its own slice",
             "view": str(view), "view_id": v.get("view_id"), "view_name": v.get("name"),
             "database_id": v.get("database_id"), "fixture": str(fixture),
-            "fixture_sha256": hashlib.sha256(raw).hexdigest(), "slices": out, "ok": ok}
+            "fixture_sha256": hashlib.sha256(raw).hexdigest(), "known_refusals": kr_prov, "slices": out, "ok": ok}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -104,20 +136,32 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--fixture", required=True)
     ap.add_argument("--slices", default="", help="comma-separated; default every population")
     ap.add_argument("--out", required=True, help="the JSON record (written whatever the verdict)")
+    ap.add_argument("--known-refusals", default="",
+                    help="the ruling of 2026-11-09 (A): a scmd-known-refusals/1 record naming THIS view and fixture; "
+                         "its keys are excused (scored as A6 failures) and must be ABSENT from the view")
     a = ap.parse_args(argv)
-    doc = check(a.view, a.fixture, slices=[s for s in a.slices.split(",") if s] or None)
+    doc = check(a.view, a.fixture, slices=[s for s in a.slices.split(",") if s] or None,
+                known=a.known_refusals or None)
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     if not doc["ok"]:
         bad = {sl: (len(r["missing"]), len(r["not_evaluated"])) for sl, r in doc["slices"].items()
                if not r["ok"]}
+        stale = {sl: r["known_refusals_stale"] + r["known_refusals_not_in_population"]
+                 for sl, r in doc["slices"].items() if r["known_refusals_stale"] or r["known_refusals_not_in_population"]}
+        if stale:
+            print(f"REFUSED — the known-refusal record lists keys that are rows of the view or not in the "
+                  f"population: {stale}", file=sys.stderr)
         print(f"REFUSED — A6's view {str(doc['view_id'])[:16]} does not hold every population key it is "
               f"read on, evaluated in its own slice: (missing, not evaluated) by slice {bad}; the keys "
               f"are in {out}", file=sys.stderr)
         return 1
+    kn = {sl: len(r["known_refusals"]) for sl, r in doc["slices"].items() if r["known_refusals"]}
     print(f"every population key is a row of {str(doc['view_id'])[:16]}, test-side in its slice "
-          f"({ {sl: r['n'] for sl, r in doc['slices'].items()} }) -> {out}")
+          f"({ {sl: r['n'] for sl, r in doc['slices'].items()} })"
+          + (f", but the known refusals {kn} the ruling of 2026-11-09 (A) scores as A6 failures" if kn else "")
+          + f" -> {out}")
     return 0
 
 

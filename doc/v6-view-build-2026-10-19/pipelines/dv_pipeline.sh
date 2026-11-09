@@ -51,7 +51,8 @@ A0_LOG=${DV_PIPELINE_A0_LOG:-$W/logs-v6b/pipeline.log}
 # WP-O's post-build commit (before that commit it is v6a's, and the check refuses: run it after)
 FIXTURE=${POPULATION_FIXTURE:-$REPO/tests/fixtures/eval_populations_v6.json}
 # the V-3/V-4 sidecar the specs name (released over v6a only): `links-check` proves it holds for $R
-LINKS=/data/scmd-bench/releases/v6a-59a84fd0825ec6e1-links
+# 2026-11-05: v6b's own sidecar (the v6a one refused at links-check; config/views/v6b-ml-cst2k-dv*.toml say why)
+LINKS=/data/scmd-bench/releases-v6b/v6a-2a5b22d52b99f0da-links
 TOK=/data/scmd/scratch/lead-scmd/keywords/v6a/tokens.json
 # how $TOK was made (its run.log / run-min.sh beside it), stamped as the artifact's token_table.made_by
 TOK_MADE_BY="scmd-probe tokens (scmd-bench v6a/builder 4ab6c3a), imports-min.txt (Mathlib + v6a FLT/NS modules), v4.34.0 293d5d0c"
@@ -124,9 +125,12 @@ run measure $P tools/measure/cst2k_release.py measure --db $R --artifact $ART --
 want build-encode && rm -rf $VE
 run build-encode $P -m scmd.data.view.cli2 build --spec $CE --database $R --out $VE --every 20000
 run splits-encode $P -m scmd.data.view.cli2 splits --spec $CE --view $VE --reuse $A0_SPLITS
-# every population key A6 is read on is a row of its view, test-side in its slice (else a named refusal)
+# every population key A6 is read on is a row of its view, test-side in its slice (else a named refusal) —
+# but the keys the committed known-refusal record names for THIS view (the maintainer's ruling of 2026-11-09,
+# (A): scored as A6 failures; config/measurements/a6_population_refusals.json), which must be ABSENT from it
+KNOWN=$REPO/config/measurements/a6_population_refusals.json
 run population-check $P tools/measure/dv_population_check.py --view $VE --fixture $FIXTURE \
-    --out $DV/population_check.json
+    --out $DV/population_check.json $( [ -f $KNOWN ] && echo --known-refusals $KNOWN )
 # ---- R7's |D| on the rebuilt view (the dynamic tokenizer numbers its FITTED ids exactly) ----
 run capacity $P tools/measure/dv_capacity.py --view $VE --artifact $ART --out $DV/cap-dv-encode-100k \
     --rows 100000 --closure-rows 0 --variants refuse_cut,stub_cut --workers 12
