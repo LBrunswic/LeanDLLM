@@ -17,16 +17,19 @@
 #               until the OK is recorded in `decided`.
 # Times are UTC ISO-8601. `basis` is mandatory: measured / sibling / design estimate / derived.
 
+# ── 2026-11-09 09:30Z: A2's 1x cooldown branch finished 04:49Z (runs/pilot40m-v6-contentnorm-s1-cd1x, step 248,460);
+#    the trunk resumed to epoch 90. The maintainer (D1): keep training; A2's 1x read goes to the first free card.
+#    The maintainer (A6): the 4 refused init/std keys score as failures for A6 (option A).
 # ── 2026-11-08 17:30Z (orchestrator b86975). Rewritten for the week 8–15 Nov. node1 is the only reachable
 #    card: ws-rtx4090 joined top and third as unreachable (No route to host; ZeroTier peer gone). The 1 Nov–6 Nov
 #    history (Vast rentals, the 1x draws of A0/A1/A4/A8, X-096) is in git history of this file and in
 #    doc/v6-campaign/timetable.toml.
 
 [meta]
-generated_at = "2026-11-08T17:30:00Z"
-horizon_start = "2026-11-08T00:00:00Z"
-horizon_end   = "2026-11-15T18:00:00Z"
-now           = "2026-11-08T17:30:00Z"
+generated_at = "2026-11-09T09:30:00Z"
+horizon_start = "2026-11-09T00:00:00Z"
+horizon_end   = "2026-11-16T12:00:00Z"
+now           = "2026-11-09T09:30:00Z"
 
 [[campaign]]
 key = "v6train"
@@ -70,62 +73,73 @@ note = "the maintainer's workstation"
 [[block]]
 lane = "node1:0"
 campaign = "v6train"
-job = "A2 trunk -> 1x"
+job = "A2 trunk -> 1x branch source"
 exp = "X-086"
-what = "queue 2026-11-06-node1-v6-a2-train (a1b56c1, scmd-t211); one trainer runs to epoch 90"
-state = "running"
+what = "queue 2026-11-06-node1-v6-a2-train job -trunk (a1b56c1, scmd-t211), ok 00:28Z 9 Nov"
+state = "done"
 start = "2026-11-06T12:35:00Z"
-end   = "2026-11-09T07:00:00Z"
-basis = "measured: step 198,768 at 15:54Z 8 Nov, 0.935 s/step over the last epoch; 49,692 steps to 248,460"
+end   = "2026-11-09T00:28:00Z"
+basis = "measured: queue log"
+
+[[block]]
+lane = "node1:0"
+campaign = "v6train"
+job = "A2 1x cooldown"
+exp = "X-086"
+what = "-cd1x branch 231,896 -> 248,460, ok 04:49Z; the 1x read checkpoint"
+state = "done"
+start = "2026-11-09T00:28:00Z"
+end   = "2026-11-09T04:49:00Z"
+basis = "measured: queue log"
 
 [[block]]
 lane = "node1:0"
 campaign = "v6train"
 job = "A2 trunk 1x -> epoch 90"
 exp = "X-086"
-what = "the same trainer continues; the epoch-30 checkpoint is what the [S50] 1x read draws from"
-state = "committed"
-start = "2026-11-09T07:00:00Z"
-end   = "2026-11-14T19:30:00Z"
-basis = "derived: 496,920 steps x 0.935 s/step"
+what = "-trunk-rest, resumed 04:49Z at 231,896 (maintainer 2026-11-09: keep training; A2's 1x read goes to the first free card)"
+state = "running"
+start = "2026-11-09T04:49:00Z"
+end   = "2026-11-14T17:00:00Z"
+basis = "derived: 0.924 s/step measured 04:49Z-09:04Z (231,896 -> 248,460); 496,920 steps left at 09:04Z"
 
 [[block]]
 lane = "node1:0"
 campaign = "v6read"
-job = "A2 [S50] 1x read draws (if node1 pauses A2)"
-exp = "X-086 / [S50]"
-what = "5 slices, mathlib x160 + others x64, fp32; would pause A2's trunk (resumable from its newest checkpoint) — the maintainer's call (decision D1)"
+job = "next on node1: A6 pre-flight + trunk, or A2/A5 1x draws"
+exp = "X-083 / [S50]"
+what = "whichever the remote site's return leaves unplaced; A6 is pinned (1059932) and needs only its admission commit"
 state = "proposed"
-start = "2026-11-09T07:30:00Z"
-end   = "2026-11-11T07:00:00Z"
-basis = "sibling: A1's 1x mathlib slice alone took 31.8 h on node1 in fp32 (queue 2026-10-31 draw-a1-s1-1x-mathlib); the other four slices add more — ~2 days is a floor [d]"
+start = "2026-11-14T17:00:00Z"
+end   = "2026-11-16T12:00:00Z"
+basis = "derived: A2's epoch-90 ETA"
 
 [[gap]]
 lane = "ws-rtx4090:0"
-start = "2026-11-08T00:00:00Z"
+start = "2026-11-09T00:00:00Z"
 why = "unreachable (No route to host, found 8 Nov 17:28Z; when it dropped is not recorded). A5's trunk and its 1x checkpoint (due ~Sun 8 01:40Z) are on this box; the autorelaunch watcher resumes A5 when it returns"
 
 [[gap]]
 lane = "ws-rtx5080-top:0"
-start = "2026-11-08T00:00:00Z"
+start = "2026-11-09T00:00:00Z"
 why = "unreachable since ~3-4 Nov; A0's trunk to epoch 90 resumes by the watcher when it returns (~4-5 days left)"
 
 [[gap]]
 lane = "ws-rtx5080-top:1"
-start = "2026-11-08T00:00:00Z"
+start = "2026-11-09T00:00:00Z"
 why = "unreachable since ~3-4 Nov; A1's trunk to epoch 90 resumes by the watcher when it returns"
 
 [[gap]]
 lane = "ws-rtx5080-third:0"
-start = "2026-11-08T00:00:00Z"
+start = "2026-11-09T00:00:00Z"
 why = "unreachable since ~3-4 Nov; A8's trunk to epoch 90 resumes by the watcher when it returns"
 
 [[gap]]
 lane = "ws-rtx5080-third:1"
-start = "2026-11-08T00:00:00Z"
+start = "2026-11-09T00:00:00Z"
 why = "unreachable since ~3-4 Nov; A4's trunk to epoch 90 resumes by the watcher when it returns"
 
 [[gap]]
 lane = "hyperlolipop:0"
-start = "2026-11-08T00:00:00Z"
+start = "2026-11-09T00:00:00Z"
 why = "the maintainer's workstation; not given sustained GPU work (powers off under load, 2026-10-17)"
