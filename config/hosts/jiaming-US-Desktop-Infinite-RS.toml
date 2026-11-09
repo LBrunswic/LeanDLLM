@@ -135,7 +135,14 @@ tiers_allowed = ["pilot40m-sig-d8", "pilot40m-sig-d8-dual",
                  # 2026-10-13, the maintainer's GPU window (orchestrator hand-off): X-066, the flat
                  # control with distinct init (configs/pilot40m-v5e-ctl.toml), placed on this card
                  # beside X-067 on node1 — one card class, so the K7 pairing is card-class internal.
-                 "pilot40m-v5e-ctl"]
+                 "pilot40m-v5e-ctl",
+                 # 2026-11-05, the maintainer's ruling (via the orchestrator): keep [S50]'s six-arm Holm family and
+                 # train a2, a5 and a6, with this idle card one of the named targets. ONE tier, the arm placed
+                 # here: A5, the matched AR arm (X-085, configs/ar40m-v6.toml), admitted with its 400-step
+                 # pre-flight (plan/queue/2026-11-05-ws4090-v6-a5-preflight.toml). The paragraph above still
+                 # governs what this card's wall-clock, MFU and peak-VRAM may be quoted as. RAM is the binding
+                 # resource here (31 GB), and a v6 trunk has never run on this box: the pre-flight is that check.
+                 "ar40m-v6"]
 
 # The lease excludes concurrent GPU work, which matters more here than on node1: this is a shared
 # machine with another human on it. `GpuLease.for_host` refuses outright when no path is declared
