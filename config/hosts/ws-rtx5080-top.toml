@@ -121,7 +121,16 @@ tiers_allowed = ["micro", "pilot40m", "pilot40m-v3", "pilot40m-screen",
                  # A0 (X-081), seed 1, on the v6b encode view. Its 400-step pre-flight runs first (X-074's
                  # rule; plan/queue/2026-10-28-ws5080t-gpu0-v6-preflight.toml) and the trunk queue is
                  # emitted from its measured ms/step. A v6 step's peak VRAM is unmeasured on any card.
-                 "pilot40m-v6-none"]
+                 "pilot40m-v6-none",
+                 # 2026-11-10, orchestrator b86975 (both cards free: A0/A1 reached epoch 90): v6 gen-1's A6
+                 # (X-083), seed 1, on its own v6b DV view (a47c185b…). Pre-flight first
+                 # (plan/queue/2026-11-10-ws5080t-gpu0-v6-a6-preflight.toml); the trunk queue is emitted
+                 # from its read-out. A6 HAS NEVER RUN ON A CARD, and its encoder pads to the batch's
+                 # ENTRY count (p50 349, p99 632 per example against A0's cap of 128): measured on the
+                 # CPU (/data/scmd/scratch/v6/science/a6-vram), its encoder's activation peak is 2.0x
+                 # A0's on a median batch and 3.25x on the worst, so 16 GB at micro-batch 8 is the
+                 # QUESTION this pre-flight answers, not an assumption it starts from.
+                 "pilot40m-v6-dv"]
 
 # The lease excludes concurrent GPU work, and on this box that matters twice over: thirteen login
 # sessions AND a second card in the same chassis. `GpuLease.for_host` refuses outright when no path

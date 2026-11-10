@@ -1,0 +1,27 @@
+schema = 2
+name = "2026-11-10-ws5080t-gpu0-v6-a6-preflight"
+created_at = "2026-11-10T19:00:00.000Z"
+until = "2026-11-14T00:00:00.000Z"
+host_id = "ws-rtx5080-top"
+cuda_visible_devices = "0"
+
+note = """
+v6 generation 1 (S50): A6 (X-083, the dynamic vocabulary) seed 1 pre-flight on ws-rtx5080-top GPU0, asked by orchestrator b86975 on 2026-11-10 (A0 and A1 reached epoch 90 there; both cards free). A6 has never run on a card. Its view is its own v6b DV view (a47c185b..., 534,139 trainable rows), staged on this host at <data_root>/shards/corpus_v6_ml_view_dv. MEMORY IS THE QUESTION: A6's encoder pads each batch to its ENTRY count (p50 349 / p99 632 / max seen 789 per example, against A0's cap of 128); on the CPU its encoder's activation peak is 2.0x A0's on a median micro-batch and 3.25x on the worst (/data/scmd/scratch/v6/science/a6-vram, node1), and its in-loop eval chunk is 32 rows padded the same way. PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True on every job (value-neutral; A2's node1 pre-flight reserved 15.74 GB against 9.65 GB allocated without it), and the trunk queue must carry the same --env. The checkout /home/ladmin/LeanDLLM-v6-gen1b lives on ws-rtx5080-top: a detached checkout of the v6/gen1b commit that carries this file (a file cannot name its own sha; the orchestrator records it). Launch the supervisor with SCMD_HOST=ws-rtx5080-top.
+
+Emitted by `tools/v6_arm_queue.py emit` (configs resolved from /home/maxbrain/LeanDLLM-v6-gen1b-wt at 90d0831 (the checkout is a PLACEHOLDER)); every step number is scmd.train.loop.epoch_schedule's over the resolved data.n_examples and micro_batch x accum_steps (R19). Do not hand-edit a number: re-emit.
+cwd = /home/ladmin/LeanDLLM-v6-gen1b for every job — a PLACEHOLDER: before launch, re-emit with --checkout <the frozen detached checkout of the integrated sha> (same command), or replace the path
+STOP: touch /home/ladmin/scmd/pm/v6-train.STOP. run_until stops a running job at 2026-11-14T00:00:00.000Z (exit 75): a training job's same argv continues it (--resume / --branch-from resume their own checkpoint); a pre-flight has no --resume, so a cut one is re-run only after `tools/rollback_run.py --run <id> --to-step 0` (its VRAM high-water mark is per process).
+needs_gpu = false on every job: the trainer takes its own GpuLease.
+pilot40m-v6-dv-s1-preflight: tier pilot40m-v6-dv, 400 steps, read-out `python tools/v6_arm_queue.py read-preflight /home/ladmin/scmd/runs/pilot40m-v6-dv-s1-preflight`
+"""
+
+[[job]]
+id = "pilot40m-v6-dv-s1-preflight"
+title = "v6 pre-flight: pilot40m-v6-dv seed 1, 400 steps + one in-loop read at 300"
+needs_gpu = false
+timeout_s = 9000
+expected_minutes = 60.0
+expected_minutes_source = "DESIGN CEILING, not a measured v6 rate: no v6 step has been timed on a card (this job is that measurement). 400 steps at <= 6 s/step (8x the v5e pilot's 721 ms/step p50, s43f-top100-s2, node1 ada-24g; 807 on a 5080, s43f-none-s1 ws-rtx5080-top) = 40 min + process start (the K-bucket pass over the encode view, minutes per WP-L) + compile + one in-loop held-out read; a pre-flight that needs longer is itself the finding"
+on_fail = "continue"
+cwd = "/home/ladmin/LeanDLLM-v6-gen1b"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/ladmin/miniconda3/envs/scmd/bin/python", "tools/run_until.py", "--deadline", "2026-11-14T00:00:00.000Z", "--stop-file", "/home/ladmin/scmd/pm/v6-train.STOP", "--rss-log", "/home/ladmin/scmd/pm/pilot40m-v6-dv-s1-preflight.rss.json", "--", "/home/ladmin/miniconda3/envs/scmd/bin/python", "-m", "scmd.train.run", "--config", "configs/pilot40m-v6-dv.toml", "--run-id", "pilot40m-v6-dv-s1-preflight", "--set", "seed=1", "--set", "eval.every_steps=300", "--stop-at-step", "400"]

@@ -29,11 +29,10 @@ from scmd.train.run import RunSpec
 ROOT = Path(__file__).resolve().parents[2]
 CONFIGS = ROOT / "configs"
 
-#: v6 tiers that no host may admit yet, and why. A4 and A2 join later (their configs land with
-#: WP-P3 and with R8's measurement); A6 waits on its view.
+#: v6 tiers that no host may admit yet, and why. A4 and A2 joined with WP-P3 and R8's measurement; A6
+#: joined on 2026-11-10 (ws-rtx5080-top GPU0) once its view was built and its config pinned to it.
 PENDING = {
-    "pilot40m-v6-dv": "A6 (X-083): its DV view is not built (WP-P4), so its config pins a placeholder view_id",
-    "micro-v6-dv": "A6's micro rung: the same unbuilt view",
+    "micro-v6-dv": "A6's micro rung: the CPU smoke (tools/smoke/v6_micro.py); no GPU placement is planned for it",
     "micro-v6": "the CPU smoke rung (tools/smoke/v6_micro.py); no GPU placement is planned for it",
     "micro-v6-a4": "A4's micro rung: tools/smoke/v6_micro.py --arm a4 writes it (micro_v6_tree, CPU smoke; no committed config)",
     "pilot40m-v6-mgraph": "V-C3a (X-091, WP-S2): CPU-smoked; its GPU pre-flight and host admission are the "
