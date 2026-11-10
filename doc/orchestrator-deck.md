@@ -1,4 +1,4 @@
-# SCMD fleet — the week ahead · 2026-11-10 (18:30Z)
+# SCMD fleet — the week ahead · 2026-11-10 (18:50Z)
 
 > *Analysis deck. Nothing here moves a `config/gates.toml` threshold, edits an `[m]` figure, or
 > emits a report. Every figure names the artifact it was reduced from.*
@@ -18,15 +18,22 @@ proposed. **Grey** = unfilled, reason on hover.
 
 **What the chart says.**
 
-- **2 of 6 cards are working**: node1 (A2 → epoch 90 ~Sat 14 16:45Z) and ws-rtx4090 (A5 → epoch 90 ~Fri 13
+- **4 of 6 cards are working** (top's two since 18:43Z): node1 (A2 → epoch 90 ~Sat 14 16:45Z) and ws-rtx4090 (A5 → epoch 90 ~Fri 13
   12:50Z), both derived from measured step rates.
 - **The "outage" was mostly network.** ws-rtx4090 and top never rebooted (up 25 days). A5 trained straight
   through it. **A0 and A1 had finished epoch 90** (7 Nov 22:42Z and 5 Nov 14:20Z), so **top's two cards
   sat idle for 3–5 days unseen**. Top dropped off the network again at ~18:10Z today.
 - **third is unstable**: three reboots today (16:54, 17:06, 17:18Z), then unreachable again 4 minutes after the
   watcher relaunched A4. A4 (364,408) and A8 (339,562) are stopped; I capped their relaunches.
-- **top's next work is asked for**: A6's admission + trunk (GPU0) and A2's 1× read draws (GPU1), requested
-  from the V6b specialist at 18:00Z. They go on as soon as top answers and the queues pass `supervisor check`.
+- **top is filled since 18:43Z** from the V6b specialist's queues (v6/gen1b dac902e): GPU0 runs **A6's
+  400-step pre-flight**; GPU1 runs **A2's 1× read draws** (44.8 card-h design estimate), behind a 20-minute
+  probe that measures whether a 5080 reproduces node1's draws record for record. Staged first: a clean
+  checkout, A6's view (48 files sha-identical), the 85 GB release subset (from ws-rtx4090 over the LAN) and A2's
+  trunk checkpoint (sha-identical).
+- **A6's trunk is not queued**: the specialist measured its micro-batch assembly at 153 ms vs A0's 10.8 ms
+  (≈3 weeks for the trunk at today's code) and its encoder activations at 2–3.25× A0's. Two value-preserving
+  fixes are being built; if A6 still does not fit 16 GB, micro-batch 4 × accum 16 (a matched field) or a
+  24 GB card is the maintainer's call (D6).
 
 ## 2 · Decisions that fill the gaps
 
@@ -36,6 +43,7 @@ proposed. **Grey** = unfilled, reason on hover.
 | **D3 — the site network**: top keeps dropping off ZeroTier | top ×2 | — | on site |
 | **D4 — node1 after A2's epoch 90** (Sat 14): A6's trunk if top has not taken it, else a read | node1 · Sat 14 → | 1.4–3.6 days | ordering of arms |
 | **The [S50b] 3× reads of A0 and A1** — their checkpoints exist; drawing them before [S50b] is signed follows the 1× precedent (drawn under S43f) | any card | ~1.4 day each, bf16 + cap | the signature is owed |
+| **D6 — A6's memory**, only if the fixes do not bring it under 16 GB: micro 4 × accum 16 (micro_batch is a matched field) or a 24 GB card | top GPU0 or node1/ws-rtx4090 | — | changes a matched field, or reorders 24 GB cards |
 | Owed from before: the [S50] signature and population `--final` | — | — | — |
 
 **Recommendation:** D5 — have third checked before any more relaunches; if that is days away, move A4's trunk

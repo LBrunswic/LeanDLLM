@@ -109,35 +109,46 @@ basis = "derived: 0.921 s/step between its last two checkpoints; 265,024 steps l
 [[block]]
 lane = "ws-rtx5080-top:0"
 campaign = "v6train"
-job = "A6 admission + pre-flight + trunk"
+job = "A6 pre-flight (400 steps)"
 exp = "X-083"
-what = "pinned at 1059932; queue requested from the V6b specialist 18:00Z 10 Nov; ~3.6 days to 1x"
+what = "queue 2026-11-10-ws5080t-gpu0-v6-a6-preflight (v6/gen1b dac902e, worktree ~/LeanDLLM-v6-gen1b); measures A6's CPU-bound step and VRAM on a 16 GB card"
+state = "running"
+start = "2026-11-10T18:43:00Z"
+end   = "2026-11-10T20:00:00Z"
+basis = "design estimate: ~1 h (V6b specialist)"
+
+[[block]]
+lane = "ws-rtx5080-top:0"
+campaign = "v6train"
+job = "A6 trunk (after the value-preserving fixes + a fresh pre-flight)"
+exp = "X-083"
+what = "the V6b specialist is building a micro-batch prefetcher and a leaner dv_encode; at today's code the trunk is ~3 weeks and 16 GB is doubtful"
 state = "proposed"
-start = "2026-11-11T00:00:00Z"
+start = "2026-11-11T12:00:00Z"
 end   = "2026-11-17T12:00:00Z"
-basis = "sibling: A0 ran 745,380 steps on this card 28 Oct - 7 Nov 22:42Z (~1.25 s/step incl. stops); 250,380 steps to 1x [d]"
+basis = "design: depends on the fixes; unmeasured"
 
 [[block]]
 lane = "ws-rtx5080-top:1"
 campaign = "v6read"
-job = "A2 [S50] 1x read draws"
+job = "A2 [S50] 1x read draws (probe, ptr16, headline, C1)"
 exp = "X-086 / [S50]"
-what = "the d6cafa0 queues re-emitted for top GPU1 (requested 18:00Z); checkpoint copy to top started, interrupted by top dropping"
-state = "proposed"
-start = "2026-11-11T00:00:00Z"
-end   = "2026-11-12T12:00:00Z"
-basis = "design estimate 32.7 card-h (4090); a 5080 may be slower"
+what = "queue 2026-11-10-ws5080t-gpu1-v6-a2-s1-1x-draws (dac902e): a 20-min cross-card probe on A1's first 8 targets, then ptr16, headline 160 x 961, C1; verify on node1's CPU after the pull"
+state = "running"
+start = "2026-11-10T18:43:00Z"
+end   = "2026-11-12T15:30:00Z"
+basis = "design estimate: 44.8 card-h on a 5080 (node1's rates x1.36 [d], V6b specialist)"
 
 [[gap]]
 lane = "ws-rtx5080-top:0"
 start = "2026-11-10T00:00:00Z"
-end = "2026-11-11T00:00:00Z"
+end = "2026-11-10T18:43:00Z"
 why = "idle since A0's epoch 90 (7 Nov 22:42Z) — unseen during the outage; unreachable again since ~18:10Z 10 Nov"
 
 [[gap]]
 lane = "ws-rtx5080-top:1"
 start = "2026-11-10T00:00:00Z"
-end = "2026-11-11T00:00:00Z"
+end = "2026-11-10T18:43:00Z"
 why = "idle since A1's epoch 90 (5 Nov 14:20Z) — unseen during the outage; unreachable again since ~18:10Z 10 Nov"
 
 [[gap]]
@@ -154,3 +165,9 @@ why = "A4 stopped at 364,408; same host, capped (D5)"
 lane = "hyperlolipop:0"
 start = "2026-11-10T00:00:00Z"
 why = "the maintainer's workstation; not given sustained GPU work"
+
+[[gap]]
+lane = "ws-rtx5080-top:0"
+start = "2026-11-10T20:00:00Z"
+end = "2026-11-11T12:00:00Z"
+why = "after A6's pre-flight: waits on the specialist's A6 fixes; could take A0/A1's [S50b] 3x draws once emitted (specialist: after the A6 fixes are moving)"
