@@ -39,7 +39,45 @@ def test_compile_model_compiles_the_dv_entry_points_only():
     m = compile_model(build("small_v6_dv"))
     assert m._compiled_mode == "default"
     assert "encode" not in vars(m) and "decode" not in vars(m), "the refusing flat entry points stay eager"
-    assert "encode_dv" in vars(m) and "decode_dv" in vars(m)
+    # the encoder's TENSOR entry and the decoder; `encode_dv` itself stays the eager filter in front
+    assert "_encode_dv_tensors" in vars(m) and "decode_dv" in vars(m) and "encode_dv" not in vars(m)
+
+
+def test_a_batch_that_differs_only_in_its_python_values_reuses_the_compiled_encoder():
+    """A6's third pre-flight (ws-rtx5080-top, 2026-11-10) spent `encode_dv`'s 64 recompiles on guards
+    over the collated batch's Python values (`not batch['spans'][0]`, `len(batch['spans'][0]) == 1`;
+    23 recompiles of that frame in 24 real batches on node1's CPU, 2 once only tensors reached it).
+    Only tensors reach the compiled frame now: a batch whose `spans` / `dv_layout` differ recompiles
+    nothing (dynamo's `error_on_recompile`), where a function compiled over the whole dict does."""
+    import torch._dynamo
+    from scmd.model.dv import dv_encode
+
+    b = collate_dv([example_random(random.Random(i), i=i) for i in range(3)], v_out=2560, ly=16,
+                   dynamic_size=2048)
+    variants = ([[]] * 3, [[(0, 1)], [], [(1, 2), (3, 4)]], [[(0, 9)]] * 3)
+
+    def recompiles(f) -> bool:
+        with torch.no_grad():
+            f(b)
+            torch._dynamo.config.error_on_recompile = True
+            try:
+                for sp in variants:
+                    f({**b, "spans": sp, "dv_layout": ("anything", len(sp[0]))})
+                return False
+            except torch._dynamo.exc.RecompileError:
+                return True
+            finally:
+                torch._dynamo.config.error_on_recompile = False
+
+    torch._dynamo.reset()
+    m = build("small_v6_dv").eval()
+    m._encode_dv_tensors = torch.compile(m._encode_dv_tensors, backend="eager")
+    assert not recompiles(m.encode_dv), "encode_dv recompiled on a batch's Python values"
+    torch._dynamo.reset()
+    m2 = build("small_v6_dv").eval()
+    assert recompiles(torch.compile(lambda batch: dv_encode(m2, batch), backend="eager")), \
+        "the whole-dict arrangement does recompile on them: the check is live"
+    torch._dynamo.reset()
 
 
 @pytest.mark.cpu_int

@@ -1423,3 +1423,18 @@ The fix:
 - The mask is the same function at the same length either way.
 - `tests/unit/test_model_dv_flex_mask.py` fails on the old code (`[512, 12, …]`) and passes on the new
   `[12, 12, 8]`; flex logits equal dense at both canvases.
+
+**The third pre-flight (r3, from ba4d2b5) ran clean and still failed the read-out, on one reason.**
+- Clean: 400 steps; 1,188.8 ms/step median over steps 201–400; peak 13.20 GB allocated and 13.40 reserved of
+  16.6; the step-300 read OK; prefetch hits 3,199 against 1 miss.
+- The failing reason: `dynamo_recompile_limit` on `encode_dv`, last guard `not batch['spans'][0]`.
+- The cause: the compiled `encode_dv` received the whole collated batch, and dynamo guarded on its Python
+  values — `spans`, the per-example proof spans, which the encoder never reads. Every batch recompiled the
+  frame until its 64 were spent, after which that frame ran eager.
+- Measured on node1's CPU over 24 real A6 batches, alternating eval-like and training calls (TORCH_LOGS=
+  recompiles; `/data/scmd/scratch/v6/science/a6-gpu-diag/recompiles2.*`): `encode_dv` recompiled 23 times
+  with the whole dict, and twice (grad mode, one canvas) once only tensors reached it.
+- The fix: `encode_dv` is now an eager filter in front of the compiled `_encode_dv_tensors`, which is what
+  `compile_model` compiles, so only tensors reach the frame. The flat path never passed a dict.
+- `test_model_dv_compile.py` holds it with dynamo's `error_on_recompile`, with a whole-dict control that does
+  recompile.

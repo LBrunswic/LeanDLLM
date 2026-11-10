@@ -1905,10 +1905,22 @@ class Scmd(nn.Module):
             raise ValueError("encode_dv / decode_dv need a dv=True model")
 
     def encode_dv(self, batch: Mapping[str, Tensor]) -> Any:
-        """A DV batch (`scmd.model.dv`'s docstring) -> `DvEncoded`. Once per repair loop."""
+        """A DV batch (`scmd.model.dv`'s docstring) -> `DvEncoded`. Once per repair loop.
+
+        ONLY THE BATCH'S TENSORS REACH THE COMPILED FUNCTION (`_encode_dv_tensors`, what
+        `compile_model` compiles). A collated A6 batch also carries Python values — `spans`, a list
+        of per-example proof spans; `dv_layout` — that the encoder never reads, and handed the whole
+        dict dynamo guarded on them (`not batch['spans'][0]`) and recompiled whenever one changed:
+        A6's third pre-flight (ws-rtx5080-top, 2026-11-10) spent `encode_dv`'s 64 recompiles and fell
+        back to eager. The flat path never passed a dict (`objective.encode_batch` hands `encode`
+        its tensors)."""
+        self._require_dv()
+        return self._encode_dv_tensors({k: v for k, v in batch.items() if isinstance(v, Tensor)})
+
+    def _encode_dv_tensors(self, batch: Mapping[str, Tensor]) -> Any:
+        """`encode_dv` over the batch's tensors alone — the entry point `compile_model` compiles."""
         from scmd.model.dv import dv_encode
 
-        self._require_dv()
         denc = dv_encode(self, batch)
         if self.flex_cross_attention:
             # AT THE BATCH'S OWN PROOF CANVAS, as `objective.encode_batch` gives the flat path
@@ -2303,7 +2315,10 @@ def compile_model(model: Scmd, *, mode: str = "default") -> Scmd:
         # compiled below. Measured on CPU (Inductor, default mode, `micro_v6_dv`): both lower, the
         # data-dependent refusals in `dv_encode` graph-break as `SetEncoder`'s guard does, and the
         # compiled loss and gradients agree with eager at fp32 (`test_model_dv_compile.py`).
-        model.encode_dv = torch.compile(model.encode_dv, mode=mode)   # type: ignore[method-assign]
+        # the TENSOR entry, never `encode_dv` itself: `encode_dv` filters the batch to its tensors
+        # first, so no Python value in a collated batch becomes a guard (A6's third pre-flight)
+        model._encode_dv_tensors = torch.compile(model._encode_dv_tensors,  # type: ignore[method-assign]
+                                                 mode=mode)
         model.decode_dv = torch.compile(model.decode_dv, mode=mode)   # type: ignore[method-assign]
         model._compiled_mode = mode                                   # type: ignore[attr-defined]
         return model
