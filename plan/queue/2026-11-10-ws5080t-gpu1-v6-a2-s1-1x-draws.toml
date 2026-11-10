@@ -1,0 +1,86 @@
+# 2026-11-10-ws5080t-gpu1-v6-a2-s1-1x-draws — ported by the V6b specialist from d6cafa0's node1 draws file; re-emit, do not edit by hand.
+# from /home/ladmin/LeanDLLM-v6-gen1b:
+# launch: SCMD_HOST=ws-rtx5080-top-gpu1 CUDA_VISIBLE_DEVICES=1 /home/ladmin/miniconda3/envs/scmd/bin/python -m scmd.pm.supervisor run --queue <this file> --log /home/ladmin/scmd/pm/queue-log-2026-11-10-ws5080t-gpu1-v6-a2-s1-1x-draws.jsonl
+# check:  SCMD_HOST=ws-rtx5080-top-gpu1 CUDA_VISIBLE_DEVICES=1 /home/ladmin/miniconda3/envs/scmd/bin/python -m scmd.pm.supervisor check --live --queue <this file>
+schema = 2
+name = "2026-11-10-ws5080t-gpu1-v6-a2-s1-1x-draws"
+created_at = "2026-11-10T19:30:00.000Z"
+until = "2026-11-20T00:00:00.000Z"
+host_id = "ws-rtx5080-top-gpu1"
+cuda_visible_devices = "1"
+
+note = """
+A2 (X-086) seed 1, the [S50] 1x read's GPU jobs, PORTED by the V6b specialist from d6cafa0's node1 file
+(plan/queue/2026-11-09-node1-v6-a2-s1-1x-draws.toml) to ws-rtx5080-top GPU1 (asked by orchestrator b86975, 2026-11-10): the same
+argv, with the python, the checkout, $data_root and the release moved to this host, and ONE JOB ADDED IN FRONT. That node1 file
+is SUPERSEDED by this one: never launch both (one live writer per campaign path); it stays on the branch as the fallback.
+- Python /home/ladmin/miniconda3/envs/scmd/bin/python (torch 2.11.0+cu128, checked on the host 2026-11-10: the build of every [S50] draw). Checkout /home/ladmin/LeanDLLM-v6-gen1b: a detached
+  checkout of the v6/gen1b commit carrying this file; v5e-draw's flat path is unchanged since ab54e6e (the node1 identity
+  probe's code) — every later change to v5e_draw.py / v5e_cli.py is tree- or A6-only.
+- THE PROBE, FIRST (~18 min). A 5080 is in [S50]'s draw_hosts but its host term against the 4090s is UNMEASURED
+  (header (17): "a 4090-vs-5080 pair reads UNMEASURED"). A1's 1x checkpoint is already on this host, and node1 drew A1's first 8
+  mathlib targets with this argv at torch 2.11 (/data/scmd/scratch/v6/science/xhost/a1-node1-t211-first8, 1,280 records). Pulled
+  to node1, `python /data/scmd/scratch/v6/science/xhost/a1_identity_compare.py --a .../a1-node1-t211-first8/draws.jsonl --b
+  <pulled>/draws.jsonl` says whether the 5080 reproduces the 4090 record for record (as a rented 4090 and ws-rtx4090 did,
+  1,280/1,280). Identical: A2's pair with A0 reads the measured zero. Not identical: the pair reads UNMEASURED, stated by
+  eval.s50_host_term, and the A2 draws are still admitted (the maintainer's 2026-10-31 ruling). Its result moves no job here.
+- ptr16 writes /home/ladmin/scmd/scratch/v6/ptr16/a2.seed1.json, NOT the campaign's ptr/ (pull.sh excludes ptr/ since 2026-11-03): copy it by
+  hand to node1's /data/scmd/data/s50_v1/ptr/a2.seed1.json after checking that path is absent. It needs A2's TRUNK checkpoint
+  step_00132512 (.pt/.meta.json/.done) under /home/ladmin/scmd/runs/pilot40m-v6-contentnorm-s1/ckpt/.
+- The headline and C1 write this host's mirror of the campaign (/home/ladmin/scmd/data/s50_v1/...), pulled to node1's same paths, manifest
+  LAST: node1's d6cafa0 verify queue (2026-11-09-node1-v6-a2-s1-1x-verify.toml) is guarded on exactly those manifests and runs
+  unchanged on node1's CPU.
+- Expected minutes are node1's measured rates x 1.36, the 5080's pilot training step over the 4090's [d] — no v6 draw has been
+  timed on a 5080; timeouts are 3x. 44.8 card-h expected (d6cafa0: 32.7 on node1's 4090).
+- STAGE ON THIS HOST BEFORE LAUNCH: the gen1b checkout; the release subset at /home/ladmin/scmd/scratch/v6/release-v6a-2a5b22d52b99f0da (as on ws-rtx4090: dag tag/f0-f4/lvl/strs
+  and text/modules); A2's trunk step_00132512; the 8-name targets file at /home/ladmin/scmd/scratch/v6/xhost/a1-node1-t211-first8-targets.txt
+  (from node1's science/xhost, sha256 2ebd8ebb...). The shard corpus_v6b_ml_view and A1's/A2's cd1x checkpoints are present.
+"""
+
+[[job]]
+id = "probe-a1-s1-1x-first8-ws5080t-gpu1"
+title = "CROSS-CARD PROBE: A1 seed 1 1x, the FIRST 8 mathlib targets x 160, node1's identity-check argv exactly — the 5080's host term, record for record"
+needs_gpu = true
+timeout_s = 3311
+expected_minutes = 18.4
+expected_minutes_source = "node1's own run of this job (a1-node1-t211-first8: 0.5648 s/candidate, 723 s wall, ada-24g) x 1.36 (the 5080's pilot training step over the 4090's, ws-rtx5080-top.toml) [d]; 1280 candidate(s) + 120 s load"
+on_fail = "continue"
+cwd = "/home/ladmin/LeanDLLM-v6-gen1b"
+guard = "file_exists:/home/ladmin/scmd/runs/pilot40m-v6-a1-s1-cd1x/ckpt/step_00248460.done"
+argv = ["/usr/bin/env", "PYTHONNOUSERSITE=1", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/ladmin/miniconda3/envs/scmd/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v6-a1.toml", "--set", "seed=1", "--set", "run.epochs=30", "--set", "optim.schedule_total_steps=248460", "--run", "pilot40m-v6-a1-s1-cd1x", "--step", "248460", "--population", "tests/fixtures/eval_populations_v6.json", "--population-key", "mathlib", "--release", "/home/ladmin/scmd/scratch/v6/release-v6a-2a5b22d52b99f0da", "--n", "160", "--batch", "32", "--device", "cuda", "--stage", "S43f", "--sampler", "confidence", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "512", "--temperature", "0.7", "--early-exit", "--compact", "--shared-memory", "--oom-halve", "--record-ids", "--targets-file", "/home/ladmin/scmd/scratch/v6/xhost/a1-node1-t211-first8-targets.txt", "--out", "/home/ladmin/scmd/scratch/v6/xhost/a1-top-gpu1-first8"]
+
+[[job]]
+id = "ptr16-a2-s1"
+title = "epoch-16 stop clause: v5e-ptr a2 seed 1, trunk pilot40m-v6-contentnorm-s1 step 132,512 (mathlib held-out rows) — written to scratch, copied to node1's ptr/ by hand"
+needs_gpu = true
+timeout_s = 1800
+expected_minutes = 6.3
+expected_minutes_source = "d6cafa0's node1 figure (4.6 min: s43h-init-shown-s1 v5e-ptr 34 s + 240 s load) x 1.36 [d]"
+on_fail = "continue"
+cwd = "/home/ladmin/LeanDLLM-v6-gen1b"
+guard = "file_exists:/home/ladmin/scmd/runs/pilot40m-v6-contentnorm-s1/ckpt/step_00132512.done"
+argv = ["/usr/bin/env", "PYTHONNOUSERSITE=1", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/ladmin/miniconda3/envs/scmd/bin/python", "-m", "scmd.eval.cli", "v5e-ptr", "--config", "configs/pilot40m-v6-contentnorm.toml", "--set", "seed=1", "--population", "tests/fixtures/eval_populations_v6.json", "--population-key", "mathlib", "--run", "pilot40m-v6-contentnorm-s1", "--step", "132512", "--device", "cuda", "--stage", "S43f", "--out", "/home/ladmin/scmd/scratch/v6/ptr16/a2.seed1.json"]
+
+[[job]]
+id = "draw-a2-s1-1x-mathlib"
+title = "a2 seed 1 1x (epoch 30, step 248,460) mathlib x 160: headline [l1seq] — on ws-rtx5080-top GPU1"
+needs_gpu = true
+timeout_s = 383795
+expected_minutes = 2132.2
+expected_minutes_source = "x066-ctl-s1's measured l1seq rate 0.6112 s/candidate (node1, ada-24g; d6cafa0) x 1.36 [d]; 153760 candidate(s) + 120 s load"
+on_fail = "continue"
+cwd = "/home/ladmin/LeanDLLM-v6-gen1b"
+guard = "file_exists:/home/ladmin/scmd/runs/pilot40m-v6-contentnorm-s1-cd1x/ckpt/step_00248460.done"
+argv = ["/usr/bin/env", "PYTHONNOUSERSITE=1", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/ladmin/miniconda3/envs/scmd/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v6-contentnorm.toml", "--set", "seed=1", "--set", "run.epochs=30", "--set", "optim.schedule_total_steps=248460", "--run", "pilot40m-v6-contentnorm-s1-cd1x", "--step", "248460", "--population", "tests/fixtures/eval_populations_v6.json", "--population-key", "mathlib", "--release", "/home/ladmin/scmd/scratch/v6/release-v6a-2a5b22d52b99f0da", "--n", "160", "--batch", "32", "--device", "cuda", "--stage", "S43f", "--sampler", "confidence", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "512", "--temperature", "0.7", "--early-exit", "--compact", "--shared-memory", "--oom-halve", "--record-ids", "--out", "/home/ladmin/scmd/data/s50_v1/draws/a2/seed1/epoch30/mathlib"]
+
+[[job]]
+id = "draw-a2-s1-1x-mathlib-c1"
+title = "a2 seed 1 1x (epoch 30, step 248,460) mathlib x 160: M2 companion C1 (eligible, steps 32) [confidence/steps=32/eligible] — on ws-rtx5080-top GPU1"
+needs_gpu = true
+timeout_s = 95093
+expected_minutes = 528.3
+expected_minutes_source = "s43f none s1's C1-shaped rate 0.151 s/candidate (node1, ada-24g; d6cafa0) x 1.36 [d]; 153760 candidate(s) + 120 s load"
+on_fail = "continue"
+cwd = "/home/ladmin/LeanDLLM-v6-gen1b"
+guard = "file_exists:/home/ladmin/scmd/runs/pilot40m-v6-contentnorm-s1-cd1x/ckpt/step_00248460.done"
+argv = ["/usr/bin/env", "PYTHONNOUSERSITE=1", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/ladmin/miniconda3/envs/scmd/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v6-contentnorm.toml", "--set", "seed=1", "--set", "run.epochs=30", "--set", "optim.schedule_total_steps=248460", "--run", "pilot40m-v6-contentnorm-s1-cd1x", "--step", "248460", "--population", "tests/fixtures/eval_populations_v6.json", "--population-key", "mathlib", "--release", "/home/ladmin/scmd/scratch/v6/release-v6a-2a5b22d52b99f0da", "--n", "160", "--batch", "32", "--device", "cuda", "--stage", "S43f", "--sampler", "confidence", "--steps", "32", "--temperature", "0.7", "--schedule-domain", "eligible", "--record-ids", "--out", "/home/ladmin/scmd/data/s50_v1/aux/c1/draws/a2/seed1/epoch30/mathlib"]
