@@ -1,0 +1,53 @@
+# 2026-11-10-ws5080t-gpu1-v6-a5-s1-1x-draws — ported by the V6b specialist from tools/v6_draw_queue.py's node1 draws file; re-emit, do not edit by hand.
+# from /home/ladmin/LeanDLLM-v6-gen1b:
+# launch: SCMD_HOST=ws-rtx5080-top-gpu1 CUDA_VISIBLE_DEVICES=1 /home/ladmin/miniconda3/envs/scmd/bin/python -m scmd.pm.supervisor run --queue <this file> --log /home/ladmin/scmd/pm/queue-log-2026-11-10-ws5080t-gpu1-v6-a5-s1-1x-draws.jsonl
+schema = 2
+name = "2026-11-10-ws5080t-gpu1-v6-a5-s1-1x-draws"
+created_at = "2026-11-10T22:45:00.000Z"
+until = "2026-12-01T22:45:00.000Z"
+host_id = "ws-rtx5080-top-gpu1"
+cuda_visible_devices = "1"
+
+note = """
+A5 (X-085, the matched AR arm) seed 1, the [S50] 1x read's GPU jobs, PORTED by the V6b specialist from tools/v6_draw_queue.py's node1 file
+(plan/queue/2026-11-10-node1-v6-a5-s1-1x-draws.toml, emitted in the same commit) to ws-rtx5080-top GPU1, to run AFTER A2's draws there
+(2026-11-10-ws5080t-gpu1-v6-a2-s1-1x-draws.toml; one supervisor per card). The same argv with the python, $data_root and the release moved,
+as dac902e ported A2's. Never launch both this and the node1 draws file: one live writer per campaign path.
+- An AR arm's 1x read is the primary slice only (X-085): ptr16 on the trunk's epoch-16 checkpoint, then the 160 x 961 headline under
+  --sampler ar. No C1 companion (that is a diffusion sampler's).
+- Checkout /home/ladmin/LeanDLLM-v6-gen1b (dac902e, A2's draws' checkout): configs/ar40m-v6.toml and v5e-draw's AR path are unchanged
+  from 64651f4, where the node1 file resolves them.
+- STAGE ON THIS HOST BEFORE LAUNCH, from ws-rtx4090 (same LAN), each .pt/.meta.json/.done:
+  /home/jiaming/scmd/runs/ar40m-v6-s1-cd1x/ckpt/step_00248460.* -> /home/ladmin/scmd/runs/ar40m-v6-s1-cd1x/ckpt/
+  /home/jiaming/scmd/runs/ar40m-v6-s1/ckpt/step_00132512.*      -> /home/ladmin/scmd/runs/ar40m-v6-s1/ckpt/
+  The release subset and corpus_v6b_ml_view are already on this host (A2's draws).
+- ptr16 writes /home/ladmin/scmd/scratch/v6/ptr16/a5.seed1.json: copy it by hand to node1's /data/scmd/data/s50_v1/ptr/a5.seed1.json
+  after checking that path is absent. The headline writes this host's mirror of the campaign; pulled to node1 (manifest LAST), node1's
+  verify file (2026-11-10-node1-v6-a5-s1-1x-verify.toml) is guarded on its manifest and runs on node1's CPU.
+- Expected minutes: the node1 file's (no AR draw has been timed; l1seq's rate as the bound) x 1.36, the 5080's pilot training step over
+  the 4090's [d]. Timeouts 3x. The 5080's host term is the one A2's probe measures (A1 first 8, record for record).
+"""
+
+[[job]]
+id = "ptr16-a5-s1"
+title = "epoch-16 stop clause: v5e-ptr a5 seed 1, trunk ar40m-v6-s1 step 132,512 (mathlib held-out rows) — on ws-rtx5080-top GPU1"
+needs_gpu = true
+timeout_s = 1800
+expected_minutes = 6.3
+expected_minutes_source = "/data/scmd/pm/orch-s43h-e16-ptr.log: s43h-init-shown-s1 v5e-ptr in 34 s (1,000 held-out rows; node1, ada-24g) + model load; 1 job(s) x 34 s + 240 s load x 1.36 (the 5080 pilot step over the 4090, ws-rtx5080-top.toml) [d]"
+on_fail = "continue"
+cwd = "/home/ladmin/LeanDLLM-v6-gen1b"
+guard = "file_exists:/home/ladmin/scmd/runs/ar40m-v6-s1/ckpt/step_00132512.done"
+argv = ["/usr/bin/env", "PYTHONNOUSERSITE=1", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/ladmin/miniconda3/envs/scmd/bin/python", "-m", "scmd.eval.cli", "v5e-ptr", "--config", "configs/ar40m-v6.toml", "--set", "seed=1", "--population", "tests/fixtures/eval_populations_v6.json", "--population-key", "mathlib", "--run", "ar40m-v6-s1", "--step", "132512", "--device", "cuda", "--stage", "S43f", "--out", "/home/ladmin/scmd/scratch/v6/ptr16/a5.seed1.json"]
+
+[[job]]
+id = "draw-a5-s1-1x-mathlib"
+title = "a5 seed 1 1x (epoch 30, step 248,460) mathlib x 160: headline [ar] — on ws-rtx5080-top GPU1"
+needs_gpu = true
+timeout_s = 383922
+expected_minutes = 2132.9
+expected_minutes_source = "l1seq's /data/scmd/data/tt_v1/draws/flat_ctl/seed1/epoch100 0.6112 s/cand (node1, ada-24g) as the bound: no ArSampler draw is measured, and it runs the same one-pass-per-position loop with an exact <eos> exit; 153760 candidate(s) x 0.6112 s + 120 s load x 1.36 (the 5080 pilot step over the 4090, ws-rtx5080-top.toml) [d]"
+on_fail = "continue"
+cwd = "/home/ladmin/LeanDLLM-v6-gen1b"
+guard = "file_exists:/home/ladmin/scmd/runs/ar40m-v6-s1-cd1x/ckpt/step_00248460.done"
+argv = ["/usr/bin/env", "PYTHONNOUSERSITE=1", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/ladmin/miniconda3/envs/scmd/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/ar40m-v6.toml", "--set", "seed=1", "--set", "run.epochs=30", "--set", "optim.schedule_total_steps=248460", "--run", "ar40m-v6-s1-cd1x", "--step", "248460", "--population", "tests/fixtures/eval_populations_v6.json", "--population-key", "mathlib", "--release", "/home/ladmin/scmd/scratch/v6/release-v6a-2a5b22d52b99f0da", "--n", "160", "--batch", "32", "--device", "cuda", "--stage", "S43f", "--sampler", "ar", "--temperature", "0.7", "--oom-halve", "--record-ids", "--out", "/home/ladmin/scmd/data/s50_v1/draws/a5/seed1/epoch30/mathlib"]
