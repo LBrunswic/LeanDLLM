@@ -568,6 +568,18 @@ def proof_candidates(y: Tensor, layout: DvLayout, *, resolved_only: bool) -> Ten
     return causal.unsqueeze(0) & ok.unsqueeze(1)
 
 
+@torch.compiler.disable
+def _block_mask_eager(mem_mask: Tensor, q_len: int) -> Any:
+    """The cross-attention `BlockMask` for a canvas of `q_len`, built EAGERLY even when called from a
+    compiled decode: dynamo breaks the graph here instead of tracing the build. Traced, Inductor fused
+    the mask's construction into the flex-attention kernel of the same graph, and that fused kernel
+    touched illegal memory on the card (A6's second pre-flight, 2026-11-10; compile AND flex together,
+    each alone clean). The mask itself is the same function of `mem_mask` either way."""
+    from scmd.model.layers import cross_attention_block_mask
+
+    return cross_attention_block_mask(mem_mask, q_len=int(q_len))
+
+
 def dv_hidden(model: Any, denc: DvEncoded, y: Tensor) -> tuple[Tensor, DvLayout]:
     """The decoder's final-normed state `(B, Ly, d)` over a canvas in joint columns, and the batch's
     `DvLayout`: everything `dv_decode` computes before its output heads. Split out so R9's DV solve
@@ -595,8 +607,9 @@ def dv_hidden(model: Any, denc: DvEncoded, y: Tensor) -> tuple[Tensor, DvLayout]
     x = torch.where(f["in_p"].unsqueeze(-1), x + a_p, x)
     bm = enc.mem_block_mask
     if bm is not None and int(bm.shape[-2]) != ly:
-        from scmd.model.layers import cross_attention_block_mask
-        bm = cross_attention_block_mask(enc.mem_mask, q_len=ly)
+        # a canvas the encode did not build the mask for (R9's short calibration canvas; a sampler
+        # called with its own `ly`): rebuilt OUTSIDE any compiled graph (`_block_mask_eager`)
+        bm = _block_mask_eager(enc.mem_mask, ly)
     copy = f["in_p"] & f["binder_live"]
     for i, layer in enumerate(model.dec):
         if dvm.bind is not None and i == cfg.dv_bind_layer:

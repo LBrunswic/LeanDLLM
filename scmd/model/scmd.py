@@ -1911,8 +1911,17 @@ class Scmd(nn.Module):
         self._require_dv()
         denc = dv_encode(self, batch)
         if self.flex_cross_attention:
+            # AT THE BATCH'S OWN PROOF CANVAS, as `objective.encode_batch` gives the flat path
+            # (`q_len`). A6's training and in-loop eval batches are LENGTH-BUCKETED (`len_bucket`,
+            # 16…Ly), so a mask built at `Ly` made `dv_hidden` rebuild it inside the COMPILED decode,
+            # where Inductor fused the mask's construction into the flex kernel and that kernel
+            # touched illegal memory on the card: A6's second pre-flight (ws-rtx5080-top, 2026-11-10)
+            # and the bisect that localised it — compile AND flex together, eager flex and compiled
+            # dense both clean (`/data/scmd/scratch/v6/science/a6-gpu-diag/top-gpu0/`). A batch with
+            # no `proof` (none today) is built at `Ly`, the length every sampling canvas has.
+            q_len = int(batch["proof"].shape[1]) if "proof" in batch else int(self.cfg.ly)
             enc = replace(denc.enc, mem_block_mask=cross_attention_block_mask(
-                denc.enc.mem_mask, q_len=self.cfg.ly))
+                denc.enc.mem_mask, q_len=q_len))
             denc = replace(denc, enc=enc)
         return denc
 

@@ -1399,3 +1399,27 @@ ruling. Evidence: `/data/scmd/scratch/v6/science/a6-vram/` (`census2.*`, `enc_pe
 
 **Owed, and only the card can say it:** the pre-flight from the commit carrying these (top GPU0), for
 peak VRAM at micro-batch 8 on a 16 GB card, the eval's VRAM, ms/step, and zero compile-watch events.
+
+**The second pre-flight (r2, from cde6a50) touched illegal memory on the card, and the cause was A6's own
+path.** It failed in the step-0 in-loop eval: `CUDA error: an illegal memory access`. Two checks localised
+it:
+- The eval path run EAGER on node1's CPU, which bounds-checks every index, raised nothing on the real
+  held-out chunks; compiled on the CPU it was clean too.
+- A four-mode bisect on top GPU0, each mode a fresh process under `CUDA_LAUNCH_BLOCKING=1`
+  (`/data/scmd/scratch/v6/science/a6-gpu-diag/`): eager/dense, eager/flex and compiled/dense clean;
+  compiled/flex faults, in an Inductor flex-attention kernel inside the compiled `decode_dv`, into which the
+  `BlockMask`'s construction (`partial_blocks`, `dense_mask`, `col_indices`, `full_blocks`) was fused.
+
+Why it was built there:
+- `Scmd.encode_dv` built the mask at `Ly` = 512, but A6's training and eval batches are length-bucketed
+  (canvas 16…512; the faulting chunk's was 256).
+- So `dv_hidden` rebuilt it inside the compiled decode.
+- The flat path never did: `objective.encode_batch` passes the batch's own canvas.
+
+The fix:
+- `encode_dv` builds the mask at `batch["proof"]`'s length.
+- `dv_hidden`'s fallback rebuild (R9's short canvas, a sampler given its own `ly`) goes through
+  `_block_mask_eager`, which `torch.compiler.disable` keeps out of any graph.
+- The mask is the same function at the same length either way.
+- `tests/unit/test_model_dv_flex_mask.py` fails on the old code (`[512, 12, …]`) and passes on the new
+  `[12, 12, 8]`; flex logits equal dense at both canvases.
