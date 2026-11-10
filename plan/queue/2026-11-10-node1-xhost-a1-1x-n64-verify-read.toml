@@ -1,0 +1,46 @@
+# 2026-11-10-node1-xhost-a1-1x-n64-verify-read — written by the V6b specialist; re-emit, do not edit by hand.
+# from /home/maxbrain/LeanDLLM-v6-xhost-read:
+# launch: SCMD_HOST=node1 /home/maxbrain/miniconda3/envs/scmd-t211/bin/python -m scmd.pm.supervisor run --queue <this file> --log /data/scmd/pm/queue-log-2026-11-10-node1-xhost-a1-1x-n64-verify-read.jsonl
+schema = 2
+name = "2026-11-10-node1-xhost-a1-1x-n64-verify-read"
+created_at = "2026-11-11T00:30:00.000Z"
+until = "2026-11-25T00:00:00.000Z"
+host_id = "node1"
+
+note = """
+The node1 half of the 4090-vs-5080 control (the maintainer's ruling of 2026-11-10, option (a)): verify the 5080 re-draw of A1's
+1x mathlib headline at n = 64 (2026-11-10-ws5080t-gpu1-xhost-a1-1x-n64.toml), pulled to /data/scmd/scratch/v6/science/xhost/a1-top-gpu1-n64, with EXACTLY the flags its
+reference's verdicts were made with (/data/scmd/data/s50_v1/verdicts/a1/seed1/epoch30/mathlib.jsonl.meta.json: citations on,
+packing heavy, bisect shared x16, caps 8/16/24, the v6a release and scmd-bench pins) — the verifier is byte-deterministic
+(ad42b619... twice), so the verify side carries no term — then read it against node1's 4090 headline with
+tools/measure/xhost_v6_read.py into /data/scmd/scratch/v6/science/xhost/a1-top-gpu1-n64.read.json. Writes nothing under the campaign: the read is a control, and the term it
+measures enters [S50]'s host_terms only by a commit that cites it.
+- verify: 161.6 min expected (61,504 candidates x 0.1576 s, A2's template rate: the slowest [S43h] verify) on node1's CPU, 6 workers.
+- read: seconds (15.6 s on the reference against itself, 10,000 resamples).
+- cwd /home/maxbrain/LeanDLLM-v6-xhost-read: a frozen detached checkout of the v6/gen1b commit carrying this file (the read tool is
+  new in it); the verify's code is the reference verify's (scmd/lean/v5e_verify.py unchanged since 64651f4).
+"""
+
+[[job]]
+id = "verify-xhost-a1-s1-1x-mathlib-n64"
+title = "verify the 5080 re-draw of A1 1x mathlib x 64 (the reference verdicts' flags)"
+needs_gpu = false
+timeout_s = 29087
+expected_minutes = 161.6
+expected_minutes_source = "/data/scmd/pm/orch-s43h-verify-all.log: [S43h] init_shown seed 2 epoch 100, 160,000 draws in 25,213 s, the slowest [S43h] verify (6 REPL workers; node1); 61504 drawn candidate(s) x 0.1576 s"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-v6-xhost-read"
+guard = "file_exists:/data/scmd/scratch/v6/science/xhost/a1-top-gpu1-n64/manifest.json"
+argv = ["/usr/bin/env", "PYTHONNOUSERSITE=1", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-verify", "--release", "/data/scmd-bench/releases-v6b/v6a-2a5b22d52b99f0da", "--scmd-bench", "/home/maxbrain/scmd-bench-lead/v6-wpd", "--spec", "/home/maxbrain/scmd-bench-lead/v6-wpd/corpora/v6a.toml", "--python", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "--cap-gb", "8", "--heavy-cap-gb", "16", "--slice-cap-gb", "24", "--jobs", "6", "--packing", "heavy", "--bisect", "shared", "--bisect-arity", "16", "--citations", "on", "--draws", "/data/scmd/scratch/v6/science/xhost/a1-top-gpu1-n64", "--out", "/data/scmd/scratch/v6/science/xhost/a1-top-gpu1-n64.verdicts.jsonl"]
+
+[[job]]
+id = "read-xhost-a1-s1-1x-mathlib-n64"
+title = "the class term: tier 1 identity and tier 2 verified pass@k, 5080 vs node1's 4090, A1 1x mathlib, n = 64"
+needs_gpu = false
+timeout_s = 1800
+expected_minutes = 1.0
+expected_minutes_source = "tools/measure/xhost_v6_read.py on the reference against itself, 10,000 resamples: 15.6 s (node1, 2026-11-10)"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-v6-xhost-read"
+guard = "file_exists:/data/scmd/scratch/v6/science/xhost/a1-top-gpu1-n64.verdicts.jsonl.sha256"
+argv = ["/usr/bin/env", "PYTHONNOUSERSITE=1", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "tools/measure/xhost_v6_read.py", "--ref-draws", "/data/scmd/data/s50_v1/draws/a1/seed1/epoch30/mathlib", "--ref-verdicts", "/data/scmd/data/s50_v1/verdicts/a1/seed1/epoch30/mathlib.jsonl", "--cand-draws", "/data/scmd/scratch/v6/science/xhost/a1-top-gpu1-n64", "--cand-verdicts", "/data/scmd/scratch/v6/science/xhost/a1-top-gpu1-n64.verdicts.jsonl", "--n", "64", "--out", "/data/scmd/scratch/v6/science/xhost/a1-top-gpu1-n64.read.json"]

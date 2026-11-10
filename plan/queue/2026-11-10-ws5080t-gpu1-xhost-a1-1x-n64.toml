@@ -1,0 +1,39 @@
+# 2026-11-10-ws5080t-gpu1-xhost-a1-1x-n64 — written by the V6b specialist (the cross-card control on the v6 read path); re-emit, do not edit by hand.
+# from /home/ladmin/LeanDLLM-v6-gen1b:
+# launch: SCMD_HOST=ws-rtx5080-top-gpu1 CUDA_VISIBLE_DEVICES=1 /home/ladmin/miniconda3/envs/scmd/bin/python -m scmd.pm.supervisor run --queue <this file> --log /home/ladmin/scmd/pm/queue-log-2026-11-10-ws5080t-gpu1-xhost-a1-1x-n64.jsonl
+schema = 2
+name = "2026-11-10-ws5080t-gpu1-xhost-a1-1x-n64"
+created_at = "2026-11-11T00:30:00.000Z"
+until = "2026-11-24T00:00:00.000Z"
+host_id = "ws-rtx5080-top-gpu1"
+cuda_visible_devices = "1"
+
+note = """
+THE 4090-vs-5080 TERM, MEASURED (the maintainer's ruling of 2026-11-10, option (a), via orchestrator b86975): A1 seed 1's 1x
+mathlib headline re-drawn on ws-rtx5080-top GPU1 at n = 64, against node1's own 4090 headline (n = 160, draws_sha256
+6b3b58df..., verdicts ad42b619...) cut to its first 64 draws. The third queue of GPU1's chain: A2's 1x draws -> A5's 1x draws -> this.
+- The argv is the campaign headline's own (its manifest's argv: --config configs/pilot40m-v6-a1.toml ... --n 160 ... --oom-halve
+  --record-ids), with --n 64, no --targets-file, the release and python moved to this host, and --out in scratch, NEVER the campaign.
+  v5e-draw seeds one generator per target and draws it batch by batch, so draws 0..63 here are the same INTENDED draws as node1's
+  0..63: a difference is the card.
+- Checkout /home/ladmin/LeanDLLM-v6-gen1b (dac902e, the chain's): v5e-draw's flat path is the reference job's (ab54e6e) unchanged.
+  A1's checkpoint (pilot40m-v6-a1-s1-cd1x step 248,460) is this host's own (A1 trained here).
+- Pull /home/ladmin/scmd/scratch/v6/xhost/a1-top-gpu1-n64 to node1's /data/scmd/scratch/v6/science/xhost/a1-top-gpu1-n64 (manifest LAST): node1's
+  2026-11-10-node1-xhost-a1-1x-n64-verify-read.toml verifies it with the reference verdicts' flags and runs
+  tools/measure/xhost_v6_read.py (tier 1: ids identity per (target, draw < 64); tier 2: verified pass@k paired over 961
+  targets, bootstrapped over targets, Holm over k = 1..32, McNemar on solved — doc/xhost-control.md's estimator).
+- 854.1 min expected: 61,504 candidates x node1's l1seq 0.6112 s/candidate x 1.36 (the 5080 pilot step over the 4090) [d]. A2's
+  probe ran 1,280 candidates in 15.0 min on this card, 0.70 s/candidate including load.
+"""
+
+[[job]]
+id = "xhost-a1-s1-1x-mathlib-n64-ws5080t-gpu1"
+title = "THE CLASS TERM: A1 seed 1 1x (epoch 30, step 248,460) mathlib x 64 on a 5080, paired with node1's 4090 headline's first 64 draws"
+needs_gpu = true
+timeout_s = 153738
+expected_minutes = 854.1
+expected_minutes_source = "x066-ctl-s1's measured l1seq rate 0.6112 s/candidate (node1, ada-24g) x 1.36 (the 5080 pilot step over the 4090, ws-rtx5080-top.toml) [d]; 61504 candidate(s) + 120 s load"
+on_fail = "continue"
+cwd = "/home/ladmin/LeanDLLM-v6-gen1b"
+guard = "file_exists:/home/ladmin/scmd/runs/pilot40m-v6-a1-s1-cd1x/ckpt/step_00248460.done"
+argv = ["/usr/bin/env", "PYTHONNOUSERSITE=1", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/ladmin/miniconda3/envs/scmd/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v6-a1.toml", "--set", "seed=1", "--set", "run.epochs=30", "--set", "optim.schedule_total_steps=248460", "--run", "pilot40m-v6-a1-s1-cd1x", "--step", "248460", "--population", "tests/fixtures/eval_populations_v6.json", "--population-key", "mathlib", "--release", "/home/ladmin/scmd/scratch/v6/release-v6a-2a5b22d52b99f0da", "--n", "64", "--batch", "32", "--device", "cuda", "--stage", "S43f", "--sampler", "confidence", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "512", "--temperature", "0.7", "--early-exit", "--compact", "--shared-memory", "--oom-halve", "--record-ids", "--out", "/home/ladmin/scmd/scratch/v6/xhost/a1-top-gpu1-n64"]
