@@ -110,6 +110,9 @@ class InLoopEval:
         self.n_scored = 0
         #: A6 (WP-E3): chunks refused whole at load; None on every non-DV design
         self.dv_empty_chunks: int | None = None
+        #: A6: design rows the producer refused at load, inside a chunk that kept others or in an
+        #: empty one (2026-11-10); None on every non-DV design
+        self.dv_refused_rows: int | None = None
 
     # ── construction ────────────────────────────────────────────────────────────────────────────
     @classmethod
@@ -168,7 +171,7 @@ class InLoopEval:
         prev_device = getattr(source, "device", device)
         prev_ds = getattr(source, "ds", None)
         built: list[tuple[Any, list[Any]]] = []
-        n_empty = 0
+        n_empty = n_refused = 0
         try:
             source.device = "cpu"
             # The held-out view is at the HEADLINE K distribution even when training draws from a
@@ -182,16 +185,26 @@ class InLoopEval:
                     # nothing — zero in every sum, so each population's ratio is exact over the rows
                     # served — and is counted, never silently dropped
                     n_empty += 1
+                    n_refused += len(ch.rows)
                     built.append((batch, corr))
                     continue
+                # THE BATCH'S ROWS, NOT THE CHUNK'S. An A6 source serves only the rows the producer
+                # did not refuse at load, so a chunk of 32 design rows can collate 31, and every
+                # `t` must be sized to what was served (A6's first card pre-flight, 2026-11-10:
+                # "t must be (B,) = (31,), got (32,)" while the evaluator was built). A refused row
+                # scores nothing, as an all-refused chunk does, and is counted (`dv_refused_rows`).
+                # Every other source serves the chunk whole: `len(ch.rows)`, as before.
+                n_b = int(batch["target"].shape[0]) if dv else len(ch.rows)
+                if dv:
+                    n_refused += len(ch.rows) - n_b
                 if arm == "scmd":
                     for tval in design.t_grid:
-                        tv = torch.full((len(ch.rows),), float(tval))
+                        tv = torch.full((n_b,), float(tval))
                         corr.append(obj.draw(batch, t=tv))
                     # P17: one fully-masked corruption per chunk for the t = 1 pointer metrics.
                     # Appended LAST and never folded into `heldout_loss`, whose `m` draws are
                     # `corr[:len(design.t_grid)]`.
-                    corr.append(obj.draw(batch, t=torch.ones(len(ch.rows))))
+                    corr.append(obj.draw(batch, t=torch.ones(n_b)))
                 built.append((batch, corr))
         finally:
             source.device = prev_device
@@ -203,6 +216,7 @@ class InLoopEval:
                  build_wall_s=round(time.time() - t0, 2))
         if dv:
             ev.dv_empty_chunks = n_empty
+            ev.dv_refused_rows = n_refused
         return ev
 
     # ── scoring ─────────────────────────────────────────────────────────────────────────────────
@@ -352,6 +366,10 @@ class InLoopEval:
         if self.dv_empty_chunks is not None:
             # A6 only: chunks every row of which the producer refused at load (scored as zeros)
             out["dv_empty_chunks"] = int(self.dv_empty_chunks)
+        if self.dv_refused_rows is not None:
+            # A6 only: design rows refused at load (in empty chunks or beside served rows), each
+            # scored as nothing; a population's `n_rows` stays the design's
+            out["dv_refused_rows"] = int(self.dv_refused_rows)
         return out
 
 

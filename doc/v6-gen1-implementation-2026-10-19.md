@@ -1357,3 +1357,45 @@ fix works. The specialist then found the caching allocator holding 13.8 / 15.2 G
 allocated peaks of 10.3 / 9.8; a run now records `cuda_memory_peaks()` as `vram` events (after each held-out read,
 checkpoint and `fit`) and `read-preflight` reports `vram_reserved_peak_gb` and its share of the card (report-only),
 so a pre-flight on a 16 GB card shows how close a wider arm (A4) sits to it.
+
+## A6 at full shape — three repairs before its first card run (2026-11-10; the V6b specialist, `v6/gen1b`)
+
+A6 had never run on a card. Placed on ws-rtx5080-top GPU0 (`31f1991`), its pre-flight died before step 1:
+`NoiseError: t must be (B,) = (31,), got (32,)` while the in-loop evaluator was built (828 s in, after
+the K-bucket pass). CPU measurements on node1 taken while it was being staged had already found two
+more problems; all three are fixed in one commit, none moves a computed value, a matched field or a
+ruling. Evidence: `/data/scmd/scratch/v6/science/a6-vram/` (`census2.*`, `enc_peak*.jsonl`,
+`assembly_*.json`, `real_equiv.py`, `compile_smoke.*.log`).
+
+- **The in-loop eval sized `t` to the chunk, not the batch** (`scmd/eval/inloop.py`). An A6 source
+  serves only the rows the allocator does not refuse at load, so a 32-row design chunk can collate
+  31. Every `t` is now the served batch's; a refused row scores nothing, as an all-refused chunk
+  already did, and is counted (`dv_refused_rows` beside `dv_empty_chunks`). The toy view refuses
+  nothing at load, which is why no test saw it; the new test refuses half of one chunk and fails
+  on the old code with the pre-flight's own error.
+- **Assembly was serial with the step.** One 8-row A6 micro-batch costs 153 ms median on a node1 CPU
+  (`serve` 68, `collate_dv` 85) against A0's 10.8, called inline by `Trainer._micro_loss`: ~1.2 s of
+  CPU per step before the card works. `scmd.train.prefetch` assembles the stream's next micro-batches
+  in a forked pool (`IndexStream.upcoming` is the read; `DvSource.assemble_cpu`/`finish` the pure and
+  the side-effect halves of `__call__`), keyed by `(epoch, indices)`; a miss is the inline call. On
+  the real view against a simulated 150 ms GPU: `make_batch` 154 → 2.2 ms, wall per micro-batch
+  309 → 158 ms. A `build_runner` run with and without the pool is bitwise equal (losses, parameters,
+  EMA). `SCMD_BATCH_WORKERS` (env, not identity; `0` off) as `SCMD_BUCKET_WORKERS` is.
+- **The slot pass built the per-entry grid.** A6's entries are many and short — 349 per example at
+  the median, 632 at p99, 789 max over a 20,000-row census, against A0's cap of 128, with A0's token
+  count (p99 12,775 vs 12,454) — and the grid `(B·K, Lp, d)` fp32 is 1.45 GB per tensor on a median
+  micro-batch, 3.31 GB on the worst. The encoder held several at once: its CPU activation peak was
+  14.6 GB on a median batch (A0 7.15) and 35.3 on the worst (A0 10.85); the in-loop eval's 32-row
+  chunk (~10.9 GB per grid tensor) fitted no card. `scmd.model.dv._SlotTokens` runs the packed tiers'
+  slot pass over REAL tokens only: 6.79 GB median (now under A0's 6.97), 17.7 on the worst. On a real
+  median batch at the pilot init the memory, pooled keys and target states are bit-identical to the
+  old path and the gradients agree to 1.6e-6 relative (the mean pool and stub sums reduce over a width
+  group, not `Lp`). Two smaller layout fixes went in first and stay: `_gather_rows` and
+  `_compact_memory` are flattened `index_select`s (a `torch.gather` saves its whole input for the
+  backward), and the shared packed pass slices before selecting. Both are bit-identical for A0's path.
+  `tests/unit/test_model_dv_memory.py` holds the token path to the grid path (values and every
+  gradient, widths 16…256, padded entries, stubs, binders, constant uses) and asserts that nothing
+  the backward keeps is laid out on the grid.
+
+**Owed, and only the card can say it:** the pre-flight from the commit carrying these (top GPU0), for
+peak VRAM at micro-batch 8 on a 16 GB card, the eval's VRAM, ms/step, and zero compile-watch events.

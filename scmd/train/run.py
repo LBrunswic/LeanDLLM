@@ -3226,8 +3226,14 @@ def build_runner(spec: RunSpec, cfg: HostConfig, *, store: metrics_mod.MetricSto
         # built, before `take()` can hand out an index from it.
         stream.on_epoch_start.append(source.set_epoch)
         source.set_epoch(0)
+        # `scmd.train.prefetch`: a source with a pure CPU half (A6's `DvSource`, 153 ms per 8-row
+        # micro-batch) has its next micro-batches assembled in a forked pool; a miss is the inline
+        # call, so the batches, the stats and the order are the inline ones. `SCMD_BATCH_WORKERS=0`
+        # is the source unwrapped; any other source is unwrapped already.
+        from scmd.train import prefetch as prefetch_mod
+        make_batch = prefetch_mod.wrap(source, stream, micro_batch=spec.micro_batch)
         trainer = Trainer(
-            model=model, cfg=tcfg, loss_fn=loss_fn, make_batch=source, stream=stream,
+            model=model, cfg=tcfg, loss_fn=loss_fn, make_batch=make_batch, stream=stream,
             device=device, sink=None,
             autocast_dtype=(torch.bfloat16 if spec.autocast == "bf16" and device == "cuda"
                             else None))

@@ -425,8 +425,12 @@ class SetEncoder(nn.Module):
             lo = w
             if sel.numel() == 0:
                 continue
-            x = xp.index_select(0, sel)[:, :w]
-            m = mask.index_select(0, sel)[:, :w]
+            # cut to the width BEFORE selecting: `index_select(…)[:, :w]` copies every selected slot
+            # at the full `Lp` and keeps that copy alive under the slice (the first layer saves its
+            # input) — on an A6 micro-batch the 16-wide group alone pinned ~1.2 GB this way. The same
+            # rows, the same values; `sel` is unique, so the backward is the same exact scatter.
+            x = xp[:, :w].index_select(0, sel)
+            m = mask[:, :w].index_select(0, sel)
             for layer in self.layers:
                 x = layer(x, key_padding_mask=m)
             x = self.final_norm(x)
@@ -445,7 +449,12 @@ class SetEncoder(nn.Module):
         if m >= n:
             return xm, mask
         order = torch.argsort((~mask).to(torch.int8), dim=1, stable=True)[:, :m]
-        xm = torch.gather(xm, 1, order.unsqueeze(-1).expand(b, m, d))
+        # an `index_select` over the flattened rows rather than `torch.gather`: the same copy, but
+        # `gather` saves its whole INPUT for the backward — the `(B, K·Lp, d)` fp32 memory, 1.45 GB
+        # of an A6 median micro-batch — where `index_select` saves the index and a size. `order` is
+        # a permutation's prefix (unique), so the backward is the same exact scatter.
+        flat = (order + (torch.arange(b, device=xm.device) * n).unsqueeze(1)).reshape(-1)
+        xm = xm.reshape(b * n, d).index_select(0, flat).view(b, m, d)
         return xm, torch.gather(mask, 1, order)
 
     def forward(self, target: Tensor, target_mask: Tensor, premise: Tensor,

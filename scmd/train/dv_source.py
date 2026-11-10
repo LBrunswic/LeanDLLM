@@ -290,22 +290,31 @@ class DvSource:
         With `len_bucket` (never for a SAMPLING batch, whose canvas is the model's `Ly`) the proof
         canvas is the batch's own power-of-two bucket, one position past its longest proof (for the
         `<eos>` terminator)."""
+        out, counts = self._collate_pure(examples, sampling=sampling)
+        self.stats.update(counts)
+        return out
+
+    def _collate_pure(self, examples: Sequence[Any], *,
+                      sampling: bool = False) -> tuple[dict[str, Any], Counter]:
+        """`collate`'s batch and the `stats` increments it owes, touching no state of the source —
+        so a forked worker (`scmd.train.prefetch`) can run it and the parent books the counts."""
         from scmd.train.dv import collate_dv
 
         c = self.cfg
+        counts: Counter = Counter()
         ly = int(c.ly)
         if self.len_bucket and not sampling:
             p_len = max(sum(1 for r in x.rank if r == 2) for x in examples)
             ly = _pow2(min(p_len + 1, int(c.ly)), LY_BUCKET_MIN, int(c.ly))
-            self.stats[f"canvas_ly{ly}"] += 1
+            counts[f"canvas_ly{ly}"] += 1
         out = collate_dv(examples, v_out=int(c.v_out), ly=ly, lt=int(c.lt), lp=int(c.lp),
                          dynamic_size=self.capacity)
         if not getattr(c, "slot_pack", False):
             out = _pad_entry_axis(out, int(c.lp))
-        self.stats["examples"] += len(examples)
-        self.stats[f"batches_k{_pow2(int(out['premise'].shape[1]), K_BUCKET_MIN)}"] += 1
-        self.stats["stubs"] += sum(1 for x in examples for e in x.entries if e.stub)
-        return out
+        counts["examples"] += len(examples)
+        counts[f"batches_k{_pow2(int(out['premise'].shape[1]), K_BUCKET_MIN)}"] += 1
+        counts["stubs"] += sum(1 for x in examples for e in x.entries if e.stub)
+        return out, counts
 
     def serve(self, indices: Sequence[int], *, epoch: int | None = None,
               seed: Any = None) -> tuple[list[Any], Counter]:
@@ -328,20 +337,38 @@ class DvSource:
         return {k: (v.to(device) if isinstance(v, torch.Tensor) else v) for k, v in out.items()}
 
     def __call__(self, indices: Sequence[int]) -> dict[str, Any]:
+        return self.finish(self.assemble_cpu(indices, epoch=self.ds.epoch))
+
+    # ── the training batch in two halves (`scmd.train.prefetch`) ──────────────────────────────────
+    def assemble_cpu(self, indices: Sequence[int], *, epoch: int) -> dict[str, Any]:
+        """The CPU half of `__call__` for `indices` at `epoch` and the run seed: the served rows'
+        collated batch (or `None` when every row was refused) and every `stats` increment the call
+        owes, as data. Pure in `(seed, epoch, indices)` and touching no state of the source, so a
+        forked worker computes exactly what the inline call would (`test_train_prefetch.py`)."""
+        served, refused = self.serve(indices, epoch=int(epoch))
+        if not served:
+            return {"n": len(indices), "refused": refused, "out": None, "counts": Counter()}
+        out, counts = self._collate_pure(served)
+        return {"n": len(indices), "refused": refused, "out": out, "counts": counts}
+
+    def finish(self, a: Mapping[str, Any]) -> dict[str, Any]:
+        """The parent half: book `a`'s counts, record the batch's shape and canvases, and move it to
+        the device — `__call__`'s side effects, in `__call__`'s order."""
         from scmd.model.objective import DV_EMPTY
 
-        served, refused = self.serve(indices)
-        self.stats.update(refused)
-        if not served:
+        self.stats.update(a["refused"])
+        out = a["out"]
+        if out is None:
             self.stats["empty_micro_batches"] += 1
-            return {DV_EMPTY: len(indices)}
-        out = self.collate(served)
+            return {DV_EMPTY: int(a["n"])}
+        self.stats.update(a["counts"])
+        served = int(out["premise"].shape[0])
         dev = self.device_batch(out, self.device)
-        self.shapes.append((int(out["premise"].shape[1]), len(served)))
+        self.shapes.append((int(out["premise"].shape[1]), served))
         pl = out["premise_len"]
         self.canvases.append((int(out["proof"].shape[1]), [
             (int(out["target_mask"][i].sum()), int(pl[i].sum()), int((pl[i] ** 2).sum()),
-             int((pl[i] > 0).sum())) for i in range(len(served))]))
+             int((pl[i] > 0).sum())) for i in range(served)]))
         return dev
 
     def drain_shapes(self) -> list[tuple[int, int]]:

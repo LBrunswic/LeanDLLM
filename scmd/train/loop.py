@@ -815,6 +815,22 @@ class IndexStream:
         self.examples_seen += len(out)
         return out
 
+    def upcoming(self, n_micro: int, micro_batch: int) -> list[tuple[int, ...]]:
+        """The next `n_micro` micro-batches that `take(micro_batch)` would return from here, never
+        crossing the epoch boundary, and moving nothing. A READ of the epoch's order for
+        `scmd.train.prefetch`, whose guesses are checked against what the trainer then takes (a phase
+        switch or a resumed cursor makes a guess wrong, and a wrong guess is only a miss)."""
+        if self._epoch is None:
+            return []
+        out, c = [], self._cursor
+        for _ in range(int(n_micro)):
+            if c >= self.n_examples:
+                break
+            end = min(c + int(micro_batch), self.n_examples)
+            out.append(tuple(self._index[c:end]))
+            c = end
+        return out
+
     def steps_this_epoch(self, effective_batch: int) -> int:
         return steps_per_epoch(self.n_examples, effective_batch)
 

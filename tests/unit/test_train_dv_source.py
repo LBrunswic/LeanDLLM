@@ -282,6 +282,45 @@ def test_build_runner_trains_the_tiny_dv_tier_on_a6s_view_and_the_loss_falls(run
         store.close()
 
 
+@pytest.mark.cpu_int
+def test_the_in_loop_eval_scores_a_chunk_the_producer_refused_rows_of(runbox, monkeypatch):
+    """A6's first card pre-flight (2026-11-10) died building the evaluator: a held-out row refused at
+    load made a 32-row chunk collate 31, and the corruption's `t` was sized to the chunk ("t must be
+    (B,) = (31,), got (32,)"). Every `t` is the SERVED batch's now; the refused rows score nothing and
+    are counted (`dv_refused_rows`), beside the chunks refused whole."""
+    from types import SimpleNamespace
+
+    from scmd.train import metrics as M
+
+    cfg, R = runbox
+    spec = _run_spec(36, evals=True, k_bucket=True, len_bucket=True)
+    orig = DS.DvSource.example
+    refused: set[int] = set()
+
+    def example(self, row, **kw):
+        if int(row) in refused:
+            return SimpleNamespace(refused=True, reasons=("test_refusal",), i=int(row))
+        return orig(self, row, **kw)
+
+    monkeypatch.setattr(DS.DvSource, "example", example)
+    store = M.MetricStore.for_host(cfg)
+    try:
+        probe = R.build_runner(spec, cfg, store=store, take_lease=False, supervise=False, run_id="probe")
+        chunks = probe.evaluator.design.chunks
+        multi = [c for c in chunks if len(c.rows) > 1]
+        assert multi, "the fixture's eval design has a chunk of more than one row"
+        refused.update(int(r) for r in multi[0].rows[::2])        # refuse half of one chunk's rows
+        assert not refused & set(int(r) for r in probe.source.universe), "held-out rows only"
+        runner = R.build_runner(spec, cfg, store=store, take_lease=False, supervise=False, run_id="refused")
+        ev = runner.evaluator
+        assert ev.dv_refused_rows == len(refused) and ev.as_dict()["dv_refused_rows"] == len(refused)
+        scored = ev.score(runner.trainer.model, step=0)
+        rows = dict((n, v) for n, v, _ in ev.rows(scored))
+        assert math.isfinite(rows["heldout_loss"])
+    finally:
+        store.close()
+
+
 _RESUME_SCRIPT = '''
 """One A6 run segment through `build_runner`, so resume is tested across a process boundary."""
 import argparse, random

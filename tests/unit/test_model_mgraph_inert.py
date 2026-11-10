@@ -102,14 +102,36 @@ def test_the_golden_was_taken_at_the_branch_point_before_the_slot_graph_existed(
     assert len(golden["config_hash"]) == 71 and len(golden["registry"]) == len(set(golden["registry"]))
 
 
+#: Configs edited ON PURPOSE after the branch point, each with the commit that moved it, why, and the
+#: hash it moved TO — so the move is a recorded fact and any further one is still a red test. WP-S2
+#: itself edits none of them.
+MOVED_SINCE_BRANCH_POINT: dict[str, tuple[str, str]] = {
+    "configs/pilot40m-v6-dv.toml": (
+        "1059932 (2026-11-08): A6's config pinned to its BUILT v6b DV view — data.view_id, "
+        "n_examples 534,139, splits_sha256 and the R19 trunk at that count — the one commit its own "
+        "placeholder comment prescribed",
+        "19ceafbad3ff607e69e4d4b19d54ac0b4dd8f44efe385a8b7959726f8e16cf2e"),
+}
+
+#: Configs ADDED after the branch point by other packages, with the commit that added each and why.
+ADDED_SINCE_BRANCH_POINT: dict[str, str] = {
+    "configs/pilot40m-v6-contentnorm.toml": "a1b56c1 (2026-11-06): A2's config, written from R8's "
+                                            "measurement (clip_norm 4.929) when A2 was placed on node1",
+}
+
+
 def test_every_config_hashes_as_it_did_at_the_branch_point(golden):
-    """No key was declared and no config edited: every config that existed hashes exactly as it
-    did, and the only new ones are the two V-C3a arm configs."""
+    """No key was declared and no config edited by WP-S2: every config that existed hashes exactly as
+    it did — or as the recorded later edit moved it to — and the only new ones are the two V-C3a arm
+    configs."""
     now = config_hashes()
-    moved = {c: (h, now.get(c)) for c, h in golden["config_hash"].items() if now.get(c) != h}
+    moved = {c: (h, now.get(c)) for c, h in golden["config_hash"].items()
+             if now.get(c) != MOVED_SINCE_BRANCH_POINT.get(c, ("", h))[1]}
     assert not moved, f"configs whose config_hash moved (or vanished): {moved}"
+    assert set(MOVED_SINCE_BRANCH_POINT) <= set(golden["config_hash"])
     assert set(now) - set(golden["config_hash"]) <= {"configs/pilot40m-v6-mgraph.toml",
-                                                     "configs/pilot40m-v6-mgraph-attend.toml"}
+                                                     "configs/pilot40m-v6-mgraph-attend.toml",
+                                                     *ADDED_SINCE_BRANCH_POINT}
 
 
 @pytest.mark.cpu_int

@@ -249,11 +249,21 @@ def check_enc_batch(batch: Mapping[str, Any]) -> None:
 
 
 def _gather_rows(x: Tensor, idx: Tensor) -> Tensor:
-    """`x[b, idx[b, …]]` for `x` (B, N, d) and `idx` (B, …) long (clamped by the caller)."""
-    b = x.shape[0]
+    """`x[b, idx[b, …]]` for `x` (B, N, d) and `idx` (B, …) long (clamped by the caller).
+
+    AN `index_select` OVER THE FLATTENED ROWS, NOT A `torch.gather` (2026-11-10). The forward is the
+    same copy of the same rows, byte for byte; what differs is what autograd keeps. `gather`'s
+    backward is defined on its INPUT (`gather_backward(grad, self, …)` saves `self`), and in
+    `_stream_input` that input is the whole slot-pass grid `(B·K, W, d)` in fp32 — 1.45 GB of an A6
+    median micro-batch held to the backward for a copy (`/data/scmd/scratch/v6/science/a6-vram`).
+    `index_select` saves the index and the input's SIZE. The gradient is the same sum over the same
+    duplicate rows (`index_add_` for `scatter_add_`), in a summation order that may differ — which on
+    CUDA it already did run to run, both being atomic adds (`test_model_dv_memory.py`)."""
+    b, n, d = x.shape
     flat = idx.reshape(b, -1)
-    out = torch.gather(x, 1, flat.unsqueeze(-1).expand(b, flat.shape[1], x.shape[-1]))
-    return out.view(*idx.shape, x.shape[-1])
+    off = (torch.arange(b, device=x.device) * n).unsqueeze(1)
+    out = x.reshape(b * n, d).index_select(0, (flat + off).reshape(-1))
+    return out.view(*idx.shape, d)
 
 
 def _stream_input(base: Tensor, kind: Tensor, decl: Tensor, entry: Tensor, first: Tensor,
@@ -271,6 +281,135 @@ def _stream_input(base: Tensor, kind: Tensor, decl: Tensor, entry: Tensor, first
         use = ent & (entry >= 0) & ~decl
         x = torch.where(use.unsqueeze(-1), x + content, x)
     return x
+
+
+class _SlotTokens:
+    """A packed tier's slot pass (`ScmdConfig.slot_pack`, every A6 tier) over the entries' REAL
+    tokens, in `(row, position)` order — and never over the `(B·K, Lp, d)` grid.
+
+    WHY (2026-11-10, measured on node1's CPU, `/data/scmd/scratch/v6/science/a6-vram`). A6's
+    entries are many and short: 349 per example at the median and 632 at p99 against A0's cap of
+    128, with A0's TOKEN count (p99 12,775 vs 12,454 per example). The grid this pass used to build
+    is `B · K · Lp · d` fp32 whatever the tokens are — 1.45 GB per tensor on a median 8-row
+    micro-batch, 3.31 GB on the worst seen — and the pass held several at once (the static
+    embedding, the stream input, the packed pass's input and output, the late-anchored memory), so
+    the encoder's activation peak was 2.0x A0's on a median micro-batch and 3.25x on the worst, and
+    the in-loop eval's 32-row chunk (~10.9 GB per grid tensor) could not fit any card. Here every
+    tensor is `(N_real, d)` or a width group's own `(n, w, d)` — ~16x smaller on the median batch.
+
+    WHAT IS THE SAME AND WHAT IS NOT. Every REAL token's input is the grid path's value, computed by
+    the same operations on the same operands in the same order (static row or KIND + DECL, then
+    `+ pos + role`, then identity and UNKNOWN — `_stream_input` read per token), and each width
+    group runs the same layers on the same rows with the same key mask. What differs is what sits
+    in the positions no real token reads: a slot's padding inside its width group, and the
+    compacted memory's tail, are ZERO here where the grid path left whatever its grid held there.
+    Both are masked as keys everywhere (`key_padding_mask`, the cross-attention's `mem_mask`), so
+    they meet a real position only as `0 · v`. The mean pool and the stub sums reduce the same
+    values over a different length (a width group, not `Lp`), so they agree to float reordering,
+    not bit for bit; `tests/unit/test_model_dv_memory.py` holds the two paths to each other, values
+    and gradients, and holds this one to its size.
+    """
+
+    def __init__(self, *, y: Tensor, pooled: Tensor, r_idx: Tensor, j_idx: Tensor, pk: Tensor,
+                 pd: Tensor, pe: Tensor, b: int, k: int, lp: int) -> None:
+        self.y, self.pooled, self.r_idx, self.j_idx = y, pooled, r_idx, j_idx
+        self.pk, self.pd, self.pe = pk, pd, pe
+        self.b, self.k, self.lp = b, k, lp
+        self.b_t = torch.div(r_idx, k, rounding_mode="floor")
+
+    @classmethod
+    def run(cls, se: Any, dvm: Any, p_ids: Tensor, pk: Tensor, pd: Tensor, pe: Tensor, pf: Tensor,
+            flat_mask: Tensor, lens: Tensor, roles: Tensor, pos_p: Tensor, *, b: int,
+            k: int) -> "_SlotTokens":
+        n_rows, lp = flat_mask.shape
+        d = se.d
+        r_idx, j_idx = flat_mask.nonzero(as_tuple=True)          # row-major: (row, position)
+        fp = r_idx * lp + j_idx
+        pk_t, pd_t = pk.reshape(-1).index_select(0, fp), pd.reshape(-1).index_select(0, fp)
+        pe_t, pf_t = pe.reshape(-1).index_select(0, fp), pf.reshape(-1).index_select(0, fp)
+        ids_t = p_ids.reshape(-1).index_select(0, fp)
+        ent_t = pk_t > 0
+        static_t = se.emb(torch.where(ent_t, torch.full_like(ids_t, PAD_ID), ids_t))
+        x_t = torch.where(ent_t.unsqueeze(-1), dvm.entity_input(pk_t, pd_t, static_t.dtype), static_t)
+        role_t = roles if roles.dim() == 1 else roles.reshape(n_rows, d).index_select(0, r_idx)
+        x_t = x_t + pos_p.index_select(0, j_idx) + role_t
+        # `_stream_input`, per token: identity from the entity's first occurrence in the same entry
+        n = int(r_idx.shape[0])
+        tok_of = torch.full((n_rows * lp,), -1, dtype=torch.long, device=fp.device)
+        tok_of[fp] = torch.arange(n, device=fp.device)
+        later = ent_t & (pf_t >= 0) & (pf_t != j_idx)
+        src = tok_of.index_select(0, r_idx * lp + pf_t.clamp(min=0)).clamp(min=0)
+        x_t = torch.where(later.unsqueeze(-1), x_t + x_t.index_select(0, src), x_t)
+        use = ent_t & (pe_t >= 0) & ~pd_t
+        x_t = torch.where(use.unsqueeze(-1), x_t + dvm.unknown.to(x_t.dtype), x_t)
+        # `SetEncoder._packed_slot_pass`'s width groups, each filled from its rows' tokens
+        y = torch.zeros(n, d, dtype=x_t.dtype, device=x_t.device)
+        pooled = torch.zeros(n_rows, d, dtype=x_t.dtype, device=x_t.device)
+        len_t = lens.index_select(0, r_idx)
+        rank = torch.full((n_rows,), -1, dtype=torch.long, device=fp.device)
+        widths, w = [], 16
+        while True:
+            widths.append(min(w, lp))
+            if w >= lp:
+                break
+            w *= 2
+        lo = 0
+        for w in widths:
+            sel = ((lens > lo) & (lens <= w)).nonzero(as_tuple=True)[0]
+            lo_w, lo = lo, w
+            if sel.numel() == 0:
+                continue
+            rank[sel] = torch.arange(sel.numel(), device=fp.device)
+            tsel = ((len_t > lo_w) & (len_t <= w)).nonzero(as_tuple=True)[0]
+            slot = rank.index_select(0, r_idx.index_select(0, tsel)) * w + j_idx.index_select(0, tsel)
+            xg = torch.zeros(sel.numel() * w, d, dtype=x_t.dtype, device=x_t.device).index_copy(
+                0, slot, x_t.index_select(0, tsel)).view(sel.numel(), w, d)
+            m = lengths_to_mask(lens.index_select(0, sel), w)
+            for layer in se.layers:
+                xg = layer(xg, key_padding_mask=m)
+            xg = se.final_norm(xg)
+            pooled = pooled.index_copy(0, sel, masked_mean(xg, m, dim=1))
+            y = y.index_copy(0, tsel, xg.reshape(-1, d).index_select(0, slot))
+        return cls(y=y, pooled=pooled, r_idx=r_idx, j_idx=j_idx, pk=pk_t, pd=pd_t, pe=pe_t,
+                   b=b, k=k, lp=lp)
+
+    def stub_sums(self, stub: Tensor) -> tuple[Tensor, Tensor]:
+        """P-5's mention sums over the slot pass, `(B, K, d)` and `(B, K)`: each real USE of a stub
+        entry (a constant token that is not its declaration) adds its state to that entry's row."""
+        e_t = self.pe.clamp(min=0)
+        row = self.b_t * self.k + e_t
+        ment = (self.pk > 0) & ~self.pd & (self.pe >= 0) & stub.reshape(-1).index_select(0, row)
+        keep = ment.nonzero(as_tuple=True)[0]
+        d = self.y.shape[-1]
+        s_sum = torch.zeros(self.b * self.k, d, dtype=self.y.dtype, device=self.y.device).index_add(
+            0, row.index_select(0, keep), self.y.index_select(0, keep))
+        s_cnt = torch.zeros(self.b * self.k, dtype=self.y.dtype, device=self.y.device).index_add(
+            0, row.index_select(0, keep), torch.ones(keep.numel(), dtype=self.y.dtype, device=self.y.device))
+        return s_sum.view(self.b, self.k, d), s_cnt.view(self.b, self.k)
+
+    def memory(self, vec: Tensor, *, multiple: int = 128) -> tuple[Tensor, Tensor]:
+        """The late-anchored slot memory and its mask, as `SetEncoder._compact_memory` lays it out:
+        each example's real tokens in order, padded to the batch's longest rounded up to `multiple`
+        (or, when that is not shorter than `K · Lp`, the uncompacted `K · Lp` layout)."""
+        b, k, lp = self.b, self.k, self.lp
+        d = self.y.shape[-1]
+        const = (self.pk > 0) & (self.pe >= 0)
+        anchor = vec.reshape(b * k, d).index_select(0, self.b_t * k + self.pe.clamp(min=0))
+        y = torch.where(const.unsqueeze(-1), self.y + anchor, self.y)
+        n_full = k * lp
+        count = torch.bincount(self.b_t, minlength=b)
+        m = int(count.max().item()) if n_full and y.shape[0] else 0
+        m = max(multiple, -(-m // multiple) * multiple)
+        if m >= n_full:
+            m, pos = n_full, (self.r_idx - self.b_t * k) * lp + self.j_idx
+        else:
+            first = torch.cumsum(count, 0) - count
+            pos = torch.arange(y.shape[0], device=y.device) - first.index_select(0, self.b_t)
+        xm = torch.zeros(b * m, d, dtype=y.dtype, device=y.device).index_copy(
+            0, self.b_t * m + pos, y).view(b, m, d)
+        mask = torch.zeros(b * m, dtype=torch.bool, device=y.device)
+        mask[self.b_t * m + pos] = True
+        return xm, mask.view(b, m)
 
 
 def dv_encode(model: Any, batch: Mapping[str, Any]) -> DvEncoded:
@@ -305,37 +444,43 @@ def dv_encode(model: Any, batch: Mapping[str, Any]) -> DvEncoded:
 
     # ── the slot pass: identity in-stream, UNKNOWN at every constant use (no pooled vector yet) ──
     p_ids = premise.reshape(b * k, lp)
-    p_ent = pk > 0
-    static = se.emb(torch.where(p_ent, torch.full_like(p_ids, PAD_ID), p_ids))
     roles = se._slot_roles(role, b * k)
     pos_p = se.pos_enc(torch.arange(lp, device=premise.device))
-    xb = torch.where(p_ent.unsqueeze(-1), dvm.entity_input(pk, pd, static.dtype), static)
-    xb = xb + pos_p + roles
-    xp = _stream_input(xb, pk, pd, pe, pf, dvm.unknown.to(xb.dtype))
+    toks: _SlotTokens | None = None
     if se.slot_pack:
-        xp = se._packed_slot_pass(xp, flat_mask, plen.reshape(b * k))
+        # THE PACKED TIERS (every A6 tier) RUN THE SLOT PASS OVER REAL TOKENS ONLY — see
+        # `_SlotTokens`: nothing of the `(B·K, Lp, d)` grid is ever built.
+        toks = _SlotTokens.run(se, dvm, p_ids, pk, pd, pe, pf, flat_mask, plen.reshape(b * k),
+                               roles, pos_p, b=b, k=k)
+        pooled = toks.pooled.view(b, k, d)
+        s_sum, s_cnt = toks.stub_sums(stub)
     else:
+        p_ent = pk > 0
+        static = se.emb(torch.where(p_ent, torch.full_like(p_ids, PAD_ID), p_ids))
+        xb = torch.where(p_ent.unsqueeze(-1), dvm.entity_input(pk, pd, static.dtype), static)
+        xb = xb + pos_p + roles
+        xp = _stream_input(xb, pk, pd, pe, pf, dvm.unknown.to(xb.dtype))
         for layer in se.layers:
             xp = layer(xp, key_padding_mask=flat_mask)
         xp = se.final_norm(xp)
-    pooled = masked_mean(xp, flat_mask, dim=1).view(b, k, d)
-    xm = xp.view(b, k * lp, d)
-    mem_tok_mask = flat_mask.view(b, k * lp)
+        pooled = masked_mean(xp, flat_mask, dim=1).view(b, k, d)
+        xm = xp.view(b, k * lp, d)
+        mem_tok_mask = flat_mask.view(b, k * lp)
 
-    # ── P-5: a stub's anchor is the mean state over its mentions ─────────────────────────────────
-    pe_m = pe.view(b, k * lp)
-    is_use_m = (pk.view(b, k * lp) > 0) & ~pd.view(b, k * lp) & (pe_m >= 0) & mem_tok_mask
-    e_m = pe_m.clamp(min=0)
-    ment_m = is_use_m & stub.gather(1, e_m)
-    s_sum = torch.zeros(b, k, d, dtype=xm.dtype, device=xm.device).scatter_add(
-        1, e_m.unsqueeze(-1).expand(b, k * lp, d), xm * ment_m.unsqueeze(-1).to(xm.dtype))
-    s_cnt = torch.zeros(b, k, dtype=xm.dtype, device=xm.device).scatter_add(
-        1, e_m, ment_m.to(xm.dtype))
+        # ── P-5: a stub's anchor is the mean state over its mentions ─────────────────────────────
+        pe_m = pe.view(b, k * lp)
+        is_use_m = (pk.view(b, k * lp) > 0) & ~pd.view(b, k * lp) & (pe_m >= 0) & mem_tok_mask
+        e_m = pe_m.clamp(min=0)
+        ment_m = is_use_m & stub.gather(1, e_m)
+        s_sum = torch.zeros(b, k, d, dtype=xm.dtype, device=xm.device).scatter_add(
+            1, e_m.unsqueeze(-1).expand(b, k * lp, d), xm * ment_m.unsqueeze(-1).to(xm.dtype))
+        s_cnt = torch.zeros(b, k, dtype=xm.dtype, device=xm.device).scatter_add(
+            1, e_m, ment_m.to(xm.dtype))
     has_slot = stub & (s_cnt > 0)
     pooled_enc = torch.where(has_slot.unsqueeze(-1),
                              s_sum / s_cnt.clamp(min=1.0).unsqueeze(-1), pooled)
     # A stub with no mention in any entry (named only by the target) has no content yet: UNKNOWN.
-    vec_enc = torch.where((stub & ~has_slot).unsqueeze(-1), dvm.unknown.to(xm.dtype),
+    vec_enc = torch.where((stub & ~has_slot).unsqueeze(-1), dvm.unknown.to(pooled.dtype),
                           slot_in(pooled_enc))
 
     # ── the target pass: entry anchors are known now ─────────────────────────────────────────────
@@ -360,10 +505,11 @@ def dv_encode(model: Any, batch: Mapping[str, Any]) -> DvEncoded:
     pooled_final = torch.where((stub & (s_cnt > 0)).unsqueeze(-1),
                                s_sum / s_cnt.clamp(min=1.0).unsqueeze(-1), pooled)
     vec = slot_in(pooled_final)
-    const_m = (pk.view(b, k * lp) > 0) & (pe_m >= 0) & mem_tok_mask
-    xm = torch.where(const_m.unsqueeze(-1), xm + _gather_rows(vec, e_m), xm)
-    if se.slot_pack:
-        xm, mem_tok_mask = se._compact_memory(xm, mem_tok_mask)
+    if toks is not None:
+        xm, mem_tok_mask = toks.memory(vec)
+    else:
+        const_m = (pk.view(b, k * lp) > 0) & (pe_m >= 0) & mem_tok_mask
+        xm = torch.where(const_m.unsqueeze(-1), xm + _gather_rows(vec, e_m), xm)
     mem = torch.cat([xt, xm], dim=1)
     mem_mask = torch.cat([tmask, mem_tok_mask], dim=1)
     from scmd.model.encoder import Encoded
