@@ -125,7 +125,7 @@ class DvSampler:
     def sample(self, model: Any, batch: Mapping[str, Any], *, ly: int | None = None,
                grammar: Any = None, entity_ids: Sequence[int] = (),
                generator: torch.Generator | None = None) -> DvSampled:
-        from scmd.model.sample import _categorical
+        from scmd.model.sample import _burn_draws, _categorical
 
         cfg = self.cfg
         with torch.no_grad():
@@ -180,11 +180,8 @@ class DvSampler:
                     if cfg.temperature > 0.0:
                         # the full loop's remaining steps, one take per row each (steps >= Ly)
                         burned = min(int(masked.sum(dim=1).max()), cfg.steps - s - 1)
-                        gdev = torch.device("cpu") if generator is None else generator.device
-                        dummy = torch.ones((b * L, int(logits.shape[-1])), dtype=torch.float32,
-                                           device=gdev)
-                        for _ in range(burned):
-                            torch.multinomial(dummy, num_samples=1, generator=generator)
+                        _burn_draws(generator, (b * L, int(logits.shape[-1])), torch.float32,
+                                    burned)
                     # everything still masked is right of its row's first committed <eos>: discarded
                     y = torch.where(masked, torch.full_like(y, PAD_ID), y)
                     resolved = torch.where(masked, torch.full_like(resolved, s), resolved)

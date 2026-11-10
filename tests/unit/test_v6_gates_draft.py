@@ -27,6 +27,8 @@ STAGE = "S50"
 STAGES = ("S50", "S50b")
 #: the only keys the two stanzas may differ in (besides the row prefix of `required_measurements`)
 READ_KEYS = {"title", "thresholds.epochs", "thresholds.checkpoint_epochs"}
+#: perf/draw-speed (Leo's ruling 2026-11-02): the sampler pins only the 3x read declares
+SPEED_KEYS = {"thresholds.draw_precision", "thresholds.sampler_abort_after_step"}
 
 
 def _arm_schedule(arm: str):
@@ -94,7 +96,11 @@ def test_the_3x_stanza_is_the_1x_stanza_but_for_the_read(draft):
     a, b = draft["S50"], draft["S50b"]
     fa, fb = _flat(a), _flat(b)
     moved = sorted(k for k in set(fa) | set(fb) if fa.get(k) != fb.get(k))
-    assert set(moved) == READ_KEYS | {"required_measurements"}, moved
+    assert set(moved) == READ_KEYS | {"required_measurements"} | SPEED_KEYS, moved
+    # perf/draw-speed (Leo's ruling 2026-11-02): the 3x read is drawn bf16 and capped at 256; the
+    # 1x read, in flight, declares neither pin
+    assert (fb["thresholds.draw_precision"], fb["thresholds.sampler_abort_after_step"]) == ("bf16", 256)
+    assert not SPEED_KEYS & set(fa)
     # the required rows: [S50]'s, each renamed exactly as `v5e-score --stage S50b` renames its rows
     as_s43f = [{"key": re.sub(r"^(eval|train)\.s50_", r"\1.s43f_", k)} for k in a["required_measurements"]]
     assert [m["key"] for m in stage_keys(as_s43f, "S50b")] == b["required_measurements"]
@@ -341,6 +347,18 @@ def _class_entry(kind: str) -> dict:
     return dict((V.ar_sampler if kind == "ar" else V.dv_sampler)(dcfg)[1])
 
 
+#: perf/draw-speed: what [S50b]'s pins put in an l1seq job's sampler entry, and the signature of a
+#: bridge reference re-drawn under them (the V6b specialist's recommended option; Leo's call)
+SPEED_3X = {"precision": "bf16", "abort_after_step": 256}
+SIG_1X, SIG_3X = "l1seq/steps=512/T=0.7", "l1seq/steps=512/T=0.7/abort_after_step=256/precision=bf16"
+
+
+def _job_sampler(arm: str, override: dict | None, read: str) -> dict:
+    """`_sampler_of`, with the 3x read's l1seq jobs drawn as [S50b] pins them (bf16, capped)."""
+    e = _sampler_of(arm, override)
+    return {**e, **SPEED_3X} if e is L1SEQ and READ_OF_STAGE.get(read, read) == "3x" else e
+
+
 def _sampler_of(arm: str, override: dict | None = None) -> dict:
     """Each arm's headline sampler as WP-P5's launcher draws it: a4 tree, a5 AR, a6 DV, the rest
     l1seq — or `override[arm]`."""
@@ -444,7 +462,7 @@ def _verdict_meta(path, rule):
         Path(str(path) + ".meta.json").write_text(json.dumps({"citations": rule}))
 
 
-def _draft_campaign(tmp_path, *, ref_sampler="l1seq/steps=512/T=0.7", ref_a1_offset=0,
+def _draft_campaign(tmp_path, *, ref_sampler=None, ref_a1_offset=0,
                     with_controls=True, corrupt_accepts=0, sampler_of=None,
                     tree_control="default", solved=None, rule="on", draws_base=True, ptr=True,
                     reads=(STAGE,), stage=STAGE, tree_corrupt="default", dv_controls="default",
@@ -531,7 +549,7 @@ def _draft_campaign(tmp_path, *, ref_sampler="l1seq/steps=512/T=0.7", ref_a1_off
             _write_job(d, rows, {"arm": "none", "seed": 1, "draw_identity": "h|cuda:0|c",
                                  "view_id": DV_VIEW if arm == "a6" else TEXT_VIEW,
                                  "population_sha": sha, "run_tier": _tier_of(arm),
-                                 "sampler": _sampler_of(arm, sampler_of),
+                                 "sampler": _job_sampler(arm, sampler_of, read),
                                  "checkpoint": ck,
                                  # a tree job is scored only through its printed text layer
                                  **({"printed_by": {"tool": "v5e-print-trees (synthetic)"}}
@@ -616,7 +634,8 @@ def _draft_campaign(tmp_path, *, ref_sampler="l1seq/steps=512/T=0.7", ref_a1_off
         _contract_inputs(camp, names, sha, slice_key, rule=rule, reads=reads)
     argv = ["v5e-score", "--campaign", str(camp), "--gates", str(gates), "--stage", stage,
             "--population", str(fx), "--population-key", slice_key, "--r9", str(r9),
-            "--bridge-reference", str(ref), "--bridge-reference-sampler", ref_sampler]
+            "--bridge-reference", str(ref), "--bridge-reference-sampler",
+            ref_sampler or (SIG_3X if READ_OF_STAGE.get(stage, stage) == "3x" else SIG_1X)]
     return argv, names
 
 

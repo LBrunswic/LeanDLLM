@@ -1,0 +1,42 @@
+# 2026-11-04-node1-bridge-ref-verifier-drift — perf/draw-speed, the [S50b] bridge reference's verifier-drift control (CPU, node1).
+# launch: SCMD_HOST=node1 /home/maxbrain/miniconda3/envs/scmd/bin/python -m scmd.pm.supervisor run --queue <this> --log /data/scmd/pm/queue-log-2026-11-04-node1-bridge-ref-verifier-drift.jsonl
+schema = 2
+name = "2026-11-04-node1-bridge-ref-verifier-drift"
+created_at = "2026-11-04T09:40:00.000Z"
+until = "2026-11-18T00:00:00.000Z"
+host_id = "node1"
+cuda_visible_devices = ""
+
+note = """
+The V6b specialist's optional control (2026-11-04) for the [S50b] bridge reference re-draw. The fp32 reference's verdicts
+came from the [S43f]-era verifier (ws-rtx5080-top's kernel-mode verify.sh + reused s43f_v1 verdicts); its bf16 + cap
+re-draw is verified by TODAY's v5e-verify (dense-names rewrite, timeout -> unverified, heavy packing). This re-verifies a
+seeded 100-target subset of the fp32 reference's own draws (random.Random(20261104).sample of its 1,000; 16,000 records,
+6,672 distinct keys; subset + targets.txt in /data/scmd/scratch/v6/bridge-ref/verifier-drift-control/fp32-ref-100) with
+the re-draw's exact argv and checkout, and diffs against the original verdicts. 0 accepted flips => the two bridge
+references differ only by precision and cap. CPU only, --jobs 4 (beside X-096's CPU queue); place it anywhere before the
+bridge reference is read (~Thu 05:00Z).
+"""
+
+[[job]]
+id = "bridge-drift-verify"
+title = "today's v5e-verify (the bf16 bridge re-draw's exact argv, f66fed1) on a seeded 100-target subset of the fp32 reference's own draws"
+needs_gpu = false
+timeout_s = 7564
+expected_minutes = 42.0
+expected_minutes_source = "RATES verify: /data/scmd/pm/orch-s43h-verify-all.log, 0.1576 s per drawn candidate (6 REPL workers, node1); 16,000 drawn candidates (6,672 distinct) — run at --jobs 4 beside X-096's CPU queue, so it may take ~1.5x"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-perf-draw-f66fed1"
+argv = ["/usr/bin/env", "PYTHONNOUSERSITE=1", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "-m", "scmd.eval.cli", "v5e-verify", "--citations", "off", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--database-id", "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a", "--scmd-bench", "/home/maxbrain/scmd-bench-probe", "--spec", "/home/maxbrain/scmd-bench-probe/corpora/v5e-mathlibonly.toml", "--python", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "--cap-gb", "8", "--heavy-cap-gb", "16", "--slice-cap-gb", "24", "--jobs", "4", "--draws", "/data/scmd/scratch/v6/bridge-ref/verifier-drift-control/fp32-ref-100", "--out", "/data/scmd/scratch/v6/bridge-ref/verifier-drift-control/fp32-ref-100.today.verdicts.jsonl"]
+
+[[job]]
+id = "bridge-drift-diff"
+title = "diff: today's verdicts vs the fp32 reference's own (x064 full1000/verdicts/seed1.jsonl) on the shared keys — ok iff 0 accepted flips"
+needs_gpu = false
+timeout_s = 1800
+expected_minutes = 0.5
+expected_minutes_source = "a JSON comparison of two verdict files on node1 (seconds)"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-perf-draw-9137e06"
+after = ["bridge-drift-verify"]
+argv = ["/usr/bin/env", "PYTHONNOUSERSITE=1", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/draw_speed_check.py", "verdicts", "--a", "/data/scmd/data/x064_draws/l1seq160/full1000/verdicts/seed1.jsonl", "--b", "/data/scmd/scratch/v6/bridge-ref/verifier-drift-control/fp32-ref-100.today.verdicts.jsonl"]

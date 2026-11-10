@@ -534,13 +534,22 @@ def sampler_signature(entry: Mapping[str, Any] | None) -> str:
 #: The stanza's sampler pins, as the manifest `sampler` entry key each one constrains. `sampler_
 #: early_exit` and `draw_batch` are pinned too but are performance knobs (`SAMPLER_PERF_KNOBS`): the
 #: distribution a draw is a sample of does not depend on them, so the protocol row does not read them.
+#: perf/draw-speed adds two (Leo's ruling 2026-11-02, the default for new reads from [S50b]):
+#: `draw_precision` (the entry's `precision`, recorded only when not fp32 — `v5e_cli.
+#: confidence_sampler_entry`) and `sampler_abort_after_step` (the step cap, `SamplerConfig.
+#: abort_after_step`). A stanza that declares neither — [S43f], [S43h], [S50] — reads exactly as
+#: before: only DECLARED pins are checked, and an entry without either key has the signature it had.
 STANZA_SAMPLER_KEYS = (("sampler", "class"), ("sampler_steps", "steps"),
                        ("sampler_temperature", "temperature"), ("sampler_syntax", "syntax"),
-                       ("sampler_max_take_per_step", "max_take_per_step"))
+                       ("sampler_max_take_per_step", "max_take_per_step"),
+                       ("draw_precision", "precision"),
+                       ("sampler_abort_after_step", "abort_after_step"))
 #: What a `ConfidenceSampler` entry means by OMITTING a key: it records a knob only when it differs
 #: from the default (`v5e_draw.DrawConfig.as_dict` drops `syntax = "off"`; `v5e_cli.confidence_knobs`
-#: drops every `SamplerConfig` default). Pinned against both by test.
-SAMPLER_ENTRY_DEFAULTS = {"syntax": "off", "max_take_per_step": 0}
+#: drops every `SamplerConfig` default; `confidence_sampler_entry` drops `precision = "fp32"`).
+#: Pinned against all three by test.
+SAMPLER_ENTRY_DEFAULTS = {"syntax": "off", "max_take_per_step": 0, "precision": "fp32",
+                          "abort_after_step": 0}
 
 
 #: The stanza's TREE-arm sampler pins, as the manifest `sampler` entry key each constrains. A tree

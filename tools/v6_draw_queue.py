@@ -128,6 +128,10 @@ DEFAULT_STAGE = {"1x": "S50", "3x": "S50b"}
 CAMPAIGN_DIR = "s50_v1"
 #: WP-H's like-for-like bridge reference for an l1seq a1 (`tools/measure/bridge_reference.py`)
 BRIDGE_REFERENCE = "/data/scmd/scratch/v6/bridge-ref/none-l1seq-s1-e100.per_target.jsonl"
+#: perf/draw-speed: the SAME reference job (v5e `none` seed 1, epoch 100, the 1,000) re-drawn under [S50b]'s
+#: pins (bf16 + cap 256) — Leo's ruling of 2026-11-04 (re-draw, not --no-bridge). The bridge pairs like with
+#: like by sampler signature, so a stanza pinning the speed knobs defaults to this file (`_bridge_default`).
+BRIDGE_REFERENCE_FAST = "/data/scmd/scratch/v6/bridge-ref/none-l1seq-bf16cap256-s1-e100.per_target.jsonl"
 #: V10-g01 (WP-M, filed): a v6a draw holds every ok text row of the release (`bare_resolvers`); a
 #: 4-target `--gold` job was OOM-killed at 14 GB, so a host must have MORE than this
 MIN_HOST_RAM_GB = 16.0
@@ -171,6 +175,21 @@ RATES: Mapping[str, Rate] = {
     "l1seq": Rate(0.6112, "candidate", "/data/scmd/data/tt_v1/draws/flat_ctl/seed1/epoch100/manifest.json "
                   "s_per_candidate 0.6112 (x066-ctl-s1, l1seq steps 512 + early exit, 1,000 x 160, wall "
                   "97,786 s; node1, ada-24g)", 120.0),
+    # perf/draw-speed (doc/draw-speed-2026-11-02.md; queue 2026-11-03-node1-perf-draw-check, cc6e919): the
+    # [S50b] pins' rates, each MEASURED on the same 40 stratified mathlib targets x 32 of A1's 1x checkpoint
+    # (node1, torch 2.11). That sample read 0.8522 s/cand at the OLD code (tput-old) against l1seq's
+    # campaign-scale 0.6112, so these rates are CONSERVATIVE for a full read (one batch per target there).
+    "l1seq_bf16": Rate(0.2836, "candidate", "/data/scmd/scratch/v6/perf-draw/tput-new-bf16/manifest.json "
+                       "s_per_candidate 0.2836 (l1seq --precision bf16, A1 1x, 40 stratified mathlib x 32, "
+                       "torch 2.11, node1, ada-24g; the old code read 0.8522 on the same sample)", 120.0),
+    "l1seq_abort": Rate(0.4774, "candidate", "/data/scmd/scratch/v6/perf-draw/tput-new-cap/manifest.json "
+                        "s_per_candidate 0.4774 (l1seq --abort-after-step 256, fp32, A1 1x, 40 stratified "
+                        "mathlib x 32, torch 2.11, node1, ada-24g; the old code read 0.8522 on the same "
+                        "sample)", 120.0),
+    "l1seq_bf16_abort": Rate(0.1807, "candidate", "/data/scmd/scratch/v6/perf-draw/tput-new-bf16-cap/"
+                             "manifest.json s_per_candidate 0.1807 (l1seq bf16 + --abort-after-step 256, "
+                             "[S50b]'s pins; A1 1x, 40 stratified mathlib x 32, torch 2.11, node1, ada-24g; "
+                             "the old code read 0.8522 on the same sample)", 120.0),
     "parallel": Rate(0.151, "candidate", "/data/scmd/data/s43f_v1/draws/none/seed1/epoch100/manifest.json "
                      "s_per_candidate 0.151 (confidence steps 32, 1,000 x 160; node1, ada-24g)", 120.0),
     "tree": Rate(0.5689, "candidate", "/data/scmd/data/tt_v1/draws/tree/seed1/epoch100/manifest.json "
@@ -222,7 +241,8 @@ CARD_FACTOR: Mapping[str, tuple[float, str]] = {
     "blackwell-16g": (1.61, "x 1.61 [d]: s43f_v1/draws/top100/seed1/epoch50 0.2427 s/cand (ws-rtx5080-top) "
                             "over s43f_v1/draws/none/seed1/epoch100 0.151 (node1), the parallel sampler"),
 }
-GPU_RATES = ("l1seq", "parallel", "tree", "ar", "dv", "ptr")
+GPU_RATES = ("l1seq", "l1seq_bf16", "l1seq_abort", "l1seq_bf16_abort", "parallel", "tree", "ar", "dv",
+             "ptr")
 
 
 def _die(msg: str) -> SystemExit:
@@ -783,11 +803,16 @@ def resolve(a: argparse.Namespace) -> Plan:
                  + f"; refreshed floors (floor/<slice>/refresh/) for {refresh_slices or 'none (on disk or queued)'}"
                  + f"; M2 companion {a.m2_companion!r}"
                  + ("" if kind == "l1seq" else f" (none: a {kind} arm has no ConfidenceSampler companion)"))
+    if kind == "l1seq" and _speed_flags(th):
+        notes.append(f"perf/draw-speed (Leo's ruling 2026-11-02): the stanza pins "
+                     f"{' '.join(_speed_flags(th))} on the l1seq jobs — a capped draw's aborted rows "
+                     "are counted failures (decode_error aborted_at_step_P, never verified), and M4 "
+                     f"reports them as `aborted`; durations use the measured `{_l1seq_rate(th)}` rate")
     ptr_out = campaign / "ptr" / f"{label}.seed{int(a.seed)}.json"
     ptr16 = once(a.ptr16, ptr_out, ptr_out)
     bridge = None
     if not a.no_bridge:
-        bp = Path(a.bridge_reference)
+        bp = Path(a.bridge_reference or _bridge_default(th))
         if not bp.is_file():
             raise _die(f"--bridge-reference {bp}: no such file (pass --no-bridge to score without the "
                        "bridge rows, which leaves every arm UNREAD under the stanza's bridge rule)")
@@ -850,6 +875,10 @@ def _job(p: Plan, jid: str, title: str, argv: list[str], *, gpu: bool, rate: str
     mins = max(0.1, r.minutes(units, f))
     src = f"{r.source}; {units:g} {r.unit}(s) x {r.seconds:g} s" + (f" {why}" if f != 1.0 else "") + \
         (f" + {r.load_s:g} s load" if r.load_s else "")
+    if rate == "l1seq" and ("--precision" in argv or "--abort-after-step" in argv):
+        # X-043: a bf16 / capped job on the plain l1seq rate (its stanza's pins were not read): that rate
+        # is an UPPER BOUND, since both knobs only shorten a draw
+        src += " — UPPER BOUND: the fp32 uncapped l1seq rate; this job draws bf16 and/or capped"
     env = ("/usr/bin/env", "PYTHONNOUSERSITE=1", *(GPU_ENV if gpu else ()),
            # a rented card's hostname resolves no config: the job names its host config itself
            *((f"SCMD_HOST={p.host_id}",) if p.machine.hostname == RENTED_HOSTNAME else ()))
@@ -905,7 +934,39 @@ def _sampler_flags(p: Plan, variant: str) -> list[str]:
              "--max-take-per-step", str(int(th["sampler_max_take_per_step"])), "--steps", str(p.ly), *t]
     if bool(th.get("sampler_early_exit")):
         flags.append("--early-exit")
-    return [*flags, *PERF_FLAGS]
+    return [*flags, *_speed_flags(th), *PERF_FLAGS]
+
+
+def _bridge_default(th: dict[str, Any]) -> str:
+    """The bridge reference a stanza reads by default: the one drawn under its own l1seq pins."""
+    return BRIDGE_REFERENCE_FAST if _speed_flags(th) else BRIDGE_REFERENCE
+
+
+def _l1seq_rate(th: dict[str, Any]) -> str:
+    """The `RATES` key of an l1seq job under the stanza's speed pins (`_speed_flags`): `l1seq` without
+    either, else the measured `l1seq_bf16` / `l1seq_abort` / `l1seq_bf16_abort`."""
+    bf16 = str(th.get("draw_precision") or "fp32") == "bf16"
+    cap = bool(int(th.get("sampler_abort_after_step") or 0))
+    return "l1seq" + ("_bf16" if bf16 else "") + ("_abort" if cap else "")
+
+
+def _speed_flags(th: dict[str, Any]) -> list[str]:
+    """perf/draw-speed's two protocol pins, read from the STANZA (Leo's ruling 2026-11-02: bf16 and
+    the step-256 cap are the default for new reads, [S50b] on): `draw_precision` -> `--precision`,
+    `sampler_abort_after_step` -> `--abort-after-step`. A stanza declaring neither ([S50]) emits
+    exactly the argv it always did. The l1seq family only (headline, deps_removed, the pointer-knob
+    jobs): the parallel / C1 companions, tree, AR and DV arms are drawn as before."""
+    out: list[str] = []
+    cap = int(th.get("sampler_abort_after_step") or 0)
+    if cap:
+        if not bool(th.get("sampler_early_exit")):
+            raise _die("the stanza pins sampler_abort_after_step without sampler_early_exit: the cap "
+                       "exits through early exit (SamplerConfig.abort_after_step)")
+        out += ["--abort-after-step", str(cap)]
+    prec = str(th.get("draw_precision") or "fp32")
+    if prec != "fp32":
+        out += ["--precision", prec]
+    return out
 
 
 class DrawSpec(NamedTuple):
@@ -952,7 +1013,7 @@ def build_jobs(p: Plan) -> tuple[list[dict], list[dict]]:
                         argv, gpu=True, rate="ptr", units=1, guard=_ckpt_done(p, p.trunk_run, p.sched.stop16)))
 
     draws: list[DrawSpec] = []
-    rate = {"l1seq": "l1seq", "tree": "tree", "ar": "ar", "dv": "dv"}[p.kind]
+    rate = {"l1seq": _l1seq_rate(p.th), "tree": "tree", "ar": "ar", "dv": "dv"}[p.kind]
     root = "trees" if p.kind == "tree" else "draws"
     for sl, n in p.slices:
         draws.append(DrawSpec(f"{tag}-{sl}", root, p.label, "verdicts", "head", [], n, sl, rate, True))
@@ -1260,7 +1321,9 @@ def build_parser() -> argparse.ArgumentParser:
                     help="WP-S1: the view's v5e-strata job (auto: once per campaign and view)")
     ap.add_argument("--ptr-temperature", type=float, default=PTR_TEMPERATURE)
     ap.add_argument("--ptr-slots-min", type=int, default=PTR_SLOTS_MIN)
-    ap.add_argument("--bridge-reference", default=BRIDGE_REFERENCE)
+    ap.add_argument("--bridge-reference", default="",
+                    help="default: the stanza's like-for-like reference (_bridge_default) — the fp32 l1seq "
+                         "file, or its bf16 + cap re-draw for a stanza pinning those knobs ([S50b])")
     ap.add_argument("--bridge-reference-sampler", default="")
     ap.add_argument("--no-bridge", action="store_true")
     ap.add_argument("--r9", default="", help="v5e-score --r9 {arm: bool} (R9 at construction)")

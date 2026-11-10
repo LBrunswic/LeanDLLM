@@ -181,8 +181,9 @@ class TargetStats:
     c_nongold: int = 0
     dec_err: int = 0
     with_ids: int = 0
-    nonterm: int = 0          # exact: no <eos>; proxy: n_real >= 496
-    canvas_fill: int = 0      # exact: no <eos> before the canvas's last position
+    nonterm: int = 0          # exact: no <eos> (or aborted by the step cap); proxy: n_real >= 496
+    canvas_fill: int = 0      # exact: no <eos> before the canvas's last position (never an aborted draw)
+    aborted: int = 0          # the step cap's aborted draws (`SamplerConfig.abort_after_step`)
     eos: int = 0              # draws holding an <eos> (exact only)
     loops: int = 0
     rec_sum: float = 0.0
@@ -208,6 +209,8 @@ class JobStats:
     nongold: str               # "read" | "n/a: …"
     loop_mode: str = "exact"   # "exact" | NA_*
     problems: list[str] = field(default_factory=list)
+    #: drawn under the step cap (the manifest's `sampler.abort_after_step`): M4 then reports `aborted`
+    capped: bool = False
 
 
 def job_kind(manifest: Mapping[str, Any]) -> str:
@@ -226,7 +229,7 @@ def job_stats(records: Iterable[Mapping[str, Any]], *, verdict: Callable[[Mappin
               vocab_size: int | None, core: Sequence[Any] = (),
               gold_texts: Mapping[str, str | None] | None = None,
               slot_lists: Mapping[str, Sequence[int]] | None = None,
-              keep: Iterable[str] | None = None) -> JobStats:
+              keep: Iterable[str] | None = None, capped: bool = False) -> JobStats:
     """ONE streaming pass over a job's draw records. `verdict(rec)` is the verdict the scorer gives
     the record (`v5e_score.verdict_of`, base-aware); `targets` the strata's per-target facts (gold
     citations; only targets in it — or in `keep` — are read); `kind` `job_kind`'s; `canvas` the proof
@@ -234,7 +237,14 @@ def job_stats(records: Iterable[Mapping[str, Any]], *, verdict: Callable[[Mappin
     arm's whole core (the manifest's), so pointer id `V + len(core) + j` is slot j and core id `V + i`
     is `core[i]`; `gold_texts` the decoded gold per target (None, or a target missing from it: the
     non-gold count is n/a). `slot_lists` overrides a record's `slot_consts` for records drawn before
-    S50 #20 (a validation of the Stage-B smoke only)."""
+    S50 #20 (a validation of the Stage-B smoke only).
+
+    THE STEP CAP (`capped`, perf/draw-speed). A record with `aborted` is a draw the sampler stopped
+    at the cap, unfinished: a FAILED draw (never decoded, never verified), NON-TERMINATED (even when
+    an `<eos>` was already committed with holes left of it), never `canvas_fill` (the canvas did not
+    fill; the cap stopped it) and never a `decode_error`. M4 reports it as its own rate, `aborted`, on
+    a capped job — so `nonterm` there is "aborted, or no `<eos>`", and `canvas_fill` is near 0 by
+    construction rather than a model fact."""
     if kind not in KINDS:
         raise ContractError(f"kind {kind!r} is not one of {KINDS}")
     want = set(keep) if keep is not None else set(targets)
@@ -259,17 +269,19 @@ def job_stats(records: Iterable[Mapping[str, Any]], *, verdict: Callable[[Mappin
         s.nptr.append(int(r.get("n_ptr") or 0))
         ids = r.get("ids")
         term = None
+        aborted = bool(r.get("aborted"))
+        s.aborted += aborted
         if kind != "tree":
             if ids is not None:
                 seen_ids += 1
                 s.with_ids += 1
-                eos = r.get("first_eos") is not None
+                eos = r.get("first_eos") is not None and not aborted
                 term = eos
                 s.eos += eos
                 s.nonterm += not eos
                 cv = int(r["canvas"]) if "canvas" in r else (int(canvas) if canvas else None)
                 last = eos and cv is not None and int(r["first_eos"]) >= cv - 1
-                s.canvas_fill += (not eos) or bool(last)
+                s.canvas_fill += ((not eos) or bool(last)) and not aborted
             else:
                 seen_no_ids += 1
                 term = nr < PROXY_NREAL
@@ -290,6 +302,8 @@ def job_stats(records: Iterable[Mapping[str, Any]], *, verdict: Callable[[Mappin
             region = ids[:-1] if (ids and int(ids[-1]) == EOS_ID) else ids
             s.loops += pointer_loop(region, lambda x: x >= v_out)
         txt = r.get("text")
+        if aborted:
+            continue                       # a failed draw, counted in `aborted`, not a decode error
         if r.get("decode_error") is not None or txt is None:
             s.dec_err += 1
             continue
@@ -334,7 +348,7 @@ def job_stats(records: Iterable[Mapping[str, Any]], *, verdict: Callable[[Mappin
             pt[t].c_nongold = -1
     return JobStats(kind=kind, per_target=pt, nonterm_mode=nonterm_mode, ptr_mode=ptr_mode,
                     canvas=None if kind == "tree" else canvas, nongold=nongold, loop_mode=loop_mode,
-                    problems=problems)
+                    problems=problems, capped=bool(capped))
 
 
 def _cited(r: Mapping[str, Any], kind: str, v_out: int | None, vocab: int | None, core: Sequence[Any],
@@ -574,6 +588,11 @@ def _m4_cell(js: JobStats, ts: Sequence[str], tg: Mapping[str, Any],
         c["ptr_recall_n_targets"], c["ptr_precision_n_targets"] = len(rec), len(prc)
         c["bad_ptr"] = sum(pt[t].bad_ptr for t in ts)
     c["decode_error"] = round(sum(pt[t].dec_err for t in ts) / n, 6)
+    if js.capped:
+        # the step cap's own category (perf/draw-speed): failed draws, inside `nonterm`, never
+        # `decode_error` or `canvas_fill`; recorded on a capped job only, so every other cell keeps
+        # the keys it had
+        c["aborted"] = round(sum(pt[t].aborted for t in ts) / n, 6)
     return c
 
 

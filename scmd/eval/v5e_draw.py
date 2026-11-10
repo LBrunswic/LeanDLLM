@@ -78,11 +78,21 @@ class DrawConfig:
     #: `content_after_eos` and `eos_step`. Off (every earlier draw), a record is exactly what it was.
     #: WP-S1: on the flat, AR and A6 (DV) paths; an A6 record adds `ptr_consts` (`dv_id_fields`).
     record_ids: bool = False
+    #: perf/draw-speed (Leo's ruling 2026-11-02: bf16 is the default for new reads, after a control):
+    #: `"bf16"` runs `sampler.sample` under `torch.autocast("cuda", bfloat16)` — the encoder, the
+    #: shared-memory K/V projection and every decoder step, which is 4.1-4.6x faster on an RTX 4090
+    #: (hyperlolipop, pilot_v6 geometry); the sampler's own arithmetic stays fp32 (`ConfidenceSampler`
+    #: upcasts the logits). A DIFFERENT SAMPLE, not a faster replication: `v5e_cli` records it in the
+    #: manifest's `sampler` block so the scorer never pairs it with an fp32 arm. `"fp32"` is every
+    #: earlier draw, and is recorded nowhere.
+    precision: str = "fp32"
 
     def __post_init__(self) -> None:
         from scmd.model.syntax import MODES
         if self.syntax not in MODES:
             raise DrawError(f"syntax must be one of {MODES}, got {self.syntax!r}")
+        if self.precision not in PRECISIONS:
+            raise DrawError(f"precision must be one of {PRECISIONS}, got {self.precision!r}")
 
     def as_dict(self) -> dict[str, Any]:
         """The manifest's `draw` block. Every knob added after [S43f] is recorded only when it is
@@ -97,7 +107,24 @@ class DrawConfig:
 
 
 #: `DrawConfig` fields that appear in `as_dict` only when set (their off values).
-_OFF: dict[str, Any] = {"oom_halve": False, "record_ids": False}
+_OFF: dict[str, Any] = {"oom_halve": False, "record_ids": False, "precision": "fp32"}
+#: `DrawConfig.precision`'s values.
+PRECISIONS: tuple[str, ...] = ("fp32", "bf16")
+
+
+def precision_context(precision: str, device: str) -> Any:
+    """The autocast region a draw batch runs in: nothing for `"fp32"`; `bf16` autocast on CUDA for
+    `"bf16"`, refused anywhere else (a CPU bf16 draw would be a third sampler nobody measured).
+    Entered once per batch, so autocast's cast cache never outlives the EMA swap around the job."""
+    import contextlib
+
+    import torch
+
+    if precision == "fp32":
+        return contextlib.nullcontext()
+    if not str(device).startswith("cuda"):
+        raise DrawError(f"precision {precision!r} is a CUDA draw; device is {device!r}")
+    return torch.autocast(device_type="cuda", dtype=torch.bfloat16)
 
 
 def id_fields(ids: Sequence[int], resolved_at: Sequence[int], steps_taken: int, *,
@@ -326,7 +353,7 @@ def draw_target(model: Any, src: Any, key: str, row: int, cfg: DrawConfig, *, sa
         # its counter-based RNG (D19) — so the draw index rides along. The flat call is untouched.
         call = ({**extra, "draw_index": list(range(j, j + b))} if getattr(sampler, "is_tree", False)
                 else extra)
-        with torch.no_grad():
+        with torch.no_grad(), precision_context(cfg.precision, device):
             res = sampler.sample(model, batch, generator=gen, **call)
         if getattr(res, "trees", None) is not None:
             for tr in res.trees:
@@ -336,6 +363,15 @@ def draw_target(model: Any, src: Any, key: str, row: int, cfg: DrawConfig, *, sa
                 j += 1
             continue
         resolved = res.resolved_at.tolist() if cfg.record_ids else None
+        # The step cap (`SamplerConfig.abort_after_step`): an aborted row is a COUNTED FAILURE, never
+        # decoded or sent to Lean (`text` None, as a tree `step_cap` is), and says so. `done_step` is
+        # recorded on the non-default jobs only (bf16 or capped, with `record_ids`), so every fp32
+        # uncapped record stays the bytes it was; it is what makes a read re-cappable at any P' later.
+        ab = getattr(res, "aborted", None)
+        ab = ab.tolist() if ab is not None else None
+        ds = getattr(res, "done_step", None)
+        ds = (ds.tolist() if ds is not None and cfg.record_ids
+              and (ab is not None or cfg.precision != "fp32") else None)
         for bi, ids in enumerate(res.y.tolist()):
             real = [x for x in split_at_eos(ids) if x != PAD_ID]
             rec = {"target": key, "row": int(row), "c": int(a.const_id), "draw": j,
@@ -346,6 +382,14 @@ def draw_target(model: Any, src: Any, key: str, row: int, cfg: DrawConfig, *, sa
                                  load=(cfg.load_seed, cfg.load_epoch))}
             if resolved is not None:
                 rec.update(id_fields(ids, resolved[bi], res.steps_taken, v_out=lay.v_out))
+            if ds is not None:
+                rec["done_step"] = int(ds[bi]) if int(ds[bi]) >= 0 else None
+            if ab is not None and ab[bi]:
+                rec["aborted"] = True
+                rec["decode_error"] = f"aborted_at_step_{int(res.steps_taken)}"
+                recs.append(rec)
+                j += 1
+                continue
             try:
                 d = src.decode(ids, a, tok=tok, name_parts=name_parts, bare=bare)
                 rec["text"] = d.text
@@ -481,6 +525,10 @@ def draw_target_dv(model: Any, src: Any, key: str, row: int, cfg: DrawConfig, *,
     `n` records is a decode FAILURE (`dv_refused: …`), never a dropped draw — with no canvas, so
     `cfg.record_ids` adds nothing to it. Otherwise `cfg.record_ids` adds `dv_id_fields` (WP-S1)."""
     import torch
+
+    if cfg.precision != "fp32":
+        raise DrawError(f"precision {cfg.precision!r} is defined for the flat ConfidenceSampler draw "
+                        "only; an A6 (DV) draw is fp32")
 
     from scmd.common.schemas import PAD_ID
     from scmd.model.dv import DvLayout
@@ -799,6 +847,10 @@ def run_draws(model: Any, ema: Any, src: Any, targets: Sequence[tuple[str, int]]
     #: non-zero count refuses the job's reading (workload §4), so the job says it without a re-read.
     tree_statuses: Counter = Counter()
     n_dv_refused = 0
+    #: the step cap's aborted draws (`SamplerConfig.abort_after_step`): counted failures, kept OUT of
+    #: `decode_errors` (they were never decoded) and recorded as `n_aborted` on a capped job only
+    n_aborted = 0
+    capped = bool(getattr(getattr(sampler, "cfg", None), "abort_after_step", 0))
     with ema.average_parameters(model), open(f, "w", encoding="utf-8") as fh:
         for i, (key, row) in enumerate(targets):
             if getattr(src, "is_dv", False):
@@ -812,7 +864,8 @@ def run_draws(model: Any, ema: Any, src: Any, targets: Sequence[tuple[str, int]]
             n_dv_refused += bool(recs) and str(recs[0].get("decode_error") or "").startswith("dv_refused")
             for r in recs:
                 fh.write(json.dumps(r, ensure_ascii=False, sort_keys=True) + "\n")
-                n_dec += r["decode_error"] is not None
+                n_aborted += bool(r.get("aborted"))
+                n_dec += r["decode_error"] is not None and not r.get("aborted")
                 n_real += r["n_real"]
                 n_ptr += r["n_ptr"]
                 if "tree_status" in r:
@@ -834,6 +887,8 @@ def run_draws(model: Any, ema: Any, src: Any, targets: Sequence[tuple[str, int]]
     if getattr(src, "is_dv", False):
         # A6: targets the producer refused at the eval load (each of their draws is a failure)
         man["dv_refused_targets"] = n_dv_refused
+    if capped:
+        man["n_aborted"] = n_aborted
     man["draw_identity"] = draw_identity(man["identity"])
     (out / "manifest.json").write_text(json.dumps(man, indent=1, sort_keys=True) + "\n",
                                        encoding="utf-8")

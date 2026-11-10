@@ -293,9 +293,10 @@ class SamplerConfig:
     #: model: at `temperature > 0` with `max_take_per_step == 1` (and no `"remask"`, which can
     #: withdraw a take) every step < `steps` takes exactly one position per row with anything
     #: masked, so the full loop would run `min(max_row_masked, steps - step)` more steps, each one
-    #: `torch.multinomial` over the same `(B·Ly, C)` shape and no `settle` re-draw (point 3); the
-    #: post-loop fill is an argmax. Those draws are replayed on a dummy tensor of that shape (the
-    #: CUDA/CPU kernel's consumption is a function of the shape). At `temperature == 0` there is
+    #: `_categorical` draw (one `exponential_`) over the same `(B·Ly, C)` shape and no `settle`
+    #: re-draw (point 3); the post-loop fill is an argmax. `_burn_draws` replays those draws'
+    #: consumption — a Philox offset jump on CUDA, measured per card; the same `exponential_` calls
+    #: on CPU — since it is a function of the shape alone. At `temperature == 0` there is
     #: no RNG and any schedule is allowed. Any other combination is REFUSED rather than allowed to
     #: drift the generator silently.
     early_exit: bool = False
@@ -373,6 +374,27 @@ class SamplerConfig:
     #: than the canvas or the model's pointer axis (a minimum no row could meet).
     ptr_slots_min: int = 0
 
+    # ── the step cap (perf/draw-speed; Leo's ruling 2026-11-02: P = 256, the default for new reads) ─
+    #: A row NOT DONE in `early_exit`'s sense (an `<eos>` committed, everything left of it committed)
+    #: by step `abort_after_step` is ABORTED, and the batch ends there through `early_exit`'s own
+    #: exit: the `if exited:` block replays the full loop's remaining draws on the generator and
+    #: pads what is still masked. 0 is off, bitwise.
+    #:
+    #: WHY IT IS EXACT CENSORING, NOT A DIFFERENT SAMPLER. In `early_exit`'s regime (T > 0 needs one
+    #: take per row per step, no `"remask"`, and here `eos_mode == "off"`) every row with anything
+    #: masked commits exactly one position per step, `settle` never re-draws (its one take was drawn
+    #: from logits masked against this very canvas), and every step's draw has the full `(B·Ly, C)`
+    #: shape whatever the rows hold. So up to step P the trajectory IS the uncapped one; a row done
+    #: by P is final (the process is absorbing, `early_exit`'s points 1-4); and the full loop would
+    #: have made exactly `min(max_row_masked, steps - P)` more draws — the burn. A capped job's kept
+    #: rows and its generator are therefore bitwise the uncapped job's, and its aborted rows are the
+    #: uncapped job's rows whose done step exceeds P, turned into counted failures
+    #: (`v5e_draw.draw_target`). `Sampled.aborted` names them; `Sampled.done_step` is each row's.
+    #:
+    #: Measured motivation (A1's [S50] 1x read, node1): rows past 256 steps were 25.5% of the
+    #: candidates and 88% of the decoder's row-steps, and solved 0 of the 319 solved targets.
+    abort_after_step: int = 0
+
     def __post_init__(self) -> None:
         if self.steps < 1:
             raise SampleError(f"steps must be >= 1, got {self.steps}")
@@ -419,6 +441,20 @@ class SamplerConfig:
                                   "is the argmax and there is no draw to temper")
         if self.ptr_slots_min < 0:
             raise SampleError(f"ptr_slots_min must be >= 0, got {self.ptr_slots_min}")
+        if self.abort_after_step < 0:
+            raise SampleError(f"abort_after_step must be >= 0, got {self.abort_after_step}")
+        if self.abort_after_step:
+            if not self.early_exit:
+                raise SampleError("abort_after_step ends the batch through early_exit's exit (its "
+                                  "generator replay is what keeps the cap exact); set early_exit")
+            if self.abort_after_step >= self.steps:
+                raise SampleError(f"abort_after_step = {self.abort_after_step} is not below steps = "
+                                  f"{self.steps}: the cap would never fire")
+            if self.temperature > 0.0 and self.eos_mode != "off":
+                raise SampleError(
+                    "abort_after_step at temperature > 0 needs eos_mode = 'off': an <eos> fill ends a "
+                    "row's takes early, so the full loop's remaining draws past the cap are not "
+                    "known without the model and the cap would not be exact censoring")
 
     @property
     def pointer_knobs_on(self) -> bool:
@@ -438,7 +474,8 @@ class SamplerConfig:
                 and self.pad_logit_bias == 0.0 and self.schedule_domain == "block"
                 and self.max_take_per_step == 0 and self.conf_threshold is None
                 and self.seq_prefix_frac == 0.0 and self.guidance_scale == 1.0
-                and self.eos_mode == "off" and not self.pointer_knobs_on)
+                and self.eos_mode == "off" and not self.pointer_knobs_on
+                and self.abort_after_step == 0)
 
 
 @dataclass(frozen=True)
@@ -583,6 +620,13 @@ class Sampled:
     #: l1 re-draw), and rows whose minimum was capped at their reachable slot count. 0 at defaults.
     ptr_forced: int = 0
     ptr_slots_capped: int = 0
+    #: `SamplerConfig.abort_after_step`: `(B,)` bool, the rows not done by the cap (counted failures
+    #: in a draw). `None` when the cap is off.
+    aborted: Tensor | None = None
+    #: `(B,)` long, the step each row first became DONE in `early_exit`'s sense, -1 if it never did
+    #: (an aborted row, or a canvas that filled without an `<eos>`). `None` unless `early_exit`. With
+    #: it a capped read is re-derivable at any cap P' <= P, and an uncapped one at any P' at all.
+    done_step: Tensor | None = None
 
     @property
     def batch(self) -> int:
@@ -703,16 +747,24 @@ class ConfidenceSampler:
         argmax_pad = torch.zeros_like(y, dtype=torch.bool)
         conf_at = torch.zeros(y.shape, dtype=torch.float32, device=y.device) if trace else None
         records: list[StepRecord] = []
-        would_revise = 0
-        forced = 0
-        against_argmax = 0
-        pad_against_argmax = 0
-        n_eligible = 0
-        quota_bound_steps = 0
-        content_takes = 0
-        pad_takes = 0
-        remasked_total = 0
+        # The counters `Sampled` returns, accumulated ON THE DEVICE and read once at the end: an
+        # `int(t.sum())` per counter per step was a host sync each — nine a step on the l1seq draw,
+        # every one a stall between the decoder's kernels. The values are exact integer sums either
+        # way; `_ints` turns them back into the Python ints `Sampled` has always carried.
+        _z = torch.zeros((), dtype=torch.long, device=y.device)
+        would_revise = _z.clone()
+        forced = _z.clone()
+        against_argmax = _z.clone()
+        pad_against_argmax = _z.clone()
+        n_eligible = _z.clone()
+        quota_bound_steps = _z.clone()
+        content_takes = _z.clone()
+        pad_takes = _z.clone()
+        remasked_total = _z.clone()
         grammar_redrawn = 0
+        # `_categorical`'s validity check, deferred the same way (raised before `return`).
+        bad_probs = torch.zeros((), dtype=torch.bool,
+                                device=y.device if generator is None else generator.device)
         exited = False
         burned = 0
         n_cls = 0
@@ -725,11 +777,14 @@ class ConfidenceSampler:
         else:
             _decode = model.decode
         done_rows = torch.zeros(y.shape[0], dtype=torch.bool, device=y.device)
+        # Each row's done step (`Sampled.done_step`), tracked wherever `done` is computed.
+        done_at = torch.full((y.shape[0],), -1, dtype=torch.long, device=y.device)
+        aborted: Tensor | None = None
         decoded_rows = 0
         # WP-J. `V_out` is read only when a pointer knob is on, so a default sampler never touches
         # `model.cfg` here (stubs without a `vocab_size` keep working, bitwise).
         ptr_base = 0
-        ptr_forced = 0
+        ptr_forced = _z.clone()
         ptr_capped = 0
         slots_target: Tensor | None = None
         if cfg.pointer_knobs_on:
@@ -741,10 +796,15 @@ class ConfidenceSampler:
                                   f"({y.shape[1]} positions): no row could meet it")
         if cfg.compact and getattr(enc, "mem_block_mask", None) is not None:
             raise SampleError("compact cannot slice a flex BlockMask; run without flex cross-attention")
+        # The loop's control flow reads the device three ways — anything still masked, every row
+        # done, any row done — and under early_exit/compact all three are read in ONE transfer at
+        # the end of each step (`_step_flags`), not one sync each at three different places.
+        any_masked = bool(masked.any())
+        any_done = False
         with torch.no_grad():
-            while bool(masked.any()) and step < cfg.steps:
+            while any_masked and step < cfg.steps:
                 step += 1
-                if cfg.compact and bool(done_rows.any()):
+                if cfg.compact and any_done:
                     live = (~done_rows).nonzero().squeeze(1)
                     if live.numel():
                         part = _decode(_rows_of(enc, live, y.shape[0]), y.index_select(0, live))
@@ -771,7 +831,7 @@ class ConfidenceSampler:
                 # "would the model have changed this?" can no longer be asked.
                 raw_pred = joint.argmax(dim=-1)
                 disagree = (raw_pred != y) & ~masked
-                would_revise += int(disagree.sum())
+                would_revise += disagree.sum()
                 constrained = carry_over_unmask(joint, y, mask_id=cfg.mask_id)
                 logits = constrained.float()
                 if cfg.pad_logit_bias != 0.0:
@@ -814,7 +874,7 @@ class ConfidenceSampler:
                         draw = draw.masked_fill(restrict, float("-inf"))
                     if cfg.top_k or cfg.top_p is not None:
                         draw = _truncate(draw, top_k=cfg.top_k, top_p=cfg.top_p)
-                    pred = _categorical(draw, generator=generator)
+                    pred = _categorical(draw, generator=generator, bad=bad_probs)
                     # `conf` stays the UNTEMPERED, UNRENORMALISED probability of the token about to
                     # be committed. Renormalising over the nucleus would make the ranking key mean
                     # "confidence relative to a support set that depends on `p` and `T`", so two
@@ -905,11 +965,12 @@ class ConfidenceSampler:
                 if cand is not None:
                     # WP-J `ptr_slots_min`: a row with a candidate takes candidates only, at most
                     # `min(quota, need)` of them, in the active ranking's order.
+                    # Unguarded: on a row without a candidate both `torch.where`s return their
+                    # third argument, so a `bool(has.any())` here bought one host sync and no bits.
                     has = cand.any(dim=1)
-                    if bool(has.any()):
-                        rank = torch.where(has.unsqueeze(1), rank.masked_fill(~cand, float("-inf")),
-                                           rank)
-                        quota = torch.where(has, torch.minimum(quota, need), quota)
+                    rank = torch.where(has.unsqueeze(1), rank.masked_fill(~cand, float("-inf")),
+                                       rank)
+                    quota = torch.where(has, torch.minimum(quota, need), quota)
                 settle_rank = rank
                 if cfg.ptr_first:
                     # WP-J: pointer choices first, then content, each in the active ranking's
@@ -926,7 +987,7 @@ class ConfidenceSampler:
                 if cfg.conf_threshold is not None and step < cfg.steps:
                     take = _threshold_take(take, rank, cfg.conf_threshold)
                 if cand is not None:
-                    ptr_forced += int((take & cand).sum())
+                    ptr_forced += (take & cand).sum()
                 # F1. `pad_drawn` is empty on an unrankable row by construction: there every masked
                 # position is `pad_pred`, and `take ⊆ masked`, so `~pad_pred & take` is empty. No
                 # guard is needed and adding one would suggest the branch could fire.
@@ -936,9 +997,9 @@ class ConfidenceSampler:
                     # counted as having been forced.
                     remasked_now = pad_drawn
                     take = take & ~pad_drawn
-                    remasked_total += int(remasked_now.sum())
+                    remasked_total += remasked_now.sum()
                 forced_now = take & ~rankable.unsqueeze(1)
-                forced += int(forced_now.sum())
+                forced += forced_now.sum()
                 # The fallback commits the ARGMAX, not the draw. When an example has nothing
                 # rankable left, every remaining position is one the model wants `<pad>` at; taking
                 # the tempered draw there would re-introduce the same leak at the one moment the
@@ -947,7 +1008,16 @@ class ConfidenceSampler:
                 commit = torch.where(rankable.unsqueeze(1), pred, greedy)
                 if cfg.pad_draw_policy == "greedy":
                     commit = torch.where(pad_drawn, greedy, commit)
-                if grammar is not None:
+                if grammar is not None and not (cfg.max_take_per_step == 1 and step < cfg.steps):
+                    # SKIPPED WHEN EVERY ROW TAKES AT MOST ONE POSITION (l1seq before its final
+                    # step), because `settle` then provably changes nothing and draws nothing. A
+                    # row's one take is either a NAME (committed as is) or is checked by `legal_at`
+                    # against THIS step's canvas — the very canvas `grammar.allowed` masked the
+                    # logits against, by the same rule (`ViewGrammar._ok`) — and `pred`, `greedy`
+                    # and the WP-J restrictions all come from those masked logits, so the take is
+                    # legal, `bad` is never set and the generator is never touched. Skipping it
+                    # removes the step's ~6 host syncs and two `(B, Ly)` scans; the l1seq goldens
+                    # (`test_model_sample_ptr_knobs`, `test_stageb_inert`) pin that nothing moved.
                     greedy_at = ~rankable.unsqueeze(1).expand_as(take)
                     if cfg.pad_draw_policy == "greedy":
                         greedy_at = greedy_at | pad_drawn
@@ -964,12 +1034,12 @@ class ConfidenceSampler:
                 # second is what tells the 194 spliced draws apart from the fallback's own interior
                 # pads, which is the separation GAP-M3-005's entry says the dump cannot make.
                 is_pad = commit == cfg.pad_id
-                against_argmax += int((take & ~is_pad & (greedy == cfg.pad_id)).sum())
-                pad_against_argmax += int((take & is_pad & (greedy != cfg.pad_id)).sum())
-                n_eligible += int(n_elig.sum())
-                quota_bound_steps += int(bound.sum())
-                content_takes += int((take & ~is_pad).sum())
-                pad_takes += int((take & is_pad).sum())
+                against_argmax += (take & ~is_pad & (greedy == cfg.pad_id)).sum()
+                pad_against_argmax += (take & is_pad & (greedy != cfg.pad_id)).sum()
+                n_eligible += n_elig.sum()
+                quota_bound_steps += bound.sum()
+                content_takes += (take & ~is_pad).sum()
+                pad_takes += (take & is_pad).sum()
                 y = torch.where(take, commit, y)
                 resolved_at = torch.where(take, torch.full_like(resolved_at, step), resolved_at)
                 argmax_pad = torch.where(take, greedy == cfg.pad_id, argmax_pad)
@@ -981,13 +1051,14 @@ class ConfidenceSampler:
                     right = (torch.arange(y.shape[1], device=y.device).unsqueeze(0)
                              > first.unsqueeze(1))
                     fill = masked & right
-                    if bool(fill.any()):
-                        y = torch.where(fill, torch.full_like(y, cfg.pad_id), y)
-                        resolved_at = torch.where(fill, torch.full_like(resolved_at, step),
-                                                  resolved_at)
-                        forced += int(fill.sum())
-                        pad_takes += int(fill.sum())
-                        masked = masked & ~fill
+                    # Unguarded for the same reason as `has` above: an empty `fill` is the identity.
+                    y = torch.where(fill, torch.full_like(y, cfg.pad_id), y)
+                    resolved_at = torch.where(fill, torch.full_like(resolved_at, step),
+                                              resolved_at)
+                    n_fill_now = fill.sum()
+                    forced += n_fill_now
+                    pad_takes += n_fill_now
+                    masked = masked & ~fill
                 if conf_at is not None:
                     conf_at = torch.where(take, conf.float(), conf_at)
                     n_take = take.sum(dim=1)
@@ -1010,29 +1081,40 @@ class ConfidenceSampler:
                             (take & is_pad & (greedy != cfg.pad_id)).sum(dim=1).tolist()),
                         content_taken=tuple((take & ~is_pad).sum(dim=1).tolist()),
                         pad_taken=tuple((take & is_pad).sum(dim=1).tolist())))
-                if (cfg.early_exit or cfg.compact) and bool(masked.any()):
-                    # X-064 (see `SamplerConfig.early_exit` for why this is exact).
+                if cfg.early_exit or cfg.compact:
+                    # X-064 (see `SamplerConfig.early_exit` for why this is exact). `done` is
+                    # computed unconditionally and read only when something is still masked, which
+                    # is when the old `bool(masked.any())` guard computed it; the three host reads
+                    # are one `.tolist()`.
                     first = _first_index((~masked) & (y == cfg.eos_id))
                     left = (torch.arange(y.shape[1], device=y.device).unsqueeze(0)
                             < first.unsqueeze(1))
                     done = (first < y.shape[1]) & ~(masked & left).any(dim=1)
-                    done_rows = done
-                    if cfg.early_exit and bool(done.all()):
-                        exited = True
-                        n_cls = int(logits.shape[-1])
-                        break
+                    done_at = torch.where(done & (done_at < 0), step, done_at)
+                    any_masked, all_done, any_now = _step_flags(masked, done)
+                    if any_masked:
+                        done_rows, any_done = done, any_now
+                        if cfg.early_exit and all_done:
+                            exited = True
+                            n_cls = int(logits.shape[-1])
+                            break
+                        if cfg.abort_after_step and step >= cfg.abort_after_step:
+                            # The cap (`SamplerConfig.abort_after_step`): checked AFTER the
+                            # all-done exit, so a batch done by P is bitwise early_exit's batch.
+                            aborted = ~done
+                            exited = True
+                            n_cls = int(logits.shape[-1])
+                            break
+                else:
+                    any_masked = bool(masked.any())
 
             if exited:
                 if cfg.temperature > 0.0:
                     burned = min(int(masked.sum(dim=1).max()), cfg.steps - step)
-                    gdev = torch.device("cpu") if generator is None else generator.device
-                    dummy = torch.ones((y.shape[0] * y.shape[1], n_cls), dtype=torch.float32,
-                                       device=gdev)
-                    for _ in range(burned):
-                        torch.multinomial(dummy, num_samples=1, generator=generator)
+                    _burn_draws(generator, (y.shape[0] * y.shape[1], n_cls), torch.float32, burned)
                 # Everything still masked is right of the row's first committed `<eos>`: discarded
                 # by every decoder, so `<pad>` without a model call. Counted as forced pad.
-                n_fill = int(masked.sum())
+                n_fill = masked.sum()
                 forced += n_fill
                 pad_takes += n_fill
                 y = torch.where(masked, torch.full_like(y, cfg.pad_id), y)
@@ -1068,14 +1150,14 @@ class ConfidenceSampler:
                         y, masked, masked, pred, tail_conf, logits=logits, temperature=0.0,
                         greedy_at=torch.ones_like(masked), generator=generator)
                     grammar_redrawn += rd
-                forced += int(masked.sum())
+                forced += masked.sum()
                 # This branch commits the argmax by construction, so BOTH `*_argmax` counters take
                 # zero from it — recorded here rather than left implicit, because "the counter did
                 # not move" and "nothing incremented the counter" are the same number and not the
                 # same fact. `pad_takes`/`content_takes` do move: this is where the tail is spent.
                 tail_is_pad = masked & (pred == cfg.pad_id)
-                pad_takes += int(tail_is_pad.sum())
-                content_takes += int((masked & ~tail_is_pad).sum())
+                pad_takes += tail_is_pad.sum()
+                content_takes += (masked & ~tail_is_pad).sum()
                 y = torch.where(masked, pred, y)
                 resolved_at = torch.where(masked, torch.full_like(resolved_at, step), resolved_at)
                 # The fill commits the argmax, so this branch is the DEFINITION of producer (b):
@@ -1105,6 +1187,14 @@ class ConfidenceSampler:
                         pad_against_argmax=tuple(torch.zeros_like(n0).tolist()),
                         content_taken=tuple((masked & ~tail_is_pad).sum(dim=1).tolist()),
                         pad_taken=tuple(tail_is_pad.sum(dim=1).tolist())))
+        # The trajectory's one read of its counters (and of the deferred validity flag).
+        (would_revise, forced, against_argmax, pad_against_argmax, n_eligible, quota_bound_steps,
+         content_takes, pad_takes, remasked_total, ptr_forced, bad) = torch.stack([
+             would_revise, forced, against_argmax, pad_against_argmax, n_eligible,
+             quota_bound_steps, content_takes, pad_takes, remasked_total, ptr_forced,
+             bad_probs.to(y.device).long()]).tolist()
+        if bad:
+            raise RuntimeError(_BAD_PROBS)
         return Sampled(y=y, resolved_at=resolved_at, steps_taken=step,
                        would_revise=would_revise, forced=forced,
                        confidence_at=conf_at, trace=tuple(records),
@@ -1114,7 +1204,10 @@ class ConfidenceSampler:
                        remasked=remasked_total, argmax_was_pad=argmax_pad,
                        grammar_redrawn=grammar_redrawn, early_exited=exited,
                        burned_steps=burned, decoded_rows=decoded_rows,
-                       ptr_forced=ptr_forced, ptr_slots_capped=ptr_capped)
+                       ptr_forced=ptr_forced, ptr_slots_capped=ptr_capped,
+                       aborted=(aborted if aborted is not None or not cfg.abort_after_step
+                                else torch.zeros_like(done_at, dtype=torch.bool)),
+                       done_step=done_at if cfg.early_exit else None)
 
 
 class ArSampler:
@@ -1177,10 +1270,10 @@ class ArSampler:
         #: nxt)`), and `y` starts as all `<pad>`. So when EVERY row is done after position `i`,
         #: positions `i+1 …` are `<pad>` in the full loop and are already `<pad>` here: `y` is
         #: bitwise the full loop's. The generator is left where the full loop leaves it: at
-        #: `temperature > 0` each remaining position would make one `torch.multinomial` call over a
-        #: `(B, C)` tensor (`_categorical`), and its consumption is a function of that shape alone,
-        #: so the remaining calls are replayed on a dummy of the same shape and dtype — the
-        #: replay `ConfidenceSampler` uses, and the reason a target's LATER batches (one shared
+        #: `temperature > 0` each remaining position would make one `_categorical` draw over a
+        #: `(B, C)` tensor, and its consumption is a function of that shape and dtype alone, so
+        #: `_burn_draws` replays the remaining draws' consumption — the replay `ConfidenceSampler`
+        #: uses, and the reason a target's LATER batches (one shared
         #: generator, `v5e_draw.draw_target`) are identical too. At `temperature == 0` no RNG is used.
         #: What DIFFERS is what no draw records: `steps_taken`, and the per-position counters at the
         #: skipped positions (`pad_takes` counts them as `<pad>`, as the full loop would;
@@ -1296,10 +1389,7 @@ class ArSampler:
                     exited, steps = True, i + 1
                     if self.temperature > 0.0:
                         burned = n - steps
-                        gdev = torch.device("cpu") if generator is None else generator.device
-                        dummy = torch.ones((b, n_cls), dtype=draw_dtype, device=gdev)
-                        for _ in range(burned):
-                            torch.multinomial(dummy, num_samples=1, generator=generator)
+                        _burn_draws(generator, (b, n_cls), draw_dtype, burned)
                     pad_takes += b * (n - steps)
                     argmax_pad[:, steps:] = True
                     break
@@ -1642,6 +1732,13 @@ def _class_first(rank: Tensor, first: Tensor) -> Tensor:
     return torch.where(first & fin, r + span.unsqueeze(1), r)
 
 
+def _step_flags(masked: Tensor, done: Tensor) -> tuple[bool, bool, bool]:
+    """`(anything still masked, every row done, any row done)` in ONE device-to-host read — the
+    three questions the early-exit/compact loop asks of the device after each step."""
+    a, b, c = torch.stack([masked.any(), done.all(), done.any()]).tolist()
+    return bool(a), bool(b), bool(c)
+
+
 def _rows_of(enc: Any, rows: Tensor, b: int) -> Any:
     """`enc` restricted to batch rows `rows`: every tensor field whose leading dim is the batch."""
     import dataclasses
@@ -1658,13 +1755,91 @@ def _rows_of(enc: Any, rows: Tensor, b: int) -> Any:
     return dataclasses.replace(enc, **upd)
 
 
-def _categorical(logits: Tensor, *, generator: torch.Generator | None) -> Tensor:
-    """Sample an id per position from `(B, T, C)` logits. Draws on the generator's device."""
+#: `torch.multinomial`'s two refusals, word for word, so a caller that matched on them still does.
+_BAD_PROBS: Final[str] = "probability tensor contains either `inf`, `nan` or element < 0"
+_ZERO_PROBS: Final[str] = "invalid multinomial distribution (sum of probabilities <= 0)"
+
+
+def _invalid_probs(p: Tensor) -> tuple[Tensor, Tensor]:
+    """0-d bool tensors `(bad_values, zero_row)` for `(N, C)` probabilities that came out of a
+    softmax: no host sync. A softmax output is in `[0, 1]` or NaN, and sums to ~1 unless NaN, so a
+    row's sum is non-finite exactly when `multinomial`'s `max < inf & min >= 0` check would fail on
+    it; the zero-sum check is kept for the same refusal text, not because a softmax can reach it."""
+    s = p.sum(dim=-1)
+    return ~torch.isfinite(s).all(), (s == 0).any()
+
+
+def _categorical(logits: Tensor, *, generator: torch.Generator | None,
+                 bad: Tensor | None = None) -> Tensor:
+    """Sample an id per position from `(B, T, C)` logits. Draws on the generator's device.
+
+    THE EXPONENTIAL RACE, WHICH IS WHAT `torch.multinomial(p, 1)` RUNS. ATen's `num_samples == 1`
+    path (Distributions.cpp, "Fast-path for no replacement or if only one sample is drawn") is
+    `q = empty_like(p).exponential_(1, gen); div_out(q, p, q); argmax(q, -1)` after two `.item()`
+    validity checks. Spelled out here it is the same kernels on the same shape, so the ids AND the
+    generator state are bitwise multinomial's — `test_model_sample_race.py` pins it on CPU and
+    `test_model_sample_cuda_rng.py` on CUDA — minus the two host syncs, which on the l1seq draw were
+    two of the step's ~20.
+
+    `bad=None` refuses an invalid row NOW, before any RNG is consumed (one sync, as before, with
+    `multinomial`'s own messages). A 0-d bool `bad` defers the check instead: the flag is OR-ed in
+    on the device and the caller raises once, at the end of its trajectory (`ConfidenceSampler`)."""
     b, t, c = logits.shape
     probs = torch.softmax(logits, dim=-1).reshape(-1, c)
     gdev = torch.device("cpu") if generator is None else generator.device
-    idx = torch.multinomial(probs.to(gdev), num_samples=1, generator=generator)
+    p = probs.to(gdev)
+    vals, zero = _invalid_probs(p)
+    if bad is None:
+        v, z = torch.stack([vals, zero]).tolist()
+        if v:
+            raise RuntimeError(_BAD_PROBS)
+        if z:
+            raise RuntimeError(_ZERO_PROBS)
+    else:
+        bad |= (vals | zero).to(bad.device)
+    q = torch.empty_like(p).exponential_(1, generator=generator)
+    idx = torch.div(p, q, out=q).argmax(dim=-1)
     return idx.reshape(b, t).to(logits.device)
+
+
+#: `_burn_draws`' measured Philox offset step per (device, current device, shape, dtype): it is a
+#: function of the element count, the dtype class and the CARD's SM count (the launch grid), never of
+#: the seed or the values — 448 for a 16,384 x 3,188 fp32 draw on a 76-SM RTX 4090 Laptop, a
+#: different number on a 128-SM desktop 4090. Measured, never assumed.
+_OFFSET_STEP: dict[tuple, int] = {}
+
+
+def _burn_draws(generator: torch.Generator | None, shape: tuple[int, ...], dtype: torch.dtype,
+                n: int) -> None:
+    """Advance `generator` exactly as `n` `_categorical` draws over a `shape` tensor of `dtype` would.
+
+    The early exits (`SamplerConfig.early_exit`, `ArSampler`, `DvSampler`) leave a target's shared
+    generator where the full loop would, so its LATER batches are bitwise the full loop's. A draw's
+    only RNG use is ONE `exponential_` over the probabilities' shape (`_categorical`), so:
+      * CUDA: the Philox offset moves by a fixed step per call. It is measured once on a CLONE of
+        the generator (one `exponential_` of that shape) and the real generator jumps `n` steps —
+        `test_model_sample_cuda_rng.py` checks the jump against `n` real `multinomial` calls;
+      * CPU (and `generator=None`, the default CPU generator): `n` `exponential_` calls on one
+        buffer — the consumption `multinomial` had, without its reductions and syncs.
+    """
+    if n <= 0:
+        return
+    gdev = torch.device("cpu") if generator is None else generator.device
+    if gdev.type == "cuda" and generator is not None:
+        key = (gdev.index, torch.cuda.current_device(), tuple(int(s) for s in shape), dtype)
+        step = _OFFSET_STEP.get(key)
+        if step is None:
+            probe = torch.Generator(device=gdev)
+            probe.set_state(generator.get_state())
+            before = probe.get_offset()
+            torch.empty(shape, dtype=dtype, device=gdev).exponential_(1, generator=probe)
+            step = int(probe.get_offset() - before)
+            _OFFSET_STEP[key] = step
+        generator.set_offset(generator.get_offset() + n * step)
+        return
+    buf = torch.empty(shape, dtype=dtype, device=gdev)
+    for _ in range(n):
+        buf.exponential_(1, generator=generator)
 
 
 def masked_logits(model: Any, batch: Mapping[str, Any], y: Tensor) -> Tensor:

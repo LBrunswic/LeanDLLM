@@ -1,0 +1,146 @@
+# 2026-11-03-node1-perf-draw-check — perf/draw-speed (doc/draw-speed-2026-11-02.md), drafted by the bridge session for the orchestrator to chain.
+# launch: SCMD_HOST=node1 /home/maxbrain/miniconda3/envs/scmd/bin/python -m scmd.pm.supervisor run --queue <this> --log /data/scmd/pm/queue-log-2026-11-03-node1-perf-draw-check.jsonl
+# check:  SCMD_HOST=node1 /home/maxbrain/miniconda3/envs/scmd/bin/python -m scmd.pm.supervisor check --live --queue <this>
+schema = 2
+name = "2026-11-03-node1-perf-draw-check"
+created_at = "2026-11-02T12:00:00.000Z"
+until = "2026-11-16T00:00:00.000Z"
+host_id = "node1"
+cuda_visible_devices = ""
+
+note = """
+perf/draw-speed (a): node1's ~2 h slot after A1's [S50] tail re-draw (the orchestrator's window, Tue ~14:00Z).
+1. BYTE IDENTITY of the exact fixes on node1's production build (torch 2.11, scmd-t211): NEW cc6e919 re-draws the
+   V6b specialist's 8-target reference (a1-node1-t211-first8, ab54e6e, node1) — must read 1,280/1,280, else the
+   fixes default off. Again on 40 x 32 (OLD ab54e6e vs NEW fp32).
+2. THROUGHPUT for X-043 RATES: 40 targets stratified by runaway share and K (targets-40.txt: runaway share 0.266 vs
+   the population's 0.257, K 16-118), x 32, five variants: OLD, NEW fp32, NEW bf16, NEW cap 256, NEW bf16 + cap 256.
+3. CENSORING on real draws: bf16 + cap vs bf16 uncapped (done_step recorded) — kept rows identical, aborted = not
+   done by step 256 (tools/measure/draw_speed_check.py).
+Durations: the fp32 l1seq rate (an UPPER BOUND for the bf16 / capped jobs). Report-only; nothing here is scored.
+"""
+
+[[job]]
+id = "pd-identity8-new"
+title = "NEW (cc6e919, exact fixes on, fp32, uncapped): A1 1x first 8 mathlib targets x 160, torch 2.11"
+needs_gpu = true
+timeout_s = 2700
+expected_minutes = 15.0
+expected_minutes_source = "/data/scmd/data/tt_v1/draws/flat_ctl/seed1/epoch100/manifest.json s_per_candidate 0.6112 (RATES l1seq, node1 ada-24g); 1280 candidates x 0.6112 s + 120 s load"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-perf-draw-cc6e919"
+guard = "file_exists:/data/scmd/runs/pilot40m-v6-a1-s1-cd1x/ckpt/step_00248460.done"
+argv = ["/usr/bin/env", "PYTHONNOUSERSITE=1", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v6-a1.toml", "--set", "seed=1", "--set", "run.epochs=30", "--set", "optim.schedule_total_steps=248460", "--run", "pilot40m-v6-a1-s1-cd1x", "--step", "248460", "--population", "tests/fixtures/eval_populations_v6.json", "--population-key", "mathlib", "--release", "/data/scmd-bench/releases-v6b/v6a-2a5b22d52b99f0da", "--batch", "32", "--device", "cuda", "--stage", "S43f", "--sampler", "confidence", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "512", "--temperature", "0.7", "--early-exit", "--compact", "--shared-memory", "--oom-halve", "--record-ids", "--targets-file", "/data/scmd/scratch/v6/science/xhost/a1-node1-t211-first8-targets.txt", "--n", "160", "--out", "/data/scmd/scratch/v6/perf-draw/identity8-new"]
+
+[[job]]
+id = "pd-identity8-check"
+title = "identity: NEW's 8 x 160 vs the V6b specialist's node1 t211 reference (ab54e6e) — must be 1,280 / 1,280"
+needs_gpu = false
+timeout_s = 1800
+expected_minutes = 0.5
+expected_minutes_source = "a JSON comparison of two draws files on node1 (seconds)"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-perf-draw-cc6e919"
+after = ["pd-identity8-new"]
+argv = ["/usr/bin/env", "PYTHONNOUSERSITE=1", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/draw_speed_check.py", "identity", "--a", "/data/scmd/scratch/v6/perf-draw/identity8-new", "--b", "/data/scmd/scratch/v6/science/xhost/a1-node1-t211-first8"]
+
+[[job]]
+id = "pd-tput-old"
+title = "THROUGHPUT OLD (ab54e6e): 40 stratified targets x 32, fp32 uncapped"
+needs_gpu = true
+timeout_s = 2700
+expected_minutes = 15.0
+expected_minutes_source = "/data/scmd/data/tt_v1/draws/flat_ctl/seed1/epoch100/manifest.json s_per_candidate 0.6112 (RATES l1seq, node1 ada-24g); 1280 candidates x 0.6112 s + 120 s load"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-v6-read-ab54e6e"
+guard = "file_exists:/data/scmd/runs/pilot40m-v6-a1-s1-cd1x/ckpt/step_00248460.done"
+after = ["pd-identity8-check"]
+argv = ["/usr/bin/env", "PYTHONNOUSERSITE=1", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v6-a1.toml", "--set", "seed=1", "--set", "run.epochs=30", "--set", "optim.schedule_total_steps=248460", "--run", "pilot40m-v6-a1-s1-cd1x", "--step", "248460", "--population", "tests/fixtures/eval_populations_v6.json", "--population-key", "mathlib", "--release", "/data/scmd-bench/releases-v6b/v6a-2a5b22d52b99f0da", "--batch", "32", "--device", "cuda", "--stage", "S43f", "--sampler", "confidence", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "512", "--temperature", "0.7", "--early-exit", "--compact", "--shared-memory", "--oom-halve", "--record-ids", "--targets-file", "/data/scmd/scratch/v6/perf-draw/targets-40.txt", "--n", "32", "--out", "/data/scmd/scratch/v6/perf-draw/tput-old"]
+
+[[job]]
+id = "pd-tput-new"
+title = "THROUGHPUT NEW (cc6e919) fp32 uncapped: the exact fixes alone"
+needs_gpu = true
+timeout_s = 2700
+expected_minutes = 15.0
+expected_minutes_source = "/data/scmd/data/tt_v1/draws/flat_ctl/seed1/epoch100/manifest.json s_per_candidate 0.6112 (RATES l1seq, node1 ada-24g); 1280 candidates x 0.6112 s + 120 s load"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-perf-draw-cc6e919"
+guard = "file_exists:/data/scmd/runs/pilot40m-v6-a1-s1-cd1x/ckpt/step_00248460.done"
+after = ["pd-tput-old"]
+argv = ["/usr/bin/env", "PYTHONNOUSERSITE=1", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v6-a1.toml", "--set", "seed=1", "--set", "run.epochs=30", "--set", "optim.schedule_total_steps=248460", "--run", "pilot40m-v6-a1-s1-cd1x", "--step", "248460", "--population", "tests/fixtures/eval_populations_v6.json", "--population-key", "mathlib", "--release", "/data/scmd-bench/releases-v6b/v6a-2a5b22d52b99f0da", "--batch", "32", "--device", "cuda", "--stage", "S43f", "--sampler", "confidence", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "512", "--temperature", "0.7", "--early-exit", "--compact", "--shared-memory", "--oom-halve", "--record-ids", "--targets-file", "/data/scmd/scratch/v6/perf-draw/targets-40.txt", "--n", "32", "--out", "/data/scmd/scratch/v6/perf-draw/tput-new-fp32"]
+
+[[job]]
+id = "pd-tput-identity"
+title = "identity: OLD vs NEW fp32 on the 40 x 32"
+needs_gpu = false
+timeout_s = 1800
+expected_minutes = 0.5
+expected_minutes_source = "a JSON comparison of two draws files on node1 (seconds)"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-perf-draw-cc6e919"
+after = ["pd-tput-new"]
+argv = ["/usr/bin/env", "PYTHONNOUSERSITE=1", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/draw_speed_check.py", "identity", "--a", "/data/scmd/scratch/v6/perf-draw/tput-old", "--b", "/data/scmd/scratch/v6/perf-draw/tput-new-fp32"]
+
+[[job]]
+id = "pd-tput-bf16"
+title = "THROUGHPUT NEW --precision bf16 (uncapped, done_step recorded)"
+needs_gpu = true
+timeout_s = 2700
+expected_minutes = 15.0
+expected_minutes_source = "/data/scmd/data/tt_v1/draws/flat_ctl/seed1/epoch100/manifest.json s_per_candidate 0.6112 (RATES l1seq, node1 ada-24g); 1280 candidates x 0.6112 s + 120 s load — UPPER BOUND: the fp32 uncapped rate; this job draws bf16 and/or capped"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-perf-draw-cc6e919"
+guard = "file_exists:/data/scmd/runs/pilot40m-v6-a1-s1-cd1x/ckpt/step_00248460.done"
+after = ["pd-tput-new"]
+argv = ["/usr/bin/env", "PYTHONNOUSERSITE=1", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v6-a1.toml", "--set", "seed=1", "--set", "run.epochs=30", "--set", "optim.schedule_total_steps=248460", "--run", "pilot40m-v6-a1-s1-cd1x", "--step", "248460", "--population", "tests/fixtures/eval_populations_v6.json", "--population-key", "mathlib", "--release", "/data/scmd-bench/releases-v6b/v6a-2a5b22d52b99f0da", "--batch", "32", "--device", "cuda", "--stage", "S43f", "--sampler", "confidence", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "512", "--temperature", "0.7", "--early-exit", "--compact", "--shared-memory", "--oom-halve", "--record-ids", "--targets-file", "/data/scmd/scratch/v6/perf-draw/targets-40.txt", "--n", "32", "--precision", "bf16", "--out", "/data/scmd/scratch/v6/perf-draw/tput-new-bf16"]
+
+[[job]]
+id = "pd-tput-cap"
+title = "THROUGHPUT NEW --abort-after-step 256 (fp32)"
+needs_gpu = true
+timeout_s = 2700
+expected_minutes = 15.0
+expected_minutes_source = "/data/scmd/data/tt_v1/draws/flat_ctl/seed1/epoch100/manifest.json s_per_candidate 0.6112 (RATES l1seq, node1 ada-24g); 1280 candidates x 0.6112 s + 120 s load — UPPER BOUND: the fp32 uncapped rate; this job draws bf16 and/or capped"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-perf-draw-cc6e919"
+guard = "file_exists:/data/scmd/runs/pilot40m-v6-a1-s1-cd1x/ckpt/step_00248460.done"
+after = ["pd-tput-bf16"]
+argv = ["/usr/bin/env", "PYTHONNOUSERSITE=1", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v6-a1.toml", "--set", "seed=1", "--set", "run.epochs=30", "--set", "optim.schedule_total_steps=248460", "--run", "pilot40m-v6-a1-s1-cd1x", "--step", "248460", "--population", "tests/fixtures/eval_populations_v6.json", "--population-key", "mathlib", "--release", "/data/scmd-bench/releases-v6b/v6a-2a5b22d52b99f0da", "--batch", "32", "--device", "cuda", "--stage", "S43f", "--sampler", "confidence", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "512", "--temperature", "0.7", "--early-exit", "--compact", "--shared-memory", "--oom-halve", "--record-ids", "--targets-file", "/data/scmd/scratch/v6/perf-draw/targets-40.txt", "--n", "32", "--abort-after-step", "256", "--out", "/data/scmd/scratch/v6/perf-draw/tput-new-cap"]
+
+[[job]]
+id = "pd-tput-bf16-cap"
+title = "THROUGHPUT NEW bf16 + cap 256 ([S50b]'s pins)"
+needs_gpu = true
+timeout_s = 2700
+expected_minutes = 15.0
+expected_minutes_source = "/data/scmd/data/tt_v1/draws/flat_ctl/seed1/epoch100/manifest.json s_per_candidate 0.6112 (RATES l1seq, node1 ada-24g); 1280 candidates x 0.6112 s + 120 s load — UPPER BOUND: the fp32 uncapped rate; this job draws bf16 and/or capped"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-perf-draw-cc6e919"
+guard = "file_exists:/data/scmd/runs/pilot40m-v6-a1-s1-cd1x/ckpt/step_00248460.done"
+after = ["pd-tput-cap"]
+argv = ["/usr/bin/env", "PYTHONNOUSERSITE=1", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v6-a1.toml", "--set", "seed=1", "--set", "run.epochs=30", "--set", "optim.schedule_total_steps=248460", "--run", "pilot40m-v6-a1-s1-cd1x", "--step", "248460", "--population", "tests/fixtures/eval_populations_v6.json", "--population-key", "mathlib", "--release", "/data/scmd-bench/releases-v6b/v6a-2a5b22d52b99f0da", "--batch", "32", "--device", "cuda", "--stage", "S43f", "--sampler", "confidence", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "512", "--temperature", "0.7", "--early-exit", "--compact", "--shared-memory", "--oom-halve", "--record-ids", "--targets-file", "/data/scmd/scratch/v6/perf-draw/targets-40.txt", "--n", "32", "--precision", "bf16", "--abort-after-step", "256", "--out", "/data/scmd/scratch/v6/perf-draw/tput-new-bf16-cap"]
+
+[[job]]
+id = "pd-censor-check"
+title = "censoring: bf16+cap vs bf16 uncapped — kept rows identical, aborted = not done by 256"
+needs_gpu = false
+timeout_s = 1800
+expected_minutes = 0.5
+expected_minutes_source = "a JSON comparison of two draws files on node1 (seconds)"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-perf-draw-cc6e919"
+after = ["pd-tput-bf16-cap"]
+argv = ["/usr/bin/env", "PYTHONNOUSERSITE=1", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/draw_speed_check.py", "censor", "--uncapped", "/data/scmd/scratch/v6/perf-draw/tput-new-bf16", "--capped", "/data/scmd/scratch/v6/perf-draw/tput-new-bf16-cap", "--cap", "256"]
+
+[[job]]
+id = "pd-rates"
+title = "rates: s_per_candidate of the five throughput jobs (X-043 RATES input)"
+needs_gpu = false
+timeout_s = 1800
+expected_minutes = 0.5
+expected_minutes_source = "a JSON comparison of two draws files on node1 (seconds)"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-perf-draw-cc6e919"
+after = ["pd-tput-bf16-cap"]
+argv = ["/usr/bin/env", "PYTHONNOUSERSITE=1", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/draw_speed_check.py", "rates", "/data/scmd/scratch/v6/perf-draw/tput-old", "/data/scmd/scratch/v6/perf-draw/tput-new-fp32", "/data/scmd/scratch/v6/perf-draw/tput-new-bf16", "/data/scmd/scratch/v6/perf-draw/tput-new-cap", "/data/scmd/scratch/v6/perf-draw/tput-new-bf16-cap"]
