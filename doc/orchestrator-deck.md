@@ -1,4 +1,4 @@
-# SCMD fleet — the week ahead · 2026-11-10 (20:00Z)
+# SCMD fleet — the week ahead · 2026-11-10 (21:30Z)
 
 > *Analysis deck. Nothing here moves a `config/gates.toml` threshold, edits an `[m]` figure, or
 > emits a report. Every figure names the artifact it was reduced from.*
@@ -18,15 +18,18 @@ proposed. **Grey** = unfilled, reason on hover.
 
 **What the chart says.**
 
-- **3 of 6 cards are working**: node1 (A2 → epoch 90 ~Sat 14 16:45Z), ws-rtx4090 (A5 → epoch 90 ~Fri 13
-  12:50Z), top GPU1 (A2's 1× read draws). Every ETA is derived from a measured step rate or a design estimate.
+- **4 of 6 cards are working**: node1 (A2 → epoch 90 ~Sat 14 16:45Z), ws-rtx4090 (A5 → epoch 90 ~Fri 13
+  12:50Z), top GPU1 (A2's 1× read draws) and **top GPU0 — A6's trunk since 21:26Z** (1× ~Sat 14 ~05:00Z,
+  epoch 90 ~Sat 21; derived from its pre-flight's 1,131.8 ms/step). Every ETA is derived.
 - **Chained, starting by themselves** (maintainer rulings 10 Nov): top GPU1 A2 draws → **A5 1× draws** →
   **the class-term measurement** (A1 1× at n = 64 on a 5080, ruling (a)); ws-rtx4090 after A5 → **A0 [S50b] 3×**;
   node1 after A2 → **A1 [S50b] 3×** (ruling: 3× on 4090s). A node1 puller brings each finished draw set home
   (manifest last); five verify supervisors wait on node1's CPU.
-- **top GPU0 is idle**: A6's pre-flight failed twice today — r1 at build (a NoiseError, fixed), **r2 at step 0
-  with a CUDA illegal memory access** in the step-0 eval and the DV batch transfer. Back with the V6b
-  specialist; I offered to run the class-term re-draw on GPU0 meanwhile (~14 h, ~3 days earlier than on GPU1).
+- **A6 took four pre-flights today**, each failure a real defect the V6b specialist fixed: r1 a NoiseError at build;
+  r2 a CUDA illegal memory access — the orchestrator's GPU bisect localised it to compile + flex only, a BlockMask
+  rebuilt inside the compiled decoder at the wrong canvas length; r3 a dynamo recompile limit (encode_dv guarded on
+  the batch dict's Python lists); **r4 OK: 13.20 GB peak of 16.6 at micro-batch 8, 1,131.8 ms/step** — so no
+  micro-batch change and no 24 GB card is needed (D6 closed).
 - **The site**: ws-rtx4090 and top never rebooted (the outage was network). A0 and A1 had finished epoch 90
   unseen (5 / 7 Nov); top sat idle 3–5 days. **third** rebooted 3× today and dropped after a relaunch: A4
   (364,408) and A8 (339,562) are stopped, relaunches capped (D5).
@@ -42,7 +45,7 @@ proposed. **Grey** = unfilled, reason on hover.
 | **D4 — node1 after A2's epoch 90** (Sat 14): A6's trunk if top has not taken it, else a read | node1 · Sat 14 → | 1.4–3.6 days | ordering of arms |
 | ~~[S50b] 3× placement~~ **RULED 10 Nov: 4090s when they free** (A0 ws-rtx4090, A1 node1) | — | — | — |
 | ~~Card class~~ **RULED 10 Nov: (a) measure the 4090/5080 term** | — | — | — |
-| **D6 — A6's memory**, only if the fixes do not bring it under 16 GB: micro 4 × accum 16 (micro_batch is a matched field) or a 24 GB card | top GPU0 or node1/ws-rtx4090 | — | changes a matched field, or reorders 24 GB cards |
+| ~~D6 — A6's memory~~ **closed: r4 fits 16 GB at micro 8 (13.20 GB peak)** | — | — | — |
 | Owed from before: the [S50] signature and population `--final` | — | — | — |
 
 **Recommendation:** D5 — have third checked before any more relaunches; if that is days away, move A4's trunk
@@ -59,6 +62,7 @@ proposed. **Grey** = unfilled, reason on hover.
 - **Watcher**: froze twice on a hung ssh to third (16:29–17:56Z and again after); restarted as v4 with ssh
   keep-alive and a 900 s per-call timeout. third's relaunches capped by hand.
 - A2's ptr16 record copied to node1's campaign (sha OK).
+- **A6 trunk launched** on top GPU0 at 21:26Z (aa2b486 queue, code 8cd4ffc) and added to the watcher (v5).
 
 ## 4 · What is not claimed
 

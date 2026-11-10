@@ -29,10 +29,10 @@
 #    doc/v6-campaign/timetable.toml.
 
 [meta]
-generated_at = "2026-11-10T20:00:00Z"
+generated_at = "2026-11-10T21:30:00Z"
 horizon_start = "2026-11-10T00:00:00Z"
-horizon_end   = "2026-11-17T12:00:00Z"
-now           = "2026-11-10T20:00:00Z"
+horizon_end   = "2026-11-17T21:30:00Z"
+now           = "2026-11-10T21:30:00Z"
 
 [[campaign]]
 key = "v6train"
@@ -131,13 +131,24 @@ basis = "measured: queue log, exit 1 after 1,096 s"
 [[block]]
 lane = "ws-rtx5080-top:0"
 campaign = "v6train"
-job = "A6 trunk (after the value-preserving fixes + a fresh pre-flight)"
+job = "A6 pre-flights r3 (recompile limit) and r4 (ok)"
 exp = "X-083"
-what = "the V6b specialist is building a micro-batch prefetcher and a leaner dv_encode; at today's code the trunk is ~3 weeks and 16 GB is doubtful"
-state = "proposed"
-start = "2026-11-11T12:00:00Z"
-end   = "2026-11-17T12:00:00Z"
-basis = "design: depends on the fixes; unmeasured"
+what = "r3 ba4d2b5: 400 steps, verdict fail on dynamo_recompile_limit; r4 8cd4ffc: verdict OK — 1,131.8 ms/step, 13.20 GB peak of 16.6, eval read 25.1 s"
+state = "done"
+start = "2026-11-10T20:21:00Z"
+end   = "2026-11-10T21:24:00Z"
+basis = "measured: read-preflight"
+
+[[block]]
+lane = "ws-rtx5080-top:0"
+campaign = "v6train"
+job = "A6 trunk -> 1x (cd1x at 250,380) -> epoch 90"
+exp = "X-083"
+what = "queue 2026-11-10-ws5080t-gpu0-v6-a6-train (aa2b486; code 8cd4ffc, worktree ~/LeanDLLM-v6-gen1b-a6 detached); in the autorelaunch watcher (v5); 1x ~Sat 14 ~05:00Z, epoch 90 ~Sat 21"
+state = "running"
+start = "2026-11-10T21:26:00Z"
+end   = "2026-11-21T07:00:00Z"
+basis = "derived: r4's 1,131.8 ms/step x 751,140 steps + 1x branch, the specialist's per-job estimates (4,448 + 337 + 9,824 min)"
 
 [[block]]
 lane = "ws-rtx5080-top:1"
@@ -193,12 +204,6 @@ state = "committed"
 start = "2026-11-14T16:45:00Z"
 end   = "2026-11-15T17:10:00Z"
 basis = "design estimate: 24.4 card-h"
-
-[[gap]]
-lane = "ws-rtx5080-top:0"
-start = "2026-11-10T00:00:00Z"
-end = "2026-11-10T18:43:00Z"
-why = "idle since A0's epoch 90 (7 Nov 22:42Z) — unseen during the outage; unreachable again since ~18:10Z 10 Nov"
 
 [[gap]]
 lane = "ws-rtx5080-top:1"
