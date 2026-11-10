@@ -18,7 +18,7 @@ proposed. **Grey** = unfilled, reason on hover.
 
 **What the chart says.**
 
-- **4 of 6 cards are working** (top's two since 18:43Z): node1 (A2 → epoch 90 ~Sat 14 16:45Z) and ws-rtx4090 (A5 → epoch 90 ~Fri 13
+- **3 of 6 cards are working** (top GPU1 since 18:43Z; top GPU0's A6 pre-flight FAILED at 18:57Z before step 1 — a `NoiseError` building the in-loop evaluator, t (32,) for a 31-row batch; routed to the V6b specialist): node1 (A2 → epoch 90 ~Sat 14 16:45Z) and ws-rtx4090 (A5 → epoch 90 ~Fri 13
   12:50Z), both derived from measured step rates.
 - **The "outage" was mostly network.** ws-rtx4090 and top never rebooted (up 25 days). A5 trained straight
   through it. **A0 and A1 had finished epoch 90** (7 Nov 22:42Z and 5 Nov 14:20Z), so **top's two cards
