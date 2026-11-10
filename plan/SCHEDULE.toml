@@ -29,10 +29,10 @@
 #    doc/v6-campaign/timetable.toml.
 
 [meta]
-generated_at = "2026-11-10T18:30:00Z"
+generated_at = "2026-11-10T20:00:00Z"
 horizon_start = "2026-11-10T00:00:00Z"
 horizon_end   = "2026-11-17T12:00:00Z"
-now           = "2026-11-10T18:30:00Z"
+now           = "2026-11-10T20:00:00Z"
 
 [[campaign]]
 key = "v6train"
@@ -87,13 +87,13 @@ basis = "derived: 0.925 s/step measured 9 Nov 09:04Z - 10 Nov 16:59Z (248,460 ->
 [[block]]
 lane = "node1:0"
 campaign = "v6read"
-job = "next on node1: A6 trunk or a 1x/3x read"
+job = "after A1 3x: A6 trunk if not on top, or A4/A8 (D5)"
 exp = "X-083 / [S50]"
 what = "whatever top has not taken by then (D4)"
 state = "proposed"
-start = "2026-11-14T16:45:00Z"
+start = "2026-11-15T17:10:00Z"
 end   = "2026-11-17T12:00:00Z"
-basis = "derived: A2's epoch-90 ETA"
+basis = "derived"
 
 [[block]]
 lane = "ws-rtx4090:0"
@@ -120,6 +120,17 @@ basis = "measured: queue log, exit 1 after 828 s"
 [[block]]
 lane = "ws-rtx5080-top:0"
 campaign = "v6train"
+job = "A6 pre-flight r2 (fixed eval t, prefetcher, lean slot pass)"
+exp = "X-083"
+what = "queue 2026-11-10-ws5080t-gpu0-v6-a6-preflight-r2 (cde6a50): FAILED 19:45Z at step 0 — CUDA illegal memory access in the step-0 eval, then in dv_source.device_batch; routed to the V6b specialist"
+state = "done"
+start = "2026-11-10T19:27:00Z"
+end   = "2026-11-10T19:46:00Z"
+basis = "measured: queue log, exit 1 after 1,096 s"
+
+[[block]]
+lane = "ws-rtx5080-top:0"
+campaign = "v6train"
 job = "A6 trunk (after the value-preserving fixes + a fresh pre-flight)"
 exp = "X-083"
 what = "the V6b specialist is building a micro-batch prefetcher and a leaner dv_encode; at today's code the trunk is ~3 weeks and 16 GB is doubtful"
@@ -138,6 +149,50 @@ state = "running"
 start = "2026-11-10T18:43:00Z"
 end   = "2026-11-12T15:30:00Z"
 basis = "design estimate: 44.8 card-h on a 5080 (node1's rates x1.36 [d], V6b specialist)"
+
+[[block]]
+lane = "ws-rtx5080-top:1"
+campaign = "v6read"
+job = "A5 [S50] 1x read draws (ptr16 + AR headline)"
+exp = "X-085 / [S50]"
+what = "queue 2026-11-10-ws5080t-gpu1-v6-a5-s1-1x-draws (cde6a50, cwd dac902e); one-shot launcher after A2's draws"
+state = "committed"
+start = "2026-11-12T15:30:00Z"
+end   = "2026-11-14T03:15:00Z"
+basis = "design estimate: 35.7 card-h [d]"
+
+[[block]]
+lane = "ws-rtx5080-top:1"
+campaign = "v6read"
+job = "xhost: A1 1x mathlib n=64 on a 5080 (the class term)"
+exp = "[S50] host term (maintainer ruling (a), 10 Nov)"
+what = "queue 2026-11-10-ws5080t-gpu1-xhost-a1-1x-n64 (1693452); verify + read on node1's CPU after the pull"
+state = "committed"
+start = "2026-11-14T03:15:00Z"
+end   = "2026-11-14T17:30:00Z"
+basis = "design estimate: 14.2 h [d]"
+
+[[block]]
+lane = "ws-rtx4090:0"
+campaign = "v6read"
+job = "A0 [S50b] 3x draws (bf16 + cap)"
+exp = "X-081 / [S50b]"
+what = "queue 2026-11-10-jiaming-US-Desktop-Infinite-RS-v6-a0-s1-3x-draws (1693452); one-shot launcher after A5's training (maintainer: 3x on 4090s)"
+state = "committed"
+start = "2026-11-13T12:50:00Z"
+end   = "2026-11-15T01:45:00Z"
+basis = "design estimate: 36.9 card-h"
+
+[[block]]
+lane = "node1:0"
+campaign = "v6read"
+job = "A1 [S50b] 3x draws (bf16 + cap)"
+exp = "X-080 / [S50b]"
+what = "queue 2026-11-10-node1-v6-a1-s1-3x-draws (aa3a4f4); one-shot launcher after A2's training"
+state = "committed"
+start = "2026-11-14T16:45:00Z"
+end   = "2026-11-15T17:10:00Z"
+basis = "design estimate: 24.4 card-h"
 
 [[gap]]
 lane = "ws-rtx5080-top:0"
@@ -168,6 +223,6 @@ why = "the maintainer's workstation; not given sustained GPU work"
 
 [[gap]]
 lane = "ws-rtx5080-top:0"
-start = "2026-11-10T18:57:00Z"
+start = "2026-11-10T19:46:00Z"
 end = "2026-11-11T12:00:00Z"
-why = "A6's pre-flight failed at build (code, V6b specialist fixing); then waits on the A6 fixes: waits on the specialist's A6 fixes; could take A0/A1's [S50b] 3x draws once emitted (specialist: after the A6 fixes are moving)"
+why = "A6's pre-flight r2 failed (CUDA illegal memory access, V6b specialist fixing); offered: run the xhost A1 n64 re-draw here meanwhile (~14 h) if re-emitted for GPU0: waits on the specialist's A6 fixes; could take A0/A1's [S50b] 3x draws once emitted (specialist: after the A6 fixes are moving)"
