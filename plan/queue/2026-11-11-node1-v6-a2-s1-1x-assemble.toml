@@ -1,0 +1,32 @@
+# 2026-11-11-node1-v6-a2-s1-1x-assemble — written by the V6b specialist; re-emit, do not edit by hand.
+# from /home/maxbrain/LeanDLLM-v6-read-64651f4:
+# launch: SCMD_HOST=node1 /home/maxbrain/miniconda3/envs/scmd-t211/bin/python -m scmd.pm.supervisor run --queue <this file> --log /data/scmd/pm/queue-log-2026-11-11-node1-v6-a2-s1-1x-assemble.jsonl
+schema = 2
+name = "2026-11-11-node1-v6-a2-s1-1x-assemble"
+created_at = "2026-11-12T00:30:00.000Z"
+until = "2026-11-25T00:00:00.000Z"
+host_id = "node1"
+
+note = """
+Assemble A2's [S50] 1x mathlib headline on node1 from the prefix the 2026-11-11 reboot left on ws-rtx5080-top GPU1 and that card's
+tail re-draw — A1's 2026-11-02 assembly, by the same script (/data/scmd/scratch/v6/science/xhost/a1_assemble_campaign_job.py, sha256 baf4fffb..., stdlib only): refused unless the 6 overlap
+targets (959 records) are BYTE-IDENTICAL and every one of the 961 targets holds draws 0..159 exactly once; the manifest is the re-draw's
+(same card, code, draw config) with the subset markers moved into an `assembly` block and every whole-job figure recomputed; written
+draws.jsonl, sidecar, manifest.json LAST, into /data/scmd/data/s50_v1/draws/a2/seed1/epoch30/mathlib, which must not exist.
+- Inputs pulled from top: the prefix (/data/scmd/scratch/v6/science/xhost/a2-top-gpu1-prefix/draws.jsonl, sha256 394cfdbc..., moved aside on top unmodified) and the tail job dir (/data/scmd/scratch/v6/science/xhost/a2-top-gpu1-tail, manifest last).
+- --prefix-wall-s 79345: the headline's elapsed from its start (18:58:35Z, the queue log) to the file's last write (17:01Z).
+- Then d6cafa0's node1 verify (2026-11-09-node1-v6-a2-s1-1x-verify.toml), already waiting on /data/scmd/data/s50_v1/draws/a2/seed1/epoch30/mathlib/manifest.json, runs unchanged.
+- cwd /home/maxbrain/LeanDLLM-v6-read-64651f4 (for the population fixture path; the script imports nothing of the repo).
+"""
+
+[[job]]
+id = "assemble-a2-s1-1x-mathlib"
+title = "assemble A2 1x mathlib headline: top GPU1 prefix (496 complete targets) + same-card tail re-draw from index 491"
+needs_gpu = false
+timeout_s = 3600
+expected_minutes = 5.0
+expected_minutes_source = "A1's assembly by the same script (153,760 records, node1, 2026-11-02): minutes; a byte read and write of ~350 MB"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-v6-read-64651f4"
+guard = "file_exists:/data/scmd/scratch/v6/science/xhost/a2-top-gpu1-tail/manifest.json"
+argv = ["/usr/bin/env", "PYTHONNOUSERSITE=1", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "/data/scmd/scratch/v6/science/xhost/a1_assemble_campaign_job.py", "--prefix", "/data/scmd/scratch/v6/science/xhost/a2-top-gpu1-prefix/draws.jsonl", "--redraw", "/data/scmd/scratch/v6/science/xhost/a2-top-gpu1-tail", "--population", "tests/fixtures/eval_populations_v6.json", "--population-key", "mathlib", "--out", "/data/scmd/data/s50_v1/draws/a2/seed1/epoch30/mathlib", "--prefix-wall-s", "79345", "--why", "A2 1x headline on ws-rtx5080-top GPU1 (2026-11-10-ws5080t-gpu1-v6-a2-s1-1x-draws.toml, code dac902e, torch 2.11.0+cu128) killed by top's reboot of 2026-11-11 ~17:10Z at 79,519 records (496 complete targets + 159/160 of the 497th); completed by a same-card re-draw of its population suffix from index 491 (2026-11-11-ws5080t-gpu1-v6-a2-s1-1x-tail-and-c1.toml)"]

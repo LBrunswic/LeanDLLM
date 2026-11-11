@@ -1,0 +1,52 @@
+# 2026-11-11-ws5080t-gpu1-v6-a2-s1-1x-tail-and-c1 — written by the V6b specialist; re-emit, do not edit by hand.
+# from /home/ladmin/LeanDLLM-v6-gen1b:
+# launch: SCMD_HOST=ws-rtx5080-top-gpu1 CUDA_VISIBLE_DEVICES=1 /home/ladmin/miniconda3/envs/scmd/bin/python -m scmd.pm.supervisor run --queue <this file> --log /home/ladmin/scmd/pm/queue-log-2026-11-11-ws5080t-gpu1-v6-a2-s1-1x-tail-and-c1.jsonl
+schema = 2
+name = "2026-11-11-ws5080t-gpu1-v6-a2-s1-1x-tail-and-c1"
+created_at = "2026-11-12T00:30:00.000Z"
+until = "2026-11-24T00:00:00.000Z"
+host_id = "ws-rtx5080-top-gpu1"
+cuda_visible_devices = "1"
+
+note = """
+A2 (X-086) seed 1, the [S50] 1x read's REMAINING GPU jobs on ws-rtx5080-top GPU1, after top's reboot of 2026-11-11 ~17:10Z
+killed the headline (2026-11-10-ws5080t-gpu1-v6-a2-s1-1x-draws.toml, dac902e) at 79,519 of 153,760 records — 496 complete targets plus
+159/160 of the 497th, in population order (checked: the first 497 mathlib names of tests/fixtures/eval_populations_v6.json, in order),
+the file ending cleanly, no manifest. Runs AFTER A5's 1x draws on this card; the xhost re-draw follows it.
+- THE TAIL: the headline's own argv with --targets-file /home/ladmin/scmd/scratch/v6/a2-tail/a2-top-gpu1-tail-targets.txt — population indices 491..960, 470 targets: SIX overlap targets
+  (the prefix's last 5 complete + its partial 497th) and the 464 never drawn — and --out in scratch, never the campaign. SAME CARD,
+  same checkout (dac902e), same python: v5e-draw's records are a function of (draw_seed, target) and the batch shape, so the
+  overlap reproduces byte for byte, which node1's assembly checks before writing anything (A1's 2026-11-02 pattern).
+- C1 is the original file's job unchanged (it never started): writes the campaign mirror, pulled as before.
+- Expected: tail 1252.8 min = 75,200 candidates x 0.998 s, THIS card's measured rate on this job (79,519 candidates from
+  18:58:35Z to 17:01Z, 79,345 s incl. load) + load; C1 632.7 min = node1's C1 rate 0.151 s x 1.63, the measured 5080/4090 ratio
+  on this job (0.998 / 0.6112) [d]. Timeouts 3x.
+- STAGE: the targets file (node1 /data/scmd/scratch/v6/science/xhost/a2-top-gpu1-tail-targets.txt, sha256 2bef7e0a...) at /home/ladmin/scmd/scratch/v6/a2-tail/a2-top-gpu1-tail-targets.txt.
+  The partial headline dir must be MOVED ASIDE first (top: ~/scmd/data/s50_v1/draws/a2/seed1/epoch30/mathlib ->
+  ~/scmd/scratch/aside/a2-1x-headline-top-gpu1-prefix, draws.jsonl unmodified, sha256 394cfdbc...) and copied to node1 for the
+  assembly; the campaign path is node1's to write, by the assembly.
+"""
+
+[[job]]
+id = "draw-a2-s1-1x-mathlib-tail"
+title = "a2 seed 1 1x (epoch 30, step 248,460) mathlib x 160: headline [l1seq] — the TAIL after the 2026-11-11 reboot, population indices 491..960 (6 overlap + 464 new) — on ws-rtx5080-top GPU1"
+needs_gpu = true
+timeout_s = 225503
+expected_minutes = 1252.8
+expected_minutes_source = "this card's measured rate on this job: 79,519 candidates in 79,345 s (18:58:35Z -> 17:01Z, incl. load) = 0.998 s/candidate; 75,200 candidate(s) + 120 s load"
+on_fail = "continue"
+cwd = "/home/ladmin/LeanDLLM-v6-gen1b"
+guard = "file_exists:/home/ladmin/scmd/runs/pilot40m-v6-contentnorm-s1-cd1x/ckpt/step_00248460.done"
+argv = ["/usr/bin/env", "PYTHONNOUSERSITE=1", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/ladmin/miniconda3/envs/scmd/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v6-contentnorm.toml", "--set", "seed=1", "--set", "run.epochs=30", "--set", "optim.schedule_total_steps=248460", "--run", "pilot40m-v6-contentnorm-s1-cd1x", "--step", "248460", "--population", "tests/fixtures/eval_populations_v6.json", "--population-key", "mathlib", "--release", "/home/ladmin/scmd/scratch/v6/release-v6a-2a5b22d52b99f0da", "--n", "160", "--batch", "32", "--device", "cuda", "--stage", "S43f", "--sampler", "confidence", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "512", "--temperature", "0.7", "--early-exit", "--compact", "--shared-memory", "--oom-halve", "--record-ids", "--targets-file", "/home/ladmin/scmd/scratch/v6/a2-tail/a2-top-gpu1-tail-targets.txt", "--out", "/home/ladmin/scmd/scratch/v6/a2-tail/a2-1x-mathlib-tail"]
+
+[[job]]
+id = "draw-a2-s1-1x-mathlib-c1"
+title = "a2 seed 1 1x (epoch 30, step 248,460) mathlib x 160: M2 companion C1 (eligible, steps 32) [confidence/steps=32/eligible] — on ws-rtx5080-top GPU1"
+needs_gpu = true
+timeout_s = 113886
+expected_minutes = 632.7
+expected_minutes_source = "s43f none s1's C1-shaped rate 0.151 s/candidate (node1, ada-24g; d6cafa0) x 1.63, the 5080/4090 ratio measured on A2's headline here (0.998 / 0.6112) [d]; 153760 candidate(s) + 120 s load"
+on_fail = "continue"
+cwd = "/home/ladmin/LeanDLLM-v6-gen1b"
+guard = "file_exists:/home/ladmin/scmd/runs/pilot40m-v6-contentnorm-s1-cd1x/ckpt/step_00248460.done"
+argv = ["/usr/bin/env", "PYTHONNOUSERSITE=1", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/ladmin/miniconda3/envs/scmd/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v6-contentnorm.toml", "--set", "seed=1", "--set", "run.epochs=30", "--set", "optim.schedule_total_steps=248460", "--run", "pilot40m-v6-contentnorm-s1-cd1x", "--step", "248460", "--population", "tests/fixtures/eval_populations_v6.json", "--population-key", "mathlib", "--release", "/home/ladmin/scmd/scratch/v6/release-v6a-2a5b22d52b99f0da", "--n", "160", "--batch", "32", "--device", "cuda", "--stage", "S43f", "--sampler", "confidence", "--steps", "32", "--temperature", "0.7", "--schedule-domain", "eligible", "--record-ids", "--out", "/home/ladmin/scmd/data/s50_v1/aux/c1/draws/a2/seed1/epoch30/mathlib"]
