@@ -1,4 +1,4 @@
-# SCMD fleet — the week ahead · 2026-11-10 (21:30Z)
+# SCMD fleet — the week ahead · 2026-11-12 (00:05Z)
 
 > *Analysis deck. Nothing here moves a `config/gates.toml` threshold, edits an `[m]` figure, or
 > emits a report. Every figure names the artifact it was reduced from.*
@@ -18,9 +18,17 @@ proposed. **Grey** = unfilled, reason on hover.
 
 **What the chart says.**
 
-- **4 of 6 cards are working**: node1 (A2 → epoch 90 ~Sat 14 16:45Z), ws-rtx4090 (A5 → epoch 90 ~Fri 13
-  12:50Z), top GPU1 (A2's 1× read draws) and **top GPU0 — A6's trunk since 21:26Z** (1× ~Sat 14 ~05:00Z,
-  epoch 90 ~Sat 21; derived from its pre-flight's 1,131.8 ms/step). Every ETA is derived.
+- **The site rebooted on 11 Nov.** top rebooted twice (~17:10Z, 22:07Z); third crash-looped (A8 and A4 relaunched
+  3× each, 18:01–19:09Z, each dying within ~15 min) and rebooted 23:49Z; ws-rtx4090 is unreachable from node1 since.
+  node1 lost contact with the site 18:10Z–23:52Z.
+- **top recovered**: A6's trunk relaunched by the watcher at 23:54Z from step 66,768 (2 of 3 relaunches in 24 h
+  used); A2's 1× draws died at 79,519 of 153,760 records — the prefix is set aside, a 470-target tail + C1 is queued
+  after A5's draws, and node1 assembles prefix + tail (it refuses unless the overlap is byte-identical). A5's 1×
+  draws run on GPU1 since 23:53Z.
+- **Measured on top**: a 5080 draws at 0.998 s/candidate, 1.63× node1's 4090 (specialist), so the GPU1 chain
+  (A5 → A2 tail + C1 → class term) is ~3.8 days if top stays up.
+- **The risk now is the site's stability, not the queue**: a trunk loses at most one checkpoint interval per reboot;
+  a draw loses everything since its last prefix and costs an assembly.
 - **Chained, starting by themselves** (maintainer rulings 10 Nov): top GPU1 A2 draws → **A5 1× draws** →
   **the class-term measurement** (A1 1× at n = 64 on a 5080, ruling (a)); ws-rtx4090 after A5 → **A0 [S50b] 3×**;
   node1 after A2 → **A1 [S50b] 3×** (ruling: 3× on 4090s). A node1 puller brings each finished draw set home
@@ -41,7 +49,7 @@ proposed. **Grey** = unfilled, reason on hover.
 | decision | card · when | cost | why it is the maintainer's |
 |---|---|---|---|
 | **D5 — third**: a physical check (cooling fault on record; it reboots under load) before training resumes there; or move A4/A8's trunks to top/node1 | third ×2 · when checked | A4/A8 need ~3–4 days each to epoch 90 | hardware on site; moving a training arm is the maintainer's |
-| **D3 — the site network**: top keeps dropping off ZeroTier | top ×2 | — | on site |
+| **D3 — the site**: top rebooted twice and third crash-loops (11 Nov); ws-rtx4090 unreachable. Is someone restarting them, or is it power? | top ×2, third ×2, ws-rtx4090 | each reboot costs a draw its progress since the last prefix | on site |
 | **D4 — node1 after A2's epoch 90** (Sat 14): A6's trunk if top has not taken it, else a read | node1 · Sat 14 → | 1.4–3.6 days | ordering of arms |
 | ~~[S50b] 3× placement~~ **RULED 10 Nov: 4090s when they free** (A0 ws-rtx4090, A1 node1) | — | — | — |
 | ~~Card class~~ **RULED 10 Nov: (a) measure the 4090/5080 term** | — | — | — |

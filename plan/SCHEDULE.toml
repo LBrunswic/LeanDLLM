@@ -17,6 +17,8 @@
 #               until the OK is recorded in `decided`.
 # Times are UTC ISO-8601. `basis` is mandatory: measured / sibling / design estimate / derived.
 
+# ── 2026-11-12 00:05Z: top rebooted ~17:10Z and 22:07Z 11 Nov (A6 trunk resumed by the watcher, A2 1x draws died at
+#    79,519 records -> prefix set aside, tail + assembly from 9276c5c); third crash-looped again; ws-rtx4090 unreachable.
 # ── 2026-11-10 18:30Z: the remote site answered from ~16:00Z — ws-rtx4090 and top were never down (network
 #    only); A0 and A1 had reached epoch 90 (7 Nov 22:42Z / 5 Nov 14:20Z) and top sat idle since. third rebooted
 #    3x and dropped again after A4's relaunch; its relaunches are manually capped. top dropped again ~18:10Z.
@@ -29,10 +31,10 @@
 #    doc/v6-campaign/timetable.toml.
 
 [meta]
-generated_at = "2026-11-10T21:30:00Z"
-horizon_start = "2026-11-10T00:00:00Z"
-horizon_end   = "2026-11-17T21:30:00Z"
-now           = "2026-11-10T21:30:00Z"
+generated_at = "2026-11-12T00:05:00Z"
+horizon_start = "2026-11-11T00:00:00Z"
+horizon_end   = "2026-11-19T00:00:00Z"
+now           = "2026-11-12T00:05:00Z"
 
 [[campaign]]
 key = "v6train"
@@ -144,66 +146,55 @@ lane = "ws-rtx5080-top:0"
 campaign = "v6train"
 job = "A6 trunk -> 1x (cd1x at 250,380) -> epoch 90"
 exp = "X-083"
-what = "queue 2026-11-10-ws5080t-gpu0-v6-a6-train (aa2b486; code 8cd4ffc, worktree ~/LeanDLLM-v6-gen1b-a6 detached); in the autorelaunch watcher (v5); 1x ~Sat 14 ~05:00Z, epoch 90 ~Sat 21"
+what = "queue 2026-11-10-ws5080t-gpu0-v6-a6-train (aa2b486; code 8cd4ffc); in the autorelaunch watcher (v5); killed by both 11 Nov reboots, relaunched 17:26Z and 23:54Z from step 66,768 (2 of 3 relaunches/24 h used)"
 state = "running"
 start = "2026-11-10T21:26:00Z"
-end   = "2026-11-21T07:00:00Z"
+end   = "2026-11-21T19:00:00Z"
 basis = "derived: r4's 1,131.8 ms/step x 751,140 steps + 1x branch, the specialist's per-job estimates (4,448 + 337 + 9,824 min)"
 
 [[block]]
 lane = "ws-rtx5080-top:1"
 campaign = "v6read"
-job = "A2 [S50] 1x read draws (probe, ptr16, headline, C1)"
+job = "A2 1x draws — prefix (died with the reboot)"
 exp = "X-086 / [S50]"
-what = "queue 2026-11-10-ws5080t-gpu1-v6-a2-s1-1x-draws (dac902e): a 20-min cross-card probe on A1's first 8 targets, then ptr16, headline 160 x 961, C1; verify on node1's CPU after the pull"
-state = "running"
+what = "probe ok, ptr16 ok, headline to 79,519 of 153,760 records (496 targets + 159/160) when top rebooted ~17:10Z 11 Nov; set aside"
+state = "done"
 start = "2026-11-10T18:43:00Z"
-end   = "2026-11-12T15:30:00Z"
-basis = "design estimate: 44.8 card-h on a 5080 (node1's rates x1.36 [d], V6b specialist)"
+end   = "2026-11-11T17:01:00Z"
+basis = "measured: draws.jsonl, queue log"
 
 [[block]]
 lane = "ws-rtx5080-top:1"
 campaign = "v6read"
 job = "A5 [S50] 1x read draws (ptr16 + AR headline)"
 exp = "X-085 / [S50]"
-what = "queue 2026-11-10-ws5080t-gpu1-v6-a5-s1-1x-draws (cde6a50, cwd dac902e); one-shot launcher after A2's draws"
+what = "started 23:53Z 11 Nov (cde6a50 file, cwd dac902e)"
+state = "running"
+start = "2026-11-11T23:53:00Z"
+end   = "2026-11-13T18:30:00Z"
+basis = "design estimate re-rated by the specialist at the 5080's measured 0.998 s/candidate: ~2,560 min [d]"
+
+[[block]]
+lane = "ws-rtx5080-top:1"
+campaign = "v6read"
+job = "A2 1x tail (470 targets) + C1, then assembly on node1"
+exp = "X-086 / [S50]"
+what = "queue 2026-11-11-ws5080t-gpu1-v6-a2-s1-1x-tail-and-c1 (9276c5c), chain v2; node1 assembles prefix + tail (refuses unless the overlap is byte-identical)"
 state = "committed"
-start = "2026-11-12T15:30:00Z"
-end   = "2026-11-14T03:15:00Z"
-basis = "design estimate: 35.7 card-h [d]"
+start = "2026-11-13T18:30:00Z"
+end   = "2026-11-15T02:00:00Z"
+basis = "design estimate: 1,253 + 633 min"
 
 [[block]]
 lane = "ws-rtx5080-top:1"
 campaign = "v6read"
 job = "xhost: A1 1x mathlib n=64 on a 5080 (the class term)"
 exp = "[S50] host term (maintainer ruling (a), 10 Nov)"
-what = "queue 2026-11-10-ws5080t-gpu1-xhost-a1-1x-n64 (1693452); verify + read on node1's CPU after the pull"
+what = "chain v2, after A2's tail + C1"
 state = "committed"
-start = "2026-11-14T03:15:00Z"
-end   = "2026-11-14T17:30:00Z"
-basis = "design estimate: 14.2 h [d]"
-
-[[block]]
-lane = "ws-rtx4090:0"
-campaign = "v6read"
-job = "A0 [S50b] 3x draws (bf16 + cap)"
-exp = "X-081 / [S50b]"
-what = "queue 2026-11-10-jiaming-US-Desktop-Infinite-RS-v6-a0-s1-3x-draws (1693452); one-shot launcher after A5's training (maintainer: 3x on 4090s)"
-state = "committed"
-start = "2026-11-13T12:50:00Z"
-end   = "2026-11-15T01:45:00Z"
-basis = "design estimate: 36.9 card-h"
-
-[[block]]
-lane = "node1:0"
-campaign = "v6read"
-job = "A1 [S50b] 3x draws (bf16 + cap)"
-exp = "X-080 / [S50b]"
-what = "queue 2026-11-10-node1-v6-a1-s1-3x-draws (aa3a4f4); one-shot launcher after A2's training"
-state = "committed"
-start = "2026-11-14T16:45:00Z"
-end   = "2026-11-15T17:10:00Z"
-basis = "design estimate: 24.4 card-h"
+start = "2026-11-15T02:00:00Z"
+end   = "2026-11-15T19:00:00Z"
+basis = "design estimate ~17 h at the 5080's measured rate [d]"
 
 [[gap]]
 lane = "ws-rtx5080-top:1"
