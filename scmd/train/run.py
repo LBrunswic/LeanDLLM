@@ -3199,8 +3199,13 @@ def build_runner(spec: RunSpec, cfg: HostConfig, *, store: metrics_mod.MetricSto
             raise RunError("data.k_bucket needs a shard source: a synthetic batch has no K draw")
         # `EpochBuckets` keys an epoch in a forked pool and one epoch ahead (552,219 serial
         # assemblies were ~14 min of idle card per epoch on the v6 view); same keys, same order.
+        # The keys are cached under the run's directory (`bucket_keys/`, keyed by `bucket_cache_key`), so
+        # a relaunch reads the epochs it already keyed instead of re-assembling them: A6 spent 43 min from
+        # `start` to its first step on 2026-11-11, keying epoch 0 and then its checkpoint's epoch.
         from scmd.train.buckets import EpochBuckets
-        bucket = ({"bucket_of": EpochBuckets(source.final_k), "micro_batch": spec.micro_batch}
+        bucket = ({"bucket_of": EpochBuckets(source.final_k, cache_dir=paths.root / "bucket_keys",
+                                             cache_key=bucket_cache_key(spec, source)),
+                   "micro_batch": spec.micro_batch}
                   if spec.k_bucket else {})
         if phases is not None:
             # V6 `[curriculum]`: schedule mode's boundaries are the config's; heldout mode's are
@@ -3306,6 +3311,34 @@ def build_runner(spec: RunSpec, cfg: HostConfig, *, store: metrics_mod.MetricSto
         if lease is not None:
             lease.release()
         raise
+
+
+def bucket_cache_key(spec: RunSpec, source: Any) -> str:
+    """What a run's K-bucket keys are a function of, as one digest (`scmd.train.buckets`' cache): the
+    source kind, the view and shard, the run seed, the training universe, the source's capacity and
+    `k_choices`, and the bytes of every module the bucket rule runs through (`scmd/data/**`, the train
+    sources). A change to any of them names another cache, so stale keys are recomputed rather than
+    read; `IndexStream.load_position`'s digest check stands behind it at resume."""
+    import hashlib
+
+    import scmd
+
+    pkg = Path(scmd.__file__).resolve().parent
+    files = sorted([*(pkg / "data").rglob("*.py"),
+                    *(pkg / "train" / n for n in ("v5e.py", "dv_source.py", "dv.py", "tree.py", "buckets.py"))])
+    code = hashlib.sha256()
+    for f in files:
+        if f.exists():
+            code.update(str(f.relative_to(pkg)).encode() + b"\0" + f.read_bytes())
+    uni = getattr(source, "universe", None)
+    doc = {"source": type(source).__name__, "shard": str(getattr(spec, "shard", "")),
+           "view_id": str(getattr(spec, "view_id", "") or ""), "seed": spec.seed,
+           "universe": (None if uni is None else
+                        hashlib.sha256(",".join(str(int(r)) for r in uni).encode()).hexdigest()),
+           "n_examples": int(getattr(source, "n_examples", 0) or 0),
+           "capacity": getattr(source, "capacity", None),
+           "k_choices": str(getattr(spec, "k_choices", "") or ""), "code": code.hexdigest()}
+    return hashlib.sha256(json.dumps(doc, sort_keys=True, default=str).encode()).hexdigest()
 
 
 def _dv_calibrate_on_source(model: Any, source: Any, *, device: str) -> dict[str, float]:

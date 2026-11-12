@@ -1438,3 +1438,21 @@ The fix:
   `compile_model` compiles, so only tensors reach the frame. The flat path never passed a dict.
 - `test_model_dv_compile.py` holds it with dynamo's `error_on_recompile`, with a whole-dict control that does
   recompile.
+
+**A relaunch keyed two epochs before its first step; the keys are cached per run now (2026-11-12).** On
+2026-11-11, A6's watcher relaunch spent 43 min from `start` to its first step:
+- 25.5 min before `checkpoint_loaded`: `build_runner` keys epoch 0 before it knows a resume follows;
+- ~17 min after it: the resume keys the checkpoint's epoch.
+A6's bucket rule IS its per-row assembly, ~10 min an epoch at 8 workers on ws-rtx5080-top. The orchestrator
+read the 8 busy children as a replay of micro-batch assembly up to the resume step; they were the
+`EpochBuckets` pool, and the micro-batch prefetcher had taken 66,767 hits to 1 miss.
+
+`EpochBuckets` now writes each epoch's keys atomically to `<run dir>/bucket_keys/e<epoch>.json` and reads
+them back on a relaunch.
+- The cache key is `run.bucket_cache_key`: the view, shard, seed, universe, capacity, `k_choices`, and the bytes
+  of `scmd/data/**` plus the train sources the rule runs through.
+- A file with another key, epoch or row set, or a damaged one, is recomputed, never trusted.
+- At most 3 epochs are kept, plus epoch 0, which every relaunch keys while it is built.
+- At A6's size a warm read takes 0.17 s against ~10 min, at 6.7 MB a file.
+- No key changes, so no order changes, and `IndexStream.load_position`'s digest check would refuse a wrong one
+  at resume.

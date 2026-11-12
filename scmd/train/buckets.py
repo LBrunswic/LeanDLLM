@@ -24,6 +24,19 @@ threads alive then are torch's intra-op pool, which the child never enters (`_in
 one thread and assembly is numpy over memmaps), the same position PyTorch's own `DataLoader` workers
 are in. A child that did hang would hang `many`, visibly, at an epoch start: not a silent change.
 
+THE KEYS ARE CACHED IN THE RUN'S DIRECTORY (`cache_dir`, 2026-11-12). A6's bucket rule IS its full
+per-row assembly (~108 rows/s per worker), so keying one epoch of its 534,139 rows is ~10 min at 8
+workers on ws-rtx5080-top — and a relaunch keyed TWO before its first step (epoch 0 while the runner
+is built, then the checkpoint's epoch at resume): A6's 2026-11-11 relaunch spent 43 min from `start`
+to its first step, on a host that rebooted twice that day. Each epoch's keys are written atomically to
+`<run dir>/bucket_keys/e<epoch>.json` once computed, under a `cache_key` the run derives from what the
+keys are a function of (the view, the run seed, the universe, the source's capacity, and the source
+files the rule runs through); a file whose key, epoch or rows disagree is ignored and recomputed, never
+trusted. It changes no key, so no order: and `IndexStream.load_position` already re-derives the
+resumed epoch's digest against the checkpoint's, so a cache that were somehow wrong would be refused
+at resume, not trained on. At most `CACHE_KEEP` epochs are kept per run, plus epoch 0, which every
+relaunch keys while the runner is built.
+
 THE KNOB IS NOT RUN IDENTITY. The worker count comes from the environment (`SCMD_BUCKET_WORKERS`),
 not the config, because it changes no computed value and must not move any `config_hash`. Unset, it
 is `min(8, usable CPUs)` for a universe of at least `PARALLEL_MIN_ROWS` rows and serial below that
@@ -32,8 +45,10 @@ is `min(8, usable CPUs)` for a universe of at least `PARALLEL_MIN_ROWS` rows and
 
 from __future__ import annotations
 
+import json
 import multiprocessing as mp
 import os
+from pathlib import Path
 from typing import Any, Callable, Sequence
 
 #: Below this many rows an epoch is keyed in-process: a pool costs more than it saves.
@@ -41,6 +56,9 @@ PARALLEL_MIN_ROWS = 20_000
 #: Rows per task handed to a worker.
 CHUNK = 2_000
 ENV = "SCMD_BUCKET_WORKERS"
+#: Epoch key files kept per run (`cache_dir`): the current epoch, the prefetched next one, one spare.
+CACHE_KEEP = 3
+CACHE_FORMAT = "scmd-bucket-keys/1"
 
 # The forked children read the bucket function from here (set in the parent before the fork).
 _CHILD_FN: Callable[[int, int], int] | None = None
@@ -80,7 +98,10 @@ class EpochBuckets:
     Callable exactly like the function it wraps, so a consumer that only knows the scalar form gets
     the scalar form. Keeps the keys of at most two epochs."""
 
-    def __init__(self, fn: Callable[[int, int], int], *, workers: int | None = None) -> None:
+    def __init__(self, fn: Callable[[int, int], int], *, workers: int | None = None,
+                 cache_dir: str | Path | None = None, cache_key: str | None = None) -> None:
+        if (cache_dir is None) != (cache_key is None):
+            raise ValueError("a bucket-key cache needs both a directory and the key its files are valid for")
         self.fn = fn
         self.workers = workers                      # None: decided per call from the row count
         self._keys: dict[int, dict[int, int]] = {}
@@ -88,6 +109,57 @@ class EpochBuckets:
         self._pool: Any = None
         self.n_parallel_epochs = 0
         self.n_prefetched_hits = 0
+        self.cache_dir = Path(cache_dir) if cache_dir is not None else None
+        self.cache_key = cache_key
+        self.n_cache_hits = 0
+        self.n_cache_writes = 0
+
+    # ── the on-disk cache ────────────────────────────────────────────────────────────────────────
+    def _cache_path(self, epoch: int) -> Path:
+        assert self.cache_dir is not None
+        return self.cache_dir / f"e{int(epoch):04d}.json"
+
+    def _cache_read(self, epoch: int, rows: Sequence[int]) -> bool:
+        """Load `epoch`'s cached keys into memory when the file is this run's (format, key, epoch) and
+        covers every row asked for. Anything else — absent, another key, a torn or damaged file — is
+        ignored: the keys are recomputed exactly as without a cache."""
+        if self.cache_dir is None:
+            return False
+        try:
+            doc = json.loads(self._cache_path(epoch).read_text(encoding="utf-8"))
+            if (doc.get("format") != CACHE_FORMAT or doc.get("cache_key") != self.cache_key
+                    or int(doc.get("epoch", -1)) != int(epoch)):
+                return False
+            got = dict(zip((int(r) for r in doc["rows"]), (int(k) for k in doc["keys"])))
+        except (OSError, ValueError, KeyError, TypeError):
+            return False
+        if any(int(r) not in got for r in rows):
+            return False
+        self._keys.setdefault(int(epoch), {}).update(got)
+        self.n_cache_hits += 1
+        return True
+
+    def _cache_write(self, epoch: int) -> None:
+        if self.cache_dir is None or int(epoch) not in self._keys:
+            return
+        have = self._keys[int(epoch)]
+        try:
+            self.cache_dir.mkdir(parents=True, exist_ok=True)
+            p = self._cache_path(epoch)
+            tmp = p.with_name(p.name + f".tmp{os.getpid()}")
+            tmp.write_text(json.dumps({"format": CACHE_FORMAT, "cache_key": self.cache_key,
+                                       "epoch": int(epoch), "rows": list(have),
+                                       "keys": [have[r] for r in have]}), encoding="utf-8")
+            os.replace(tmp, p)
+            self.n_cache_writes += 1
+            # epoch 0 is never pruned: the runner keys it while it is built, before it knows whether a
+            # resume will follow, so every relaunch asks for it again
+            files = sorted(f for f in self.cache_dir.glob("e*.json") if f.name != "e0000.json")
+            for old in files[:-CACHE_KEEP]:
+                if old != p:
+                    old.unlink(missing_ok=True)
+        except OSError:
+            pass                                    # a cache that cannot be written is only slower
 
     def __call__(self, epoch: int, row: int) -> int:
         got = self._keys.get(int(epoch), {}).get(int(row))
@@ -125,6 +197,7 @@ class EpochBuckets:
         keys = [k for part in res.get() for k in part]
         self._keys.setdefault(epoch, {}).update(zip(rows, keys))
         self.n_prefetched_hits += 1
+        self._cache_write(epoch)
 
     def _trim(self, keep: int) -> None:
         for e in [e for e in self._keys if e not in (keep, keep + 1)]:
@@ -134,6 +207,8 @@ class EpochBuckets:
         epoch = int(epoch)
         self._collect(epoch)
         have = self._keys.setdefault(epoch, {})
+        if any(int(r) not in have for r in rows) and self._cache_read(epoch, rows):
+            have = self._keys[epoch]
         missing = [int(r) for r in rows if int(r) not in have]
         if missing:
             w = self._workers_for(len(missing))
@@ -145,6 +220,7 @@ class EpochBuckets:
             else:
                 keys = [int(self.fn(epoch, r)) for r in missing]
             have.update(zip(missing, keys))
+            self._cache_write(epoch)
         self._trim(epoch)
         return [have[int(r)] for r in rows]
 
@@ -155,6 +231,8 @@ class EpochBuckets:
         if epoch in self._pending or epoch in self._keys:
             return False
         rows = [int(r) for r in rows]
+        if self._cache_read(epoch, rows):
+            return False                            # already keyed, by an earlier process of this run
         w = self._workers_for(len(rows))
         if w <= 0:
             return False
