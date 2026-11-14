@@ -1,0 +1,53 @@
+# 2026-11-14-ws5080t-gpu1-v6-a6-s1-1x-draws — ported by the V6b specialist from tools/v6_draw_queue.py's node1 draws file; re-emit, do not edit by hand.
+# from /home/ladmin/LeanDLLM-v6-read-de70b3e:
+# launch: SCMD_HOST=ws-rtx5080-top-gpu1 CUDA_VISIBLE_DEVICES=1 /home/ladmin/miniconda3/envs/scmd/bin/python -m scmd.pm.supervisor run --queue <this file> --log /home/ladmin/scmd/pm/queue-log-2026-11-14-ws5080t-gpu1-v6-a6-s1-1x-draws.jsonl
+schema = 2
+name = "2026-11-14-ws5080t-gpu1-v6-a6-s1-1x-draws"
+created_at = "2026-11-14T16:30:00.000Z"
+until = "2026-12-05T16:30:00.000Z"
+host_id = "ws-rtx5080-top-gpu1"
+cuda_visible_devices = "1"
+
+note = """
+A6 (X-083, the dynamic vocabulary) seed 1, the [S50] 1x read's GPU jobs, PORTED by the V6b specialist from tools/v6_draw_queue.py's node1
+file (plan/queue/2026-11-14-node1-v6-a6-s1-1x-draws.toml, same commit) to ws-rtx5080-top GPU1, to run AFTER the xhost A1 n64 re-draw there
+(the 5080 class, with A2 and A5, whose class term that re-draw measures). The same argv with the python, $data_root and the release moved;
+ptr16 to scratch. Never launch both this and the node1 draws file: one live writer per campaign path.
+- THE CHECKOUT: /home/ladmin/LeanDLLM-v6-read-de70b3e, a NEW detached checkout of de70b3e (or this file's commit; same code). NOT
+  ~/LeanDLLM-v6-gen1b (dac902e): it predates A6's real-token slot pass (02ad3c4), so a DV draw there would build the padded per-entry
+  grid at batch 32. NOT ~/LeanDLLM-v6-gen1b-a6 either: A6's trainer runs from it and it must not move. de70b3e also carries the DV
+  draw's --oom-halve (re-draws a target at half the batch on CUDA OOM, as every other arm).
+- ptr16-a6: v5e-ptr on the TRUNK's epoch-16 checkpoint, step 133,536 (spe 8,346), on this host already; writes
+  /home/ladmin/scmd/scratch/v6/ptr16/a6.seed1.json, copied to node1's /data/scmd/data/s50_v1/ptr/a6.seed1.json by hand (pull.sh
+  excludes ptr/).
+- The headline: --sampler dv --syntax l1 --steps 512 --temperature 0.7 --early-exit --oom-halve, batch 32, n 160, mathlib, from the 1x
+  branch's step 250,380 (pilot40m-v6-dv-s1-cd1x). Its budget is an UPPER BOUND: the tool's rate is l1seq WITHOUT early exit
+  (2.7737 s/candidate on node1; with early exit the flat arms run 0.6112), and no DvSampler draw has been timed at pilot scale. Read the
+  real rate off draws.jsonl's growth after the first hour and tell the V6b specialist.
+- node1's verify file (2026-11-14-node1-v6-a6-s1-1x-verify.toml) carries A6's own view's controls (dv gold and dv corrupt on mathlib),
+  its strata (dv_view), the headline's verify and an interim score-S50; its controls and strata need no draw and can start at once.
+"""
+
+[[job]]
+id = "ptr16-a6-s1"
+title = "epoch-16 stop clause: v5e-ptr a6 seed 1, trunk pilot40m-v6-dv-s1 step 133,536 (mathlib held-out rows) — on ws-rtx5080-top GPU1"
+needs_gpu = true
+timeout_s = 1800
+expected_minutes = 7.5
+expected_minutes_source = "/data/scmd/pm/orch-s43h-e16-ptr.log: s43h-init-shown-s1 v5e-ptr in 34 s (1,000 held-out rows; node1, ada-24g) + model load; 1 job(s) x 34 s + 240 s load x 1.63 (the 5080 over the 4090: the A2 1x headline on this card ran 0.998 s against 0.6112 on node1) [d]"
+on_fail = "continue"
+cwd = "/home/ladmin/LeanDLLM-v6-read-de70b3e"
+guard = "file_exists:/home/ladmin/scmd/runs/pilot40m-v6-dv-s1/ckpt/step_00133536.done"
+argv = ["/usr/bin/env", "PYTHONNOUSERSITE=1", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/ladmin/miniconda3/envs/scmd/bin/python", "-m", "scmd.eval.cli", "v5e-ptr", "--config", "configs/pilot40m-v6-dv.toml", "--set", "seed=1", "--population", "tests/fixtures/eval_populations_v6.json", "--population-key", "mathlib", "--run", "pilot40m-v6-dv-s1", "--step", "133536", "--device", "cuda", "--stage", "S43f", "--out", "/home/ladmin/scmd/scratch/v6/ptr16/a6.seed1.json"]
+
+[[job]]
+id = "draw-a6-s1-1x-mathlib"
+title = "a6 seed 1 1x (epoch 30, step 250,380) mathlib x 160: headline [dv] — on ws-rtx5080-top GPU1"
+needs_gpu = true
+timeout_s = 2086110
+expected_minutes = 11589.5
+expected_minutes_source = "UPPER BOUND, no early exit: /data/scmd/data/x064_draws/m0-l1seq/seed1/manifest.json s_per_candidate 2.7737 (steps 512, one take a step, no early exit; 200 x 32; node1, ada-24g). A6 draws with --early-exit (WP-P6, exact), which stops each batch at its longest proof; no DvSampler draw is measured at pilot scale; 153760 candidate(s) x 2.7737 s + 120 s load x 1.63 (the 5080 over the 4090: the A2 1x headline on this card ran 0.998 s against 0.6112 on node1) [d]"
+on_fail = "continue"
+cwd = "/home/ladmin/LeanDLLM-v6-read-de70b3e"
+guard = "file_exists:/home/ladmin/scmd/runs/pilot40m-v6-dv-s1-cd1x/ckpt/step_00250380.done"
+argv = ["/usr/bin/env", "PYTHONNOUSERSITE=1", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/ladmin/miniconda3/envs/scmd/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v6-dv.toml", "--set", "seed=1", "--set", "run.epochs=30", "--set", "optim.schedule_total_steps=250380", "--run", "pilot40m-v6-dv-s1-cd1x", "--step", "250380", "--population", "tests/fixtures/eval_populations_v6.json", "--population-key", "mathlib", "--release", "/home/ladmin/scmd/scratch/v6/release-v6a-2a5b22d52b99f0da", "--n", "160", "--batch", "32", "--device", "cuda", "--stage", "S43f", "--sampler", "dv", "--syntax", "l1", "--steps", "512", "--temperature", "0.7", "--early-exit", "--oom-halve", "--record-ids", "--out", "/home/ladmin/scmd/data/s50_v1/draws/a6/seed1/epoch30/mathlib"]
