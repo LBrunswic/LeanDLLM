@@ -17,6 +17,8 @@
 #               until the OK is recorded in `decided`.
 # Times are UTC ISO-8601. `basis` is mandatory: measured / sibling / design estimate / derived.
 
+# ── 2026-11-14 15:00Z: A5 1x draws, A2 tail + C1 done and A2 assembled; xhost n64 running on top GPU1; A6 past 1x (cd1x
+#    ok 12:08Z); third crash-looping (4 reboots 13-14 Nov) but advancing; ws-rtx4090 still unreachable.
 # ── 2026-11-12 00:05Z: top rebooted ~17:10Z and 22:07Z 11 Nov (A6 trunk resumed by the watcher, A2 1x draws died at
 #    79,519 records -> prefix set aside, tail + assembly from 9276c5c); third crash-looped again; ws-rtx4090 unreachable.
 # ── 2026-11-10 18:30Z: the remote site answered from ~16:00Z — ws-rtx4090 and top were never down (network
@@ -31,10 +33,10 @@
 #    doc/v6-campaign/timetable.toml.
 
 [meta]
-generated_at = "2026-11-12T00:05:00Z"
-horizon_start = "2026-11-11T00:00:00Z"
-horizon_end   = "2026-11-19T00:00:00Z"
-now           = "2026-11-12T00:05:00Z"
+generated_at = "2026-11-14T15:00:00Z"
+horizon_start = "2026-11-14T00:00:00Z"
+horizon_end   = "2026-11-21T12:00:00Z"
+now           = "2026-11-14T15:00:00Z"
 
 [[campaign]]
 key = "v6train"
@@ -53,23 +55,23 @@ note = "A2 trunk since 6 Nov 12:35Z"
 [[lane]]
 id = "ws-rtx4090:0"
 label = "ws-rtx4090 · RTX 4090"
-note = "A5 trunk, past 1x, to epoch 90"
+note = "UNREACHABLE since 11 Nov (Jiaming working on it)"
 [[lane]]
 id = "ws-rtx5080-top:0"
 label = "top · 5080 GPU0"
-note = "A0 at epoch 90 (7 Nov); idle"
+note = "A6 trunk-rest (1x done)"
 [[lane]]
 id = "ws-rtx5080-top:1"
 label = "top · 5080 GPU1"
-note = "A1 at epoch 90 (5 Nov); idle"
+note = "draws: xhost, then A6 1x read"
 [[lane]]
 id = "ws-rtx5080-third:0"
 label = "third · 5080 GPU0"
-note = "A8 stopped at 339,562; host unstable"
+note = "A8 trunk-rest; host reboots every 5-9 h"
 [[lane]]
 id = "ws-rtx5080-third:1"
 label = "third · 5080 GPU1"
-note = "A4 stopped at 364,408; host unstable"
+note = "A4 trunk-rest; host reboots every 5-9 h"
 [[lane]]
 id = "hyperlolipop:0"
 label = "hyperlolipop · laptop 4090"
@@ -78,147 +80,97 @@ note = "the maintainer's workstation"
 [[block]]
 lane = "node1:0"
 campaign = "v6train"
-job = "A2 trunk 1x -> epoch 90"
+job = "A2 trunk-rest -> epoch 90"
 exp = "X-086"
-what = "-trunk-rest (a1b56c1, scmd-t211); 1x read checkpoint in -cd1x (step 248,460)"
+what = "queue 2026-11-06-node1-v6-a2-train; step 728,816 checkpointed"
 state = "running"
 start = "2026-11-09T04:49:00Z"
-end   = "2026-11-14T16:45:00Z"
-basis = "derived: 0.925 s/step measured 9 Nov 09:04Z - 10 Nov 16:59Z (248,460 -> 372,690)"
+end   = "2026-11-14T17:00:00Z"
+basis = "derived: step_00728816 at 12:42Z + 16,564 steps at 0.925 s/step"
 
 [[block]]
 lane = "node1:0"
 campaign = "v6read"
-job = "after A1 3x: A6 trunk if not on top, or A4/A8 (D5)"
-exp = "X-083 / [S50]"
-what = "whatever top has not taken by then (D4)"
+job = "A1 [S50b] 3x draws (bf16 + cap)"
+exp = "X-080 / [S50b]"
+what = "one-shot launcher orch-node1-a1-3x-after-a2.sh (aa3a4f4 queue); verify supervisor already waiting"
+state = "committed"
+start = "2026-11-14T17:00:00Z"
+end   = "2026-11-15T17:30:00Z"
+basis = "design estimate: 24.4 card-h"
+
+[[block]]
+lane = "node1:0"
+campaign = "v6read"
+job = "next on node1: A0 3x draws if ws-rtx4090 is still down, or A6's 1x read"
+exp = "[S50b] / [S50]"
+what = "A0's 3x draws are ported to ws-rtx4090; re-porting to node1 is the specialist's emission"
 state = "proposed"
-start = "2026-11-15T17:10:00Z"
-end   = "2026-11-17T12:00:00Z"
-basis = "derived"
+start = "2026-11-15T17:30:00Z"
+end   = "2026-11-17T07:00:00Z"
+basis = "design estimate: A0 3x 36.9 card-h"
 
-[[block]]
+[[gap]]
 lane = "ws-rtx4090:0"
+start = "2026-11-14T00:00:00Z"
+why = "unreachable since 11 Nov; Jiaming is working on it. A5's trunk state unknown; A0's 3x draws wait there (launcher armed, will fire after A5's trunk ends)"
+
+[[block]]
+lane = "ws-rtx5080-top:0"
 campaign = "v6train"
-job = "A5 trunk -> epoch 90"
-exp = "X-085"
-what = "never stopped (the outage was network only); cd1x done (1x read checkpoint in ar40m-v6-s1-cd1x); step 480,356 at 17:01Z 10 Nov"
+job = "A6 trunk-rest -> epoch 90"
+exp = "X-083"
+what = "trunk ok 05:59Z, cd1x (1x read checkpoint, step 250,380) ok 12:08Z 14 Nov; trunk-rest from 233,688; top stable since 11 Nov"
 state = "running"
-start = "2026-11-05T09:41:00Z"
-end   = "2026-11-13T12:50:00Z"
-basis = "derived: 0.921 s/step between its last two checkpoints; 265,024 steps left"
+start = "2026-11-14T12:08:00Z"
+end   = "2026-11-21T07:00:00Z"
+basis = "derived: ~510,600 steps at r4's 1,131.8 ms/step"
 
 [[block]]
-lane = "ws-rtx5080-top:0"
-campaign = "v6train"
-job = "A6 pre-flight (400 steps)"
-exp = "X-083"
-what = "queue 2026-11-10-ws5080t-gpu0-v6-a6-preflight (v6/gen1b dac902e): FAILED 18:56:51Z before step 1 — NoiseError in the in-loop evaluator's build (t (32,) for a 31-row batch); routed to the V6b specialist"
-state = "done"
-start = "2026-11-10T18:43:00Z"
-end   = "2026-11-10T18:57:00Z"
-basis = "measured: queue log, exit 1 after 828 s"
-
-[[block]]
-lane = "ws-rtx5080-top:0"
-campaign = "v6train"
-job = "A6 pre-flight r2 (fixed eval t, prefetcher, lean slot pass)"
-exp = "X-083"
-what = "queue 2026-11-10-ws5080t-gpu0-v6-a6-preflight-r2 (cde6a50): FAILED 19:45Z at step 0 — CUDA illegal memory access in the step-0 eval, then in dv_source.device_batch; routed to the V6b specialist"
-state = "done"
-start = "2026-11-10T19:27:00Z"
-end   = "2026-11-10T19:46:00Z"
-basis = "measured: queue log, exit 1 after 1,096 s"
-
-[[block]]
-lane = "ws-rtx5080-top:0"
-campaign = "v6train"
-job = "A6 pre-flights r3 (recompile limit) and r4 (ok)"
-exp = "X-083"
-what = "r3 ba4d2b5: 400 steps, verdict fail on dynamo_recompile_limit; r4 8cd4ffc: verdict OK — 1,131.8 ms/step, 13.20 GB peak of 16.6, eval read 25.1 s"
-state = "done"
-start = "2026-11-10T20:21:00Z"
-end   = "2026-11-10T21:24:00Z"
-basis = "measured: read-preflight"
-
-[[block]]
-lane = "ws-rtx5080-top:0"
-campaign = "v6train"
-job = "A6 trunk -> 1x (cd1x at 250,380) -> epoch 90"
-exp = "X-083"
-what = "queue 2026-11-10-ws5080t-gpu0-v6-a6-train (aa2b486; code 8cd4ffc); in the autorelaunch watcher (v5); killed by both 11 Nov reboots, relaunched 17:26Z and 23:54Z from step 66,768 (2 of 3 relaunches/24 h used)"
+lane = "ws-rtx5080-top:1"
+campaign = "v6read"
+job = "xhost: A1 1x mathlib n=64 (the class term)"
+exp = "[S50] host term (ruling (a))"
+what = "chain v2's last step, launched 13:20Z; verify + read on node1 after the pull"
 state = "running"
-start = "2026-11-10T21:26:00Z"
-end   = "2026-11-21T19:00:00Z"
-basis = "derived: r4's 1,131.8 ms/step x 751,140 steps + 1x branch, the specialist's per-job estimates (4,448 + 337 + 9,824 min)"
-
-[[block]]
-lane = "ws-rtx5080-top:1"
-campaign = "v6read"
-job = "A2 1x draws — prefix (died with the reboot)"
-exp = "X-086 / [S50]"
-what = "probe ok, ptr16 ok, headline to 79,519 of 153,760 records (496 targets + 159/160) when top rebooted ~17:10Z 11 Nov; set aside"
-state = "done"
-start = "2026-11-10T18:43:00Z"
-end   = "2026-11-11T17:01:00Z"
-basis = "measured: draws.jsonl, queue log"
-
-[[block]]
-lane = "ws-rtx5080-top:1"
-campaign = "v6read"
-job = "A5 [S50] 1x read draws (ptr16 + AR headline)"
-exp = "X-085 / [S50]"
-what = "started 23:53Z 11 Nov (cde6a50 file, cwd dac902e)"
-state = "running"
-start = "2026-11-11T23:53:00Z"
-end   = "2026-11-13T18:30:00Z"
-basis = "design estimate re-rated by the specialist at the 5080's measured 0.998 s/candidate: ~2,560 min [d]"
-
-[[block]]
-lane = "ws-rtx5080-top:1"
-campaign = "v6read"
-job = "A2 1x tail (470 targets) + C1, then assembly on node1"
-exp = "X-086 / [S50]"
-what = "queue 2026-11-11-ws5080t-gpu1-v6-a2-s1-1x-tail-and-c1 (9276c5c), chain v2; node1 assembles prefix + tail (refuses unless the overlap is byte-identical)"
-state = "committed"
-start = "2026-11-13T18:30:00Z"
-end   = "2026-11-15T02:00:00Z"
-basis = "design estimate: 1,253 + 633 min"
-
-[[block]]
-lane = "ws-rtx5080-top:1"
-campaign = "v6read"
-job = "xhost: A1 1x mathlib n=64 on a 5080 (the class term)"
-exp = "[S50] host term (maintainer ruling (a), 10 Nov)"
-what = "chain v2, after A2's tail + C1"
-state = "committed"
-start = "2026-11-15T02:00:00Z"
-end   = "2026-11-15T19:00:00Z"
+start = "2026-11-14T13:20:00Z"
+end   = "2026-11-15T06:30:00Z"
 basis = "design estimate ~17 h at the 5080's measured rate [d]"
 
-[[gap]]
+[[block]]
 lane = "ws-rtx5080-top:1"
-start = "2026-11-10T00:00:00Z"
-end = "2026-11-10T18:43:00Z"
-why = "idle since A1's epoch 90 (5 Nov 14:20Z) — unseen during the outage; unreachable again since ~18:10Z 10 Nov"
+campaign = "v6read"
+job = "A6 [S50] 1x read draws (DV sampler)"
+exp = "X-083 / [S50]"
+what = "requested from the V6b specialist 14 Nov 15:00Z; 5080 class, as A2/A5"
+state = "proposed"
+start = "2026-11-15T06:30:00Z"
+end   = "2026-11-17T06:30:00Z"
+basis = "sibling: A2's 1x on this card ~45 h; A6's sampler rate unmeasured"
 
-[[gap]]
+[[block]]
 lane = "ws-rtx5080-third:0"
-start = "2026-11-10T00:00:00Z"
-why = "A8 stopped at 339,562; third rebooted 3x today and dropped after a relaunch — relaunches capped until a physical check (D5)"
+campaign = "v6train"
+job = "A8 trunk-rest -> epoch 90"
+exp = "X-084"
+what = "at 364,408; relaunched by the watcher or by hand after each crash (4 reboots 13-14 Nov); net progress 339,562 -> 364,408 in ~46 h = ~13k steps/day"
+state = "running"
+start = "2026-11-14T14:47:00Z"
+end   = "2026-11-21T12:00:00Z"
+basis = "derived: 381k steps left at ~13k/day net of crashes = ~29 days on this host"
 
-[[gap]]
+[[block]]
 lane = "ws-rtx5080-third:1"
-start = "2026-11-10T00:00:00Z"
-why = "A4 stopped at 364,408; same host, capped (D5)"
+campaign = "v6train"
+job = "A4 trunk-rest -> epoch 90"
+exp = "X-082"
+what = "at 405,818; net 364,408 -> 405,818 in ~56 h = ~18k steps/day"
+state = "running"
+start = "2026-11-14T14:47:00Z"
+end   = "2026-11-21T12:00:00Z"
+basis = "derived: 340k steps left at ~18k/day net of crashes = ~19 days on this host"
 
 [[gap]]
 lane = "hyperlolipop:0"
-start = "2026-11-10T00:00:00Z"
-why = "the maintainer's workstation; not given sustained GPU work"
-
-[[gap]]
-lane = "ws-rtx5080-top:0"
-start = "2026-11-10T19:46:00Z"
-end = "2026-11-11T12:00:00Z"
-why = "A6's pre-flight r2 failed (CUDA illegal memory access, V6b specialist fixing); offered: run the xhost A1 n64 re-draw here meanwhile (~14 h) if re-emitted for GPU0: waits on the specialist's A6 fixes; could take A0/A1's [S50b] 3x draws once emitted (specialist: after the A6 fixes are moving)"
+start = "2026-11-14T00:00:00Z"
+why = "the maintainer's workstation"
