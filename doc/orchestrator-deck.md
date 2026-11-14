@@ -1,11 +1,10 @@
-# SCMD fleet — the week ahead · 2026-11-12 (00:05Z)
+# SCMD fleet — the week ahead · 2026-11-14 (15:00Z)
 
 > *Analysis deck. Nothing here moves a `config/gates.toml` threshold, edits an `[m]` figure, or
 > emits a report. Every figure names the artifact it was reduced from.*
 
 Four sections, always in this order: **the week ahead** · **decisions that fill the gaps** · **what
 changed** · **what is not claimed**. Orchestrator session b4b5d23f; previous deck in git history.
-The campaign-level picture is `doc/v6-campaign/v6-campaign-deck.pdf` (6 Nov).
 
 ---
 
@@ -14,66 +13,44 @@ The campaign-level picture is `doc/v6-campaign/v6-campaign-deck.pdf` (6 Nov).
 <!--GANTT-->
 
 **How to read it.** Colour is the campaign. **Solid** = running now. **Tinted** = will start by itself. **Outlined** =
-proposed. **Grey** = unfilled, reason on hover.
+proposed. **Grey** = unfilled, reason on hover. Every ETA is derived from a measured rate or a design estimate.
 
 **What the chart says.**
 
-- **The site rebooted on 11 Nov.** top rebooted twice (~17:10Z, 22:07Z); third crash-looped (A8 and A4 relaunched
-  3× each, 18:01–19:09Z, each dying within ~15 min) and rebooted 23:49Z; ws-rtx4090 is unreachable from node1 since.
-  node1 lost contact with the site 18:10Z–23:52Z.
-- **top recovered**: A6's trunk relaunched by the watcher at 23:54Z from step 66,768 (2 of 3 relaunches in 24 h
-  used); A2's 1× draws died at 79,519 of 153,760 records — the prefix is set aside, a 470-target tail + C1 is queued
-  after A5's draws, and node1 assembles prefix + tail (it refuses unless the overlap is byte-identical). A5's 1×
-  draws run on GPU1 since 23:53Z.
-- **Measured on top**: a 5080 draws at 0.998 s/candidate, 1.63× node1's 4090 (specialist), so the GPU1 chain
-  (A5 → A2 tail + C1 → class term) is ~3.8 days if top stays up.
-- **The risk now is the site's stability, not the queue**: a trunk loses at most one checkpoint interval per reboot;
-  a draw loses everything since its last prefix and costs an assembly.
-- **Chained, starting by themselves** (maintainer rulings 10 Nov): top GPU1 A2 draws → **A5 1× draws** →
-  **the class-term measurement** (A1 1× at n = 64 on a 5080, ruling (a)); ws-rtx4090 after A5 → **A0 [S50b] 3×**;
-  node1 after A2 → **A1 [S50b] 3×** (ruling: 3× on 4090s). A node1 puller brings each finished draw set home
-  (manifest last); five verify supervisors wait on node1's CPU.
-- **A6 took four pre-flights today**, each failure a real defect the V6b specialist fixed: r1 a NoiseError at build;
-  r2 a CUDA illegal memory access — the orchestrator's GPU bisect localised it to compile + flex only, a BlockMask
-  rebuilt inside the compiled decoder at the wrong canvas length; r3 a dynamo recompile limit (encode_dv guarded on
-  the batch dict's Python lists); **r4 OK: 13.20 GB peak of 16.6 at micro-batch 8, 1,131.8 ms/step** — so no
-  micro-batch change and no 24 GB card is needed (D6 closed).
-- **The site**: ws-rtx4090 and top never rebooted (the outage was network). A0 and A1 had finished epoch 90
-  unseen (5 / 7 Nov); top sat idle 3–5 days. **third** rebooted 3× today and dropped after a relaunch: A4
-  (364,408) and A8 (339,562) are stopped, relaunches capped (D5).
-- **Probe**: a 5080 draws a different sample from a 4090 (298 of 1,280 records byte-identical; 487 by emitted
-  ids) — the class term is real; ruling (a) measures it.
+- **5 of 6 cards are working.** ws-rtx4090 is unreachable since 11 Nov (Jiaming is working on it).
+- **node1**: A2 reaches epoch 90 ~17:00Z today; **A1's [S50b] 3× draws start by themselves** after it (~1 day).
+- **top** (stable since 11 Nov): GPU0 trains **A6, now past 1×** (epoch 90 ~Sat 21); GPU1 draws the **class-term
+  re-draw** (to ~Sun 15 06:30Z), then **A6's 1× read** once the V6b specialist emits it.
+- **third crash-loops but advances**: 4 reboots on 13–14 Nov, roughly every 5–9 h under load. Net progress is only
+  **~13k steps/day for A8 and ~18k/day for A4**, so at this rate **A8 needs ~29 days and A4 ~19 days** to epoch 90 —
+  the slowest arms of the read by far (D5).
 
 ## 2 · Decisions that fill the gaps
 
 | decision | card · when | cost | why it is the maintainer's |
 |---|---|---|---|
-| **D5 — third**: a physical check (cooling fault on record; it reboots under load) before training resumes there; or move A4/A8's trunks to top/node1 | third ×2 · when checked | A4/A8 need ~3–4 days each to epoch 90 | hardware on site; moving a training arm is the maintainer's |
-| **D3 — the site**: top rebooted twice and third crash-loops (11 Nov); ws-rtx4090 unreachable. Is someone restarting them, or is it power? | top ×2, third ×2, ws-rtx4090 | each reboot costs a draw its progress since the last prefix | on site |
-| **D4 — node1 after A2's epoch 90** (Sat 14): A6's trunk if top has not taken it, else a read | node1 · Sat 14 → | 1.4–3.6 days | ordering of arms |
-| ~~[S50b] 3× placement~~ **RULED 10 Nov: 4090s when they free** (A0 ws-rtx4090, A1 node1) | — | — | — |
-| ~~Card class~~ **RULED 10 Nov: (a) measure the 4090/5080 term** | — | — | — |
-| ~~D6 — A6's memory~~ **closed: r4 fits 16 GB at micro 8 (13.20 GB peak)** | — | — | — |
-| Owed from before: the [S50] signature and population `--final` | — | — | — |
+| **D5 — A4 and A8 off third?** At ~13–18k steps/day they finish in 19–29 days. On node1 (after A1's 3×, ~Sun 15 17:30Z) one of them would finish in ~3.5–4 days [d, 0.9 s/step] | node1 from Sun 15 | node1 unavailable for reads for ~4 days | moving a training arm across card classes; the trunk resumes from its checkpoint |
+| **D3 — third's hardware** (cooling fault on record; GPU0 ran ~80 °C at 150 W) and **ws-rtx4090's network** | site | — | on site |
+| A0's 3× draws: ported to ws-rtx4090, which is down. Re-emit for node1 if it is still down Sun 15? | node1 after A1 3× | 36.9 card-h | competes with D5 for node1 |
+| Owed: the [S50] / [S50b] signatures and population `--final` | — | — | — |
 
-**Recommendation:** D5 — have third checked before any more relaunches; if that is days away, move A4's trunk
-(the larger arm, 364k of 745k) to node1 after A2 on Sat 14.
+**Recommendation:** D5 — move **A4** (tree, 340k steps left) to node1 after A1's 3× draws, keep A8 on third, and
+draw A0's 3× on ws-rtx4090 when it returns.
 
-## 3 · What changed since the 9 Nov 09:30Z deck
+## 3 · What changed since the 12 Nov 00:05Z deck
 
-- **Found finished**: A1 epoch 90 (5 Nov 14:20Z) and A0 epoch 90 (7 Nov 22:42Z) on top; A5 past 1× on ws-rtx4090.
-- **Launched on top** (from v6/gen1b, staged with sha checks): A2's 1× draws on GPU1 (probe ok 15 min, ptr16 ok,
-  headline running); A6 pre-flight r1 (failed at build) and r2 (failed at step 0) on GPU0.
-- **Rulings**: card class (a), 3× on 4090s. A6's 4 refused keys (A), implemented; population check rc 0.
-- **Armed**: A5 1× draws and the xhost re-draw on top GPU1; A0 3× on ws-rtx4090; A1 3× on node1; the second-wave
-  puller; verify supervisors for A0/A1 3×, A2/A5 1× and the xhost read (A0's text controls started).
-- **Watcher**: froze twice on a hung ssh to third (16:29–17:56Z and again after); restarted as v4 with ssh
-  keep-alive and a 900 s per-call timeout. third's relaunches capped by hand.
-- A2's ptr16 record copied to node1's campaign (sha OK).
-- **A6 trunk launched** on top GPU0 at 21:26Z (aa2b486 queue, code 8cd4ffc) and added to the watcher (v5).
+- **Done on top GPU1**: A5's 1× draws (ok 13 Nov 10:03Z) → A2's tail + C1 (ok 14 Nov 13:20Z) → xhost started.
+- **A2's 1× assembled on node1** (prefix + tail; the assembler refuses unless the overlap is byte-identical) and verified.
+- **A6**: trunk to 233,688 ok (05:59Z), **1× cooldown ok (12:08Z, step 250,380)**, trunk-rest running; the
+  bucket-key cache (b835671) is in.
+- **third**: 4 reboots; the watcher relaunched A8/A4 until capped (3 per 24 h); relaunched by hand at 14:47Z
+  on the maintainer's "continue the experiments on the 5080s".
+- **Routed to the V6b specialist** (not read here): the A2 and A5 interim `score-S50-mathlib` jobs exited 1; A0's
+  3× `floor-p2m` hit its 30-min timeout beside A2's training; A6's 1× read queues requested.
 
 ## 4 · What is not claimed
 
-- **No [S50] figure has been read.** Four arms' 1× draws are verified and unscored; A2's and A5's are not drawn.
-- Every ETA is derived; the 5080 rate for A6 is a sibling estimate including stops.
+- **No [S50] or [S50b] figure has been read.** Interim score jobs ran inside the specialist's verify queues; their
+  outputs are the specialist's to read.
+- third's per-day rates are net of crashes over 46–56 h windows — a crash rate, not a measured step time.
 - Two `EXPERIMENTS.md` registers (X-0xx and NEG-x) still live on different branches; this branch carries X-0xx.

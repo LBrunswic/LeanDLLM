@@ -27,12 +27,12 @@ p.part.result > .k{color:#7ee787}
 p.part.status > span:last-child{color:#d2a8ff;font-weight:600}
 nav.toc{columns:3;font-size:13px;margin:8px 0 0} nav.toc a{color:#9ecbff;text-decoration:none}
 .gantt-wrap{margin:6px -10px 4px}
-</style></head><body><div id="deck"><section id="scmd-fleet--the-week-ahead--2026-11-12-0005z" class="level1">
-<h1>SCMD fleet — the week ahead · 2026-11-12 (00:05Z)</h1>
+</style></head><body><div id="deck"><section id="scmd-fleet--the-week-ahead--2026-11-14-1500z" class="level1">
+<h1>SCMD fleet — the week ahead · 2026-11-14 (15:00Z)</h1>
 <blockquote>
 <p><em>Analysis deck. Nothing here moves a <code>config/gates.toml</code> threshold, edits an <code>[m]</code> figure, or emits a report. Every figure names the artifact it was reduced from.</em></p>
 </blockquote>
-<p>Four sections, always in this order: <strong>the week ahead</strong> · <strong>decisions that fill the gaps</strong> · <strong>what changed</strong> · <strong>what is not claimed</strong>. Orchestrator session b4b5d23f; previous deck in git history. The campaign-level picture is <code>doc/v6-campaign/v6-campaign-deck.pdf</code> (6 Nov).</p>
+<p>Four sections, always in this order: <strong>the week ahead</strong> · <strong>decisions that fill the gaps</strong> · <strong>what changed</strong> · <strong>what is not claimed</strong>. Orchestrator session b4b5d23f; previous deck in git history.</p>
 <hr />
 <section id="1--the-week-ahead--every-gpu-seven-days" class="level2">
 <h2>1 · The week ahead — every GPU, seven days</h2>
@@ -79,17 +79,13 @@ document.querySelectorAll('.gantt [data-tip]').forEach(g=>{
  ['mouseleave','blur'].forEach(ev=>g.addEventListener(ev,()=>tip.style.display='none'));});})();
 </script></div></div>
 
-<p><strong>How to read it.</strong> Colour is the campaign. <strong>Solid</strong> = running now. <strong>Tinted</strong> = will start by itself. <strong>Outlined</strong> = proposed. <strong>Grey</strong> = unfilled, reason on hover.</p>
+<p><strong>How to read it.</strong> Colour is the campaign. <strong>Solid</strong> = running now. <strong>Tinted</strong> = will start by itself. <strong>Outlined</strong> = proposed. <strong>Grey</strong> = unfilled, reason on hover. Every ETA is derived from a measured rate or a design estimate.</p>
 <p><strong>What the chart says.</strong></p>
 <ul>
-<li><strong>The site rebooted on 11 Nov.</strong> top rebooted twice (~17:10Z, 22:07Z); third crash-looped (A8 and A4 relaunched 3× each, 18:01–19:09Z, each dying within ~15 min) and rebooted 23:49Z; ws-rtx4090 is unreachable from node1 since. node1 lost contact with the site 18:10Z–23:52Z.</li>
-<li><strong>top recovered</strong>: A6's trunk relaunched by the watcher at 23:54Z from step 66,768 (2 of 3 relaunches in 24 h used); A2's 1× draws died at 79,519 of 153,760 records — the prefix is set aside, a 470-target tail + C1 is queued after A5's draws, and node1 assembles prefix + tail (it refuses unless the overlap is byte-identical). A5's 1× draws run on GPU1 since 23:53Z.</li>
-<li><strong>Measured on top</strong>: a 5080 draws at 0.998 s/candidate, 1.63× node1's 4090 (specialist), so the GPU1 chain (A5 → A2 tail + C1 → class term) is ~3.8 days if top stays up.</li>
-<li><strong>The risk now is the site's stability, not the queue</strong>: a trunk loses at most one checkpoint interval per reboot; a draw loses everything since its last prefix and costs an assembly.</li>
-<li><strong>Chained, starting by themselves</strong> (maintainer rulings 10 Nov): top GPU1 A2 draws → <strong>A5 1× draws</strong> → <strong>the class-term measurement</strong> (A1 1× at n = 64 on a 5080, ruling (a)); ws-rtx4090 after A5 → <strong>A0 [S50b] 3×</strong>; node1 after A2 → <strong>A1 [S50b] 3×</strong> (ruling: 3× on 4090s). A node1 puller brings each finished draw set home (manifest last); five verify supervisors wait on node1's CPU.</li>
-<li><strong>A6 took four pre-flights today</strong>, each failure a real defect the V6b specialist fixed: r1 a NoiseError at build; r2 a CUDA illegal memory access — the orchestrator's GPU bisect localised it to compile + flex only, a BlockMask rebuilt inside the compiled decoder at the wrong canvas length; r3 a dynamo recompile limit (encode_dv guarded on the batch dict's Python lists); <strong>r4 OK: 13.20 GB peak of 16.6 at micro-batch 8, 1,131.8 ms/step</strong> — so no micro-batch change and no 24 GB card is needed (D6 closed).</li>
-<li><strong>The site</strong>: ws-rtx4090 and top never rebooted (the outage was network). A0 and A1 had finished epoch 90 unseen (5 / 7 Nov); top sat idle 3–5 days. <strong>third</strong> rebooted 3× today and dropped after a relaunch: A4 (364,408) and A8 (339,562) are stopped, relaunches capped (D5).</li>
-<li><strong>Probe</strong>: a 5080 draws a different sample from a 4090 (298 of 1,280 records byte-identical; 487 by emitted ids) — the class term is real; ruling (a) measures it.</li>
+<li><strong>5 of 6 cards are working.</strong> ws-rtx4090 is unreachable since 11 Nov (Jiaming is working on it).</li>
+<li><strong>node1</strong>: A2 reaches epoch 90 ~17:00Z today; <strong>A1's [S50b] 3× draws start by themselves</strong> after it (~1 day).</li>
+<li><strong>top</strong> (stable since 11 Nov): GPU0 trains <strong>A6, now past 1×</strong> (epoch 90 ~Sat 21); GPU1 draws the <strong>class-term re-draw</strong> (to ~Sun 15 06:30Z), then <strong>A6's 1× read</strong> once the V6b specialist emits it.</li>
+<li><strong>third crash-loops but advances</strong>: 4 reboots on 13–14 Nov, roughly every 5–9 h under load. Net progress is only <strong>~13k steps/day for A8 and ~18k/day for A4</strong>, so at this rate <strong>A8 needs ~29 days and A4 ~19 days</strong> to epoch 90 — the slowest arms of the read by far (D5).</li>
 </ul>
 </section>
 <section id="2--decisions-that-fill-the-gaps" class="level2">
@@ -105,68 +101,48 @@ document.querySelectorAll('.gantt [data-tip]').forEach(g=>{
 </thead>
 <tbody>
 <tr>
-<td><strong>D5 — third</strong>: a physical check (cooling fault on record; it reboots under load) before training resumes there; or move A4/A8's trunks to top/node1</td>
-<td>third ×2 · when checked</td>
-<td>A4/A8 need ~3–4 days each to epoch 90</td>
-<td>hardware on site; moving a training arm is the maintainer's</td>
+<td><strong>D5 — A4 and A8 off third?</strong> At ~13–18k steps/day they finish in 19–29 days. On node1 (after A1's 3×, ~Sun 15 17:30Z) one of them would finish in ~3.5–4 days [d, 0.9 s/step]</td>
+<td>node1 from Sun 15</td>
+<td>node1 unavailable for reads for ~4 days</td>
+<td>moving a training arm across card classes; the trunk resumes from its checkpoint</td>
 </tr>
 <tr>
-<td><strong>D3 — the site</strong>: top rebooted twice and third crash-loops (11 Nov); ws-rtx4090 unreachable. Is someone restarting them, or is it power?</td>
-<td>top ×2, third ×2, ws-rtx4090</td>
-<td>each reboot costs a draw its progress since the last prefix</td>
+<td><strong>D3 — third's hardware</strong> (cooling fault on record; GPU0 ran ~80 °C at 150 W) and <strong>ws-rtx4090's network</strong></td>
+<td>site</td>
+<td>—</td>
 <td>on site</td>
 </tr>
 <tr>
-<td><strong>D4 — node1 after A2's epoch 90</strong> (Sat 14): A6's trunk if top has not taken it, else a read</td>
-<td>node1 · Sat 14 →</td>
-<td>1.4–3.6 days</td>
-<td>ordering of arms</td>
+<td>A0's 3× draws: ported to ws-rtx4090, which is down. Re-emit for node1 if it is still down Sun 15?</td>
+<td>node1 after A1 3×</td>
+<td>36.9 card-h</td>
+<td>competes with D5 for node1</td>
 </tr>
 <tr>
-<td><del>[S50b] 3× placement</del> <strong>RULED 10 Nov: 4090s when they free</strong> (A0 ws-rtx4090, A1 node1)</td>
-<td>—</td>
-<td>—</td>
-<td>—</td>
-</tr>
-<tr>
-<td><del>Card class</del> <strong>RULED 10 Nov: (a) measure the 4090/5080 term</strong></td>
-<td>—</td>
-<td>—</td>
-<td>—</td>
-</tr>
-<tr>
-<td><del>D6 — A6's memory</del> <strong>closed: r4 fits 16 GB at micro 8 (13.20 GB peak)</strong></td>
-<td>—</td>
-<td>—</td>
-<td>—</td>
-</tr>
-<tr>
-<td>Owed from before: the [S50] signature and population <code>--final</code></td>
+<td>Owed: the [S50] / [S50b] signatures and population <code>--final</code></td>
 <td>—</td>
 <td>—</td>
 <td>—</td>
 </tr>
 </tbody>
 </table>
-<p><strong>Recommendation:</strong> D5 — have third checked before any more relaunches; if that is days away, move A4's trunk (the larger arm, 364k of 745k) to node1 after A2 on Sat 14.</p>
+<p><strong>Recommendation:</strong> D5 — move <strong>A4</strong> (tree, 340k steps left) to node1 after A1's 3× draws, keep A8 on third, and draw A0's 3× on ws-rtx4090 when it returns.</p>
 </section>
-<section id="3--what-changed-since-the-9-nov-0930z-deck" class="level2">
-<h2>3 · What changed since the 9 Nov 09:30Z deck</h2>
+<section id="3--what-changed-since-the-12-nov-0005z-deck" class="level2">
+<h2>3 · What changed since the 12 Nov 00:05Z deck</h2>
 <ul>
-<li><strong>Found finished</strong>: A1 epoch 90 (5 Nov 14:20Z) and A0 epoch 90 (7 Nov 22:42Z) on top; A5 past 1× on ws-rtx4090.</li>
-<li><strong>Launched on top</strong> (from v6/gen1b, staged with sha checks): A2's 1× draws on GPU1 (probe ok 15 min, ptr16 ok, headline running); A6 pre-flight r1 (failed at build) and r2 (failed at step 0) on GPU0.</li>
-<li><strong>Rulings</strong>: card class (a), 3× on 4090s. A6's 4 refused keys (A), implemented; population check rc 0.</li>
-<li><strong>Armed</strong>: A5 1× draws and the xhost re-draw on top GPU1; A0 3× on ws-rtx4090; A1 3× on node1; the second-wave puller; verify supervisors for A0/A1 3×, A2/A5 1× and the xhost read (A0's text controls started).</li>
-<li><strong>Watcher</strong>: froze twice on a hung ssh to third (16:29–17:56Z and again after); restarted as v4 with ssh keep-alive and a 900 s per-call timeout. third's relaunches capped by hand.</li>
-<li>A2's ptr16 record copied to node1's campaign (sha OK).</li>
-<li><strong>A6 trunk launched</strong> on top GPU0 at 21:26Z (aa2b486 queue, code 8cd4ffc) and added to the watcher (v5).</li>
+<li><strong>Done on top GPU1</strong>: A5's 1× draws (ok 13 Nov 10:03Z) → A2's tail + C1 (ok 14 Nov 13:20Z) → xhost started.</li>
+<li><strong>A2's 1× assembled on node1</strong> (prefix + tail; the assembler refuses unless the overlap is byte-identical) and verified.</li>
+<li><strong>A6</strong>: trunk to 233,688 ok (05:59Z), <strong>1× cooldown ok (12:08Z, step 250,380)</strong>, trunk-rest running; the bucket-key cache (b835671) is in.</li>
+<li><strong>third</strong>: 4 reboots; the watcher relaunched A8/A4 until capped (3 per 24 h); relaunched by hand at 14:47Z on the maintainer's "continue the experiments on the 5080s".</li>
+<li><strong>Routed to the V6b specialist</strong> (not read here): the A2 and A5 interim <code>score-S50-mathlib</code> jobs exited 1; A0's 3× <code>floor-p2m</code> hit its 30-min timeout beside A2's training; A6's 1× read queues requested.</li>
 </ul>
 </section>
 <section id="4--what-is-not-claimed" class="level2">
 <h2>4 · What is not claimed</h2>
 <ul>
-<li><strong>No [S50] figure has been read.</strong> Four arms' 1× draws are verified and unscored; A2's and A5's are not drawn.</li>
-<li>Every ETA is derived; the 5080 rate for A6 is a sibling estimate including stops.</li>
+<li><strong>No [S50] or [S50b] figure has been read.</strong> Interim score jobs ran inside the specialist's verify queues; their outputs are the specialist's to read.</li>
+<li>third's per-day rates are net of crashes over 46–56 h windows — a crash rate, not a measured step time.</li>
 <li>Two <code>EXPERIMENTS.md</code> registers (X-0xx and NEG-x) still live on different branches; this branch carries X-0xx.</li>
 </ul>
 </section>
