@@ -313,8 +313,10 @@ def test_a6_is_drawn_dv_sequentially_and_an_unbuilt_dv_view_is_refused(tmp_path)
     assert float(_flag(a, "--temperature")) == th["sampler_temperature"]
     # WP-P6: DvSampler's exact early exit (exact at steps >= Ly, which the stanza pins)
     assert "--early-exit" in a
-    for k in ("--max-take-per-step", "--compact", "--shared-memory", "--oom-halve"):
+    for k in ("--max-take-per-step", "--compact", "--shared-memory"):
         assert k not in a, k
+    # --oom-halve as every other arm (the DV path halves since 2026-11-14, `draw_target_dv`)
+    assert "--oom-halve" in a
     # its rate is the old no-early-exit measurement, labelled as the upper bound it now is
     d = next(j for j in gpu["job"] if j["id"] == "draw-a6-s1-3x-mathlib")
     assert "UPPER BOUND" in d["expected_minutes_source"] and "no early exit" in d["expected_minutes_source"]

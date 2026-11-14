@@ -928,8 +928,9 @@ def _sampler_flags(p: Plan, variant: str) -> list[str]:
         return ["--sampler", "ar", *t, "--oom-halve"]
     if p.kind == "dv":
         # WP-P6: DvSampler's exact early exit (`DvSamplerConfig.early_exit`, exact at steps >= Ly)
+        # --oom-halve as every other arm draws (the DV path's rule since 2026-11-14, `draw_target_dv`)
         return ["--sampler", "dv", "--syntax", str(th.get("sampler_syntax", "l1")), "--steps", str(p.ly), *t,
-                "--early-exit"]
+                "--early-exit", "--oom-halve"]
     flags = ["--sampler", "confidence", "--syntax", str(th["sampler_syntax"]),
              "--max-take-per-step", str(int(th["sampler_max_take_per_step"])), "--steps", str(p.ly), *t]
     if bool(th.get("sampler_early_exit")):

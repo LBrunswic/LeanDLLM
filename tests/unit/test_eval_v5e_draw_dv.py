@@ -397,3 +397,44 @@ def test_v5e_verify_citations_on_checks_an_a6_job_against_its_entries(src, tmp_p
     for kw in ({}, {"reassemble_base": True}):
         with pytest.raises(SystemExit, match="A6"):
             CLI.cmd_v5e_verify(TB._args(tmp_path, [job], out=str(tmp_path / "x.jsonl"), **kw))
+
+
+def test_dv_oom_halve_redraws_the_whole_target_at_half_the_batch(src):
+    """`--oom-halve` on an A6 draw (2026-11-14: its [S50] 1x headline is drawn at batch 32, fp32, on a 16 GB
+    card): a CUDA out-of-memory re-draws the WHOLE target at half the batch from a fresh generator with the
+    same seed, so the records are exactly a straight draw at that batch, each carrying the batch it took."""
+    (key, row), = _targets(src)[:1]
+
+    class Ooms:
+        """`t_dv`, raising CUDA OOM on any batch wider than 2 rows."""
+        def __init__(self):
+            from scmd.model.scmd import build
+            torch.manual_seed(0)
+            self.m = build("t_dv").eval()
+            self.widths = []
+
+        def encode_dv(self, batch):
+            self.widths.append(int(batch["premise"].shape[0]))
+            if self.widths[-1] > 2:
+                raise torch.OutOfMemoryError("CUDA out of memory (test)")
+            return self.m.encode_dv(batch)
+
+        def dv_layout(self, denc, ly):
+            return self.m.dv_layout(denc, ly)
+
+        def decode_dv(self, denc, y):
+            return self.m.decode_dv(denc, y)
+
+    def draw(cfg, m):
+        smp, _ = CLI.dv_sampler(cfg, early_exit=False)
+        return D.draw_target_dv(m, src, key, row, cfg, sampler=smp, tok=Tok(), name_parts=name_parts,
+                                device="cpu")
+
+    m = Ooms()
+    got = draw(D.DrawConfig(n=5, batch=8, temperature=0.7, steps=int(TD.T_DV.ly), oom_halve=True), m)
+    assert m.widths == [5, 4, 2, 2, 1], m.widths      # min(batch, n) = 5 -> OOM, 4 -> OOM, then 2, 2, 1
+    assert [r["batch"] for r in got] == [2] * 5
+    ref = draw(D.DrawConfig(n=5, batch=2, temperature=0.7, steps=int(TD.T_DV.ly)), Ooms())
+    assert [{k: v for k, v in r.items() if k != "batch"} for r in got] == ref
+    with pytest.raises(torch.OutOfMemoryError):
+        draw(D.DrawConfig(n=5, batch=8, temperature=0.7, steps=int(TD.T_DV.ly)), Ooms())

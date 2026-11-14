@@ -529,6 +529,25 @@ def draw_target_dv(model: Any, src: Any, key: str, row: int, cfg: DrawConfig, *,
     if cfg.precision != "fp32":
         raise DrawError(f"precision {cfg.precision!r} is defined for the flat ConfidenceSampler draw "
                         "only; an A6 (DV) draw is fp32")
+    if cfg.oom_halve:
+        # `draw_target`'s rule, for A6 (2026-11-14: its [S50] 1x headline is drawn at batch 32, fp32, on a
+        # 16 GB card): on CUDA out-of-memory the WHOLE target is re-drawn at half the batch (a fresh
+        # generator, the same seed), down to 1, and each record carries the batch it was drawn at.
+        bsz = int(cfg.batch)
+        while True:
+            try:
+                recs = draw_target_dv(model, src, key, row, replace(cfg, batch=bsz, oom_halve=False),
+                                      sampler=sampler, tok=tok, name_parts=name_parts, device=device,
+                                      bare_of=bare_of, stmt_names_of=stmt_names_of)
+                break
+            except torch.OutOfMemoryError:
+                if bsz <= 1:
+                    raise
+                torch.cuda.empty_cache()
+                bsz //= 2
+        for r in recs:
+            r["batch"] = bsz
+        return recs
 
     from scmd.common.schemas import PAD_ID
     from scmd.model.dv import DvLayout
