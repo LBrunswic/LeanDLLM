@@ -1,0 +1,45 @@
+# 2026-11-14-node1-v6-floor-p2m-rerun — written by the V6b specialist; re-emit, do not edit by hand.
+# from /home/maxbrain/LeanDLLM-v6-read-d625f68:
+# launch: SCMD_HOST=node1 /home/maxbrain/miniconda3/envs/scmd-t211/bin/python -m scmd.pm.supervisor run --queue <this file> --log /data/scmd/pm/queue-log-2026-11-14-node1-v6-floor-p2m-rerun.jsonl
+schema = 2
+name = "2026-11-14-node1-v6-floor-p2m-rerun"
+created_at = "2026-11-14T15:30:00.000Z"
+until = "2026-11-28T00:00:00.000Z"
+host_id = "node1"
+
+note = """
+The P2M floor of [S50b]'s A0 3x verify file (aa3a4f4's 2026-11-10-node1-v6-a0-s1-3x-verify.toml), RE-RUN with a budget P2M
+actually needs. Its first run hit the 1,800 s timeout at rowcheck call 10 of 20 (1,197 requests, 28 modules) on 2026-11-14,
+beside A2's training on node1, and score-S50b-p2m after it was skipped. The budget it had (8.2 min) was mathlib's floor rate
+(0.6154 s/target, [S43f]) applied to P2M's 702 targets; P2M is the heavy family (its caps are 24/64/64 GB, it wants a quiet
+node1), and half its calls took the whole 30 min. v5e-floor writes floor/p2m/ only at its end (nothing partial is on disk; the
+refreshed floor in floor/p2m/refresh/ is complete and untouched), so the same argv re-runs as is.
+- floor-p2m: the original argv; guarded on A2's epoch-90 checkpoint (/data/scmd/runs/pilot40m-v6-contentnorm-s1/ckpt/step_00745380.done), so it runs once A2 has released node1; 90 min
+  expected [d] (2 x the observed half), timeout 3x.
+- score-S50b-p2m: the original argv, after it, guarded on the floor's floor.json AND on A0's 3x P2M verdicts (/data/scmd/data/s50_v1/verdicts/a0/seed1/epoch90/p2m.jsonl), so it scores
+  once there is an A0 3x P2M draw to score (A0's 3x draws wait on ws-rtx4090). An interim score; the final re-score supersedes it.
+"""
+
+[[job]]
+id = "floor-p2m"
+title = "the ambient floor of the p2m population (once) — re-run"
+needs_gpu = false
+timeout_s = 16200
+expected_minutes = 90.0
+expected_minutes_source = "[d] the first run's 10 of 20 rowcheck calls in 1,800 s beside A2's training on node1 (2026-11-14), doubled; the [S43f] mathlib rate (0.6154 s/target) does not carry to P2M's heavy modules"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-v6-read-d625f68"
+guard = "file_exists:/data/scmd/runs/pilot40m-v6-contentnorm-s1/ckpt/step_00745380.done"
+argv = ["/usr/bin/env", "PYTHONNOUSERSITE=1", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-floor", "--release", "/data/scmd-bench/releases-v6b/v6a-2a5b22d52b99f0da", "--scmd-bench", "/home/maxbrain/scmd-bench-lead/v6-wpd", "--spec", "/home/maxbrain/scmd-bench-lead/v6-wpd/corpora/v6a.toml", "--python", "/home/maxbrain/miniconda3/envs/scmd/bin/python", "--cap-gb", "24", "--heavy-cap-gb", "64", "--slice-cap-gb", "64", "--jobs", "6", "--population", "tests/fixtures/eval_populations_v6.json", "--population-key", "p2m", "--out", "/data/scmd/data/s50_v1/floor/p2m"]
+
+[[job]]
+id = "score-S50b-p2m"
+title = "v5e-score [S50b] on p2m (every arm drawn so far) — re-run"
+needs_gpu = false
+timeout_s = 1800
+expected_minutes = 4.1
+expected_minutes_source = "/data/scmd/pm/orch-s43h-score.log: v5e-score [S43h] score-headline in 6 s (node1, 2026-10-17); 1 job(s) x 6 s + 240 s load"
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-v6-read-d625f68"
+guard = "file_exists:/data/scmd/data/s50_v1/verdicts/a0/seed1/epoch90/p2m.jsonl.sha256"
+argv = ["/usr/bin/env", "PYTHONNOUSERSITE=1", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-score", "--campaign", "/data/scmd/data/s50_v1", "--population", "tests/fixtures/eval_populations_v6.json", "--population-key", "p2m", "--gates", "doc/v6-gates-draft-2026-10-19.toml", "--stage", "S50b", "--out", "/data/scmd/data/s50_v1/score-s50b/p2m"]
