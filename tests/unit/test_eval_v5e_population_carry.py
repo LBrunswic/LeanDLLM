@@ -148,3 +148,36 @@ def test_a6_refuses_a_key_its_view_lacks_or_holds_train_side_and_another_databas
     flat = P.draw_population(a, n=4, seed=3)["test1000"]           # a v5e entry names no slice
     with pytest.raises(SystemExit, match="slice"):
         C.carry_population(flat, Shard2(b), dv=True)
+
+
+def _v6_doc(entry, key="mathlib"):
+    return {"format": P.FORMAT_V6, "slices": ["mathlib", "p2m", "ns_euler", "init", "std"],
+            "populations": {key: dict(entry)}}
+
+
+def test_a_v6_fixture_entry_takes_its_slice_from_its_key():
+    """The committed eval_populations_v6.json keys each population by its slice and its entries name
+    none, so every A6 draw was refused "names no slice" before slice_entry."""
+    e = {"names": ["a"], "names_sha256": "x"}
+    assert C.slice_entry(_v6_doc(e), "mathlib", e)["slice"] == "mathlib"
+    assert "slice" not in e                                         # the fixture's entry is not mutated
+
+
+def test_slice_entry_names_nothing_outside_a_v6_slice_fixture():
+    e = {"names": ["a"], "names_sha256": "x"}
+    flat = {"format": "other", "populations": {"test1000": e}}
+    assert "slice" not in C.slice_entry(flat, "test1000", e)        # a v5e entry still names no slice
+    assert "slice" not in C.slice_entry(_v6_doc(e, "extra"), "extra", e)   # a key that is not a slice
+
+
+def test_a_v6_entry_naming_another_slice_is_refused():
+    e = {"names": ["a"], "names_sha256": "x", "slice": "p2m"}
+    with pytest.raises(SystemExit, match="keys each population by its own slice"):
+        C.slice_entry(_v6_doc(e), "mathlib", e)
+    assert C.slice_entry(_v6_doc(e, "p2m"), "p2m", e)["slice"] == "p2m"
+
+
+def test_the_committed_v6_fixture_names_every_slice_through_slice_entry():
+    doc = P.load_fixture("tests/fixtures/eval_populations_v6.json")
+    for k in doc["populations"]:
+        assert C.slice_entry(doc, k, P.population_entry(doc, k))["slice"] == k

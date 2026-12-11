@@ -167,6 +167,27 @@ def carry_population(entry: Mapping[str, Any], shard: Any, *, population: str = 
     return str(entry["view_id"])
 
 
+def slice_entry(doc: Mapping[str, Any], key: str, entry: Mapping[str, Any]) -> dict[str, Any]:
+    """The entry with its `slice` named. The committed v6 fixture (`FORMAT_V6`) keys each population
+    BY its slice (`populations.<slice>`, the slice also listed in `doc["slices"]`) and its entries do
+    not repeat it, so `_carry_by_name` refused every A6 draw ("names no slice"). The key is the slice
+    exactly when the doc is `FORMAT_V6` and lists the key among its slices; anything else is returned
+    unchanged (and `_carry_by_name` still refuses an entry that names no slice). A v6 entry that
+    names a slice other than its key is refused, never re-labelled."""
+    from scmd.eval import v5e_population as P
+
+    out = dict(entry)
+    named = str(out.get("slice") or "")
+    if named:
+        if doc.get("format") == P.FORMAT_V6 and named != key:
+            raise SystemExit(f"population {key!r} names slice {named!r}: a v6 fixture keys each "
+                             "population by its own slice")
+        return out
+    if doc.get("format") == P.FORMAT_V6 and key in (doc.get("slices") or ()):
+        out["slice"] = key
+    return out
+
+
 def _carry_by_name(entry: Mapping[str, Any], shard: Any, *, population: str = "") -> str:
     """`carry_population(dv=True)`'s rule (its docstring): returns the entry's view_id, or refuses."""
     from scmd.eval import v5e_population as P
@@ -224,6 +245,8 @@ def _keys(args: argparse.Namespace, src: Any) -> tuple[list[str], dict[str, Any]
         doc = P.load_fixture(args.population)
         e = P.population_entry(doc, pkey, where=str(args.population))
         dv = bool(getattr(src, "is_dv", False))
+        if dv:
+            e = slice_entry(doc, pkey, e)
         carried = carry_population(e, src.shard, population=str(args.population), dv=dv)
         keys = list(e["names"])
         info = {"population": str(args.population), "population_sha": e["names_sha256"],
