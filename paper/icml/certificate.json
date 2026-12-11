@@ -1,6 +1,6 @@
 {
-  "certified_at": "2026-12-11T15:38:52+00:00",
-  "commit": "efc9d8d1b9b0c1344e58f8e4bc8c9e0878cf6e01",
+  "certified_at": "2026-12-11T15:46:34+00:00",
+  "commit": "e04b1b1f0b1932de6d8b56b75e84a2e58b188c1f",
   "dirty": false,
   "toolchain": "leanprover/lean4:v4.31.0",
   "mathlib_rev": "fabf563a7c95a166b8d7b6efca11c8b4dc9d911f",
@@ -12,7 +12,7 @@
   "theorems": [
     {
       "label": "thm:sufficiency",
-      "decl": "Paper.view_sufficient",
+      "decl": "Paper.view_sufficient_transparent",
       "role": "anchor",
       "axioms": [
         "Classical.choice",
@@ -20,7 +20,7 @@
         "propext"
       ],
       "file": "Paper/Sufficiency.lean",
-      "file_sha256": "c2050a99fc144a24fb6ded3b51a5803163e48056b660179fb84c43e44d757c3d"
+      "file_sha256": "a878b8124ac166dafb98e474ed3baef832571c3cb7ce930fdda1da91d5a2b82c"
     },
     {
       "label": "thm:crossover",
@@ -32,11 +32,11 @@
         "propext"
       ],
       "file": "Paper/Crossover.lean",
-      "file_sha256": "68da00448959f7a1de4b069597b560a5db64e463dfa9b5e9ee9409cb7021e125"
+      "file_sha256": "835e5d314abed38b0f3e385e5e21dc8e34c73e7fef529f04058961ca288e0931"
     },
     {
       "label": "prop:full",
-      "decl": "Paper.view_sufficient_full",
+      "decl": "Paper.view_sufficient_transparent_full",
       "role": "supporting",
       "axioms": [
         "Classical.choice",
@@ -44,7 +44,7 @@
         "propext"
       ],
       "file": "Paper/Sufficiency.lean",
-      "file_sha256": "c2050a99fc144a24fb6ded3b51a5803163e48056b660179fb84c43e44d757c3d"
+      "file_sha256": "a878b8124ac166dafb98e474ed3baef832571c3cb7ce930fdda1da91d5a2b82c"
     },
     {
       "label": "prop:limit",
@@ -56,7 +56,7 @@
         "propext"
       ],
       "file": "Paper/Crossover.lean",
-      "file_sha256": "68da00448959f7a1de4b069597b560a5db64e463dfa9b5e9ee9409cb7021e125"
+      "file_sha256": "835e5d314abed38b0f3e385e5e21dc8e34c73e7fef529f04058961ca288e0931"
     },
     {
       "label": "cor:eventually",
@@ -68,7 +68,7 @@
         "propext"
       ],
       "file": "Paper/Crossover.lean",
-      "file_sha256": "68da00448959f7a1de4b069597b560a5db64e463dfa9b5e9ee9409cb7021e125"
+      "file_sha256": "835e5d314abed38b0f3e385e5e21dc8e34c73e7fef529f04058961ca288e0931"
     },
     {
       "label": "prop:costmatched",
@@ -80,7 +80,31 @@
         "propext"
       ],
       "file": "Paper/Crossover.lean",
-      "file_sha256": "68da00448959f7a1de4b069597b560a5db64e463dfa9b5e9ee9409cb7021e125"
+      "file_sha256": "835e5d314abed38b0f3e385e5e21dc8e34c73e7fef529f04058961ca288e0931"
+    },
+    {
+      "label": "prop:limit:bound",
+      "decl": "Paper.passAt_le_coverage",
+      "role": "supporting",
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "file": "Paper/Crossover.lean",
+      "file_sha256": "835e5d314abed38b0f3e385e5e21dc8e34c73e7fef529f04058961ca288e0931"
+    },
+    {
+      "label": "eq:kstar",
+      "decl": "Paper.kstar_suffices",
+      "role": "supporting",
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "file": "Paper/Crossover.lean",
+      "file_sha256": "835e5d314abed38b0f3e385e5e21dc8e34c73e7fef529f04058961ca288e0931"
     }
   ]
 }
