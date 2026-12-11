@@ -1,0 +1,75 @@
+% !TEX root = ../main.tex
+\section{Experiments}\label{sec:experiments}
+
+We evaluate on the held-out side of the v6b view (\cref{sec:data}): \pending{961} mathlib
+targets, \pending{702} from the FLT project, \pending{267} from the Navier--Stokes/Euler project and
+\pending{2{,}168} from Lean's core libraries, each held out with its whole module. A proof counts
+only if Lean accepts it, closed, with no \texttt{sorry}, standard axioms only, and citing only
+\BASE and the ambient theory (\cref{sec:verify}). \passk{k} is the unbiased estimator of
+\citet{chen2021codex} over $n=\pending{160}$ draws per target, or over $n\ge k$ on the subsets
+used for large $k$.
+
+\subsection{Both assemblers clear every cheap baseline}\label{sec:exp-baselines}
+% QUESTION: does assembly from a sufficient set beat the cheap ways of proving a target?
+The cheapest competitor is a zero-parameter \emph{tactic floor}: fifteen closing tactics, each
+tried once. It proves \meas{12.3\%}{s50_v1/floor/mathlib/floor.json} of held-out mathlib
+targets. \Cref{tab:baselines} adds LeanHammer \citep{zhu2025premise}, given the same \BASE and
+given its own premise selection, and open-weight whole-proof provers of 1.7B--8B parameters
+\citep{ren2025deepseekproverv2,leang2026pythagoras}\todocite{Goedel-Prover-V2, Kimina-Prover}.
+Both assemblers reach \pending{X\%} (autoregressive) and \pending{Y\%} (diffusion) at \passk{32}
+on mathlib, against \pending{Z\%} for the strongest cheap baseline.
+
+\begin{table}[t]
+\centering\small
+\caption{\textbf{Both 48M assemblers clear every cheap baseline on held-out mathlib.}
+Verified \passk{k} on the \pending{961} held-out mathlib targets; cost per attempt on one GPU or
+per API call.}
+\label{tab:baselines}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+method & params & \passk{1} & \passk{32} \\
+\midrule
+tactic floor (15 tactics) & 0 & \multicolumn{2}{c}{\meas{0.123}{floor.json}} \\
+LeanHammer, own premises & -- & \pending{} & \pending{} \\
+LeanHammer, given \BASE & -- & \pending{} & \pending{} \\
+open-weight provers (best) & 1.7--8B & \pending{} & \pending{} \\
+\midrule
+\sys-AR (ours) & 48M & \pending{} & \pending{} \\
+\sys-diffusion (ours) & 48M & \pending{} & \pending{} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{The autoregressive--diffusion crossover}\label{sec:exp-crossover}
+% QUESTION (from Theorem 1): does the larger-coverage sampler overtake at the predicted k?
+\Cref{thm:crossover} predicts that the sampler with the larger coverage overtakes, after
+$k^\star$ draws given by \eqref{eq:kstar}. We estimate both models' coverage from their draws and
+$\delta$ from the smallest per-target success rate among covered targets. The autoregressive
+assembler has the higher \passk{1}, \pending{a} against \pending{b}; the diffusion assembler
+covers \pending{c} of the targets against \pending{d}. The predicted threshold is
+$k^\star=\pending{}$, and the measured curves cross at $k=\pending{256}$ (\cref{fig:crossover}).
+
+\begin{figure}[t]
+\centering
+\fbox{\rule{0pt}{1.3in}\rule{0.9\columnwidth}{0pt}}
+\caption{\textbf{Diffusion overtakes autoregression where coverage predicts.} Verified \passk{k}
+against $\log k$ on held-out mathlib, both 48M assemblers; dashed lines are each model's
+estimated coverage, the vertical band the predicted $k^\star$ of \eqref{eq:kstar}.
+\pending{figure}}
+\label{fig:crossover}
+\end{figure}
+
+\subsection{Matched cost: one frontier call against thousands of draws}\label{sec:exp-cost}
+% QUESTION (from Theorem 2): at the budget of one frontier call, which sampler wins?
+One Claude Opus~5.5 attempt costs \$\meas{0.0457}{x094/pilot-verify/price.json} when given \BASE.
+One diffusion draw costs \meas{0.18}{draw-speed-2026-11-02}\,s on an RTX~4090, so at
+\$\pending{0.30} per GPU-hour one Opus call buys \der{$\approx 3{,}000$} draws. We therefore
+compare Opus at \passk{\pending{k}} with the assemblers at \passk{3000}, on a
+\pending{200}-target subset drawn 3{,}000 times: \pending{result}.
+
+\subsection{What the assembler learns}\label{sec:exp-ablation}
+% QUESTION: is the gain assembly (use of BASE) rather than recall?
+Removing the cited lemmas from \BASE, so that only confounders remain, drops \passk{32} from
+\pending{} to \meas{0.010}{s50 deps\_removed}: the assembler proves targets by using the premises
+it is given. \pending{training-library ablation (A1), content-share normalisation (A2), tree proofs
+(A4), curriculum (A8): one line each.}

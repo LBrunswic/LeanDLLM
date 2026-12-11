@@ -1,0 +1,99 @@
+% !TEX root = ../main.tex
+\section{Lean certificate}\label{app:lean}
+
+Every theorem of this paper is certified in Lean~4 (\texttt{leanprover/lean4:v4.31.0}, Mathlib
+\texttt{v4.31.0}) at commit \pending{sha}; each depends only on the axioms \texttt{propext},
+\texttt{Classical.choice} and \texttt{Quot.sound} (\texttt{certificate.json}). The development is
+\texttt{lean/Paper/\{Sufficiency,Crossover\}.lean}, built with \texttt{warningAsError = true}.
+
+\paragraph{Encoding.} Targets are a \texttt{Fintype}~\texttt{ι}; a sampler is \texttt{p : ι → ℝ}
+with \texttt{Valid p} ($0\le p_t\le 1$ for all $t$). \texttt{passAt p k} is
+$\frac1n\sum_t(1-(1-p_t)^k)$ and \texttt{coverage p} is $|\{t: 0<p_t\}|/n$, as in \eqref{eq:passk}.
+Assumption (A2) is not a Lean hypothesis: it is the modelling step that makes \eqref{eq:passk} the
+probability of success, and the theorems are statements about \eqref{eq:passk}.
+
+
+\paragraph{\Cref{thm:sufficiency}} $\leftrightarrow$ \texttt{Paper.view\_sufficient}, ported verbatim
+from \bench's specification of the corpus, which checks in core Lean with no imports. The type
+theory is a structure \texttt{TT} with fields \texttt{refs}, \texttt{checks}, \texttt{refines},
+\texttt{axiomatize}, monotonicity, and \texttt{axiomatize\_unused}, which is (A1); a theorem about
+\texttt{TT} holds for every implementation, so (A1) appears as a field rather than a hypothesis.
+\texttt{opaqueSafe} is the abstract predicate ``a theorem''.
+\begingroup\scriptsize
+\begin{verbatim}
+def Sufficient (T : TT) (E : T.Env) (τ : T.Expr)
+    (B keep : List T.Const) (A : T.Const → Prop) :=
+  ∃ π, T.checks (T.axiomatize E
+          (fun c => c ∈ B ∧ c ∉ keep)) π τ
+     ∧ ∀ c ∈ T.refs π, c ∈ B ∨ A c
+
+theorem view_sufficient (T : TT) (E : T.Env)
+    (τ : T.Expr) (refs B keep : List T.Const)
+    (A : T.Const → Prop)
+    (hcert : Sufficient T E τ refs keep A)
+    (hcover : ∀ c ∈ refs, c ∈ B)
+    (hkeep : ∀ c ∈ keep, c ∈ refs)
+    (hextra : ∀ c ∈ B, c ∉ refs → ¬ A c)
+    (hsafe : ∀ c ∈ B, c ∉ refs → T.opaqueSafe c) :
+    Sufficient T E τ B keep A
+\end{verbatim}
+\endgroup
+In the paper's notation, \texttt{refs} is $W$, \texttt{keep} is $T$ and \texttt{A} is membership in
+\ambient. \Cref{prop:full} is \texttt{Paper.view\_sufficient\_full}, which composes it with
+\texttt{sufficient\_full}. \emph{Sketch:} the gold proof cites nothing in $B\setminus W$, so
+\texttt{axiomatize\_unused} lets those constants be axiomatised as well; the two axiomatised sets
+coincide with $B\setminus T$; citations transfer through $W\subseteq B$.
+
+\paragraph{\Cref{thm:crossover}} $\leftrightarrow$ \texttt{Paper.crossover\_explicit}:
+\begingroup\scriptsize
+\begin{verbatim}
+theorem crossover_explicit {p q : ι → ℝ}
+    (hp : Valid p) (hq : Valid q) {δ : ℝ}
+    (hδ : ∀ i, 0 < q i → δ ≤ q i) {k : ℕ}
+    (hk : coverage q * (1 - δ) ^ k
+            < coverage q - coverage p) :
+    passAt p k < passAt q k
+\end{verbatim}
+\endgroup
+(A3) is \texttt{hδ}; Lean needs no range on $\delta$, since $\delta\in(0,1]$ is only used to
+read \eqref{eq:kstar}. \emph{Sketch:} uncovered targets contribute $0$ and covered ones at most
+$1$, so $n\,\passk{k}(p)\le|\{p>0\}|$ (\texttt{solved\_le\_covered}); each target covered by $q$
+contributes at least $1-(1-\delta)^k$ by monotonicity of $x\mapsto x^k$ on $[0,1-\delta]$
+(\texttt{covered\_mul\_le\_solved}); \texttt{hk} closes the gap.
+
+\paragraph{\Cref{prop:limit}} $\leftrightarrow$ \texttt{Paper.tendsto\_passAt} (the limit) and
+\texttt{Paper.solved\_le\_covered} (the bound, before division by $n$):
+\begingroup\scriptsize
+\begin{verbatim}
+theorem tendsto_passAt {p : ι → ℝ} (hp : Valid p) :
+    Tendsto (fun k => passAt p k) atTop
+      (𝓝 (coverage p))
+\end{verbatim}
+\endgroup
+\emph{Sketch:} a finite sum of terms $1-(1-p_t)^k$, each tending to $1$ when $p_t>0$ and equal
+to $0$ otherwise.
+
+\paragraph{\Cref{cor:eventually}} $\leftrightarrow$ \texttt{Paper.crossover\_eventually}:
+\begingroup\scriptsize
+\begin{verbatim}
+theorem crossover_eventually {p q : ι → ℝ}
+    (hp : Valid p) (hq : Valid q)
+    (h : coverage p < coverage q) :
+    ∀ᶠ k in atTop, passAt p k < passAt q k
+\end{verbatim}
+\endgroup
+
+\paragraph{\Cref{prop:costmatched}} $\leftrightarrow$ \texttt{Paper.crossover\_cost\_matched}:
+\begingroup\scriptsize
+\begin{verbatim}
+theorem crossover_cost_matched {p q : ι → ℝ}
+    (hp : Valid p) (hq : Valid q)
+    (h : coverage p < coverage q) {cp cq : ℝ}
+    (hcp : 0 < cp) (hcq : 0 < cq) :
+    ∀ᶠ B in atTop,
+      passAt p ⌊B / cp⌋₊ < passAt q ⌊B / cq⌋₊
+\end{verbatim}
+\endgroup
+``There is $B_0$ such that for every $B\ge B_0$'' is \texttt{∀ᶠ B in atTop} over $\R$.
+\emph{Sketch:} \cref{prop:limit} composed with $B\mapsto\lfloor B/c\rfloor_+$, which tends to
+$\infty$; two convergent sequences with distinct limits are eventually ordered.

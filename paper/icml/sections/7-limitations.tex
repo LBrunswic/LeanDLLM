@@ -1,0 +1,34 @@
+% !TEX root = ../main.tex
+\section{Limitations}\label{sec:limitations}
+
+The limitations of our method lie primarily in what it assumes it is given, and in the scope of
+the evaluation.
+
+\emph{First}, the task assumes a search engine that returns a sufficient \BASE. We evaluate with
+the \BASE extracted from the gold proof, and do not evaluate retrieval; with an insufficient
+\BASE the assembler can only fail or fall back on the ambient theory.
+
+\emph{Second}, the ranking theorems hold under (A2), independent draws with fixed per-target success
+probabilities. Coverage and $\delta$ are not observable; we estimate them from finitely many
+draws, and a target with a very small success probability is indistinguishable from an uncovered
+one at our budgets. The threshold \eqref{eq:kstar} is sharp only up to the bound
+$-\log(1-\delta)\ge\delta$, and is a sufficient condition, not the first crossing.
+
+\emph{Third}, the comparison with external provers is asymmetric in data exposure: every external
+model has seen mathlib, while our targets are held out by module. Open-weight provers were trained
+against Lean 4.9--4.20 and are verified at v4.34.0, so renamed lemmas count against them. Claude
+arms use one configuration per model, with no prompt search.
+
+\emph{Fourth}, the cost parity of \cref{sec:exp-cost} assumes a GPU price, and the
+autoregressive and diffusion draw times were measured on different cards
+(\pending{RTX~5080 / RTX~4090}). Each assembler is trained with one seed.
+
+\emph{Fifth}, the held-out \passk{k} partly measures recall of short template proofs; we report
+strata by proof length and by the presence of a near-duplicate training twin
+(\pending{appendix}). The libraries other than mathlib are much harder for our models
+(\pending{FLT and Navier--Stokes \passk{32} figures}), and length caps exclude the longest targets,
+most of them in the FLT project.
+
+\emph{Finally}, the autoregressive assembler leads at small and moderate budgets
+(\cref{fig:crossover}); the diffusion assembler is preferable only at budgets beyond the
+crossover. \pending{Complete once the results land.}

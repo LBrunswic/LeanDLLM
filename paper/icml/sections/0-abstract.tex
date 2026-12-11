@@ -1,0 +1,12 @@
+% 130-150 words. Five moves: problem; missing capability; idea ("We ..."); anchor theorems certified in Lean; headline number.
+Lean has become a common language for AI-assisted mathematics, and as its libraries grow, the
+question asked of a new statement is increasingly whether it follows from results already
+proved. Answering it at library scale needs a prover that is cheap per attempt and uses the
+lemmas it is given rather than recalling a fixed library. We train 48M-parameter models whose
+only task is to assemble a proof from a presented set of lemmas, on instances we extract from
+Lean's kernel dependency graph, in which every premise is a pointer and never a name. We prove,
+with certification in Lean, that every instance stays solvable whatever confounders it carries,
+and that at large sample budgets coverage, not per-draw accuracy, ranks samplers, at equal draws
+and at matched cost. On held-out targets an autoregressive assembler leads up to
+pass@\pending{256}; a masked diffusion assembler then overtakes it, reaching \pending{X\%} at
+pass@3000, the cost of one frontier-model call.

@@ -1,0 +1,131 @@
+% !TEX root = ../main.tex
+\section{Method}\label{sec:method}
+
+The guiding idea of the method is that Lean's kernel already knows, for every theorem of a
+library, which statements its proof used; we turn this knowledge into supervision for assembly,
+and we hide every name, so that the only way to cite a premise is to select it among those
+presented. The method has three parts: a database extracted from built libraries
+(\cref{sec:data}), assemblers trained on views of it (\cref{sec:models}), and a sampler coupled
+to a verifier (\cref{sec:verify}).
+
+\subsection{From a built library to sufficient instances}\label{sec:data}
+
+\paragraph{Extraction.} \bench reads a built Lake workspace, i.e.\ its compiled \texttt{.olean}
+files, with small Lean programs that link only Lean's own library. For every target theorem it
+records the kernel statement and proof term, merged into one hash-consed expression graph across
+the whole workspace, so that each stored term is \texttt{Expr.equal} to the kernel's own. The
+constants a row's terms cite are its \emph{dependencies}, and the cites-relation is the library's
+\emph{dependency DAG}. Each dependency receives one of three roles: \emph{ambient} if it is in
+\ambient; \emph{premise} if its type is a proposition and it is neither a projection nor an
+instance; \emph{vocabulary} otherwise (definitions, structures, constructors, instances).
+Internal auxiliary constants are expanded transitively, so a row never depends on a constant the
+author could not have named. We build the database over four libraries pinned at Lean v4.34.0:
+mathlib, the Fermat's Last Theorem project, a Navier--Stokes and Euler formalisation, and Lean's
+core \texttt{Init}/\texttt{Std}, \meas{74{,}396}{MANIFEST} modules and
+\meas{1.72M}{V6A-PLAN} theorems in scope, yielding \meas{981{,}826}{MANIFEST} rows. Every other
+theorem is accounted for as an exclusion with exactly one reason (an auxiliary of its parent,
+generated, \texttt{sorry}, a non-standard axiom).
+
+\paragraph{The sufficiency gate.} Extraction is followed by a kernel round trip with three checks:
+every rebuilt constant is \texttt{Expr.equal} to the environment's; every theorem replays under a
+fresh name; and, for every row, each premise is replaced by a fresh axiom of the same type and
+the kernel must still accept the gold proof. Premises the proof must see through are retried
+transparent and recorded. The gate passed \meas{981{,}796}{RESULTS.md} rows, with
+\meas{30}{RESULTS.md} that it could not judge and none refused; this is exactly the hypothesis of
+\cref{thm:sufficiency} for every row. A separate checker, whose Rust decision procedures are
+extracted to Lean and proved to return \textsc{pass} exactly when their database invariant holds,
+audits the accounting, closure of the reference graph, the declared ambient list and the view
+invariants below.
+
+\paragraph{No names, only references.} The database stores, beside each kernel term, the source
+text of the statement and of the gold proof, with every occurrence of a constant resolved by
+Lean's elaborator to a constant id. We then enforce one rule: \emph{every constant a statement or
+proof uses is a reference, never a spelled name}. A constant occurrence becomes a \emph{hole}
+carrying its id, and the tokenizer never sees a name. At assembly time a hole becomes one of four
+tokens: a \emph{pointer} to slot $j$ (proofs only), an \emph{index token} $\eta_h$ (statements
+only), a \emph{core token} for an ambient constant, or $\langle\mathrm{self}\rangle$ for the target.
+Bound variables are renamed canonically in order of first binding ($x_0, x_1,\dots$,
+$h_0, h_1,\dots$). The tokenizer is a \meas{2{,}560}{CARD.json}-token BPE over Lean's own lexical
+classes, fit with names removed, so a constant has no surface form the model could memorise.
+
+\paragraph{A view: one training instance.} A training set is a \emph{view} of the database,
+assembled afresh at every load. For a row with gold proof $\pi^\star$, let $W$ be the constants
+$\pi^\star$'s text cites outside \ambient.
+\begin{enumerate}[leftmargin=1.2em,itemsep=1pt,topsep=2pt]
+\item \textbf{Gold slots.} \BASE contains every constant of $W$; a proof hole not covered by a slot,
+  a core token or the target is an error at build time.
+\item \textbf{Confounders.} For each gold constant we draw one true library declaration of the same
+  role and length class, weighted by how often it is gold elsewhere, for
+  $\max(8,|W|)$ confounders in all. Confounders are real statements, never mutants.
+\item \textbf{Context.} Up to 64 further slots present the definitions the target and the slots'
+  statements mention, most specific first, so that the vocabulary of every statement is itself
+  presented.
+\item \textbf{Randomisation.} Slot order is a uniform permutation and the map
+  $c \mapsto \eta_{\sigma(c)}$ from constants to an index pool of $H=1024$ tokens a uniform
+  injection, both redrawn at every load.
+\end{enumerate}
+Each slot shows its own index token, its own statement and, for a definition, its equation lemmas
+and constructors, up to $L_p=256$ tokens; a pointer in the proof and the slot's leading index
+token denote the same constant. Step~4 is what makes the instance an assembly problem: a pointer
+``slot $j$'' carries no fixed meaning across loads, so a correct citation requires reading the
+slot. Items~2 and~3 add only theorems or transparent definitions that $\pi^\star$ never cites,
+which is the hypothesis under which \cref{thm:sufficiency} transports sufficiency from $W$ to the
+whole \BASE.
+
+\paragraph{Held-out targets.} The evaluation split holds out whole modules: for the
+Navier--Stokes/Euler project and for \texttt{Init} and \texttt{Std}, test targets are taken module
+by module, and every statement that is $\alpha$-equivalent to a test statement is test or held,
+never train. A further \emph{held} side, never evaluated, removes every row whose proof cites a
+held-out premise. The resulting view has \meas{529{,}986}{v6b} trainable rows and
+\meas{4{,}098}{v6b} evaluated targets in five slices. Instances run up to $L_t=1024$ target tokens,
+$L_y=512$ proof tokens and $K=128$ slots.
+
+\subsection{Two assemblers with one trunk}\label{sec:models}
+
+\paragraph{Set encoder.} One weight-shared Transformer encodes the target and each slot
+\emph{separately}: slots are folded into the batch, $(B,K,L_p)\to(B\cdot K,L_p)$, so no operation
+can see slot order and the encoder is permutation-invariant over \BASE by construction
+\citep{zaheer2017deepsets}. A slot is summarised by the mean of its own statement's states; every
+index token elsewhere that denotes the same constant receives that summary, which links a mention
+in the target to the slot that presents it.
+
+\paragraph{Decoder and pointer head.} A decoder of 9 pre-norm blocks cross-attends to the token
+states of the target and of all slots. Its output is one joint softmax over $3{,}188$ classes:
+the 2{,}560 tokenizer tokens, 500 core tokens and 128 pointers. A pointer's logit is bilinear in the
+decoder state and the slot summary \citep{vinyals2015pointer}, with a scalar offset set at
+initialisation so that pointers receive their exchangeable share of the mass. The model has
+\meas{47.7M}{ckpt meta} parameters (width 512, 8 heads, 2 encoder and 9 decoder layers).
+
+\paragraph{Masked diffusion.} The diffusion assembler is trained as a masked diffusion language
+model \citep{sahoo2024mdlm,shi2024md4}: a time $t\sim\mathcal U(0,1)$ per example masks each
+proof position with probability $t$, and the loss is the $1/t$-weighted cross-entropy on masked
+positions, an upper bound on the negative log-likelihood. Pointer labels are ordinary classes of
+the joint softmax. The decoder sees the whole canvas bidirectionally and receives no time input.
+
+\paragraph{Autoregression.} The autoregressive assembler is the same network with a causal mask on
+the decoder's self-attention, the only architectural difference, so the two have exactly the same
+parameters; it is trained by teacher forcing on the proof and its end token. Both are trained with
+AdamW and a warmup--stable--decay schedule, at batch 64, for 30 or 90 passes over the training
+view, at $\approx$\pending{1}\,s per step on one RTX~4090 or 5080.
+
+\subsection{Sampling and verification}\label{sec:verify}
+
+\paragraph{Sequential any-order sampling.} The diffusion assembler starts from a fully masked
+canvas. At each step it samples a token at every masked position at temperature $0.7$, ranks
+positions by the probability of their sampled token, and commits only the most confident one;
+positions predicted as padding are left out of the ranking. Sampling stops exactly when an end
+token is committed with every position before it committed. Committing one position per step
+makes each draw a sequential sample in an order the model chooses, and the ranking makes that
+order differ from draw to draw. A training-free grammar mask keeps every partial canvas
+completable to a well-formed proof: an operator token opens holes that only references can fill,
+and the end token is legal only when no hole is open. The autoregressive assembler samples left
+to right at the same temperature.
+
+\paragraph{Verification.} A draw is cut at its end token and decoded: pointers, core tokens and
+$\langle\mathrm{self}\rangle$ become names, and only here. Lean then elaborates
+\texttt{theorem} \emph{name} \emph{type} \texttt{:=} \emph{proof} in the target's own scope,
+against the stored kernel type, so a draw cannot restate its target. A draw is \emph{accepted} if
+it is closed (no \texttt{sorry} or escape tactic), admissible (every constant it cites is a slot,
+an ambient or core constant, or the target) and uses only the axioms \texttt{propext},
+\texttt{Classical.choice} and \texttt{Quot.sound}. Search tactics such as \texttt{exact?} are
+refused, so an accepted proof is an assembly of what was presented.

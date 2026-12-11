@@ -1,0 +1,83 @@
+% !TEX root = ../main.tex
+\section{Introduction}\label{sec:intro}
+
+% MOVE 1 (context; STORY 1).
+Lean and its library mathlib have become a shared substrate for AI-assisted mathematics: a proof
+that Lean accepts is correct, whoever or whatever wrote it, and the libraries built on it grow by
+thousands of declarations a month \todocite{mathlib community paper}. As formal libraries grow, a
+new kind of question dominates: given a statement, \emph{is it provable from results we already
+have?}
+
+% Teaser: after the first paragraph, so that it floats to the top of the right column.
+\begin{figure}[t]
+  \centering
+  \input{figures/teaser}
+  \caption{\textbf{A small model assembles a proof from lemmas it is given; Lean checks it; cheap
+  draws are repeated.} \bench reads a built Lean library and records, for every theorem, the
+  constants its kernel proof term cites. A training row presents the \TARGET with \BASE: the
+  cited lemmas mixed with confounders, every one referred to by a slot pointer rather than its
+  name. A 48M assembler emits a proof over the slots; Lean verifies it after the pointers are
+  resolved. At inference a search engine supplies \BASE, and the assembler is drawn $k$ times.}
+  \label{fig:teaser}
+\end{figure}
+
+% MOVE 2 (landscape and the gap; STORY 2).
+Three families of tools answer that question today, each at its own price. Whole-proof provers
+trained from large language models \citep{xin2024deepseekprover,ren2025deepseekproverv2}
+\todocite{Goedel-Prover, Kimina-Prover} carry billions of parameters, are trained against one
+snapshot of mathlib, and are queried with the statement alone, so the lemmas they use are the
+lemmas they remember. Frontier general models are strong provers and are priced per call, at
+about \$\pending{0.046} for one attempt with Claude Opus~5.5. Hammers \citep{zhu2025premise}
+are cheap per target and reach what automation reaches. Premise-retrieval systems
+\citep{yang2023leandojo,xin2025realprover,mikula2024magnushammer} supply the relevant lemmas
+cheaply. What is missing is the component between retrieval and verification: a model that is
+cheap enough to be drawn thousands of times per target, and whose competence is to arrange the
+lemmas it is handed into a proof.
+
+% MOVE 3 (the question).
+In this paper we ask: \emph{given a target and a sufficient set of lemmas from a search engine,
+how much can a small model prove by assembling them, and how should such a cheap sampler be
+compared with an expensive one?}
+
+% MOVE 4 (the idea; STORY 3).
+Our key idea is to train for \emph{assembly} rather than recall: the model sees the target
+and a finite set of premises that provably suffices, mixed with confounders, and every premise is
+presented as a slot it can point to, never as a name it could memorise. The task is then
+selection and arrangement over a presented set, a combinatorial regime in which small discrete
+diffusion models are known to compete with much larger autoregressive ones \citep{ye2025beyond}.
+\Cref{fig:teaser} shows the pipeline.
+
+% MOVE 5 (why it works).
+Lean itself provides the supervision. Every theorem of a built library carries a kernel proof
+term, and the constants that term cites are, by construction, a sufficient set of premises for
+it. \bench extracts these dependency sets over mathlib, the Fermat's Last Theorem project, a
+Navier--Stokes and Euler formalisation and Lean's core libraries, \pending{1.7M} theorems in
+all, and turns each into a training row with its sufficient premise set, confounders drawn from
+the same dependency graph, and a gold proof rewritten over slot pointers. Held-out targets are
+drawn by whole module, so a target's neighbours in its own file are never seen in training.
+
+% MOVE 6 (what it buys; STORY 5-6).
+Because a draw costs \pending{0.18}\,s of one consumer GPU, the assembler is used at large $k$,
+and the right question becomes how samplers compare at large budget. We prove that coverage, the
+set of targets a sampler reaches with positive probability, decides the ranking at large $k$
+whatever the per-draw accuracy, with an explicit crossover threshold; and that the same holds at
+matched cost, whatever the price ratio. Both theorems are certified in Lean. On held-out mathlib
+targets, both assemblers clear every cheap baseline; the autoregressive assembler leads up to
+\passk{\pending{256}}, and the masked diffusion assembler, whose coverage is larger, overtakes it
+beyond, reaching \pending{X\%} at \passk{3000}, the budget of a single Opus~5.5 call.
+
+% MOVE 7 (contributions).
+\paragraph{Contributions.}
+\begin{itemize}[leftmargin=1em,itemsep=1pt,topsep=2pt]
+\item In \cref{sec:setting}, we pose proof \emph{assembly}: proving a target from a presented,
+  sufficient set of premises, as the component between retrieval and verification.
+\item In \cref{sec:data}, we build \bench, which extracts kernel dependency sets from built Lean
+  libraries, and a dataset of \pending{530k} training rows in which every premise is a pointer.
+\item In \cref{sec:models}, we train autoregressive and masked diffusion assemblers of 48M
+  parameters on one consumer GPU, with a shared trunk and a pointer head over premise slots.
+\item In \cref{sec:theory}, we prove that coverage ranks samplers at large budget, at equal draws
+  (\cref{thm:crossover}) and at matched cost (\cref{prop:costmatched}), certified in Lean~4 with
+  Mathlib.
+\item In \cref{sec:experiments}, we show both assemblers beat every cheap baseline, and that the
+  autoregressive--diffusion crossover appears where \cref{thm:crossover} places it.
+\end{itemize}

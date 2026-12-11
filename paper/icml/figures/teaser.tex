@@ -1,0 +1,29 @@
+\resizebox{\columnwidth}{!}{%
+\begin{tikzpicture}[
+  font=\small, node distance=4mm and 5mm,
+  box/.style={draw, rounded corners=2pt, align=center, inner sep=3pt, minimum height=8mm},
+  data/.style={box, fill=blue!6},
+  model/.style={box, fill=orange!15, thick},
+  lean/.style={box, fill=teal!12},
+  arr/.style={-{Stealth[length=2mm]}, semithick}]
+  % offline: dataset construction
+  \node[data] (lib) {Lean library\\\footnotesize mathlib, FLT, NS--Euler, core};
+  \node[data, right=of lib] (bench) {\bench\\\footnotesize kernel terms $\to$ cited lemmas};
+  \node[data, right=of bench] (row) {training row\\\footnotesize $(\TARGET,\ \BASE,\ \pi^\star)$};
+  \draw[arr] (lib) -- (bench); \draw[arr] (bench) -- (row);
+  % online: assembly
+  \node[box, below=10mm of lib, text width=33mm, align=left] (inp)
+    {\TARGET:\ $a\le b \to b<c \to a<c$\\[2pt]
+     \BASE:\ \fbox{$s_1$}\,\fbox{$s_2$}\,\fbox{$s_3$}\,\fbox{$s_4$}\\[1pt]
+     \footnotesize\textcolor{gray}{cited lemmas $\cup$ confounders, no names}};
+  \node[model, right=6mm of inp] (asm) {assembler\\\footnotesize 48M, AR or diffusion};
+  \node[box, right=6mm of asm, text width=27mm, align=left] (out)
+    {\footnotesize\texttt{fun x₀ x₁ x₂ h₀ h₁ =>}\\\footnotesize\texttt{\ \ \fbox{$s_3$} h₀ h₁}};
+  \draw[arr] (inp) -- (asm); \draw[arr] (asm) -- (out);
+  \node[lean, below=8mm of out] (lean) {Lean kernel\\\footnotesize accept / reject};
+  \draw[arr] (out) -- node[right, font=\footnotesize]{pointers $\to$ names} (lean);
+  \draw[arr, dashed] (lean.west) -| node[pos=0.3, below, font=\footnotesize]{draw again, $k$ times} (asm.south);
+  \draw[arr, dotted] (row.south) |- node[pos=0.25, right, font=\footnotesize]{train} ($(asm.north)+(0,4mm)$) -- (asm.north);
+  \node[box, below=8mm of inp, fill=gray!8] (rag) {search engine\\\footnotesize supplies \BASE at inference};
+  \draw[arr] (rag) -- (inp);
+\end{tikzpicture}}

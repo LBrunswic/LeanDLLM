@@ -1,0 +1,17 @@
+name = "Paper"
+defaultTargets = ["Paper"]
+
+# Pin Mathlib to a tag; lake-manifest.json freezes the commit. v4.31.0 is the rev the author's
+# other certified papers use (GFNBoundsLean, LeanArticles), so `lake exe cache get` hits
+# ~/.cache/mathlib and lemmas can migrate between projects without a version fight.
+[[require]]
+name = "mathlib"
+git = "https://github.com/leanprover-community/mathlib4.git"
+rev = "v4.31.0"
+
+# warningAsError turns Lean's "declaration uses 'sorry'" into a compile error: a paper theorem
+# can only be certified from a library that builds.
+[[lean_lib]]
+name = "Paper"
+globs = ["Paper.*"]   # the root module and every submodule
+leanOptions = { warningAsError = true, autoImplicit = false }

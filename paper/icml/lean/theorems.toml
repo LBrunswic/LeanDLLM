@@ -1,0 +1,30 @@
+# Every theorem the paper states, bound to the Lean declaration that proves it.
+[[theorem]]
+label = "thm:sufficiency"
+decl  = "Paper.view_sufficient"
+role  = "anchor"
+
+[[theorem]]
+label = "thm:crossover"
+decl  = "Paper.crossover_explicit"
+role  = "anchor"
+
+[[theorem]]
+label = "prop:full"
+decl  = "Paper.view_sufficient_full"
+role  = "supporting"
+
+[[theorem]]
+label = "prop:limit"
+decl  = "Paper.tendsto_passAt"
+role  = "supporting"
+
+[[theorem]]
+label = "cor:eventually"
+decl  = "Paper.crossover_eventually"
+role  = "supporting"
+
+[[theorem]]
+label = "prop:costmatched"
+decl  = "Paper.crossover_cost_matched"
+role  = "supporting"

@@ -1,0 +1,24 @@
+% !TEX root = ../main.tex
+\section{Related work}\label{sec:related}
+
+\paragraph{Neural provers for Lean.} LeanDojo and ReProver \citep{yang2023leandojo} made premise
+retrieval part of the prover; REAL-Prover \citep{xin2025realprover} conditions an
+autoregressive prover on retrieved premises; DeepSeek-Prover \citep{xin2024deepseekprover,
+ren2025deepseekproverv2} and Pythagoras-Prover \citep{leang2026pythagoras} scale whole-proof
+generation. We take retrieval as given and train only the assembly step, at 48M parameters.
+
+\paragraph{Premise selection and hammers.} Magnushammer \citep{mikula2024magnushammer} and
+LeanHammer \citep{zhu2025premise} select premises and close goals with automation. The latter
+reports that, given the ground-truth premises, its hammer proves 43.0\% of its targets; assembly
+is the complementary use of the same sufficient set.
+
+\paragraph{Discrete diffusion for structured outputs.} Masked diffusion language models
+\citep{austin2021d3pm,sahoo2024mdlm,shi2024md4,nie2025llada} generate by unmasking in any order;
+on combinatorial tasks small diffusion models outperform much larger autoregressive ones
+\citep{ye2025beyond}, and they tolerate heavy data repetition \citep{prabhudesai2025diffusion}.
+Diffusion-Proof \citep{wang2026diffusionproof} adapts a large diffusion model to Lean. We train
+from scratch on a presented set, and compare with an autoregressive model of the same trunk.
+
+\paragraph{Repeated sampling and pass@k.} \citet{chen2021codex} introduced the unbiased \passk{k}
+estimator \todocite{repeated-sampling scaling, e.g.\ Large Language Monkeys}. Our theorems
+characterise when two \passk{k} curves cross and how to compare them at matched cost.
