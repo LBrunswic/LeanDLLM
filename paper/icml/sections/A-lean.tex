@@ -1,24 +1,21 @@
 % !TEX root = ../main.tex
 \section{Lean certificate}\label{app:lean}
+\sloppy
 
-Every theorem of this paper is certified in Lean~4 (\texttt{leanprover/lean4:v4.31.0}, Mathlib
-\texttt{v4.31.0}) at commit \pending{sha}; each depends only on the axioms \texttt{propext},
+Every result of this paper is certified in Lean~4 (\texttt{leanprover/lean4:v4.31.0}, Mathlib
+\texttt{v4.31.0}) at commit \pending{sha}. Each depends only on the axioms \texttt{propext},
 \texttt{Classical.choice} and \texttt{Quot.sound} (\texttt{certificate.json}). The development is
 \texttt{lean/Paper/\{Sufficiency,Crossover\}.lean}, built with \texttt{warningAsError = true}.
 
-\paragraph{Encoding.} Targets are a \texttt{Fintype}~\texttt{ι}; a sampler is \texttt{p : ι → ℝ}
-with \texttt{Valid p} ($0\le p_t\le 1$ for all $t$). \texttt{passAt p k} is
-$\frac1n\sum_t(1-(1-p_t)^k)$ and \texttt{coverage p} is $|\{t: 0<p_t\}|/n$, as in \eqref{eq:passk}.
-Assumption (A2) is not a Lean hypothesis: it is the modelling step that makes \eqref{eq:passk} the
-probability of success, and the theorems are statements about \eqref{eq:passk}.
-
-
-\paragraph{\Cref{thm:sufficiency}} $\leftrightarrow$ \texttt{Paper.view\_sufficient}, ported verbatim
-from \bench's specification of the corpus, which checks in core Lean with no imports. The type
-theory is a structure \texttt{TT} with fields \texttt{refs}, \texttt{checks}, \texttt{refines},
-\texttt{axiomatize}, monotonicity, and \texttt{axiomatize\_unused}, which is (A1); a theorem about
-\texttt{TT} holds for every implementation, so (A1) appears as a field rather than a hypothesis.
-\texttt{opaqueSafe} is the abstract predicate ``a theorem''.
+\subsection{Sufficiency}
+The definitions are ported verbatim from \bench's specification of the corpus, which checks in
+core Lean with no imports. A type theory is a structure \texttt{TT} with a citation map
+\texttt{refs}, a relation \texttt{checks E π τ}, a refinement relation, an operation
+\texttt{axiomatize E P}, and four laws. Two laws are (A0): \texttt{axiomatize\_refines} and
+\texttt{mono}. One is (A1): \texttt{axiomatize\_unused}, stated for an abstract predicate
+\texttt{opaqueSafe} that reads ``is a theorem''. A theorem about \texttt{TT} holds for every
+implementation, so (A0) and (A1) appear as fields rather than hypotheses. Lists stand for finite
+sets, and \texttt{A} is the predicate ``is ambient''.
 \begingroup\scriptsize
 \begin{verbatim}
 def Sufficient (T : TT) (E : T.Env) (τ : T.Expr)
@@ -26,23 +23,55 @@ def Sufficient (T : TT) (E : T.Env) (τ : T.Expr)
   ∃ π, T.checks (T.axiomatize E
           (fun c => c ∈ B ∧ c ∉ keep)) π τ
      ∧ ∀ c ∈ T.refs π, c ∈ B ∨ A c
+\end{verbatim}
+\endgroup
 
-theorem view_sufficient (T : TT) (E : T.Env)
-    (τ : T.Expr) (refs B keep : List T.Const)
+\paragraph{\Cref{thm:sufficiency}} $\leftrightarrow$ \texttt{Paper.view\_sufficient\_transparent}.
+In the paper's notation \texttt{refs} is $W$, \texttt{keep} is $U$ and \texttt{D} is $D$.
+\begingroup\scriptsize
+\begin{verbatim}
+theorem view_sufficient_transparent (T : TT)
+    (E : T.Env) (τ : T.Expr)
+    (refs B keep D : List T.Const)
     (A : T.Const → Prop)
     (hcert : Sufficient T E τ refs keep A)
     (hcover : ∀ c ∈ refs, c ∈ B)
     (hkeep : ∀ c ∈ keep, c ∈ refs)
+    (hD : ∀ c ∈ D, c ∉ refs)
     (hextra : ∀ c ∈ B, c ∉ refs → ¬ A c)
-    (hsafe : ∀ c ∈ B, c ∉ refs → T.opaqueSafe c) :
-    Sufficient T E τ B keep A
+    (hsafe : ∀ c ∈ B, c ∉ refs → c ∉ D →
+               T.opaqueSafe c) :
+    Sufficient T E τ B (keep ++ D) A
 \end{verbatim}
 \endgroup
-In the paper's notation, \texttt{refs} is $W$, \texttt{keep} is $T$ and \texttt{A} is membership in
-\ambient. \Cref{prop:full} is \texttt{Paper.view\_sufficient\_full}, which composes it with
-\texttt{sufficient\_full}. \emph{Sketch:} the gold proof cites nothing in $B\setminus W$, so
-\texttt{axiomatize\_unused} lets those constants be axiomatised as well; the two axiomatised sets
-coincide with $B\setminus T$; citations transfer through $W\subseteq B$.
+\texttt{hD} says $D\subseteq B\setminus W$ (membership of $D$ in $B$ is not needed).
+\emph{Sketch:} the gold proof cites nothing in $Q=\{c\in B: c\notin W,\ c\notin D\}$, all theorems,
+so \texttt{axiomatize\_unused} axiomatises $Q$ on top of $W\setminus U$; the union is
+$B\setminus(U\cup D)$; citations transfer through $W\subseteq B$. The special case $D=\emptyset$
+is \texttt{Paper.view\_sufficient}, \bench's article LC.V.02.
+\Cref{prop:full} is \texttt{Paper.view\_sufficient\_transparent\_full}, which composes the theorem
+with \texttt{sufficient\_full} (from (A0)): the same hypotheses give
+\texttt{∃ π, T.checks E π τ ∧ ∀ c ∈ T.refs π, c ∈ B ∨ A c}.
+
+\subsection{Ranking samplers}
+Targets are a \texttt{Fintype ι}; a sampler is \texttt{p : ι → ℝ} with \texttt{Valid p}, i.e.\
+$0\le p_t\le 1$ for all $t$. \texttt{passAt p k} is $\frac1n\sum_t(1-(1-p_t)^k)$ and
+\texttt{coverage p} is $|\{t: 0<p_t\}|/n$, as in \eqref{eq:passk}. (A2) is not a Lean hypothesis:
+it is the modelling step that makes \eqref{eq:passk} the success probability, and Lean takes
+\eqref{eq:passk} as the definition.
+
+\paragraph{\Cref{prop:limit}} $\leftrightarrow$ \texttt{Paper.tendsto\_passAt} and
+\texttt{Paper.passAt\_le\_coverage}:
+\begingroup\scriptsize
+\begin{verbatim}
+theorem tendsto_passAt {p : ι → ℝ} (hp : Valid p) :
+  Tendsto (fun k => passAt p k) atTop (𝓝 (coverage p))
+theorem passAt_le_coverage {p : ι → ℝ} (hp : Valid p)
+  (k : ℕ) : passAt p k ≤ coverage p
+\end{verbatim}
+\endgroup
+\emph{Sketch:} a finite sum of terms $1-(1-p_t)^k$, each tending to $1$ when $p_t>0$, equal to
+$0$ otherwise, and at most $1$.
 
 \paragraph{\Cref{thm:crossover}} $\leftrightarrow$ \texttt{Paper.crossover\_explicit}:
 \begingroup\scriptsize
@@ -55,23 +84,20 @@ theorem crossover_explicit {p q : ι → ℝ}
     passAt p k < passAt q k
 \end{verbatim}
 \endgroup
-(A3) is \texttt{hδ}; Lean needs no range on $\delta$, since $\delta\in(0,1]$ is only used to
-read \eqref{eq:kstar}. \emph{Sketch:} uncovered targets contribute $0$ and covered ones at most
-$1$, so $n\,\passk{k}(p)\le|\{p>0\}|$ (\texttt{solved\_le\_covered}); each target covered by $q$
-contributes at least $1-(1-\delta)^k$ by monotonicity of $x\mapsto x^k$ on $[0,1-\delta]$
-(\texttt{covered\_mul\_le\_solved}); \texttt{hk} closes the gap.
-
-\paragraph{\Cref{prop:limit}} $\leftrightarrow$ \texttt{Paper.tendsto\_passAt} (the limit) and
-\texttt{Paper.solved\_le\_covered} (the bound, before division by $n$):
+(A3) is \texttt{hδ}; Lean needs no sign on $\delta$. \emph{Sketch:} \texttt{solved\_le\_covered}
+bounds $p$'s expected count by its covered count; \texttt{covered\_mul\_le\_solved} bounds $q$'s
+from below by monotonicity of $x\mapsto x^k$ on $[0,1-\delta]$; \texttt{hk} closes the gap.
+The threshold \eqref{eq:kstar} is \texttt{Paper.kstar\_suffices}:
 \begingroup\scriptsize
 \begin{verbatim}
-theorem tendsto_passAt {p : ι → ℝ} (hp : Valid p) :
-    Tendsto (fun k => passAt p k) atTop
-      (𝓝 (coverage p))
+theorem kstar_suffices {cp cq δ : ℝ} (h : cp < cq)
+    (hp0 : 0 ≤ cp) (hδ0 : 0 < δ) (hδ1 : δ < 1) {k : ℕ}
+    (hk : Real.log (cq / (cq - cp))
+            / (-Real.log (1 - δ)) < k) :
+    cq * (1 - δ) ^ k < cq - cp
 \end{verbatim}
 \endgroup
-\emph{Sketch:} a finite sum of terms $1-(1-p_t)^k$, each tending to $1$ when $p_t>0$ and equal
-to $0$ otherwise.
+The right-hand inequality of \eqref{eq:kstar}, $-\log(1-\delta)\ge\delta$, is not part of it.
 
 \paragraph{\Cref{cor:eventually}} $\leftrightarrow$ \texttt{Paper.crossover\_eventually}:
 \begingroup\scriptsize
@@ -94,6 +120,7 @@ theorem crossover_cost_matched {p q : ι → ℝ}
       passAt p ⌊B / cp⌋₊ < passAt q ⌊B / cq⌋₊
 \end{verbatim}
 \endgroup
-``There is $B_0$ such that for every $B\ge B_0$'' is \texttt{∀ᶠ B in atTop} over $\R$.
-\emph{Sketch:} \cref{prop:limit} composed with $B\mapsto\lfloor B/c\rfloor_+$, which tends to
-$\infty$; two convergent sequences with distinct limits are eventually ordered.
+``There is $\beta_0$ such that for every $\beta\ge\beta_0$'' is \texttt{∀ᶠ B in atTop} over $\R$,
+and $\lfloor\cdot\rfloor_+$ is the floor to $\N$, equal to $\lfloor\cdot\rfloor$ for $\beta\ge0$.
+\emph{Sketch:} \cref{prop:limit} composed with $\beta\mapsto\lfloor \beta/c\rfloor_+$, which tends
+to $\infty$; two sequences with distinct limits are eventually ordered.

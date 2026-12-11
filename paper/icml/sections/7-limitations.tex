@@ -29,6 +29,19 @@ strata by proof length and by the presence of a near-duplicate training twin
 (\pending{FLT and Navier--Stokes \passk{32} figures}), and length caps exclude the longest targets,
 most of them in the FLT project.
 
+\emph{Sixth}, the two assemblers are sampled differently. The diffusion sampler uses a grammar
+mask, commits one position per step and excludes padding from its ranking; the autoregressive
+sampler has no grammar mask. Slot statements are truncated at $L_p=256$ tokens, so a presented
+statement may be incomplete while sufficiency holds for the full statement. Rows whose target or
+proof exceeds the length caps are refused, and \BASE is capped at $K=128$ slots, context slots
+being cut first.
+
+\emph{Seventh}, \cref{thm:sufficiency} is certified for an abstract type theory in which (A0) and
+(A1) are fields. That Lean's kernel satisfies them is the modelling step; the gate's per-row
+check is its empirical counterpart, and \meas{30}{RESULTS.md} rows could not be judged by it.
+The Lean development is pinned at v4.31.0, while the libraries and verifier run at v4.34.0.
+
 \emph{Finally}, the autoregressive assembler leads at small and moderate budgets
-(\cref{fig:crossover}); the diffusion assembler is preferable only at budgets beyond the
-crossover. \pending{Complete once the results land.}
+(\cref{fig:crossover}), and the diffusion assembler is preferable only beyond the crossover.
+The ranking theorems speak of true coverage; every curve in \cref{fig:crossover} uses estimates.
+\pending{Complete once the results land, including any baseline row the assemblers do not beat.}

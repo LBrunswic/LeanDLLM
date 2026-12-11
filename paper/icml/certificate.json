@@ -1,0 +1,86 @@
+{
+  "certified_at": "2026-12-11T15:38:52+00:00",
+  "commit": "efc9d8d1b9b0c1344e58f8e4bc8c9e0878cf6e01",
+  "dirty": false,
+  "toolchain": "leanprover/lean4:v4.31.0",
+  "mathlib_rev": "fabf563a7c95a166b8d7b6efca11c8b4dc9d911f",
+  "allowed_axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+  ],
+  "theorems": [
+    {
+      "label": "thm:sufficiency",
+      "decl": "Paper.view_sufficient",
+      "role": "anchor",
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "file": "Paper/Sufficiency.lean",
+      "file_sha256": "c2050a99fc144a24fb6ded3b51a5803163e48056b660179fb84c43e44d757c3d"
+    },
+    {
+      "label": "thm:crossover",
+      "decl": "Paper.crossover_explicit",
+      "role": "anchor",
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "file": "Paper/Crossover.lean",
+      "file_sha256": "68da00448959f7a1de4b069597b560a5db64e463dfa9b5e9ee9409cb7021e125"
+    },
+    {
+      "label": "prop:full",
+      "decl": "Paper.view_sufficient_full",
+      "role": "supporting",
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "file": "Paper/Sufficiency.lean",
+      "file_sha256": "c2050a99fc144a24fb6ded3b51a5803163e48056b660179fb84c43e44d757c3d"
+    },
+    {
+      "label": "prop:limit",
+      "decl": "Paper.tendsto_passAt",
+      "role": "supporting",
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "file": "Paper/Crossover.lean",
+      "file_sha256": "68da00448959f7a1de4b069597b560a5db64e463dfa9b5e9ee9409cb7021e125"
+    },
+    {
+      "label": "cor:eventually",
+      "decl": "Paper.crossover_eventually",
+      "role": "supporting",
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "file": "Paper/Crossover.lean",
+      "file_sha256": "68da00448959f7a1de4b069597b560a5db64e463dfa9b5e9ee9409cb7021e125"
+    },
+    {
+      "label": "prop:costmatched",
+      "decl": "Paper.crossover_cost_matched",
+      "role": "supporting",
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "file": "Paper/Crossover.lean",
+      "file_sha256": "68da00448959f7a1de4b069597b560a5db64e463dfa9b5e9ee9409cb7021e125"
+    }
+  ]
+}

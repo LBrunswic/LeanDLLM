@@ -2,7 +2,7 @@
 \section{Method}\label{sec:method}
 
 The guiding idea of the method is that Lean's kernel already knows, for every theorem of a
-library, which statements its proof used; we turn this knowledge into supervision for assembly,
+library, which statements its proof used. We turn this knowledge into supervision for assembly,
 and we hide every name, so that the only way to cite a premise is to select it among those
 presented. The method has three parts: a database extracted from built libraries
 (\cref{sec:data}), assemblers trained on views of it (\cref{sec:models}), and a sampler coupled
@@ -32,10 +32,9 @@ fresh name; and, for every row, each premise is replaced by a fresh axiom of the
 the kernel must still accept the gold proof. Premises the proof must see through are retried
 transparent and recorded. The gate passed \meas{981{,}796}{RESULTS.md} rows, with
 \meas{30}{RESULTS.md} that it could not judge and none refused; this is exactly the hypothesis of
-\cref{thm:sufficiency} for every row. A separate checker, whose Rust decision procedures are
-extracted to Lean and proved to return \textsc{pass} exactly when their database invariant holds,
-audits the accounting, closure of the reference graph, the declared ambient list and the view
-invariants below.
+\cref{thm:sufficiency} for every row. A separate checker audits the accounting, the closure of the reference graph, the declared
+ambient list and the view invariants below (its Rust decision procedures are extracted to Lean and
+proved to return \textsc{pass} exactly when their invariant holds).
 
 \paragraph{No names, only references.} The database stores, beside each kernel term, the source
 text of the statement and of the gold proof, with every occurrence of a constant resolved by
@@ -46,7 +45,8 @@ tokens: a \emph{pointer} to slot $j$ (proofs only), an \emph{index token} $\eta_
 only), a \emph{core token} for an ambient constant, or $\langle\mathrm{self}\rangle$ for the target.
 Bound variables are renamed canonically in order of first binding ($x_0, x_1,\dots$,
 $h_0, h_1,\dots$). The tokenizer is a \meas{2{,}560}{CARD.json}-token BPE over Lean's own lexical
-classes, fit with names removed, so a constant has no surface form the model could memorise.
+classes, fit with names removed, so a constant has no surface form the model could memorise;
+$\langle\mathrm{self}\rangle$ and the special tokens are among its 2{,}560 entries.
 
 \paragraph{A view: one training instance.} A training set is a \emph{view} of the database,
 assembled afresh at every load. For a row with gold proof $\pi^\star$, let $W$ be the constants
@@ -68,22 +68,26 @@ Each slot shows its own index token, its own statement and, for a definition, it
 and constructors, up to $L_p=256$ tokens; a pointer in the proof and the slot's leading index
 token denote the same constant. Step~4 is what makes the instance an assembly problem: a pointer
 ``slot $j$'' carries no fixed meaning across loads, so a correct citation requires reading the
-slot. Items~2 and~3 add only theorems or transparent definitions that $\pi^\star$ never cites,
-which is the hypothesis under which \cref{thm:sufficiency} transports sufficiency from $W$ to the
-whole \BASE.
+slot. Items~2 and~3 add declarations that $\pi^\star$ never cites: theorems, which are inert
+under (A1), and definitions, which are shown with their bodies. This is the hypothesis under which
+\cref{thm:sufficiency} transports sufficiency from $W$ to the whole \BASE, with $D$ the added
+definitions. In \cref{ex:run}, $W$ is one slot, the view adds eight confounders and a context slot
+for the order on $\mathbb R$, and \texttt{Real} appears in every statement as the same index token
+$\eta_{\sigma(\texttt{Real})}$, whatever $\sigma$ the load drew.
 
-\paragraph{Held-out targets.} The evaluation split holds out whole modules: for the
-Navier--Stokes/Euler project and for \texttt{Init} and \texttt{Std}, test targets are taken module
-by module, and every statement that is $\alpha$-equivalent to a test statement is test or held,
-never train. A further \emph{held} side, never evaluated, removes every row whose proof cites a
-held-out premise. The resulting view has \meas{529{,}986}{v6b} trainable rows and
-\meas{4{,}098}{v6b} evaluated targets in five slices. Instances run up to $L_t=1024$ target tokens,
+\paragraph{Held-out targets.} The evaluation split has five slices. Mathlib keeps a fixed test
+set of \meas{961}{v6b} targets and the FLT project \meas{38}{v6b} held-out families. For the
+Navier--Stokes/Euler project and for \texttt{Init} and \texttt{Std}, test targets are taken by whole
+module. Every statement that is $\alpha$-equivalent to a test statement is test or held, never
+train. A further \emph{held} side, never evaluated, removes every row whose proof cites a held-out
+premise. The view has \meas{529{,}986}{v6b} trainable rows and \meas{4{,}098}{v6b} evaluated
+targets. Instances run up to $L_t=1024$ target tokens,
 $L_y=512$ proof tokens and $K=128$ slots.
 
 \subsection{Two assemblers with one trunk}\label{sec:models}
 
 \paragraph{Set encoder.} One weight-shared Transformer encodes the target and each slot
-\emph{separately}: slots are folded into the batch, $(B,K,L_p)\to(B\cdot K,L_p)$, so no operation
+\emph{separately}: slots are folded into the batch, $(b,K,L_p)\to(b\cdot K,L_p)$, so no operation
 can see slot order and the encoder is permutation-invariant over \BASE by construction
 \citep{zaheer2017deepsets}. A slot is summarised by the mean of its own statement's states; every
 index token elsewhere that denotes the same constant receives that summary, which links a mention
@@ -97,16 +101,17 @@ initialisation so that pointers receive their exchangeable share of the mass. Th
 \meas{47.7M}{ckpt meta} parameters (width 512, 8 heads, 2 encoder and 9 decoder layers).
 
 \paragraph{Masked diffusion.} The diffusion assembler is trained as a masked diffusion language
-model \citep{sahoo2024mdlm,shi2024md4}: a time $t\sim\mathcal U(0,1)$ per example masks each
-proof position with probability $t$, and the loss is the $1/t$-weighted cross-entropy on masked
-positions, an upper bound on the negative log-likelihood. Pointer labels are ordinary classes of
+model \citep{sahoo2024mdlm,shi2024md4}. A time $t\sim\mathcal U(0,1)$ per example masks each proof
+position with probability $t$. The loss is the $1/t$-weighted cross-entropy on masked positions,
+an upper bound on the negative log-likelihood. Pointer labels are ordinary classes of
 the joint softmax. The decoder sees the whole canvas bidirectionally and receives no time input.
 
-\paragraph{Autoregression.} The autoregressive assembler is the same network with a causal mask on
-the decoder's self-attention, the only architectural difference, so the two have exactly the same
-parameters; it is trained by teacher forcing on the proof and its end token. Both are trained with
-AdamW and a warmup--stable--decay schedule, at batch 64, for 30 or 90 passes over the training
-view, at $\approx$\pending{1}\,s per step on one RTX~4090 or 5080.
+\paragraph{Autoregression.} The autoregressive assembler is the same network with a causal mask
+on the decoder's self-attention. This is the only architectural difference, so the two have
+exactly the same parameters. It is trained by teacher forcing on the proof and its end token. Both
+assemblers are trained with AdamW and a warmup--stable--decay schedule, at batch 64, on the same
+schedule of 30 passes over the view (90 for the long reads), at about
+\meas{1}{ckpt metas}\,s per step on one RTX~4090 or 5080.
 
 \subsection{Sampling and verification}\label{sec:verify}
 

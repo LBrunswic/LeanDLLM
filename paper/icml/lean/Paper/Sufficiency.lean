@@ -91,4 +91,63 @@ theorem view_sufficient_full (T : TT) (E : T.Env) (τ : T.Expr) (refs B keep : L
     ∃ π, T.checks E π τ ∧ ∀ c ∈ T.refs π, c ∈ B ∨ A c :=
   sufficient_full (view_sufficient T E τ refs B keep A hcert hcover hkeep hextra hsafe)
 
+
+/-- **Sufficiency survives the view, definitions included.** Every presented constant outside the
+certified set `refs` is either a theorem (opaque-safe) or listed in `D` and kept transparent. Then
+the target is sufficient over the presented BASE, keeping `keep ++ D`. Confounders and context
+slots that are definitions are covered by keeping them real. -/
+theorem view_sufficient_transparent (T : TT) (E : T.Env) (τ : T.Expr)
+    (refs B keep D : List T.Const) (A : T.Const → Prop)
+    (hcert : Sufficient T E τ refs keep A)
+    (hcover : ∀ c ∈ refs, c ∈ B)
+    (hkeep : ∀ c ∈ keep, c ∈ refs)
+    (hD : ∀ c ∈ D, c ∉ refs)
+    (hextra : ∀ c ∈ B, c ∉ refs → ¬ A c)
+    (hsafe : ∀ c ∈ B, c ∉ refs → c ∉ D → T.opaqueSafe c) :
+    Sufficient T E τ B (keep ++ D) A := by
+  obtain ⟨π, hc, hr⟩ := hcert
+  have hunused : ∀ c, (c ∈ B ∧ c ∉ refs ∧ c ∉ D) → c ∉ T.refs π ∧ T.opaqueSafe c := by
+    intro c ⟨hb, hn, hd⟩
+    refine ⟨fun hcπ => ?_, hsafe c hb hn hd⟩
+    rcases hr c hcπ with h | h
+    · exact hn h
+    · exact hextra c hb hn h
+  have h := T.axiomatize_unused (Q := fun c => c ∈ B ∧ c ∉ refs ∧ c ∉ D) hunused hc
+  have hP : (fun c => (c ∈ refs ∧ c ∉ keep) ∨ (c ∈ B ∧ c ∉ refs ∧ c ∉ D)) =
+      (fun c => c ∈ B ∧ c ∉ keep ++ D) := by
+    funext c
+    apply propext
+    constructor
+    · rintro (⟨hp, hk⟩ | ⟨hb, hp, hd⟩)
+      · refine ⟨hcover c hp, ?_⟩
+        rw [List.mem_append]
+        rintro (h' | h')
+        · exact hk h'
+        · exact hD c h' hp
+      · refine ⟨hb, ?_⟩
+        rw [List.mem_append]
+        rintro (h' | h')
+        · exact hp (hkeep c h')
+        · exact hd h'
+    · rintro ⟨hb, hk⟩
+      rw [List.mem_append, not_or] at hk
+      by_cases hp : c ∈ refs
+      · exact Or.inl ⟨hp, hk.1⟩
+      · exact Or.inr ⟨hb, hp, hk.2⟩
+  rw [hP] at h
+  exact ⟨π, h, fun c hc' => (hr c hc').imp_left (hcover c)⟩
+
+/-- Full-environment form of `view_sufficient_transparent`. -/
+theorem view_sufficient_transparent_full (T : TT) (E : T.Env) (τ : T.Expr)
+    (refs B keep D : List T.Const) (A : T.Const → Prop)
+    (hcert : Sufficient T E τ refs keep A)
+    (hcover : ∀ c ∈ refs, c ∈ B)
+    (hkeep : ∀ c ∈ keep, c ∈ refs)
+    (hD : ∀ c ∈ D, c ∉ refs)
+    (hextra : ∀ c ∈ B, c ∉ refs → ¬ A c)
+    (hsafe : ∀ c ∈ B, c ∉ refs → c ∉ D → T.opaqueSafe c) :
+    ∃ π, T.checks E π τ ∧ ∀ c ∈ T.refs π, c ∈ B ∨ A c :=
+  sufficient_full
+    (view_sufficient_transparent T E τ refs B keep D A hcert hcover hkeep hD hextra hsafe)
+
 end Paper

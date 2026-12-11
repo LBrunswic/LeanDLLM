@@ -2,108 +2,97 @@
 \section{Theory}\label{sec:theory}
 
 The theory carries two guarantees, one for each end of the pipeline. The first says that every
-training and evaluation instance is solvable by assembly, however many confounders it carries;
-the second says how to rank cheap samplers when they are drawn many times. Both are certified in
-Lean (\cref{app:lean}).
+instance the view builds is solvable by assembly, with any number of confounders. The second says
+how to rank cheap samplers when they are drawn many times. Both are certified in Lean
+(\cref{app:lean}).
 
 \subsection{Sufficiency by construction}\label{sec:thy-suff}
 
 % MOVE (framing): what we want and why.
 The task of \cref{sec:setting} promises that a proof from \BASE exists. The sufficiency gate of
-\cref{sec:data} checks it for the gold dependency set $W$ only, once per row; \BASE is
-assembled afresh at every load, with confounders and context slots the gate never saw. We want the
-promise to hold for every \BASE the view can produce, without re-running the kernel. We state the
-result for an abstract type theory, i.e.\ any checker with a relation \emph{$\pi$ proves $\tau$ in
-environment $E$}, a citation map $\mathrm{refs}$, and an operation that replaces chosen constants by
-axioms of their type; Lean's kernel is one instance. The one property we need is:
-
-\textbf{(A1) Opaque confounders.} Replacing by an axiom a theorem that a proof does not cite
-leaves the proof valid.
-
-(A1) is proof irrelevance at the level of environments: a theorem's proof is never unfolded by
-the kernel unless cited. It is exactly why the view adds theorems freely and keeps definitions
-transparent.
+\cref{sec:data} checks it once per row, for the gold dependency set $W$, while \BASE is assembled
+afresh at every load, with confounders and context slots the gate never saw. We want the promise
+to hold for every premise set the view can produce, without re-running the kernel. Under (A0) and
+(A1), as we now show, a theorem may be added freely and a definition may be added transparent
+(Lean: \texttt{Paper.view\_sufficient\_transparent}; proof idea below).
 
 \begin{theorem}[Confounders never break sufficiency]\label{thm:sufficiency}
-Assume (A1). Let $\tau$ be sufficient over $W$, keeping a set $T\subseteq W$ transparent, and let
-$B \supseteq W$ be such that every $c \in B\setminus W$ is a theorem and not ambient. Then $\tau$
-is sufficient over $B$; in particular, some proof of $\tau$ checks in the full library and cites
-only $B\cup\ambient$.
-\leancert{Paper.view\_sufficient}
+Assume (A1). Let $\tau$ be sufficient over $W$, keeping $U\subseteq W$. Let $B\supseteq W$ and
+$D\subseteq B\setminus W$ be such that every $c\in B\setminus W$ is not ambient, and is a theorem
+unless $c\in D$. Then $\tau$ is sufficient over $B$, keeping $U\cup D$.
+\leancert{Paper.view\_sufficient\_transparent}
 \end{theorem}
 
 We can interpret \cref{thm:sufficiency} as follows: certifying a row once, over its own
-dependencies, certifies every instance built from it, whatever confounders a load draws and in
-whatever order. In particular, a model that fails on an instance has not been handed an
-impossible problem; the failure is the model's. The two side conditions are the reason for the
-two choices of \cref{sec:data}: confounders are true \emph{theorems}, never mutated statements,
-and definitions whose bodies a proof unfolds stay transparent. The theorem generalises the
-gate's per-row certificate to a family of instances, which is what a randomised view requires.
+dependencies, certifies every premise set built from it by adding true theorems and transparent
+definitions, whatever they are and in whatever order they are presented. In particular, every
+instance of the view is solvable from the statements of its premise slots: a confounder or
+context slot that is a definition goes in $D$, and the gold proof's own transparent set stays in
+$U$. A failure is therefore the model's. The two side conditions are the two choices of
+\cref{sec:data}: confounders are true declarations, never mutated statements, and a definition is
+shown with its body available. In the running example, once the gate has accepted
+$W=\{\texttt{lt\_of\_le\_of\_lt}\}$, every load of \cref{ex:run} is certified, whichever eight
+confounders it draws.
 
 The key idea of the proof is that the gold proof $\pi^\star$ still works. It cites nothing in
-$B\setminus W$, so by (A1) axiomatising $B\setminus W$ on top of $W\setminus T$ leaves it valid,
-and its citations lie in $W\cup\ambient\subseteq B\cup\ambient$. Passing from the axiomatised
-environment to the full one only adds information (\cref{prop:full}).
+$B\setminus W$, so by (A1) axiomatising the theorems of $B\setminus W$ on top of $W\setminus U$
+leaves it valid. The two axiomatised sets together are exactly $B\setminus(U\cup D)$, and the
+citations of $\pi^\star$ lie in $W\cup\ambient\subseteq B\cup\ambient$. Passing from the axiomatised
+environment back to the library is (A0):
 
 \begin{proposition}[From certificate to proof]\label{prop:full}
-Under the hypotheses of \cref{thm:sufficiency}, some proof of $\tau$ checks in the full library
-environment and cites only $B\cup\ambient$.
-\leancert{Paper.view\_sufficient\_full}
+Assume (A0), (A1) and the hypotheses of \cref{thm:sufficiency}. Then some proof of $\tau$ checks in
+the library environment the certificate was issued against, and cites only $B\cup\ambient$.
+\leancert{Paper.view\_sufficient\_transparent\_full}
 \end{proposition}
+
+The gate of \cref{sec:data} supplies the hypothesis of \cref{thm:sufficiency} for
+\meas{981{,}796}{RESULTS.md} rows; \cref{sec:exp-ablation} shows that the assembler uses what it
+supplies.
 
 \subsection{Ranking cheap samplers}\label{sec:thy-rank}
 
-% MOVE (guiding idea; STORY 5): pass@k at large k is decided by coverage, not by per-draw accuracy.
-The guiding idea of this section is that a cheap sampler is used at large $k$, and at large $k$ the
-quantity that ranks samplers is \emph{coverage}, i.e.\ the set of targets a sampler proves with
-positive probability, rather than its per-draw accuracy. Our goal is to make this precise enough
-to decide two practical questions: when a model with the lower \passk{1} overtakes one with the
-higher, and how a 48M model drawn thousands of times should be compared with a single call to a
-frontier model. 
+% MOVE (guiding idea): pass@k at large k is decided by coverage, not by per-draw accuracy.
+The guiding idea of this subsection is that a cheap sampler is used at large $k$, and at large $k$
+the quantity that ranks samplers is \emph{coverage}, the set of targets a sampler proves with
+positive probability, rather than its per-draw accuracy. Our goal is to decide two practical
+questions. When does a model with the lower \passk{1} overtake one with the higher? And how should
+a 48M model drawn thousands of times be compared with one call to a frontier model?
 
 % MOVE (setting of the analysis; simplest case first).
 \paragraph{Samplers and pass@k.}
-Let $T$ be a finite set of targets, $|T| = n \ge 1$. We call a \emph{sampler} any map
-$p : T \to [0,1]$, where $p_t$ is the probability that one draw proves target $t$ (that is,
-Lean accepts the emitted proof). We assume:
-
-\textbf{(A2) Independent draws.} Conditionally on the target, the $k$ draws are independent and
-each succeeds with probability $p_t$.
-
-Under (A2), $k$ draws prove $t$ with probability $1-(1-p_t)^k$, and we write
+Let $\mathcal T$ be a finite set of targets, $|\mathcal T| = n \ge 1$. A \emph{sampler} is a map
+$p : \mathcal T \to [0,1]$, where $p_t$ is the probability that one draw proves target $t$, i.e.\
+that Lean accepts the emitted proof. Under (A2), $k$ draws prove $t$ with probability
+$1-(1-p_t)^k$, and we write
 \begin{equation}\label{eq:passk}
 \begin{gathered}
-  \passk{k}(p) = \frac1n\sum_{t\in T}\bigl(1-(1-p_t)^k\bigr),\\
-  \cov(p) = \tfrac1n\,\bigl|\{t\in T : p_t>0\}\bigr|.
+  \passk{k}(p) = \frac1n\sum_{t\in\mathcal T}\bigl(1-(1-p_t)^k\bigr),\\
+  \cov(p) = \tfrac1n\,\bigl|\{t\in\mathcal T : p_t>0\}\bigr|.
 \end{gathered}
 \end{equation}
 \passk{k} is the quantity the unbiased estimator of \citet{chen2021codex} targets, and $\cov(p)$
-is the fraction of targets that some number of draws eventually reaches. The simplest case shows
-the mechanism. With one target and $p_t = 0.5$, a sampler reaches \passk{8} $= 0.996$; with
-$p_t = 0$, it stays at $0$ for every $k$. Per-draw accuracy is compounded away by repetition,
-and only the zero set survives.
+is the fraction of targets that enough draws eventually reach. The simplest case shows the
+mechanism. With one target and $p_t = 0.5$, a sampler reaches \passk{8} $= 0.996$; with
+$p_t = 0$, it stays at $0$ for every $k$. Repetition compounds per-draw accuracy away, and only
+the zero set survives.
 
 \begin{proposition}[pass@k converges to coverage]\label{prop:limit}
 Assume (A2). For every sampler $p$, $\passk{k}(p) \to \cov(p)$ as $k\to\infty$, and
 $\passk{k}(p) \le \cov(p)$ for every $k$.
-\leancert{Paper.tendsto\_passAt}
+\leancert{Paper.tendsto\_passAt, Paper.passAt\_le\_coverage}
 \end{proposition}
 
-% MOVE (framing paragraph before Theorem 1): what we want and why; announce where the proof is.
-Proposition~\ref{prop:limit} says where each curve ends; it gives no control on \emph{when} one
-curve passes another. A practitioner choosing a draw budget needs that threshold explicitly, as
-a function of quantities that can be estimated from draws. We therefore name the one quantity
-that controls the speed of convergence:
-
-\textbf{(A3) Floor on covered targets.} There is $\delta \in (0,1]$ such that $q_t \ge \delta$
-for every target $t$ with $q_t > 0$.
-
-(A3) always holds on a finite target set, with $\delta = \min\{q_t : q_t > 0\}$; naming it is
-what makes the threshold explicit. As we now show, the coverage gap and $\delta$ alone fix the
-crossover point (Lean: \texttt{Paper.crossover\_explicit}; proof idea below).
+% MOVE (framing paragraph before Theorem 2).
+\Cref{prop:limit} says where each curve ends; it gives no control on \emph{when} one curve passes
+another. A practitioner choosing a draw budget needs that threshold explicitly, as a function of
+quantities estimable from draws. Assumption (A3) names the one quantity that controls the speed
+of convergence. As we now show, the coverage gap and the floor $\delta$ alone fix a crossover
+point (Lean: \texttt{Paper.crossover\_explicit}; proof idea below).
 
 \begin{theorem}[Coverage decides the large-budget ranking]\label{thm:crossover}
-Let $p, q : T \to [0,1]$ be samplers. Assume (A2) and (A3) for $q$. Then for every $k\in\N$ with
+Let $p, q : \mathcal T \to [0,1]$ be samplers. Assume (A2), and (A3) for $q$ with floor $\delta$.
+Then for every $k\in\N$ with
 \begin{equation}\label{eq:threshold}
   \cov(q)\,(1-\delta)^k \;<\; \cov(q) - \cov(p),
 \end{equation}
@@ -111,62 +100,62 @@ we have $\passk{k}(q) > \passk{k}(p)$.
 \leancert{Paper.crossover\_explicit}
 \end{theorem}
 
-% MOVE (commentary block: interpretation, special case, why the constants, relation to previous work).
-We can interpret \cref{thm:crossover} as follows: once $k$ is large enough that $q$ has almost
-surely visited every target it can reach, $p$ cannot make up the difference, because $p$ is
+% MOVE (commentary block).
+We can interpret \cref{thm:crossover} as follows: once $k$ is large enough that $q$ has, with high
+probability, visited every target it can reach, $p$ cannot make up the difference, because $p$ is
 capped by its own coverage. Nothing in the statement involves \passk{1}: a sampler may be far
 behind at $k=1$ and still win at every $k$ past the threshold. In particular, whenever
-$\cov(q) > \cov(p)$, the condition \eqref{eq:threshold} holds for all
+$\cov(q) > \cov(p)$ and $0<\delta<1$, condition \eqref{eq:threshold} holds for all
 \begin{equation}\label{eq:kstar}
 \begin{aligned}
   k \;>\; k^\star &= \frac{\log\bigl(\cov(q)/(\cov(q)-\cov(p))\bigr)}{-\log(1-\delta)}\\
-  &\le \frac1\delta\,\log\frac{\cov(q)}{\cov(q)-\cov(p)},
+  &\le \frac1\delta\,\log\frac{\cov(q)}{\cov(q)-\cov(p)}
 \end{aligned}
 \end{equation}
-so the crossover arrives after a number of draws inverse in the floor $\delta$ and logarithmic in
-the relative coverage gap. The two constants play distinct roles: the coverage gap decides
-\emph{whether} $q$ wins at large $k$, and $\delta$ decides \emph{how soon}. For a masked
-diffusion sampler, whose draws differ in the order in which positions are committed, coverage is
-the natural measure of diversity; the theorem converts it into a prediction about \passk{k}
-curves. This complements the use of \passk{k} as an estimand \citep{chen2021codex}: we compare two
-samplers through the endpoint and the speed of their \passk{k} curves.
+\leancert{Paper.kstar\_suffices}\\
+(the right-hand inequality is $-\log(1-\delta)\ge\delta$). The crossover therefore arrives within
+a number of draws inverse in the floor $\delta$ and logarithmic in the relative coverage gap. The
+two constants play distinct roles: the coverage gap decides \emph{whether} $q$ wins at large $k$,
+and $\delta$ bounds \emph{how soon}. For a masked diffusion sampler, whose draws differ in the
+order in which positions are committed, coverage is the natural measure of diversity; the theorem
+converts it into a prediction about \passk{k} curves. This complements the use of \passk{k} as an
+estimand \citep{chen2021codex}: we compare two samplers through the endpoint and the speed of
+their curves.
 
 % MOVE (proof idea).
 The key idea is a sandwich. Uncovered targets contribute $0$ to $\passk{k}(p)$ and the others at
 most $1$, so $\passk{k}(p) \le \cov(p)$. By (A3), each target covered by $q$ contributes at least
 $1-(1-\delta)^k$, so $\passk{k}(q) \ge \cov(q)\,(1-(1-\delta)^k)$. Condition
-\eqref{eq:threshold} is exactly the statement that the lower bound exceeds the upper one.
-
-% MOVE (framing before Theorem 2): the cost question.
-\paragraph{Matching cost rather than draws.}
-Comparing samplers at equal $k$ is natural for two models of equal price. It is the wrong frame
-for a 48M assembler against a frontier model, whose single call costs as much as thousands of
-assembler draws. At budget $B$, a sampler whose draws cost $c>0$ receives $\lfloor B/c\rfloor$
-draws, and the comparison of interest is
-$\passk{\lfloor B/c_p\rfloor}(p)$ against $\passk{\lfloor B/c_q\rfloor}(q)$.
-
-\begin{proposition}[At matched cost, coverage wins whatever the price ratio]\label{prop:costmatched}
-Let $p, q : T\to[0,1]$ be samplers whose draws cost $c_p>0$ and $c_q>0$. Assume (A2) and
-$\cov(p) < \cov(q)$. Then there is $B_0$ such that for every budget $B \ge B_0$,
-\[
-  \passk{\lfloor B/c_p\rfloor}(p) \;<\; \passk{\lfloor B/c_q\rfloor}(q).
-\]
-\leancert{Paper.crossover\_cost\_matched}
-\end{proposition}
-
-We can interpret \cref{prop:costmatched} as follows: price ratios move the crossover, never its
-existence. In particular, comparing an assembler with a frontier model at one call each answers a
-question nobody asks; at the budget of one frontier call the assembler draws $c_q/c_p$ times,
-which is $\approx$\pending{3{,}000} for Claude Opus~5.5 against our diffusion assembler
-(\cref{sec:exp-cost}). With equal costs, \cref{prop:costmatched} reduces to the eventual form of
-\cref{thm:crossover} (\cref{cor:eventually}).
+\eqref{eq:threshold} says exactly that the lower bound exceeds the upper one.
+\Cref{sec:exp-crossover} checks the prediction on our two model families, with coverage and
+$\delta$ estimated from draws.
 
 \begin{corollary}[Eventual crossover]\label{cor:eventually}
 Assume (A2) and $\cov(p)<\cov(q)$. Then $\passk{k}(q) > \passk{k}(p)$ for all sufficiently large $k$.
 \leancert{Paper.crossover\_eventually}
 \end{corollary}
 
-The proof of \cref{prop:costmatched} composes \cref{prop:limit} with the floors
-$B\mapsto\lfloor B/c\rfloor$, which tend to infinity with $B$; strict separation of the two limits
-then holds on a neighbourhood of infinity. \Cref{sec:exp-crossover} checks the prediction of
-\cref{thm:crossover} on our two model families, with coverage and $\delta$ estimated from draws.
+% MOVE (framing for the cost proposition).
+\paragraph{Matching cost rather than draws.}
+Comparing samplers at equal $k$ is natural for two models of equal price. A 48M assembler and a
+frontier model are not: one frontier call costs as much as thousands of assembler draws. At
+budget $\beta\ge 0$, a sampler whose draws cost $c>0$ receives $\lfloor \beta/c\rfloor$ draws, and
+the comparison of interest is $\passk{\lfloor\beta/c_p\rfloor}(p)$ against
+$\passk{\lfloor\beta/c_q\rfloor}(q)$.
+
+\begin{proposition}[At matched cost, coverage wins whatever the price ratio]\label{prop:costmatched}
+Let $p, q : \mathcal T\to[0,1]$ be samplers whose draws cost $c_p>0$ and $c_q>0$. Assume (A2) and
+$\cov(p) < \cov(q)$. Then there is $\beta_0$ such that for every budget $\beta \ge \beta_0$,
+\[
+  \passk{\lfloor \beta/c_p\rfloor}(p) \;<\; \passk{\lfloor \beta/c_q\rfloor}(q).
+\]
+\leancert{Paper.crossover\_cost\_matched}
+\end{proposition}
+
+We can interpret \cref{prop:costmatched} as follows: price ratios move the crossover, never its
+existence. At the budget of one frontier call the assembler draws $c_q/c_p$ times, which is
+\der{$\approx 3{,}000$} for Claude Opus~5.5 against our diffusion assembler (\cref{sec:exp-cost});
+the comparison of interest is therefore one call against \passk{3000}. The proof composes
+\cref{prop:limit} with the floors $\beta\mapsto\lfloor \beta/c\rfloor$, which tend to infinity;
+two sequences with distinct limits are eventually strictly ordered. \Cref{cor:eventually} follows
+from \cref{prop:limit} in the same way.

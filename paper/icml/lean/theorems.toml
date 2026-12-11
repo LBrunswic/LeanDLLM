@@ -1,7 +1,7 @@
 # Every theorem the paper states, bound to the Lean declaration that proves it.
 [[theorem]]
 label = "thm:sufficiency"
-decl  = "Paper.view_sufficient"
+decl  = "Paper.view_sufficient_transparent"
 role  = "anchor"
 
 [[theorem]]
@@ -11,7 +11,7 @@ role  = "anchor"
 
 [[theorem]]
 label = "prop:full"
-decl  = "Paper.view_sufficient_full"
+decl  = "Paper.view_sufficient_transparent_full"
 role  = "supporting"
 
 [[theorem]]
@@ -27,4 +27,14 @@ role  = "supporting"
 [[theorem]]
 label = "prop:costmatched"
 decl  = "Paper.crossover_cost_matched"
+role  = "supporting"
+
+[[theorem]]
+label = "prop:limit:bound"
+decl  = "Paper.passAt_le_coverage"
+role  = "supporting"
+
+[[theorem]]
+label = "eq:kstar"
+decl  = "Paper.kstar_suffices"
 role  = "supporting"

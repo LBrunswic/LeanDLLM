@@ -2,12 +2,12 @@
 \section{Setting: proof assembly}\label{sec:setting}
 
 % MOVE: what the section fixes; conventions once.
-In this section we fix the task the assembler solves and the guarantee each training instance
-carries. Throughout, a \emph{library} \lib is a built Lean environment: a set of constants
-(theorems, definitions, inductive types, \dots), each with a kernel type and, for a theorem, a
-kernel proof term. For a term $\pi$ we write $\mathrm{refs}(\pi)$ for the constants it cites. A
-\emph{target} $\tau$ is the statement of a theorem of \lib, and its \emph{gold proof} is the
-source proof that produced its kernel term.
+In this section we fix the task the assembler solves, the guarantee each instance carries, and the
+assumptions the theory uses. Throughout, a \emph{library} \lib is a built Lean environment: a set
+of constants (theorems, definitions, inductive types, \dots), each with a kernel type and, for a
+theorem, a kernel proof term. For a term $\pi$ we write $\mathrm{refs}(\pi)$ for the constants it
+cites. A \emph{target} $\tau$ is the statement of a theorem of \lib, and its \emph{gold proof}
+$\pi^\star$ is the source proof that produced its kernel term.
 
 \paragraph{The ambient theory.} The \emph{ambient theory} \ambient is a fixed, explicitly listed
 set of constants every proof may use without being told: Lean's syntax (tactics, keywords,
@@ -16,27 +16,49 @@ notation) and \meas{500}{ambient.jsonl} constants of Lean's core prelude (\textt
 their constructors, and \emph{no theorem}. Every lemma a proof cites must therefore be presented
 to it.
 
-\paragraph{Sufficiency.} Let $B$ be a finite set of constants. We say $\tau$ is \emph{sufficient
-over $B$} if some proof $\pi$ of $\tau$ type-checks in the environment where every theorem of $B$
-is replaced by an axiom of the same type (its statement without its proof), and
-$\mathrm{refs}(\pi) \subseteq B \cup \ambient$. Replacing theorems by axioms is what makes the
-guarantee about \emph{statements}: the proof may use what each premise says, never how it was
-proved. A definition whose body the proof unfolds is kept transparent.
+\paragraph{Sufficiency.} Let $B$ be a finite set of constants and $U\subseteq B$ a set kept
+\emph{transparent}. We say $\tau$ is \emph{sufficient over $B$, keeping $U$}, if some proof $\pi$
+of $\tau$ type-checks in the environment where every constant of $B\setminus U$ is replaced by an
+axiom of the same type, i.e.\ its statement without its body. We also require
+$\mathrm{refs}(\pi) \subseteq B \cup \ambient$. Replacing premises by axioms makes the guarantee
+about \emph{statements}: the proof may use what each premise says, never how it was proved. $U$
+holds the definitions whose bodies the proof must unfold.
 
 \paragraph{The task.} An instance of \emph{proof assembly} is a pair $(\tau, \BASE)$ where \BASE
 is a finite set of library constants over which $\tau$ is sufficient, presented in random order.
 The assembler must output a proof $\pi$ that Lean accepts and that cites only \BASE, \ambient and
-$\tau$'s own binders. \BASE is meant to come from a search engine; to train and evaluate, we
-manufacture it from the gold proof and mix in \emph{confounders}: true library statements that the
+$\tau$'s own binders. \BASE is meant to come from a search engine. To train and evaluate, we
+manufacture it from the gold proof and add \emph{confounders}: true library declarations that the
 gold proof does not cite.
 
 % Running example.
 \begin{example}[running example]\label{ex:run}
 Take $\tau$: $\forall\, a\, b\, c : \mathbb{R},\ a \le b \to b < c \to a < c$, proved in mathlib
-by \texttt{fun a b c h₁ h₂ => lt\_of\_le\_of\_lt h₁ h₂}. Its cited premise is
-\texttt{lt\_of\_le\_of\_lt}, together with the definitions its statement mentions
-(\texttt{Real} and its order). A \BASE for it presents these, plus confounders such as \texttt{le\_trans} and
-\texttt{lt\_irrefl}, in random order, each as a slot showing its statement but never its name.
-The assembler must write \texttt{fun x₀ x₁ x₂ h₀ h₁ => }$\langle s_j\rangle$\texttt{ h₀ h₁}, where
-$\langle s_j\rangle$ points at the slot holding \texttt{lt\_of\_le\_of\_lt}.
+by \texttt{fun a b c h₁ h₂ => lt\_of\_le\_of\_lt h₁ h₂}. The only lemma its proof cites is
+\texttt{lt\_of\_le\_of\_lt}, so $W=\{\texttt{lt\_of\_le\_of\_lt}\}$. A \BASE for it presents this
+lemma beside confounders such as \texttt{le\_trans} and \texttt{lt\_irrefl}, in random order,
+each as a slot showing its statement but never its name. The assembler must write
+\texttt{fun x₀ x₁ x₂ h₀ h₁ => }$\langle s_j\rangle$\texttt{ h₀ h₁}, where $\langle s_j\rangle$
+points at the slot holding \texttt{lt\_of\_le\_of\_lt}.
 \end{example}
+
+\paragraph{Assumptions.} The theory of \cref{sec:theory} rests on four named assumptions. The
+first two are about the type checker, and hold for Lean's kernel; the last two are about sampling.
+
+\textbf{(A0) Axioms only remove information.} A proof that checks in an environment with some
+constants axiomatised also checks in the original environment.
+
+\textbf{(A1) Uncited theorems are inert.} If a proof checks with a set $P$ axiomatised, it still
+checks with $P\cup Q$ axiomatised, for any set $Q$ of theorems it does not cite.
+
+\textbf{(A2) Independent draws.} Conditionally on the target, the $k$ draws of a sampler are
+independent, and each proves target $t$ with the same probability $p_t$.
+
+\textbf{(A3) Floor on covered targets.} For a sampler $q$ there is $\delta>0$ with $q_t\ge\delta$
+whenever $q_t>0$.
+
+(A1) is proof irrelevance at the level of environments: Lean's kernel never unfolds the proof of a
+theorem, so the body of an uncited theorem is never consulted. A definition is not inert in this
+sense, because a cited constant may unfold through it; this is why definitions are kept
+transparent. (A3) always holds on a finite target set, with $\delta=\min\{q_t : q_t>0\}$ when $q$
+covers some target; naming it is what makes the crossover threshold explicit.

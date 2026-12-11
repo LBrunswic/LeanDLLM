@@ -9,12 +9,12 @@
   % offline: dataset construction
   \node[data] (lib) {Lean library\\\footnotesize mathlib, FLT, NS--Euler, core};
   \node[data, right=of lib] (bench) {\bench\\\footnotesize kernel terms $\to$ cited lemmas};
-  \node[data, right=of bench] (row) {training row\\\footnotesize $(\TARGET,\ \BASE,\ \pi^\star)$};
+  \node[data, right=of bench] (row) {training row\\\footnotesize $(\TARGET,\ \BASE,\ \text{gold proof})$};
   \draw[arr] (lib) -- (bench); \draw[arr] (bench) -- (row);
   % online: assembly
   \node[box, below=10mm of lib, text width=33mm, align=left] (inp)
-    {\TARGET:\ $a\le b \to b<c \to a<c$\\[2pt]
-     \BASE:\ \fbox{$s_1$}\,\fbox{$s_2$}\,\fbox{$s_3$}\,\fbox{$s_4$}\\[1pt]
+    {\TARGET:\ $\forall a\,b\,c:\mathbb R,$\\ \quad $a\le b \to b<c \to a<c$\\[2pt]
+     \BASE:\ \fbox{$s_1$}\,\fbox{$s_2$}\,\fbox{$s_3$}\,$\cdots$\,\fbox{$s_K$}\\[1pt]
      \footnotesize\textcolor{gray}{cited lemmas $\cup$ confounders, no names}};
   \node[model, right=6mm of inp] (asm) {assembler\\\footnotesize 48M, AR or diffusion};
   \node[box, right=6mm of asm, text width=27mm, align=left] (out)

@@ -116,6 +116,39 @@ theorem tendsto_passAt {p : ι → ℝ} (hp : Valid p) :
   have h1 : 1 - p i < 1 := by linarith
   simpa using (tendsto_pow_atTop_nhds_zero_of_lt_one h0 h1).const_sub (1 : ℝ)
 
+
+/-- `pass@k` never exceeds coverage. -/
+theorem passAt_le_coverage {p : ι → ℝ} (hp : Valid p) (k : ℕ) : passAt p k ≤ coverage p := by
+  unfold passAt coverage
+  exact div_le_div_of_nonneg_right (solved_le_covered hp k) (Nat.cast_nonneg _)
+
+/-- **The explicit threshold.** With `0 < δ < 1` and `coverage p < coverage q`, every
+`k > log (coverage q / (coverage q - coverage p)) / (-log (1 - δ))` satisfies the hypothesis of
+`crossover_explicit`. -/
+theorem kstar_suffices {cp cq δ : ℝ} (h : cp < cq) (hp0 : 0 ≤ cp) (hδ0 : 0 < δ) (hδ1 : δ < 1)
+    {k : ℕ} (hk : Real.log (cq / (cq - cp)) / (-Real.log (1 - δ)) < k) :
+    cq * (1 - δ) ^ k < cq - cp := by
+  have hq : 0 < cq := lt_of_le_of_lt hp0 h
+  have hg : 0 < cq - cp := by linarith
+  have hb0 : 0 < 1 - δ := by linarith
+  have hb1 : 1 - δ < 1 := by linarith
+  have hl : Real.log (1 - δ) < 0 := Real.log_neg hb0 hb1
+  have hnl : 0 < -Real.log (1 - δ) := by linarith
+  have h1 : Real.log (cq / (cq - cp)) < k * (-Real.log (1 - δ)) := by
+    rwa [div_lt_iff₀ hnl] at hk
+  -- log((1-δ)^k) = k log(1-δ) < -log(cq/(cq-cp)) = log((cq-cp)/cq)
+  have h2 : Real.log ((1 - δ) ^ k) < Real.log ((cq - cp) / cq) := by
+    rw [Real.log_pow, Real.log_div hg.ne' hq.ne', Real.log_div hq.ne' hg.ne'] at *
+    linarith
+  have h3 : (1 - δ) ^ k < (cq - cp) / cq :=
+    (Real.log_lt_log_iff (pow_pos hb0 k) (div_pos hg hq)).mp h2
+  calc cq * (1 - δ) ^ k < cq * ((cq - cp) / cq) := mul_lt_mul_of_pos_left h3 hq
+    _ = cq - cp := by field_simp
+
+/-- `coverage` is nonnegative. -/
+lemma coverage_nonneg (p : ι → ℝ) : 0 ≤ coverage p := by
+  unfold coverage; positivity
+
 /-- **Crossover criterion.** Of two valid samplers, the one with strictly larger coverage has
 strictly larger pass@k for all sufficiently large `k`, whatever their pass@1. -/
 theorem crossover_eventually {p q : ι → ℝ} (hp : Valid p) (hq : Valid q)

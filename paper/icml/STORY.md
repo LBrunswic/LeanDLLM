@@ -34,19 +34,22 @@ model (autoregressive or masked diffusion) emits a proof that points into BASE �
 Draws are cheap, so the model is used at large k.
 
 ## 5. The anchor theorems, in words
-- **Theorem 1 — explicit crossover** (`thm:crossover`, Lean `Paper.crossover_explicit`): if
-  sampler q proves strictly more targets with positive probability than p, and its per-draw
-  success on those targets is at least δ, then q beats p at pass@k for every k past an explicit
-  threshold — whatever their pass@1. Practitioner reading: coverage, not pass@1, ranks samplers
-  at large budget; diversity is coverage.
-- **Theorem 2 — cost-matched crossover** (`thm:costmatched`, Lean `Paper.crossover_cost_matched`):
-  at matched budget, the sampler with larger coverage wins for every large enough budget,
-  whatever the price ratio between one draw of each. This is the frame for comparing a 48M
-  model at pass@3000 with one frontier call.
+*(Revised 2026-12-11 while drafting: the dataset guarantee became anchor 1, the cost-matched
+crossover a supporting proposition.)*
+- **Theorem 1 — confounders never break sufficiency** (`thm:sufficiency`, Lean
+  `Paper.view_sufficient`, ported from scmd-bench's constitution): certifying a row once over its
+  own kernel dependencies certifies every instance built from it, whatever true-theorem confounders
+  and slot order a load draws. Practitioner reading: a failure is the model's, never an impossible
+  instance; the gate runs once per row, not once per load.
+- **Theorem 2 — coverage decides the large-budget ranking** (`thm:crossover`, Lean
+  `Paper.crossover_explicit`): if q proves strictly more targets with positive probability than p,
+  with per-draw success ≥ δ on those, q beats p at pass@k past an explicit threshold, whatever their
+  pass@1. Supporting: the same at matched cost, whatever the price ratio (`prop:costmatched`) —
+  the frame for comparing a 48M model at pass@3000 with one frontier call.
 
 ## 6. The headline result (figures pending)
 Both assemblers beat every cheap baseline (tactic floor, LeanHammer, open-weight provers) on
-held-out v6b targets. AR leads up to pass@256; diffusion overtakes beyond, as Theorem 1 predicts
+held-out v6b targets. AR leads up to pass@256; diffusion overtakes beyond, as Theorem 2 predicts
 from its larger coverage. At matched cost (≈ 3,000 draws per Opus 5.5 call) the comparison to the
 frontier model is made at pass@3000.
 
