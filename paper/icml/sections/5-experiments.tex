@@ -6,8 +6,8 @@ mathlib targets, \meas{702}{v6b} from the FLT project, \meas{267}{v6b} from the 
 project, and \meas{1{,}011}{v6b} and \meas{1{,}157}{v6b} from \texttt{Init} and \texttt{Std}. A proof counts
 only if Lean accepts it, closed, with no \texttt{sorry}, standard axioms only, and citing only
 \BASE and the ambient theory (\cref{sec:verify}). \passk{k} is the unbiased estimator of
-\citet{chen2021codex} over $n=\pending{160}$ draws per target, or over $n\ge k$ on the subsets
-used for large $k$.
+\citet{chen2021codex} over $n=\meas{160}{s50 eval.s50\_draws\_min}$ draws per target, or over $n\ge k$ on the subsets
+used for large $k$.\ifcameraready\else\footnote{\interimlegend}\fi
 
 \subsection{Both assemblers clear every cheap baseline}\label{sec:exp-baselines}
 % QUESTION: does assembly from a sufficient set beat the cheap ways of proving a target?
@@ -16,26 +16,34 @@ tried once. It proves \meas{12.3\%}{s50_v1/floor/mathlib/floor.json} of held-out
 targets. \Cref{tab:baselines} adds LeanHammer \citep{zhu2025premise}, given the same \BASE and
 given its own premise selection, and open-weight whole-proof provers of 1.7B--8B parameters
 \citep{ren2025deepseekproverv2,leang2026pythagoras}\todocite{Goedel-Prover-V2, Kimina-Prover}.
-Both assemblers reach \pending{X\%} (autoregressive) and \pending{Y\%} (diffusion) at \passk{32}
-on mathlib, against \pending{Z\%} for the strongest cheap baseline.
+Every learned row is scored on the \der{843} targets the floor does not close. There the
+assemblers reach \interim{46.2\%}{s50 a5 pass32 complement} (autoregressive) and
+\interim{17.6\%}{s50 a0 pass32 complement} (diffusion) at \passk{32}, and
+\interim{51.7\%}{s50 a5 pass128} and \interim{22.0\%}{s50 a0 pass128} at \passk{128}. Since a
+row scores at least $0$ on the \meas{118}{floor.json} targets the floor closes,
+$\tfrac{843}{961}\,\passk{32}$ bounds each assembler's \passk{32} over all \meas{961}{v6b}
+targets from below: \interim{0.405}{der. 843/961 x 0.4617} (autoregressive) and
+\interim{0.154}{der. 843/961 x 0.1761} (diffusion), against the floor's \meas{0.123}{floor.json}.
+The strongest cheap baseline other than the floor reaches \pending{Z\%}.
 
 \begin{table}[t]
 \centering\small
 \caption{\textbf{Both 48M assemblers clear every cheap baseline on held-out mathlib.}
-Verified \passk{k} on the \pending{961} held-out mathlib targets; cost per attempt on one GPU or
-per API call.}
+Verified \passk{k} on held-out mathlib. The tactic floor is scored on all \meas{961}{v6b}
+targets; every other row on the \der{843} targets it does not close.}
 \label{tab:baselines}
-\begin{tabular}{@{}lrrr@{}}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrrrr@{}}
 \toprule
-method & params & \passk{1} & \passk{32} \\
+method & params & \passk{1} & \passk{32} & \passk{128} \\
 \midrule
-tactic floor (15 tactics) & 0 & \multicolumn{2}{c}{\meas{0.123}{floor.json}} \\
-LeanHammer, own premises & -- & \pending{} & \pending{} \\
-LeanHammer, given \BASE & -- & \pending{} & \pending{} \\
-open-weight provers (best) & 1.7--8B & \pending{} & \pending{} \\
+tactic floor (15 tactics) & 0 & \multicolumn{3}{c}{\meas{0.123}{floor.json}} \\
+LeanHammer, own premises & -- & \pending{} & \pending{} & \pending{} \\
+LeanHammer, given \BASE & -- & \pending{} & \pending{} & \pending{} \\
+open-weight provers (best) & 1.7--8B & \pending{} & \pending{} & \pending{} \\
 \midrule
-\sys-AR (ours) & 48M & \pending{} & \pending{} \\
-\sys-diffusion (ours) & 48M & \pending{} & \pending{} \\
+\sys-AR (ours) & 48M & \interim{0.243}{s50 a5 pass1} & \interim{0.462}{s50 a5 pass32} & \interim{0.517}{s50 a5 pass128} \\
+\sys-diffusion (ours) & 48M & \interim{0.074}{s50 a0 pass1} & \interim{0.176}{s50 a0 pass32} & \interim{0.220}{s50 a0 pass128} \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -45,8 +53,14 @@ open-weight provers (best) & 1.7--8B & \pending{} & \pending{} \\
 \Cref{thm:crossover} predicts that the sampler with the larger coverage overtakes, after
 $k^\star$ draws given by \eqref{eq:kstar}. We estimate both models' coverage from their draws and
 $\delta$ from the smallest per-target success rate among covered targets. The autoregressive
-assembler has the higher \passk{1}, \pending{a} against \pending{b}; the diffusion assembler
-covers \pending{c} of the targets against \pending{d}. The measured curves cross at $k=\pending{256}$, within the threshold
+assembler has the higher \passk{1}, \interim{0.243}{s50 a5 pass1} against
+\interim{0.074}{s50 a0 pass1}; the diffusion assembler
+covers \pending{c} of the targets against \pending{d}.
+% INTERIM CONFLICT (2026-12-11): at the interim read the diffusion assembler proves 192 of the 843
+% targets in 160 draws, the autoregressive one 442 (eval.pass32_v5e_complement, "ever solved"), and
+% the AR model leads at pass@1/32/128. The crossover this subsection states is not observed up to
+% k = 160 on that read; c, d and the crossing are left pending for the author (see Limitations).
+The measured curves cross at $k=\pending{256}$, within the threshold
 $k^\star=\pending{}$ that \cref{thm:crossover} guarantees (\cref{fig:crossover}).
 
 \begin{figure}[t]
@@ -71,7 +85,13 @@ compare Opus at \passk{\pending{k}} with the assemblers at \passk{3000}, on a
 
 \subsection{What the assembler learns}\label{sec:exp-ablation}
 % QUESTION: is the gain assembly (use of BASE) rather than recall?
-Removing the cited lemmas from \BASE, so that only confounders remain, drops \passk{32} from
-\pending{} to \meas{0.010}{s50 deps\_removed}: the assembler proves targets by using the premises
-it is given. \pending{training-library ablation (A1), content-share normalisation (A2), tree proofs
-(A4), curriculum (A8): one line each.}
+Removing the cited lemmas from \BASE, so that only confounders remain, drops the diffusion
+assembler's \passk{32} from \interim{0.176}{s50 a0 pass32} to \interim{0.010}{s50 deps\_removed a0},
+a ratio of \interim{0.058}{s50 deps\_removed\_ratio}: the assembler proves targets by using the
+premises it is given. The training set moves \passk{32} too (paired by target over the \der{843}
+targets, 95\% bootstrap intervals, against the diffusion assembler). Training on mathlib,
+\texttt{Init} and \texttt{Std} alone, at the same step budget, raises it by
+\interim{$+0.038$}{s50 paired\_gain a1} [\interim{$+0.016$}{s50 ci95 a1}, \interim{$+0.060$}{s50 ci95 a1}]
+(Holm-adjusted $p=\interim{0.004}{s50 p\_holm a1}$), and normalising the diffusion loss over the
+proof's own positions, rather than over the whole canvas with its padding, by
+\interim{$+0.022$}{s50 paired\_gain a2} [\interim{$+0.003$}{s50 ci95 a2}, \interim{$+0.042$}{s50 ci95 a2}].

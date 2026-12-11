@@ -25,9 +25,11 @@ autoregressive and diffusion draw times were measured on different cards
 
 \emph{Fifth}, the held-out \passk{k} partly measures recall of short template proofs; we report
 strata by proof length and by the presence of a near-duplicate training twin
-(\pending{appendix}). The libraries other than mathlib are much harder for our models
-(\pending{FLT and Navier--Stokes \passk{32} figures}), and length caps exclude the longest targets,
-most of them in the FLT project.
+(\pending{appendix}). The libraries other than mathlib are much harder for our models: at 90
+epochs, the two diffusion variants read at that budget reach \interim{0.05}{s50b p2m a1 pass32}
+and \interim{0.12}{s50b p2m a2 pass32} at \passk{32} on FLT and \interim{0.04}{s50b ns\_euler a1 pass32}
+and \interim{0.12}{s50b ns\_euler a2 pass32} on Navier--Stokes, against \interim{0.27}{s50b mathlib a1/a2 pass32}
+on mathlib. Length caps exclude the longest targets, most of them in the FLT project.
 
 \emph{Sixth}, the two assemblers are sampled differently. The diffusion sampler uses a grammar
 mask, commits one position per step and excludes padding from its ranking; the autoregressive
@@ -41,7 +43,21 @@ being cut first.
 check is its empirical counterpart, and \meas{30}{RESULTS.md} rows could not be judged by it.
 The Lean development is pinned at v4.31.0, while the libraries and verifier run at v4.34.0.
 
-\emph{Finally}, the autoregressive assembler leads at small and moderate budgets
-(\cref{fig:crossover}), and the diffusion assembler is preferable only beyond the crossover.
-The ranking theorems speak of true coverage; every curve in \cref{fig:crossover} uses estimates.
+\emph{Eighth}, not every training change helps. The gain from normalising the loss over proof
+positions excludes zero before the Holm correction over the five variants, but not after it
+(adjusted $p=\interim{0.065}{s50 p\_holm a2}$). The best \passk{32} on mathlib comes from dropping
+the FLT and Navier--Stokes libraries from training, so the full four-library mixture costs mathlib
+accuracy at a fixed step budget. Training on proofs printed as syntax trees changes \passk{32} by
+\interim{$-0.023$}{s50 paired\_gain a4} [\interim{$-0.045$}{s50 ci95 a4},
+\interim{$-0.002$}{s50 ci95 a4}], and a curriculum from \texttt{Init} to FLT by
+\interim{$+0.015$}{s50 paired\_gain a8} [\interim{$-0.004$}{s50 ci95 a8}, \interim{$+0.034$}{s50 ci95 a8}],
+indistinguishable from zero.
+
+\emph{Finally}, at the interim read the autoregressive assembler leads the diffusion assembler at
+every budget we measured: \interim{0.243}{s50 a5 pass1} against \interim{0.074}{s50 a0 pass1} at
+\passk{1}, and \interim{0.517}{s50 a5 pass128} against \interim{0.220}{s50 a0 pass128} at
+\passk{128} (\cref{tab:baselines}). In 160 draws it proves \interim{442}{s50 a5 ever solved} of
+the \der{843} targets, against \interim{192}{s50 a0 ever solved} for the diffusion assembler, so the
+crossover of \cref{sec:exp-crossover} is not observed up to $k=160$ on this read. The ranking
+theorems speak of true coverage; every curve in \cref{fig:crossover} uses estimates.
 \pending{Complete once the results land, including any baseline row the assemblers do not beat.}

@@ -9,6 +9,14 @@
 \newcommand{\der}[1]{#1}
 \newcommand{\pending}[1]{\ifcameraready\textendash\else\textcolor{red}{\small\textsf{[#1]}}\fi}
 \newcommand{\todocite}[1]{\ifcameraready\else\textcolor{orange}{\small\textsf{[cite: #1]}}\fi}
+% \interim{value}{source}: a number read from an UNSIGNED, non-final measurement (the 2026-12-11
+% ledger; node1 /data/scmd/data/s50_v1/score-s50*/<slice>/measurements.json). Shown in blue with a
+% dagger; a camera-ready build refuses to compile while one is left in.
+\definecolor{interimblue}{RGB}{0,70,200}
+\newcommand{\interim}[2]{\ifcameraready\errmessage{interim number left in a camera-ready build: #1 (#2)}\else{\color{interimblue}#1\ensuremath{^{\dagger}}}\fi}
+\newcommand{\interimlegend}{Numbers in blue with a dagger$^{\dagger}$ are \emph{interim}: one seed
+  per model at 30 epochs (90 where stated), read on 2026-12-11 before the evaluation population is
+  final and before the reads are signed. The signed reads will replace them.}
 
 \newcommand{\sys}{\textsc{Scmd}\xspace}
 \newcommand{\bench}{\texttt{scmd-bench}\xspace}

@@ -71,3 +71,15 @@ Opus's cost-matched point.)
 - Slices outside mathlib (p2m, ns_euler) are much harder.
 - Figures at 160 draws per target; larger k extrapolated or on subsets.
 - Proof length caps (Lt/Ly) exclude long targets (mostly FLT).
+- *Interim read, 2026-12-11 (unsigned, population not final, epoch 30, one seed; 843-target
+  complement):* AR (A5) leads diffusion (A0) at every k measured — pass@1 0.243 vs 0.074, pass@32
+  0.462 vs 0.176, pass@128 0.517 vs 0.220 — and proves 442 vs 192 targets in 160 draws. Entry 6's
+  crossover ("diffusion overtakes beyond pass@256 from its larger coverage") is not observed up to
+  k = 160 on this read. **Open for the author:** keep entry 6 pending the signed 3× reads, or
+  change the story here first.
+- Interim ablations vs A0 (pass@32, paired): tree proofs (A4) −0.023 [−0.045, −0.002]; curriculum
+  (A8) +0.015 [−0.004, +0.034]; content-normalised loss (A2) +0.022 does not survive Holm
+  (p = 0.065); the best mathlib arm (A1, +0.038) drops FLT and NS/Euler from training.
+- The 3× (epoch-90) reads are formally UNREAD: the [S50b] bridge fails (A1 vs v5e `none` +0.033
+  [+0.007, +0.059] against a 0.02 tolerance). The FLT / NS–Euler figures in Limitations come from
+  those reads.
