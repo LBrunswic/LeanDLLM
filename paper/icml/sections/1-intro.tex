@@ -1,0 +1,83 @@
+% DRAFT 2026-12-19 — written with the author; settles the story (STORY.md) and the references.
+% \pending{...} = claim with no source yet; \interim{...} = uncommitted read. Both must be gone
+% before a camera-ready build.
+\section{Introduction}
+\label{sec:intro}
+
+% Move 1 — context (STORY §1): LLMs now do mathematics at the scale of libraries.
+Language models now write mathematics at the scale of whole libraries. In 2026, Claude
+completed a computer-checked proof of Fermat's Last Theorem in Lean in eleven days, about
+13 million lines building on the Imperial College project~\citep{anthropic2026flt,buzzardflt};
+a 17-million-line Lean proof of the Riemann Hypothesis and of its generalisation to Dirichlet
+$L$-functions, written by Alp\"oge with Claude, was certified by the Lean FRO and the Mathlib
+Initiative within a day and condensed to about 113 thousand lines four days
+later~\citep{alpoge2026remark,leanfro2026rh,sernau2026grhlean}; OpenAI released 752 machine-written
+manuscripts, about 42\% of them formalized~\citep{openai2026math}, together with a Lean proof
+for the forced Navier--Stokes problem~\citep{openai2026ns}; and Axiom formalized the entire
+Stacks Project, some 16 million lines~\citep{axiom2026stacks}.
+
+% Move 1b — what it unlocks (STORY §1): useful-in-context theorems, proved systematically.
+Mathematics at this scale makes it practical to apply mathematical method systematically,
+wherever a useful statement was provable \emph{in principle} but never worth a
+mathematician's time: that an algorithm terminates, that a BLAS routine or the numerical solver
+of a PDE meets its error bound. Recent work follows exactly this pattern. JPmHC certifies in
+Lean both the mathematics and the algorithms of its orthogonal hyper-connections~\citep{sengupta2026jpmhc};
+TensorLean verifies production GPU kernels and proves 1{,}180 kernel instances
+correct~\citep{qiang2026tensorlean}; and the convergence and universality theorems of
+generative flows each carry a certification status computed from a Lean
+development~\citep{brunswic2026universality}. None of these theorems is hard; each matters
+because of what it certifies.
+
+% Move 2 — landscape and gap (STORY §2): two kinds of prover, one cost line each; then the
+% growth that makes the gap structural.
+Two kinds of prover serve this need today. Frontier models are capable, at a cost only a lab
+can pay: the Navier--Stokes proof cost ``order \$10 million''~\citep{altman2026cheekypint}.
+Open provers of a few billion parameters~\citep{ren2025deepseekproverv2,lin2025goedelv2,wang2025kimina}
+are trained on mathlib and evaluated on statements whose premises mathlib provides; on
+repositories outside it, the strongest of them closes 11.3\% of targets at pass@32, against
+8.4\% for a fixed tactic battery~\citep{sorrydb2026}. \pending{our own benchmark on the v6
+slices, X-094}. The applied setting is the other case: the target rests on definitions and
+lemmas written last week, in the same project. That case grows with the corpus, and the corpus
+grows fast: public Lean went from 85\,MB of source at the end of 2025, essentially mathlib, to
+about 9\,GB in December 2026, a hundredfold in one year. A prover whose premises live in its
+weights must be retrained to follow that growth. The alternative is a small model that reads
+new premises in its context and assembles them into a proof. In this paper we ask:
+\begin{center}
+\emph{Can a small model, trained only on open-source Lean, learn to prove a target\\ from the
+premises it is shown, rather than from the premises it has memorised?}
+\end{center}
+
+% Move 4 — the idea in one sentence (STORY §3), with the contrast inside it; point to Fig. 1.
+Our key insight is that the growing corpus already supplies the training signal for this skill,
+once every theorem is recast as a closed problem: the target, together with the premises its
+proof uses, presented by reference and guaranteed sufficient. Rather than learning which
+premises exist, the model learns to select and arrange the premises it is given
+(Figure~\ref{fig:teaser}).
+
+% Move 5 — why it works (STORY §4): the picture, through one row.
+Each problem is a row of a certified database. Its premises are slots with randomised names,
+mixing the gold dependencies with distractors, and every constant in the statement and the
+proof is a reference to a slot or to a small ambient core, never a spelled name. A name
+therefore carries no memory: the only route to a proof runs through the slots, and Lean's kernel
+decides whether the emitted proof closes the target.
+
+% Move 6 — what it buys (STORY §5–6): anchor theorem in words; headline number.
+\pending{anchor theorem in words, certified in Lean — see STORY §5.} Trained on this task
+alone, a 47.7M-parameter autoregressive model proves 49.6\% of held-out mathlib targets at
+pass@32 (30.2\% at pass@1), and 63.8\% and 76.8\% of held-out targets from Lean's core
+libraries \texttt{Init} and \texttt{Std}. \pending{comparator for the headline number.}
+
+% Move 7 — contributions, keyed to sections.
+Our contributions are threefold.
+\begin{itemize}
+  \item In Section~\ref{sec:setting}, we define \emph{premise-conditioned proving}: given a
+    target declaration and premises carrying a sufficiency guarantee, output a proof that Lean
+    accepts. \pending{the Lean-certified property of the task.}
+  \item In Section~\ref{sec:method}, we present scmd-bench, a library that compiles Lean
+    sources under one toolchain (here mathlib, the FLT and Navier--Stokes developments, and
+    Lean's \texttt{Init} and \texttt{Std} at Lean v4.34.0) and builds a database of 981{,}826
+    problems in which every concept is presented by reference; the kernel re-accepts every
+    constant, and its decision procedures are proved correct in Lean.
+  \item In Section~\ref{sec:experiments}, we train an autoregressive model on this task alone
+    and show that it proves held-out targets from the premises it is shown.
+\end{itemize}
