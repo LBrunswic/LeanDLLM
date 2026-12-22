@@ -1,6 +1,6 @@
 % DRAFT 2026-12-19 — written with the author; settles the story (STORY.md) and the references.
-% \pending{...} = claim with no source yet; \interim{...} = uncommitted read. Both must be gone
-% before a camera-ready build.
+% \pending{...} = claim with no source yet; \interim{...} = an X-097 round-1 read (in progress,
+% /data/scmd/data/x097/score/table.json, 2026-12-22). Both must be gone before a camera-ready build.
 \section{Introduction}
 \label{sec:intro}
 
@@ -33,10 +33,13 @@ because of what it certifies.
 Two kinds of prover serve this need today. Frontier models are capable, at a cost only a lab
 can pay: the Navier--Stokes proof cost ``order \$10 million''~\citep{altman2026cheekypint}.
 Open provers of a few billion parameters~\citep{ren2025deepseekproverv2,lin2025goedelv2,wang2025kimina}
-are trained on mathlib and evaluated on statements whose premises mathlib provides; on
-repositories outside it, the strongest of them closes 11.3\% of targets at pass@32, against
-8.4\% for a fixed tactic battery~\citep{sorrydb2026}. \pending{our own benchmark on the v6
-slices, X-094}. The applied setting is the other case: the target rests on definitions and
+are trained on mathlib, and they bring mathlib with them. Shown a held-out mathlib target
+together with premises sufficient to prove it, DeepSeek-Prover-V2-7B closes \interim{37.1\%} of
+its attempts, yet \interim{71.6\%} of those closures cite a library lemma that is not among the
+premises shown; Goedel-Prover-V2-8B and OProver-8B do the same in \interim{72\%} and
+\interim{77\%} of theirs (Section~\ref{sec:experiments}). On Lean's core libraries, which do not
+import mathlib, \interim{74--79\%} of Goedel-Prover-V2-8B's attempts fail on a mathlib tactic
+the file cannot load. The applied setting is the other case: the target rests on definitions and
 lemmas written last week, in the same project. That case grows with the corpus, and the corpus
 grows fast: public Lean went from 85\,MB of source at the end of 2025, essentially mathlib, to
 about 9\,GB in December 2026, a hundredfold in one year. A prover whose premises live in its
@@ -65,7 +68,10 @@ decides whether the emitted proof closes the target.
 \pending{anchor theorem in words, certified in Lean — see STORY §5.} Trained on this task
 alone, a 47.7M-parameter autoregressive model proves 49.6\% of held-out mathlib targets at
 pass@32 (30.2\% at pass@1), and 63.8\% and 76.8\% of held-out targets from Lean's core
-libraries \texttt{Init} and \texttt{Std}. \pending{comparator for the headline number.}
+libraries \texttt{Init} and \texttt{Std}. On all 961 held-out mathlib targets, under the same
+verifier and the same premises, its pass@8 is 48.8\%, against \interim{24.0\%} for DeepSeek-Prover-V2-7B, a model 145
+times larger; on a stratified subset of 1{,}000 targets across all five held-out slices, no open
+prover we ran, from 1.7B to 8B parameters, exceeds \interim{18.1\%} at pass@8.
 
 % Move 7 — contributions, keyed to sections.
 Our contributions are threefold.
