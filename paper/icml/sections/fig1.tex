@@ -1,0 +1,21 @@
+% Page-1 figure. The PDF is GENERATED: paper/icml/tools/fig1/{gen_cost,bench,render}.py from
+% data/lean_growth.json (tools/lean_growth/), data/tpp_rules.json (doc/tokens-per-parameter-literature-2026-12.md)
+% and the X-097 round-1 scores. Regenerate, never edit. Panel (b) reads X-097 round 1, in progress: \interim.
+% Needs graphicx. Place with \input{sections/fig1} before the Introduction's first paragraph.
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig1.pdf}
+  \caption{\textbf{Public Lean could now pretrain a model of tens of billions of parameters, yet a
+  48M-parameter model trained to prove from the premises it is shown outperforms every open prover we
+  ran.} \textbf{(a)}~Distinct \texttt{.lean} source on GitHub at each quarter end, deduplicated by file
+  content, with forks and vendored library copies removed (shaded: 90\% band of the long-tail estimate),
+  counted in Qwen3 tokens~$U$; and the largest model it can pretrain on Lean alone, $N = U/5$: twenty
+  tokens per parameter~\citep{hoffmann2022chinchilla} over four epochs, the repetition that costs almost
+  nothing~\citep{muennighoff2023scaling} (shaded: $U/20$, one epoch, to $0.32\,U$). Most of the 2026
+  growth is machine-generated. \textbf{(b)}~pass@$k$ against measured GPU-seconds per target, on 200
+  held-out mathlib targets: same premises, same Lean kernel check, citations restricted to the premises
+  shown. Each open prover~\citep{ren2025deepseekproverv2,lin2025goedelv2,wang2025kimina} is shown in its
+  better input condition; $^\dagger$timed on an RTX~5080.}
+  \label{fig:teaser}
+\end{figure*}
+% Bib keys cited here: hoffmann2022chinchilla, muennighoff2023scaling, ren2025deepseekproverv2, lin2025goedelv2, wang2025kimina

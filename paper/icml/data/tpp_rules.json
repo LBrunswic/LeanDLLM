@@ -1,0 +1,82 @@
+{
+  "_about": "Tokens-per-parameter rules for the ICML page-1 figure: N_of_U maps U (unique tokens of the domain, a float) to N (parameters). Evaluate with U bound to a Python float; only arithmetic and ** are used. Derivations and sources: doc/tokens-per-parameter-literature-2026-12.md. Every rule was fitted on natural language or general code, never on Lean. [d] marks a quantity derived in the report rather than stated by a source. Written 2026-12-23.",
+  "rules": [
+    {
+      "id": "muennighoff_4ep",
+      "label": "Data-constrained AR, 4 epochs (repeats as good as fresh)",
+      "formula": "N = 4U / 20 = U / 5",
+      "params": {"epochs": 4, "tokens_per_param": 20},
+      "N_of_U": "4.0 * U / 20.0",
+      "source_keys": ["muennighoff2023scaling", "hoffmann2022chinchilla", "besiroglu2024chinchilla", "lozhkov2024starcoder2", "allal2025smollm2"],
+      "regime": "data-constrained, compute-efficient (AR)",
+      "recommended_role": "headline",
+      "note": "Up to ~4 epochs, repeated tokens are worth almost as much as fresh ones (muennighoff2023scaling); apply the ~20 tokens/param compute-optimal ratio to 4U tokens. StarCoder2 and SmolLM2 cap repetition at 4-5 epochs on this authority. Conservative against muennighoff2023scaling's own trained data-constrained optimum (6.34B on 25B unique tokens, U/3.9 [d])."
+    },
+    {
+      "id": "chinchilla_1ep",
+      "label": "Chinchilla compute-optimal, single epoch",
+      "formula": "N = U / 20",
+      "params": {"tokens_per_param": 20},
+      "N_of_U": "U / 20.0",
+      "source_keys": ["hoffmann2022chinchilla", "besiroglu2024chinchilla", "porian2024resolving", "gadre2024overtraining"],
+      "regime": "compute-optimal, no repetition (AR)",
+      "recommended_role": "band_low",
+      "note": "Each unique token seen once. ~20 tokens/param: Chinchilla Table 3 (20.0-22.4), Besiroglu replication (~20; 25.6 point estimate), Porian 14-16, Gadre M=20. Fitted ratios range 14-41 across studies and data (Llama 3's own fit ~41 [d]); MiniCPM reports 192 under WSD."
+    },
+    {
+      "id": "muennighoff_halflife",
+      "label": "Data-constrained AR, parameter half-life (R_N = R_N*)",
+      "formula": "N = (1 + R_N*) * U_N, U_N = 0.051 U  =>  N = 0.322 U [d]",
+      "params": {"R_N_star": 5.309743, "U_N_over_U": 0.051},
+      "N_of_U": "(1.0 + 5.309743) * 0.051 * U",
+      "source_keys": ["muennighoff2023scaling"],
+      "regime": "data-constrained, compute-rich (AR)",
+      "recommended_role": "band_high",
+      "note": "The fit's effective parameters saturate at (1+R_N*) U_N; at R_N = R_N* excess parameters are worth on average 1-1/e of a compute-optimal one. The paper names R_N* the 'half-life' of excess parameters; applying it as a stopping rule is the report's derivation [d]. Not a hard ceiling: kim2026infinitecompute's tuned AR runs keep (barely) improving to ~3U."
+    },
+    {
+      "id": "quokka_dlm_optimum",
+      "label": "Masked diffusion, joint (N, epochs) optimum at fixed unique data, unbounded compute",
+      "formula": "N = 41M * (U / 10M)^0.367 [d: power-law fit to Table 4, 10M-10B]",
+      "params": {"N0": 41000000.0, "U0": 10000000.0, "exponent": 0.367, "valid_U_range": [10000000.0, 10000000000.0]},
+      "N_of_U": "41e6 * (U / 1e7) ** 0.367",
+      "source_keys": ["ni2025quokka", "ni2025superdata"],
+      "regime": "data-constrained, unbounded compute (masked diffusion)",
+      "recommended_role": "context",
+      "note": "Quokka Table 4 (10M->41M, 100M->95M, 1B->222M, 10B->518M; 247-910 epochs) reproduced to within 1% by the power law. Exceeds U/5 below ~1.2B unique tokens and falls below it above. Authors: the fit tends to underestimate model size and overshoot epochs."
+    },
+    {
+      "id": "prabhudesai_100ep",
+      "label": "Masked diffusion, 100 epochs as good as fresh (upper envelope)",
+      "formula": "N = 100U / 20 = 5U",
+      "params": {"epochs": 100, "tokens_per_param": 20},
+      "N_of_U": "100.0 * U / 20.0",
+      "source_keys": ["prabhudesai2025diffusion", "hoffmann2022chinchilla"],
+      "regime": "data-constrained, compute-rich (masked diffusion)",
+      "recommended_role": "context",
+      "note": "The diffusion analogue of muennighoff_4ep: prabhudesai2025diffusion's Figure 5 says repeated data is about as good as new for ~100 epochs under diffusion. Applying an AR-fitted 20 tokens/param to it overstates N: diffusion's compute-optimal ratio is 2-5x higher (ni2025quokka), and Quokka's direct optimum is 5-40x smaller for U between 100M and 2B. Plot only as an envelope, if at all."
+    },
+    {
+      "id": "starcoder2_practice",
+      "label": "Practice: data-constrained code model (StarCoder2-15B, unique tokens per parameter)",
+      "formula": "N = U / 61",
+      "params": {"unique_tokens_per_param": 60.9, "epochs": 4.49},
+      "N_of_U": "U / 60.9",
+      "source_keys": ["lozhkov2024starcoder2", "sardana2024beyond", "gadre2024overtraining"],
+      "regime": "over-trained / inference-aware practice",
+      "recommended_role": "context",
+      "note": "StarCoder2-15B: 913B unique tokens, 4.1T seen, 4.49 epochs. The 3B and 7B sit at 207 and 94 unique tokens/param [d]; TinyLlama ~860. Shipped models are smaller than the data supports, because inference cost, not training loss, is the objective."
+    },
+    {
+      "id": "kaplan_overfit",
+      "label": "Kaplan early-stopping overfitting bound",
+      "formula": "D >= 5e3 * N^0.74  =>  N = (U / 5e3)^(1/0.74)",
+      "params": {"coeff": 5000.0, "exponent": 0.74},
+      "N_of_U": "(U / 5e3) ** (1.0 / 0.74)",
+      "source_keys": ["kaplan2020scaling"],
+      "regime": "data-constrained, avoid overfitting with early stopping (AR, non-embedding N)",
+      "recommended_role": "context",
+      "note": "Kaplan Eq. (4.4), N non-embedding, WebText2. Very conservative at small U (U=2e7 gives ~8e4 parameters). Historical; superseded for allocation by Chinchilla."
+    }
+  ]
+}
