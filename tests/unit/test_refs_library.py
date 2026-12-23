@@ -104,7 +104,9 @@ NO_PDF = frozenset({
 #: 16 (the P17 round-2 review) were added. 379 + 3 + 16 = 398. Twice in three tiers is a pattern,
 #: not an accident: the bump is invisible to every other test, so a tier lands green without it.
 #: Raise it with the library, never lower it.
-MIN_KEYS = 398
+#: 398 -> 419 (2026-12-23): Tier O's 21 (the tokens-per-parameter ratio, theory and practice, for
+#: the ICML paper's page-1 figure), bumped in the same change that adds them.
+MIN_KEYS = 419
 
 #: Anti-vacuity floor for `references/OPEN.md`, the library's open-questions ledger — the shape
 #: `references/gpu/OPEN.md` and `references/lean/OPEN.md` have always had and this one did not until

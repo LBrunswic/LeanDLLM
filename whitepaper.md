@@ -2353,6 +2353,35 @@ closures: `roulet2024steppingedge` and `yu2020pcgrad` were already load-bearing 
 | *Stepping on the Edge: Curvature Aware Learning Rate Tuners* (2407.06183) | `roulet2024steppingedge` | §8.1 — curvature-derived learning rates win one step and lose the run by breaking sharpness stabilisation; the standing objection to a dynamic-LR controller |
 | *Gradient Surgery for Multi-Task Learning* (2001.06782) | `yu2020pcgrad` | §8.1 — three conditions for harmful gradient interference, of which a negative cosine alone is only the first |
 
+Added 2026-12-23 by the tokens-per-parameter pass (`doc/tokens-per-parameter-literature-2026-12.md`),
+which supplies the model-size rule behind the ICML paper's page-1 figure: the largest model one could
+pretrain on the public Lean code that exists at each quarter. 21 entries, none supplying a figure to
+this document; `references/INDEX.md` Tier O.
+
+| work | key | relation |
+|---|---|---|
+| *Scaling Laws for Neural Language Models* (2001.08361) | `kaplan2020scaling` | the original compute-optimal law (optimal tokens/param falls with compute), superseded for allocation; its overfitting bound `D ≳ 5×10^3·N^0.74` is a data-constrained size rule |
+| *Resolving Discrepancies in Compute-Optimal Scaling of Language Models* (2406.19146) | `porian2024resolving` | head FLOPs, warmup and per-size tuning explain the Kaplan/Chinchilla gap; corrected training gives a near-constant ratio of ~14–16 tokens/param |
+| *Reconciling Kaplan and Chinchilla Scaling Laws* (2406.12907) | `pearce2024reconciling` | non-embedding parameter counting at small scale explains most of the 0.73 vs 0.50 gap |
+| *Chinchilla Scaling: A replication attempt* (2404.10102) | `besiroglu2024chinchilla` | corrected Approach-3 fit implies ~20 tokens/param (25.6 point estimate, 4–40 band at large compute), consistent with Approaches 1–2 |
+| *DeepSeek LLM: Scaling Open-Source Language Models with Longtermism* (2401.02954) | `bi2024deepseekllm` | the optimal allocation depends on data quality: higher-quality data shifts compute toward model size |
+| *Beyond Chinchilla-Optimal: Accounting for Inference in Language Model Scaling Laws* (2401.00448) | `sardana2024beyond` | inference demand pushes the optimum to hundreds or thousands of tokens/param; loss keeps falling to 10,000 tokens/param |
+| *Language models scale reliably with over-training and on downstream tasks* (2403.08540) | `gadre2024overtraining` | the token multiplier M = D/N; over-training changes the offset, not the exponent |
+| *LLaMA: Open and Efficient Foundation Language Models* (2302.13971) | `touvron2023llama` | open models trained past Chinchilla for inference budgets; per-source epoch counts |
+| *Llama 2: Open Foundation and Fine-Tuned Chat Models* (2307.09288) | `touvron2023llama2` | one 2T budget across 7B to 70B |
+| *The Llama 3 Herd of Models* (2407.21783) | `grattafiori2024llama3` | a frontier lab's own compute-optimal fit at ~41 tokens/param; small models deliberately over-trained |
+| *Qwen3 Technical Report* (2505.09388) | `yang2025qwen3` | every size from 0.6B to 235B is pretrained on the same ~36T tokens |
+| *Gemma 2: Improving Open Language Models at a Practical Size* (2408.00118) | `gemmateam2024gemma2` | small models distilled on more than 50× the compute-optimal token count |
+| *Phi-3 Technical Report: A Highly Capable Language Model Locally on Your Phone* (2404.14219) | `abdin2024phi3` | 3.8B on 3.3T tokens, and an aspirational "data optimal" regime |
+| *SmolLM2: When Smol Goes Big — Data-Centric Training of a Small Language Model* (2502.02737) | `allal2025smollm2` | 135M on 2T tokens, with a 4–5 epoch repetition cap per dataset |
+| *TinyLlama: An Open-Source Small Language Model* (2401.02385) | `zhang2024tinyllama` | 1.1B on ~950B unique tokens repeated about 3 times |
+| *StarCoder 2 and The Stack v2: The Next Generation* (2402.19173) | `lozhkov2024starcoder2` | data-constrained code pretraining in practice: ~4–5 epochs over ≤913B unique tokens |
+| *DeepSeek-Coder: When the Large Language Model Meets Programming — The Rise of Code Intelligence* (2401.14196) | `guo2024deepseekcoder` | 2T tokens for 1.3B–33B; Lean is 0.07% of the source code |
+| *DeepSeekMath: Pushing the Limits of Mathematical Reasoning in Open Language Models* (2402.03300) | `shao2024deepseekmath` | the base of DeepSeek-Prover: 500B maths continued-pretraining tokens; formal code is at most 4% |
+| *DeepSeek-Prover-V1.5: Harnessing Proof Assistant Feedback for Reinforcement Learning and Monte-Carlo Tree Search* (2408.08152) | `xin2024deepseekproverv15` | Lean enters at SFT scale (9B tokens) on top of a generic base |
+| *Goedel-Prover-V2: Scaling Formal Theorem Proving with Scaffolded Data Synthesis and Self-Correction* (2508.03613) | `lin2025goedelv2` | the 2025 small-prover state of the art is post-trained, not Lean-pretrained |
+| *Kimina-Prover Preview: Towards Large Formal Reasoning Models with Reinforcement Learning* (2504.11354) | `wang2025kimina` | RL from a general 72B model; Lean 4 is under-represented in pretraining corpora |
+
 ---
 
 

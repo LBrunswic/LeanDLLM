@@ -7,7 +7,7 @@
 # One glob per line, matched against the repo-relative path.
 
 # ── the archived evidence library (whitepaper Appendix C) ────────────────────────────────────────
-# 386 PDFs, ~977 MB total, largest ~31.6 MB (2204.14198). These are the primary sources behind every
+# 407 PDFs, ~1044 MB total, largest ~31.6 MB (2204.14198). These are the primary sources behind every
 # external claim, and CLAUDE.md's citation-hygiene rule is explicitly "prefer references/pdf/ over
 # re-searching" — a web-retrieved summary once misreported prabhudesai2025diffusion's
 # critical-compute fit by 13 orders of magnitude. The archive is what makes the bibliography
@@ -28,6 +28,8 @@
 # the 2026-08-22 merge, which is why the arithmetic above reads as branches rather than one chain;
 # G.7's 12 and I/J's 75 are disjoint, so the merged tree is 341. TWELVE entries have no preprint to
 # archive, and they are `NO_PDF` in tests/unit/test_refs_library.py.
+# 386 -> 407 on 2026-12-23 for Tier O, the tokens-per-parameter pass behind the ICML paper's page-1
+# figure (21 entries, all archivable).
 references/pdf/*.pdf
 
 # ── the GPU knowledge base's primary sources (3 files, ~5.6 MB) ─────────────────────────────────

@@ -1304,7 +1304,7 @@ criterion), and whether the 9,328 typeless premises are even present in a fresh 
 
 ## Reference library
 
-`references/` is the archived evidence for every external claim in the whitepaper — **398 entries, 386
+`references/` is the archived evidence for every external claim in the whitepaper — **419 entries, 407
 archived PDFs**. Read `references/INDEX.md` first — it has the full table, a coverage-by-claim
 matrix, and provenance.
 
@@ -1312,7 +1312,7 @@ matrix, and provenance.
 |---|---|
 | Full index + coverage matrix | `references/INDEX.md` |
 | Per-paper notes (verbatim quotes, caveats) | `references/notes/<key>.md` |
-| Archived PDFs | `references/pdf/<arxiv-id>.pdf` — 386 of 398 |
+| Archived PDFs | `references/pdf/<arxiv-id>.pdf` — 407 of 419 |
 | BibTeX | `references/scmd.bib` |
 | **Citation audit** | `references/DISCREPANCIES.md` |
 | **Open problems → does anything solve them?** | `references/SOLUTIONS.md` |

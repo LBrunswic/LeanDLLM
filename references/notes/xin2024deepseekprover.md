@@ -81,3 +81,27 @@ so this is a small constant on a pass that is already REPL-bound.
   motivation, not the rate.
 - **`ren2025deepseekproverv2` is already on file and supersedes this for §9's scale line.** V1 is
   here for its data pipeline, not for its 46.3% / 52% miniF2F numbers.
+
+## Added 2026-12-23 (tokens-per-parameter pass)
+
+For `doc/tokens-per-parameter-literature-2026-12.md`. Two load-bearing facts: the base model, and the
+**only token count found in this library for Lean proof data extracted from mathlib**.
+
+> "DeepSeek-Prover is built upon DeepSeekMath-Base 7B model [Shao et al., 2024], a decoder-only
+> transformer [Vaswani et al., 2017] pre-trained on a corpus comprising 120 billion math-related
+> tokens." — §4.1
+
+> "After finetuning the DeepSeekMath 7B model on this synthetic dataset, which comprises 8 million
+> formal statements with proofs" — Abstract
+
+> "Improvement in pass rates for miniF2F at pass@128 in models trained on formal proofs, including
+> those derived from human-authored theorems in Lean 4's mathlib and automatically formalized
+> theorems." — Table 2 caption
+
+**Table 2 (transcribed from the `pdftotext -layout` rendering, not a checked quote):** `#Tokens`
+column — **Mathlib 0.238B**, **Autoformalized Statements 3.108B**; miniF2F-test pass@128 27.5% (base)
+→ 31.2% (Mathlib) → 42.6% (autoformalized). So mathlib-derived proof data was **~0.24B tokens** in the
+DeepSeek tokenizer in mid-2024, and the synthetic set was ~13× larger **[d]**. Lean SFT tokens /
+parameter at 7B ≈ 0.03 (mathlib) / 0.44 (synthetic) **[d]**. Caveat: this is the *proof-data
+extraction* the authors trained on, not a census of mathlib's source; the table does not say what
+was included (statements, proofs, tactic states) beyond "formal proofs".

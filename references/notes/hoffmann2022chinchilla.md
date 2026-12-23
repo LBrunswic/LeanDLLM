@@ -24,3 +24,20 @@ This is the ~20 tokens/parameter rule the whitepaper's arithmetic uses (e.g. 3.1
 - Chinchilla is an **AR decoder** scaling law. Applying the same tokens-per-parameter ratio to a
   masked-diffusion encoder-decoder is a further extrapolation; the whitepaper's separate "3× masked
   diffusion overhead" adjustment acknowledges this but does not source it.
+
+## Added 2026-12-23 (tokens-per-parameter pass)
+
+> "For various model sizes, we show the projections from Approach 1 of how many FLOPs and training
+> tokens would be needed to train compute-optimal models." — Table 3 caption
+
+Table 3 rows, transcribed: 400M → 8.0B tokens (20.0/param [d]); 1B → 20.2B (20.2); 10B → 205.1B
+(20.5); 67B → 1.5T (22.4); 175B → 3.7T (21.1); 280B → 5.9T (21.1); 1T → 21.2T (21.2). Table 2
+exponents `a` (`N_opt ∝ C^a`): Approach 1 **0.50**, Approach 2 **0.49**, Approach 3 **0.46**, against
+Kaplan's 0.73 [transcribed]. Approach 3's published constants `E = 1.69, A = 406.4, B = 410.7`,
+`α = 0.34, β = 0.28` are the ones `besiroglu2024chinchilla` shows to be inconsistent with
+Approaches 1–2.
+
+> "We verify this by training a more compute-optimal 70B model, called Chinchilla, on 1.4 trillion
+> tokens." — §1
+
+That is 20 tokens/param [d]. The fits are on MassiveText, single epoch (see Caveats above).

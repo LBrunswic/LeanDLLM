@@ -1,9 +1,9 @@
 # SCMD reference library — index
 
-**398 references** supporting `../whitepaper.md`. Every arXiv ID was verified to resolve to the
+**419 references** supporting `../whitepaper.md`. Every arXiv ID was verified to resolve to the
 stated paper — Tiers A and B on 2026-07-29, Tiers C and E on 2026-08-01, Tier F on 2026-08-02, Tier
 G on 2026-08-03 across three passes, Tier G.6 on 2026-08-07, Tier H on 2026-08-11, **Tiers I and
-J on 2026-08-17**, **Tier K on 2026-09-16**, **Tier L on 2026-09-17** and **Tiers M and N on 2026-09-18** — and every number the whitepaper reuses was checked against the archived PDF (not
+J on 2026-08-17**, **Tier K on 2026-09-16**, **Tier L on 2026-09-17** and **Tiers M and N on 2026-09-18** and **Tier O on 2026-12-23** — and every number the whitepaper reuses was checked against the archived PDF (not
 against an abstract or a search snippet).
 
 **219 of the 398 are Tier G**, the P4/P5 build surface: 198 added in three passes on 2026-08-03
@@ -19,7 +19,8 @@ added 2026-09-17. **Tier M is 3** (the catapult / large-LR phase surface), added
 2026-09-18. **Tier N is 16** (the P17 round-2 review: catapults from a mid-training checkpoint,
 flatness-versus-generalisation, learning-rate schedule laws, critical batch size and anomalous
 diffusion — plus two closures for sources `../doc/p16-literature.md` was already resting on without
-a bib key), added 2026-09-18. 50 + 219 + 4 + 46 + 34 + 19 + 7 + 3 + 16 = 398.
+a bib key), added 2026-09-18. **Tier O is 21** (the tokens-per-parameter ratio in theory and practice,
+for the ICML paper's page-1 figure), added 2026-12-23. 50 + 219 + 4 + 46 + 34 + 19 + 7 + 3 + 16 + 21 = 419.
 
 *This preamble's counts have been stale twice and are recomputed here rather than carried forward.*
 They once read 256/250 against an actual 260/254, because Tier H's four were never folded in. Then
@@ -30,7 +31,7 @@ figures below are the directory's, and `MIN_KEYS` in `tests/unit/test_refs_libra
 that is checked.
 
 - **Notes** — `notes/<key>.md`: what it substantiates, verbatim quotes for cited numbers, caveats.
-- **PDFs** — `pdf/<arxiv-id>.pdf`. **386 of 398.** The twelve with no archived PDF have no arXiv
+- **PDFs** — `pdf/<arxiv-id>.pdf`. **407 of 419.** The twelve with no archived PDF have no arXiv
   preprint to archive, and each names and quotes its public copy in its own note:
   `robertson2009bm25` (paywalled Now Publishers monograph), `meng2009relevance` (Journal of Applied
   Logic 7(1)), `clune2024duper` (LIPIcs open access), `carneiro2019leantt` (CMU thesis, GitHub
@@ -868,6 +869,50 @@ cited for is stated in its own note, and every note carries a scale line.
 
 ---
 
+## Tier O — the tokens-per-parameter ratio, theory and practice (2026-12-23)
+
+**Added 2026-12-23 for the ICML paper's page-1 figure** (`../doc/tokens-per-parameter-literature-2026-12.md`),
+which plots the size of the largest model one could pretrain on the public Lean code that exists at
+each quarter, by applying a tokens-per-parameter rule to the unique Lean token count. The library
+already held the spine — `hoffmann2022chinchilla`, `muennighoff2023scaling`,
+`prabhudesai2025diffusion`, `hernandez2022repeated`, `xue2023repeat`, `hu2024minicpm`,
+`ni2025quokka`, `ni2025superdata` — and this pass adds what the question needed besides: the
+Kaplan/Chinchilla resolution, the Chinchilla replication, the data-quality dependence, the
+inference-aware and over-training laws, what shipped models actually used, and how much Lean the
+code models and provers saw. Three lanes: **O.1** theory (5), **O.2** inference-aware scaling and
+practice (10), **O.3** code models and Lean provers (6).
+
+**Scale caveat.** Every rule here was fitted on natural-language or general code corpora, mostly
+single-epoch, mostly decoder-only autoregressive at ≥100M parameters; every practice row is a report
+of what a lab did, not an optimum. None of it was measured on Lean. Model-card numbers that a report
+does not state are flagged as unverified in the note concerned (Llama 3 8B's token count is one).
+
+| key | paper | venue | substantiates | pdf |
+|---|---|---|---|---|
+| `kaplan2020scaling` | Scaling Laws for Neural Language Models | arXiv preprint (OpenAI) · 2001.08361 | O.1 — the original compute-optimal allocation (`N ∝ C^0.73`, `D ∝ C^0.27`, ratio falling with C), in non-embedding parameters; and Eq. (4.4) `D ≳ 5×10^3·N^0.74`, the only rule stated as a data requirement under early stopping on a fixed dataset | [pdf](pdf/2001.08361.pdf) |
+| `porian2024resolving` | Resolving Discrepancies in Compute-Optimal Scaling of Language Models | NeurIPS 2024 · 2406.19146 | O.1 — the experimental Kaplan/Chinchilla resolution: last-layer FLOPs, warmup length and per-size optimiser tuning take `a` from 0.835 to 0.497, with a near-constant ratio of 14–16 tokens/param; LR decay is not needed | [pdf](pdf/2406.19146.pdf) |
+| `pearce2024reconciling` | Reconciling Kaplan and Chinchilla Scaling Laws | TMLR 2024 · 2406.12907 | O.1 — the analytical resolution: non-embedding counting at small scale turns Chinchilla's 0.51 into a local 0.78; use total parameters | [pdf](pdf/2406.12907.pdf) |
+| `besiroglu2024chinchilla` | Chinchilla Scaling: A replication attempt | arXiv preprint (Epoch AI) · 2404.10102 | O.1 — Chinchilla's Approach 3 re-fitted: the published constants imply ~70 tokens/param, the corrected fit ~20 (25.6 point estimate; 4–40 at ≥1e26 FLOP), so all three approaches agree | [pdf](pdf/2404.10102.pdf) |
+| `bi2024deepseekllm` | DeepSeek LLM: Scaling Open-Source Language Models with Longtermism | arXiv preprint (DeepSeek-AI) · 2401.02954 | O.1 — the ratio depends on data quality: `a` rises 0.450 → 0.524 → 0.578 with quality, so higher-quality data favours larger models; the FLOPs/token measure `M`; 7B/67B trained on 2T tokens | [pdf](pdf/2401.02954.pdf) |
+| `sardana2024beyond` | Beyond Chinchilla-Optimal: Accounting for Inference in Language Model Scaling Laws | ICML 2024 · 2401.00448 | O.2 — the inference-aware regime: with large inference demand, train smaller and longer than Chinchilla; 47 models from 150M to 6B at 10 to 10,000 tokens/param, single epoch, no saturation found | [pdf](pdf/2401.00448.pdf) |
+| `gadre2024overtraining` | Language models scale reliably with over-training and on downstream tasks | arXiv preprint · 2403.08540 | O.2 — the token multiplier M = D/N; over-training from M = 20 to 640 leaves the compute exponent unchanged and moves only the offset; M = 20 near compute-optimal; single epoch | [pdf](pdf/2403.08540.pdf) |
+| `touvron2023llama` | LLaMA: Open and Efficient Foundation Language Models | arXiv preprint · 2302.13971 | O.2 practice — 7B/13B on 1.0T and 33B/65B on 1.4T (149 to 21.5 tokens/param [d]); the inference-budget argument; per-source epochs reach ~2.5 at most | [pdf](pdf/2302.13971.pdf) |
+| `touvron2023llama2` | Llama 2: Open Foundation and Fine-Tuned Chat Models | arXiv preprint · 2307.09288 | O.2 practice — 2.0T tokens for every size from 7B to 70B (~286 to ~29 tokens/param [d]), "no sign of saturation" | [pdf](pdf/2307.09288.pdf) |
+| `grattafiori2024llama3` | The Llama 3 Herd of Models | arXiv preprint · 2407.21783 | O.2 practice — its own compute-optimal fit gives 402B on 16.55T, ~41 tokens/param [d]; the 405B trained on 15.6T; smaller models trained "much longer than is compute-optimal". The 8B's token count is not in the paper | [pdf](pdf/2407.21783.pdf) |
+| `yang2025qwen3` | Qwen3 Technical Report | arXiv preprint (Qwen Team, Alibaba), 2025 · 2505.09388 | O.2 practice — one ~36T-token corpus for every size from 0.6B to 235B, so Qwen3-0.6B sits at ~60,000 tokens/param [d]; tokens seen, no unique count or epoch figure | [pdf](pdf/2505.09388.pdf) |
+| `gemmateam2024gemma2` | Gemma 2: Improving Open Language Models at a Practical Size | arXiv preprint (Google DeepMind), 2024 · 2408.00118 | O.2 practice — 2T/8T/13T tokens for 2B/9B/27B; the 2B and 9B distilled on more than 50× the compute-optimal token count | [pdf](pdf/2408.00118.pdf) |
+| `abdin2024phi3` | Phi-3 Technical Report: A Highly Capable Language Model Locally on Your Phone | arXiv preprint (Microsoft), 2024 · 2404.14219 | O.2 practice — 3.8B on 3.3T tokens (~870/param [d]), 7B and 14B on 4.8T; names a "data optimal" regime its own footnote calls aspirational | [pdf](pdf/2404.14219.pdf) |
+| `allal2025smollm2` | SmolLM2: When Smol Goes Big — Data-Centric Training of a Small Language Model | arXiv preprint (Hugging Face), 2025 · 2502.02737 | O.2 practice — 135M/360M/1.7B on 2T/4T/11T tokens (~14,800/11,100/6,500 per param [d]); about 2 epochs overall, a 4–5 epoch cap per dataset | [pdf](pdf/2502.02737.pdf) |
+| `zhang2024tinyllama` | TinyLlama: An Open-Source Small Language Model | arXiv preprint (SUTD), 2024 · 2401.02385 | O.2 practice — 1.1B on ~950B unique tokens × ~3 epochs = 3T tokens seen (~2,700 seen / ~860 unique per param [d]) | [pdf](pdf/2401.02385.pdf) |
+| `lozhkov2024starcoder2` | StarCoder 2 and The Stack v2: The Next Generation | arXiv preprint (BigCode) · 2402.19173 | O.3 — data-constrained code pretraining in practice: 3B/7B/15B on 3.1–4.1T tokens over 622–913B unique tokens, ~4.5–5.3 epochs, capped by citing `muennighoff2023scaling` | [pdf](pdf/2402.19173.pdf) |
+| `guo2024deepseekcoder` | DeepSeek-Coder: When the Large Language Model Meets Programming | arXiv preprint (DeepSeek-AI) · 2401.14196 | O.3 — 1.3B–33B on 2T tokens (87% code); the only stated Lean share of a code corpus: 0.52 GB, 0.07% | [pdf](pdf/2401.14196.pdf) |
+| `shao2024deepseekmath` | DeepSeekMath: Pushing the Limits of Mathematical Reasoning in Open Language Models | arXiv preprint (DeepSeek-AI) · 2402.03300 | O.3 — the base of the DeepSeek provers: 7B, 500B continued-pretraining tokens, AlgebraicStack at 4% (a 10.3B-token corpus); no Lean count | [pdf](pdf/2402.03300.pdf) |
+| `xin2024deepseekproverv15` | DeepSeek-Prover-V1.5: Harnessing Proof Assistant Feedback for Reinforcement Learning and Monte-Carlo Tree Search | arXiv preprint (DeepSeek-AI) · 2408.08152 | O.3 — 7B; continued pretraining on Lean/Isabelle/Metamath of unstated size; SFT of 9B tokens over 9,645k sequences | [pdf](pdf/2408.08152.pdf) |
+| `lin2025goedelv2` | Goedel-Prover-V2: Scaling Formal Theorem Proving with Scaffolded Data Synthesis and Self-Correction | arXiv technical report · 2508.03613 | O.3 — the open Lean state of the art at 8B/32B is SFT+RL on Qwen3, with no Lean pretraining; RL uses ~46K/67K inputs for one epoch | [pdf](pdf/2508.03613.pdf) |
+| `wang2025kimina` | Kimina-Prover Preview: Towards Large Formal Reasoning Models with Reinforcement Learning | arXiv technical report · 2504.11354 | O.3 — 72B trained by RL from Qwen2.5-72B after a ~20K-example SFT cold start; 1.5B/7B distillates trained 3 epochs; says Lean 4 is under-represented in pretraining | [pdf](pdf/2504.11354.pdf) |
+
+---
+
 ## Tier D — reference implementations
 
 **Not dependencies.** node1 carries `tokenizers`, `pytest` and `rich`, with `constraints.txt` pinning
@@ -904,6 +949,7 @@ reference implementation is not a reference. Pins resolved 2026-08-01 with `git 
 | **§7.1 substrate fork (GAP-M2-008)** — rigidity is foundational; minted globals are the precedented move | `carneiro2019leantt` (rigidity), `clune2024duper` + `wang2023legoprover` (per-use instantiation of *named* facts). The minting itself is precedented in-toolchain by `Lean.Meta.mkAuxLemma`, not by any paper here | `qian2025leanauto`, `blanchette2013enctypes` — monomorphisation and universe lifting are the field's own moves and are its *preferred* ones; each fails a constraint SCMD has and they do not |
 | **C1** — combinatorial tasks favour diffusion | `ye2025beyond`, `sun2023difusco` | `du2026a3`, `xue2025anyorder` (MDM *is* any-order AR under a decoder-only architecture); Countdown-4 margin 0.9 pts |
 | **C2** — data regime favours diffusion | `prabhudesai2025diffusion`, `muennighoff2023scaling`, `hoffmann2022chinchilla` | fitted on natural language, not Lean; validation-loss crossover ≠ pass@1 |
+| ICML page-1 figure — largest model pretrainable on the public Lean code (tokens-per-parameter rule) | `hoffmann2022chinchilla`, `besiroglu2024chinchilla` (~20 tokens/param, single epoch); `muennighoff2023scaling` (~4 epochs ≈ fresh; `R_N*` 5.3, `R_D*` 15.4); `ni2025quokka` (diffusion joint optimum at fixed unique data) | every rule fitted on natural language or general code, none on Lean; `bi2024deepseekllm` — the ratio moves with data quality; `hu2024minicpm` — 192 tokens/param under WSD; `sardana2024beyond`, `gadre2024overtraining` — practice trains far smaller than the data supports |
 | **C3** — localised repair | `wang2026diffusionproof`, `shao2026constrained`, `kapur2024syntaxtrees`, `zhang2026reflective`, `wang2025remdm` | `first2023baldur` — AR provers do repair; **`yu2026revise` — *preservation bias*: an MDM reproduces its own errors unless post-trained to revise** |
 | §5.1 permutation invariance | `zaheer2017deepsets`, `lee2019settransformer` (mechanism); **`chen2024premiseorder`** (motivation — a >30% swing from premise order alone) | no cross-premise composition at encode time; the >30% is prompted NL reasoning, not Lean |
 | §5.3 pointer head | `vinyals2015pointer`, `sun2023difusco`, `see2017pointergen`, `merity2017pointersentinel` | parallel pointer emission untested; all four precedents are AR, one pointer per step |

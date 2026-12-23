@@ -40,3 +40,24 @@ Checking the whitepaper's numbers at U = 3.16e7 (mathlib):
   untested transfer in the whitepaper's C2.
 - `C_crit` is defined as the point of equal **validation loss**, not equal downstream/verified
   pass@1. SCMD's §9 gate is pass@1, so crossing C_crit does not by itself predict winning the gate.
+
+## Added 2026-12-23 (tokens-per-parameter pass)
+
+> "Dotted lines show the hypothetical case where repeated data equals new data. For AR, this holds up
+> to ≈4 epochs; for diffusion, up to ≈100 epochs—showing diffusion's greater robustness to data
+> repetition." — Figure 5 caption
+
+> "We consider unique-token budgets of U ∈ {25, 50, 100}M and train for up to 800 epochs (80B tokens
+> total). Models are trained ranging from 7M to 2.5B parameters" — §2.4
+
+> "In the 100M unique token regime, for example, we find that diffusion achieves its best loss at 500
+> epochs, while AR model reach its best at just 50 epochs." — §3.1
+
+> "which indicates the optimal model size for a given data budget" — §3.2, describing `R_N*`
+
+Table 1(b), transcribed: `R_N*` = **1265.65** (diffusion) vs **55.16** (AR), beside `R_D*`
+493.89 / 31.19. The paper does not print the fitted `A, B, α, β, E0` in the body, so a closed-form
+diffusion optimum cannot be rebuilt from this paper alone; the tokens-per-parameter report uses
+`ni2025quokka`'s Table 4 for that, and uses this paper only for the "≈100 epochs ≈ fresh" statement.
+Scale line: C4, GPT-2 BPE, 25–100M unique tokens, 7M–2.5B parameters — the smallest unique-data
+budgets in the library besides `ni2025quokka`, and still natural language.

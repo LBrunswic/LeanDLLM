@@ -91,3 +91,15 @@ implicitly used when it took AR warmup and cosine settings.
 - Corpus quality: Quokka's `U_D` is web text. mathlib proofs are far more repetitive and structured
   than web text, which plausibly moves the overfitting onset in *either* direction and is not
   measured by anyone.
+
+## Added 2026-12-23 (tokens-per-parameter pass)
+
+> "given a fixed unique data budget and unbounded compute, what is the optimal allocation of model
+> size and training epochs?" — §4.2
+
+Table 4 in full, transcribed (unique tokens → parameters, epochs): 10M → 41M, 247; 100M → 95M, 356;
+1B → 222M, 569; 10B → 518M, 910; 100B → 1.6B, 1151; 1T → 3.7B, 1842; 10T → 8.7B, 2947; 100T → 20.2B,
+4715; 1000T → 47.1B, 7543. **Between 10M and 10B the parameter column is a single power law to
+within 1%: `N_opt ≈ 41M·(U/10M)^0.367` [d]** (log10(518/41)/3 = 0.367; it reproduces 95M, 222M and
+518M). Tokens per parameter therefore *rise* with U — 0.24 at 10M, 4.5 at 1B [d] — because the
+optimum spends compute on epochs. The paper does not say whether `N` counts embedding parameters.

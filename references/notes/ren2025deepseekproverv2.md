@@ -21,3 +21,16 @@ Z.Z. Ren, Zhihong Shao, Junxiao Song, et al. (DeepSeek-AI) · arXiv:2504.21801 �
   contribution is efficiency/architecture, not absolute SOTA.
 - Uses **subgoal decomposition**, i.e. it manufactures its own intermediate structure rather than
   being handed a premise set — an orthogonal strategy to SCMD's.
+
+## Added 2026-12-23 (tokens-per-parameter pass)
+
+For `doc/tokens-per-parameter-literature-2026-12.md`: neither V2 model is a Lean-pretrained model —
+the 671B is SFT+RL on a general base, and the 7B is distilled into V1.5's base.
+
+> "We perform supervised fine-tuning on DeepSeek-V3-Base-671B (DeepSeek-AI, 2024) using a constant
+> learning rate of 5e-6 within a context window of 16,384 tokens." — §2.3, Training Details
+
+> "We extend the maximum context length of DeepSeek-Prover-V1.5-Base-7B" — §2.3, distillation
+
+The paper states no token count for its Lean SFT corpus (non-CoT expert-iteration data plus
+cold-start CoT data), so no Lean tokens/parameter figure is derivable from it.
